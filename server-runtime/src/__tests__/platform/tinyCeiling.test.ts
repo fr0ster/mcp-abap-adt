@@ -99,13 +99,45 @@ const hinted = (tools: readonly Tool[]): string[] =>
     .map((tool) => tool.name)
     .sort();
 
+/**
+ * The server advertised the tools capability: a registry with no tool
+ * advertises none, and then `tools/list` is refused. Checked at once, so a
+ * case whose model list came out empty fails here, by name.
+ */
+function servesTools(client: Client): void {
+  assert.ok(
+    client.getServerCapabilities()?.tools !== undefined,
+    'the server serves no tool: its model list is empty',
+  );
+}
+
 /** The stdio launcher's `tools/list`, as a client reads it. */
 async function stdioTools(
   toolSet: ToolSet,
   argv: readonly string[] = [],
 ): Promise<readonly Tool[]> {
-  cleanEnv();
+  const client = await stdioClient(toolSet, argv);
+  try {
+    return (await client.listTools()).tools;
+  } finally {
+    await client.close();
+  }
+}
+
+/**
+ * A client of the stdio launcher of `toolSet`, connected, the server's tools
+ * capability checked.
+ */
+async function stdioClient(
+  toolSet: ToolSet,
+  argv: readonly string[] = [],
+): Promise<Client> {
+  cleanEnv({
+    NO_PROXY: '127.0.0.1,localhost',
+    no_proxy: '127.0.0.1,localhost',
+  });
   const exits: number[] = [];
+  const stderr: string[] = [];
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   await launchStdio(
     readCoreConfig([...argv], process.env, null, toolSet),
@@ -119,7 +151,9 @@ async function stdioTools(
       browserStrategy: () => {
         throw new Error('no login in this test');
       },
-      stderr: () => {},
+      stderr: (line) => {
+        stderr.push(line);
+      },
       exit: (code) => {
         exits.push(code);
       },
@@ -128,14 +162,16 @@ async function stdioTools(
       transport: serverSide,
     },
   );
-  assert.deepEqual(exits, []);
+  assert.deepEqual(exits, [], stderr.join('\n'));
   const client = new Client({ name: 'tiny', version: '1' });
   await client.connect(clientSide);
   try {
-    return (await client.listTools()).tools;
-  } finally {
+    servesTools(client);
+  } catch (error) {
     await client.close();
+    throw error;
   }
+  return client;
 }
 
 /** One answer of a tool, as the client read it. */
@@ -143,6 +179,20 @@ interface Answer {
   readonly isError: boolean;
   readonly text: string;
 }
+
+/** `client`'s tool calls, each answer read as its first text. */
+const callOf =
+  (client: Client) =>
+  async (name: string, args: Record<string, unknown>): Promise<Answer> => {
+    const answer = await client.callTool({ name, arguments: args });
+    const content = Array.isArray(answer.content) ? answer.content : [];
+    const first = content[0];
+    return {
+      isError: answer.isError === true,
+      text:
+        first !== undefined && first.type === 'text' ? String(first.text) : '',
+    };
+  };
 
 /** A Streamable HTTP launcher of `toolSet` with a client connected to it. */
 interface HttpServed {
@@ -184,28 +234,26 @@ async function httpServed(
   const port = server.listeningPort();
   assert.ok(port !== undefined);
   const client = new Client({ name: 'tiny-http', version: '1' });
-  await client.connect(
-    clientTransport(
-      new StreamableHTTPClientTransport(
-        new URL(`http://127.0.0.1:${port}/mcp/stream/http`),
-        { requestInit: { headers: sapHeaders() } },
+  let tools: readonly Tool[];
+  try {
+    await client.connect(
+      clientTransport(
+        new StreamableHTTPClientTransport(
+          new URL(`http://127.0.0.1:${port}/mcp/stream/http`),
+          { requestInit: { headers: sapHeaders() } },
+        ),
       ),
-    ),
-  );
-  const tools: readonly Tool[] = JSON.parse(
-    JSON.stringify((await client.listTools()).tools),
-  );
+    );
+    servesTools(client);
+    tools = JSON.parse(JSON.stringify((await client.listTools()).tools));
+  } catch (error) {
+    // The listener and the client end here, or the file never exits.
+    await client.close();
+    await server.stop();
+    throw error;
+  }
   const sessions: string[] = [];
-  const call: HttpServed['call'] = async (name, args) => {
-    const answer = await client.callTool({ name, arguments: args });
-    const content = Array.isArray(answer.content) ? answer.content : [];
-    const first = content[0];
-    return {
-      isError: answer.isError === true,
-      text:
-        first !== undefined && first.type === 'text' ? String(first.text) : '',
-    };
-  };
+  const call = callOf(client);
   return {
     tools,
     sessions,
@@ -258,13 +306,13 @@ return out;
 
 /** What `RunScript` with `script` answered in the long session `handle`. */
 async function runScript(
-  served: HttpServed,
-  handle: string,
+  served: Pick<HttpServed, 'call'>,
+  handle: string | undefined,
   script: string,
 ): Promise<Record<string, string>> {
   const answer = await served.call('RunScript', {
     script,
-    state_handle: handle,
+    ...(handle === undefined ? {} : { state_handle: handle }),
   });
   assert.equal(answer.isError, false, answer.text);
   const document: { state?: string; result?: Record<string, string> } =
@@ -630,4 +678,59 @@ describe('tiny: a script-only list stops the start', () => {
       assert.equal(template.includes('script-only'), false);
     });
   }
+});
+
+describe('tiny-ro over stdio: scripts see the read-only set', {
+  skip: scriptRunsSupported()
+    ? false
+    : 'the running Node cannot launch the runner',
+}, () => {
+  let dir = '';
+  before(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'tiny-ro-stdio-'));
+  });
+  after(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  it('a script that tries an SAP write is refused, its reads reach', async () => {
+    const envFile = join(dir, 'tiny-ro.env');
+    await writeFile(
+      envFile,
+      [
+        `SAP_URL=${standIn.url}`,
+        'SAP_CLIENT=100',
+        'SAP_CONNECTION_TYPE=http',
+        'SAP_AUTH_TYPE=basic',
+        'SAP_USERNAME=TINY_USER',
+        'SAP_PASSWORD=tiny-password',
+        '',
+      ].join('\n'),
+    );
+    const client = await stdioClient(tinyReadOnlyToolSet, [
+      `--env-path=${envFile}`,
+    ]);
+    try {
+      const result = await runScript(
+        { call: callOf(client) },
+        undefined,
+        probeScript([
+          ['GetClass', { class_name: 'ZCL_TINY_STDIO_READ' }],
+          [
+            'CreateClass',
+            { class_name: 'ZCL_TINY_STDIO_WRITE', package_name: '$TMP' },
+          ],
+        ]),
+      );
+      assert.equal(
+        sentFor('ZCL_TINY_STDIO_READ'),
+        true,
+        JSON.stringify(result),
+      );
+      assert.equal(sentFor('ZCL_TINY_STDIO_WRITE'), false);
+      assert.notEqual(result.CreateClass, 'reached');
+    } finally {
+      await client.close();
+    }
+  });
 });

@@ -190,12 +190,8 @@ export async function launch(
     { dataTools: config.enableDataTools === true },
     config.accessRestrictions,
     // The resource tools, attached where the script runs have an owner.
+    // The set's model ceiling (tiny), if any, comes with the set.
     scriptRuns !== undefined,
-    // The set's model ceiling (tiny): the model's tools fixed, whatever the
-    // lists say; the lists decide what scripts may call.
-    options.toolSet.modelCeiling === undefined
-      ? undefined
-      : { modelCeiling: options.toolSet.modelCeiling },
   );
   deps.stderr(restricted.startLine);
   const server = new StreamableHttpServer(restricted.registry, {

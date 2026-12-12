@@ -3,7 +3,8 @@
  * decision): four kinds — core, core-ro, compact, compact-ro — each on
  * stdio, Streamable HTTP and SSE, and the two tiny kinds — tiny, tiny-ro,
  * core's and core-ro's sets under a fixed model ceiling — on stdio and
- * Streamable HTTP only; each `-ro` binary a package of its own. A binary is chosen by what is installed, never by a flag:
+ * Streamable HTTP only; each `-ro` binary a package of its own. A
+ * binary is chosen by what is installed, never by a flag:
  * `--exposition` (and the compact `ro` / `rw`) is gone, and passing it
  * stops the start with a sentence naming the binary that serves what the
  * words asked for, of the binary's own transport.

@@ -196,7 +196,8 @@ export interface ServedTools {
  * against a context with no connection yet, with what `served` adds, the
  * `denied` actions applied (`toolAccess(…).forModel`, as `withoutDenied`;
  * none by default). With a script-only list or a model ceiling
- * (`options`), it carries the script view beside the model's; without, none.
+ * (`options`; absent, the set's own `modelCeiling`), it carries the script
+ * view beside the model's; without, none.
  * A group added to it later (`addHandlerGroup`) is taken through the same
  * decision, in each view.
  */
@@ -208,7 +209,7 @@ export function registryOf(
   policy?: ToolActionPolicy,
   options?: ToolAccessOptions,
 ): CompositeHandlersRegistry {
-  const access = toolAccess(denied, policy, options);
+  const access = toolAccess(denied, policy, accessOptionsOf(toolSet, options));
   const groups = toolSet.groups(noConnectionContext(), transport, served);
   const filter = (groups: IHandlerGroup[]) => access.forModel(groups);
   const filterScript = (groups: IHandlerGroup[]) => access.forScripts(groups);
@@ -222,6 +223,21 @@ export function registryOf(
         }
       : undefined,
   });
+}
+
+/**
+ * The access options a set is served under: `options` when given (an
+ * explicit option wins), else the set's own model ceiling, so every caller
+ * of a ceiling-carrying set — launcher or embedder — gets it.
+ */
+function accessOptionsOf(
+  toolSet: ToolSet,
+  options: ToolAccessOptions | undefined,
+): ToolAccessOptions | undefined {
+  if (options !== undefined) return options;
+  return toolSet.modelCeiling === undefined
+    ? undefined
+    : { modelCeiling: toolSet.modelCeiling };
 }
 
 /** What a Streamable HTTP binary of a set serves beside its stdio binary. */
@@ -800,8 +816,8 @@ export interface RestrictedStart {
  * `resourceTools`: the launcher serves the resource tools beside the set
  * (it holds a resource store, which the server attaches outside the set's
  * groups), so an entry naming one of them matches something here.
- * `options`: the model ceiling (lib only), handed to `registryOf` and
- * named on the start line.
+ * `explicit`: the model ceiling, handed to `registryOf` and named on the
+ * start line; absent, the set's own `modelCeiling`.
  */
 export function restrictedStart(
   toolSet: ToolSet,
@@ -809,8 +825,9 @@ export function restrictedStart(
   served: ServedTools,
   restrictions: AccessRestrictions = { deniedActions: [], lists: {} },
   resourceTools = false,
-  options?: ToolAccessOptions,
+  explicit?: ToolAccessOptions,
 ): RestrictedStart {
+  const options = accessOptionsOf(toolSet, explicit);
   const access = toolAccess(restrictions.deniedActions, restrictions, options);
   const groups = [
     ...toolSet.groups(noConnectionContext(), transport, served),

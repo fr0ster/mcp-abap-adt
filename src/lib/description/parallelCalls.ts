@@ -3,7 +3,13 @@
  * description of a server whose owner runs `bound` calls at once.
  */
 
-import { isScriptParallelCalls, scriptParallelCalls } from './notes';
+import {
+  isScriptParallelCalls,
+  isScriptRunsParallel,
+  type Note,
+  scriptParallelCalls,
+  scriptRunsParallel,
+} from './notes';
 import { partsOfDescription, toolDescription } from './toolDescription';
 
 /**
@@ -17,13 +23,59 @@ export function withScriptParallelCalls(
   description: string,
   bound: number,
 ): string {
+  return withBoundNote(
+    description,
+    scriptParallelCalls(bound),
+    isScriptParallelCalls,
+  );
+}
+
+/**
+ * `description` with the call's bound note of `bound` (RunScripts' and
+ * HandlerScriptRuns'), as `withScriptParallelCalls` puts on its own: the
+ * note of any other bound replaced.
+ */
+export function withScriptRunsParallel(
+  description: string,
+  bound: number,
+): string {
+  return withBoundNote(
+    description,
+    scriptRunsParallel(bound),
+    isScriptRunsParallel,
+  );
+}
+
+/**
+ * `description` with `note`, any note `ofItsKind` replaced; a description
+ * carrying `note` already is returned as it is, one not assembled
+ * unchanged.
+ */
+function withBoundNote(
+  description: string,
+  note: Note,
+  ofItsKind: (each: Note) => boolean,
+): string {
   const parts = partsOfDescription(description);
   if (parts === undefined) return description;
-  const note = scriptParallelCalls(bound);
   const notes = parts.notes ?? [];
   if (notes.some((each) => each.text === note.text)) return description;
-  const others = notes.filter((each) => !isScriptParallelCalls(each));
+  const others = notes.filter((each) => !ofItsKind(each));
   return toolDescription({ ...parts, notes: [...others, note] });
+}
+
+/**
+ * The definition of the tool that runs several scripts in one call, its
+ * description carrying the call's bound note of `bound`: the one place that
+ * note is put on a definition.
+ */
+export function withScriptRunsParallelNote<
+  T extends { readonly description: string },
+>(definition: T, bound: number): T {
+  return {
+    ...definition,
+    description: withScriptRunsParallel(definition.description, bound),
+  };
 }
 
 /**

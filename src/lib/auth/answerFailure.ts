@@ -44,6 +44,19 @@ export function typedFailurePayload(answer: object): AnswerObject | undefined {
   return payloads.get(answer);
 }
 
+/**
+ * The payload `answer` carries: the typed one it was built from, else, as
+ * `failureAnswerFromText` records it, `{ message }` with its text — no
+ * words of its own.
+ */
+export function failureAnswerPayload(answer: FailureAnswer): AnswerObject {
+  return (
+    payloads.get(answer) ?? {
+      message: answer.content.map((part) => part.text).join(''),
+    }
+  );
+}
+
 /** Render a safe payload and retain its typed value for opt-in projections. */
 export function failureAnswerFromPayload(payload: AnswerObject): FailureAnswer {
   const answer: FailureAnswer = {

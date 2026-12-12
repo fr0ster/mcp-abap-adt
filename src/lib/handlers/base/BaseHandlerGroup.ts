@@ -21,6 +21,7 @@ import {
   readBackground,
   withoutBackground,
 } from '../../backgroundRuns/tools.js';
+import { readOnlyHintAnnotations } from '../../config/readOnlyHint.js';
 import {
   listedTool,
   type SearchMeta,
@@ -167,6 +168,7 @@ export abstract class BaseHandlerGroup implements IHandlerGroup {
       entry.toolDefinition.variants !== undefined,
       listed.outputSchema,
       options,
+      readOnlyHintAnnotations(entry.toolDefinition, options.readOnlyHint),
     );
   }
 
@@ -178,6 +180,7 @@ export abstract class BaseHandlerGroup implements IHandlerGroup {
    * the group's own by default.
    * `statedPerVariant`: the tool is stated per variant (a type list): a
    * group that states no kind refuses its calls `system_type_required`.
+   * `annotations`: `{ readOnlyHint: true }` where the hint is (`readOnlyHintOf`).
    */
   protected registerToolOnServer(
     server: McpServer,
@@ -194,6 +197,7 @@ export abstract class BaseHandlerGroup implements IHandlerGroup {
     statedPerVariant = false,
     outputSchema?: z.ZodObject,
     options: StructuredContentOptions = {},
+    annotations?: { readonly readOnlyHint: true },
   ): void {
     registerStructuredTool(
       server,
@@ -203,6 +207,7 @@ export abstract class BaseHandlerGroup implements IHandlerGroup {
         inputSchema,
         outputSchema,
         ...search,
+        annotations,
       },
       options.structuredContent === true,
       // The model's arguments, before any schema: input until checked.

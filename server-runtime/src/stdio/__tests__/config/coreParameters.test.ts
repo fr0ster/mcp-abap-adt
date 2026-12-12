@@ -559,6 +559,7 @@ describe('the YAML template and validation come from the table', () => {
     assert.deepStrictEqual(
       Object.keys(parsed).sort(),
       [
+        'annotations',
         'ashost',
         'auth-broker-path',
         'auth-debug',
@@ -597,6 +598,14 @@ describe('the YAML template and validation come from the table', () => {
         'unsafe',
       ].sort(),
     );
+    // RunScripts' bound and the readOnlyHint list: one row each.
+    assert.deepStrictEqual(
+      Object.keys(parsed['script-runs'] as object).sort(),
+      ['parallel', 'parallel-calls'],
+    );
+    assert.deepStrictEqual(Object.keys(parsed.annotations as object), [
+      'read-only-hint',
+    ]);
   });
 
   it('the validation refuses another binary keys and --transport', () => {

@@ -122,6 +122,28 @@ export function isScriptParallelCalls(note: Note): boolean {
   return boundNotes.has(note);
 }
 
+/**
+ * RunScripts: how many of the call's scripts run at once — the owner's
+ * bound of one call, stated per server — and what the call's scripts are
+ * not (no place of the session's runs, no handle).
+ */
+export function scriptRunsParallel(bound: number): Note {
+  const note = new Note(
+    minted,
+    `At most ${bound} run at once; the rest wait in order and start as these end. They run outside the session's runs and its limit, and only the call's result reports them.`,
+  );
+  callBoundNotes.add(note);
+  return note;
+}
+
+/** The notes `scriptRunsParallel` minted, whatever their bound. */
+const callBoundNotes = new WeakSet<Note>();
+
+/** Whether `note` is a call's bound note (`scriptRunsParallel`), whatever its bound. */
+export function isScriptRunsParallel(note: Note): boolean {
+  return callBoundNotes.has(note);
+}
+
 /** Whether and how `tool` runs in batch mode. */
 export function batchable(tool: string): Note {
   return new Note(minted, batchSentence(tool));

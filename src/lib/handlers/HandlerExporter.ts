@@ -44,6 +44,12 @@ import {
   withoutBackgroundParameter,
 } from '../backgroundRuns/tools.js';
 import { partsPerEnvelopeOf } from '../batch/phases.js';
+import {
+  readOnlyHintAnnotations,
+  readOnlyHintOption,
+  type ToolAnnotationsOption,
+  type ToolPattern,
+} from '../config/readOnlyHint.js';
 import { siblingRecordOf } from '../connectionFactory.js';
 import { requestsInFlightOf } from '../connectionKind.js';
 import { noopLogger } from '../handlerLogger.js';
@@ -74,7 +80,11 @@ import {
 } from '../scriptRuns/exporterContext.js';
 import { captureScriptTools, declaredReadOnly } from '../scriptRuns/front.js';
 import type { ScriptRunOwner } from '../scriptRuns/owner.js';
-import { type ScriptRunTools, scriptRunTools } from '../scriptRuns/port.js';
+import {
+  type ScriptRunBatchTools,
+  type ScriptRunTools,
+  scriptRunPorts,
+} from '../scriptRuns/port.js';
 import type { IScriptTools } from '../scriptRuns/scriptTools.js';
 import { sessionScriptRuns } from '../scriptRuns/sessionRuns.js';
 import type { LineMatchStrategy } from '../search-source/lineMatch.js';
@@ -82,7 +92,10 @@ import type { SapAnswerStrategy } from '../search-source/readFailure.js';
 import type { CodeAnalyzerFactory } from '../sourceParts/types.js';
 import { stateLoggerOf } from '../state/InstanceState.js';
 import { LiveSessionKeys, type SessionKey } from '../state/sessionKeys.js';
-import { registerStructuredTool } from '../structuredAnswers/registration';
+import {
+  registerStructuredTool,
+  type StructuredContentOptions,
+} from '../structuredAnswers/registration';
 import { statedSystemKind } from '../systemKind.js';
 import { plainToolAnswer } from '../toolResult.js';
 import { readOnlyToolNames } from '../toolSet.js';
@@ -184,6 +197,8 @@ class ExportedRegistry extends CompositeHandlersRegistry {
     private readonly scriptRuns: ScriptRunConfiguration | undefined,
     filterImplicitGroups: (groups: IHandlerGroup[]) => IHandlerGroup[],
     scriptView: ScriptView<IHandlerGroup> | undefined,
+    /** The exporter's read-only-hint list: a plain registration's when it states none. */
+    private readonly readOnlyHint: readonly ToolPattern[] | undefined,
   ) {
     // The plain groups copied: a group this registry adds or removes reaches
     // no other registry and none of the exporter's own paths.
@@ -196,6 +211,35 @@ class ExportedRegistry extends CompositeHandlersRegistry {
 
   override getHandlerGroups(): IHandlerGroup[] {
     return [...this.servedGroups];
+  }
+
+  /**
+   * A plain registration (`registerAllTools` on an `McpServer`) with the
+   * exporter's `toolAnnotations` where the options state no list of their
+   * own; a server reading the groups applies its own.
+   */
+  override registerAllTools(
+    server: McpServer,
+    options: StructuredContentOptions = {},
+  ): void {
+    super.registerAllTools(server, this.withReadOnlyHint(options));
+  }
+
+  /** One tool as `registerAllTools` registers it: the exporter's list where the options state none. */
+  override registerTool(
+    server: McpServer,
+    entry: HandlerEntry,
+    options: StructuredContentOptions = {},
+  ): void {
+    super.registerTool(server, entry, this.withReadOnlyHint(options));
+  }
+
+  private withReadOnlyHint(
+    options: StructuredContentOptions,
+  ): StructuredContentOptions {
+    return options.readOnlyHint !== undefined || this.readOnlyHint === undefined
+      ? options
+      : { ...options, readOnlyHint: this.readOnlyHint };
   }
 
   /**
@@ -326,6 +370,18 @@ interface ExporterScriptRuns {
  */
 export interface HandlerExporterOptions extends ToolActionPolicy {
   structuredContent?: boolean;
+  /**
+   * The MCP annotations of the tools this exporter registers
+   * (`registerOnServer`): `readOnlyHint` lists the tools registered with
+   * `readOnlyHint: true` — tool names, `Prefix*`, `*`; `[]` none. Absent:
+   * the run tools of the read-only script view (RunScripts design,
+   * "readOnlyHint"). A value pattern (`HandlerGet.CLASS`) makes the
+   * constructor throw. `createRegistry().registerAllTools(server)` applies
+   * it too; a server hosting `createRegistry()` applies its own list when
+   * it states one, otherwise its default — never the exporter's (it takes
+   * the hosting server's options, as `systemType`).
+   */
+  toolAnnotations?: ToolAnnotationsOption | undefined;
   /**
    * The logger of the handlers' context: the handlers `getHandlerEntries()`
    * hands out run with it, over the embedder's context logger, and a plain
@@ -595,6 +651,8 @@ export interface HandlerExporterOptions extends ToolActionPolicy {
  */
 export class HandlerExporter {
   private readonly structuredContent: boolean;
+  /** The configured read-only-hint list; absent, each definition's mark. */
+  private readonly readOnlyHint: readonly ToolPattern[] | undefined;
   private readonly logger: Logger;
   /** The tool policy on a server's own groups: the model view. */
   private readonly filterImplicitGroups: (
@@ -655,6 +713,7 @@ export class HandlerExporter {
 
   constructor(options?: HandlerExporterOptions) {
     this.structuredContent = options?.structuredContent === true;
+    this.readOnlyHint = readOnlyHintOption(options?.toolAnnotations);
     this.logger = options?.logger ?? noopLogger;
     this.statedLogger = options?.logger;
     this.sapAnswerStrategy = options?.sapAnswerStrategy;
@@ -849,6 +908,7 @@ export class HandlerExporter {
               dummyContext,
               scope,
               scriptRuns.owner.parallelCalls,
+              scriptRuns.owner.scriptRunsParallel,
             ),
           ]),
         embedderTools,
@@ -1048,7 +1108,7 @@ export class HandlerExporter {
         original(
           {
             ...context,
-            scriptRuns: this.scriptRunPort(scriptRuns, context, map, key),
+            ...this.scriptRunPort(scriptRuns, context, map, key),
           },
           args,
         ),
@@ -1056,7 +1116,8 @@ export class HandlerExporter {
   }
 
   /**
-   * The port of one call of a script-run tool (spec §4.1, §4.4, §6): the
+   * The ports of one call of a script-run tool — `RunScript`'s and
+   * `RunScripts`', over one source (spec §4.1, §4.4, §6): the
    * caller and owner key read on the call's connection — no stated
    * principal —; a start refused before anything is reserved when the run
    * could open no connection of its own (neither a connection the library
@@ -1069,11 +1130,14 @@ export class HandlerExporter {
     context: HandlerContext,
     map: RunMap,
     key: SessionKey | undefined,
-  ): ScriptRunTools {
+  ): {
+    readonly scriptRuns: ScriptRunTools;
+    readonly scriptRunBatch: ScriptRunBatchTools;
+  } {
     const connection = context.connection;
     const logger = context.logger;
     const signal = currentRequestSignal() ?? new AbortController().signal;
-    return scriptRunTools({
+    return scriptRunPorts({
       // A saved script by URI where the path serves ReadResource, read as
       // the server reads it: a `script` resource only.
       ...(resources?.readsScripts === true
@@ -1447,7 +1511,10 @@ export class HandlerExporter {
     new CompositeHandlersRegistry(this.handlerGroups).registerAllToolsOnCall(
       server,
       callContext,
-      { structuredContent: this.structuredContent },
+      {
+        structuredContent: this.structuredContent,
+        readOnlyHint: this.readOnlyHint,
+      },
     );
     if (this.scriptRuns !== undefined) {
       this.registerScriptTools(server, callContext, this.scriptRuns);
@@ -1528,6 +1595,10 @@ export class HandlerExporter {
               inputSchema: listed.inputSchema,
               outputSchema: listed.outputSchema,
               ...listed.search,
+              annotations: readOnlyHintAnnotations(
+                entry.toolDefinition,
+                this.readOnlyHint,
+              ),
             },
             this.structuredContent,
             (args: ToolArgs, extra) =>
@@ -1593,6 +1664,7 @@ export class HandlerExporter {
         undefined,
         this.filterImplicitGroups,
         this.registryScriptView([]),
+        this.readOnlyHint,
       );
     }
     // RunScript's scope decided from the tools a script may call before a
@@ -1622,6 +1694,7 @@ export class HandlerExporter {
       },
       this.filterImplicitGroups,
       this.registryScriptView(scriptRunGroups),
+      this.readOnlyHint,
     );
   }
 

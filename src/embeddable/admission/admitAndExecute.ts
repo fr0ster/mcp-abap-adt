@@ -162,11 +162,13 @@ export interface CallSite {
   readonly tools: ReadonlyMap<string, SiteTool>;
   /**
    * Step 4's registration: the call registered as active (the instance's,
-   * or the run's), refused when shutting down, run with its request signal.
+   * or the run's), refused when shutting down, run with its request signal
+   * — joined with `cancel`, the client's cancellation, when one is given.
    */
   track<T>(
     name: string,
     run: (signal: AbortSignal) => Promise<T>,
+    cancel?: AbortSignal,
   ): Promise<T | FailureAnswer>;
   /** A failure answered as a tool's: the failure reader, else `return_error`. */
   refusalAnswer(error: unknown): FailureAnswer;
@@ -366,12 +368,13 @@ export function executeValidated(
   site: CallSite,
   name: string,
   args: ToolArgs,
+  cancel?: AbortSignal,
 ): Promise<CallAnswer> {
   const tool = site.tools.get(name);
   if (tool === undefined) {
     return Promise.resolve(invalidParams(`Tool ${name} not found`));
   }
-  return execute(site, name, tool, args);
+  return execute(site, name, tool, args, cancel);
 }
 
 /**
@@ -387,51 +390,56 @@ function execute(
   name: string,
   tool: SiteTool,
   args: ToolArgs,
+  cancel?: AbortSignal,
 ): Promise<CallAnswer> {
   const declared = tool.stateHandleDeclared;
-  return site.track(name, async (signal): Promise<CallAnswer> => {
-    // Outside a long session a call that creates state is refused, and a
-    // handle that names none is not run as a call without one (spec §1.2):
-    // before anything else, a connection included.
-    const outside = site.sessionAdmission(
-      tool.entry,
-      declared ? withoutStateHandle(args) : args,
-    );
-    if (outside !== undefined) return outside;
-    if (name === 'ExecuteReadEnvelope') {
-      const reserved = site.envelopes.reserve(args.envelope_handle);
-      if ('refused' in reserved) {
-        return site.refusalAnswer(reserved.refused);
+  return site.track(
+    name,
+    async (signal): Promise<CallAnswer> => {
+      // Outside a long session a call that creates state is refused, and a
+      // handle that names none is not run as a call without one (spec §1.2):
+      // before anything else, a connection included.
+      const outside = site.sessionAdmission(
+        tool.entry,
+        declared ? withoutStateHandle(args) : args,
+      );
+      if (outside !== undefined) return outside;
+      if (name === 'ExecuteReadEnvelope') {
+        const reserved = site.envelopes.reserve(args.envelope_handle);
+        if ('refused' in reserved) {
+          return site.refusalAnswer(reserved.refused);
+        }
+        try {
+          return await runCall(
+            site,
+            tool.entry,
+            tool.checked,
+            declared ? withoutStateHandle(args) : args,
+            signal,
+          );
+        } finally {
+          site.envelopes.release(reserved.envelope);
+        }
       }
-      try {
-        return await runCall(
-          site,
-          tool.entry,
-          tool.checked,
-          declared ? withoutStateHandle(args) : args,
-          signal,
-        );
-      } finally {
-        site.envelopes.release(reserved.envelope);
-      }
-    }
-    // A core tool's loose schema keeps every key the call gave:
-    // `envelope_handle` and `background` are read, then every key its own
-    // schema does not declare is dropped (spec §5.2).
-    const envelope =
-      tool.envelopeDeclared === undefined
-        ? undefined
-        : envelopeArgsOf(args, tool.envelopeDeclared);
-    const given = envelope?.args ?? args;
-    return runCall(
-      site,
-      tool.entry,
-      tool.checked,
-      declared ? withoutStateHandle(given) : given,
-      signal,
-      envelope,
-    );
-  });
+      // A core tool's loose schema keeps every key the call gave:
+      // `envelope_handle` and `background` are read, then every key its own
+      // schema does not declare is dropped (spec §5.2).
+      const envelope =
+        tool.envelopeDeclared === undefined
+          ? undefined
+          : envelopeArgsOf(args, tool.envelopeDeclared);
+      const given = envelope?.args ?? args;
+      return runCall(
+        site,
+        tool.entry,
+        tool.checked,
+        declared ? withoutStateHandle(given) : given,
+        signal,
+        envelope,
+      );
+    },
+    cancel,
+  );
 }
 
 /**

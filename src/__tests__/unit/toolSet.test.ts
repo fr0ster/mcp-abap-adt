@@ -190,7 +190,12 @@ describe('the four tool sets', () => {
         },
         {
           group: 'CompactScriptRunHandlers',
-          tools: ['HandlerScriptRun', 'HandlerScriptStop', 'HandlerScriptGet'],
+          tools: [
+            'HandlerScriptRun',
+            'HandlerScriptRuns',
+            'HandlerScriptStop',
+            'HandlerScriptGet',
+          ],
         },
         {
           group: 'CompactLeftoverSessionHandlers',
@@ -220,7 +225,12 @@ describe('the four tool sets', () => {
         },
         {
           group: 'CompactScriptRunHandlers',
-          tools: ['HandlerScriptRun', 'HandlerScriptStop', 'HandlerScriptGet'],
+          tools: [
+            'HandlerScriptRun',
+            'HandlerScriptRuns',
+            'HandlerScriptStop',
+            'HandlerScriptGet',
+          ],
         },
         {
           group: 'CompactLeftoverSessionListHandlers',

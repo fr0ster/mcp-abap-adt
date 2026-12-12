@@ -12,6 +12,7 @@ import {
 import type {
   AbapGitRestrictionSignal,
   ApprovedEndpoint,
+  ToolAnnotationsOption,
 } from '@mcp-abap-adt/lib/config';
 import {
   BaseMcpServer,
@@ -153,6 +154,13 @@ export interface StdioServerOptions {
   readBuffer?: ReadBufferSettings | undefined;
   structuredContent?: boolean | undefined;
   /**
+   * The tools' MCP annotations (`--read-only-hint-actions`): `readOnlyHint`
+   * lists the tools registered with `readOnlyHint: true`; `[]` none.
+   * Absent: the run tools of the read-only sets. A value pattern is refused
+   * at construction.
+   */
+  toolAnnotations?: ToolAnnotationsOption | undefined;
+  /**
    * `--deferred-logon`: the launcher calls no `connectAtStart`; the first
    * tool call that needs the connection makes it. Absent: `false`.
    */
@@ -275,6 +283,9 @@ export class StdioServer extends BaseMcpServer {
       // The read buffer: the process's one instance's own.
       readBuffer: readBufferMaker(opts?.readBuffer)(),
       structuredContent: opts?.structuredContent,
+      ...(opts?.toolAnnotations !== undefined && {
+        toolAnnotations: opts.toolAnnotations,
+      }),
       // The responsible rules, once, at the start (`connectAtStart`).
       systemContextResolver: defaultSystemContextResolver,
       systemContextRules: responsibleRules,

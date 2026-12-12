@@ -306,6 +306,8 @@ const VERBS: Readonly<Record<string, readonly string[]>> = {
 /** The compact tools whose action is not their last action word. */
 const ACTION_OF: Readonly<Record<string, string>> = {
   HandlerCheckRun: 'Check',
+  // Runs several scripts: its action is Run, the plural its object's.
+  HandlerScriptRuns: 'Run',
 };
 
 /** The tools whose name holds no action word: their purpose names the function. */

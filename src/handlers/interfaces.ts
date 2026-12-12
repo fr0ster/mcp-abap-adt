@@ -16,7 +16,10 @@ import type {
   SystemContextRules,
 } from '../lib/requestSystemResolution';
 import type { ResourceTools } from '../lib/resources/port';
-import type { ScriptRunTools } from '../lib/scriptRuns/port';
+import type {
+  ScriptRunBatchTools,
+  ScriptRunTools,
+} from '../lib/scriptRuns/port';
 import type { LineMatchStrategy } from '../lib/search-source/lineMatch';
 import type { SapAnswerStrategy } from '../lib/search-source/readFailure';
 import type { ReadBufferScope } from '../lib/sourceParts/readBuffer';
@@ -56,6 +59,12 @@ export interface HandlerContext {
    * owner of script runs.
    */
   scriptRuns?: ScriptRunTools;
+  /**
+   * RunScripts' port, for this instance and this call — apart from
+   * `scriptRuns`, so a context serving only `RunScript` still type-checks;
+   * absent, `RunScripts` answers `script_runs_unavailable`.
+   */
+  scriptRunBatch?: ScriptRunBatchTools;
   /** Resources of the authenticated caller, including in a detached script. */
   resources?: ResourceTools;
   /**

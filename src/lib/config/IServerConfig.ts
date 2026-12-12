@@ -127,6 +127,20 @@ export interface IServerConfig {
   scriptParallelCalls?: number | undefined;
 
   /**
+   * How many scripts of one RunScripts call run at once
+   * (`--script-runs-parallel`, `MCP_SCRIPT_RUNS_PARALLEL`,
+   * `script-runs.parallel`): a whole number from 1. Absent: 16.
+   */
+  scriptRunsParallel?: number | undefined;
+
+  /**
+   * The tools registered with `readOnlyHint` (`--read-only-hint-actions`,
+   * `MCP_READ_ONLY_HINT_ACTIONS`, `annotations.read-only-hint`): tool-name
+   * patterns, checked; `[]` (`none`) marks none. Absent: the default.
+   */
+  readOnlyHintActions?: readonly string[] | undefined;
+
+  /**
    * Whether the binary serves the data tools (`--enable-data-tools`,
    * `MCP_ENABLE_DATA_TOOLS`, `enable-data-tools`). Default `false`.
    */

@@ -44,9 +44,9 @@ premise only; `GetAbapGitBranchInfo`, `GetAbapGitModifiedObjects` and `GetAbapGi
 `SwitchAbapGitBranch` on premise only), core-ro 135, compact 41, compact-ro 22. Each count is without the data tools:
 `--enable-data-tools` adds `GetSqlQuery` and `GetTableContents` to core and core-ro, and
 `HandlerGetData` (the 31st, the 18th) to compact and compact-ro; and without the script and resource
-tools added by a launcher on Node 22.13 or later. Core and core-ro add `RunScript`, `StopScript`
-and `GetScriptRun`. Compact and compact-ro add `HandlerScriptRun`, `HandlerScriptStop` and
-`HandlerScriptGet`. All four sets add `WriteResource`, `WriteScript`, `ReadResource`, `ListResources` and `DiscardResource` ([Script runs](SCRIPT_RUNS.md#resources-for-scripts); `ListResources` and `DiscardResource` new in 26.5.1, `WriteScript` in 26.5.8).
+tools added by a launcher on Node 22.13 or later. Core and core-ro add `RunScript`, `RunScripts`,
+`StopScript` and `GetScriptRun`. Compact and compact-ro add `HandlerScriptRun`, `HandlerScriptRuns`,
+`HandlerScriptStop` and `HandlerScriptGet` (`RunScripts` and `HandlerScriptRuns` new in 26.6.0). All four sets add `WriteResource`, `WriteScript`, `ReadResource`, `ListResources` and `DiscardResource` ([Script runs](SCRIPT_RUNS.md#resources-for-scripts); `ListResources` and `DiscardResource` new in 26.5.1, `WriteScript` in 26.5.8).
 stdio adds the leftover-session tools — list and logoff in the full sets, the
 list alone in the read-only ones; Streamable HTTP
 adds the long session instead — `SessionOpen` and `SessionClose` in the full sets, `HandlerSession`
@@ -358,7 +358,7 @@ the compact tool set of `@mcp-abap-adt/lib/tool-set` on every transport.
   (lib only: the model's tools by name, whatever the lists say). The model view is what it hands
   out and registers; the script view is what a run's map holds. `toolAccess(denied, policy,
   options)` answers both questions ([Script-only actions](ACCESS_RESTRICTIONS.md#script-only-actions)). `accessChecks` applies the call-time restrictions. It also takes `scriptRuns` (26.3.0),
-  which adds `RunScript`, `StopScript` and `GetScriptRun` to every path it serves, with the same tool policy as the other tools but beside a script-only list, where only an exact deny or a stated `defaultAction: 'deny'` closes them ([The script-run tools](ACCESS_RESTRICTIONS.md#the-script-run-tools), [Script runs](SCRIPT_RUNS.md#channels-an-embedder-serves));
+  which adds `RunScript`, `RunScripts` (26.6.0), `StopScript` and `GetScriptRun` to every path it serves, with the same tool policy as the other tools but beside a script-only list, where only an exact deny or a stated `defaultAction: 'deny'` closes them. `RunScripts` follows `RunScript`'s verdict, unless an entry names the plural and not its base: an exact `deny: RunScripts` or a deny pattern matching only the plural closes it alone, and an exact `allow: RunScripts` opens it while `RunScript` is closed ([The script-run tools](ACCESS_RESTRICTIONS.md#the-script-run-tools), [Script runs](SCRIPT_RUNS.md#channels-an-embedder-serves));
   without it no path carries a script tool.
 - `BaseMcpServer` / `EmbeddableMcpServer` take `accessChecks` (`IAccessChecks`): checked once per
   call before the call's connection is taken, on the server's own path (`registerHandlers`),

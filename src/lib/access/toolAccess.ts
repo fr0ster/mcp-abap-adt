@@ -14,7 +14,11 @@
 import { BaseHandlerGroup } from '../handlers/base/BaseHandlerGroup.js';
 import type { IHandlerGroup } from '../handlers/interfaces.js';
 import { scriptEligible } from '../scriptRuns/eligibility.js';
-import { isScriptRunTool, SCRIPT_RUN_TOOL_NAMES } from '../scriptRuns/tools.js';
+import {
+  accessBaseOf,
+  isScriptRunTool,
+  SCRIPT_RUN_TOOL_NAMES,
+} from '../scriptRuns/tools.js';
 import {
   type DeniedActions,
   namesText,
@@ -23,6 +27,7 @@ import {
 import { NarrowedHandlerGroup } from './NarrowedHandlerGroup.js';
 import {
   offers,
+  ownVerdict,
   type PreparedView,
   prepared,
   underRules,
@@ -98,17 +103,15 @@ export interface ToolAccess {
   closedForEveryone(groups: readonly IHandlerGroup[]): number;
 }
 
-/** `groups` with each `BaseHandlerGroup` cut to the ceiling's names. */
+/** `groups` with each `BaseHandlerGroup` cut to the tools the ceiling keeps. */
 function underCeiling(
   groups: readonly IHandlerGroup[],
-  ceiling: ReadonlySet<string>,
+  keeps: (name: string) => boolean,
 ): IHandlerGroup[] {
   return groups.map((group) => {
     if (!(group instanceof BaseHandlerGroup)) return group;
     const entries = group.getHandlers();
-    const kept = entries.filter((entry) =>
-      ceiling.has(entry.toolDefinition.name),
-    );
+    const kept = entries.filter((entry) => keeps(entry.toolDefinition.name));
     return kept.length === entries.length
       ? group
       : new NarrowedHandlerGroup(group, kept);
@@ -128,6 +131,7 @@ function wholeView(): PreparedView {
     defaultAllowed: true,
     defaultDenyStated: false,
     exactDenied: new Set(),
+    denyList: [],
     scriptOnlyGiven: false,
   });
 }
@@ -166,6 +170,7 @@ export function toolAccess(
     defaultAllowed,
     defaultDenyStated,
     exactDenied,
+    denyList: denied,
     // Beside a script-only list the script-run tools follow §5.4 alone, so
     // no script-only entry reaches them.
     scriptOnlyGiven,
@@ -179,6 +184,7 @@ export function toolAccess(
     defaultAllowed,
     defaultDenyStated,
     exactDenied,
+    denyList: denied,
     scriptOnlyGiven: false,
   });
   const script = prepared({
@@ -194,13 +200,30 @@ export function toolAccess(
     defaultAllowed,
     defaultDenyStated,
     exactDenied,
+    denyList: denied,
     scriptOnlyGiven: false,
   });
+
+  /**
+   * Whether the ceiling keeps `name`: by name; a tool that takes another's
+   * verdict (RunScripts, HandlerScriptRuns) as its base tool is kept,
+   * unless a deny entry names it and not its base.
+   */
+  function ceilingKeeps(names: ReadonlySet<string>, name: string): boolean {
+    const base = accessBaseOf(name);
+    if (base === undefined) return names.has(name);
+    return (
+      (names.has(name) || names.has(base)) &&
+      ownVerdict(model.rules, name, base) !== 'closed'
+    );
+  }
 
   function forModel(groups: readonly BaseHandlerGroup[]): BaseHandlerGroup[];
   function forModel(groups: readonly IHandlerGroup[]): IHandlerGroup[];
   function forModel(groups: readonly IHandlerGroup[]): IHandlerGroup[] {
-    if (ceiling !== undefined) return underCeiling(groups, ceiling);
+    if (ceiling !== undefined) {
+      return underCeiling(groups, (name) => ceilingKeeps(ceiling, name));
+    }
     if (!restricts && !scriptOnlyGiven) return [...groups];
     return underRules(groups, model);
   }
@@ -220,7 +243,7 @@ export function toolAccess(
       if (caller === 'script') return offers(script, tool, value);
       if (ceiling === undefined) return offers(model, tool, value);
       // The ceiling's tools are whole: what the tool offers, unnarrowed.
-      return ceiling.has(tool) && offers(wholeView(), tool, value);
+      return ceilingKeeps(ceiling, tool) && offers(wholeView(), tool, value);
     },
     hasScriptView() {
       return scriptOnlyGiven || ceiling !== undefined;

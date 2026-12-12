@@ -978,7 +978,8 @@ for (const transportName of [
         // The script runs and the two resource tools: five more.
         // ListResources and DiscardResource (26.5.1): two more.
         // WriteScript (26.5.8): one more.
-        assert.equal(full.tools.length, onStdio || onHttp ? 304 : 302);
+        // RunScripts: one more.
+        assert.equal(full.tools.length, onStdio || onHttp ? 305 : 303);
         {
           const actual = full.tools;
           for (const expected of [
@@ -1010,7 +1011,8 @@ for (const transportName of [
         // The script runs and the two resource tools: five more.
         // ListResources and DiscardResource (26.5.1): two more.
         // WriteScript (26.5.8): one more.
-        assert.equal(fullRo.tools.length, onStdio ? 147 : onHttp ? 148 : 146);
+        // RunScripts: one more.
+        assert.equal(fullRo.tools.length, onStdio ? 148 : onHttp ? 149 : 147);
         for (const name of [
           'GetBackgroundRun',
           'ListBackgroundRuns',
@@ -1069,11 +1071,12 @@ for (const transportName of [
         // three background-run tools beside the run tool, HandlerBatch, and on
         // stdio the leftover-session list and logoff (no set serves a resume);
         // without --enable-data-tools, not HandlerGetData: 28 of the 29;
-        // HandlerAbapGitGet and HandlerAbapGit, always listed; the three
-        // script-run tools and the five resource tools (WriteScript 26.5.8).
+        // HandlerAbapGitGet and HandlerAbapGit, always listed; the four
+        // script-run tools (HandlerScriptRuns) and the five resource tools
+        // (WriteScript 26.5.8).
         assert.equal(
           compact.tools.length,
-          28 + 4 + 1 + 3 + 1 + 2 + 8 + (onStdio ? 2 : 0) + (onHttp ? 1 : 0),
+          28 + 4 + 1 + 3 + 1 + 2 + 9 + (onStdio ? 2 : 0) + (onHttp ? 1 : 0),
         );
         {
           const actual = compact.tools;
@@ -1090,16 +1093,21 @@ for (const transportName of [
         // tools of the long reads, HandlerBatch, and on stdio the
         // leftover-session list; without --enable-data-tools, not
         // HandlerGetData: 16 of the 17; HandlerAbapGitGet, always listed;
-        // the three script-run tools and the five resource tools (WriteScript 26.5.8).
+        // the four script-run tools (HandlerScriptRuns) and the five resource
+        // tools (WriteScript 26.5.8).
         assert.equal(
           compactRo.tools.length,
-          16 + 3 + 1 + 1 + 8 + (onStdio ? 1 : 0) + (onHttp ? 1 : 0),
+          16 + 3 + 1 + 1 + 9 + (onStdio ? 1 : 0) + (onHttp ? 1 : 0),
         );
         assert.ok(compactRo.tools.includes('HandlerBackgroundRunGet'));
         assert.ok(compactRo.tools.includes('HandlerGet'));
         assert.ok(compactRo.tools.includes('HandlerGetPartial'));
         assert.ok(compactRo.tools.includes('HandlerDeletionCheck'));
         assert.ok(compactRo.tools.includes('HandlerBatch'));
+        assert.ok(compactRo.tools.includes('HandlerScriptRuns'));
+        assert.ok(compact.tools.includes('HandlerScriptRuns'));
+        assert.ok(full.tools.includes('RunScripts'));
+        assert.ok(fullRo.tools.includes('RunScripts'));
         // Batch mode is the compact sets': no full binary serves a batch tool.
         for (const tools of [full.tools, fullRo.tools]) {
           assert.ok(!tools.includes('HandlerBatch'));

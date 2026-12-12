@@ -137,8 +137,8 @@ say.
 
 ### The script-run tools
 
-`RunScript`, `StopScript`, `GetScriptRun` and, in the compact binaries, `HandlerScriptRun`,
-`HandlerScriptStop` and `HandlerScriptGet` are the model's way to start, read and stop scripts.
+`RunScript`, `RunScripts`, `StopScript`, `GetScriptRun` and, in the compact binaries, `HandlerScriptRun`,
+`HandlerScriptRuns`, `HandlerScriptStop` and `HandlerScriptGet` are the model's way to start, read and stop scripts.
 Script-only never hides them: a script-only pattern skips them, so `script-only-actions: ['*']`
 leaves the model these tools.
 
@@ -154,10 +154,20 @@ leaves the model these tools.
   - once closed, only an exact allow entry opens them again.
 - With no script-only list, deny and the default reach them as for any tool.
 
+**`RunScripts` (`HandlerScriptRuns`) takes `RunScript`'s verdict (`HandlerScriptRun`'s)**, whatever produced it
+(deny, allow, script-only, a pattern, a model ceiling), unless an entry names the plural and not its base:
+
+- an exact `deny: RunScripts`, or a deny pattern that matches only the plural (`RunScripts*`), closes it alone;
+- an exact `allow: RunScripts` opens it while `RunScript` is closed (allow entries are exact names);
+- patterns matching both (`Run*`, `*`) reach both alike.
+
+So a configuration that closes `RunScript` closes `RunScripts` with no new entry. To keep single runs out and
+allow the parallel call: `deny: RunScript` and `allow: RunScripts`. See [`RunScripts`](SCRIPT_RUNS.md#runscripts).
+
 ### Examples
 
 In every example the server serves `GetClass`, `UpdateClass`, `GetProgram`, `GetTable` and the
-script-run tools `RunScript`, `StopScript` and `GetScriptRun`. Each example lists the tools the
+script-run tools `RunScript`, `RunScripts`, `StopScript` and `GetScriptRun`. Each example lists the tools the
 model sees and the tools a script reaches.
 
 YAML:
@@ -167,7 +177,7 @@ restrictions:
   script-only-actions: [GetClass, UpdateClass]
 ```
 
-- Model sees: `GetProgram`, `GetTable`, `RunScript`, `StopScript`, `GetScriptRun`
+- Model sees: `GetProgram`, `GetTable`, `RunScript`, `RunScripts`, `StopScript`, `GetScriptRun`
 - Scripts reach: `GetClass`, `UpdateClass`, `GetProgram`, `GetTable`
 
 The same list on the command line, and in the environment:
@@ -186,7 +196,7 @@ restrictions:
   allow-actions: [GetProgram]
 ```
 
-- Model sees: `GetProgram`, `RunScript`, `StopScript`, `GetScriptRun`
+- Model sees: `GetProgram`, `RunScript`, `RunScripts`, `StopScript`, `GetScriptRun`
 - Scripts reach: `GetClass`, `UpdateClass`, `GetProgram`, `GetTable`
 
 Script-only with deny. Script-only wins, so the model keeps the script-run tools and scripts get
@@ -198,10 +208,10 @@ restrictions:
   script-only-actions: [GetClass, UpdateClass]
 ```
 
-- Model sees: `RunScript`, `StopScript`, `GetScriptRun`
+- Model sees: `RunScript`, `RunScripts`, `StopScript`, `GetScriptRun`
 - Scripts reach: `GetClass`, `UpdateClass`
 
-An exact deny of a script-run tool still closes it:
+An exact deny of a script-run tool still closes it; `RunScripts` follows `RunScript`, so `deny-actions: [RunScript]` hides both:
 
 ```yaml
 restrictions:
@@ -222,7 +232,7 @@ restrictions:
   script-only-actions: [GetClass]
 ```
 
-- Model sees: `RunScript`, `StopScript`, `GetScriptRun`
+- Model sees: `RunScript`, `RunScripts`, `StopScript`, `GetScriptRun`
 - Scripts reach: `GetClass`
 
 Without the three allow entries the model would see nothing.
@@ -261,13 +271,18 @@ while `may` answers for its tools as the lists say: restricting such a group is 
 
 **The model ceiling is for embedders only.** `modelCeiling` (a `ReadonlySet<string>` of tool
 names, passed in `ToolAccessOptions` or to `HandlerExporter`) fixes the model's tools: the model
-sees exactly the ceiling's tools that the server serves, whatever allow, deny and script-only say, and no setting
-widens it. Allow, deny and script-only then decide what scripts may call. `SCRIPT_MODEL_CEILING`
-is the six script-run tools plus `ListResources`, `ReadResource`, `WriteResource`, `WriteScript`
-and `DiscardResource`, the ceiling the tiny packages will pass; no binary passes a ceiling yet.
-No flag, variable or YAML key reads it. With the
-ceiling and the first example's list, the model sees `RunScript`, `StopScript` and `GetScriptRun`,
-and scripts reach what the lists leave them.
+sees the ceiling's tools that the server serves, whatever allow, deny and script-only say, and no setting
+widens it. One exception narrows it: `RunScripts` (`HandlerScriptRuns`) stays under the ceiling as
+its base tool's companion, but a deny entry that names the plural and not its base (an exact
+`deny: RunScripts`, or a deny pattern matching only the plural) hides it from the model there too,
+unless an exact `allow: RunScripts` opens it again.
+Allow, deny and script-only then decide what scripts may call. `SCRIPT_MODEL_CEILING`
+is the eight script-run tools (`RunScript`, `RunScripts`, `StopScript`, `GetScriptRun`,
+`HandlerScriptRun`, `HandlerScriptRuns`, `HandlerScriptStop`, `HandlerScriptGet`) plus
+`ListResources`, `ReadResource`, `WriteResource`, `WriteScript` and `DiscardResource`, the ceiling
+the tiny packages will pass; no binary passes a ceiling yet. No flag, variable or YAML key reads it.
+With the ceiling and the first example's list, the model sees `RunScript`, `RunScripts`,
+`StopScript` and `GetScriptRun`, and scripts reach what the lists leave them.
 
 ## Denied actions
 

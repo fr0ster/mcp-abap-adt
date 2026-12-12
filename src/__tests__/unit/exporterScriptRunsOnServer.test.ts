@@ -40,7 +40,7 @@ import {
   until,
 } from './scriptRuns/runHarness';
 
-const SCRIPT_TOOLS = ['RunScript', 'StopScript', 'GetScriptRun'];
+const SCRIPT_TOOLS = ['RunScript', 'RunScripts', 'StopScript', 'GetScriptRun'];
 
 const admitAll: IScriptTools = { admit: () => ({ allowed: true }) };
 
@@ -188,7 +188,7 @@ describe('registerOnServer with scriptRuns: the tools listed', () => {
     }
   });
 
-  it('setting only scriptRuns lists exactly RunScript, StopScript and GetScriptRun beside the others', async () => {
+  it('setting only scriptRuns lists exactly RunScript, RunScripts, StopScript and GetScriptRun beside the others', async () => {
     const s = stand();
     const plain = await onServer(
       new HandlerExporter({ systemType: 'onprem' }),
@@ -205,9 +205,12 @@ describe('registerOnServer with scriptRuns: the tools listed', () => {
         after.filter((name) => !before.includes(name)).sort(),
         [...SCRIPT_TOOLS].sort(),
       );
-      assert.equal(after.length, before.length + 3);
+      assert.equal(after.length, before.length + SCRIPT_TOOLS.length);
       // Registered after the other tools.
-      assert.deepEqual(after.slice(-3).sort(), [...SCRIPT_TOOLS].sort());
+      assert.deepEqual(
+        after.slice(-SCRIPT_TOOLS.length).sort(),
+        [...SCRIPT_TOOLS].sort(),
+      );
     } finally {
       await plain.close();
       await withRuns.close();
@@ -230,6 +233,34 @@ describe('registerOnServer with scriptRuns: the tools listed', () => {
           RunScriptReadOnly.description,
           DEFAULT_PARALLEL_CALLS,
         ),
+      );
+    } finally {
+      await served.close();
+    }
+  });
+
+  it("RunScripts states the owner's bounds: its scripts at once and each script's calls", async () => {
+    const s = stand({ scriptRunsParallel: 3 });
+    const served = await onServer(
+      exporterOf(s).exporter,
+      sapConnection('from', 'RUN_USER'),
+    );
+    try {
+      const runScripts = (await served.client.listTools()).tools.find(
+        (tool) => tool.name === 'RunScripts',
+      );
+      const description = runScripts?.description ?? '';
+      assert.ok(
+        description.includes(
+          "At most 3 run at once; the rest wait in order and start as these end. They run outside the session's runs and its limit, and only the call's result reports them.",
+        ),
+        description,
+      );
+      assert.ok(
+        description.includes(
+          `Runs up to ${DEFAULT_PARALLEL_CALLS} SAP sessions at once`,
+        ),
+        description,
       );
     } finally {
       await served.close();
@@ -609,6 +640,48 @@ describe('a run started on registerOnServer', () => {
       await exporter.endSession(served.server);
     } finally {
       await served.close();
+    }
+  });
+
+  it('RunScripts whose session ends while its provider is pending is refused state_unavailable: no scope, no source asked, nothing started', async (t) => {
+    const s = stand({ scriptRunsParallel: 1 });
+    t.after(() => s.owner.killAll());
+    const { exporter } = exporterOf(s);
+    const from = sapConnection('from', 'RUN_USER');
+    // Every caller lookup a start makes reads the connection's system
+    // information: counted, so a source asked after the end shows.
+    let lookups = 0;
+    const answerRequest = from.makeAdtRequest.bind(from);
+    from.makeAdtRequest = (async (options) => {
+      if (options.url.includes('systeminformation')) lookups += 1;
+      return answerRequest(options);
+    }) as IAbapConnection['makeAdtRequest'];
+    const server = new McpServer({ name: 'embedder', version: '1.0.0' });
+    const asked = deferred();
+    const provided = deferred();
+    exporter.registerOnServer(server, async () => {
+      asked.resolve();
+      await provided.promise;
+      return from;
+    });
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: 'embedder-client', version: '1.0.0' });
+    await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
+    try {
+      const answer = client.callTool({
+        name: 'RunScripts',
+        arguments: { runs: [{ script: 'return 1' }, { script: 'return 2' }] },
+      });
+      await asked.promise;
+      await exporter.endSession(server);
+      provided.resolve();
+      const document = documentOf(await answer);
+      assert.equal(document.error, 'state_unavailable');
+      assert.equal(lookups, 0);
+      assert.equal(s.runner.children.length, 0);
+      assert.equal(s.owner.heldRuns(), 0);
+    } finally {
+      await client.close();
     }
   });
 

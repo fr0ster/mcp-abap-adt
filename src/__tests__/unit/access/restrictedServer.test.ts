@@ -340,7 +340,12 @@ async function rawCall(
   return { ...answer, id: 0 };
 }
 
-const SCRIPT_RUN_TOOLS = ['GetScriptRun', 'RunScript', 'StopScript'];
+const SCRIPT_RUN_TOOLS = [
+  'GetScriptRun',
+  'RunScript',
+  'RunScripts',
+  'StopScript',
+];
 
 describe('script-only tools on the server', () => {
   const servers: EmbeddableMcpServer[] = [];

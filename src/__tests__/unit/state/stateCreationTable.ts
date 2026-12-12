@@ -54,7 +54,9 @@ export const STATE_CREATING: Readonly<Record<string, StateCreation>> = {
   WriteScript: true,
   // Runs.
   RunScript: true,
+  RunScripts: true,
   HandlerScriptRun: true,
+  HandlerScriptRuns: true,
 };
 
 /**

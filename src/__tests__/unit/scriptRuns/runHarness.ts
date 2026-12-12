@@ -692,6 +692,8 @@ export interface StandOptions {
   runner?: ScriptRunner;
   /** The owner's bound of calls in flight per run; absent, its default. */
   parallelCalls?: number;
+  /** The owner's bound of scripts of one RunScripts call; absent, its default. */
+  scriptRunsParallel?: number;
   /** Tools the snapshot serves beside the test tools. */
   entries?: readonly HandlerEntry[];
   /**
@@ -721,6 +723,9 @@ export function stand(options: StandOptions = {}): Stand {
     runner: options.runner ?? runner,
     ...(options.parallelCalls !== undefined
       ? { parallelCalls: options.parallelCalls }
+      : {}),
+    ...(options.scriptRunsParallel !== undefined
+      ? { scriptRunsParallel: options.scriptRunsParallel }
       : {}),
   });
   const seen: Seen[] = [];

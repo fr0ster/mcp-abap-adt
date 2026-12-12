@@ -359,6 +359,11 @@ export class ScriptRun {
     unregister: () => void,
     /** The process's interruption (the host's shutdown). */
     shutdown: AbortSignal,
+    /**
+     * A run of one call (RunScripts): outside the session's runs — the
+     * owner's `list`, `get` and `stop` never show or touch it.
+     */
+    readonly callLocal: boolean = false,
   ) {
     this.unregister = unregister;
     // The cleanup's lock releases are cut by the host's shutdown alone: its

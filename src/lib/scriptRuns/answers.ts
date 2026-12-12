@@ -6,13 +6,28 @@
  */
 
 import type { HandlerContext } from '../../handlers/interfaces';
+import type { RunScriptsItem } from '../../handlers/script_run/handleRunScripts';
 import { shutdownRefusalAnswer } from '../activeTools';
-import type { FailureAnswer } from '../auth/answerFailure';
-import { ServerRefusal, scriptRunLimitWords } from '../auth/serverRefusal';
-import type { JsonObject } from '../json';
+import {
+  type FailureAnswer,
+  failureAnswerPayload,
+  failurePayload,
+} from '../auth/answerFailure';
+import { shutdownRefusal } from '../auth/failures';
+import {
+  ServerRefusal,
+  scriptRunLimitWords,
+  scriptUriRefusalCode,
+  serverRefusalOf,
+} from '../auth/serverRefusal';
+import type { AnswerObject, JsonObject } from '../json';
+import { throwIfRequestAborted } from '../requestSignal';
+import { return_error } from '../utils';
+import type { CallScope } from './callRuns';
 import type { ScriptRunAnswer, ScriptRunListing } from './contract';
-import type { ScriptRunTools } from './port';
-import type { StartAnswer } from './start';
+import type { ScriptRunBatchTools, ScriptRunTools } from './port';
+import type { ScriptRunStoppedBy } from './run';
+import type { StartAnswer, StartRefusal } from './start';
 
 /** A script-run tool's answer: one JSON text. */
 export interface ScriptRunToolAnswer {
@@ -41,8 +56,12 @@ export function startDocument(started: StartAnswer) {
 
 /** `GetScriptRun`'s document for one run (spec §4), its members in the spec's order. */
 export function runDocument(handle: string, answer: ScriptRunAnswer) {
+  return { handle, ...endedDocument(answer) };
+}
+
+/** A run's document without its handle: a `RunScripts` item's (its runs have none). */
+export function endedDocument(answer: ScriptRunAnswer) {
   return {
-    handle,
     state: answer.state,
     ...(answer.stopped_by !== undefined
       ? { stopped_by: answer.stopped_by }
@@ -114,6 +133,166 @@ export async function answerScriptStarted(
   const wait = typeof source === 'string' || source.wait !== false;
   if (!wait) return json(startDocument(started));
   return json(runDocument(started.handle, await started.ended()));
+}
+
+function batchOf(context: HandlerContext): ScriptRunBatchTools {
+  const port = context.scriptRunBatch;
+  if (port === undefined) throw new ServerRefusal('script_runs_unavailable');
+  return port;
+}
+
+/** A `RunScripts` item's document. */
+type ItemDocument =
+  | ReturnType<typeof endedDocument>
+  | { readonly state: 'failed'; readonly error: AnswerObject }
+  | { readonly state: 'stopped'; readonly stopped_by: ScriptRunStoppedBy };
+
+/**
+ * An item that failed outside its run — before it started, or its end not
+ * read: `failed`, with the payload `return_error` answers for the throw.
+ */
+function failedOutsideRun(error: unknown): ItemDocument {
+  return { state: 'failed', error: failureAnswerPayload(return_error(error)) };
+}
+
+/** An item whose start was refused with nothing reserved. */
+function refusedStart(refused: StartRefusal): ItemDocument {
+  if (refused.refused === 'shutdown') {
+    return { state: 'failed', error: failurePayload(shutdownRefusal()) };
+  }
+  return failedOutsideRun(
+    new ServerRefusal('script_run_limit', scriptRunLimitWords(refused.limit)),
+  );
+}
+
+/**
+ * Each item's script, `script_uri` read — in input order, the scope read
+ * after each read: `undefined` once it stopped (nothing starts). A uri not
+ * read refuses the call whole, with `RunScript`'s reason and the item's
+ * index.
+ */
+async function resolveScripts(
+  port: ScriptRunBatchTools,
+  runs: readonly RunScriptsItem[],
+  scope: CallScope,
+): Promise<string[] | undefined> {
+  const scripts: string[] = [];
+  for (const [index, item] of runs.entries()) {
+    if (scope.stopped) return undefined;
+    if (item.script !== undefined) {
+      scripts.push(item.script);
+      continue;
+    }
+    const uri = item.script_uri;
+    if (uri === undefined || port.readScript === undefined) {
+      throw new ServerRefusal('resource_not_available', { item: index });
+    }
+    let text: string;
+    try {
+      text = await port.readScript(uri);
+    } catch (error) {
+      const refusal = serverRefusalOf(error);
+      const code =
+        refusal === undefined ? undefined : scriptUriRefusalCode(refusal.code);
+      if (code === undefined) throw error;
+      throw new ServerRefusal(code, { item: index });
+    }
+    scripts.push(text);
+  }
+  return scope.stopped ? undefined : scripts;
+}
+
+/**
+ * Runs several scripts in one call (RunScripts): outside the session's
+ * runs — no place of its limit, no record, no handle —, up to the call's
+ * bound (`scriptRunsParallel`) at once, the rest in the call's FIFO, each
+ * admitted to a place in input order as one of the call's scripts ends.
+ * Every script is resolved first: a `script_uri` not read refuses the call
+ * whole, nothing started. The call answers once every script ended:
+ * `{ runs: [ … ] }` in input order, each its run's document without a
+ * handle; an item that failed before its run started `failed` with its
+ * refusal's document. One failure keeps the rest.
+ *
+ * The request's abort, the session's end and the host's shutdown stop the
+ * call's scope: every running script through its own stop, no queued one
+ * starts (answered `stopped`); an aborted call answers nothing. No timer:
+ * a script whose connection source never answers keeps its cleanup, and so
+ * the call, waiting.
+ */
+export async function answerScriptsStarted(
+  context: HandlerContext,
+  source: { runs: readonly RunScriptsItem[] },
+  signal: AbortSignal,
+): Promise<ScriptRunToolAnswer | FailureAnswer> {
+  const port = batchOf(context);
+  // The scope opened before the first await: the session's end and the
+  // shutdown reach the call from here on.
+  const scope = port.openCall();
+  if ('refused' in scope) return shutdownRefusalAnswer();
+  let stoppedBy: ScriptRunStoppedBy = 'stop';
+  scope.onStop((by) => {
+    stoppedBy = by;
+  });
+  const abort = () => scope.stop();
+  signal.addEventListener('abort', abort, { once: true });
+  if (signal.aborted) scope.stop();
+  try {
+    const scripts = await resolveScripts(port, source.runs, scope);
+    const documents: Array<ItemDocument | undefined> = source.runs.map(
+      () => undefined,
+    );
+    if (scripts !== undefined) {
+      let next = 0;
+      const place = async (): Promise<void> => {
+        while (!scope.stopped) {
+          const index = next;
+          const script = scripts[index];
+          if (script === undefined) return;
+          next += 1;
+          documents[index] = await runItem(
+            port,
+            scope,
+            script,
+            source.runs[index]?.args,
+          );
+        }
+      };
+      const places = Math.min(port.scriptRunsParallel, scripts.length);
+      await Promise.all(Array.from({ length: places }, () => place()));
+    }
+    throwIfRequestAborted(signal);
+    return json({
+      runs: documents.map(
+        (document) => document ?? { state: 'stopped', stopped_by: stoppedBy },
+      ),
+    });
+  } finally {
+    signal.removeEventListener('abort', abort);
+    scope.close();
+  }
+}
+
+/** One item's run: started under `scope`, its document once it ended. */
+async function runItem(
+  port: ScriptRunBatchTools,
+  scope: CallScope,
+  script: string,
+  args: JsonObject | undefined,
+): Promise<ItemDocument> {
+  let started: StartAnswer | StartRefusal;
+  try {
+    started = await port.startInCall(scope, script, args);
+  } catch (error) {
+    return failedOutsideRun(error);
+  }
+  if ('refused' in started) return refusedStart(started);
+  // Its end read inside the item: a rejection answers this item alone, and
+  // the call stays joined on the others (its scope open while they run).
+  try {
+    return endedDocument(await started.ended());
+  } catch (error) {
+    return failedOutsideRun(error);
+  }
 }
 
 /** Reads the caller's run `handle`, or lists the caller's runs without one (spec §2.2). */

@@ -20,6 +20,10 @@
  *   stopping is joined; a run in cleanup after its script ended is awaited
  *   and answered with its state; an ended run is discarded — the store's
  *   `discard` first, the held record dropped only when it succeeded.
+ * - **The runs of one call** (RunScripts, `callScriptRuns`): held like any
+ *   run, under the session's key — the session's end and the shutdown stop
+ *   them —, but never shown or touched by `list`, `get` and `stop`; each
+ *   call's scope (`openCall`) is stopped by the same ends.
  * - **Its children**: every child whose end is not confirmed stays in its
  *   set until its `exit`; `killAll()` (the host's shutdown, at its start and
  *   again when forced) stops every run and kills every child, synchronously.
@@ -27,10 +31,12 @@
  * No timer: every wait ends by an event.
  */
 
+import { isLatched } from '../activeTools';
 import { ServerRefusal } from '../auth/serverRefusal';
 import type { IResourceStore } from '../resources/index.js';
 import type { ScriptRunChildren } from '../shutdownSequence';
 import type { SessionKey } from '../state/sessionKeys';
+import { CallScope } from './callRuns';
 import type {
   IScriptRuns,
   ScriptRunAnswer,
@@ -38,6 +44,7 @@ import type {
 } from './contract';
 import {
   DEFAULT_PARALLEL_CALLS,
+  DEFAULT_SCRIPT_RUNS_PARALLEL,
   isParallelCalls,
   parallelCallsRefusal,
 } from './parallelCalls';
@@ -94,6 +101,18 @@ export interface ScriptRunOwnerOptions {
    * throw (`parallelCallsRefusal`).
    */
   readonly parallelCalls?: number | undefined;
+  /**
+   * How many scripts of one RunScripts call run at once: the call's own
+   * bound, apart from the session's run limit and from `parallelCalls`. A
+   * whole number of at least 1; absent, `DEFAULT_SCRIPT_RUNS_PARALLEL`; any
+   * other value makes the constructor throw (`parallelCallsRefusal`).
+   */
+  readonly scriptRunsParallel?: number | undefined;
+}
+
+/** A call the owner does not open: the host's shutdown began. */
+export interface CallRefusal {
+  readonly refused: 'shutdown';
 }
 
 const NOT_AVAILABLE = { refused: 'script_run_not_available' } as const;
@@ -116,6 +135,11 @@ function sameSession(run: ScriptRun, runs: SessionScriptRuns): boolean {
   return runs.key !== undefined && run.runs.key === runs.key && runs.live();
 }
 
+/** Whether a held run is one a session's tools see: never a call's own. */
+function visibleTo(run: ScriptRun, runs: SessionScriptRuns): boolean {
+  return !run.callLocal && sameSession(run, runs);
+}
+
 export class ScriptRunOwner implements ScriptRunChildren {
   private readonly runs = new Map<string, ScriptRun>();
   private readonly children = new Set<RunnerChild>();
@@ -128,10 +152,16 @@ export class ScriptRunOwner implements ScriptRunChildren {
    * first stop settled without it, they are answered `undefined`.
    */
   private readonly stopsAwaitingHold = new Map<string, AwaitingHold>();
+  /** The open call scopes (RunScripts), until each one's close. */
+  private readonly calls = new Set<CallScope>();
+  /** `killAll()` ran: no call opens from here. */
+  private shutDown = false;
   private readonly port: StartPort;
   readonly resources: IResourceStore | undefined;
   /** How many of a run's calls are in flight at once (`ScriptRunOwnerOptions.parallelCalls`). */
   readonly parallelCalls: number;
+  /** How many scripts of one call run at once (`ScriptRunOwnerOptions.scriptRunsParallel`). */
+  readonly scriptRunsParallel: number;
   /**
    * The host's store of runs: bound to a key before any use
    * (`sessionScriptRuns`), and held by the host's live-key registry.
@@ -150,13 +180,27 @@ export class ScriptRunOwner implements ScriptRunChildren {
       throw new RangeError(parallelCallsRefusal('parallelCalls'));
     }
     this.parallelCalls = parallelCalls;
+    const scriptRunsParallel =
+      own.scriptRunsParallel ?? DEFAULT_SCRIPT_RUNS_PARALLEL;
+    if (!isParallelCalls(scriptRunsParallel)) {
+      throw new RangeError(parallelCallsRefusal('scriptRunsParallel'));
+    }
+    this.scriptRunsParallel = scriptRunsParallel;
     this.port = {
       runner: own.runner,
       liveChildren: this.children,
       parallelCalls: this.parallelCalls,
       now,
-      hold: (run) => {
+      hold: (run, scope) => {
         this.runs.set(run.handle, run);
+        if (scope !== undefined) {
+          // Taken off at the run's end: a scope outliving it (the call's
+          // other scripts) keeps nothing of an ended run.
+          const off = scope.onStop((by) => {
+            void run.stop(by);
+          });
+          void run.ended.then(off, off);
+        }
         const awaiting = this.stopsAwaitingHold.get(run.handle);
         if (awaiting !== undefined) {
           this.stopsAwaitingHold.delete(run.handle);
@@ -194,7 +238,7 @@ export class ScriptRunOwner implements ScriptRunChildren {
     handle: string,
     runs: SessionScriptRuns,
   ): Promise<ScriptRunAnswer | undefined> {
-    const run = this.runs.get(handle);
+    const run = this.visible(handle);
     if (run !== undefined) {
       return sameSession(run, runs) ? run.answer() : undefined;
     }
@@ -203,9 +247,7 @@ export class ScriptRunOwner implements ScriptRunChildren {
 
   /** The session's runs, `starting` ones included: the held ones as held. */
   async list(runs: SessionScriptRuns): Promise<ScriptRunListing[]> {
-    const held = [...this.runs.values()].filter((run) =>
-      sameSession(run, runs),
-    );
+    const held = [...this.runs.values()].filter((run) => visibleTo(run, runs));
     const heldHandles = new Set(held.map((run) => run.handle));
     const kept = await runs.list();
     return [
@@ -220,14 +262,14 @@ export class ScriptRunOwner implements ScriptRunChildren {
     runs: SessionScriptRuns,
     by: ScriptRunStoppedBy,
   ): Promise<StopAnswer> {
-    let run = this.runs.get(handle);
+    let run = this.visible(handle);
     if (run === undefined) {
       const kept = await runs.get(handle);
       if (kept === undefined) return NOT_AVAILABLE;
       // The store's answer may come after a start took the run (an
       // asynchronous store): the live run is looked up again, and a held
       // run is stopped or joined, never discarded as a record.
-      run = this.runs.get(handle);
+      run = this.visible(handle);
       if (
         run === undefined &&
         (kept.state === 'starting' || kept.state === 'running')
@@ -266,7 +308,7 @@ export class ScriptRunOwner implements ScriptRunChildren {
     handle: string,
     by: ScriptRunStoppedBy,
   ): Promise<ScriptRun | undefined> {
-    const held = this.runs.get(handle);
+    const held = this.visible(handle);
     if (held !== undefined || this.reservations.size === 0) {
       return Promise.resolve(held);
     }
@@ -292,10 +334,12 @@ export class ScriptRunOwner implements ScriptRunChildren {
    * resolves once each ended.
    */
   cutBy(instance: object, by: ScriptRunStoppedBy): Promise<void> {
-    return this.cut(
+    const cut = this.cut(
       [...this.runs.values()].filter((run) => run.instance === instance),
       by,
     );
+    this.stopCalls((scope) => scope.instance === instance, by);
+    return cut;
   }
 
   /**
@@ -305,10 +349,43 @@ export class ScriptRunOwner implements ScriptRunChildren {
    * ended.
    */
   cutSession(key: SessionKey, by: ScriptRunStoppedBy): Promise<void> {
-    return this.cut(
+    const cut = this.cut(
       [...this.runs.values()].filter((run) => run.runs.key === key),
       by,
     );
+    this.stopCalls((scope) => scope.key === key, by);
+    return cut;
+  }
+
+  /**
+   * Opens one call's scope (RunScripts) for the session `key`, started by
+   * `instance`: found from here by `cutSession(key)`, `cutBy(instance)` and
+   * `killAll()`, until its `close()`. Refused once the host's shutdown
+   * began (`killAll()`, or the process latch): the call starts nothing.
+   */
+  openCall(key: SessionKey, instance: object): CallScope | CallRefusal {
+    if (this.shutDown || isLatched()) return { refused: 'shutdown' };
+    const scope = new CallScope(key, instance, (closed) => {
+      this.calls.delete(closed);
+    });
+    this.calls.add(scope);
+    return scope;
+  }
+
+  /** Stops every open call scope `which` names (`by`), synchronously. */
+  private stopCalls(
+    which: (scope: CallScope) => boolean,
+    by: ScriptRunStoppedBy,
+  ): void {
+    for (const scope of [...this.calls]) {
+      if (which(scope)) scope.stop(by);
+    }
+  }
+
+  /** The held run `handle` a session's tools may see: never a call's own. */
+  private visible(handle: string): ScriptRun | undefined {
+    const run = this.runs.get(handle);
+    return run === undefined || run.callLocal ? undefined : run;
   }
 
   /**
@@ -333,10 +410,12 @@ export class ScriptRunOwner implements ScriptRunChildren {
    * The host's shutdown (spec §5.5), synchronous: every run a stop still
    * changes is stopped (`host_shutdown`); every run already stopping or in
    * its cleanup keeps its end, and its cleanup's lock releases are cut — no
-   * UNLOCK is sent after this —; and every child not confirmed ended is
-   * killed (`SIGKILL`). Idempotent.
+   * UNLOCK is sent after this —; every child not confirmed ended is killed
+   * (`SIGKILL`); then every open call scope is stopped (a listener's throw
+   * contained by the scope), and no call opens from here. Idempotent.
    */
   killAll(): void {
+    this.shutDown = true;
     for (const run of [...this.runs.values()]) void run.stop('host_shutdown');
     for (const child of [...this.children]) {
       try {
@@ -345,6 +424,9 @@ export class ScriptRunOwner implements ScriptRunChildren {
         // A child that cannot be signalled ends itself with its parent.
       }
     }
+    // Last: a call's listener is consumer-side work, never in the way of
+    // the kills.
+    this.stopCalls(() => true, 'host_shutdown');
   }
 
   /**

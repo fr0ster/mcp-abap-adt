@@ -7,6 +7,7 @@ import type { Logger } from '@mcp-abap-adt/logger';
 import {
   McpServer,
   type RegisteredPrompt,
+  type RegisteredTool,
 } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { HandlerContext } from '../handlers/interfaces.js';
 import {
@@ -114,6 +115,13 @@ import {
 import { CompactBackgroundRunHandlersGroup } from '../lib/compact/backgroundRuns/group.js';
 import { CompactScriptRunHandlersGroup } from '../lib/compact/scriptRuns/group.js';
 import {
+  readOnlyHintAnnotations,
+  readOnlyHintOf,
+  readOnlyHintOption,
+  type ToolAnnotationsOption,
+  type ToolPattern,
+} from '../lib/config/readOnlyHint.js';
+import {
   admitOnKind,
   createAbapConnection,
   systemKindOf,
@@ -134,6 +142,7 @@ import {
   partsOfDescription,
   toolDescription,
   withParallelCallsNote,
+  withScriptRunsParallelNote,
 } from '../lib/description';
 import { BackgroundRunHandlersGroup } from '../lib/handlers/groups/BackgroundRunHandlersGroup.js';
 import {
@@ -242,7 +251,7 @@ import {
   sapUserOf,
 } from '../lib/scriptRuns/identity.js';
 import type { ScriptRunOwner } from '../lib/scriptRuns/owner.js';
-import { scriptRunTools } from '../lib/scriptRuns/port.js';
+import { scriptRunPorts } from '../lib/scriptRuns/port.js';
 import {
   FRESH_CONNECTION_NOT_NEW_WORDS,
   type RunContext,
@@ -254,7 +263,11 @@ import type {
 } from '../lib/scriptRuns/scriptTools.js';
 import { sessionScriptRuns } from '../lib/scriptRuns/sessionRuns.js';
 import type { ScriptedRun } from '../lib/scriptRuns/start.js';
-import { isScriptRunTool, startsScriptRun } from '../lib/scriptRuns/tools.js';
+import {
+  isScriptRunTool,
+  startsScriptRun,
+  startsScriptRuns,
+} from '../lib/scriptRuns/tools.js';
 import type { LineMatchStrategy } from '../lib/search-source/lineMatch.js';
 import type { SapAnswerStrategy } from '../lib/search-source/readFailure.js';
 import {
@@ -708,6 +721,18 @@ export abstract class BaseMcpServer extends McpServer {
   /** Whether every tool declares `state_handle` (`stateHandleArgument` option). */
   private readonly stateHandleArgument: boolean;
 
+  /**
+   * Whether a client's cancellation reaches a call of the tools that run
+   * several scripts (`RunScripts`, `HandlerScriptRuns`): where the
+   * transport's close ends the session (stdio, an SSE stream, an embedder's
+   * connected transport), the SDK aborts a request's signal only for the
+   * client's `notifications/cancelled`. Not where the host connects a
+   * transport per request (`transportCloseEndsSession: false`, Streamable
+   * HTTP): there the SDK aborts it also at the client's disconnect, which
+   * ends no call.
+   */
+  private readonly clientCancelReachesCall: boolean;
+
   /** Whether the prompts are registered (`prompts` option). */
   private readonly promptsServed: boolean;
 
@@ -737,8 +762,18 @@ export abstract class BaseMcpServer extends McpServer {
 
   private readonly structuredContent: boolean;
 
+  /** The configured read-only-hint list; absent, each definition's mark. */
+  private readonly readOnlyHint: readonly ToolPattern[] | undefined;
+
   constructor(options: {
     structuredContent?: boolean | undefined;
+    /**
+     * The tools' MCP annotations: `readOnlyHint` lists the tools registered
+     * with `readOnlyHint: true` (tool names, `Prefix*`, `*`; `[]` none).
+     * Absent: the run tools of the read-only sets. A value pattern makes the
+     * constructor throw.
+     */
+    toolAnnotations?: ToolAnnotationsOption | undefined;
     name: string;
     version?: string | undefined;
     logger?: Logger | undefined;
@@ -1045,6 +1080,7 @@ export abstract class BaseMcpServer extends McpServer {
   }) {
     super({ name: options.name, version: options.version ?? '1.0.0' });
     this.structuredContent = options.structuredContent === true;
+    this.readOnlyHint = readOnlyHintOption(options.toolAnnotations);
     const keepAliveMs =
       options.sessionKeepAliveMs === undefined
         ? DEFAULT_SESSION_KEEP_ALIVE_MINUTES * 60_000
@@ -1145,6 +1181,7 @@ export abstract class BaseMcpServer extends McpServer {
     this.readBufferOnlyWhileHolding =
       options.readBufferOnlyWhileHolding === true;
     this.stateHandleArgument = options.stateHandleArgument === true;
+    this.clientCancelReachesCall = options.transportCloseEndsSession !== false;
     this.promptsServed = options.prompts !== false;
     this.adtHeaderPairs = options.adtHeaderPairs ?? new AdtHeaderPairs();
     // One kind per server, fixed here: the stated `systemType`, else
@@ -2694,9 +2731,22 @@ export abstract class BaseMcpServer extends McpServer {
             this.scriptSiteTools?.set(toolName, tool.site);
           }
           // The seam and the SDK's validation ran steps 2 and 3 in front
-          // of it, against this schema (`executeValidated`).
-          const wrappedHandler = (args: ToolArgs) =>
-            executeValidated(this.callSite(), toolName, args);
+          // of it, against this schema (`executeValidated`). The request's
+          // signal joins the call's only for the tools that run several
+          // scripts, and only where it is the client's cancellation
+          // (`clientCancelReachesCall`): every other call runs to its end.
+          const joinsCancel =
+            this.clientCancelReachesCall && startsScriptRuns(toolName);
+          const wrappedHandler = (
+            args: ToolArgs,
+            extra: { readonly signal: AbortSignal },
+          ) =>
+            executeValidated(
+              this.callSite(),
+              toolName,
+              args,
+              joinsCancel ? extra.signal : undefined,
+            );
           if (isAbapGitTool(entry.toolDefinition.name)) {
             const schema = abapGitSchemaOf(definition, environment);
             this.abapGitSchemas.set(entry.toolDefinition.name, schema);
@@ -2775,6 +2825,10 @@ export abstract class BaseMcpServer extends McpServer {
               inputSchema,
               outputSchema,
               ...listed.search,
+              annotations: readOnlyHintAnnotations(
+                entry.toolDefinition,
+                this.readOnlyHint,
+              ),
             },
             this.structuredContent,
             wrappedHandler,
@@ -2813,6 +2867,7 @@ export abstract class BaseMcpServer extends McpServer {
       // scope, the abort check, and its turn in the main flow — as the tools above.
       handlersRegistry.registerAllTools(this.trackingRegistrations(), {
         structuredContent: this.structuredContent,
+        readOnlyHint: this.readOnlyHint,
       });
     }
   }
@@ -2872,14 +2927,22 @@ export abstract class BaseMcpServer extends McpServer {
       ? longToolInTheCall(entry.toolDefinition)
       : entry.toolDefinition;
     // The program's tool calls in flight at once: this server's
-    // owner's bound, stated where the run is started.
-    const definition =
+    // owner's bound, stated where the run is started; and where several
+    // scripts run in one call, its bound of the call's scripts at once.
+    const withCalls =
       this.scriptRunOwner !== undefined && startsScriptRun(name)
         ? withParallelCallsNote(
             longDefinition,
             this.scriptRunOwner.parallelCalls,
           )
         : longDefinition;
+    const definition =
+      this.scriptRunOwner !== undefined && startsScriptRuns(name)
+        ? withScriptRunsParallelNote(
+            withCalls,
+            this.scriptRunOwner.scriptRunsParallel,
+          )
+        : withCalls;
     const listed = listedTool(definition, environment);
     if (!listed.listed) {
       this.logger.debug(
@@ -3524,33 +3587,31 @@ export abstract class BaseMcpServer extends McpServer {
             }
           : {}),
         ...(this.scriptRunOwner !== undefined
-          ? {
-              scriptRuns: scriptRunTools({
-                owner: this.scriptRunOwner,
-                instance: this,
-                runs: sessionScriptRuns({
-                  store: this.scriptRunOwner.store,
-                  keys: this.liveSessionKeys,
-                  key: this.callSessionKey(),
-                }),
-                source: () => this.scriptRunStart(signal),
-                // A stored script is read where either view keeps
-                // ReadResource (script-only spec §5.5).
-                ...(resources !== undefined &&
-                (this.siteTools.has(READ_RESOURCE) ||
-                  this.scriptSiteTools?.has(READ_RESOURCE) === true)
-                  ? {
-                      readScript: async (uri: string) => {
-                        const record = await resources.read(uri);
-                        if (record.kind !== 'script') {
-                          throw new ServerRefusal('resource_kind_mismatch');
-                        }
-                        return record.text;
-                      },
-                    }
-                  : {}),
+          ? scriptRunPorts({
+              owner: this.scriptRunOwner,
+              instance: this,
+              runs: sessionScriptRuns({
+                store: this.scriptRunOwner.store,
+                keys: this.liveSessionKeys,
+                key: this.callSessionKey(),
               }),
-            }
+              source: () => this.scriptRunStart(signal),
+              // A stored script is read where either view keeps
+              // ReadResource (script-only spec §5.5).
+              ...(resources !== undefined &&
+              (this.siteTools.has(READ_RESOURCE) ||
+                this.scriptSiteTools?.has(READ_RESOURCE) === true)
+                ? {
+                    readScript: async (uri: string) => {
+                      const record = await resources.read(uri);
+                      if (record.kind !== 'script') {
+                        throw new ServerRefusal('resource_kind_mismatch');
+                      }
+                      return record.text;
+                    },
+                  }
+                : {}),
+            })
           : {}),
       };
       const result = await runWithRequestSignal(signal, () => {
@@ -4031,8 +4092,11 @@ export abstract class BaseMcpServer extends McpServer {
   protected callSite(): CallSite {
     this.instanceSite ??= {
       tools: this.siteTools,
-      track: <T>(name: string, run: (signal: AbortSignal) => Promise<T>) =>
-        this.trackCall(name, run),
+      track: <T>(
+        name: string,
+        run: (signal: AbortSignal) => Promise<T>,
+        cancel?: AbortSignal,
+      ) => this.trackCall(name, run, cancel),
       refusalAnswer: (error) => this.refusalAnswer(error),
       logger: this.logger,
       state: this.state,
@@ -4115,7 +4179,11 @@ export abstract class BaseMcpServer extends McpServer {
    * party it attached only then). A tool call cannot be cancelled: the
    * request's `extra.signal`, which the SDK also aborts for a client's
    * `notifications/cancelled`, is not read — the call runs to its end (the
-   * SDK then sends no answer to a cancelled request). The registry of live
+   * SDK then sends no answer to a cancelled request). The one exception is
+   * `cancel`, given only for the tools that run several scripts on a
+   * transport whose cancellation is the client's (`clientCancelReachesCall`):
+   * the call's signal then aborts also when `cancel` aborts, and its scripts
+   * stop. The registry of live
    * calls, where the call is registered here before anything else, keeps
    * its controller: the instance close (`closeInstance`) and the process
    * shutdown (`logOffAtOnce`) abort it — the call is interrupted, its
@@ -4129,6 +4197,7 @@ export abstract class BaseMcpServer extends McpServer {
   private trackCall<T>(
     name: string,
     run: (signal: AbortSignal) => Promise<T>,
+    cancel?: AbortSignal,
   ): Promise<T | FailureAnswer> {
     const controller = new AbortController();
     const unregister = registerActiveTool(controller, {
@@ -4139,7 +4208,11 @@ export abstract class BaseMcpServer extends McpServer {
       return Promise.resolve(shutdownRefusalAnswer());
     }
     this.state.callStarted();
-    const call = runAsOwner(this, () => run(controller.signal));
+    const signal =
+      cancel === undefined
+        ? controller.signal
+        : AbortSignal.any([controller.signal, cancel]);
+    const call = runAsOwner(this, () => run(signal));
     const settled: Promise<void> = call
       .finally(() => {
         controller.abort();
@@ -4305,7 +4378,11 @@ export abstract class BaseMcpServer extends McpServer {
     return new Proxy(this, {
       get: (target, property) => {
         if (property === 'registerTool' || property === 'tool') {
-          const register = target[property];
+          // Either form, as the SDK declares it: strings and objects in
+          // (a name, a description, a config, a schema, annotations, the
+          // callback), the registered tool out.
+          const registrar: ToolRegistrar = { register: target[property] };
+          const register = registrar.register;
           // Its search texts are attached whatever the batch owner, in
           // either form (`registerTool` or `tool`), once it is registered.
           const registerTracked: RegisteredToolCallback = (...registerArgs) => {
@@ -4313,14 +4390,22 @@ export abstract class BaseMcpServer extends McpServer {
             // a schema, annotations, the callback); a call holding anything
             // else is passed on as it came.
             const registration = registrationOf(registerArgs);
+            if (registration === undefined) {
+              return withSearchMeta(
+                registerArgs[0],
+                Reflect.apply(register, target, registerArgs),
+              );
+            }
             return withSearchMeta(
-              registerArgs[0],
-              Reflect.apply(
-                register,
-                target,
-                registration === undefined
-                  ? registerArgs
-                  : wrapLast(described(registration)),
+              registration[0],
+              withReadOnlyHint(
+                registration[0],
+                Reflect.apply(
+                  register,
+                  target,
+                  wrapLast(described(registration)),
+                ),
+                this.readOnlyHint,
               ),
             );
           };
@@ -4426,6 +4511,17 @@ const stderrLogger: Logger = {
 type RegistrationArg = string | object;
 
 /**
+ * The SDK's `registerTool` and `tool`, as the registry's proxy calls them:
+ * each takes strings and objects and answers the `RegisteredTool` it made.
+ */
+interface ToolRegistrar {
+  register(
+    this: McpServer,
+    ...registerArgs: readonly RegistrationArg[]
+  ): RegisteredTool;
+}
+
+/**
  * A tool callback a registry registered, as the MCP SDK calls it: what it is
  * handed — the SDK's arguments and `extra`, the call's own signal in it — goes
  * on to the callback the registry gave the SDK, and is read by nothing here.
@@ -4474,6 +4570,33 @@ function withSearchMeta(name: unknown, registered: unknown): unknown {
         : {}),
       ...search,
     },
+  });
+  return registered;
+}
+
+/**
+ * A registry's own registered tool under the server's read-only-hint `list`
+ * (`toolAnnotations.readOnlyHint`): a tool the list names gets
+ * `readOnlyHint: true` merged into the annotations it carries, in either
+ * registration form, once it is registered. No list (the default: each
+ * definition's own mark, which a raw registration does not have), a tool
+ * the list does not name, or a registration that answered no updatable tool
+ * is left as the registry registered it.
+ */
+function withReadOnlyHint(
+  name: RegistrationArg | undefined,
+  registered: RegisteredTool,
+  list: readonly ToolPattern[] | undefined,
+): RegisteredTool {
+  if (
+    list === undefined ||
+    typeof name !== 'string' ||
+    !readOnlyHintOf({ name }, list)
+  ) {
+    return registered;
+  }
+  registered.update({
+    annotations: { ...registered.annotations, readOnlyHint: true },
   });
   return registered;
 }

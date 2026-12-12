@@ -28,6 +28,7 @@
 
 import { isLatched } from '../activeTools';
 import type { JsonObject } from '../json';
+import type { CallScope } from './callRuns';
 import type { ScriptRunAnswer } from './contract';
 import { detachedContext, type ScriptRunSnapshot } from './dispatcher';
 import {
@@ -58,7 +59,7 @@ export const BEGIN_NOT_RECORDED_WORDS =
  * What a start is given: the store bound to the starting session's key (the
  * run's owner, captured here), its script, its instance's snapshot.
  */
-export type ScriptRunStartInput =
+export type ScriptRunStartInput = (
   | {
       /** The instance whose call starts the run: its session-ending close cuts it. */
       readonly instance: object;
@@ -80,6 +81,29 @@ export type ScriptRunStartInput =
        */
       readonly context: (run: object, parallelCalls: number) => RunContext;
       readonly scripted?: ScriptedRun;
+    }
+) &
+  CallLocalStart;
+
+/**
+ * Whether the run is one call's (RunScripts): a session's run carries
+ * neither mark nor scope; a call's run is marked, and may be bound to the
+ * call's scope — the compiler refuses a scope on a session's run.
+ */
+export type CallLocalStart =
+  | {
+      readonly callLocal?: undefined;
+      readonly scope?: undefined;
+    }
+  | {
+      /**
+       * The run is the call's, outside the session's runs
+       * (`callScriptRuns`): kept on the run, so the owner's `list`, `get`
+       * and `stop` never show it.
+       */
+      readonly callLocal: true;
+      /** The call's scope: its stop stops the run; a stopped scope stops it at its hold. */
+      readonly scope?: CallScope | undefined;
     };
 
 /** The run's strategy part (spec §1, §2.3): captured at the start. */
@@ -114,8 +138,11 @@ export type StartRefusal =
 
 /** What the start needs of the owner beside the run's port. */
 export interface StartPort extends RunOwnerPort {
-  /** The run exists from its reservation: the owner holds it. */
-  hold(run: ScriptRun): void;
+  /**
+   * The run exists from its reservation: the owner holds it, and registers
+   * its stop with `scope` synchronously (a stopped scope stops it here).
+   */
+  hold(run: ScriptRun, scope: CallScope | undefined): void;
   /**
    * A reservation begins: until the returned settle is called — right after
    * `hold`, or once the reservation was refused or threw — a stop of a
@@ -163,9 +190,10 @@ export async function startScriptRun(
     port,
     unregister,
     shutdown,
+    input.callLocal === true,
   );
   run = started;
-  port.hold(started);
+  port.hold(started, input.scope);
   settled();
 
   const endedAnswer = async (): Promise<ScriptRunAnswer> => {
@@ -191,7 +219,8 @@ export async function startScriptRun(
   };
 
   // A stop that came while the reservation was handed over (an
-  // asynchronous store showed it first): `hold` stopped the run.
+  // asynchronous store showed it first), or the call's scope stopped
+  // already: `hold` stopped the run.
   if (started.stopping) return ended();
   // The shutdown began while the reservation was pending: its stop is this
   // run's too.

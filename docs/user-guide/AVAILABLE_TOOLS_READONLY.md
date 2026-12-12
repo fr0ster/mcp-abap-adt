@@ -5,7 +5,7 @@ Generated from the tool definitions the server builds (not from docs).
 Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there — taken from `fullReadOnlyToolSet`, the set the read-only binaries use. `mcp-abap-adt-sse-ro` serves them without `ListLeftoverSessions`, which is stdio's only, and `mcp-abap-adt-http-ro` the same, with what its [Streamable HTTP section](#streamable-http-binaries) adds. Nothing here changes the system: no high, run, debugger, leftover-session logoff or resume tool; the background-run tools serve the long reads called with `background: true`; without it a long read answers its result in the call. The read envelopes are served here (`CreateReadEnvelope`, `ExecuteReadEnvelope`, `DiscardReadEnvelope`, `ListReadEnvelopes`, [BATCH_MODE.md](BATCH_MODE.md#envelopes-in-the-core-binaries)); compact batch mode (`HandlerBatch`) is the compact binaries'. `mcp-abap-adt` serves these and more: [all tools](AVAILABLE_TOOLS.md).
 
 - Level: Read-Only
-- Total tools: 146
+- Total tools: 147
 
 ## Structured answers
 
@@ -148,6 +148,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
     - [ListReadEnvelopes](#listreadenvelopes-read-only-read-envelope)
   - [Script Run](#read-only-script-run)
     - [RunScript](#runscript-read-only-script-run)
+    - [RunScripts](#runscripts-read-only-script-run)
     - [StopScript](#stopscript-read-only-script-run)
     - [GetScriptRun](#getscriptrun-read-only-script-run)
   - [Search](#read-only-search)
@@ -1619,6 +1620,17 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 ---
 
+<a id="runscripts-read-only-script-run"></a>
+#### RunScripts (Read-Only / Script Run)
+**Description:** [read-only] Runs several JavaScript programs in QuickJS in parallel, each with its own sessions of the MCP tools, until all have ended. In the program, mcp.call(name, args) calls a tool and resolves to its result; every tool of the session is callable but the session-bound ones (long and leftover sessions, batch mode, recorded reads, the debugger), the background-run tools and the script tools. Where the resource tools are available, a program that may run again is better saved once as a script and run by its uri as script_uri than sent again through the context; args carry what changes between runs.
+
+**Source:** `src/handlers/script_run/handleRunScripts.ts`
+
+**Parameters:**
+- `runs` (array, required) - The programs to run, at least one, each with script or script_uri and args; the result lists their runs in this order.
+
+---
+
 <a id="stopscript-read-only-script-run"></a>
 #### StopScript (Read-Only / Script Run)
 **Description:** [read-only] Stops one of this session's script runs by its handle, or discards a script run that has ended.
@@ -2466,4 +2478,4 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 ---
 
-*Last updated: 2026-12-11*
+*Last updated: 2026-12-12*

@@ -18,13 +18,19 @@ import {
   ServerRefusal,
 } from '../auth/serverRefusal';
 import type { JsonObject } from '../json';
+import { type CallScope, callScriptRuns } from './callRuns';
 import type { ScriptRunAnswer, ScriptRunListing } from './contract';
 import type { ScriptRunSnapshot } from './dispatcher';
 import type { ScriptOwnerRefusal } from './identity';
 import type { ScriptRunOwner } from './owner';
 import type { RunContext } from './run';
 import type { SessionScriptRuns } from './sessionRuns';
-import type { ScriptedRun, StartAnswer, StartRefusal } from './start';
+import type {
+  CallLocalStart,
+  ScriptedRun,
+  StartAnswer,
+  StartRefusal,
+} from './start';
 
 /** A stop's answer once the run was the caller's (spec §2.3). */
 export interface StoppedScriptRun {
@@ -72,46 +78,91 @@ export interface ScriptRunToolsSource {
   >;
 }
 
+/**
+ * What RunScripts asks of its server instance, apart from `ScriptRunTools`
+ * so a context that serves only `RunScript` still type-checks: the call's
+ * scope, and starts of runs of one call (`callScriptRuns`) — outside the
+ * session's runs, each bound to the scope at its hold.
+ */
+export interface ScriptRunBatchTools {
+  /**
+   * The call's scope (the owner's `openCall` under the call's session key
+   * and instance); refused `{ refused: 'shutdown' }` once the shutdown
+   * began. Outside a long session refused `long_session_required`, and
+   * once the session ended `state_unavailable`, as `RunScript`'s start is.
+   */
+  openCall(): CallScope | { readonly refused: 'shutdown' };
+  /**
+   * Starts a run of the call under `scope`, as `start` does — on
+   * `callScriptRuns`. Once the session ended the scope is stopped
+   * (`session_closed`) and the start refused `state_unavailable`, no
+   * source asked.
+   */
+  startInCall(
+    scope: CallScope,
+    script: string,
+    args: JsonObject | undefined,
+  ): Promise<StartAnswer | StartRefusal>;
+  /** Resolves a saved script where the host serves resource reading. */
+  readScript?: (uri: string) => Promise<string>;
+  /** How many scripts of one call run at once (the owner's bound). */
+  readonly scriptRunsParallel: number;
+}
+
+/**
+ * A start over `from`'s source on `runs`: refused when the source refuses,
+ * nothing reserved; a call's run when `scope` is given.
+ */
+async function startOn(
+  from: ScriptRunToolsSource,
+  runs: SessionScriptRuns,
+  script: string,
+  args: JsonObject | undefined,
+  scope: CallScope | undefined,
+): Promise<StartAnswer | StartRefusal> {
+  // Outside a long session nothing is reserved, nothing resolved.
+  if (runs.key === undefined) {
+    throw new ServerRefusal('long_session_required');
+  }
+  const source = await from.source();
+  if ('refused' in source) {
+    if (
+      source.refused === 'fresh_connection_unavailable' &&
+      source.words !== undefined
+    ) {
+      throw new ServerRefusal(source.refused, source.words);
+    }
+    throw new ServerRefusal(source.refused);
+  }
+  const group: CallLocalStart =
+    scope !== undefined ? { callLocal: true, scope } : {};
+  if ('context' in source) {
+    return from.owner.start({
+      instance: from.instance,
+      runs,
+      script,
+      ...(args !== undefined ? { args } : {}),
+      context: source.context,
+      ...(source.scripted !== undefined ? { scripted: source.scripted } : {}),
+      ...group,
+    });
+  }
+  return from.owner.start({
+    instance: from.instance,
+    runs,
+    script,
+    ...(args !== undefined ? { args } : {}),
+    snapshot: source.snapshot,
+    ...group,
+  });
+}
+
 /** The port over `from` for one call. */
 export function scriptRunTools(from: ScriptRunToolsSource): ScriptRunTools {
   const runs = from.runs;
   return {
     ...(from.readScript !== undefined ? { readScript: from.readScript } : {}),
-    start: async (script, args) => {
-      // Outside a long session nothing is reserved, nothing resolved.
-      if (runs.key === undefined) {
-        throw new ServerRefusal('long_session_required');
-      }
-      const source = await from.source();
-      if ('refused' in source) {
-        if (
-          source.refused === 'fresh_connection_unavailable' &&
-          source.words !== undefined
-        ) {
-          throw new ServerRefusal(source.refused, source.words);
-        }
-        throw new ServerRefusal(source.refused);
-      }
-      if ('context' in source) {
-        return from.owner.start({
-          instance: from.instance,
-          runs,
-          script,
-          ...(args !== undefined ? { args } : {}),
-          context: source.context,
-          ...(source.scripted !== undefined
-            ? { scripted: source.scripted }
-            : {}),
-        });
-      }
-      return from.owner.start({
-        instance: from.instance,
-        runs,
-        script,
-        ...(args !== undefined ? { args } : {}),
-        snapshot: source.snapshot,
-      });
-    },
+    start: async (script, args) => startOn(from, runs, script, args, undefined),
     get: async (handle) => {
       const answer = await from.owner.get(handle, runs);
       if (answer === undefined) {
@@ -125,5 +176,49 @@ export function scriptRunTools(from: ScriptRunToolsSource): ScriptRunTools {
       if ('refused' in stopped) throw new ServerRefusal(stopped.refused);
       return stopped;
     },
+  };
+}
+
+/** The RunScripts port over `from` for one call. */
+export function scriptRunBatchTools(
+  from: ScriptRunToolsSource,
+): ScriptRunBatchTools {
+  const runs = callScriptRuns(from.runs);
+  return {
+    ...(from.readScript !== undefined ? { readScript: from.readScript } : {}),
+    scriptRunsParallel: from.owner.scriptRunsParallel,
+    openCall: () => {
+      const key = from.runs.key;
+      if (key === undefined) throw new ServerRefusal('long_session_required');
+      // A session that ended before the call reached here (its end ran
+      // while the connection provider was pending) cut no scope of this
+      // call: refused as `RunScript`'s start is, nothing opened.
+      if (!from.runs.live()) throw new ServerRefusal('state_unavailable');
+      return from.owner.openCall(key, from.instance);
+    },
+    startInCall: async (scope, script, args) => {
+      // The session ended while the scope was open and its end did not
+      // reach the scope: stopped here, so no queued item starts, and this
+      // one asks no source.
+      if (!from.runs.live()) {
+        scope.stop('session_closed');
+        throw new ServerRefusal('state_unavailable');
+      }
+      return startOn(from, runs, script, args, scope);
+    },
+  };
+}
+
+/**
+ * Both ports over one source: `RunScript`'s and `RunScripts`', what a
+ * context serving script runs carries.
+ */
+export function scriptRunPorts(from: ScriptRunToolsSource): {
+  readonly scriptRuns: ScriptRunTools;
+  readonly scriptRunBatch: ScriptRunBatchTools;
+} {
+  return {
+    scriptRuns: scriptRunTools(from),
+    scriptRunBatch: scriptRunBatchTools(from),
   };
 }

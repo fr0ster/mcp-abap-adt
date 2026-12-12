@@ -161,10 +161,17 @@ export {
  * read. lib ships neither implementation: `@mcp-abap-adt/script-runs` ships
  * both. The host creates one `ScriptRunOwner` from them, hands it to every
  * instance it makes (`scriptRuns`) and kills its children at its shutdown
- * (`killAll()`).
+ * (`killAll()`). RunScripts' parts: a call's scope (`CallScope`, opened by
+ * `ScriptRunOwner.openCall`), the session's store as a call's run reaches it
+ * (`callScriptRuns`), the call's bound (`DEFAULT_SCRIPT_RUNS_PARALLEL`), and
+ * the ports a custom `HandlerContext` carries (`ScriptRunTools`,
+ * `ScriptRunBatchTools`).
  */
 export type {
   Awaitable,
+  CallRefusal,
+  CallScope,
+  CallStopListener,
   EmbedderScriptRunTools,
   EmbedderScriptTool,
   IEmbedderScriptTools,
@@ -175,18 +182,24 @@ export type {
   RunnerParentMessage,
   ScriptCaller,
   ScriptRunAnswer,
+  ScriptRunBatchTools,
   ScriptRunDiscarded,
   ScriptRunListing,
   ScriptRunner,
   ScriptRunOwnerOptions,
   ScriptRunReserved,
   ScriptRunState,
+  ScriptRunStoppedBy,
+  ScriptRunTools,
   ScriptToolAnswer,
   ScriptToolCall,
   ScriptToolVerdict,
+  SessionScriptRuns,
 } from '../lib/scriptRuns/index.js';
 export {
+  callScriptRuns,
   DEFAULT_PARALLEL_CALLS,
+  DEFAULT_SCRIPT_RUNS_PARALLEL,
   defaultScriptTools,
   isParallelCalls,
   parallelCallsRefusal,

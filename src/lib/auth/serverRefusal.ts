@@ -520,6 +520,43 @@ export function systemTypeConflictWords(
   return `the system types contradict: the connection was built for ${built} and the server, registration or exporter states ${stated} — one kind: state the kind the connection was built for, or hand it a connection of its kind; nothing was sent to the system`;
 }
 
+/**
+ * The reasons a `script_uri` is not read — `RunScript`'s refusals for it:
+ * not available, not of kind script, the store unavailable, the session
+ * ended.
+ */
+export type ScriptUriRefusalCode =
+  | 'resource_not_available'
+  | 'resource_kind_mismatch'
+  | 'resource_store_unavailable'
+  | 'state_unavailable';
+
+/** `code` when it is a reason a `script_uri` is not read; `undefined` otherwise. */
+export function scriptUriRefusalCode(
+  code: ServerRefusalCode,
+): ScriptUriRefusalCode | undefined {
+  switch (code) {
+    case 'resource_not_available':
+    case 'resource_kind_mismatch':
+    case 'resource_store_unavailable':
+    case 'state_unavailable':
+      return code;
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * A `RunScripts` item whose `script_uri` is not read: `RunScript`'s words
+ * for that uri, the item named by its index in `runs` (from 0).
+ */
+export function scriptItemRefusalWords(
+  index: number,
+  code: ScriptUriRefusalCode,
+): string {
+  return `runs[${index}].script_uri: ${WORDS[code]}`;
+}
+
 /** The refusals whose words are given at construction. */
 type WordedCode =
   | 'system_type_conflict'
@@ -671,28 +708,41 @@ export class ServerRefusal extends Error {
   );
   /** `no_connection`, its words built from the listed `cause` (`noConnectionWords`). */
   constructor(code: 'no_connection', cause: ConnectionCauseCode);
-  constructor(code: ServerRefusalCode, words?: string) {
+  /**
+   * A `RunScripts` item's `script_uri` not read: `RunScript`'s words for
+   * it, with the item's index (`scriptItemRefusalWords`).
+   */
+  constructor(code: ScriptUriRefusalCode, at: { readonly item: number });
+  constructor(
+    code: ServerRefusalCode,
+    given?: string | { readonly item: number },
+  ) {
+    const words = typeof given === 'string' ? given : undefined;
+    const uriCode =
+      typeof given === 'object' ? scriptUriRefusalCode(code) : undefined;
     const text =
-      code === 'no_connection'
-        ? noConnectionText(words ?? '')
-        : (code === 'fresh_connection_unavailable' && words !== undefined) ||
-            code === 'destination_refused' ||
-            code === 'system_type_conflict' ||
-            code === 'background_run_limit' ||
-            code === 'script_run_limit' ||
-            code === 'resource_too_large' ||
-            code === 'batch_not_recordable' ||
-            code === 'batch_other_kind' ||
-            code === 'batch_parts_mismatch' ||
-            code === 'envelope_limit' ||
-            code === 'envelope_not_recordable' ||
-            code === 'envelope_node_structure' ||
-            code === 'package_not_allowed' ||
-            code === 'package_tree_unreadable' ||
-            code === 'request_not_allowed' ||
-            code === 'table_not_allowed'
-          ? (words ?? '')
-          : WORDS[code];
+      typeof given === 'object' && uriCode !== undefined
+        ? scriptItemRefusalWords(given.item, uriCode)
+        : code === 'no_connection'
+          ? noConnectionText(words ?? '')
+          : (code === 'fresh_connection_unavailable' && words !== undefined) ||
+              code === 'destination_refused' ||
+              code === 'system_type_conflict' ||
+              code === 'background_run_limit' ||
+              code === 'script_run_limit' ||
+              code === 'resource_too_large' ||
+              code === 'batch_not_recordable' ||
+              code === 'batch_other_kind' ||
+              code === 'batch_parts_mismatch' ||
+              code === 'envelope_limit' ||
+              code === 'envelope_not_recordable' ||
+              code === 'envelope_node_structure' ||
+              code === 'package_not_allowed' ||
+              code === 'package_tree_unreadable' ||
+              code === 'request_not_allowed' ||
+              code === 'table_not_allowed'
+            ? (words ?? '')
+            : WORDS[code];
     super(text);
     this.name = 'ServerRefusal';
     this.serverRefusal = code;

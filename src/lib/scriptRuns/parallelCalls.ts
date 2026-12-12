@@ -7,6 +7,9 @@
 /** The bound of a run's calls in flight when the host gives none. */
 export const DEFAULT_PARALLEL_CALLS = 16;
 
+/** The bound of one RunScripts call's scripts running at once when the host gives none. */
+export const DEFAULT_SCRIPT_RUNS_PARALLEL = 16;
+
 /** Whether `value` is a bound: a whole number of at least 1. */
 export function isParallelCalls(value: number): boolean {
   return Number.isSafeInteger(value) && value >= 1;

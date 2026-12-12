@@ -30,6 +30,7 @@ import {
 } from '../resources/index.js';
 import {
   DEFAULT_PARALLEL_CALLS,
+  DEFAULT_SCRIPT_RUNS_PARALLEL,
   isParallelCalls,
   parallelCallsRefusal,
 } from '../scriptRuns/parallelCalls.js';
@@ -1340,6 +1341,30 @@ export const SCRIPT_PARALLEL_CALLS_ROW: Parameter = {
   default: DEFAULT_PARALLEL_CALLS,
   section: 'OPTIONS',
   help: `How many SAP sessions one script run (RunScript) has: a call names one with { session: n }, n from 0 to the bound minus 1, and the calls of one session run in order. A whole number of at least 1. Default (not given or blank): ${DEFAULT_PARALLEL_CALLS}.`,
+};
+
+export const SCRIPT_RUNS_PARALLEL_CLI = '--script-runs-parallel';
+export const SCRIPT_RUNS_PARALLEL_ENV = 'MCP_SCRIPT_RUNS_PARALLEL';
+export const SCRIPT_RUNS_PARALLEL_YAML = 'script-runs.parallel';
+
+/**
+ * `--script-runs-parallel` / `MCP_SCRIPT_RUNS_PARALLEL` / YAML
+ * `script-runs.parallel`: how many scripts of one RunScripts call run at
+ * once — apart from `--script-parallel-calls` and from the session's run
+ * limit. Checked as `--script-parallel-calls` is. In the table of every
+ * binary that serves script runs.
+ */
+export const SCRIPT_RUNS_PARALLEL_ROW: Parameter = {
+  key: 'scriptRunsParallel',
+  cli: SCRIPT_RUNS_PARALLEL_CLI,
+  env: SCRIPT_RUNS_PARALLEL_ENV,
+  yaml: SCRIPT_RUNS_PARALLEL_YAML,
+  kind: 'custom',
+  parse: parseScriptParallelCalls,
+  valueHint: '=<scripts>',
+  default: DEFAULT_SCRIPT_RUNS_PARALLEL,
+  section: 'OPTIONS',
+  help: `How many scripts of one RunScripts call run at once; the rest wait in order. A whole number of at least 1. Default (not given or blank): ${DEFAULT_SCRIPT_RUNS_PARALLEL}.`,
 };
 
 export const ENABLE_DATA_TOOLS_CLI = '--enable-data-tools';

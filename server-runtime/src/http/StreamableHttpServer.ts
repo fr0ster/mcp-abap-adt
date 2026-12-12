@@ -3,9 +3,11 @@ import type { Server as HttpsServer } from 'node:https';
 import type { SqlLineBreak } from '@mcp-abap-adt/interfaces-adt';
 import type { IAccessChecks } from '@mcp-abap-adt/lib';
 import { errorClassOf } from '@mcp-abap-adt/lib/auth';
-import type {
-  AbapGitRestrictionSignal,
-  TlsConfig,
+import {
+  type AbapGitRestrictionSignal,
+  readOnlyHintOption,
+  type TlsConfig,
+  type ToolAnnotationsOption,
 } from '@mcp-abap-adt/lib/config';
 import type {
   ConnectionContext,
@@ -115,6 +117,13 @@ export interface StreamableHttpServerOptions {
    */
   readBuffer?: ReadBufferSettings | undefined;
   structuredContent?: boolean | undefined;
+  /**
+   * The tools' MCP annotations (`--read-only-hint-actions`): `readOnlyHint`
+   * lists the tools registered with `readOnlyHint: true`; `[]` none.
+   * Absent: the run tools of the read-only sets. A value pattern is refused
+   * at construction.
+   */
+  toolAnnotations?: ToolAnnotationsOption | undefined;
   /**
    * Host to bind to (refused beside an external app)
    * @default "127.0.0.1"
@@ -343,6 +352,7 @@ export class StreamableHttpServer extends BaseMcpServer {
     | undefined;
   /** Makes each pooled instance its own read buffer (or none). */
   private readonly structuredAnswersEnabled: boolean;
+  private readonly toolAnnotations: ToolAnnotationsOption | undefined;
   private readonly makeReadBuffer: () => InstanceReadBuffer | false;
 
   constructor(
@@ -407,6 +417,9 @@ export class StreamableHttpServer extends BaseMcpServer {
     // The bound is refused here, at startup, rather than at an instance's birth.
     this.makeReadBuffer = readBufferMaker(opts?.readBuffer);
     this.structuredAnswersEnabled = opts?.structuredContent === true;
+    // A value pattern is refused here, at startup.
+    readOnlyHintOption(opts?.toolAnnotations);
+    this.toolAnnotations = opts?.toolAnnotations;
     this.version = opts?.version ?? RUNTIME_VERSION;
     this.host = opts?.host ?? '127.0.0.1';
     this.port = opts?.port ?? 3000;
@@ -763,6 +776,7 @@ export class StreamableHttpServer extends BaseMcpServer {
           liveSessionKeys: LiveSessionKeys;
           readBuffer: InstanceReadBuffer | false;
           structuredContent: boolean;
+          toolAnnotations?: ToolAnnotationsOption;
           adtHeaderPairs?: AdtHeaderPairs;
         },
       ) {
@@ -886,6 +900,9 @@ export class StreamableHttpServer extends BaseMcpServer {
         // session, a handle-routed kept instance) and ends with it.
         readBuffer: this.makeReadBuffer(),
         structuredContent: this.structuredAnswersEnabled,
+        ...(this.toolAnnotations !== undefined && {
+          toolAnnotations: this.toolAnnotations,
+        }),
         // The corrected header pairs: the process's, shared by every
         // instance.
         adtHeaderPairs: this.adtHeaderPairs,

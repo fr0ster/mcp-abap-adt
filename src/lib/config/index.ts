@@ -99,6 +99,10 @@ export {
   SCRIPT_PARALLEL_CALLS_ENV,
   SCRIPT_PARALLEL_CALLS_ROW,
   SCRIPT_PARALLEL_CALLS_YAML,
+  SCRIPT_RUNS_PARALLEL_CLI,
+  SCRIPT_RUNS_PARALLEL_ENV,
+  SCRIPT_RUNS_PARALLEL_ROW,
+  SCRIPT_RUNS_PARALLEL_YAML,
   SESSION_KEEP_ALIVE_CLI,
   SESSION_KEEP_ALIVE_ENV,
   SESSION_KEEP_ALIVE_ROW,
@@ -151,6 +155,19 @@ export {
   textValue,
   wordValue,
 } from './parameterValues.js';
+export {
+  parseReadOnlyHintList,
+  READ_ONLY_HINT_CLI,
+  READ_ONLY_HINT_ENV,
+  READ_ONLY_HINT_NONE,
+  READ_ONLY_HINT_ROW,
+  READ_ONLY_HINT_YAML,
+  readOnlyHintActionsValue,
+  readOnlyHintOf,
+  readOnlyHintOption,
+  type ToolAnnotationsOption,
+  type ToolPattern,
+} from './readOnlyHint.js';
 export {
   checkDestinationStatement,
   type DestinationAddressCase,

@@ -1728,6 +1728,15 @@
       "cloud": "src/__tests__/integration/coverage/scriptRuns.live.test.ts"
     }
   },
+  "HandlerScriptRuns": {
+    "unit": "src/__tests__/unit/pins/scriptRuns.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/scriptRuns.live.test.ts",
+      "cloud": {
+        "reason": "parallel script runs open a SAP connection per session key: covered on premise only"
+      }
+    }
+  },
   "HandlerScriptStop": {
     "unit": "src/__tests__/unit/pins/scriptRuns.pins.test.ts",
     "live": {
@@ -2046,6 +2055,15 @@
     "live": {
       "onprem": "src/__tests__/integration/coverage/scriptRuns.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/scriptRuns.live.test.ts"
+    }
+  },
+  "RunScripts": {
+    "unit": "src/__tests__/unit/pins/scriptRuns.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/scriptRuns.live.test.ts",
+      "cloud": {
+        "reason": "parallel script runs open a SAP connection per session key: covered on premise only"
+      }
     }
   },
   "RunUnitTest": {

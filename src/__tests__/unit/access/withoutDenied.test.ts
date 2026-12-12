@@ -792,7 +792,8 @@ describe('tool access policy at registration', () => {
       namesOf(
         configured(fullToolSet, '--allow-actions=GetProgram,RunScript'),
       ).sort(),
-      ['GetProgram', 'RunScript'],
+      // RunScripts takes RunScript's verdict.
+      ['GetProgram', 'RunScript', 'RunScripts'],
     );
   });
 

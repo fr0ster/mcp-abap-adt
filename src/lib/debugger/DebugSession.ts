@@ -609,6 +609,11 @@ export class DebugSession<O = HandlerContext> {
   /** The one-request listens sent and not yet answered. */
   private listensOpen = 0;
   /**
+   * The answers of those listens, each settled once the session read it. A
+   * run's cleanup awaits every one before it releases what they caught.
+   */
+  private readonly listenAnswers = new Set<Promise<unknown>>();
+  /**
    * A run's session: the debuggees its one-request listens caught and no
    * call attached, each with the identity it was caught under. No state of
    * the session; the cleanup releases each.
@@ -2034,10 +2039,13 @@ export class DebugSession<O = HandlerContext> {
       const sent = (async () => dbg.listen(identity, { holdSeconds }))();
       // Read by the session first (`listenAnswered`), then by this call and
       // by a stop that waits for it.
-      open = sent.catch(asFailure).then((answer) => {
+      const answered = sent.catch(asFailure).then((answer) => {
+        this.listenAnswers.delete(answered);
         this.listenAnswered(identity, answer);
         return answer;
       });
+      this.listenAnswers.add(answered);
+      open = answered;
       listener.open = open;
       await open;
       const answer = await sent;
@@ -2600,8 +2608,10 @@ export class DebugSession<O = HandlerContext> {
       }
       // A run's session: what its compact ends left on the system — each
       // identity's listener stopped, which deletes its breakpoints. SAP's
-      // final refusal is a note naming the breakpoints that stay; any other
-      // failure is kept for the next stop.
+      // final refusal is a note naming the breakpoints that stay. Any other
+      // failure is kept for the next stop, and the breakpoints the end left
+      // are deleted by id, as step 4 above does for a live state; while one
+      // may stay, no debuggee is released.
       for (const [key, left] of [...this.endedLeft]) {
         const step = 'stop listener of an ended debug state';
         if (skipped(step)) continue;
@@ -2624,7 +2634,26 @@ export class DebugSession<O = HandlerContext> {
               : refused,
           );
           this.endedLeft.delete(key);
-        } else failures.push(failedEntry(stopped, step));
+        } else {
+          failures.push(failedEntry(stopped, step));
+          const kept: BreakpointReading[] = [];
+          for (const row of left.placed) {
+            if (!row.id) continue;
+            const removal = `delete breakpoint ${row.id} of an ended debug state`;
+            if (skipped(removal)) {
+              kept.push(row);
+              continue;
+            }
+            const deleted = await control
+              .deleteBreakpoint(left.identity, row.id)
+              .catch(asFailure);
+            if (deleted.ok) continue;
+            kept.push(row);
+            failures.push(failedEntry(deleted, removal));
+          }
+          this.endedLeft.set(key, { ...left, placed: kept });
+          if (kept.length > 0) breakpointsMayStay = true;
+        }
       }
       for (const owed of owedBefore) {
         if (skipped(`release ${owed.what}`)) continue;
@@ -2688,10 +2717,16 @@ export class DebugSession<O = HandlerContext> {
       // listener is stopped; then its connection closes.
       const onceListener = this.onceListener;
       if (onceListener?.open) await onceListener.open;
-      // A run's session: a debuggee its listens caught and no call attached
-      // — the one the stop's own wake answered too — is no call's to work
-      // any more: attached and released, with no breakpoint left to stop it
-      // again. What SAP refuses is a failure of the cleanup, as SAP says it.
+      // A run's session: every listen still open is awaited — two may be
+      // open at once, and one sent before a compact end answers after it —,
+      // so a catch any of them answers is on record before the releases and
+      // the logoffs. The stop above is what answers them; one it did not
+      // wake holds for its hold, SAP's clock.
+      if (this.runOwned) await Promise.all([...this.listenAnswers]);
+      // A debuggee the run's listens caught and no call attached — the one
+      // the stop's own wake answered too — is no call's to work any more:
+      // attached and released, with no breakpoint left to stop it again.
+      // What SAP refuses is a failure of the cleanup, as SAP says it.
       for (const [id, entry] of [...this.caught]) {
         const step = `release a debuggee caught during the stop (${id})`;
         if (skipped(step) || keptHeld(step)) continue;

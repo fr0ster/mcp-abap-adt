@@ -1199,25 +1199,17 @@ export class AmdpSession<O = HandlerContext> {
   private async finishOnce(failures: DebugFailure[]): Promise<void> {
     const once = this.once;
     if (once) {
+      const refused = new Set<string>();
       if (!once.stopped) {
         // A run's session: a debuggee left at a break is deleted first — a
         // stop alone leaves it held. A delete that fails is answered; the
         // stop is sent all the same: the session is ending.
-        const refused = new Set<string>();
         if (this.runOwned) await this.deleteSuspended(once, failures, refused);
         const stopped = await once.onCommands
           .stop(once.mainId)
           .catch(asFailure);
-        if (stopped.ok) {
-          once.stopped = true;
-          // A run's session: the stop answers the event reads still open; a
-          // break one of them carries came too late for the deletes above —
-          // it is deleted now, and what SAP refuses is a failure.
-          if (this.runOwned) {
-            await Promise.all([...once.reads]);
-            await this.deleteSuspended(once, failures, refused);
-          }
-        } else if (spentBy(stopped.getError())) {
+        if (stopped.ok) once.stopped = true;
+        else if (spentBy(stopped.getError())) {
           // The commands connection spent: the AMDP debug session went with
           // its SAP session. Both connections are dropped without a request.
           this.once = undefined;
@@ -1225,6 +1217,15 @@ export class AmdpSession<O = HandlerContext> {
           this.ports.dropConnection(once.events);
           return this.closeRetiredOnce(failures);
         } else failures.push(failedEntry(stopped, 'stop'));
+      }
+      // A run's session, once the stop was accepted — this cleanup's, or the
+      // script's own before it: the stop answers the event reads still
+      // open, and a debuggee at a break then — one a read carried too late
+      // for the deletes above, or one the script left there when it stopped
+      // — is deleted now; what SAP refuses is a failure.
+      if (once.stopped && this.runOwned) {
+        await Promise.all([...once.reads]);
+        await this.deleteSuspended(once, failures, refused);
       }
       this.once = undefined;
       this.retiredOnce.add(once.events);

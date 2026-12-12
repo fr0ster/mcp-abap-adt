@@ -256,7 +256,11 @@ function debuggerEntries(): HandlerEntry[] {
  */
 function debugStand(
   options: StandOptions & {
-    ports?: (parts: { world: World; events: string[] }) => DebuggerPorts;
+    ports?: (parts: {
+      world: World;
+      events: string[];
+      amdp: ReturnType<typeof amdpWorld>;
+    }) => DebuggerPorts;
   } = {},
 ): DebugStand {
   const { ports, ...rest } = options;
@@ -273,7 +277,7 @@ function debugStand(
     debuggerPorts: () => {
       made += 1;
       return (
-        ports?.({ world, events: s.events }) ?? {
+        ports?.({ world, events: s.events, amdp }) ?? {
           abap: abapPorts(world, s.events),
           amdp: amdp.ports,
         }
@@ -1186,6 +1190,39 @@ describe("races at the run's end", () => {
     before(d.s.events, 'amdp stop', 'logoff main1');
   });
 
+  it("a compact AMDP debuggee at a break after the script's own stop is still deleted by the cleanup", async () => {
+    const d = debugStand();
+    const run = await running(d);
+    run.child.call(1, 'HandlerDebugSession', {
+      kind: 'amdp',
+      operation: 'start',
+    });
+    const handle = handleOf(await answered(run.child, 1));
+    run.child.call(2, 'HandlerDebugSession', {
+      kind: 'amdp',
+      operation: 'getEvents',
+      state_handle: handle,
+    });
+    await until(() => d.amdp.reads.length === 1);
+    d.amdp.reads[0]?.resolve(AMDP_BREAK);
+    assert.notEqual((await answered(run.child, 2)).isError, true);
+    run.child.call(3, 'HandlerDebugSession', {
+      kind: 'amdp',
+      operation: 'stop',
+      state_handle: handle,
+    });
+    const stopped = await answered(run.child, 3);
+    assert.notEqual(stopped.isError, true, textOf(stopped));
+    assert.equal(d.amdp.calls.includes('delete:D1'), false);
+    run.child.done(0);
+    const ended_ = await ended(run.started);
+    assert.equal(ended_.cleanup_failures, undefined);
+    // SAP's stop alone leaves a suspended debuggee held.
+    assert.equal(count(d.amdp.calls, 'delete:D1'), 1, d.amdp.calls.join(', '));
+    assert.equal(count(d.amdp.calls, 'stop'), 1, d.amdp.calls.join(', '));
+    before(d.s.events, 'amdp delete:D1', 'logoff main1');
+  });
+
   it('a compact AMDP debuggee the script continued or deleted is not deleted by the cleanup', async () => {
     for (const operation of ['stepContinue', 'deleteDebuggee'] as const) {
       const d = debugStand();
@@ -1475,6 +1512,99 @@ describe("what the run's cleanup releases, and what the run refuses from its lat
     held.resolve();
     await stopping;
     assert.equal(armings(), 1, d.world.calls.join(', '));
+  });
+});
+
+describe("no target is launched for the run's debugger from its latch on", () => {
+  /**
+   * A stand whose debugger ports hold the stateless open a target's run
+   * takes, and record each launch.
+   */
+  function launching() {
+    const held = deferred();
+    const launched: string[] = [];
+    const d = debugStand({
+      entries: [...scriptRunEntries('all')],
+      scriptNestingDepth: 1,
+      parallelCalls: 3,
+      ports: ({ world, events, amdp }) => {
+        const abap = abapPorts(world, events);
+        return {
+          abap: {
+            ...abap,
+            openConnection: async (origin, session) => {
+              if (session === 'stateless') await held.promise;
+              return abap.openConnection(origin, session);
+            },
+            run: async () => {
+              launched.push('abap');
+              return { ok: true, output: '' };
+            },
+          },
+          amdp: {
+            ...amdp.ports,
+            openConnection: async (origin, session) => {
+              if (session === 'stateless') await held.promise;
+              return amdp.ports.openConnection(origin, session);
+            },
+            run: async () => {
+              launched.push('amdp');
+              return { ok: true, output: '' };
+            },
+          },
+        };
+      },
+    });
+    return { d, held, launched };
+  }
+
+  /** A sub-run whose process takes a while to end keeps the run joining after its latch. */
+  async function joining(d: DebugStand, child: FakeChild, id: number) {
+    child.call(id, 'RunScript', { script: 'sub' }, [], 2);
+    await until(() => d.s.runner.children.length === 2);
+    const sub = d.s.runner.children[1];
+    assert.ok(sub !== undefined);
+    sub.ready();
+    await until(() => sub.sent.some((sent) => sent.type === 'start'));
+    sub.windowsKill = true;
+  }
+
+  it("an ABAP start's run whose connection opens after the latch is not launched", async () => {
+    const { d, held, launched } = launching();
+    const run = await running(d);
+    run.child.call(1, 'DebugStartListener', {
+      breakpoints: BP,
+      run: { kind: 'class', name: 'zcl_probe' },
+    });
+    await until(() => d.world.polls.length === 1);
+    d.world.polls[0]?.resolve(LISTEN_NOTHING());
+    handleOf(await answered(run.child, 1));
+    await joining(d, run.child, 2);
+    // Latched, and the open answered in the same tick: the run's turn
+    // comes before the cleanup reaches the debugger.
+    const stopping = d.s.owner.stop(run.started.handle, d.s.runs, 'stop');
+    held.resolve();
+    await stopping;
+    await ended(run.started);
+    assert.deepEqual(launched, []);
+  });
+
+  it("an AMDP start's run whose connection opens after the latch is not launched", async () => {
+    const { d, held, launched } = launching();
+    const run = await running(d);
+    run.child.call(1, 'AmdpDebugStart', {
+      breakpoints: [{ class_name: 'ZCL_A', line: 14 }],
+      run: { kind: 'class', name: 'zcl_probe' },
+    });
+    await until(() => d.amdp.reads.length === 1);
+    d.amdp.reads[0]?.resolve(AMDP_SYNCED('Q1'));
+    handleOf(await answered(run.child, 1));
+    await joining(d, run.child, 2);
+    const stopping = d.s.owner.stop(run.started.handle, d.s.runs, 'stop');
+    held.resolve();
+    await stopping;
+    await ended(run.started);
+    assert.deepEqual(launched, []);
   });
 });
 

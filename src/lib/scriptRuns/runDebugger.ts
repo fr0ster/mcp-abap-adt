@@ -39,7 +39,8 @@
  *   Isolation is the consumer's: another SAP user, or no parallel
  *   debugging.
  * - **From the run's latch on, only the cleanup sends**: a debugger request
- *   a call queued before the stop is refused when its turn comes.
+ *   a call queued before the stop is refused when its turn comes, and a
+ *   start's target is not launched on a connection that opened before it.
  * - **On the host's shutdown nothing is sent**: as for the model's debugger
  *   and for locks, the process logs off everything at once and SAP frees
  *   the listener. A cleanup under way when the shutdown begins is no longer
@@ -162,6 +163,18 @@ export function runDebugger(options: {
     });
 
   /**
+   * A launch of a target for the run's debugger (a start's `run`), refused
+   * where `maySend()` says so: its connection may have opened before the
+   * run was stopped.
+   */
+  const launched =
+    <A extends unknown[], R>(
+      launch: (...args: A) => Promise<R>,
+    ): ((...args: A) => Promise<R>) =>
+    (...args) =>
+      maySend() ? launch(...args) : Promise.reject(new RequestAbortedError());
+
+  /**
    * An open of the run's debugger: awaited only until the cleanup begins —
    * the open runs on, and its connection is ended on arrival —; the
    * cleanup's own opens (under its permit) are awaited whole.
@@ -189,6 +202,9 @@ export function runDebugger(options: {
           ),
           abapDebugger: (connection, onConflict) =>
             guarded(abap.abapDebugger(connection, onConflict)),
+          run: launched((connection, target, debuggee) =>
+            abap.run(connection, target, debuggee),
+          ),
         },
         amdp: {
           ...amdp,
@@ -196,6 +212,7 @@ export function runDebugger(options: {
             amdp.openConnection(origin, session),
           ),
           amdpDebugger: (connection) => guarded(amdp.amdpDebugger(connection)),
+          run: launched((connection, target) => amdp.run(connection, target)),
         },
       },
       runOwned: true,

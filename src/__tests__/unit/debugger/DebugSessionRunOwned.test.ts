@@ -298,6 +298,43 @@ describe("a run's debug session after a compact end", () => {
     assert.deepEqual(await abap.stop(), []);
   });
 
+  it("a failure of that stop that is not final: the breakpoints the end left are deleted by id, as the model's stop does for a live state", async () => {
+    const { world, abap } = session(true);
+    await abap.setBreakpointsOnce({}, BP);
+    await abap.endOnce();
+    answering(world, 'stopListener', () => refusedResponse('listener busy'));
+    await assertRejects(abap.stop(), DebugCleanupError);
+    assert.deepEqual(deletes(world), ['deleteBreakpoint:ID1']);
+    // Deleted once; the listener's stop is still owed.
+    delete world.override.stopListener;
+    await abap.stop();
+    assert.deepEqual(deletes(world), ['deleteBreakpoint:ID1']);
+    assert.equal(count(world.calls, 'stopListener'), 2);
+    assert.equal(abap.holdsState(), false);
+  });
+
+  it('that stop failed and a delete by id too: a debuggee caught is kept held, not released onto a breakpoint that may stay', async () => {
+    const { world, abap } = session(true);
+    await abap.setBreakpointsOnce({}, BP);
+    await caught(world, abap);
+    await abap.endOnce();
+    answering(world, 'stopListener', () => refusedResponse('listener busy'));
+    world.override.deleteBreakpoint = async () => refusedResponse('locked');
+    await assertRejects(abap.stop(), DebugCleanupError);
+    assert.equal(
+      world.calls.some((call) => call.startsWith('attach:')),
+      false,
+      world.calls.join(', '),
+    );
+    delete world.override.stopListener;
+    delete world.override.deleteBreakpoint;
+    await abap.stop();
+    assert.equal(
+      world.calls.filter((call) => call.startsWith('attach:')).length,
+      1,
+    );
+  });
+
   it('any other failure of that stop is kept for the next stop', async () => {
     const { world, abap } = session(true);
     await abap.setBreakpointsOnce({}, BP);
@@ -355,6 +392,31 @@ describe('a debuggee a one-request listen caught and no call attached', () => {
     void abap.listenOnce({}, 60, 'refuse');
     await turns(() => world.polls.length === 1);
     await within(abap.stop());
+    assert.equal(attaches(world).length, 1);
+    assert.equal(releases(world).length, 1);
+    assert.equal(world.closed.length, world.opened.length);
+  });
+
+  it('an earlier of two listens open at once answers its catch after the stop was sent: the stop waits for it and releases it', async () => {
+    const { world, abap } = session(true);
+    const answers: Array<(answer: unknown) => void> = [];
+    world.override.listen = () =>
+      new Promise((resolve) => {
+        answers.push(resolve);
+      });
+    void abap.listenOnce({}, 60, 'refuse').catch(() => undefined);
+    await turns(() => answers.length === 1);
+    void abap.listenOnce({}, 60, 'refuse').catch(() => undefined);
+    await turns(() => answers.length === 2);
+    const stopping = abap.stop();
+    // Sent at once, as the model's stop: no listen is waited for first.
+    await turns(() => count(world.calls, 'stopListener') === 1);
+    answers[1]?.(LISTEN_NOTHING());
+    for (let i = 0; i < 40; i += 1)
+      await new Promise<void>((resolve) => setImmediate(resolve));
+    assert.equal(world.closed.length, 0, 'ended before every listen answered');
+    answers[0]?.(LISTEN_CATCH());
+    await within(stopping);
     assert.equal(attaches(world).length, 1);
     assert.equal(releases(world).length, 1);
     assert.equal(world.closed.length, world.opened.length);

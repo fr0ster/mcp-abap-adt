@@ -1,0 +1,109 @@
+/**
+ * The runs of one call (RunScripts): outside the session's runs. Its scripts
+ * take no place of the session's limit, leave no record in the host's store
+ * and have no handle a tool sees — `GetScriptRun` / `StopScript` reach none
+ * of them (the owner filters them, `callLocal`).
+ *
+ * - `callScriptRuns(session)`: the session's store as a call-local run
+ *   reaches it — the session's key and liveness kept, so the session's end
+ *   (`cutSession`, `cutBy`) still reaches the run, and nothing asked of the
+ *   host's store.
+ * - `CallScope`: the call's bound, from its opening until its close; the
+ *   owner finds it by its key and instance, so the session's end and the
+ *   host's shutdown stop it — and every run held under it — before any run
+ *   is held as well as after.
+ *
+ * No timer: every wait ends by an event.
+ */
+
+import { randomBytes } from 'node:crypto';
+import { ServerRefusal } from '../auth/serverRefusal';
+import type { SessionKey } from '../state/sessionKeys';
+import type { ScriptRunStoppedBy } from './run';
+import type { SessionScriptRuns } from './sessionRuns';
+
+/**
+ * `session` for a call-local run: its key and liveness the session's; a
+ * reservation a fresh opaque handle (128 random bits, base64url) granted
+ * without the store; `begin` and `finish` record nothing (`finish` answers
+ * `kept`, so the owner lets the ended run go); nothing is ever read back.
+ * Outside a long session the reservation is refused as the session's is
+ * (`long_session_required`).
+ */
+export function callScriptRuns(session: SessionScriptRuns): SessionScriptRuns {
+  const { key } = session;
+  return {
+    key,
+    live: () => session.live(),
+    reserve: async () => {
+      if (key === undefined) throw new ServerRefusal('long_session_required');
+      return { handle: randomBytes(16).toString('base64url') };
+    },
+    begin: async () => undefined,
+    finish: async () => 'kept' as const,
+    get: async () => undefined,
+    list: async () => [],
+    discard: async () => 'not-available' as const,
+  };
+}
+
+/** What stops a call scope's work: told how it was stopped. */
+export type CallStopListener = (by: ScriptRunStoppedBy) => void;
+
+/**
+ * One call's bound (RunScripts), opened by the owner (`openCall`) and found
+ * by its `key` and `instance` until its `close()`. Its `stop()` — the call's
+ * request abort, the session's end, the host's shutdown — runs every
+ * listener once, synchronously: the call's scheduler starts no more items,
+ * and each run held under it is stopped.
+ */
+export class CallScope {
+  private stoppedBy: ScriptRunStoppedBy | undefined;
+  private closed = false;
+  private readonly listeners: CallStopListener[] = [];
+
+  constructor(
+    /** The session key of the call. */
+    readonly key: SessionKey,
+    /** The instance whose call opened it: its session-ending close stops it. */
+    readonly instance: object,
+    /** The owner lets the scope go. */
+    private readonly release: (scope: CallScope) => void,
+  ) {}
+
+  /** Whether the scope was stopped: nothing more starts under it. */
+  get stopped(): boolean {
+    return this.stoppedBy !== undefined;
+  }
+
+  /**
+   * Stops the scope (`stop` for the call's own abort): every listener runs
+   * once, in registration order. Idempotent; nothing after `close()`.
+   */
+  stop(by: ScriptRunStoppedBy = 'stop'): void {
+    if (this.stoppedBy !== undefined || this.closed) return;
+    this.stoppedBy = by;
+    for (const listener of this.listeners.splice(0)) listener(by);
+  }
+
+  /**
+   * `listener` runs at the scope's stop — at once, synchronously, when the
+   * scope is stopped already. Nothing after `close()`.
+   */
+  onStop(listener: CallStopListener): void {
+    if (this.closed) return;
+    if (this.stoppedBy !== undefined) {
+      listener(this.stoppedBy);
+      return;
+    }
+    this.listeners.push(listener);
+  }
+
+  /** The call ended: the owner lets the scope go; nothing stops it from here. */
+  close(): void {
+    if (this.closed) return;
+    this.closed = true;
+    this.listeners.length = 0;
+    this.release(this);
+  }
+}

@@ -1,3 +1,8 @@
+export {
+  CallScope,
+  type CallStopListener,
+  callScriptRuns,
+} from './callRuns';
 export type {
   Awaitable,
   IScriptRuns,
@@ -23,12 +28,14 @@ export {
   sapUserOf,
 } from './identity';
 export {
+  type CallRefusal,
   ScriptRunOwner,
   type ScriptRunOwnerOptions,
   type StopAnswer,
 } from './owner';
 export {
   DEFAULT_PARALLEL_CALLS,
+  DEFAULT_SCRIPT_RUNS_PARALLEL,
   isParallelCalls,
   parallelCallsRefusal,
 } from './parallelCalls';
@@ -64,6 +71,7 @@ export {
   sessionScriptRuns,
 } from './sessionRuns';
 export type {
+  CallLocalStart,
   ScriptRunStartInput,
   StartAnswer,
   StartRefusal,

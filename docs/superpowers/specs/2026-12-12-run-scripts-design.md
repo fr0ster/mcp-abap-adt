@@ -33,52 +33,54 @@ disconnect. So:
 ```
 
 - Each item takes the same fields as `RunScript` (`script` or `script_uri`, exactly one; `args`), no `wait`.
-- `runs` has at least one item. There is no limit of the tool's own; the session's run limit decides how many
-  run at once (below).
+- `runs` has at least one item; no cap on how many (the transport's frame bounds the request).
+
+### Two levels of parallel scripts
+
+| | Who runs the scripts in parallel | Its bound |
+|---|---|---|
+| Several `RunScript` calls | the client, call by call | the session's run limit (the host's store, `script_run_limit`) |
+| The scripts of one `RunScripts` call | the server, inside the call | the call's own bound (below) |
+
+`RunScripts` is not part of the session's runs: its scripts take no place of the session's limit, are not recorded
+in the session's store, have no handle, and `GetScriptRun` / `StopScript` do not see them. Each bound is also apart
+from `parallelCalls`, the tool calls in flight inside one script.
 
 **What happens**
 
-1. **Every script is resolved first** (`script_uri` read). If one cannot be read, the call is refused whole
-   (`resource_not_available`, naming the item's index), nothing started.
-2. **Runs take places in input order, as `mcp.call` takes its parallel slots.** While the session has a free
-   place, the next run takes it and starts. When none is free, the remaining runs wait in a queue (first in, first
-   out) until a run of the session ends and frees one. Nothing is refused for the limit, and no timer bounds the
-   wait.
-3. **Each started run is a full run**, as `RunScript` starts one: its own handle, its own keyed connections
-   (`mcp.call(…, { session: n })`), its own `parallelCalls` bound, its own cleanup and logoff.
-4. **The call answers once every run has ended**, never by a timer.
+1. **Every script is resolved first** (`script_uri` read). If one cannot be read, the call is refused whole and
+   nothing starts: the refusal names the item's index and keeps `RunScript`'s reason for that uri (not available,
+   wrong kind, store unavailable).
+2. **The call runs up to its bound at once.** The first items start; the rest wait in the call's own queue, in
+   input order, and each starts when one of the call's scripts ends. The call waits for nothing outside itself, so
+   it always ends on its own, no timer.
+3. **Each script is a full run**, as `RunScript` runs one: its own pool of keyed connections
+   (`mcp.call(…, { session: n })`), its own `parallelCalls` bound, its own cleanup and logoff at its end.
+4. **The call answers once every script has ended.**
+
+**The bound.** `--script-runs-parallel` / `MCP_SCRIPT_RUNS_PARALLEL` / YAML `script_runs.parallel`, and a lib option
+for embedders beside `parallelCalls` on the owner of script runs; a positive integer, default **16**. The tool's
+description states the bound in effect.
 
 **Answer**
 
 ```json
-{ "runs": [ <GetScriptRun document of run 1>, <… of run 2>, … ] }
+{ "runs": [ <run document of item 1>, <… of item 2>, … ] }
 ```
 
-In input order, each the same document `RunScript` answers with `wait` (state, result or error, calls, log). One
-run failing does not stop the others. The records stay readable by handle (`GetScriptRun`) as today.
+In input order, each the document `RunScript` answers with `wait` (state, result or error, calls, log), without a
+handle. One script failing does not stop the others. An item that fails before its script starts (its connection
+source refused) answers `failed` with that refusal; the call still waits for every script that started.
 
-**Cancelling the call** (the request's abort) stops every run of it that has started and not ended (each ends
-`stopped`, as a `StopScript` would end it) and takes its queued runs out of the queue; they answer `not_started`.
-The host's shutdown ends the queue the same way.
+**Cancelling the call** (the client's cancellation of the request) stops every script of it, running or queued.
+The protocol sends no answer to a cancelled request, so nothing of the call is readable afterwards. The session's
+end and the host's shutdown stop the call's scripts the same way.
 
 **Where it is listed:** beside `RunScript` / `HandlerScriptRun`, in every set that serves script runs, under the
 same conditions (a host gave an owner of script runs), tiny and tiny-ro included. A script cannot call it
-(excluded from scripts, as `RunScript` is). The session's run limit is the host store's and known only from its
-refusal, so the description states that runs past it wait for a place, not a number. Access lists treat it as any tool (deny, allow, script-only).
+(excluded from scripts, as `RunScript` is).
 
-**`RunScript` stays** as it is (single run, `wait`).
-
-### The queue
-
-- **Where it lives:** in the process's owner of script runs, per session key. The owner holds every run of the
-  session (a session is exclusive to one server instance), so it knows when a place frees: a run's `finish`.
-- **Who waits:** only `RunScripts`' queued runs. `RunScript` keeps its answer at the limit (`script_run_limit`).
-- **The store contract does not change:** a queued run asks `reserve` again when a run of its session ends.
-- **No deadlock through nesting:** a script cannot call `RunScript` or `RunScripts`, so a run never waits for a place
-  its own call holds.
-- **A wait that never ends** is possible when the session's places are held by runs that do not end (a
-  `RunScript` with `wait: false` running forever): the call then waits until cancelled, `StopScript` ends a run,
-  or the session ends. That is the rule (no timers), stated in the description and the docs.
+**`RunScript` stays** as it is (single run, `wait`, the session's limit).
 
 ## readOnlyHint
 
@@ -88,7 +90,8 @@ refusal, so the description states that runs past it wait for a place, not a num
     and the embeddable server).
 - **Default (nothing set):** the run tools of the `-ro` sets — `RunScript`, `RunScripts`, `HandlerScriptRun`,
   `HandlerScriptRuns` in core-ro, compact-ro, tiny-ro (their scripts reach only read tools, so the hint is true).
-- **An empty list** switches the hint off everywhere.
+- **An empty list** switches the hint off everywhere: YAML `annotations.read-only-hint: []`, and on the CLI and in
+  the environment the value `none` (a blank value counts as not given).
 - **A tool matched** is registered with `annotations: { readOnlyHint: true }`; nothing else in the annotations
   changes. Patterns name tools only, not values (`HandlerGet.CLASS` is refused at startup as a pattern here).
 - **The `[read-only]` tag** in descriptions stays as it is, decided by the set.
@@ -97,7 +100,7 @@ refusal, so the description states that runs past it wait for a place, not a num
 
 ## Docs
 
-- `docs/user-guide/SCRIPT_RUNS.md`: RunScripts, its answer, the queue at the limit, cancelling; when to use it instead of
+- `docs/user-guide/SCRIPT_RUNS.md`: RunScripts, its answer, the two levels of parallel scripts and their bounds, cancelling; when to use it instead of
   several `RunScript` calls.
 - A client table: Codex (`readOnlyHint`, or `supports_parallel_tool_calls` in `config.toml`), Claude Code
   (`readOnlyHint` only), Cline (`maxParallelToolCalls`), Gemini CLI (always parallel).
@@ -107,9 +110,11 @@ refusal, so the description states that runs past it wait for a place, not a num
 ## Tests
 
 - Unit: runs start in parallel (a fake store and tools prove overlap); order of the answer; one failure keeps
-  the rest; past the limit the rest queue and start as places free (FIFO), with no refusal; an unreadable
-  `script_uri` refuses whole; cancel stops the started and dequeues the rest (`not_started`); shutdown ends the
-  queue; excluded from scripts; listed where `RunScript` is.
+  the rest; past the call's bound the rest wait and start as the call's scripts end, in input order; the
+  session's run limit is untouched (a full session still runs a `RunScripts`; `GetScriptRun` lists none of its
+  scripts); an unreadable `script_uri` refuses whole with its index; cancel, session end and shutdown stop every
+  script of the call; excluded from scripts; listed where `RunScript` is; the bound from CLI, env, YAML and the lib
+  option.
 - readOnlyHint: the default per set; an empty list; a custom list; a value pattern refused; the annotation present
   in `tools/list`.
 - Live (on premise, test user): one `RunScripts` call with three library-style read scripts on separate keys,

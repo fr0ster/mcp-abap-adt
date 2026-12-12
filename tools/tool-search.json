@@ -3323,14 +3323,17 @@
           "text": "set the debugger settings"
         },
         {
+          "member": "deleteDebuggee",
+          "text": "cancel an AMDP debuggee"
+        },
+        {
           "members": [
             "end",
             "stop",
             "stopListener",
             "detachDebugger",
             "terminateDebuggee",
-            "terminateDebugger",
-            "deleteDebuggee"
+            "terminateDebugger"
           ],
           "text": "end it"
         }
@@ -3350,12 +3353,32 @@
       "debugger"
     ],
     "members": {
-      "stepInto": ["step into"],
-      "stepOver": ["step over"],
-      "stepContinue": ["continue"],
-      "stepRunToLine": ["run to line"]
+      "stepInto": ["step", "step into"],
+      "stepOver": ["step", "step over"],
+      "stepReturn": ["step"],
+      "stepContinue": ["step", "continue"],
+      "stepRunToLine": ["step", "run to line"],
+      "stepJumpToLine": ["step"]
     },
-    "semantic": "Step through the program stopped in the debugger."
+    "semantic": {
+      "before": "In the program stopped in the debugger: ",
+      "items": [
+        {
+          "members": [
+            "stepInto",
+            "stepOver",
+            "stepReturn",
+            "stepContinue",
+            "stepRunToLine",
+            "stepJumpToLine"
+          ],
+          "text": "step through it"
+        },
+        { "member": "setStackPosition", "text": "select a stack frame" }
+      ],
+      "join": "or",
+      "after": "."
+    }
   },
   "HandlerDelete": {
     "keywords": [
@@ -3946,6 +3969,7 @@
       "after": " by a diff of the part HandlerGetPartial read, under the lock the caller holds, without sending the whole source."
     },
     "members": {
+      "CLASS": ["large class"],
       "PROGRAM": ["large program"]
     }
   },
@@ -5326,7 +5350,7 @@
         { "member": "file", "text": "files" },
         { "member": "checks", "text": "checks" },
         { "member": "error_log", "text": "run logs" },
-        { "member": "modified_objects", "text": "list the modified objects" }
+        { "member": "modified_objects", "text": "the modified objects" }
       ],
       "join": "and",
       "after": "."

@@ -37,6 +37,10 @@
  *   locks then gone), an abort check, and the exporter's wrapped entry on
  *   it, the turn given back when the call answers; the answer is the plain registration's conversion
  *   (`plainToolAnswer`).
+ * - **the script's own `RunScript` / `RunScripts`**: the call's context
+ *   carries the run's ports (`nested`, the owner's for this run), so the
+ *   sub-runs start from this run's source — the same map, captured strategy
+ *   and session —, a saved script read through `readScript`.
  * - **long reads** run as any other call: on the call's session's
  *   connection, in that session's turn — a run has no main flow for a
  *   connection of their own (`runLongCall`) to free —, as do the run modes
@@ -59,7 +63,11 @@ import {
 } from '../handlers/interfaces';
 import { isJsonObject, type JsonValue } from '../json';
 import { runAsOwner } from '../ownedConnections';
-import { runWithRequestSignal, throwIfRequestAborted } from '../requestSignal';
+import {
+  raceRequestSignal,
+  runWithRequestSignal,
+  throwIfRequestAborted,
+} from '../requestSignal';
 import { statedSystemKind } from '../systemKind';
 import { plainToolAnswer } from '../toolResult';
 import {
@@ -78,13 +86,12 @@ import {
   notOfferedWords,
 } from './front';
 import { type ScriptOwnerRefusal, sameSapUser, sapUserOf } from './identity';
-import type { RunContext } from './run';
 import {
   type RunConnectionFactory,
   runConnectionSource,
 } from './runConnections';
 import type { ScriptCaller, ScriptToolAnswer } from './scriptTools';
-import type { ScriptedRun } from './start';
+import type { RunContextBuilder, ScriptedRun } from './start';
 
 type Logger = HandlerContext['logger'];
 
@@ -167,15 +174,21 @@ export interface ExporterRunInput {
     >;
     readonly systemType: SapEnvironment | undefined;
   };
+  /**
+   * Reads a saved script for a sub-run the run's script starts (`RunScript`
+   * / `RunScripts` with `script_uri`), under the session the top run was
+   * started in; absent where the path's script view serves no reading.
+   */
+  readonly readScript?:
+    | ((uri: string, signal: AbortSignal) => Promise<string>)
+    | undefined;
 }
 
 /**
  * The builder of a run's context on an exporter path (see the file header),
  * for the start's context form. Every entry is wrapped here, once.
  */
-export function exporterRunContext(
-  input: ExporterRunInput,
-): (run: object, parallelCalls: number) => RunContext {
+export function exporterRunContext(input: ExporterRunInput): RunContextBuilder {
   const { scripted, exporter } = input;
   const entries = new Map<string, RunEntry>();
   /** Each tool's own declaration of the lock handle a call names. */
@@ -190,7 +203,8 @@ export function exporterRunContext(
     heldLockOf.set(name, tool.entry.heldLockOf);
     takesLock.set(name, tool.entry.takesLock);
   }
-  return (run, parallelCalls) => {
+  const { readScript } = input;
+  return (run, parallelCalls, nested) => {
     const source = runConnectionSource(
       run,
       input.runConnections.from,
@@ -222,6 +236,14 @@ export function exporterRunContext(
       ...(exporter.systemType !== undefined
         ? { systemType: exporter.systemType }
         : {}),
+      // The script's own RunScript / RunScripts: the run's ports, which the
+      // exporter's wrapper keeps (`withScriptRunPort`) — its sub-runs start
+      // from this run's source, never from a port of the model's call.
+      ...nested?.(
+        readScript === undefined
+          ? undefined
+          : (uri) => raceRequestSignal(readScript(uri, signal), signal),
+      ),
     });
     /**
      * The call in its session's turn — the place the shared front took and

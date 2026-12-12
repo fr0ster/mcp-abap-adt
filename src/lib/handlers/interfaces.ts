@@ -124,6 +124,12 @@ export interface HandlerEntry<R extends ToolResultLike = ToolResultLike> {
    */
   readonly scriptResource?: true;
   /**
+   * A connectionless tool that starts script runs (`RunScript`,
+   * `RunScripts` and their compact forms): a script may call it — the run
+   * it starts is the script's sub-run, up to the owner's nesting depth.
+   */
+  readonly scriptRunStart?: true;
+  /**
    * The lock handle the call would be sent under, read from its arguments
    * as the SDK parsed them; `undefined` when it is sent under none. The
    * server refuses a handle its instance does not hold before it takes a
@@ -146,9 +152,10 @@ export interface HandlerEntry<R extends ToolResultLike = ToolResultLike> {
   /**
    * Why a script run's dispatcher never calls the tool (spec §6.2): it is
    * bound to the MCP session, to a batch or an envelope, to the debugger,
-   * to the background runs, or is a script tool itself. Absent: the tool is
+   * to the background runs, or reads or stops a script run. Absent: the tool is
    * callable from a script (a `connectionless` entry is excluded
-   * whatever this says). **A new entry decides its script eligibility** — a
+   * whatever this says, unless it is a resource tool, `scriptResource`, or
+   * starts script runs, `scriptRunStart`). **A new entry decides its script eligibility** — a
    * tool of the sets with no decision in `eligibility.test.ts`'s
    * table fails it. See `scriptEligible`.
    */

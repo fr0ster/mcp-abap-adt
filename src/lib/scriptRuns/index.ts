@@ -43,6 +43,8 @@ export {
   parallelCallsRefusal,
 } from './parallelCalls';
 export {
+  type NestedRunPorts,
+  type RunStartSource,
   type ScriptRunBatchTools,
   type ScriptRunTools,
   type ScriptRunToolsSource,
@@ -76,6 +78,7 @@ export {
 } from './sessionRuns';
 export type {
   CallLocalStart,
+  RunContextBuilder,
   ScriptRunStartInput,
   StartAnswer,
   StartRefusal,

@@ -36,7 +36,13 @@ export function refused(words: string): FailureAnswer {
  */
 export function scriptExclusion(
   entry:
-    | Pick<HandlerEntry, 'connectionless' | 'scriptExcluded' | 'scriptResource'>
+    | Pick<
+        HandlerEntry,
+        | 'connectionless'
+        | 'scriptExcluded'
+        | 'scriptResource'
+        | 'scriptRunStart'
+      >
     | undefined,
   name: string,
   args: JsonValue,

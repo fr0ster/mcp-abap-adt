@@ -1,9 +1,9 @@
 /**
  * A script run's start and its commit boundary (spec §5.2):
  *
- * 1. registered among the live tools — a shutdown already begun refuses
- *    here, nothing reserved (the starting connection's identity was
- *    resolved before);
+ * 1. registered among the live tools — a shutdown already begun (the
+ *    process's, or the owner's own `killAll()`) refuses here, nothing
+ *    reserved (the starting connection's identity was resolved before);
  * 2. `reserve(started_at)` under the starting session's key — a place taken
  *    atomically, or refused at the session's limit; refused
  *    `state_unavailable` once that session ended; the run exists from
@@ -31,6 +31,7 @@ import type { JsonObject } from '../json';
 import type { CallScope } from './callRuns';
 import type { ScriptRunAnswer } from './contract';
 import { detachedContext, type ScriptRunSnapshot } from './dispatcher';
+import type { NestedRunPorts } from './port';
 import {
   FRESH_CONNECTION_UNAVAILABLE_WORDS,
   type RunContext,
@@ -77,13 +78,25 @@ export type ScriptRunStartInput = (
       readonly args?: JsonObject | undefined;
       /**
        * Builds the run's context once the run is held (spec §1), given the
-       * run's bound of calls in flight.
+       * run's bound of calls in flight and what its script's own
+       * `RunScript` / `RunScripts` calls reach (`NestedRunPorts`).
        */
-      readonly context: (run: object, parallelCalls: number) => RunContext;
+      readonly context: RunContextBuilder;
       readonly scripted?: ScriptedRun;
     }
 ) &
   CallLocalStart;
+
+/**
+ * Builds a run's context for `run` (the run's key: its connections' owner,
+ * its calls' instance) with its bound of calls in flight; `nested`, when
+ * given, is what the run's script reaches with a script-run tool.
+ */
+export type RunContextBuilder = (
+  run: object,
+  parallelCalls: number,
+  nested?: NestedRunPorts | undefined,
+) => RunContext;
 
 /**
  * Whether the run is one call's (RunScripts): a session's run carries
@@ -94,6 +107,7 @@ export type CallLocalStart =
   | {
       readonly callLocal?: undefined;
       readonly scope?: undefined;
+      readonly depth?: undefined;
     }
   | {
       /**
@@ -104,6 +118,11 @@ export type CallLocalStart =
       readonly callLocal: true;
       /** The call's scope: its stop stops the run; a stopped scope stops it at its hold. */
       readonly scope?: CallScope | undefined;
+      /**
+       * How many runs are above this one: a script's sub-run, its parent's
+       * depth plus one; absent, 0 (a run the model started).
+       */
+      readonly depth?: number | undefined;
     };
 
 /** The run's strategy part (spec §1, §2.3): captured at the start. */
@@ -129,6 +148,12 @@ export interface StartAnswer {
    * away. Settles only by the run's own end, never by a timer.
    */
   readonly ended: () => Promise<ScriptRunAnswer>;
+  /**
+   * Stops the run (`stopped_by` `stop`) when a stop still changes it —
+   * its sub-runs with it —; nothing once it ended. What a wait-mode call's
+   * cancellation asks.
+   */
+  readonly stop: () => void;
 }
 
 /** A start refused with nothing reserved. */
@@ -150,6 +175,13 @@ export interface StartPort extends RunOwnerPort {
    * reservation an asynchronous store already shows reaches the held run.
    */
   reserving(): () => void;
+  /** Whether the owner's own shutdown began (`killAll()`): nothing starts from here. */
+  closed(): boolean;
+  /**
+   * What the script of `run` reaches with a script-run tool: starts of its
+   * sub-runs, from the same source `input` started `run` from.
+   */
+  nested(run: ScriptRun, input: ScriptRunStartInput): NestedRunPorts;
 }
 
 /** Runs the start (see the file header). */
@@ -157,7 +189,9 @@ export async function startScriptRun(
   port: StartPort,
   input: ScriptRunStartInput,
 ): Promise<StartAnswer | StartRefusal> {
-  // 1. Registered first: a shutdown already begun refuses here.
+  // 1. Registered first: a shutdown already begun refuses here — the
+  // owner's own (`killAll()`), which sets no process latch, included.
+  if (port.closed()) return { refused: 'shutdown' };
   let run: ScriptRun | undefined;
   const key = {};
   const registered = registerRun(key, () => {
@@ -191,6 +225,7 @@ export async function startScriptRun(
     unregister,
     shutdown,
     input.callLocal === true,
+    input.depth ?? 0,
   );
   run = started;
   port.hold(started, input.scope);
@@ -200,6 +235,9 @@ export async function startScriptRun(
     await started.ended;
     return started.answer();
   };
+  const stop = (): void => {
+    void started.stop('stop');
+  };
   const ended = async (): Promise<StartAnswer> => {
     const answer = await endedAnswer();
     const state = answer.state === 'stopped' ? 'stopped' : 'failed';
@@ -208,6 +246,7 @@ export async function startScriptRun(
       state,
       started_at: startedAt,
       ended: endedAnswer,
+      stop,
       ...(state === 'failed' && answer.error !== undefined
         ? { error: answer.error }
         : {}),
@@ -222,9 +261,9 @@ export async function startScriptRun(
   // asynchronous store showed it first), or the call's scope stopped
   // already: `hold` stopped the run.
   if (started.stopping) return ended();
-  // The shutdown began while the reservation was pending: its stop is this
-  // run's too.
-  if (isLatched() || interrupted()) {
+  // The shutdown began while the reservation was pending — the process's,
+  // or the owner's own (`killAll()` alone) —: its stop is this run's too.
+  if (isLatched() || interrupted() || port.closed()) {
     void started.stop('host_shutdown');
     return ended();
   }
@@ -249,9 +288,10 @@ export async function startScriptRun(
 
   // 3. The detached context and the run's own connection.
   let context: RunContext;
+  const nested = port.nested(started, input);
   if ('context' in input) {
     try {
-      context = input.context(started, started.parallelCalls);
+      context = input.context(started, started.parallelCalls, nested);
     } catch {
       return fail(SCRIPT_CONTEXT_UNAVAILABLE_WORDS);
     }
@@ -260,6 +300,8 @@ export async function startScriptRun(
       input.snapshot,
       started,
       started.parallelCalls,
+      undefined,
+      nested,
     ).context;
   }
   started.attach(context);
@@ -309,5 +351,6 @@ export async function startScriptRun(
     state: 'running',
     started_at: startedAt,
     ended: endedAnswer,
+    stop,
   };
 }

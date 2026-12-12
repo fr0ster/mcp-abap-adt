@@ -16,17 +16,20 @@
 import {
   type NO_RUN_CONNECTION_SOURCE_WORDS,
   ServerRefusal,
+  scriptNestingDepthWords,
 } from '../auth/serverRefusal';
 import type { JsonObject } from '../json';
+import { RequestAbortedError } from '../requestSignal';
 import { type CallScope, callScriptRuns } from './callRuns';
 import type { ScriptRunAnswer, ScriptRunListing } from './contract';
 import type { ScriptRunSnapshot } from './dispatcher';
 import type { ScriptOwnerRefusal } from './identity';
 import type { ScriptRunOwner } from './owner';
-import type { RunContext } from './run';
+import type { ScriptRun } from './run';
 import type { SessionScriptRuns } from './sessionRuns';
 import type {
   CallLocalStart,
+  RunContextBuilder,
   ScriptedRun,
   StartAnswer,
   StartRefusal,
@@ -70,13 +73,17 @@ export interface ScriptRunToolsSource {
         /** `fresh_connection_unavailable` on the exporter paths (spec §8.1). */
         readonly words?: typeof NO_RUN_CONNECTION_SOURCE_WORDS;
       }
-    | { readonly snapshot: ScriptRunSnapshot }
-    | {
-        readonly context: (run: object, parallelCalls: number) => RunContext;
-        readonly scripted?: ScriptedRun;
-      }
+    | RunStartSource
   >;
 }
+
+/** What a run is started from: the instance's snapshot, or a path's own context builder. */
+export type RunStartSource =
+  | { readonly snapshot: ScriptRunSnapshot }
+  | {
+      readonly context: RunContextBuilder;
+      readonly scripted?: ScriptedRun | undefined;
+    };
 
 /**
  * What RunScripts asks of its server instance, apart from `ScriptRunTools`
@@ -85,6 +92,12 @@ export interface ScriptRunToolsSource {
  * session's runs, each bound to the scope at its hold.
  */
 export interface ScriptRunBatchTools {
+  /**
+   * The call is a script's own (`nestedScriptRunPorts`): every start is a
+   * sub-run of the script's run, and `RunScript` in a script runs through
+   * this port too — in wait mode, answered without a handle.
+   */
+  readonly inScript?: true;
   /**
    * The call's scope (the owner's `openCall` under the call's session key
    * and instance); refused `{ refused: 'shutdown' }` once the shutdown
@@ -136,6 +149,18 @@ async function startOn(
   }
   const group: CallLocalStart =
     scope !== undefined ? { callLocal: true, scope } : {};
+  return startFrom(from, runs, script, args, source, group);
+}
+
+/** A start on `runs` from a settled `source`. */
+function startFrom(
+  from: Pick<ScriptRunToolsSource, 'owner' | 'instance'>,
+  runs: SessionScriptRuns,
+  script: string,
+  args: JsonObject | undefined,
+  source: RunStartSource,
+  group: CallLocalStart,
+): Promise<StartAnswer | StartRefusal> {
   if ('context' in source) {
     return from.owner.start({
       instance: from.instance,
@@ -221,4 +246,90 @@ export function scriptRunPorts(from: ScriptRunToolsSource): {
     scriptRuns: scriptRunTools(from),
     scriptRunBatch: scriptRunBatchTools(from),
   };
+}
+
+/**
+ * What a run's script reaches with a script-run tool (spec "A script runs
+ * scripts"): the port of one of its calls, given how that call reads a
+ * saved script (absent where the run's script view serves no reading).
+ */
+export type NestedRunPorts = (
+  readScript?: ((uri: string) => Promise<string>) | undefined,
+) => { readonly scriptRunBatch: ScriptRunBatchTools };
+
+/** What a run gives the starts of its sub-runs. */
+export interface NestedRunsSource {
+  /** The process's runs. */
+  readonly owner: ScriptRunOwner;
+  /** The instance whose call started the top run: its session-ending close cuts the tree. */
+  readonly instance: object;
+  /** The store of the session that started the top run, as the parent holds it: its key and liveness. */
+  readonly runs: SessionScriptRuns;
+  /** The run whose script calls. */
+  readonly parent: ScriptRun;
+  /**
+   * What the parent was started from: its sub-runs start from the same —
+   * the same script view, session, resources and captured strategy.
+   */
+  readonly source: RunStartSource;
+}
+
+/**
+ * The ports of a script's own `RunScript` / `RunScripts` calls: every start
+ * a sub-run of `from.parent`, one level below it — a call-local run
+ * (`callScriptRuns`: no place of the session's limit, no record, no
+ * handle), started from the parent's own source.
+ *
+ * - **The depth is checked where the call opens** (`openCall`, before any
+ *   script is read or anything reserved): a sub-run beyond the owner's
+ *   `scriptNestingDepth` refuses the call itself, `script_nesting_depth`,
+ *   naming the depth in effect.
+ * - **The call's scope is the parent's too**: registered with it in that
+ *   tick (`ScriptRun.adopt`), so the parent's stop stops the scope — a
+ *   start still pending never starts, a held sub-run is stopped — and the
+ *   parent's cleanup waits for the scope's close. A parent that admits no
+ *   sub-run any more (stopped, ended) ends the call `RequestAbortedError`.
+ */
+export function nestedScriptRunPorts(from: NestedRunsSource): NestedRunPorts {
+  const runs = callScriptRuns(from.runs);
+  const depth = from.parent.depth + 1;
+  return (readScript) => ({
+    scriptRunBatch: {
+      inScript: true,
+      ...(readScript !== undefined ? { readScript } : {}),
+      scriptRunsParallel: from.owner.scriptRunsParallel,
+      openCall: () => {
+        const limit = from.owner.scriptNestingDepth;
+        if (depth > limit) {
+          throw new ServerRefusal(
+            'script_nesting_depth',
+            scriptNestingDepthWords(limit),
+          );
+        }
+        const key = from.runs.key;
+        if (key === undefined) throw new ServerRefusal('long_session_required');
+        if (!from.runs.live()) throw new ServerRefusal('state_unavailable');
+        const scope = from.owner.openCall(key, from.instance);
+        if ('refused' in scope) return scope;
+        const ended = from.parent.adopt((by) => scope.stop(by));
+        if (ended === undefined) {
+          scope.close();
+          throw new RequestAbortedError();
+        }
+        scope.onClose(ended);
+        return scope;
+      },
+      startInCall: async (scope, script, args) => {
+        if (!from.runs.live()) {
+          scope.stop('session_closed');
+          throw new ServerRefusal('state_unavailable');
+        }
+        return startFrom(from, runs, script, args, from.source, {
+          callLocal: true,
+          scope,
+          depth,
+        });
+      },
+    },
+  });
 }

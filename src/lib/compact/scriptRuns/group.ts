@@ -1,9 +1,11 @@
 /**
  * The compact script-run tools (spec §2): a model's JavaScript program
  * started, stopped and read by its handle. Each works on no connection of
- * the instance (`connectionless`), a script calls none of them
- * (`scriptExcluded: 'script'`), and they are listed only where the host gave
- * an owner of script runs.
+ * the instance (`connectionless`); a script starts its sub-runs with
+ * HandlerScriptRun and HandlerScriptRuns (`scriptRunStart`), up to the
+ * owner's nesting depth, and calls neither HandlerScriptStop nor
+ * HandlerScriptGet (`scriptExcluded: 'script'`: a sub-run has no handle).
+ * They are listed only where the host gave an owner of script runs.
  */
 
 import type { ScriptRunScope } from '../../handlers/groups/ScriptRunHandlersGroup';
@@ -39,25 +41,29 @@ export function compactScriptRunEntries(scope: ScriptRunScope): HandlerEntry[] {
     scope === 'reads' ? HandlerScriptRunReadOnly_Tool : HandlerScriptRun_Tool;
   const runs =
     scope === 'reads' ? HandlerScriptRunsReadOnly_Tool : HandlerScriptRuns_Tool;
-  return excludedFromScripts(
-    'script',
-    [
-      {
-        // The bound's note is the server's, put on at registration.
-        ...defineTool(run, handleHandlerScriptRun),
-        // The run it starts is state of the long session.
-        createsState: true as const,
-      },
-      {
-        // The bounds' notes are the server's, put on at registration.
-        ...defineTool(runs, handleHandlerScriptRuns),
-        // Its scripts' resources are state of the long session.
-        createsState: true as const,
-      },
+  const starts: HandlerEntry[] = [
+    {
+      // The bound's note is the server's, put on at registration.
+      ...defineTool(run, handleHandlerScriptRun),
+      // The run it starts is state of the long session.
+      createsState: true as const,
+    },
+    {
+      // The bounds' notes are the server's, put on at registration.
+      ...defineTool(runs, handleHandlerScriptRuns),
+      // Its scripts' resources are state of the long session.
+      createsState: true as const,
+    },
+  ];
+  return [
+    // A script starts its sub-runs with them (`scriptRunStart`).
+    ...starts.map((entry) => ({ ...entry, scriptRunStart: true as const })),
+    // A sub-run has no handle: a script reads and stops none.
+    ...excludedFromScripts('script', [
       defineTool(HandlerScriptStop_Tool, handleHandlerScriptStop),
       defineTool(HandlerScriptGet_Tool, handleHandlerScriptGet),
-    ].map((entry) => ({ ...entry, connectionless: true as const })),
-  );
+    ]),
+  ].map((entry) => ({ ...entry, connectionless: true as const }));
 }
 
 export class CompactScriptRunHandlersGroup extends BaseHandlerGroup {

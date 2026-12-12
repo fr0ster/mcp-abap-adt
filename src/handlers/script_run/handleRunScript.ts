@@ -6,6 +6,7 @@ import {
   toolDescription,
 } from '../../lib/description';
 import { isStrictJsonObject } from '../../lib/json';
+import { currentRequestSignal } from '../../lib/requestSignal';
 import { answerScriptStarted } from '../../lib/scriptRuns/answers';
 import type { HandlerContext } from '../interfaces';
 
@@ -92,9 +93,14 @@ export const READ_ONLY_TOOL_DEFINITION = {
   readOnlyHint: true,
 } as const;
 
+/** The call's request signal: a cancelled waiting call stops the run it waits for. */
 export async function handleRunScript(
   context: HandlerContext,
   args: z.output<typeof RUN_SCRIPT_SCHEMA>,
 ) {
-  return answerScriptStarted(context, args);
+  return answerScriptStarted(
+    context,
+    args,
+    currentRequestSignal() ?? new AbortController().signal,
+  );
 }

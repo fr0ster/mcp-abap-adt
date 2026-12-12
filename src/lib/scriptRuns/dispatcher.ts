@@ -33,6 +33,10 @@
  *   call registered with the run (`registerActiveTool`, under the run) and
  *   run as the run's (`runAsOwner`), so a connection a handler opens is the
  *   run's;
+ * - **its sub-runs** (`nested`, the owner's ports for this run): the
+ *   script's own `RunScript` / `RunScripts` — connectionless tools, run on
+ *   no connection of the run — start runs one level below it from this same
+ *   snapshot: the same tools (the script view), session and resources;
  * - **the dispatcher**: the run's exclusions only (spec §6.2) — a tool whose
  *   entry is not script-eligible, a `state_handle` or `background` argument
  *   — then the shared function, with the converted arguments as they came.
@@ -75,6 +79,7 @@ import {
   throwIfRequestAborted,
 } from '../requestSignal';
 import type { ResolvedSystemContext } from '../requestSystemResolution';
+import { READ_RESOURCE } from '../resources/group.js';
 import type { ResourceTools } from '../resources/port.js';
 import {
   HeldLocks,
@@ -90,6 +95,7 @@ import { return_error } from '../utils';
 import { refused, scriptExcludedWords, scriptExclusion } from './exclusions';
 import { type MappedTool, scriptedDispatch } from './front';
 import { sameSapUser } from './identity';
+import type { NestedRunPorts } from './port';
 import type { RunContext } from './run';
 import type { ScriptedRun } from './start';
 
@@ -697,13 +703,16 @@ export interface DetachedFront {
  * call meets the shared front first (`scriptedDispatch`: the embedder's
  * tools, the map — an unknown name `not a tool of this channel` —, the
  * exclusions, the strategy, the abort check); without it, 26.2.0's
- * dispatch.
+ * dispatch. With `nested` (the owner's, for this run), the script's own
+ * `RunScript` / `RunScripts` calls start its sub-runs through it; a saved
+ * script is read for them where the run's tools hold `ReadResource`.
  */
 export function detachedContext(
   snapshot: ScriptRunSnapshot,
   run: object,
   parallelCalls: number,
   front?: DetachedFront | undefined,
+  nested?: NestedRunPorts | undefined,
 ): DetachedRun {
   const locks = runState();
   const { state } = locks;
@@ -786,20 +795,42 @@ export function detachedContext(
       },
       // A run's call is inside the long session that started the run.
       sessionAdmission: () => undefined,
+      // A script's connectionless tools: the resource tools, where the
+      // host keeps a store, and the tools that start its sub-runs, where
+      // the owner gave the run its ports.
       runConnectionless: async (call, args, signal) => {
-        if (snapshot.resources === undefined) {
+        const resources = snapshot.resources?.(signal);
+        if (resources === undefined && nested === undefined) {
           return refused(scriptExcludedWords('a connectionless tool'));
         }
+        // A saved script is read for a sub-run where the run's script view
+        // serves reading; the read ends with the call's signal.
+        const readScript =
+          resources !== undefined && snapshot.tools.has(READ_RESOURCE)
+            ? async (uri: string): Promise<string> => {
+                const record = await raceRequestSignal(
+                  resources.read(uri),
+                  signal,
+                );
+                if (record.kind !== 'script') {
+                  throw new ServerRefusal('resource_kind_mismatch');
+                }
+                return record.text;
+              }
+            : undefined;
         try {
-          throwIfRequestAborted(signal);
-          const result = await call(
-            {
-              connection: noConnection,
-              logger: snapshot.logger,
-              resources: snapshot.resources(signal),
-            },
-            args,
-          );
+          const result = await runWithRequestSignal(signal, () => {
+            throwIfRequestAborted(signal);
+            return call(
+              {
+                connection: noConnection,
+                logger: snapshot.logger,
+                ...(resources !== undefined ? { resources } : {}),
+                ...nested?.(readScript),
+              },
+              args,
+            );
+          });
           return plainToolAnswer({ result });
         } catch (error) {
           return refusalAnswer(error);

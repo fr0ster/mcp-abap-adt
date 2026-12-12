@@ -33,6 +33,7 @@ export type ServerRefusalCode =
   | 'script_tool_name_conflict'
   | 'script_tools_unavailable'
   | 'script_run_limit'
+  | 'script_nesting_depth'
   | 'script_run_not_available'
   | 'script_run_discard_failed'
   | 'system_lookup_failed'
@@ -284,6 +285,18 @@ function runLimitWords(limit: number): string {
 /** A script run beyond its session's limit (`script_run_limit`). */
 export function scriptRunLimitWords(limit: number): string {
   return runLimitWords(limit);
+}
+
+/**
+ * A script's start of a script beyond the nesting depth in effect
+ * (`script_nesting_depth`, the owner's `scriptNestingDepth`): the depth
+ * named — how many levels of scripts a script may start below the run the
+ * model started.
+ */
+export function scriptNestingDepthWords(depth: number): string {
+  return depth === 0
+    ? 'a script starts no script here: the script nesting depth in effect is 0; nothing was started'
+    : `a script may start scripts down to ${depth} ${depth === 1 ? 'level' : 'levels'} below the run the model started (the script nesting depth in effect is ${depth}), and this call would start one below that; nothing was started`;
 }
 
 /**
@@ -563,6 +576,7 @@ type WordedCode =
   | 'destination_refused'
   | 'background_run_limit'
   | 'script_run_limit'
+  | 'script_nesting_depth'
   | 'resource_too_large'
   | 'batch_not_recordable'
   | 'batch_other_kind'
@@ -691,6 +705,7 @@ export class ServerRefusal extends Error {
    * user's own input (a path they gave) — never a file's content.
    * `background_run_limit` in `backgroundRunLimitWords`;
    * `script_run_limit` in `scriptRunLimitWords`;
+   * `script_nesting_depth` in `scriptNestingDepthWords`;
    * `resource_too_large` in `resourceTooLargeWords`.
    * `batch_not_recordable` in `batchNotRecordableWords` or
    * `batchNotServedWords`; `batch_other_kind` in `batchOtherKindWords`;
@@ -730,6 +745,7 @@ export class ServerRefusal extends Error {
               code === 'system_type_conflict' ||
               code === 'background_run_limit' ||
               code === 'script_run_limit' ||
+              code === 'script_nesting_depth' ||
               code === 'resource_too_large' ||
               code === 'batch_not_recordable' ||
               code === 'batch_other_kind' ||

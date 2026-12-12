@@ -290,9 +290,13 @@ describe('the read-only sets', () => {
           readOnly || !run,
           name,
         );
-        // Connectionless, and a script calls none of them.
+        // Connectionless; a script starts its sub-runs with the run
+        // tools, and neither reads nor stops a run (a sub-run has no
+        // handle).
         assert.equal(entry.connectionless, true, name);
-        assert.equal(entry.scriptExcluded, 'script', name);
+        assert.equal(entry.scriptExcluded, run ? undefined : 'script', name);
+        assert.equal(entry.scriptRunStart, run ? true : undefined, name);
+        assert.equal(scriptEligible(entry), run, name);
       }
     });
   }

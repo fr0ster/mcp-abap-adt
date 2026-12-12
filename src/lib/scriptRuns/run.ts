@@ -21,7 +21,16 @@
  *   once, `failed`, every call in flight aborted as a stop aborts it. A startup failure (spec §5.2) does too, its step named.
  * - **Entering cleanup is the single winner's**: the terminal state is fixed
  *   there; every later event joins.
- * - **Cleanup**, in order: (a) the child confirmed exited — its `exit`
+ * - **Its sub-runs** (a script's `RunScript` / `RunScripts`): each nested
+ *   call registers with the run before its first await (`adopt`) — a start
+ *   still pending included —, and only while a stop still changes the run:
+ *   from its stop or its decision no sub-run is admitted. A stop stops them
+ *   first, each with its own sub-runs before it (deepest first), with the
+ *   stop's `stopped_by`; a failure stops them `stop`, by the abort of the
+ *   nested calls in flight. The cleanup's first
+ *   step joins them: every nested call ended, each sub-run's cleanup done,
+ *   before anything of this run is ended.
+ * - **Cleanup**, in order: (0) its sub-runs joined; (a) the child confirmed exited — its `exit`
  *   event, after a `SIGKILL` if it is still alive; a kill that fails leaves
  *   it owned (`liveChildren`, killed again at shutdown) and is a cleanup
  *   failure; (a') every session of the run ended on its own, all at once
@@ -343,6 +352,15 @@ export class ScriptRun {
   private readonly unregister: () => void;
   /** Aborted by the host's shutdown alone: the cleanup's lock releases run under it. */
   private readonly releases = new AbortController();
+  /**
+   * The nested calls of the run's script still under way (`adopt`): each
+   * one's stop, and its end — the sub-runs it started ended, their cleanup
+   * done.
+   */
+  private readonly nested = new Set<{
+    readonly stop: (by: ScriptRunStoppedBy) => void;
+    readonly ended: Promise<void>;
+  }>();
   private resolveEnded: () => void = () => {};
   /** Settles once cleanup completed and `finish` was asked. */
   readonly ended: Promise<void>;
@@ -364,6 +382,11 @@ export class ScriptRun {
      * owner's `list`, `get` and `stop` never show or touch it.
      */
     readonly callLocal: boolean = false,
+    /**
+     * How many runs are above this one: 0 for a run the model started, its
+     * parent's plus one for a script's sub-run.
+     */
+    readonly depth: number = 0,
   ) {
     this.unregister = unregister;
     // The cleanup's lock releases are cut by the host's shutdown alone: its
@@ -529,14 +552,54 @@ export class ScriptRun {
     this.decide({ state: 'failed', error: { message: words } });
   }
 
+  // ---- sub-runs ----
+
+  /**
+   * Registers a nested call of the run's script (a `RunScript` or
+   * `RunScripts` it made), synchronously, before that call awaits anything:
+   * `stop` is called — once, with the reason — when the run stops while
+   * the call is under way (a run that fails aborts the call instead), and
+   * the run's cleanup waits for the
+   * returned `ended()` (idempotent), which the call makes once everything
+   * it started ended. `undefined` when the run admits no sub-run any more:
+   * a stop or its end was decided.
+   */
+  adopt(stop: (by: ScriptRunStoppedBy) => void): (() => void) | undefined {
+    if (!this.stoppable) return undefined;
+    let settle: () => void = () => {};
+    const entry = {
+      stop,
+      ended: new Promise<void>((resolve) => {
+        settle = resolve;
+      }),
+    };
+    this.nested.add(entry);
+    return () => {
+      this.nested.delete(entry);
+      settle();
+    };
+  }
+
+  /** Stops every nested call under way (`by`), each once; a throw stops none of the others. */
+  private stopNested(by: ScriptRunStoppedBy): void {
+    for (const entry of [...this.nested]) {
+      try {
+        entry.stop(by);
+      } catch {
+        // One nested call's fault leaves the others stopped.
+      }
+    }
+  }
+
   // ---- stop ----
 
   /**
    * A stop (spec §5.4): wins in `starting`, `running` and `finishing`.
    * Synchronous, in this tick: the connection latch first, then the call
-   * latch, the child's `SIGKILL`, every in-flight call's abort; cleanup then
-   * runs once a startup step still pending settled. Resolves when the run
-   * ended (its record asked). A later stop joins — the host's shutdown
+   * latch, its sub-runs' stops (each with its own before it: deepest
+   * first), the child's `SIGKILL`, every in-flight call's abort; cleanup
+   * then runs once a startup step still pending settled. Resolves when the
+   * run ended (its record asked). A later stop joins — the host's shutdown
    * (`host_shutdown`) still cuts the cleanup's lock releases.
    */
   stop(by: ScriptRunStoppedBy): Promise<void> {
@@ -549,6 +612,7 @@ export class ScriptRun {
     this.phase = 'stopping';
     latch(this);
     this.callLatched = true;
+    this.stopNested(by);
     this.killChild();
     for (const controller of this.inFlight.values()) controller.abort();
     this.onReady?.('gone');
@@ -767,7 +831,9 @@ export class ScriptRun {
     this.phase = 'cleanup';
     latch(this);
     this.callLatched = true;
-    // A failed run aborts every call in flight, as a stop does.
+    // A failed run aborts every call in flight, as a stop does — and with
+    // them its sub-runs: a nested call's abort stops its scope
+    // (`stopped_by` `stop`). A finished run has neither.
     for (const controller of this.inFlight.values()) controller.abort();
     this.onReady?.('gone');
     void this.cleanup();
@@ -806,6 +872,15 @@ export class ScriptRun {
     const ending = this.stepPending ? closeOwnedConnections(this) : undefined;
     await this.pendingStep;
     this.phase = 'cleanup';
+    // Its sub-runs first: every nested call of the script ended — a start
+    // still pending never started, a sub-run's own cleanup is done, its
+    // own sub-runs' before it — before anything of this run is ended. No
+    // timer: a nested call ends by its sub-runs' ends.
+    while (this.nested.size > 0) {
+      await Promise.all([...this.nested].map((entry) => entry.ended));
+    }
+    // (The run's own debugger is cleaned up here: after its sub-runs
+    // ended, before its sessions end and its connections are logged off.)
     const failures: string[] = [];
     if (!(await this.childEnded())) failures.push(CHILD_NOT_ENDED_WORDS);
     await ending;

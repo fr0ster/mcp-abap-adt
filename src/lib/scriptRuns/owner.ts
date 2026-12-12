@@ -24,9 +24,16 @@
  *   run, under the session's key — the session's end and the shutdown stop
  *   them —, but never shown or touched by `list`, `get` and `stop`; each
  *   call's scope (`openCall`) is stopped by the same ends.
+ * - **A script's sub-runs** (its own `RunScript` / `RunScripts`): started
+ *   through the ports the owner gives each run (`nestedScriptRunPorts`),
+ *   call-local runs under the top run's session key and instance, refused
+ *   beyond `scriptNestingDepth`. A run's stop stops its sub-runs first and
+ *   its cleanup joins them, so every end here — a stop, a session's cut,
+ *   the shutdown — ends the whole tree.
  * - **Its children**: every child whose end is not confirmed stays in its
  *   set until its `exit`; `killAll()` (the host's shutdown, at its start and
- *   again when forced) stops every run and kills every child, synchronously.
+ *   again when forced) stops every run and kills every child, synchronously,
+ *   and no run starts after it; `joined()` resolves once every run ended.
  *
  * No timer: every wait ends by an event.
  */
@@ -51,6 +58,7 @@ import {
   nestingDepthRefusal,
   parallelCallsRefusal,
 } from './parallelCalls';
+import { nestedScriptRunPorts } from './port';
 import type {
   RunnerChild,
   ScriptRun,
@@ -165,7 +173,7 @@ export class ScriptRunOwner implements ScriptRunChildren {
   private readonly stopsAwaitingHold = new Map<string, AwaitingHold>();
   /** The open call scopes (RunScripts), until each one's close. */
   private readonly calls = new Set<CallScope>();
-  /** `killAll()` ran: no call opens from here. */
+  /** `killAll()` ran: no call opens and no run starts from here. */
   private shutDown = false;
   private readonly port: StartPort;
   readonly resources: IResourceStore | undefined;
@@ -244,10 +252,32 @@ export class ScriptRunOwner implements ScriptRunChildren {
       kept: (run) => {
         if (this.runs.get(run.handle) === run) this.runs.delete(run.handle);
       },
+      closed: () => this.shutDown,
+      nested: (run, input) =>
+        nestedScriptRunPorts({
+          owner: this,
+          instance: input.instance,
+          runs: input.runs,
+          parent: run,
+          source:
+            'context' in input
+              ? {
+                  context: input.context,
+                  ...(input.scripted !== undefined
+                    ? { scripted: input.scripted }
+                    : {}),
+                }
+              : { snapshot: input.snapshot },
+        }),
     };
   }
 
-  /** Starts a run of the session `input.runs` is bound to (spec §5.2). */
+  /**
+   * Starts a run of the session `input.runs` is bound to (spec §5.2).
+   * Refused `shutdown` once `killAll()` ran, nothing reserved; a start
+   * whose reservation was pending then is stopped as it is held
+   * (`host_shutdown`), nothing opened.
+   */
   start(input: ScriptRunStartInput): Promise<StartAnswer | StartRefusal> {
     return startScriptRun(this.port, input);
   }
@@ -446,6 +476,20 @@ export class ScriptRunOwner implements ScriptRunChildren {
     // Last: a call's listener is consumer-side work, never in the way of
     // the kills.
     this.stopCalls(() => true, 'host_shutdown');
+  }
+
+  /**
+   * Resolves once every run the owner holds ended (its record asked) — a
+   * run with its sub-runs joined first, so the whole tree: what the host's
+   * orderly shutdown waits for after `killAll()` and its logoffs. No timer:
+   * each run ends by its own cleanup.
+   */
+  async joined(): Promise<void> {
+    for (;;) {
+      const open = [...this.runs.values()].filter((run) => !run.recorded);
+      if (open.length === 0) return;
+      await Promise.all(open.map((run) => run.ended));
+    }
   }
 
   /**

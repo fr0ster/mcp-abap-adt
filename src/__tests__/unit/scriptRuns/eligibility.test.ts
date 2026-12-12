@@ -111,14 +111,44 @@ describe('script eligibility', () => {
     assert.deepEqual(wrong, []);
   });
 
-  it('every connectionless entry is excluded, with a reason', () => {
+  it('every connectionless entry is excluded, with a reason — but the tools that start script runs', () => {
+    const starting: string[] = [];
     for (const [name, entries] of byName) {
       for (const entry of entries) {
         if (entry.connectionless === undefined) continue;
+        if (entry.scriptRunStart === true) {
+          // Admitted by their own marker, never by the resource tools'.
+          assert.equal(scriptEligible(entry), true, name);
+          assert.equal(entry.scriptExcluded, undefined, name);
+          assert.equal(entry.scriptResource, undefined, name);
+          if (!starting.includes(name)) starting.push(name);
+          continue;
+        }
         assert.equal(scriptEligible(entry), false, name);
         assert.notEqual(entry.scriptExcluded, undefined, name);
       }
     }
+    assert.deepEqual(starting.sort(), [
+      'HandlerScriptRun',
+      'HandlerScriptRuns',
+      'RunScript',
+      'RunScripts',
+    ]);
+  });
+
+  it('a connectionless entry is eligible only by a marker of its own', () => {
+    const base = { connectionless: true as const };
+    assert.equal(scriptEligible(base), false);
+    assert.equal(scriptEligible({ ...base, scriptRunStart: true }), true);
+    assert.equal(scriptEligible({ ...base, scriptResource: true }), true);
+    assert.equal(
+      scriptEligible({
+        ...base,
+        scriptRunStart: true,
+        scriptExcluded: 'script',
+      }),
+      false,
+    );
   });
 
   it('what each variant lists is within the table', () => {

@@ -38,7 +38,10 @@ export function declaredReadOnly(
 
 /** One tool of a path's library-tool map (spec §4.0). */
 export interface MappedTool {
-  readonly entry: Pick<HandlerEntry, 'connectionless' | 'scriptExcluded'>;
+  readonly entry: Pick<
+    HandlerEntry,
+    'connectionless' | 'scriptExcluded' | 'scriptResource' | 'scriptRunStart'
+  >;
   readonly readOnly: boolean;
 }
 

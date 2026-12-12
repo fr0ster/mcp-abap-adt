@@ -52,6 +52,7 @@ export type FailureCode =
   | 'script_tool_name_conflict'
   | 'script_tools_unavailable'
   | 'script_run_limit'
+  | 'script_nesting_depth'
   | 'script_run_not_available'
   | 'script_run_discard_failed'
   | 'system_lookup_failed'

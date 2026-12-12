@@ -526,16 +526,32 @@ describe('script-only tools on the server', () => {
     );
   });
 
-  it("a script's RunScript meets the exclusion words under deny *", async () => {
+  it("a script's RunScript follows the script view: denied under deny *, the model's kept", async () => {
     const s = stand();
     const session = await sessionFor(
       serverOn(s, scriptOnlyRegistry(['*'], scriptOnly('GetClass'))),
     );
+    // The model's view keeps the script-run tools beside a script-only
+    // list; the script's view does not hold what deny closes.
+    assert.ok((await listedOn(session)).includes('RunScript'));
     const answer = await inRun(s, session, 'RunScript', {
       script: 'return 1',
     });
     assert.ok(
-      JSON.stringify(answer).includes(scriptExcludedWords('RunScript')),
+      JSON.stringify(answer).includes('Tool RunScript not found'),
+      JSON.stringify(answer),
+    );
+    assert.equal(s.runner.children.length, 1);
+  });
+
+  it("a script's GetScriptRun meets the exclusion words where its view holds it", async () => {
+    const s = stand();
+    const session = await sessionFor(
+      serverOn(s, scriptOnlyRegistry([], scriptOnly('GetClass'))),
+    );
+    const answer = await inRun(s, session, 'GetScriptRun', {});
+    assert.ok(
+      JSON.stringify(answer).includes(scriptExcludedWords('GetScriptRun')),
       JSON.stringify(answer),
     );
   });

@@ -5,8 +5,8 @@
 //   npm run release:verify                 the root package.json's version
 //   npm run release:verify -- <version>    another one, e.g. 24.0.1
 //
-// 1. Every package of the release — the nineteen of scripts/publish-all.sh's
-//    PACKAGES list, read from there — answers `npm view <name>@<version>
+// 1. Every package of the release — tools/release-dirs.json's, the list
+//    scripts/publish-all.sh publishes — answers `npm view <name>@<version>
 //    version` with the version. When any does not, the script says "not
 //    visible yet", with the count, and exits 2: the registry can lag a few
 //    minutes behind a publish, and the caller runs the script again. There is
@@ -63,28 +63,28 @@ function fail(lines, code = 1) {
   process.exit(code);
 }
 
-// The directories of scripts/publish-all.sh's `PACKAGES=( … )`, one quoted
-// entry per line, in publish order.
+// The directories of the release, in publish order: tools/release-dirs.json,
+// the list scripts/publish-all.sh publishes (through
+// scripts/ci/release-dirs.mjs) and CI reads. `.` is the library.
 function releaseDirs() {
-  const lines = fs
-    .readFileSync(path.join(repo, 'scripts', 'publish-all.sh'), 'utf8')
-    .split('\n')
-    .map((line) => line.trim());
-  const start = lines.indexOf('PACKAGES=(');
-  const end = lines.indexOf(')', start);
-  if (start === -1 || end === -1) {
-    fail(['scripts/publish-all.sh holds no PACKAGES=( … ) list']);
+  const file = path.join(repo, 'tools', 'release-dirs.json');
+  let list;
+  try {
+    list = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    fail(['tools/release-dirs.json cannot be read as JSON']);
   }
-  const dirs = [];
-  for (const line of lines.slice(start + 1, end)) {
-    if (line === '') continue;
-    if (!line.startsWith('"') || !line.endsWith('"') || line.length < 3) {
-      fail([`scripts/publish-all.sh: an unreadable PACKAGES entry: ${line}`]);
-    }
-    const dir = line.slice(1, -1);
-    dirs.push(dir.startsWith('./') ? dir.slice(2) : dir);
+  if (
+    !Array.isArray(list) ||
+    !list.includes('.') ||
+    !list.every((dir) => typeof dir === 'string' && dir.length > 0) ||
+    new Set(list).size !== list.length
+  ) {
+    fail([
+      'tools/release-dirs.json: expected an array of distinct package directories, "." among them',
+    ]);
   }
-  return dirs;
+  return list;
 }
 
 const manifest = (dir) =>

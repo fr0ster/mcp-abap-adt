@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Publish the nineteen packages of this repository to npm, in dependency order.
+# Publish the packages of this repository (tools/release-dirs.json) to npm,
+# in dependency order.
 #
 # Usage: npm run release:publish            (add --dry-run to rehearse)
 #
@@ -40,38 +41,35 @@ if ! node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON -e "import('./scripts/c
   exit 1
 fi
 
+# The packages, in publish order, from tools/release-dirs.json — the one list
+# CI and the install tests read too (scripts/ci/release-dirs.mjs prints it,
+# `.` and `./<dir>` per line).
+#
 # Order matters and is not cosmetic: dependency order. The library goes
 # first: background-runs-memory, script-runs, responsible-rules,
 # compact-readonly-entries and compact-modify take lib as a peer (the binary
 # package owns it). server-runtime takes lib, background-runs-memory,
 # script-runs and responsible-rules as peers and holds the stdio, Streamable
-# HTTP and SSE launch code; every one of the twelve binary packages depends on
-# it (and on lib, background-runs-memory, script-runs and responsible-rules),
-# so it goes before ./server. The compact binaries
-# depend on compact-readonly-entries, the three writing ones (compact,
-# compact-http, compact-sse) on compact-modify too. No binary package depends
-# on another, so their order among themselves does not matter.
-PACKAGES=(
-  "."
-  "./background-runs-memory"
-  "./script-runs"
-  "./responsible-rules"
-  "./compact-readonly-entries"
-  "./compact-modify"
-  "./server-runtime"
-  "./server"
-  "./http"
-  "./sse"
-  "./compact"
-  "./compact-http"
-  "./compact-sse"
-  "./core-ro"
-  "./http-ro"
-  "./sse-ro"
-  "./compact-ro"
-  "./compact-http-ro"
-  "./compact-sse-ro"
-)
+# HTTP and SSE launch code; every binary package depends on it (and on lib,
+# background-runs-memory, script-runs and responsible-rules), so it goes
+# before the binaries. The compact binaries depend on
+# compact-readonly-entries, the three writing ones (compact, compact-http,
+# compact-sse) on compact-modify too. No binary package depends on another,
+# so their order among themselves does not matter.
+#
+# Read under `set -e`: a failed read (an unreadable or malformed list) ends
+# the script here, before anything is published.
+set -e
+LISTED="$(node scripts/ci/release-dirs.mjs)"
+set +e
+PACKAGES=()
+while IFS= read -r dir; do
+  [ -n "$dir" ] && PACKAGES+=("$dir")
+done <<< "$LISTED"
+if [ "${#PACKAGES[@]}" -eq 0 ]; then
+  echo "Publish refused: tools/release-dirs.json names no package." >&2
+  exit 1
+fi
 
 PUBLISHED=0
 SKIPPED=0

@@ -154,30 +154,21 @@ function accepts(range: string, version: string): boolean {
 }
 
 describe('the package set', () => {
-  it('the install tests (RELEASE_DIRS), publish-all.sh and this list name the same nineteen packages', () => {
-    const script = fs
-      .readFileSync(path.join(ROOT, 'scripts', 'publish-all.sh'), 'utf8')
-      .split(/\r?\n/);
-    const start = script.findIndex((line) => line.trim() === 'PACKAGES=(');
-    assert.ok(start >= 0);
-    const end = script.findIndex(
-      (line, index) => index > start && line.trim() === ')',
-    );
-    assert.ok(end > start);
-    const published = script
-      .slice(start + 1, end)
-      .map((line) => line.trim().replace(/^"|"$/g, ''))
-      .filter((line) => line !== '')
-      .map((dir) => (dir === '.' ? '.' : dir.replace(/^\.\//, '')));
+  it('the release list (RELEASE_DIRS, which publish-all.sh, verify-registry.mjs and CI read) and this list name the same nineteen packages', () => {
     const listed = PACKAGES.map(([dir]) => dir);
     const sorted = (dirs: readonly string[]) => [...dirs].sort();
-    for (const dirs of [published, RELEASE_DIRS, listed]) {
+    for (const dirs of [RELEASE_DIRS, listed]) {
       assert.equal(dirs.length, 19);
       assert.equal(new Set(dirs).size, 19);
     }
-    // The order is publish-all's own concern (dependency order).
-    assert.deepStrictEqual(sorted(published), sorted(listed));
+    // The order is the release list's own concern (dependency order).
     assert.deepStrictEqual(sorted(RELEASE_DIRS), sorted(listed));
+    // publish-all.sh reads it; it keeps no list of its own.
+    const script = fs.readFileSync(
+      path.join(ROOT, 'scripts', 'publish-all.sh'),
+      'utf8',
+    );
+    assert.ok(script.includes('LISTED="$(node scripts/ci/release-dirs.mjs)"'));
   });
 
   it('is nineteen packages, every manifest kept by .gitignore’s exceptions', () => {

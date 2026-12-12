@@ -40,6 +40,7 @@ export {
   parallelCallsRefusal,
 } from './parallelCalls';
 export {
+  type ScriptRunBatchTools,
   type ScriptRunTools,
   type ScriptRunToolsSource,
   type StoppedScriptRun,

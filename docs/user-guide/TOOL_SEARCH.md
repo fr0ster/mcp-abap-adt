@@ -56,8 +56,8 @@ keywords `program` and `report`, and its semantic sentence without
 table's own.
 
 In the table such an entry groups, under `members`, the keywords that name
-each member, and may write its `semantic` as a list of items, each naming its
-member:
+each member (a keyword may sit under several), and may write its `semantic`
+as a list of items, each naming its member:
 
 ```json
 "HandlerProfileRun": {
@@ -77,20 +77,32 @@ member:
 
 The sentence reads `before`, the items kept (`A, B or C`; `join` is `or` or
 `and`), then `after`. `toolSearchText(name, offered)` answers the texts for
-the members `offered` names — a keyword grouped under another member and an
-item naming one are left out; `toolSearchText(name)` and `toolSearchTexts()`
+the members `offered` names — a keyword grouped only under other members and
+an item naming only other members are left out; `toolSearchText(name)` and `toolSearchTexts()`
 answer the table's own, every word kept. `tools/list` carries the texts of
 the members the tool offers on the server's declared system type.
 
-`HandlerSystem` groups by `action` the same way: its `members` are its actions
-(`search_source`, `search_object`, `where_used`, `package_tree`, `transports`,
-`atc_findings`, `atc_results`, `atc_result`), each keyword under the action it names, and
-its `semantic` sentence is a list of one item per action. A denied action
-(`HandlerSystem.where_used`, [ACCESS_RESTRICTIONS.md](ACCESS_RESTRICTIONS.md))
-leaves its keywords and its item out of the texts of `tools/list`; with every
-action offered, the sentence reads as it did before the grouping, with the
-ATC findings and results in one item (`serial: true` joins the items as a
-list with a comma before the last).
+Every compact tool an access list narrows by value groups the same way, its
+members the values a deny entry names: the `action` of `HandlerSystem`,
+`HandlerAbapGit`, `HandlerAbapGitGet`, `HandlerBatch`, `HandlerDebugBatch` and
+`HandlerSession`; the `operation` of `HandlerDebugSession`, `HandlerDebugStep`,
+`HandlerDebugBreakpoints` and `HandlerDebugMaintain`; `HandlerLock`'s `lock` and
+`unlock` beside its object types; and `HandlerGetData`'s two modes, `sql` and
+`table` (the table read, a name only the search table uses). Each keyword sits
+under the value it names, and the `semantic` sentence is a list of one item per
+value, or per group of values (`"members": [...]`). A hidden value
+(`HandlerAbapGit.push`, [ACCESS_RESTRICTIONS.md](ACCESS_RESTRICTIONS.md)),
+denied or script-only, leaves its keywords and its item out of the texts of
+`tools/list`. A keyword grouped under several values (`start debugging` under
+`listen`, `attach` and `start`) stays while any one of them is offered, as an
+item naming several does. `serial: true` joins the items as a list with a comma
+before the last.
+
+The abapGit actions differ by system type, so a server with a declared type
+drops the words of the actions that type does not serve: on premise,
+`HandlerAbapGit` has no `branch info` and `HandlerAbapGitGet` no `modified
+objects`, `error log` or run logs; on ABAP cloud, `HandlerAbapGit` has no
+`switch branch`.
 
 ## Embedding with bge-m3 on a GPU
 

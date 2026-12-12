@@ -63,28 +63,29 @@ function fail(lines, code = 1) {
   process.exit(code);
 }
 
-// The directories of the release, in publish order: tools/release-dirs.json,
-// the list scripts/publish-all.sh publishes (through
-// scripts/ci/release-dirs.mjs) and CI reads. `.` is the library.
-function releaseDirs() {
-  const file = path.join(repo, 'tools', 'release-dirs.json');
-  let list;
+// The directories of the release, in publish order: tools/release-dirs.json
+// as scripts/ci/release-dirs.mjs reads and checks it — the one reader
+// scripts/publish-all.sh and CI use, so this script refuses exactly the list
+// they refuse. It prints `.` (the library) and `./<dir>` per line; its own
+// diagnostic reaches stderr as it is.
+async function releaseDirs() {
+  let listed;
   try {
-    list = JSON.parse(fs.readFileSync(file, 'utf8'));
-  } catch {
-    fail(['tools/release-dirs.json cannot be read as JSON']);
+    listed = (
+      await promisify(execFile)(
+        process.execPath,
+        [path.join(repo, 'scripts', 'ci', 'release-dirs.mjs')],
+        { encoding: 'utf8' },
+      )
+    ).stdout;
+  } catch (error) {
+    if (typeof error?.stderr === 'string') process.stderr.write(error.stderr);
+    fail(['scripts/ci/release-dirs.mjs did not read tools/release-dirs.json']);
   }
-  if (
-    !Array.isArray(list) ||
-    !list.includes('.') ||
-    !list.every((dir) => typeof dir === 'string' && dir.length > 0) ||
-    new Set(list).size !== list.length
-  ) {
-    fail([
-      'tools/release-dirs.json: expected an array of distinct package directories, "." among them',
-    ]);
-  }
-  return list;
+  return listed
+    .split('\n')
+    .filter((line) => line !== '')
+    .map((line) => (line.startsWith('./') ? line.slice('./'.length) : line));
 }
 
 const manifest = (dir) =>
@@ -220,7 +221,9 @@ if (version === '' || version[0] < '0' || version[0] > '9') {
   fail([`not a version: ${version}`]);
 }
 
-const names = releaseDirs().map((dir) => manifest(path.join(repo, dir)).name);
+const names = (await releaseDirs()).map(
+  (dir) => manifest(path.join(repo, dir)).name,
+);
 
 // Created before the `try`, and nothing between: whatever fails after it,
 // the `finally` removes it.

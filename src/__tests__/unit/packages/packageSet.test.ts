@@ -174,6 +174,16 @@ describe('the package set', () => {
       'utf8',
     );
     assert.ok(script.includes('LISTED="$(node scripts/ci/release-dirs.mjs)"'));
+    // verify-registry.mjs runs the same reader, so it refuses what CI and
+    // publish-all.sh refuse; it reads the JSON file itself nowhere.
+    const verify = fs.readFileSync(
+      path.join(ROOT, 'scripts', 'verify-registry.mjs'),
+      'utf8',
+    );
+    assert.ok(
+      verify.includes("[path.join(repo, 'scripts', 'ci', 'release-dirs.mjs')]"),
+    );
+    assert.ok(!verify.includes("'release-dirs.json'"));
   });
 
   it('is twenty-three packages, every manifest kept by .gitignore’s exceptions', () => {

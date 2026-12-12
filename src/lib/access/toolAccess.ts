@@ -27,7 +27,7 @@ import {
 import { NarrowedHandlerGroup } from './NarrowedHandlerGroup.js';
 import {
   offers,
-  ownExactVerdict,
+  ownVerdict,
   type PreparedView,
   prepared,
   underRules,
@@ -131,6 +131,7 @@ function wholeView(): PreparedView {
     defaultAllowed: true,
     defaultDenyStated: false,
     exactDenied: new Set(),
+    denyList: [],
     scriptOnlyGiven: false,
   });
 }
@@ -169,6 +170,7 @@ export function toolAccess(
     defaultAllowed,
     defaultDenyStated,
     exactDenied,
+    denyList: denied,
     // Beside a script-only list the script-run tools follow §5.4 alone, so
     // no script-only entry reaches them.
     scriptOnlyGiven,
@@ -182,6 +184,7 @@ export function toolAccess(
     defaultAllowed,
     defaultDenyStated,
     exactDenied,
+    denyList: denied,
     scriptOnlyGiven: false,
   });
   const script = prepared({
@@ -197,20 +200,21 @@ export function toolAccess(
     defaultAllowed,
     defaultDenyStated,
     exactDenied,
+    denyList: denied,
     scriptOnlyGiven: false,
   });
 
   /**
    * Whether the ceiling keeps `name`: by name; a tool that takes another's
    * verdict (RunScripts, HandlerScriptRuns) as its base tool is kept,
-   * unless its own name is denied exactly.
+   * unless a deny entry names it and not its base.
    */
   function ceilingKeeps(names: ReadonlySet<string>, name: string): boolean {
     const base = accessBaseOf(name);
     if (base === undefined) return names.has(name);
     return (
       (names.has(name) || names.has(base)) &&
-      ownExactVerdict(model.rules, name) !== 'closed'
+      ownVerdict(model.rules, name, base) !== 'closed'
     );
   }
 

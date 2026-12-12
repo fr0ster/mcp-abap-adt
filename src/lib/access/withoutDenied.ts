@@ -454,6 +454,12 @@ export interface ViewRules {
   /** The tools an exact, value-less deny entry names (the deny list's alone). */
   readonly exactDenied: ReadonlySet<string>;
   /**
+   * The deny list's own entries (no script-only entry): what a tool that
+   * takes another's verdict reads for an entry naming it alone
+   * (`ownVerdict`).
+   */
+  readonly denyList: DeniedActions;
+  /**
    * The model view beside a script-only list (spec §5.4): a script-run tool
    * is closed only by `exactDenied` or a stated `default-action: deny`.
    * Always `false` in the script view.
@@ -508,30 +514,31 @@ function scriptRunVerdict(rules: ViewRules, name: string): Verdict {
 
 /**
  * A tool that takes another's verdict (`accessBaseOf`: RunScripts,
- * HandlerScriptRuns) named exactly in `rules`: an exact allow opens it, an
- * exact deny closes it (an exact allow beating it, as it beats every
- * denial); not named exactly, `undefined` — its base tool decides.
+ * HandlerScriptRuns) named in `rules` by an entry that does not name its
+ * base `base`: such an allow opens it, such a deny closes it (an allow
+ * beating it, as it beats every denial) — an operator's deny that matches
+ * the tool is never ignored. Entries naming both, or none: `undefined`,
+ * the base tool decides.
  */
-export function ownExactVerdict(
+export function ownVerdict(
   rules: ViewRules,
   name: string,
+  base: string,
 ): 'open' | 'closed' | undefined {
-  const allowed = rules.whole.some(
-    (entry) =>
-      !entry.toolIsPrefix && entry.value === undefined && entry.tool === name,
-  );
-  if (allowed) return 'open';
-  if (rules.exactDenied.has(name)) return 'closed';
+  const itsOwn = (entry: DeniedEntry) =>
+    deniesTool(entry, name) && !deniesTool(entry, base);
+  if (rules.whole.some(itsOwn)) return 'open';
+  if (rules.denyList.some(itsOwn)) return 'closed';
   return undefined;
 }
 
 function verdictOf(view: PreparedView, name: string): Verdict {
   const rules = view.rules;
   // RunScripts / HandlerScriptRuns: its base tool's verdict, whatever
-  // produced it, unless its own name is listed exactly.
+  // produced it, unless an entry names it and not its base.
   const base = accessBaseOf(name);
   if (base !== undefined) {
-    const own = ownExactVerdict(rules, name);
+    const own = ownVerdict(rules, name, base);
     if (own === 'open') return WHOLE;
     if (own === 'closed') return CLOSED;
     return verdictOf(view, base);

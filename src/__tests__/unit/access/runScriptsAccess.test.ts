@@ -85,11 +85,21 @@ function open(access: ToolAccess, name: string): boolean {
 }
 
 const PAIRS = [
-  { base: 'RunScript', alias: 'RunScripts', prefix: 'Run*' },
-  { base: 'HandlerScriptRun', alias: 'HandlerScriptRuns', prefix: 'Handler*' },
+  {
+    base: 'RunScript',
+    alias: 'RunScripts',
+    prefix: 'Run*',
+    ownPrefix: 'RunScripts*',
+  },
+  {
+    base: 'HandlerScriptRun',
+    alias: 'HandlerScriptRuns',
+    prefix: 'Handler*',
+    ownPrefix: 'HandlerScriptRuns*',
+  },
 ] as const;
 
-for (const { base, alias, prefix } of PAIRS) {
+for (const { base, alias, prefix, ownPrefix } of PAIRS) {
   describe(`${alias} takes ${base}'s verdict unless named exactly`, () => {
     /** [case, lists, base open, alias open]. */
     const CASES: ReadonlyArray<readonly [string, Lists, boolean, boolean]> = [
@@ -109,6 +119,21 @@ for (const { base, alias, prefix } of PAIRS) {
         true,
       ],
       [`deny ${prefix}`, { deny: [prefix] }, false, false],
+      // A deny matching the plural alone is its own: never ignored.
+      [`deny ${ownPrefix}`, { deny: [ownPrefix] }, true, false],
+      [
+        `beside a script-only list, deny ${ownPrefix}`,
+        { scriptOnly: ['GetClass'], deny: [ownPrefix] },
+        true,
+        false,
+      ],
+      [
+        `exact allow ${alias} beats deny ${ownPrefix}`,
+        { deny: [ownPrefix], allow: [alias] },
+        // The allowlist closes the base by default.
+        false,
+        true,
+      ],
       ['deny *', { deny: ['*'] }, false, false],
       [`an allowlist naming neither`, { allow: ['GetClass'] }, false, false],
       [
@@ -202,6 +227,15 @@ for (const { base, alias, prefix } of PAIRS) {
       it(`an exact deny ${alias} hides it there, the base kept`, () => {
         const access = accessOf({
           deny: [alias],
+          modelCeiling: SCRIPT_MODEL_CEILING,
+        });
+        assert.equal(open(access, base), true);
+        assert.equal(open(access, alias), false);
+      });
+
+      it(`deny ${ownPrefix} hides ${alias} there, the base kept`, () => {
+        const access = accessOf({
+          deny: [ownPrefix],
           modelCeiling: SCRIPT_MODEL_CEILING,
         });
         assert.equal(open(access, base), true);

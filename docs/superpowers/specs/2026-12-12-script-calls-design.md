@@ -9,14 +9,14 @@ so both must be possible from a script. The guides task that follows describes w
 
 ## 1. A script runs scripts
 
-- **Allowed from a script:** `RunScripts` / `HandlerScriptRuns`, and `RunScript` / `HandlerScriptRun` in wait
-  mode. `RunScript` with `wait: false` is refused inside a script: a sub-run never outlives its parent.
-  `GetScriptRun` / `StopScript` and their compact forms stay out of scripts (a sub-run has no handle the script
-  needs).
+- **Allowed from a script:** `RunScript` / `HandlerScriptRun` in wait mode. `RunScript` with `wait: false` is refused
+  inside a script: a sub-run never outlives its parent. `RunScripts` / `HandlerScriptRuns` (the model's multi-run)
+  and `GetScriptRun` / `StopScript` with their compact forms stay out of scripts (owner, 2026-12-12): a script runs
+  sub-scripts in parallel itself, with `mcp.call('RunScript', …)` on several session keys.
 - **A sub-run is a full run:** its own pool of keyed connections, its own `parallelCalls`, its own cleanup and
   logoff; it sees what its parent sees — the same access decision (the script view), the same session and
-  resources. A sub-run started by `RunScripts` stays outside the session's runs (as today); one started by
-  `RunScript` in a script is also outside them (no handle, no place of the session's limit).
+  resources. A sub-run started by `RunScript` in a script is outside the session's runs (no handle, no place of the
+  session's limit).
 - **Nesting depth, configurable:** `--script-nesting-depth` / `MCP_SCRIPT_NESTING_DEPTH` / YAML
   `script-runs.nesting-depth` / lib option `scriptNestingDepth` on the owner of script runs. A non-negative
   integer; **default 1** — a script may run scripts, those may not; **0** — no script runs a script. A call
@@ -63,7 +63,7 @@ so both must be possible from a script. The guides task that follows describes w
   session on the instance unaffected by a run's cleanup.
 - Live (on premise, test user): a script sets a breakpoint, runs a program on another key, catches the debuggee,
   reads a variable and the stack into a trace resource, ends; afterwards no listener and no breakpoint of the
-  test user remain. A script runs two sub-scripts with `RunScripts` and collects their results.
+  test user remain. A script runs two sub-scripts with `RunScript` on two session keys in parallel and collects their results.
 
 ## Docs
 

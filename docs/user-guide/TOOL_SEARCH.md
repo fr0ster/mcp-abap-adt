@@ -52,8 +52,9 @@ on each system type the members that type's ADT table serves (ABAP cloud: no
 `PROGRAM`, no `INCLUDE` for a write). Its search texts follow its enum: a
 server declared `SAP_SYSTEM_TYPE=cloud` lists `HandlerCreate` without the
 keywords `program` and `report`, and its semantic sentence without
-`program`. On premise, and with no system type declared, the texts are the
-table's own.
+`program`. With no system type declared the texts are the table's own; on premise
+they are too, except the abapGit actions that system type does not serve
+(below).
 
 In the table such an entry groups, under `members`, the keywords that name
 each member (a keyword may sit under several), and may write its `semantic`

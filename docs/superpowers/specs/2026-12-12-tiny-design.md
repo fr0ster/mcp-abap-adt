@@ -18,28 +18,41 @@ core set. The owner needs them over stdio and Streamable HTTP, and as Docker ima
 Each follows `core-ro` / `http-ro`: one launcher over `@mcp-abap-adt/server-runtime`'s `stdio` / `http` main, a
 fixed set, this command's name and version, nothing of its own. No SSE (the SDK v2 major drops it).
 
-## Behaviour (owner decisions, 2026-12-11)
+## Behaviour (owner decisions, 2026-12-11 and 2026-12-12)
 
 - **The model's tools are fixed:** the model ceiling `SCRIPT_MODEL_CEILING` (lib): the script-run tools and the
   resource tools. On Streamable HTTP the ceiling also holds `SessionOpen` / `SessionClose`, since scripts there
-  need a long session.
-- **Scripts reach the whole set by default:** the set's preset is script-only `*`.
-- **allow / deny decide what scripts may call** (CLI, env, YAML, the same syntax and precedence as everywhere):
-  deny closes a tool for scripts, an exact allow opens it. An operator's explicit script-only list replaces the
-  preset.
+  need a long session. **No list reaches a ceiling tool** in tiny: allow, deny (and the exact-deny exception of
+  `RunScripts` that holds elsewhere under a ceiling) never add or remove a tool of the model's list.
+- **Scripts see the set under allow / deny** (CLI, env, YAML, the usual syntax and precedence): with nothing set,
+  every script-eligible tool of the core or core-ro set is open to scripts; deny closes; an exact allow opens even
+  under a deny pattern. No script-only preset is used (script-only beats deny, which would make deny powerless).
+- **`--script-only-actions` (and its env / YAML forms) is refused at startup on tiny:** the model sees only the
+  ceiling, so the list has no meaning there.
+- "Scripts reach the set" means the script-eligible tools of the configured set: session, debugger and envelope
+  controls stay out of scripts, as everywhere; data tools stay opt-in.
 - **readOnlyHint:** the existing default applies (the run tools of the read-only sets), so tiny-ro and
-  tiny-http-ro hint their run tools.
+  tiny-http-ro hint their run tools. tiny-ro's scripts get the read-only script view: a write from a script is
+  refused.
+
+## CI first (owner, 2026-12-12)
+
+Workflows change only on a `ci/*` branch. Before the tiny PR, a `ci/*` PR makes `.github/workflows/ci.yml` read the
+list of release packages (pack and per-package lint) from one source in the repository (the list the install
+tests use), so a feature branch that adds a package changes no workflow. It is merged to main first.
 
 ## Code
 
-- `ToolSet` gains an optional preset: the model ceiling and the default script-only list (`*`). The four tiny
-  sets carry it; no other set does.
-- The stdio and HTTP launchers hand the preset to the server: the ceiling as `toolAccess`'s `modelCeiling`, the
-  script-only default unless the operator gave a list.
+- `ToolSet` gains an optional `modelCeiling`. The four tiny sets carry it; no other set does.
+- The stdio and HTTP launchers hand it to the server through `restrictedStart`'s `ToolAccessOptions`, refuse a
+  script-only list on a set with a ceiling, and the access decision keeps every ceiling tool whatever the lists say.
+- The binary inventory gains tiny kinds with stdio and HTTP binaries only (no SSE), and help text of their own
+  (the command's name, the model's tools, that scripts reach the set).
 - The four packages, each with `bin/`, `src/launcher.ts`, `src/index.ts`, `package.json` (lib, server-runtime and
   the runtime's other dependencies as the matching core package has them), README, LICENSE, tsconfig.
-- Repository wiring: the root build and lint lists, CI static checks, the release publish order and version
-  bump scripts, the package lists tests pin.
+- Repository wiring: the root build and lint lists, the release publish order and version bump scripts, the
+  package lists tests pin, `.gitignore`'s manifest exceptions; dependency floors at the release that carries the
+  ceiling (26.6.0).
 
 ## Docker
 
@@ -49,12 +62,16 @@ The four become `VARIANT`s of `docker/Dockerfile` (stdio: `AUTH_BROKER_PATH=/app
 
 ## Tests
 
-- Unit: each package's `tools/list` (exactly the ceiling, plus SessionOpen/SessionClose on HTTP); scripts reach
-  the set; deny closes a tool for scripts, exact allow opens it, an explicit script-only list replaces `*`;
-  readOnlyHint on the -ro packages' run tools.
+- Unit: each package's `tools/list` (exactly the ceiling, plus SessionOpen/SessionClose on HTTP); a deny naming a
+  ceiling tool (`RunScripts`, `RunScript*`, `*`) leaves the model's list unchanged; scripts reach the set; deny
+  closes a tool for scripts and a not-denied tool stays open, an exact allow under `deny: *` opens that one tool and
+  no other; a script-only list is refused at startup; readOnlyHint on the -ro packages' run tools; a write from a
+  tiny-ro script is refused; on tiny-http a session's handle reaches a script and `SessionClose`, and an ADT tool is
+  refused as a direct call.
 - Live (on premise, test user): `RunScripts` through tiny over stdio and through tiny-http over HTTP.
-- Docker: build `tiny-http` from tarballs (`PACKAGE_SOURCE=tarballs`) and check `/mcp/health`.
+- Docker: the image checker (`scripts/ci/check-images.mjs`) builds and checks all four from tarballs; for tiny it
+  checks the exact model surface and, on HTTP, `SessionOpen` → `RunScripts` with its handle → `SessionClose`.
 
 ## Left to the plan
 
-File placement of the preset, the exact package dependency lists, which repo scripts list packages.
+File placement of the ceiling field, the exact package dependency lists, which repo scripts list packages.

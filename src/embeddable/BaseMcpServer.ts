@@ -242,7 +242,7 @@ import {
   sapUserOf,
 } from '../lib/scriptRuns/identity.js';
 import type { ScriptRunOwner } from '../lib/scriptRuns/owner.js';
-import { scriptRunTools } from '../lib/scriptRuns/port.js';
+import { scriptRunPorts } from '../lib/scriptRuns/port.js';
 import {
   FRESH_CONNECTION_NOT_NEW_WORDS,
   type RunContext,
@@ -3524,33 +3524,31 @@ export abstract class BaseMcpServer extends McpServer {
             }
           : {}),
         ...(this.scriptRunOwner !== undefined
-          ? {
-              scriptRuns: scriptRunTools({
-                owner: this.scriptRunOwner,
-                instance: this,
-                runs: sessionScriptRuns({
-                  store: this.scriptRunOwner.store,
-                  keys: this.liveSessionKeys,
-                  key: this.callSessionKey(),
-                }),
-                source: () => this.scriptRunStart(signal),
-                // A stored script is read where either view keeps
-                // ReadResource (script-only spec §5.5).
-                ...(resources !== undefined &&
-                (this.siteTools.has(READ_RESOURCE) ||
-                  this.scriptSiteTools?.has(READ_RESOURCE) === true)
-                  ? {
-                      readScript: async (uri: string) => {
-                        const record = await resources.read(uri);
-                        if (record.kind !== 'script') {
-                          throw new ServerRefusal('resource_kind_mismatch');
-                        }
-                        return record.text;
-                      },
-                    }
-                  : {}),
+          ? scriptRunPorts({
+              owner: this.scriptRunOwner,
+              instance: this,
+              runs: sessionScriptRuns({
+                store: this.scriptRunOwner.store,
+                keys: this.liveSessionKeys,
+                key: this.callSessionKey(),
               }),
-            }
+              source: () => this.scriptRunStart(signal),
+              // A stored script is read where either view keeps
+              // ReadResource (script-only spec §5.5).
+              ...(resources !== undefined &&
+              (this.siteTools.has(READ_RESOURCE) ||
+                this.scriptSiteTools?.has(READ_RESOURCE) === true)
+                ? {
+                    readScript: async (uri: string) => {
+                      const record = await resources.read(uri);
+                      if (record.kind !== 'script') {
+                        throw new ServerRefusal('resource_kind_mismatch');
+                      }
+                      return record.text;
+                    },
+                  }
+                : {}),
+            })
           : {}),
       };
       const result = await runWithRequestSignal(signal, () => {

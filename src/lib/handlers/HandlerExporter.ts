@@ -74,7 +74,11 @@ import {
 } from '../scriptRuns/exporterContext.js';
 import { captureScriptTools, declaredReadOnly } from '../scriptRuns/front.js';
 import type { ScriptRunOwner } from '../scriptRuns/owner.js';
-import { type ScriptRunTools, scriptRunTools } from '../scriptRuns/port.js';
+import {
+  type ScriptRunBatchTools,
+  type ScriptRunTools,
+  scriptRunPorts,
+} from '../scriptRuns/port.js';
 import type { IScriptTools } from '../scriptRuns/scriptTools.js';
 import { sessionScriptRuns } from '../scriptRuns/sessionRuns.js';
 import type { LineMatchStrategy } from '../search-source/lineMatch.js';
@@ -1048,7 +1052,7 @@ export class HandlerExporter {
         original(
           {
             ...context,
-            scriptRuns: this.scriptRunPort(scriptRuns, context, map, key),
+            ...this.scriptRunPort(scriptRuns, context, map, key),
           },
           args,
         ),
@@ -1056,7 +1060,8 @@ export class HandlerExporter {
   }
 
   /**
-   * The port of one call of a script-run tool (spec §4.1, §4.4, §6): the
+   * The ports of one call of a script-run tool — `RunScript`'s and
+   * `RunScripts`', over one source (spec §4.1, §4.4, §6): the
    * caller and owner key read on the call's connection — no stated
    * principal —; a start refused before anything is reserved when the run
    * could open no connection of its own (neither a connection the library
@@ -1069,11 +1074,14 @@ export class HandlerExporter {
     context: HandlerContext,
     map: RunMap,
     key: SessionKey | undefined,
-  ): ScriptRunTools {
+  ): {
+    readonly scriptRuns: ScriptRunTools;
+    readonly scriptRunBatch: ScriptRunBatchTools;
+  } {
     const connection = context.connection;
     const logger = context.logger;
     const signal = currentRequestSignal() ?? new AbortController().signal;
-    return scriptRunTools({
+    return scriptRunPorts({
       // A saved script by URI where the path serves ReadResource, read as
       // the server reads it: a `script` resource only.
       ...(resources?.readsScripts === true

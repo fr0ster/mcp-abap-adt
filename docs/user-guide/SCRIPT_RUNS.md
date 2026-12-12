@@ -276,8 +276,11 @@ readable afterwards. The session's end and the host's shutdown stop its scripts 
   a time, so the cancellation, and even `SessionClose`, queue behind the call, and the session's idle bound
   pauses during it. There only the host's shutdown stops a call whose script never ends, as for `RunScript`
   with `wait`.
-- **On the exporter's path** (an embedder's own transport) the SDK's signal of the request is joined for
-  every tool on any transport: a client's cancellation stops the call and, over HTTP, so does a disconnect.
+- **On the exporter's path** (`registerOnServer`, an embedder's own transport) the SDK's signal of the
+  request is joined, on any transport, for the tools that registration adds with `scriptRuns`: the four
+  script-run tools (`RunScript`, `RunScripts`, `StopScript`, `GetScriptRun`) and, with a resource store, the
+  resource tools. A client's cancellation stops a `RunScripts` call and, over HTTP, so does a disconnect. The
+  library tools it registers (`GetClass` and the rest) do not take the SDK's signal.
   `transportCloseEndsSession` belongs to the server classes, not to the exporter.
 - SDK 1.32.1 does not abort a cancelled request with id `0`; a client's first request is `initialize`, so
   this rarely is a tool call.

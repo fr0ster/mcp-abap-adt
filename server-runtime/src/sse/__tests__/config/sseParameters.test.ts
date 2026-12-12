@@ -483,6 +483,7 @@ describe('the YAML template and validation come from the table', () => {
     assert.deepStrictEqual(
       Object.keys(parsed).sort(),
       [
+        'annotations',
         'batch',
         'enable-data-tools',
         'sse',
@@ -499,6 +500,14 @@ describe('the YAML template and validation come from the table', () => {
         'system-type',
       ].sort(),
     );
+    // RunScripts' bound and the readOnlyHint list: one row each.
+    assert.deepStrictEqual(
+      Object.keys(parsed['script-runs'] as object).sort(),
+      ['parallel', 'parallel-calls'],
+    );
+    assert.deepStrictEqual(Object.keys(parsed.annotations as object), [
+      'read-only-hint',
+    ]);
     // No bound is the server's own: the template states none.
     assert.deepStrictEqual(parsed.batch, {
       keepRawParts: false,

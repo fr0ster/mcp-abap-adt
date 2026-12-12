@@ -26,6 +26,7 @@ export const EXAMPLE_TOOLS: readonly string[] = [
   'GetProgram',
   'GetTable',
   'RunScript',
+  'RunScripts',
   'StopScript',
   'GetScriptRun',
 ];

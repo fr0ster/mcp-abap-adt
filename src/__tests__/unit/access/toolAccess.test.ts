@@ -809,6 +809,7 @@ describe('the examples of ACCESS_RESTRICTIONS.md', () => {
     assert.deepEqual(sorted(namesOf(access.forModel(groups()))), [
       'GetScriptRun',
       'RunScript',
+      'RunScripts',
       'StopScript',
     ]);
     assert.deepEqual(

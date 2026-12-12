@@ -61,7 +61,7 @@ const LIST_STEPS: ReadonlyArray<readonly [string, readonly string[]]> = [
       FAIL_FAST,
       READ_PACKAGES,
       'for dir in $dirs; do',
-      'npm --prefix "$dir" run lint:check',
+      '  npm --prefix "$dir" run lint:check',
       'done',
     ],
   ],
@@ -71,19 +71,37 @@ const LIST_STEPS: ReadonlyArray<readonly [string, readonly string[]]> = [
       FAIL_FAST,
       READ_TESTED,
       'for dir in $dirs; do',
-      'npm --prefix "$dir" run test:check',
+      '  npm --prefix "$dir" run test:check',
       'done',
     ],
   ],
 ];
 
-/** The `run: |` body of a step, each line trimmed, up to the first blank line. */
+/** The count of leading spaces of a line. */
+const indentOf = (line: string): number =>
+  line.length - line.trimStart().length;
+
+/**
+ * The `run: |` body of a step, as YAML reads it: every line after the key
+ * indented deeper than the key, blank lines included, up to the first
+ * non-blank line that is not; trailing blank lines dropped; dedented by the
+ * block's indent, each line's end trimmed. A blank line inside the block is
+ * an empty string, so a command after it is still read.
+ */
 function runBlock(stepLines: string[]): string[] {
   const start = stepLines.findIndex((line) => line.trim() === 'run: |');
   assert.ok(start >= 0);
-  const body = stepLines.slice(start + 1).map((line) => line.trim());
-  const end = body.indexOf('');
-  return end === -1 ? body : body.slice(0, end);
+  const keyIndent = indentOf(stepLines[start] ?? '');
+  const body: string[] = [];
+  for (const line of stepLines.slice(start + 1)) {
+    if (line.trim() !== '' && indentOf(line) <= keyIndent) break;
+    body.push(line.trimEnd());
+  }
+  while (body.at(-1) === '') body.pop();
+  const blockIndent = Math.min(
+    ...body.filter((line) => line !== '').map(indentOf),
+  );
+  return body.map((line) => (line === '' ? '' : line.slice(blockIndent)));
 }
 
 /** The directories of `run: npm --prefix <dir> run <script>` steps. */
@@ -106,6 +124,32 @@ function prefixed(lines: string[], script: string): string[] {
 
 const hasStep = (lines: string[], command: string): boolean =>
   lines.some((line) => line.trim() === `run: ${command}`);
+
+describe('runBlock reads a run block to its YAML end', () => {
+  it('keeps a command after a blank line, and stops at the next step or comment', () => {
+    const lines = [
+      '      - name: Type-check package tests',
+      '        run: |',
+      '          set -eu',
+      '          dirs=$(node scripts/ci/release-dirs.mjs --tested-packages)',
+      '',
+      '          npm run something-else',
+      '    ',
+      '            indented further',
+      '',
+      '      # The next step.',
+      '      - name: Next',
+    ];
+    assert.deepStrictEqual(runBlock(lines), [
+      'set -eu',
+      'dirs=$(node scripts/ci/release-dirs.mjs --tested-packages)',
+      '',
+      'npm run something-else',
+      '',
+      '  indented further',
+    ]);
+  });
+});
 
 for (const file of TESTING) {
   describe(format('%s names every package of the release', file), () => {

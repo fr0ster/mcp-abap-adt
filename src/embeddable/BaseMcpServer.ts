@@ -713,6 +713,18 @@ export abstract class BaseMcpServer extends McpServer {
   /** Whether every tool declares `state_handle` (`stateHandleArgument` option). */
   private readonly stateHandleArgument: boolean;
 
+  /**
+   * Whether a client's cancellation reaches a call of the tools that run
+   * several scripts (`RunScripts`, `HandlerScriptRuns`): where the
+   * transport's close ends the session (stdio, an SSE stream, an embedder's
+   * connected transport), the SDK aborts a request's signal only for the
+   * client's `notifications/cancelled`. Not where the host connects a
+   * transport per request (`transportCloseEndsSession: false`, Streamable
+   * HTTP): there the SDK aborts it also at the client's disconnect, which
+   * ends no call.
+   */
+  private readonly clientCancelReachesCall: boolean;
+
   /** Whether the prompts are registered (`prompts` option). */
   private readonly promptsServed: boolean;
 
@@ -1150,6 +1162,7 @@ export abstract class BaseMcpServer extends McpServer {
     this.readBufferOnlyWhileHolding =
       options.readBufferOnlyWhileHolding === true;
     this.stateHandleArgument = options.stateHandleArgument === true;
+    this.clientCancelReachesCall = options.transportCloseEndsSession !== false;
     this.promptsServed = options.prompts !== false;
     this.adtHeaderPairs = options.adtHeaderPairs ?? new AdtHeaderPairs();
     // One kind per server, fixed here: the stated `systemType`, else
@@ -2699,9 +2712,22 @@ export abstract class BaseMcpServer extends McpServer {
             this.scriptSiteTools?.set(toolName, tool.site);
           }
           // The seam and the SDK's validation ran steps 2 and 3 in front
-          // of it, against this schema (`executeValidated`).
-          const wrappedHandler = (args: ToolArgs) =>
-            executeValidated(this.callSite(), toolName, args);
+          // of it, against this schema (`executeValidated`). The request's
+          // signal joins the call's only for the tools that run several
+          // scripts, and only where it is the client's cancellation
+          // (`clientCancelReachesCall`): every other call runs to its end.
+          const joinsCancel =
+            this.clientCancelReachesCall && startsScriptRuns(toolName);
+          const wrappedHandler = (
+            args: ToolArgs,
+            extra: { readonly signal: AbortSignal },
+          ) =>
+            executeValidated(
+              this.callSite(),
+              toolName,
+              args,
+              joinsCancel ? extra.signal : undefined,
+            );
           if (isAbapGitTool(entry.toolDefinition.name)) {
             const schema = abapGitSchemaOf(definition, environment);
             this.abapGitSchemas.set(entry.toolDefinition.name, schema);
@@ -4042,8 +4068,11 @@ export abstract class BaseMcpServer extends McpServer {
   protected callSite(): CallSite {
     this.instanceSite ??= {
       tools: this.siteTools,
-      track: <T>(name: string, run: (signal: AbortSignal) => Promise<T>) =>
-        this.trackCall(name, run),
+      track: <T>(
+        name: string,
+        run: (signal: AbortSignal) => Promise<T>,
+        cancel?: AbortSignal,
+      ) => this.trackCall(name, run, cancel),
       refusalAnswer: (error) => this.refusalAnswer(error),
       logger: this.logger,
       state: this.state,
@@ -4126,7 +4155,11 @@ export abstract class BaseMcpServer extends McpServer {
    * party it attached only then). A tool call cannot be cancelled: the
    * request's `extra.signal`, which the SDK also aborts for a client's
    * `notifications/cancelled`, is not read — the call runs to its end (the
-   * SDK then sends no answer to a cancelled request). The registry of live
+   * SDK then sends no answer to a cancelled request). The one exception is
+   * `cancel`, given only for the tools that run several scripts on a
+   * transport whose cancellation is the client's (`clientCancelReachesCall`):
+   * the call's signal then aborts also when `cancel` aborts, and its scripts
+   * stop. The registry of live
    * calls, where the call is registered here before anything else, keeps
    * its controller: the instance close (`closeInstance`) and the process
    * shutdown (`logOffAtOnce`) abort it — the call is interrupted, its
@@ -4140,6 +4173,7 @@ export abstract class BaseMcpServer extends McpServer {
   private trackCall<T>(
     name: string,
     run: (signal: AbortSignal) => Promise<T>,
+    cancel?: AbortSignal,
   ): Promise<T | FailureAnswer> {
     const controller = new AbortController();
     const unregister = registerActiveTool(controller, {
@@ -4150,7 +4184,11 @@ export abstract class BaseMcpServer extends McpServer {
       return Promise.resolve(shutdownRefusalAnswer());
     }
     this.state.callStarted();
-    const call = runAsOwner(this, () => run(controller.signal));
+    const signal =
+      cancel === undefined
+        ? controller.signal
+        : AbortSignal.any([controller.signal, cancel]);
+    const call = runAsOwner(this, () => run(signal));
     const settled: Promise<void> = call
       .finally(() => {
         controller.abort();

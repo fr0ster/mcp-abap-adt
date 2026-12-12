@@ -19,7 +19,11 @@
  * server's own wait that sends nothing runs against the request's signal
  *. The signal aborts at the end of the call's session, at the
  * instance close and at the process shutdown — never at a client's cancel:
- * a tool call cannot be cancelled (`BaseMcpServer`).
+ * a tool call cannot be cancelled (`BaseMcpServer`). The one exception: a
+ * call of the tools that run several scripts (`RunScripts`,
+ * `HandlerScriptRuns`) on stdio, an SSE stream or an embedder's connected
+ * transport, whose signal aborts also at the client's cancellation and
+ * stops its scripts (`trackCall`'s `cancel`); never on Streamable HTTP.
  */
 
 import { AsyncLocalStorage } from 'node:async_hooks';

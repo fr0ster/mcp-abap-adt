@@ -30,7 +30,8 @@ authorization, which remains the boundary (see [SECURITY.md](../../SECURITY.md))
 - **A malformed entry stops the start** (`[MCP] <words>`, exit `1`), as do denied tables and
   allowed tables configured together. An empty entry or a stray separator is malformed.
 - Every binary accepts every setting: an entry that touches nothing in that binary changes
-  nothing, so one configuration fits all twelve. The http and sse servers take them as start
+  nothing, so one configuration fits all sixteen — except `script-only-actions`, which the four
+  [tiny binaries](#the-tiny-binaries) refuse at start. The http and sse servers take them as start
   parameters of the process; every instance of a pooled server gets the same ones.
 
 ```yaml
@@ -155,7 +156,8 @@ leaves the model these tools.
 - With no script-only list, deny and the default reach them as for any tool.
 
 **`RunScripts` (`HandlerScriptRuns`) takes `RunScript`'s verdict (`HandlerScriptRun`'s)**, whatever produced it
-(deny, allow, script-only, a pattern, a model ceiling), unless an entry names the plural and not its base:
+(deny, allow, script-only, a pattern), unless an entry names the plural and not its base. Under a model
+ceiling no list reaches a ceiling tool, so there the plural is never closed by an entry of its own:
 
 - an exact `deny: RunScripts`, or a deny pattern that matches only the plural (`RunScripts*`), closes it alone;
 - an exact `allow: RunScripts` opens it while `RunScript` is closed (allow entries are exact names);
@@ -269,18 +271,20 @@ the tools of groups that extend `BaseHandlerGroup` (every group lib ships). An e
 `IHandlerGroup` that is not one passes through both views untouched, whatever the lists name,
 while `may` answers for its tools as the lists say: restricting such a group is the embedder's.
 
-**The model ceiling is for embedders only.** `modelCeiling` (a `ReadonlySet<string>` of tool
-names, passed in `ToolAccessOptions` or to `HandlerExporter`) fixes the model's tools: the model
+**The model ceiling.** `modelCeiling` (a `ReadonlySet<string>` of tool names, passed in
+`ToolAccessOptions` or to `HandlerExporter`, or carried by a `ToolSet`) fixes the model's tools: the model
 sees the ceiling's tools that the server serves, whatever allow, deny and script-only say, and no setting
-widens it. One exception narrows it: `RunScripts` (`HandlerScriptRuns`) stays under the ceiling as
-its base tool's companion, but a deny entry that names the plural and not its base (an exact
-`deny: RunScripts`, or a deny pattern matching only the plural) hides it from the model there too,
-unless an exact `allow: RunScripts` opens it again.
+widens or narrows it — **no list reaches a ceiling tool**, by name or by pattern, an exact `deny: RunScripts`
+included (the exception that let an exact deny hide the plural under a ceiling is gone, for an embedder's own
+ceiling too). A ceiling that names `RunScript` still keeps `RunScripts` (and `HandlerScriptRun` keeps
+`HandlerScriptRuns`) as its base tool's companion. A tool the server does not serve is not added.
 Allow, deny and script-only then decide what scripts may call. `SCRIPT_MODEL_CEILING`
 is the eight script-run tools (`RunScript`, `RunScripts`, `StopScript`, `GetScriptRun`,
 `HandlerScriptRun`, `HandlerScriptRuns`, `HandlerScriptStop`, `HandlerScriptGet`) plus
-`ListResources`, `ReadResource`, `WriteResource`, `WriteScript` and `DiscardResource`, the ceiling
-the tiny packages will pass; no binary passes a ceiling yet. No flag, variable or YAML key reads it.
+`ListResources`, `ReadResource`, `WriteResource`, `WriteScript` and `DiscardResource`;
+`SCRIPT_MODEL_CEILING_HTTP` adds `SessionOpen` and `SessionClose`. The four [tiny binaries](#the-tiny-binaries)
+carry them (a `ToolSet`'s `modelCeiling`, which `registryOf` and `restrictedStart` apply by default); no other
+binary has a ceiling. No flag, variable or YAML key reads it.
 With the ceiling and the first example's list, the model sees `RunScript`, `RunScripts`,
 `StopScript` and `GetScriptRun`, and scripts reach what the lists leave them.
 
@@ -587,7 +591,7 @@ It names list counts, any explicit default action, the package-tree read when a 
 is configured, and the deny entries that match nothing in this binary. The script-only clause
 counts its entries, names those that match nothing and counts the tools it closed for everyone
 (the tools no script may call); each part appears only when there is something to say. A model
-ceiling, which only an embedder sets, adds `model ceiling <n>`.
+ceiling (an embedder's, or a tiny binary's), adds `model ceiling <n>`.
 
 ## Script runs
 
@@ -637,6 +641,38 @@ either view keeps `ReadResource`, the model's or a script's: a deny of `ReadReso
 starting a script by `script_uri` only when no script-only entry and no model ceiling keeps
 `ReadResource` in one of them. Writing or discarding a resource affects the MCP
 host's store only.
+
+## The tiny binaries
+
+`mcp-abap-adt-tiny`, `-tiny-ro` (stdio) and `-tiny-http`, `-tiny-http-ro` (Streamable HTTP) serve the core or
+core-ro tools to **scripts**, and to the model only a fixed list: the script runs and the resources
+(`DiscardResource`, `GetScriptRun`, `ListResources`, `ReadResource`, `RunScript`, `RunScripts`, `StopScript`,
+`WriteResource`, `WriteScript`; over Streamable HTTP also `SessionOpen` and `SessionClose`). That list is the
+set's model ceiling ([above](#in-code-an-embedder-or-a-hub)), so allow and deny mean something else here:
+
+- **They decide what scripts may call**, with the usual syntax and precedence. With nothing set, every
+  script-eligible tool of the core (or core-ro) set is open to scripts; a deny entry closes a tool for scripts;
+  an exact allow opens one even under a deny pattern (`deny-actions: ['*']` with `allow-actions: [GetClass]`:
+  scripts reach `GetClass` and nothing else).
+- **They never add a tool to the model's list or take one from it.** `deny-actions: [RunScripts]`,
+  `RunScript*` or `*` leave the model's list as it is; a tool outside the list (`GetClass`) is not callable
+  by the model whatever the lists say.
+- **`--script-only-actions` stops the start** (`MCP_SCRIPT_ONLY_ACTIONS`, `restrictions.script-only-actions`,
+  an empty YAML list included): the model sees only the ceiling, so hiding tools from it has no meaning. The
+  start ends with `[MCP] …` and exit `1`; the tiny binaries' help and config template do not offer the option.
+- Scripts on `-tiny-ro` and `-tiny-http-ro` cannot write to SAP: they reach the core-ro tools.
+
+```yaml
+restrictions:
+  deny-actions:
+    - Delete*
+  allow-actions:
+    - DeleteClass
+```
+
+Model sees (`mcp-abap-adt-tiny`, stdio): the nine tools above, exactly. Scripts reach: every script-eligible core
+tool except the `Delete*` tools other than `DeleteClass`. See
+[Script runs](SCRIPT_RUNS.md#the-tiny-binaries).
 
 ## Embedding
 

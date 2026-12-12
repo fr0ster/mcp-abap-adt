@@ -10,7 +10,8 @@ Two choices make a variant: **which server** and **how it connects to the ABAP s
 independent — every server connects every way. **The server fixes its tool set** (19.0.0): there
 is no `--exposition`, so choosing the server is choosing the tools. Each server below is stdio; its
 Streamable HTTP and SSE siblings are packages of their own (`@mcp-abap-adt/http`, `sse`, `http-ro`,
-`sse-ro`, `compact-http`, `compact-sse`, `compact-http-ro`, `compact-sse-ro`).
+`sse-ro`, `compact-http`, `compact-sse`, `compact-http-ro`, `compact-sse-ro`), and the tiny ones (`tiny`, `tiny-ro` on stdio; `tiny-http`, `tiny-http-ro` on
+Streamable HTTP): the model sees the script runs and resources only, and scripts reach the core or core-ro tools.
 
 ### Which server
 

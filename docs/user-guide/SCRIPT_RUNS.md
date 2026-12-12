@@ -20,7 +20,7 @@ exposes — a server instance, `registerOnServer()` on its own `McpServer`, or t
 | `GetScriptRun` | `HandlerScriptGet` | `handle` (optional) | reads one run by its handle; without a handle, lists your runs |
 | `StopScript` | `HandlerScriptStop` | `handle` (required) | stops a run, or discards one that has ended |
 
-Every binary serves them — full, compact and their `-ro` sets, on stdio, Streamable HTTP and SSE,
+Every binary serves them — full, compact and their `-ro` sets, on stdio, Streamable HTTP and SSE (the tiny binaries on stdio and Streamable HTTP; [they serve little else](#the-tiny-binaries)),
 on premise and in the cloud — when the server runs on **Node 22.13 or later** (see
 [Requirements and limits](#requirements-and-limits)). `GetScriptRun` and `StopScript` are `[read-only]` in every set:
 stopping a run ends a process and logs its sessions off, it writes no object. `RunScript` is
@@ -556,6 +556,37 @@ the script can catch; uncaught, it ends the run `failed` like any throw. A plain
 reaches about 2,180 calls; `JSON.stringify` and `JSON.parse` reach far deeper (200,000 levels throw
 the same `RangeError`). The server sets no stack limit of its own: the two settings behind this are
 what the engine requires of its host (see [Requirements and limits](#requirements-and-limits)).
+
+## The tiny binaries
+
+`mcp-abap-adt-tiny`, `-tiny-ro` (stdio), `-tiny-http` and `-tiny-http-ro` (Streamable HTTP) are built for
+working **through scripts**. The model is given only the script runs and the resources, and a script reaches
+the rest.
+
+- **The model's list is fixed.** On stdio: `DiscardResource`, `GetScriptRun`, `ListResources`, `ReadResource`,
+  `RunScript`, `RunScripts`, `StopScript`, `WriteResource`, `WriteScript`. Streamable HTTP adds `SessionOpen` and
+  `SessionClose`, since state (a script, a resource) lives only inside a long session there. No ADT tool is
+  listed, so the model cannot call one directly. **No allow or deny list changes this list**: a deny entry
+  naming `RunScripts`, `RunScript*` or `*` removes nothing from it, an allow entry adds nothing
+  ([Access restrictions](ACCESS_RESTRICTIONS.md#the-tiny-binaries)).
+- **Scripts reach the set.** A script calls, with `mcp.call`, the script-eligible tools of the core set (tiny) or
+  the core-ro set (tiny-ro) — the exclusions of [Which tools a script may call](#which-tools-a-script-may-call)
+  hold, and the data tools stay off unless `--enable-data-tools` is given. `--allow-actions`, `--deny-actions`
+  and `--default-action` (the usual syntax and precedence; CLI, environment, YAML) decide which: with none set,
+  every eligible tool is open to scripts, a deny entry closes one for scripts, an exact allow entry opens one
+  even under a deny pattern.
+- **`--script-only-actions` stops the start** (also `MCP_SCRIPT_ONLY_ACTIONS` and the YAML
+  `restrictions.script-only-actions`, an empty list included): there is nothing to hide from a model that sees
+  only these tools. The diagnostic is the usual `[MCP] …` line and the exit code is `1`. The help and the
+  `--conf` template of the tiny binaries do not offer the option.
+- **Scripts of the `-ro` binaries cannot write to SAP**: they reach the core-ro tools, and a call of a writing tool
+  is refused to the script, nothing sent. `RunScript` and `RunScripts` carry `readOnlyHint` there
+  ([The `readOnlyHint` setting](#the-readonlyhint-setting)).
+- **Over Streamable HTTP**, open a long session first (`SessionOpen`), give its `state_handle` to every run tool
+  call, and close it with `SessionClose`; a script's calls then run under that session's credentials.
+- **No prompts.** The MCP prompts ask the model to call ADT tools directly, which it cannot do here, so these
+  binaries list none.
+- **No SSE binary.**
 
 ## Channels an embedder serves
 

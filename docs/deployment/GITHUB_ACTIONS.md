@@ -167,15 +167,16 @@ Every step gates the run; none is `continue-on-error`.
 **Once per run, in `release-checks`** (Ubuntu / Node 22: install, build, then):
 - `npm audit --audit-level=moderate` — every known advisory of moderate severity or above in the
   whole tree, dev dependencies included, fails the run
-- `npm pack` of all nineteen packages (`lib`, `background-runs-memory`, `script-runs`, `responsible-rules`, `compact-readonly-entries`,
+- `npm pack` of all twenty-three packages (`lib`, `background-runs-memory`, `script-runs`, `responsible-rules`, `compact-readonly-entries`,
   `compact-modify`, `server-runtime`, `http`, `sse`, `core`, `compact`, `compact-http`, `compact-sse`, `core-ro`,
-  `http-ro`, `sse-ro`, `compact-ro`, `compact-http-ro`, `compact-sse-ro`), for the images below.
+  `http-ro`, `tiny`, `tiny-ro`, `tiny-http`, `tiny-http-ro`, `sse-ro`, `compact-ro`, `compact-http-ro`,
+  `compact-sse-ro`; the list is `tools/release-dirs.json`), for the images below.
   That the release packs and installs and runs is checked once, by the install tests of the Ubuntu /
-  Node 22 cell (`npm run test:install`), not here: `installMatrix.test.ts` packs all nineteen and
+  Node 22 cell (`npm run test:install`), not here: `installMatrix.test.ts` packs all twenty-three and
   installs them in every layout (`--ignore-scripts`), a local install's lockfile resolving every
   package of the release to its tarball — a sibling the registry supplied fails it — and each
-  binary answering its version; `binSmoke.test.ts` installs the nineteen tarballs together and runs
-  `--version` and `--help` of each of the twelve bins
+  binary answering its version; `binSmoke.test.ts` installs the twenty-three tarballs together and runs
+  `--version` and `--help` of each of the sixteen bins
 - the script runner from a clean install (`node scripts/ci/script-runs-install.mjs`, Node 22.13 or
   later): lib, script-runs and `core` packed and installed outside the checkout, then a script run
   under the permission flags, ending `done`

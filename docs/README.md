@@ -11,7 +11,7 @@ This directory contains all documentation for the `mcp-abap-adt` project, organi
 - **Debugger**: ABAP and AMDP debug sessions in the write binaries — [Debugger](user-guide/DEBUGGER.md)
 - **abapGit**: link, pull, stage and push a package with a git host, full and compact — [abapGit](../README.md#abapgit-the-git-loop-on-a-package)
 - **Access restrictions**: deny tools, allow only listed packages, requests or tables; draft detection — [Access restrictions](user-guide/ACCESS_RESTRICTIONS.md)
-- **Read-only and compact binaries**: the twelve binaries and the tools each serves; the read-only ones serve every read (new in 25.0.0) — [Handler sets](user-guide/HANDLERS_MANAGEMENT.md), [Compact tools](../compact/docs/AVAILABLE_TOOLS.md)
+- **Read-only and compact binaries**: the sixteen binaries and the tools each serves; the read-only ones serve every read (new in 25.0.0) — [Handler sets](user-guide/HANDLERS_MANAGEMENT.md), [Compact tools](../compact/docs/AVAILABLE_TOOLS.md)
 - **MCP prompts**: nine slash-command prompts per binary and kind — [Prompts](user-guide/PROMPTS.md)
 - **Script runs** (new in 26.2.0): a model's JavaScript program calling the session's tools, started, read and stopped by its handle — [Script runs](user-guide/SCRIPT_RUNS.md)
 - **Batch mode**: independent calls sent to SAP together (compact binaries: `HandlerBatch`; core binaries, new in 25.0.0: read envelopes by `envelope_handle`) — [Batch Mode](user-guide/BATCH_MODE.md)
@@ -48,7 +48,7 @@ Documentation for end users: configuration, usage, and available tools.
 - `SOURCE_PARTS.md` - Source code in parts: `part: "size"`, `GetObjectOutline`'s views, `GetSourcePart`, `HandlerGetPartial`, the partial update (`UpdateSourcePart`, `HandlerUpdatePartial`), and their refusals
 - `PROMPTS.md` - The MCP prompts (`create`, `get`, `update`, `delete`, `activate`, `check`, `unit_test`, `where_used`, `transport`) per binary and kind, their `object_type` values, how a client shows them, the refusal (generated)
 - `ACCESS_RESTRICTIONS.md` - Access restrictions: denied actions, allowed packages, requests and tables, the refusals, and `GetObjectDraft`
-- `HANDLERS_MANAGEMENT.md` - The twelve binaries and the tools each serves
+- `HANDLERS_MANAGEMENT.md` - The sixteen binaries and the tools each serves
 - `TOOL_SEARCH.md` - Tool search: the three texts per tool (`description`, `keywords` for BM25, `semantic` for vectors), where a client reads them
 - `DEBUGGER.md` - The debugger (the write binaries; no `-ro` one): debug sessions and their handle, the SAP ids, transports, what ends a session
 - abapGit - the git loop on a package (link, pull, stage, push, branches, checks, the run log), full and compact, per system: the tools in the [README](../README.md#abapgit-the-git-loop-on-a-package), the git credentials and approved endpoints per transport in `AUTHENTICATION.md` and `CLI_OPTIONS.md`, the link and pull refusal under restrictions in `ACCESS_RESTRICTIONS.md`

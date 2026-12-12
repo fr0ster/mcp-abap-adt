@@ -11,7 +11,7 @@ This directory contains documentation for end users of the MCP ABAP ADT Server.
 - **Debugger**: ABAP and AMDP debug sessions in the write binaries — [Debugger](DEBUGGER.md)
 - **abapGit**: link, pull, stage and push a package with a git host, full and compact — [abapGit](../../README.md#abapgit-the-git-loop-on-a-package), git credentials in [Authentication](AUTHENTICATION.md#abapgit-remotes-approved-endpoints)
 - **Access restrictions**: deny tools, allow only listed packages, requests or tables; draft detection — [Access restrictions](ACCESS_RESTRICTIONS.md)
-- **Read-only and compact binaries**: the twelve binaries and the tools each serves; the read-only ones serve every read (new in 25.0.0) — [Handler sets](HANDLERS_MANAGEMENT.md), [Compact tools](../../compact/docs/AVAILABLE_TOOLS.md)
+- **Read-only and compact binaries**: the sixteen binaries and the tools each serves; the read-only ones serve every read (new in 25.0.0) — [Handler sets](HANDLERS_MANAGEMENT.md), [Compact tools](../../compact/docs/AVAILABLE_TOOLS.md)
 - **MCP prompts**: nine slash-command prompts per binary and kind — [Prompts](PROMPTS.md)
 - **Batch mode**: independent calls sent to SAP together (compact binaries: `HandlerBatch`; core binaries, new in 25.0.0: read envelopes by `envelope_handle`) — [Batch Mode](BATCH_MODE.md)
 - **Source code in parts** (new in 25.0.0): an object's size, its outline with each piece's interface, one element at a time (`GetSourcePart`, or Compact `HandlerGetPartial`, new in 26.0.0), and a part changed by a unified diff (`UpdateSourcePart`, Compact `HandlerUpdatePartial`, new in 26.1.0) — [Source Parts](SOURCE_PARTS.md)
@@ -76,7 +76,7 @@ mcp-abap-adt-http --port=3000 --system-type=<onprem|cloud>
 - **[AUTHENTICATION.md](AUTHENTICATION.md)** - The supported authentications, destinations, service key locations, header-based auth, and the abapGit remotes' approved endpoints
 - **[CLI_OPTIONS.md](CLI_OPTIONS.md)** - Each binary's command-line options with their environment and YAML forms
 - **[TERMINOLOGY.md](TERMINOLOGY.md)** - Project-specific terminology
-- **[HANDLERS_MANAGEMENT.md](HANDLERS_MANAGEMENT.md)** - The twelve binaries and the tools each serves
+- **[HANDLERS_MANAGEMENT.md](HANDLERS_MANAGEMENT.md)** - The sixteen binaries and the tools each serves
 - **[ACCESS_RESTRICTIONS.md](ACCESS_RESTRICTIONS.md)** - Access restrictions: denied actions, allowed packages, requests and tables, the refusals, and `GetObjectDraft`
 - **[PROMPTS.md](PROMPTS.md)** - The MCP prompts per binary and kind: the prompts, their `object_type` values, how a client shows them, the refusal (auto-generated)
 - **[SCRIPT_RUNS.md](SCRIPT_RUNS.md)** - Run inline or saved scripts, pass data by resource URI, and check or stop a run.

@@ -13,6 +13,18 @@ HTTP and SSE, each `-ro` binary a package of its own:
 | compact | `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`) | `mcp-abap-adt-compact-http` (`@mcp-abap-adt/compact-http`) | `mcp-abap-adt-compact-sse` (`@mcp-abap-adt/compact-sse`) | the compact readonly and modify tools, the compact debugger and its batch (`HandlerDebugBatch`), background runs, `HandlerBatch`, script runs; on stdio the leftover-session list and logoff |
 | compact-ro | `mcp-abap-adt-compact-ro` (`@mcp-abap-adt/compact-ro`) | `mcp-abap-adt-compact-http-ro` (`@mcp-abap-adt/compact-http-ro`) | `mcp-abap-adt-compact-sse-ro` (`@mcp-abap-adt/compact-sse-ro`) | the compact tools that change nothing, the background runs of the long reads, `HandlerBatch`, script runs over those tools; on stdio the leftover-session list |
 
+**The tiny binaries** (26.6.0) are two more kinds, on stdio and Streamable HTTP only (no SSE):
+
+| Kind | stdio | Streamable HTTP | The model sees | Scripts reach |
+|---|---|---|---|---|
+| tiny | `mcp-abap-adt-tiny` (`@mcp-abap-adt/tiny`) | `mcp-abap-adt-tiny-http` (`@mcp-abap-adt/tiny-http`) | the script runs and the resources: `DiscardResource`, `GetScriptRun`, `ListResources`, `ReadResource`, `RunScript`, `RunScripts`, `StopScript`, `WriteResource`, `WriteScript`; over HTTP also `SessionOpen`, `SessionClose` | the script-eligible tools of the core set, under allow and deny |
+| tiny-ro | `mcp-abap-adt-tiny-ro` (`@mcp-abap-adt/tiny-ro`) | `mcp-abap-adt-tiny-http-ro` (`@mcp-abap-adt/tiny-http-ro`) | the same | the script-eligible tools of the core-ro set: a script cannot write to SAP |
+
+The model's list is a fixed model ceiling: no allow or deny list adds a tool to it or removes one, and
+`--script-only-actions` stops the start; no prompts are listed. See
+[Access restrictions](ACCESS_RESTRICTIONS.md#the-tiny-binaries) and
+[Script runs](SCRIPT_RUNS.md#the-tiny-binaries).
+
 No `-ro` binary carries a debugger or a run of code (each serves the background runs of its long reads, which only read), no binary a resume of a leftover session
 (a stdio server takes up the one leftover session of its destination at its start, or, with
 `--deferred-logon --restore-session`, at its first tool call), and no http or

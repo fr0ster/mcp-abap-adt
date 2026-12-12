@@ -91,7 +91,7 @@ the `state_handle` of an open long session. State — a lock, a batch, a debug s
 envelope, a resource, a script or background run — is created only inside a long session: open
 one (`SessionOpen`; compact `HandlerSession` `action: 'open'`) and send its `state_handle` as the
 `state_handle` argument of every call — every tool of `mcp-abap-adt-http`, `-http-ro`,
-`-compact-http` and `-compact-http-ro` declares that optional argument — or in the
+`-compact-http`, `-compact-http-ro`, `-tiny-http` and `-tiny-http-ro` declares that optional argument — or in the
 `x-mcp-state-handle` header. A call that would create state without it is refused
 `long_session_required`, nothing sent (since 26.5.1); a long read without it runs in the call. The
 long session keeps one SAP session for its calls; close it (`SessionClose`; `action: 'close'`),

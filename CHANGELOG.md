@@ -20,15 +20,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - The script-run tools are never hidden by it, and naming one exactly stops the start.
   - Beside a script-only list, a script-run tool is closed only by an exact deny entry or a stated `default-action: deny`, and then only an exact allow opens it. A deny pattern or an allowlist's implicit default does not close it.
   - A script-only entry on a tool no script may call closes it for everyone and is counted on the start line.
-  - lib also takes a `modelCeiling`, which fixes the model's tools whatever the lists say. It is a lib option for embedders: no flag, variable or key reads it, and no binary of this release passes one. `SCRIPT_MODEL_CEILING` is the ceiling the tiny packages will pass.
+  - lib also takes a `modelCeiling`, which fixes the model's tools whatever the lists say. No flag, variable or key reads it: an embedder passes it, and the four tiny binaries carry one in their tool set. `SCRIPT_MODEL_CEILING` is the ceiling the tiny packages pass.
   - `HandlerExporter` takes `scriptOnlyActions` and `modelCeiling`: it hands out the model view and runs scripts on the script view.
   - `toolAccess` answers both questions, what the model sees and what a script may call, for embedders. Its views, the ceiling and `may` reach the tools of `BaseHandlerGroup`s; an embedder's own `IHandlerGroup` that is not one passes through untouched, and restricting it is the embedder's.
   - A registry built under the policy (`registryOf`, `HandlerExporter.createRegistry()`) keeps it: a group added with `addHandlerGroup` goes through the model's and the script's view, ceiling included, as the groups it was built with did. Nothing configured, an added group is taken as it is.
+- **The tiny packages** (2026-12-12): `@mcp-abap-adt/tiny` (`mcp-abap-adt-tiny`, stdio), `@mcp-abap-adt/tiny-ro` (`mcp-abap-adt-tiny-ro`, stdio), `@mcp-abap-adt/tiny-http` (`mcp-abap-adt-tiny-http`, Streamable HTTP) and `@mcp-abap-adt/tiny-http-ro` (`mcp-abap-adt-tiny-http-ro`, Streamable HTTP); no SSE binary. The core or core-ro tool set, but **the model sees a fixed list**: `DiscardResource`, `GetScriptRun`, `ListResources`, `ReadResource`, `RunScript`, `RunScripts`, `StopScript`, `WriteResource`, `WriteScript` (Streamable HTTP adds `SessionOpen`, `SessionClose`). Scripts reach the set under `--allow-actions` / `--deny-actions` / `--default-action`; no list adds a tool to the model's list or removes one. `--script-only-actions`, `MCP_SCRIPT_ONLY_ACTIONS` and `restrictions.script-only-actions` (an empty YAML list too) stop the start with exit 1. The tiny binaries list no MCP prompts. Scripts of `-tiny-ro` and `-tiny-http-ro` cannot write to SAP. Registry entries `server-tiny.json`, `server-tiny-ro.json`, `server-tiny-http.json`, `server-tiny-http-ro.json`.
+  - lib: `tinyToolSet`, `tinyReadOnlyToolSet`, `tinyHttpToolSet`, `tinyHttpReadOnlyToolSet` (`@mcp-abap-adt/lib/tool-set`), `ToolSet.modelCeiling`, `SCRIPT_MODEL_CEILING_HTTP` (the ceiling plus `SessionOpen`, `SessionClose`).
+  - Docker: the four are `VARIANT`s of `docker/Dockerfile` (with services in `docker-compose.yml`), built and checked by `scripts/ci/check-images.mjs`.
 - **`LOCK_ACTIONS` is exported from `@mcp-abap-adt/lib/compact-shared`:** `['lock', 'unlock']`, the actions of `HandlerLock`, which compact-modify now lists as members beside its object types (see the #483 entry under Fixed).
 - **Migrating:** nothing changes without a script-only list or a ceiling.
   - An embedder or a hub adds `scriptOnlyActions` beside `deniedActions`, parsed with `parseScriptOnlyEntry`.
   - A `CompositeHandlersRegistry` built by hand, without the new parameter, serves no script-only tools.
   - `accessStartLine` takes the unmatched entries of both lists, `{ denied, scriptOnly }`, and the script-only counts. Its earlier call, with the deny list's unmatched entries as an array, still compiles and gives the same line.
+
+### Changed
+
+- **Under a model ceiling no list removes a ceiling tool** (2026-12-12). The exception that let an exact `deny: RunScripts` (or a deny pattern matching only the plural) hide `RunScripts` under a ceiling is gone, for an embedder's own `modelCeiling` too: allow and deny never add a tool to the model's list or take one from it. A ceiling naming `RunScript` still keeps `RunScripts` (`HandlerScriptRun` keeps `HandlerScriptRuns`). `registryOf` and `restrictedStart` apply a tool set's own `modelCeiling` by default (an explicit option wins).
+- **lib types** (2026-12-12): `ToolSet.kind`, `StreamableHttpSurface.kind` and `BINARIES` are widened to `BinaryKind` and `BinaryInventory` (the tiny kinds have stdio and Streamable HTTP binaries only), and `StreamableHttpSurface.binaries.sse` is `string | undefined`.
+- **Release** (2026-12-12): `scripts/publish-all.sh` and `scripts/verify-registry.mjs` read the package list and its order from `tools/release-dirs.json` (23 packages).
 
 ### Fixed
 

@@ -3,7 +3,8 @@
 Container files for the server. One image per server variant: the Dockerfile's build argument
 `VARIANT` (the package's name without its scope — `core`, `compact`, `core-ro`, `compact-ro`,
 `tiny`, `tiny-ro`, `http`, `compact-http`, `http-ro`, `compact-http-ro`, `tiny-http`,
-`tiny-http-ro`, `sse`, `compact-sse`, `sse-ro`, `compact-sse-ro`) chooses the package, and the image runs its binary. The images install the
+`tiny-http-ro`, `sse`, `compact-sse`, `sse-ro`, `compact-sse-ro`) chooses the package, and the
+image runs its binary. The images install the
 **published package from npm** — nothing of the repository is built or copied into them — and are
 not published anywhere: build the one you need. The full guide is
 [docs/deployment/DOCKER.md](../docs/deployment/DOCKER.md); this page lists what is here.

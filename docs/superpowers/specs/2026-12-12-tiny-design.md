@@ -22,13 +22,16 @@ fixed set, this command's name and version, nothing of its own. No SSE (the SDK 
 
 - **The model's tools are fixed:** the model ceiling `SCRIPT_MODEL_CEILING` (lib): the script-run tools and the
   resource tools. On Streamable HTTP the ceiling also holds `SessionOpen` / `SessionClose`, since scripts there
-  need a long session. **No list reaches a ceiling tool** in tiny: allow, deny (and the exact-deny exception of
-  `RunScripts` that holds elsewhere under a ceiling) never add or remove a tool of the model's list.
+  need a long session. **No list reaches a ceiling tool:** allow and deny never add or remove a tool of the model's
+  list under a ceiling. This is lib's ceiling rule, so it holds for an embedder's own `modelCeiling` too: the
+  exact-deny exception of `RunScripts` under a ceiling (from #486) is removed. A ceiling that names `RunScript`
+  still keeps `RunScripts` (and `HandlerScriptRun` keeps `HandlerScriptRuns`), as today.
 - **Scripts see the set under allow / deny** (CLI, env, YAML, the usual syntax and precedence): with nothing set,
   every script-eligible tool of the core or core-ro set is open to scripts; deny closes; an exact allow opens even
   under a deny pattern. No script-only preset is used (script-only beats deny, which would make deny powerless).
-- **`--script-only-actions` (and its env / YAML forms) is refused at startup on tiny:** the model sees only the
-  ceiling, so the list has no meaning there.
+- **`--script-only-actions` (and its env / YAML forms, YAML `[]` included) is refused at startup on tiny,** in the
+  startup configuration reading, with the usual startup diagnostic and exit 1: the model sees only the ceiling, so
+  the list has no meaning there. tiny's help and config template do not offer the option.
 - "Scripts reach the set" means the script-eligible tools of the configured set: session, debugger and envelope
   controls stay out of scripts, as everywhere; data tools stay opt-in.
 - **readOnlyHint:** the existing default applies (the run tools of the read-only sets), so tiny-ro and
@@ -51,8 +54,9 @@ tests use), so a feature branch that adds a package changes no workflow. It is m
 - The four packages, each with `bin/`, `src/launcher.ts`, `src/index.ts`, `package.json` (lib, server-runtime and
   the runtime's other dependencies as the matching core package has them), README, LICENSE, tsconfig.
 - Repository wiring: the root build and lint lists, the release publish order and version bump scripts, the
-  package lists tests pin, `.gitignore`'s manifest exceptions; dependency floors at the release that carries the
-  ceiling (26.6.0).
+  package lists tests pin, `.gitignore`'s manifest exceptions. The new packages start at the repository's current
+  version with the same ranges as their templates; the 26.6.0 release step bumps every package and raises the
+  floors to the release that carries the ceiling.
 
 ## Docker
 

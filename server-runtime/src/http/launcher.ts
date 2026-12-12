@@ -173,6 +173,7 @@ export async function launch(
   const scriptRuns = launcherScriptRuns(options.toolSet, deps.stderr, {
     maxMegabytes: config.resourceMaxMb,
     parallelCalls: config.scriptParallelCalls,
+    scriptRunsParallel: config.scriptRunsParallel,
   });
   // The resource directory cannot be used: said on stderr, the start stops.
   if (scriptRuns === 'stopped') {
@@ -244,6 +245,10 @@ export async function launch(
     // --read-buffer, --read-buffer-mb: the buffer's bound, or none.
     readBuffer: config.readBuffer,
     structuredContent: config.structuredContent,
+    // --read-only-hint-actions: the tools marked readOnlyHint; absent, the default.
+    ...(config.readOnlyHintActions !== undefined && {
+      toolAnnotations: { readOnlyHint: config.readOnlyHintActions },
+    }),
     // --requests-in-flight: the consumer's bound; absent, one at a time.
     ...(config.requestsInFlight !== undefined && {
       requestsInFlight: config.requestsInFlight,

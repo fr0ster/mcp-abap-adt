@@ -114,6 +114,12 @@ import {
 import { CompactBackgroundRunHandlersGroup } from '../lib/compact/backgroundRuns/group.js';
 import { CompactScriptRunHandlersGroup } from '../lib/compact/scriptRuns/group.js';
 import {
+  readOnlyHintAnnotations,
+  readOnlyHintOption,
+  type ToolAnnotationsOption,
+  type ToolPattern,
+} from '../lib/config/readOnlyHint.js';
+import {
   admitOnKind,
   createAbapConnection,
   systemKindOf,
@@ -754,8 +760,18 @@ export abstract class BaseMcpServer extends McpServer {
 
   private readonly structuredContent: boolean;
 
+  /** The configured read-only-hint list; absent, each definition's mark. */
+  private readonly readOnlyHint: readonly ToolPattern[] | undefined;
+
   constructor(options: {
     structuredContent?: boolean | undefined;
+    /**
+     * The tools' MCP annotations: `readOnlyHint` lists the tools registered
+     * with `readOnlyHint: true` (tool names, `Prefix*`, `*`; `[]` none).
+     * Absent: the run tools of the read-only sets. A value pattern makes the
+     * constructor throw.
+     */
+    toolAnnotations?: ToolAnnotationsOption | undefined;
     name: string;
     version?: string | undefined;
     logger?: Logger | undefined;
@@ -1062,6 +1078,7 @@ export abstract class BaseMcpServer extends McpServer {
   }) {
     super({ name: options.name, version: options.version ?? '1.0.0' });
     this.structuredContent = options.structuredContent === true;
+    this.readOnlyHint = readOnlyHintOption(options.toolAnnotations);
     const keepAliveMs =
       options.sessionKeepAliveMs === undefined
         ? DEFAULT_SESSION_KEEP_ALIVE_MINUTES * 60_000
@@ -2806,6 +2823,10 @@ export abstract class BaseMcpServer extends McpServer {
               inputSchema,
               outputSchema,
               ...listed.search,
+              annotations: readOnlyHintAnnotations(
+                entry.toolDefinition,
+                this.readOnlyHint,
+              ),
             },
             this.structuredContent,
             wrappedHandler,
@@ -2844,6 +2865,7 @@ export abstract class BaseMcpServer extends McpServer {
       // scope, the abort check, and its turn in the main flow — as the tools above.
       handlersRegistry.registerAllTools(this.trackingRegistrations(), {
         structuredContent: this.structuredContent,
+        readOnlyHint: this.readOnlyHint,
       });
     }
   }

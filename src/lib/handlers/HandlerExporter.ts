@@ -44,6 +44,12 @@ import {
   withoutBackgroundParameter,
 } from '../backgroundRuns/tools.js';
 import { partsPerEnvelopeOf } from '../batch/phases.js';
+import {
+  readOnlyHintAnnotations,
+  readOnlyHintOption,
+  type ToolAnnotationsOption,
+  type ToolPattern,
+} from '../config/readOnlyHint.js';
 import { siblingRecordOf } from '../connectionFactory.js';
 import { requestsInFlightOf } from '../connectionKind.js';
 import { noopLogger } from '../handlerLogger.js';
@@ -331,6 +337,15 @@ interface ExporterScriptRuns {
 export interface HandlerExporterOptions extends ToolActionPolicy {
   structuredContent?: boolean;
   /**
+   * The MCP annotations of the tools this exporter registers
+   * (`registerOnServer`): `readOnlyHint` lists the tools registered with
+   * `readOnlyHint: true` — tool names, `Prefix*`, `*`; `[]` none. Absent:
+   * the run tools of the read-only script view (RunScripts design,
+   * "readOnlyHint"). A value pattern (`HandlerGet.CLASS`) makes the
+   * constructor throw. A server hosting `createRegistry()` applies its own.
+   */
+  toolAnnotations?: ToolAnnotationsOption | undefined;
+  /**
    * The logger of the handlers' context: the handlers `getHandlerEntries()`
    * hands out run with it, over the embedder's context logger, and a plain
    * registration (`registerOnServer`) uses it. On `createRegistry()` the
@@ -599,6 +614,8 @@ export interface HandlerExporterOptions extends ToolActionPolicy {
  */
 export class HandlerExporter {
   private readonly structuredContent: boolean;
+  /** The configured read-only-hint list; absent, each definition's mark. */
+  private readonly readOnlyHint: readonly ToolPattern[] | undefined;
   private readonly logger: Logger;
   /** The tool policy on a server's own groups: the model view. */
   private readonly filterImplicitGroups: (
@@ -659,6 +676,7 @@ export class HandlerExporter {
 
   constructor(options?: HandlerExporterOptions) {
     this.structuredContent = options?.structuredContent === true;
+    this.readOnlyHint = readOnlyHintOption(options?.toolAnnotations);
     this.logger = options?.logger ?? noopLogger;
     this.statedLogger = options?.logger;
     this.sapAnswerStrategy = options?.sapAnswerStrategy;
@@ -1456,7 +1474,10 @@ export class HandlerExporter {
     new CompositeHandlersRegistry(this.handlerGroups).registerAllToolsOnCall(
       server,
       callContext,
-      { structuredContent: this.structuredContent },
+      {
+        structuredContent: this.structuredContent,
+        readOnlyHint: this.readOnlyHint,
+      },
     );
     if (this.scriptRuns !== undefined) {
       this.registerScriptTools(server, callContext, this.scriptRuns);
@@ -1537,6 +1558,10 @@ export class HandlerExporter {
               inputSchema: listed.inputSchema,
               outputSchema: listed.outputSchema,
               ...listed.search,
+              annotations: readOnlyHintAnnotations(
+                entry.toolDefinition,
+                this.readOnlyHint,
+              ),
             },
             this.structuredContent,
             (args: ToolArgs, extra) =>

@@ -3,9 +3,11 @@ import type { Server as HttpsServer } from 'node:https';
 import type { SqlLineBreak } from '@mcp-abap-adt/interfaces-adt';
 import type { IAccessChecks } from '@mcp-abap-adt/lib';
 import { errorClassOf } from '@mcp-abap-adt/lib/auth';
-import type {
-  AbapGitRestrictionSignal,
-  TlsConfig,
+import {
+  type AbapGitRestrictionSignal,
+  readOnlyHintOption,
+  type TlsConfig,
+  type ToolAnnotationsOption,
 } from '@mcp-abap-adt/lib/config';
 import type {
   CodeAnalyzerFactory,
@@ -104,6 +106,13 @@ export interface SseServerOptions {
    */
   readBuffer?: ReadBufferSettings | undefined;
   structuredContent?: boolean | undefined;
+  /**
+   * The tools' MCP annotations (`--read-only-hint-actions`): `readOnlyHint`
+   * lists the tools registered with `readOnlyHint: true`; `[]` none.
+   * Absent: the run tools of the read-only sets. A value pattern is refused
+   * at construction.
+   */
+  toolAnnotations?: ToolAnnotationsOption | undefined;
   /**
    * Host to bind to (refused beside an external app)
    * @default "127.0.0.1"
@@ -296,6 +305,7 @@ export class SseServer {
   private readonly adtHeaderPairs = new AdtHeaderPairs();
   /** Makes each stream's instance its own read buffer (or none). */
   private readonly structuredAnswersEnabled: boolean;
+  private readonly toolAnnotations: ToolAnnotationsOption | undefined;
   private readonly makeReadBuffer: () => InstanceReadBuffer | false;
 
   constructor(
@@ -362,6 +372,9 @@ export class SseServer {
     // The bound is refused here, at startup, rather than at a stream's GET.
     this.makeReadBuffer = readBufferMaker(opts?.readBuffer);
     this.structuredAnswersEnabled = opts?.structuredContent === true;
+    // A value pattern is refused here, at startup.
+    readOnlyHintOption(opts?.toolAnnotations);
+    this.toolAnnotations = opts?.toolAnnotations;
   }
 
   /**
@@ -556,6 +569,7 @@ export class SseServer {
           heldLocks: HeldLocks;
           readBuffer: InstanceReadBuffer | false;
           structuredContent: boolean;
+          toolAnnotations?: ToolAnnotationsOption;
           adtHeaderPairs?: AdtHeaderPairs;
         },
       ) {
@@ -635,6 +649,9 @@ export class SseServer {
       // The read buffer: this connection's instance's own, never shared.
       readBuffer: this.makeReadBuffer(),
       structuredContent: this.structuredAnswersEnabled,
+      ...(this.toolAnnotations !== undefined && {
+        toolAnnotations: this.toolAnnotations,
+      }),
       adtHeaderPairs: this.adtHeaderPairs,
     });
   }

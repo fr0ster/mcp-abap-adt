@@ -88,6 +88,8 @@ export const TOOL_DEFINITION = {
 export const READ_ONLY_TOOL_DEFINITION = {
   ...TOOL_DEFINITION,
   description: toolDescription({ ...RUN_SCRIPT_PARTS, tag: 'read-only' }),
+  // Its scripts reach only read tools: read-only on the ABAP system.
+  readOnlyHint: true,
 } as const;
 
 export async function handleRunScript(

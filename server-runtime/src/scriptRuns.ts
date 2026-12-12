@@ -42,6 +42,8 @@ export interface LauncherResourceSettings {
   readonly maxMegabytes?: number | undefined;
   /** `--script-parallel-calls` / `MCP_SCRIPT_PARALLEL_CALLS` / YAML `script-runs.parallel-calls`; absent, the default. */
   readonly parallelCalls?: number | undefined;
+  /** `--script-runs-parallel` / `MCP_SCRIPT_RUNS_PARALLEL` / YAML `script-runs.parallel`; absent, the default. */
+  readonly scriptRunsParallel?: number | undefined;
 }
 
 /**
@@ -77,6 +79,7 @@ export function launcherScriptRuns(
     owner = scriptRunOwner({
       resources,
       parallelCalls: settings.parallelCalls,
+      scriptRunsParallel: settings.scriptRunsParallel,
     });
   } catch {
     // The manifest walk threw: its words name paths, so none of them is

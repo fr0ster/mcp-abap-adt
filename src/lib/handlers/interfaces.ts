@@ -62,6 +62,13 @@ export interface ToolDefinition<S extends z.ZodObject = z.ZodObject> {
    * Library metadata: no server lists it.
    */
   listing?: ToolListing;
+  /**
+   * Registered with `annotations: { readOnlyHint: true }` where no
+   * read-only-hint list is configured (`readOnlyHintOf`): set only where
+   * the hint is true on the ABAP system — the run tools of the read-only
+   * sets, whose scripts reach only read tools.
+   */
+  readOnlyHint?: true;
 }
 
 /** A tool's description and input schema on one variant. */

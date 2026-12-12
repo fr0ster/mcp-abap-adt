@@ -47,6 +47,7 @@ export function scriptRunOwner(
   options: InMemoryScriptRunsOptions & {
     resources?: IResourceStore;
     parallelCalls?: number | undefined;
+    scriptRunsParallel?: number | undefined;
   } = {},
 ): ScriptRunOwner | undefined {
   if (!scriptRunsSupported()) return undefined;
@@ -55,5 +56,6 @@ export function scriptRunOwner(
     runner: scriptRunner(launchConfiguration()),
     resources: options.resources,
     parallelCalls: options.parallelCalls,
+    scriptRunsParallel: options.scriptRunsParallel,
   });
 }

@@ -12,7 +12,7 @@
  * speaking its wire (`runHarness.ts`); nothing leaves the process.
  */
 import assert from 'node:assert/strict';
-import { afterEach, describe, it } from 'node:test';
+import { afterEach, describe, it, mock } from 'node:test';
 import { compactModifyEntries } from '@mcp-abap-adt/compact-modify';
 import {
   compactDataEntries,
@@ -29,15 +29,19 @@ import {
 import type { ToolAccessOptions } from '../../../lib/access/toolAccess';
 import {
   activeTools,
+  latch,
   resetProcessLatchForTests,
 } from '../../../lib/activeTools';
 import { scriptNestingDepthWords } from '../../../lib/auth/serverRefusal';
 import { noopLogger } from '../../../lib/handlerLogger';
 import type { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
 import { registerFreshConnectionFactory } from '../../../lib/packageSessions';
+import type { ScriptRunAnswer } from '../../../lib/scriptRuns/contract';
 import { scriptExcludedWords } from '../../../lib/scriptRuns/exclusions';
 import { ScriptRunOwner } from '../../../lib/scriptRuns/owner';
 import type { IScriptTools } from '../../../lib/scriptRuns/scriptTools';
+import type { ScriptRunStartInput } from '../../../lib/scriptRuns/start';
+import { logOffAtOnce } from '../../../lib/shutdownSequence';
 import {
   compactToolSetOf,
   fullToolSet,
@@ -56,6 +60,7 @@ import {
 } from './runHarness';
 
 afterEach(() => {
+  mock.restoreAll();
   resetProcessLatchForTests();
 });
 
@@ -100,8 +105,9 @@ interface Options {
 async function stand(set: ToolSet, options: Options = {}) {
   const events: string[] = [];
   const runner = fakeRunner(events);
+  const store = new RecordingStore(events);
   const owner = new ScriptRunOwner({
-    store: new RecordingStore(events),
+    store,
     runner,
     ...(options.scriptNestingDepth !== undefined
       ? { scriptNestingDepth: options.scriptNestingDepth }
@@ -131,7 +137,15 @@ async function stand(set: ToolSet, options: Options = {}) {
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'nesting', version: '1.0.0' });
   await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
-  return { events, runner, owner, client };
+  // Every run the owner starts, as it ends: read from the run itself.
+  const ends: Promise<ScriptRunAnswer>[] = [];
+  const start = owner.start.bind(owner);
+  mock.method(owner, 'start', async (input: ScriptRunStartInput) => {
+    const answer = await start(input);
+    if ('ended' in answer) ends.push(answer.ended());
+    return answer;
+  });
+  return { events, runner, owner, client, store, ends };
 }
 
 type Stand = Awaited<ReturnType<typeof stand>>;
@@ -481,3 +495,63 @@ for (const [kind, set, tool] of [
     });
   });
 }
+
+describe('a waiting RunScript whose reservation is pending when its session or the host ends', () => {
+  /** A waiting call whose reservation the store has not answered yet. */
+  async function reserving(s: Stand) {
+    const reservation = deferred();
+    s.store.reserveGate = reservation.promise;
+    const done = s.client
+      .callTool({ name: 'RunScript', arguments: { script: 'top' } })
+      .then(
+        (answer) => ({ answer }),
+        (error: unknown) => ({ error }),
+      );
+    await until(() => s.events.includes('reserve'));
+    return { reservation, done };
+  }
+
+  /** The one run's end, once the reservation was answered. */
+  async function endOf(s: Stand): Promise<ScriptRunAnswer> {
+    await until(() => s.ends.length === 1);
+    const end = s.ends[0];
+    assert.ok(end !== undefined);
+    return end;
+  }
+
+  it('the session closes: the run is stopped session_closed, not by its call’s own abort', async () => {
+    const s = await stand(fullToolSet);
+    const { reservation, done } = await reserving(s);
+    // The client closes its transport: the session ends, and the waiting
+    // call's signal is aborted with it.
+    await s.client.close();
+    await turns();
+    reservation.resolve();
+    const answer = await endOf(s);
+    assert.equal(answer.state, 'stopped');
+    assert.equal(answer.stopped_by, 'session_closed');
+    assert.equal(s.events.includes('fork'), false);
+    await done;
+  });
+
+  it('the host shuts down: the run is stopped host_shutdown, not by its call’s own abort', async () => {
+    const s = await stand(fullToolSet);
+    try {
+      const { reservation, done } = await reserving(s);
+      // The shutdown's first tick: the latch, then the logoffs at once,
+      // which interrupt every live call.
+      latch();
+      const logoffs = logOffAtOnce(s.owner);
+      await turns();
+      reservation.resolve();
+      const answer = await endOf(s);
+      assert.equal(answer.state, 'stopped');
+      assert.equal(answer.stopped_by, 'host_shutdown');
+      assert.equal(s.events.includes('fork'), false);
+      await logoffs;
+      await done;
+    } finally {
+      await s.client.close();
+    }
+  });
+});

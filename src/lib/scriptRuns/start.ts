@@ -88,7 +88,8 @@ export type ScriptRunStartInput = (
        * The waiting call's cancellation (either form of the input): its
        * abort stops the run (`stopped_by` `stop`) from its hold on — an
        * abort that came before stops it as it is held, so no step of the
-       * startup runs and no program is sent. Absent: nothing of the call
+       * startup runs and no program is sent. The host's shutdown and the
+       * session's end, which abort it too, are read first and win. Absent: nothing of the call
        * reaches the run once it started (`wait: false`).
        */
       readonly cancel?: AbortSignal | undefined;
@@ -239,20 +240,6 @@ export async function startScriptRun(
   run = started;
   port.hold(started, input.scope);
   settled();
-  // The waiting call's cancellation, from the hold on — the startup
-  // included: every step reads the stop before it goes on.
-  const cancel = input.cancel;
-  if (cancel !== undefined) {
-    const cancelled = () => {
-      void started.stop('stop');
-    };
-    if (cancel.aborted) cancelled();
-    else {
-      cancel.addEventListener('abort', cancelled, { once: true });
-      const off = () => cancel.removeEventListener('abort', cancelled);
-      void started.ended.then(off, off);
-    }
-  }
 
   const endedAnswer = async (): Promise<ScriptRunAnswer> => {
     await started.ended;
@@ -307,6 +294,24 @@ export async function startScriptRun(
   if (!input.runs.live()) {
     void started.stop('session_closed');
     return ended();
+  }
+  // The waiting call's cancellation, from here on — the startup included:
+  // every step reads the stop before it goes on. Read after the shutdown
+  // and the session's end above: either aborts the call's signal too, and
+  // a run both reached is stopped by them (`host_shutdown`,
+  // `session_closed`), never by its call's own abort.
+  const cancel = input.cancel;
+  if (cancel !== undefined) {
+    const cancelled = () => {
+      void started.stop('stop');
+    };
+    if (cancel.aborted) {
+      cancelled();
+      return ended();
+    }
+    cancel.addEventListener('abort', cancelled, { once: true });
+    const off = () => cancel.removeEventListener('abort', cancelled);
+    void started.ended.then(off, off);
   }
 
   // 3. The detached context and the run's own connection.

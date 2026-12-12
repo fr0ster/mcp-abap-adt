@@ -299,13 +299,15 @@ does not see it and cannot call it. No call checks a deny list.
   holds for the object types, `HandlerSystem`'s actions, and the batch, session, lock and
   debugger actions. A keyword several values share (`start debugging`, `breakpoint`) leaves
   only when all of them are hidden. A script-only value is left out of the model's texts the
-  same way; a script's view is not listed and keeps it. Every value of a narrowed tool has
-  words: a keyword, a part of the semantic sentence, or both (`HandlerAbapGitGet.modified_objects` has the keyword `modified objects` and "the
-  modified objects"; `HandlerDebugMaintain`'s memory and data preview operations have their own
-  phrases). A keyword that names no single value stays while any value of the tool is offered;
-  a tool narrowed to one value keeps the words the values share, and its sentence names only
-  that value (`HandlerDebugStep.setStackPosition` alone: "select a stack frame", no stepping;
-  `HandlerDebugSession.deleteDebuggee` alone: "cancel an AMDP debuggee", no ending the session).
+  same way; a script's view is not listed and keeps it. Most values of a narrowed tool have
+  words: a keyword, a part of the semantic sentence, or both (`HandlerAbapGitGet.modified_objects`
+  has the keyword `modified objects` and "the modified objects"; `HandlerDebugMaintain`'s memory
+  and data preview operations have their own phrases). `HandlerGetPartial` has no search text per
+  object type, so narrowing its types changes none. A keyword that names no single value stays
+  while any value of the tool is offered; a tool narrowed to one value keeps the words the values
+  share, and its sentence names only that value (`HandlerDebugStep.setStackPosition` alone:
+  "select a stack frame", no stepping; `HandlerDebugSession.deleteDebuggee` alone: "cancel an AMDP
+  debuggee", no ending the session).
 - **An ADT code is a value of its own.** Denying a name leaves its code; `HandlerActivate.CLAS/OC`
   closes the code. While any code of the tool is denied, its code arguments (`objects[].type`
   and `object_adt_type` on HandlerActivate, `object_adt_type` on HandlerGet) take codes as

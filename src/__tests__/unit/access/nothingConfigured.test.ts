@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import { afterEach, describe, it, mock } from 'node:test';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import { compactToolSet } from '../../../../compact/src/launcher';
+import { readOnlyToolSet as compactReadOnlyToolSet } from '../../../../compact-ro/src/launcher';
 import * as checkedArguments from '../../../lib/access/checkedArguments';
 import { accessChecksFor } from '../../../lib/access/packageTreeAccessChecks';
 import { readAccessRestrictions } from '../../../lib/config/accessRestrictions';
@@ -19,6 +20,7 @@ import {
   fullReadOnlyToolSet,
   fullToolSet,
   registryOf,
+  restrictedStart,
   type ToolSet,
 } from '../../../lib/toolSet';
 import { SAMPLE_CALLS } from '../../helpers/batchEntryCases';
@@ -61,6 +63,7 @@ describe('nothing configured', () => {
     ['full', fullToolSet],
     ['core-ro', fullReadOnlyToolSet],
     ['compact', compactToolSet],
+    ['compact-ro', compactReadOnlyToolSet],
   ] as const) {
     for (const transport of ['stdio', 'http'] as const) {
       for (const dataTools of [true, false]) {
@@ -103,4 +106,31 @@ describe('nothing configured', () => {
     }
     assert.equal(built.mock.callCount(), 0);
   });
+
+  for (const [name, toolSet] of [
+    ['full', fullToolSet],
+    ['core-ro', fullReadOnlyToolSet],
+    ['compact', compactToolSet],
+    ['compact-ro', compactReadOnlyToolSet],
+  ] as const) {
+    for (const transport of ['stdio', 'http'] as const) {
+      for (const dataTools of [true, false]) {
+        it(`no script view with nothing configured: ${name} over ${transport}, data tools ${dataTools ? 'served' : 'not served'}`, () => {
+          const { registry } = restrictedStart(toolSet, transport, {
+            dataTools,
+          });
+          assert.equal(registry.getScriptHandlerGroups(), undefined);
+          const listed = registry
+            .getHandlerGroups()
+            .flatMap((group) => group.getHandlers())
+            .map((entry) => JSON.stringify(entry.toolDefinition));
+          assert.ok(listed.length > 0);
+          assert.deepEqual(
+            listed,
+            definitionsOf(toolSet, transport, dataTools),
+          );
+        });
+      }
+    }
+  }
 });

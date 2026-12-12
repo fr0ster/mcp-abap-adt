@@ -41,7 +41,7 @@ set, onprem an ECC or S/4HANA system, cloud SAP BTP ABAP Cloud. What is **new in
 - **Dumps and feeds**: read short dumps, system messages and (onprem) the gateway error log — `RuntimeListFeeds`, `RuntimeGetDumpById`.
 
 **Govern and secure**
-- **Access restrictions**: allow or deny tools and actions (`--allow-actions`, `--deny-actions`, `--default-action`), and allow only listed packages, transport requests or tables (`--allowed-packages`, `--allowed-requests`, `--allowed-tables` / `--denied-tables`), set at start in every binary — [Access restrictions](docs/user-guide/ACCESS_RESTRICTIONS.md).
+- **Access restrictions**: allow or deny tools and actions (`--allow-actions`, `--deny-actions`, `--default-action`), hide tools from the model but not from scripts (`--script-only-actions`), and allow only listed packages, transport requests or tables (`--allowed-packages`, `--allowed-requests`, `--allowed-tables` / `--denied-tables`), set at start in every binary — [Access restrictions](docs/user-guide/ACCESS_RESTRICTIONS.md).
 - **Read-only binaries**: `mcp-abap-adt-ro`, `-http-ro`, `-sse-ro` and the compact `-ro` three serve nothing that changes the system, and (**new in 25.0.0**) every read `mcp-abap-adt` serves — [Handler sets](docs/user-guide/HANDLERS_MANAGEMENT.md).
 - **Data tools off by default**: freestyle SQL and table preview (`GetSqlQuery`, `GetTableContents`, compact `HandlerGetData`) are not listed unless the server is started with `--enable-data-tools` — [The data tools](#the-data-tools-off-unless-enabled).
 - **SAP authorization stays the boundary**: every call runs as the connected SAP user, and the restrictions only take away — [Security](SECURITY.md).
@@ -585,7 +585,7 @@ A family on one system kind says so; the rest are onprem and cloud.
 - **🧹 Leftover sessions** (stdio binaries): `ListLeftoverSessions`, and in the write binaries `LogoffLeftoverSession` — the SAP sessions an ended process left
 - **📦 Batch mode** (compact binaries): `HandlerBatch` — see [Batch mode](#batch-mode)
 - **💬 MCP prompts**: nine prompts beside the tools — see [Prompts](#prompts)
-- **🛡️ Access restrictions**: `--allow-actions`, `--deny-actions`, `--default-action`, package, request and table lists — see [Access restrictions](#access-restrictions)
+- **🛡️ Access restrictions**: `--allow-actions`, `--deny-actions`, `--default-action`, `--script-only-actions`, package, request and table lists — see [Access restrictions](#access-restrictions)
 - **🚀 SAP BTP Support**: JWT/XSUAA authentication with browser-based token helper
 - **🔑 Destination-Based Authentication**: Service key-based authentication with automatic token management (see [Client Configuration](docs/user-guide/CLIENT_CONFIGURATION.md#destinations))
 - **💾 Data tools, off unless enabled**: `GetSqlQuery` (freestyle ABAP SQL), `GetTableContents` (the data preview), compact `HandlerGetData` — see [The data tools](#the-data-tools-off-unless-enabled)
@@ -942,7 +942,8 @@ See [Resources for scripts](docs/user-guide/SCRIPT_RUNS.md#resources-for-scripts
 
 #### Access restrictions
 
-Every binary takes a tool policy (`--allow-actions`, `--deny-actions`, `--default-action`) and
+Every binary takes a tool policy (`--allow-actions`, `--deny-actions`, `--default-action`,
+`--script-only-actions`) and
 optional package, request and table lists. Each also has an `MCP_*` variable and a `restrictions.*`
 key in the `--conf` file. An allowlist can expose just the named tools without listing every denial.
 Package, request and table restrictions are formal checks of a call's

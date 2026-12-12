@@ -2,16 +2,60 @@
  * The start line (spec §2.3): written once per process after the table is
  * read. It names counts, not entries — but the deny entries that match
  * nothing in this binary, which is how a mistyped name shows — and the
- * strategy only for the tree strategy.
+ * strategy only for the tree strategy. The script-only list counts its
+ * entries, names those matching nothing and the tools it closed for everyone,
+ * and a model ceiling its size (script-only spec §5.7).
  */
 import type { AccessRestrictions } from './accessLists.js';
 
+/** The entries of each list that match nothing in this binary. */
+export interface UnmatchedEntries {
+  readonly denied: readonly string[];
+  readonly scriptOnly: readonly string[];
+}
+
+/** What the script-only clause and the ceiling clause count. */
+export interface ScriptOnlyCounts {
+  readonly closedForEveryone: number;
+  readonly ceiling: number | undefined;
+}
+
+export function accessStartLine(
+  restrictions: AccessRestrictions,
+  unmatched: UnmatchedEntries,
+  tree: boolean,
+  scriptOnly?: ScriptOnlyCounts,
+): string;
+/**
+ * The call of 26.5 and before: `unmatched` is the deny list's unmatched
+ * entries. Kept so that call compiles and answers as it did; declared last,
+ * so the types inferred from the function (`Parameters<typeof
+ * accessStartLine>`) are still that call's.
+ */
 export function accessStartLine(
   restrictions: AccessRestrictions,
   unmatched: readonly string[],
   tree: boolean,
+): string;
+export function accessStartLine(
+  restrictions: AccessRestrictions,
+  given: readonly string[] | UnmatchedEntries,
+  tree: boolean,
+  scriptOnly?: ScriptOnlyCounts,
 ): string {
+  const unmatched: UnmatchedEntries = isEntryList(given)
+    ? { denied: given, scriptOnly: [] }
+    : given;
   const { allowedActions, defaultAction, deniedActions, lists } = restrictions;
+  const scriptOnlyActions = restrictions.scriptOnlyActions ?? [];
+  const closed = scriptOnly?.closedForEveryone ?? 0;
+  const ceiling = scriptOnly?.ceiling;
+  const scriptOnlyParts = [
+    ...(unmatched.scriptOnly.length > 0
+      ? [`matching nothing here: ${unmatched.scriptOnly.join(', ')}`]
+      : []),
+    ...(closed > 0 ? [`closed for everyone: ${closed}`] : []),
+  ];
   const clauses = [
     ...(allowedActions === undefined
       ? []
@@ -19,9 +63,15 @@ export function accessStartLine(
     ...(defaultAction === undefined ? [] : [`default-action ${defaultAction}`]),
     ...(deniedActions.length > 0
       ? [
-          `deny-actions ${deniedActions.length}${unmatched.length > 0 ? ` (matching nothing here: ${unmatched.join(', ')})` : ''}`,
+          `deny-actions ${deniedActions.length}${unmatched.denied.length > 0 ? ` (matching nothing here: ${unmatched.denied.join(', ')})` : ''}`,
         ]
       : []),
+    ...(scriptOnlyActions.length > 0
+      ? [
+          `script-only-actions ${scriptOnlyActions.length}${scriptOnlyParts.length > 0 ? ` (${scriptOnlyParts.join('; ')})` : ''}`,
+        ]
+      : []),
+    ...(ceiling === undefined ? [] : [`model ceiling ${ceiling}`]),
     ...(lists.allowedPackages !== undefined
       ? [
           `allowed-packages ${lists.allowedPackages.length}${tree ? ' (package tree read)' : ''}`,
@@ -38,4 +88,11 @@ export function accessStartLine(
       : []),
   ];
   return `[MCP] Access restrictions: ${clauses.length > 0 ? clauses.join(', ') : 'none'}`;
+}
+
+/** Whether `given` is the list of 26.5's call rather than the two lists. */
+function isEntryList(
+  given: readonly string[] | UnmatchedEntries,
+): given is readonly string[] {
+  return Array.isArray(given);
 }

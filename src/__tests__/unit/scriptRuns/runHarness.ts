@@ -17,7 +17,10 @@ import {
   launchRunner,
 } from '../../../../script-runs/src/launch';
 import { readChildMessage } from '../../../../script-runs/src/runner/wire';
-import type { SiteTool } from '../../../embeddable/admission/admitAndExecute';
+import type {
+  CallAnswer,
+  SiteTool,
+} from '../../../embeddable/admission/admitAndExecute';
 import { COMPACT_READ_ONLY_TOOL_NAMES } from '../../../lib/access/compactReadOnlyTools';
 import { noopLogger } from '../../../lib/handlerLogger';
 import { withInCallSchema } from '../../../lib/handlers/argumentRules';
@@ -105,6 +108,30 @@ export async function until(done: () => boolean, turns = 2000): Promise<void> {
     await new Promise<void>((resolve) => setImmediate(resolve));
   }
   throw new Error('the condition never held');
+}
+
+/**
+ * Turns of the event loop until `done()` holds or `pending` settles
+ * (`until`), a handler attached to `pending` at once: its rejection is
+ * thrown here as it is, never left unhandled while the case waits. Answers
+ * `pending`'s value when it settled first.
+ */
+export async function untilOrSettled<T>(
+  pending: Promise<T>,
+  done: () => boolean,
+): Promise<{ readonly value: T } | undefined> {
+  let outcome: { value: T } | { error: unknown } | undefined;
+  pending.then(
+    (value) => {
+      outcome = { value };
+    },
+    (error: unknown) => {
+      outcome = { error };
+    },
+  );
+  await until(() => outcome !== undefined || done());
+  if (outcome !== undefined && 'error' in outcome) throw outcome.error;
+  return outcome;
 }
 
 /** `count` turns of the event loop (no clock). */
@@ -814,4 +841,34 @@ export function stand(options: StandOptions = {}): Stand {
 export function boundRuns(store: IScriptRuns): SessionScriptRuns {
   const keys = new LiveSessionKeys({ stores: [store] });
   return sessionScriptRuns({ store, keys, key: keys.begin() });
+}
+
+/**
+ * What a script's `mcp.call` of `tool` answers: the run `start` starts on
+ * `runner` (its next child), the call handed to it once ready, the answer's
+ * result read off the wire, then the run ended.
+ */
+export async function answerInRun(
+  start: () => Promise<unknown>,
+  runner: Stand['runner'],
+  tool: string,
+  args: unknown,
+): Promise<CallAnswer> {
+  const at = runner.children.length;
+  const started = start();
+  await untilOrSettled(started, () => runner.children.length === at + 1);
+  const child = runner.children[at];
+  if (child === undefined) throw new Error('no run started');
+  child.ready();
+  await started;
+  child.call(1, tool, args);
+  await until(() =>
+    child.sent.some((sent) => sent.type === 'answer' && sent.id === 1),
+  );
+  const answer = child.sent.find(
+    (sent) => sent.type === 'answer' && sent.id === 1,
+  );
+  child.done(0);
+  if (answer?.type !== 'answer') throw new Error('no answer');
+  return answer.result;
 }

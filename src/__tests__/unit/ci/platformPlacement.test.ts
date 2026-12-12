@@ -172,6 +172,8 @@ const PROCESS_HELPERS: Readonly<Record<string, ProcessHelper>> = {
       'testEntries',
       'stand',
       'boundRuns',
+      'answerInRun',
+      'untilOrSettled',
       'READ_ONLY_TEST_TOOLS',
     ],
   },

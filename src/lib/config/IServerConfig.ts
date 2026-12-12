@@ -147,9 +147,10 @@ export interface IServerConfig {
   sqlLineBreakSource?: string | undefined;
 
   /**
-   * The access restrictions (`--deny-actions`, `--allowed-packages`,
-   * `--allowed-requests`, `--denied-tables`, `--allowed-tables`, and their
-   * environment and YAML forms; `readAccessRestrictions`). Absent: none.
+   * The access restrictions (`--deny-actions`, `--script-only-actions`,
+   * `--allowed-packages`, `--allowed-requests`, `--denied-tables`,
+   * `--allowed-tables`, and their environment and YAML forms;
+   * `readAccessRestrictions`). Absent: none.
    */
   accessRestrictions?: AccessRestrictions | undefined;
 }

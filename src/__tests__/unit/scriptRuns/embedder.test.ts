@@ -20,7 +20,10 @@ import {
 } from '@mcp-abap-adt/compact-readonly-entries';
 import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
 import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
-import { parseDeniedEntry } from '../../../lib/access/deniedActions';
+import {
+  parseDeniedEntry,
+  parseScriptOnlyEntry,
+} from '../../../lib/access/deniedActions';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { noopLogger } from '../../../lib/handlerLogger';
 import { HandlerExporter } from '../../../lib/handlers/HandlerExporter';
@@ -40,6 +43,7 @@ import {
   fakeRunner,
   RecordingStore,
   sapConnection,
+  TestGroup,
   until,
 } from './runHarness';
 
@@ -464,5 +468,26 @@ describe('the default registry', () => {
       scriptRuns: { owner, tools: 'full', scope: 'all' },
     });
     assert.equal(server.owner, owner);
+  });
+});
+
+describe('an exporter’s registry beside an embedder’s own groups', () => {
+  it('the embedder’s own groups are untouched', () => {
+    const { owner } = ownerStand();
+    const registry = new HandlerExporter({
+      systemType: 'onprem',
+      deniedActions: [parseDeniedEntry('*', 'test')],
+      scriptOnlyActions: [parseScriptOnlyEntry('GetClass', 'test')],
+      scriptRuns: { owner, tools: { admit: () => ({ allowed: true }) } },
+    }).createRegistry();
+    // An embedder's group of its own, not a `BaseHandlerGroup`: its tools
+    // are its own, in both views.
+    const own = new TestGroup([]);
+    const model = registry.filterImplicitGroups?.([own]);
+    const script = registry.filterImplicitScriptGroups?.([own]);
+    assert.equal(model?.length, 1);
+    assert.equal(model?.[0], own);
+    assert.equal(script?.length, 1);
+    assert.equal(script?.[0], own);
   });
 });

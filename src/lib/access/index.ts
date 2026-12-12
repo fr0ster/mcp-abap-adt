@@ -23,6 +23,7 @@ export {
   type DeniedEntry,
   parseAllowedEntry,
   parseDeniedEntry,
+  parseScriptOnlyEntry,
   type ToolActionPolicy,
 } from './deniedActions.js';
 export { listedAccessChecks } from './listedAccessChecks.js';
@@ -31,4 +32,11 @@ export {
   packageTreeAccessChecks,
 } from './packageTreeAccessChecks.js';
 export { accessStartLine } from './startLine.js';
+export {
+  type Caller,
+  SCRIPT_MODEL_CEILING,
+  type ToolAccess,
+  type ToolAccessOptions,
+  toolAccess,
+} from './toolAccess.js';
 export { unmatchedEntries, withoutDenied } from './withoutDenied.js';

@@ -80,6 +80,11 @@ end and the host's shutdown stop the call's scripts the same way.
 same conditions (a host gave an owner of script runs), tiny and tiny-ro included. A script cannot call it
 (excluded from scripts, as `RunScript` is).
 
+**Access control (owner):** `RunScripts` is governed as `RunScript` is, and `HandlerScriptRuns` as
+`HandlerScriptRun`. Every access decision about `RunScript` (deny, allow, script-only, a pattern that matches it,
+tiny's model ceiling) applies to `RunScripts` too, so a configuration that closes `RunScript` closes both and no
+upgrade note is needed. Its own name may still be denied on its own.
+
 **`RunScript` stays** as it is (single run, `wait`, the session's limit).
 
 ## readOnlyHint

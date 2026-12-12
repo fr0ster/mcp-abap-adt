@@ -99,6 +99,16 @@ export interface AmdpSessionPorts<O = HandlerContext> {
   headersOf?(origin: O): AdtHeadersContext;
   run(c: IAbapConnection, target: RunTarget): Promise<RunOutcome>;
 }
+export interface AmdpSessionOptions {
+  /**
+   * A script run's session: its cleanup is the run's end. On the
+   * one-request path it then deletes every debuggee an event read answered
+   * at a break and the script left there, before the stop — a stop alone
+   * leaves a suspended debuggee held (measured). Absent (the model's
+   * session): the one-request cleanup sends the stop alone, as before.
+   */
+  runOwned?: boolean;
+}
 export interface AmdpBreakpoint {
   class_name: string;
   line: number;
@@ -149,6 +159,11 @@ interface OnceAmdp {
   hanaSession: string;
   /** The stop request was answered ok. */
   stopped: boolean;
+  /**
+   * A run's session: the debuggees an event read answered at a break and no
+   * step or delete has moved since — the cleanup deletes each before the stop.
+   */
+  suspended: Set<string>;
 }
 
 const bodyOf = (a: IAdtResponse<string | void>): string =>
@@ -202,7 +217,15 @@ export class AmdpSession<O = HandlerContext> {
   private readonly unclosed = new Set<IAbapConnection>();
   private changed?: () => void;
 
-  constructor(private readonly ports: AmdpSessionPorts<O>) {}
+  /** A script run's session (`AmdpSessionOptions.runOwned`). */
+  private readonly runOwned: boolean;
+
+  constructor(
+    private readonly ports: AmdpSessionPorts<O>,
+    options: AmdpSessionOptions = {},
+  ) {
+    this.runOwned = options.runOwned === true;
+  }
   bind(origin: O): this {
     this.origin = origin;
     return this;
@@ -960,6 +983,7 @@ export class AmdpSession<O = HandlerContext> {
         mainId,
         hanaSession,
         stopped: false,
+        suspended: new Set(),
       };
       return {
         value: { mainId, hanaSession },
@@ -983,7 +1007,15 @@ export class AmdpSession<O = HandlerContext> {
           'read events',
         );
       const raw = bodyOf(answer);
-      return { value: readAmdpEvents(raw), raw };
+      const events = readAmdpEvents(raw);
+      // A break holds its debuggee; any other event of a debuggee says it
+      // moved on or ended.
+      for (const event of events) {
+        if (!event.debuggeeId) continue;
+        if (event.kind === 'ON_BREAK') once.suspended.add(event.debuggeeId);
+        else once.suspended.delete(event.debuggeeId);
+      }
+      return { value: events, raw };
     } finally {
       this.notify();
     }
@@ -1025,8 +1057,11 @@ export class AmdpSession<O = HandlerContext> {
     debuggeeId: string,
     step: 'over' | 'continue',
   ): Promise<DebugView<{ requestId: string }>> {
-    return this.command('step', (once) =>
-      once.onCommands.step(once.mainId, debuggeeId, step),
+    return this.command(
+      'step',
+      (once) => once.onCommands.step(once.mainId, debuggeeId, step),
+      // Moving: the next break names it again.
+      (once) => once.suspended.delete(debuggeeId),
     );
   }
 
@@ -1034,8 +1069,10 @@ export class AmdpSession<O = HandlerContext> {
   deleteDebuggeeOnce(
     debuggeeId: string,
   ): Promise<DebugView<{ requestId: string }>> {
-    return this.command('delete debuggee', (once) =>
-      once.onCommands.deleteDebuggee(once.mainId, debuggeeId),
+    return this.command(
+      'delete debuggee',
+      (once) => once.onCommands.deleteDebuggee(once.mainId, debuggeeId),
+      (once) => once.suspended.delete(debuggeeId),
     );
   }
 
@@ -1103,11 +1140,14 @@ export class AmdpSession<O = HandlerContext> {
   private command(
     step: string,
     send: (once: OnceAmdp) => Promise<IAdtResponse<IAdtWireResponse>>,
+    accepted?: (once: OnceAmdp) => void,
   ): Promise<DebugView<{ requestId: string }>> {
     return this.mutate(async () => {
-      const answer = await send(this.requireOnce());
+      const once = this.requireOnce();
+      const answer = await send(once);
       if (!answer.ok)
         throw failedAt(new DebugRequestError(messageOf(answer)), answer, step);
+      accepted?.(once);
       const value = { requestId: locationId(wireOf(answer)) };
       return { value, raw: JSON.stringify(value) };
     });
@@ -1118,6 +1158,21 @@ export class AmdpSession<O = HandlerContext> {
     const once = this.once;
     if (once) {
       if (!once.stopped) {
+        // A run's session: a debuggee left at a break is deleted first — a
+        // stop alone leaves it held. A delete that fails is answered; the
+        // stop is sent all the same: the session is ending.
+        if (this.runOwned) {
+          for (const debuggeeId of [...once.suspended]) {
+            const deleted = await once.onCommands
+              .deleteDebuggee(once.mainId, debuggeeId)
+              .catch(asFailure);
+            if (deleted.ok) once.suspended.delete(debuggeeId);
+            else
+              failures.push(
+                failedEntry(deleted, `delete debuggee ${debuggeeId}`),
+              );
+          }
+        }
         const stopped = await once.onCommands
           .stop(once.mainId)
           .catch(asFailure);

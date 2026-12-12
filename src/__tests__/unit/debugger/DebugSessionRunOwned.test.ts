@@ -1,6 +1,6 @@
 /**
  * What a script run's debug session keeps that the model's does not
- * (`DebugSessionOptions.keepEnded`), and what a refused one-request listen
+ * (`DebugSessionOptions.runOwned`), and what a refused one-request listen
  * owes: the two rules the run's cleanup rests on.
  *
  * - After a compact `end` the session holds nothing and a fresh one opens;
@@ -26,10 +26,10 @@ const BP = [{ kind: 'statement' as const, statement: 'WRITE' }];
 const count = (calls: readonly string[], call: string) =>
   calls.filter((entry) => entry === call).length;
 
-function session(keepEnded: boolean) {
+function session(runOwned: boolean) {
   const world = fakeWorld();
   const abap = new DebugSession<string>(world.ports, IDS, {
-    ...(keepEnded ? { keepEnded: true } : {}),
+    ...(runOwned ? { runOwned: true } : {}),
   }).bind('origin');
   return { world, abap };
 }
@@ -120,9 +120,9 @@ describe("a run's debug session after a compact end", () => {
 });
 
 describe('a one-request listen SAP refuses', () => {
-  for (const keepEnded of [false, true]) {
-    it(`owes no stopListener (keepEnded ${keepEnded}): the holder's listener and breakpoints are left alone`, async () => {
-      const { world, abap } = session(keepEnded);
+  for (const runOwned of [false, true]) {
+    it(`owes no stopListener (${runOwned ? "a run's session" : "the model's session"}): the holder's listener and breakpoints are left alone`, async () => {
+      const { world, abap } = session(runOwned);
       world.override.listen = async () => CONFLICT_409();
       await assertRejects(
         abap.listenOnce({}, 5, 'refuse'),
@@ -137,27 +137,37 @@ describe('a one-request listen SAP refuses', () => {
       assert.equal(world.closed.length, world.opened.length);
       assert.equal(abap.holdsState(), false);
     });
+
+    it(`keeps the cleanup an arming before it owes (${runOwned ? "a run's session" : "the model's session"})`, async () => {
+      const { world, abap } = session(runOwned);
+      await abap.setBreakpointsOnce({}, BP);
+      world.override.listen = async () => CONFLICT_409();
+      await assertRejects(abap.listenOnce({}, 5, 'refuse'), Error);
+      await abap.stop();
+      assert.equal(count(world.calls, 'stopListener'), 1);
+    });
   }
 
-  it('refused for the user: no stopListener either', async () => {
+  it("the model's stop while its listen is unanswered sends the stopListener at once, as before", async () => {
     const { world, abap } = session(false);
+    world.override.listen = () => new Promise(() => {});
+    void abap.listenOnce({}, 60, 'refuse').catch(() => undefined);
+    for (let i = 0; i < 20; i += 1) await new Promise((r) => setImmediate(r));
+    void abap.stop().catch(() => undefined);
+    for (let i = 0; i < 20; i += 1) await new Promise((r) => setImmediate(r));
+    assert.equal(count(world.calls, 'stopListener'), 1);
+  });
+
+  it('refused for the user: no stopListener either', async () => {
+    const { world, abap } = session(true);
     world.override.listen = async () => NOT_AUTHORIZED();
     await assertRejects(abap.listenOnce({}, 5, 'refuse'), Error);
     await abap.stop();
     assert.equal(count(world.calls, 'stopListener'), 0);
   });
 
-  it('keeps the cleanup an arming before it owes', async () => {
-    const { world, abap } = session(false);
-    await abap.setBreakpointsOnce({}, BP);
-    world.override.listen = async () => CONFLICT_409();
-    await assertRejects(abap.listenOnce({}, 5, 'refuse'), Error);
-    await abap.stop();
-    assert.equal(count(world.calls, 'stopListener'), 1);
-  });
-
   it('an arming sent while the listen is open is owed whatever the listen answers', async () => {
-    const { world, abap } = session(false);
+    const { world, abap } = session(true);
     let refuse: () => void = () => {};
     world.override.listen = () =>
       new Promise((resolve) => {
@@ -173,9 +183,40 @@ describe('a one-request listen SAP refuses', () => {
   });
 
   it('a listen that failed otherwise leaves the system unknown: the stopListener stays owed', async () => {
-    const { world, abap } = session(false);
+    const { world, abap } = session(true);
     world.override.listen = async () => refusedResponse('500 short dump');
     await assertRejects(abap.listenOnce({}, 5, 'refuse'), Error);
+    await abap.stop();
+    assert.equal(count(world.calls, 'stopListener'), 1);
+  });
+
+  it("a run's stop while the listen is unanswered waits for its answer, and a 409 owes nothing", async () => {
+    const { world, abap } = session(true);
+    let refuse: () => void = () => {};
+    world.override.listen = () =>
+      new Promise((resolve) => {
+        refuse = () => resolve(CONFLICT_409());
+      });
+    const refused = assertRejects(abap.listenOnce({}, 60, 'refuse'), Error);
+    for (let i = 0; i < 20; i += 1) await new Promise((r) => setImmediate(r));
+    const stopping = abap.stop();
+    for (let i = 0; i < 20; i += 1) await new Promise((r) => setImmediate(r));
+    assert.equal(count(world.calls, 'stopListener'), 0);
+    refuse();
+    await refused;
+    await stopping;
+    assert.equal(count(world.calls, 'stopListener'), 0);
+    assert.equal(world.closed.length, world.opened.length);
+  });
+});
+
+describe("what a run's script already stopped", () => {
+  it('a stopListener of its own after an end leaves nothing owed for that identity', async () => {
+    const { world, abap } = session(true);
+    await abap.setBreakpointsOnce({}, BP);
+    await abap.endOnce();
+    await abap.stopListenerOnce({});
+    await abap.endOnce();
     await abap.stop();
     assert.equal(count(world.calls, 'stopListener'), 1);
   });

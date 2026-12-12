@@ -69,6 +69,7 @@ import { ServerRefusal } from '../auth/serverRefusal';
 import type { BatchAvailability } from '../batch/availability';
 import { admitOnKind } from '../connectionFactory';
 import type { DebuggerPorts } from '../debugger/DebuggerInstance';
+import type { BreakpointConflict } from '../debugger/ids';
 import type { HandlerContext, SapEnvironment } from '../handlers/interfaces';
 import { noConnection } from '../handlers/noConnection.js';
 import { isJsonObject, type JsonValue } from '../json';
@@ -167,6 +168,12 @@ export interface ScriptRunSnapshot {
    * (`liveDebugPorts`, `liveAmdpPorts`), as the instance's debugger uses.
    */
   readonly debuggerPorts?: (() => DebuggerPorts) | undefined;
+  /**
+   * The breakpoint-conflict policy of the instance's own debugger (an
+   * embedder's `debuggerFor()` may state one): the run's debugger follows
+   * it where the request scope states none.
+   */
+  readonly debuggerBreakpointConflict?: BreakpointConflict | undefined;
   /** The SAP user the starting session's connection authenticates as. */
   readonly expectedUser: string;
   /** The SAP user a connection authenticates as (`sapUserOf`). */
@@ -747,6 +754,7 @@ export function detachedContext(
     run,
     state,
     ports: snapshot.debuggerPorts,
+    breakpointConflict: snapshot.debuggerBreakpointConflict,
     scope: inRequestScope,
   });
   /**

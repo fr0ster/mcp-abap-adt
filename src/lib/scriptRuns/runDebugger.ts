@@ -24,10 +24,14 @@
  *   still opened; any other open of the latched run stays refused. What SAP
  *   keeps after a final refusal comes back as notes; what could not be
  *   undone as failures.
+ * - **Once the cleanup began, only the cleanup sends**: a debugger request
+ *   a call queued before the stop is refused when its turn comes.
  * - **On the host's shutdown nothing is sent**: as for the model's debugger
  *   and for locks, the process logs off everything at once and SAP frees
  *   the listener. A cleanup under way when the shutdown begins is no longer
- *   waited for.
+ *   waited for, and sends nothing more.
+ * - **The host's breakpoint-conflict policy** (an embedder's, given to its
+ *   own debugger) holds for the run's debugger too.
  * - **The state's own disposal sends nothing**: it runs after the run's
  *   logoffs, and the cleanup above already ended the debugger.
  */
@@ -44,7 +48,7 @@ import {
   describeFailures,
   thrownFailure,
 } from '../debugger/failures';
-import { resolveDebuggerIds } from '../debugger/ids';
+import { type BreakpointConflict, resolveDebuggerIds } from '../debugger/ids';
 import { liveAmdpPorts, liveDebugPorts } from '../debugger/ports';
 import {
   hasCleanupPermit,
@@ -85,6 +89,11 @@ export interface RunDebugger {
 
 const NOTHING: RunDebuggerEnd = { failures: [], notes: [] };
 
+/** Whether a member of a debugger client is one of its methods. */
+function isMethod(member: unknown): member is (...args: unknown[]) => unknown {
+  return typeof member === 'function';
+}
+
 /** A session's open, as its ports declare it. */
 type Open<O, S> = (origin: O, session?: S) => Promise<IAbapConnection>;
 
@@ -98,12 +107,38 @@ export function runDebugger(options: {
   readonly run: object;
   readonly state: InstanceState;
   readonly ports?: (() => DebuggerPorts) | undefined;
+  /** The host's breakpoint-conflict policy, where the request scope states none. */
+  readonly breakpointConflict?: BreakpointConflict | undefined;
   readonly scope: <T>(fn: () => T) => T;
 }): RunDebugger {
   const { run, state } = options;
   /** Aborted when the run's cleanup begins. */
   const closing = new AbortController();
+  /** The host's shutdown began while the cleanup ran, or before it. */
+  let shutdownBegan = false;
   let created: DebuggerInstance | undefined;
+
+  /**
+   * Whether a debugger request may be sent here: any, until the run's
+   * cleanup begins; from then on the cleanup's own alone (its permit) —
+   * work a call queued before the stop sends nothing once its turn comes —
+   * and none once the host's shutdown began.
+   */
+  const maySend = (): boolean =>
+    !closing.signal.aborted || (!shutdownBegan && hasCleanupPermit(run));
+
+  /** `client`, each request of it refused where `maySend()` says so. */
+  const guarded = <T extends object>(client: T): T =>
+    new Proxy(client, {
+      get: (target, key, receiver) => {
+        const member: unknown = Reflect.get(target, key, receiver);
+        if (!isMethod(member)) return member;
+        return (...args: unknown[]) =>
+          maySend()
+            ? member.apply(target, args)
+            : Promise.reject(new RequestAbortedError());
+      },
+    });
 
   /**
    * An open of the run's debugger: awaited only until the cleanup begins —
@@ -133,15 +168,21 @@ export function runDebugger(options: {
           openConnection: gated((origin, session) =>
             abap.openConnection(origin, session),
           ),
+          abapDebugger: (connection, onConflict) =>
+            guarded(abap.abapDebugger(connection, onConflict)),
         },
         amdp: {
           ...amdp,
           openConnection: gated((origin, session) =>
             amdp.openConnection(origin, session),
           ),
+          amdpDebugger: (connection) => guarded(amdp.amdpDebugger(connection)),
         },
       },
-      keepEnded: true,
+      runOwned: true,
+      ...(options.breakpointConflict !== undefined
+        ? { breakpointConflict: options.breakpointConflict }
+        : {}),
     });
     const part: StatePart = {
       holdsState: () => made.holdsState(),
@@ -172,6 +213,14 @@ export function runDebugger(options: {
       // The host's shutdown: nothing is sent — the process's logoffs end
       // what the debugger held, and SAP frees the listener.
       if (shutdown.aborted || isLatched()) return NOTHING;
+      // A shutdown that begins while the cleanup runs: it sends nothing more.
+      shutdown.addEventListener(
+        'abort',
+        () => {
+          shutdownBegan = true;
+        },
+        { once: true },
+      );
       const ended = runAsOwner(run, () =>
         options.scope(() => withCleanupPermit(run, () => made.end())),
       );

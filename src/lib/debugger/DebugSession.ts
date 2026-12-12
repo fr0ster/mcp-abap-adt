@@ -220,13 +220,24 @@ export interface DebugSessionOptions {
   /** The host's choice; `replace` when omitted. */
   breakpointConflict?: BreakpointConflict;
   /**
-   * A script run's session: what a compact `end` leaves on the system — the
-   * identity's breakpoints, a listener — is kept on record (`endedLeft`),
-   * outside the state the session holds, and the next cleanup stops that
-   * identity's listener, which deletes them. Absent (the model's session):
-   * an `end` forgets them, and they stay until a stopListener of that user.
+   * A script run's session, whose cleanup is the run's end and leaves
+   * nothing of the run on the system — and nothing of anyone else's ended.
+   * Absent (the model's session): none of this applies.
+   *
+   * - What a compact `end` leaves on the system — the identity's
+   *   breakpoints, a listener — is kept on record (`endedLeft`), outside the
+   *   state the session holds, and the next cleanup stops that identity's
+   *   listener, which deletes them; a `stopListener` the script sent itself
+   *   leaves nothing owed. (The model's `end` forgets them, and they stay
+   *   until a stopListener of that user.)
+   * - A cleanup that finds a one-request listen unanswered which alone owes
+   *   the stopListener (`listenMark`) waits for its answer before it sends
+   *   anything: refused, it owes none. (The model's stop sends the
+   *   stopListener at once, which is what ends its open listen.)
+   * - A catch a one-request listen answers during the cleanup is attached
+   *   and released.
    */
-  keepEnded?: boolean;
+  runOwned?: boolean;
 }
 
 export class DebugListenerError extends Error {}
@@ -573,9 +584,10 @@ export class DebugSession<O = HandlerContext> {
   protected readonly notices: DebugState[] = [];
   private readonly waiters = new Set<() => void>();
   private readonly closedConnections = new WeakSet<object>();
-  protected readonly breakpointConflict: BreakpointConflict;
-  /** Whether a compact `end` records what it leaves on the system (`DebugSessionOptions.keepEnded`). */
-  private readonly keepEnded: boolean;
+  /** The breakpoint-conflict policy in force for this session. */
+  readonly breakpointConflict: BreakpointConflict;
+  /** A script run's session (`DebugSessionOptions.runOwned`). */
+  private readonly runOwned: boolean;
   /**
    * What each compact `end` left on the system, by identity: the breakpoints
    * known placed then. No state of the session — `holdsState()` and a new
@@ -586,10 +598,11 @@ export class DebugSession<O = HandlerContext> {
     { identity: IDebuggerIdentity; placed: BreakpointReading[] }
   >();
   /**
-   * The one-request listen whose `changed` is its own: a listen SAP refuses
-   * (another debugger holds the user, or the user is refused) started no
-   * listener, so it gives back what it took. Dropped by anything else that
-   * sets `changed`.
+   * The one-request listen whose `changed` is its own, on every session
+   * (the owner's decision, 2026-12-13, the model's compact debugger too).
+   * A listen SAP refuses (another debugger holds the user, or the user is
+   * refused) started no listener, so it gives back what it took
+   * (`settleListen`). Dropped by anything else that sets `changed`.
    */
   private listenMark?: object | undefined;
   /** The identity of this debug session: fixed by a start, kept until a cleanup succeeded completely. */
@@ -607,7 +620,7 @@ export class DebugSession<O = HandlerContext> {
     options: DebugSessionOptions = {},
   ) {
     this.breakpointConflict = options.breakpointConflict ?? 'replace';
-    this.keepEnded = options.keepEnded === true;
+    this.runOwned = options.runOwned === true;
   }
 
   bind(origin: O): this {
@@ -894,6 +907,27 @@ export class DebugSession<O = HandlerContext> {
   private owes(): void {
     this.changed = true;
     this.listenMark = undefined;
+  }
+
+  /**
+   * A one-request listen answered, read once (by the listen's own call, or
+   * by a run's cleanup that waited for it): refused by SAP — another
+   * debugger holds the user's debugging, or the user is refused — no
+   * listener of ours started, so the stopListener the listen took is given
+   * back (sent, it would end the holder's listener and delete its
+   * breakpoints). What an arming owes — before it, or while it was open —
+   * stays owed (`owes` dropped the mark). Any other failure leaves the
+   * system unknown, and the stopListener owed.
+   */
+  private settleListen(mark: object, answer: IAdtResponse<string>): void {
+    if (this.listenMark !== mark) return;
+    this.listenMark = undefined;
+    if (answer.ok || isFromThrow(answer.getError())) return;
+    if (
+      readListenerConflict(answer.getError()) !== undefined ||
+      refusesUser(answer)
+    )
+      this.changed = false;
   }
 
   /** Both lists empty: nothing of ours is left armed under the key. */
@@ -1925,6 +1959,9 @@ export class DebugSession<O = HandlerContext> {
         );
       this.forgetAll();
       this.changed = false;
+      // Stopped by the script itself: what an earlier end left under this
+      // identity went with it, and no cleanup stops it again.
+      this.endedLeft.delete(identityKey(identity));
       return { value: { stopped: true }, raw: bodyOf(answer) };
     });
   }
@@ -1961,25 +1998,10 @@ export class DebugSession<O = HandlerContext> {
       listener.open = open;
       const answer = await sent;
       if (!answer.ok) {
-        const refused = listenerError(answer, 'listen');
-        // Refused by SAP — another debugger holds the user's debugging, or
-        // the user is refused —: no listener of ours started, so this
-        // listen owes no stopListener (sent, it would end the holder's
-        // listener and delete its breakpoints). What was owed before it —
-        // breakpoints armed earlier — stays owed. Any other failure leaves
-        // the system unknown, and the stopListener owed.
-        if (
-          mark !== undefined &&
-          this.listenMark === mark &&
-          (refused instanceof DebugConflictError || refusesUser(answer))
-        ) {
-          this.changed = false;
-          this.listenMark = undefined;
-        }
-        throw refused;
+        if (mark !== undefined) this.settleListen(mark, answer);
+        throw listenerError(answer, 'listen');
       }
-      if (mark !== undefined && this.listenMark === mark)
-        this.listenMark = undefined;
+      if (mark !== undefined) this.settleListen(mark, answer);
       const caught = readDebuggee(bodyOf(answer));
       return { value: caught ?? { caught: false }, raw: bodyOf(answer) };
     } finally {
@@ -2206,7 +2228,7 @@ export class DebugSession<O = HandlerContext> {
         await close(connection, 'a connection');
       // A run's session keeps on record what this end leaves on the system:
       // the identity's breakpoints, a listener.
-      if (this.keepEnded && this.fixed && (this.changed || this.armed.size > 0))
+      if (this.runOwned && this.fixed && (this.changed || this.armed.size > 0))
         this.endedLeft.set(identityKey(this.fixed), {
           identity: this.fixed,
           placed: this.listBreakpoints(),
@@ -2445,6 +2467,19 @@ export class DebugSession<O = HandlerContext> {
        * could stop at it again — in a loop, at once — so no held debuggee is
        * released: each stays held, a failure in fixed words, for the next stop.
        */
+      // The one-request listen open now: its answer, awaited at most once.
+      const onceOpen = this.onceListener?.open;
+      let onceAnswer: IAdtResponse<string> | undefined;
+      // A run's listen that alone owes the stop and is not answered yet:
+      // nothing is sent before SAP answers it — refused, it owes no stop,
+      // and a stop sent now would end the holder's listener. SAP answers a
+      // refusal at once, and a listen it accepted at its catch or when its
+      // hold ends.
+      const waited = this.runOwned ? this.listenMark : undefined;
+      if (waited !== undefined && onceOpen) {
+        onceAnswer = await onceOpen;
+        this.settleListen(waited, onceAnswer);
+      }
       let breakpointsMayStay = false;
       const keptHeld = (step: string): boolean => {
         if (!breakpointsMayStay) return false;
@@ -2598,8 +2633,17 @@ export class DebugSession<O = HandlerContext> {
       // listener is stopped; then its connection closes.
       const onceListener = this.onceListener;
       if (onceListener) {
-        if (onceListener.open) await onceListener.open;
+        const last = onceAnswer ?? (onceOpen ? await onceOpen : undefined);
         this.onceListener = undefined;
+        // A run's session: a catch that listen answered during the cleanup
+        // is no call's to work any more — attached and released, with no
+        // breakpoint left to stop it again.
+        if (this.runOwned && last?.ok) {
+          const caught = readDebuggee(bodyOf(last));
+          const step = `release a debuggee caught during the stop (${caught?.debuggeeId ?? ''})`;
+          if (caught && !skipped(step) && !keptHeld(step))
+            await this.releaseCaught(caught, failures);
+        }
         await this.closeOrKeep(
           onceListener.connection,
           "the listener's connection",

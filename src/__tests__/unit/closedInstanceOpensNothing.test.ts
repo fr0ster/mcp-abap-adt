@@ -330,3 +330,47 @@ it('a shutdown that begins while a permitted connection connects ends it: the ca
   assert.ok((await opening) instanceof ClosedInstanceRefusal);
   assert.equal(fresh.logoffs, 1);
 });
+
+it("the permit ends when the cleanup settles: a descendant of its flow resumed later, after the owner's terminal close, opens nothing", async () => {
+  const owner = closable();
+  const fresh = fake();
+  const { main, calls } = injected(async () => fresh.connection);
+  latch(owner);
+  let release: () => void = () => {};
+  const later = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let descendant: Promise<unknown> = Promise.resolve();
+  await runAsOwner(owner, () =>
+    withCleanupPermit(owner, async () => {
+      // Started inside the cleanup's flow, not awaited by it.
+      descendant = rejectionOf(
+        later.then(() => openFreshConnection(main, undefined)),
+      );
+    }),
+  );
+  await closeInstance(owner);
+  release();
+  assert.ok((await descendant) instanceof ClosedInstanceRefusal);
+  assert.equal(calls.count, 0);
+  assert.equal(fresh.connects, 0);
+  assert.deepStrictEqual(ownedConnections(owner), []);
+});
+
+it('a permitted connection still connecting when the cleanup settles is ended, and its opener refused', async () => {
+  const owner = closable();
+  const fresh = fake(true);
+  const { main } = injected(async () => fresh.connection);
+  latch(owner);
+  let opening: Promise<unknown> = Promise.resolve();
+  await runAsOwner(owner, () =>
+    withCleanupPermit(owner, async () => {
+      opening = rejectionOf(openFreshConnection(main, undefined));
+      await turns();
+    }),
+  );
+  assert.equal(fresh.connects, 1);
+  fresh.connected();
+  assert.ok((await opening) instanceof ClosedInstanceRefusal);
+  assert.equal(fresh.logoffs, 1);
+});

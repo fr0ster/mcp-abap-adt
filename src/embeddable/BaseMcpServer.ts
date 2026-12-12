@@ -133,6 +133,7 @@ import {
   createDebuggerInstance,
   type DebuggerInstance,
 } from '../lib/debugger/DebuggerInstance.js';
+import type { BreakpointConflict } from '../lib/debugger/ids.js';
 import {
   isDebuggerOwnConnectionTool,
   recordableInDebugBatch,
@@ -1235,11 +1236,36 @@ export abstract class BaseMcpServer extends McpServer {
    */
   protected debuggerFor(): DebuggerInstance {
     if (!this.debuggerInstance) {
-      const created = createDebuggerInstance();
+      const created = createDebuggerInstance(undefined, this.debuggerOptions());
       this.state.attach(created);
       this.debuggerInstance = created;
     }
     return this.debuggerInstance;
+  }
+
+  /**
+   * What the host states for its debuggers: the breakpoint-conflict policy
+   * where the request scope states none. The instance's debugger
+   * (`debuggerFor()`) and each script run's own are made with it — an
+   * embedder states its policy here, so a script's debugging follows it as
+   * the model's does.
+   */
+  protected debuggerOptions(): { breakpointConflict?: BreakpointConflict } {
+    return {};
+  }
+
+  /**
+   * The breakpoint-conflict policy a script run's debugger follows: that of
+   * the instance's debugger once a call took it (an embedder's
+   * `debuggerFor()` may have stated one there), else what
+   * `debuggerOptions()` states. The instance's debugger is not made for
+   * this: a run that never debugs creates nothing on the instance.
+   */
+  private debuggerPolicy(): BreakpointConflict | undefined {
+    return (
+      this.takenDebugger?.abap.breakpointConflict ??
+      this.debuggerOptions().breakpointConflict
+    );
   }
 
   /** The context's `debugger`: `debuggerFor()`, kept for a session close to read. */
@@ -3835,8 +3861,14 @@ export abstract class BaseMcpServer extends McpServer {
       // ended (spec §2.4).
       const keys = this.liveSessionKeys;
       const key = this.callSessionKey();
+      const tools = new Map(this.scriptSiteTools ?? this.siteTools);
+      // The host's breakpoint-conflict policy is the run's debugger's too.
+      const debuggerPolicy = this.debuggerPolicy();
       const snapshot: ScriptRunSnapshot = {
-        tools: new Map(this.scriptSiteTools ?? this.siteTools),
+        tools,
+        ...(debuggerPolicy !== undefined
+          ? { debuggerBreakpointConflict: debuggerPolicy }
+          : {}),
         readOnlyTools: this.readOnlyTools ?? readOnlyToolNames(),
         ...(store === undefined
           ? {}

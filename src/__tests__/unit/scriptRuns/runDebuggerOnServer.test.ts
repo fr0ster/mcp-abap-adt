@@ -24,7 +24,10 @@ import {
   type DebuggerInstance,
   type DebuggerPorts,
 } from '../../../lib/debugger/DebuggerInstance';
-import { resolveDebuggerIds } from '../../../lib/debugger/ids';
+import {
+  type BreakpointConflict,
+  resolveDebuggerIds,
+} from '../../../lib/debugger/ids';
 import { liveAmdpPorts } from '../../../lib/debugger/ports';
 import { noopLogger } from '../../../lib/handlerLogger';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
@@ -82,6 +85,7 @@ class DebuggingServer extends BaseMcpServer {
     owner: ScriptRunOwner,
     private readonly model: World,
     private readonly runs: World,
+    private readonly policy?: BreakpointConflict,
   ) {
     super({
       name: 'script-runs-debugger',
@@ -98,10 +102,17 @@ class DebuggingServer extends BaseMcpServer {
     if (this.own === undefined) {
       this.own = createDebuggerInstance(resolveDebuggerIds(), {
         ports: portsOf(this.model),
+        ...(this.policy !== undefined
+          ? { breakpointConflict: this.policy }
+          : {}),
       });
       this.state.attach(this.own);
     }
     return this.own;
+  }
+
+  protected override debuggerOptions() {
+    return this.policy !== undefined ? { breakpointConflict: this.policy } : {};
   }
 
   protected override async scriptRunSource(signal: AbortSignal) {
@@ -120,6 +131,7 @@ class DebuggingServer extends BaseMcpServer {
 async function stand(
   set: ToolSet = fullToolSet,
   denied: readonly string[] = [],
+  policy?: BreakpointConflict,
 ) {
   const events: string[] = [];
   const runner = fakeRunner(events);
@@ -144,6 +156,7 @@ async function stand(
     owner,
     model,
     runs,
+    policy,
   );
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'debugging', version: '1.0.0' });
@@ -313,4 +326,39 @@ describe("the model's debug session and a run's are apart", () => {
       await s.client.close();
     }
   });
+
+  for (const policy of ['refuse-if-held', undefined] as const) {
+    it(`the embedder's breakpoint-conflict policy (${policy ?? 'none stated'}) holds for a run's take-over as for the model's`, async () => {
+      const s = await stand(fullToolSet, [], policy);
+      try {
+        const call = s.client.callTool({
+          name: 'RunScript',
+          arguments: { script: 'debug' },
+        });
+        await until(() => s.runner.children.length === 1);
+        const child = s.runner.children[0];
+        assert.ok(child !== undefined);
+        child.ready();
+        await until(() => child.sent.some((sent) => sent.type === 'start'));
+        child.call(1, 'DebugTakeOverListener', {
+          breakpoints: [{ statement: 'WRITE' }],
+        });
+        await until(() => s.runs.polls.length === 1);
+        s.runs.polls[0]?.resolve(LISTEN_NOTHING());
+        const started = await answerTo(child, 1);
+        assert.equal(started.isError, false, started.text);
+        // Under refuse-if-held a take-over still asks whether another IDE
+        // holds the user; under replace (the default) it does not.
+        assert.equal(
+          s.runs.calls.includes('checkListener'),
+          policy === 'refuse-if-held',
+          s.runs.calls.join(', '),
+        );
+        child.done('done');
+        await call;
+      } finally {
+        await s.client.close();
+      }
+    });
+  }
 });

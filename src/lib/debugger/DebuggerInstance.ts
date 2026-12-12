@@ -170,15 +170,18 @@ export function createDebuggerInstance(
     breakpointConflict?: BreakpointConflict;
     /** The sessions' ports; the live ones when absent. */
     ports?: DebuggerPorts | undefined;
-    /** A script run's debugger: see `DebugSessionOptions.keepEnded`. */
-    keepEnded?: boolean;
+    /** A script run's debugger: see `DebugSessionOptions.runOwned`, `AmdpSessionOptions.runOwned`. */
+    runOwned?: boolean;
   } = {},
 ): DebuggerInstance {
   return new DebuggerInstance({
     abap: new DebugSession(options.ports?.abap ?? liveDebugPorts(), ids, {
       breakpointConflict: resolveBreakpointConflict(options.breakpointConflict),
-      ...(options.keepEnded === true ? { keepEnded: true } : {}),
+      ...(options.runOwned === true ? { runOwned: true } : {}),
     }),
-    amdp: new AmdpSession(options.ports?.amdp ?? liveAmdpPorts()),
+    amdp: new AmdpSession(
+      options.ports?.amdp ?? liveAmdpPorts(),
+      options.runOwned === true ? { runOwned: true } : {},
+    ),
   });
 }

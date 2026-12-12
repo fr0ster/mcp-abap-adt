@@ -212,8 +212,8 @@
   {
     "file": "src/lib/ownedConnections.ts",
     "function": "permitted",
-    "site": "WeakSet<OwnedConnection>",
-    "end": "none needed: keyed weakly; it only marks the connections an owner's cleanup permit admitted after its latch (withCleanupPermit), which are recorded in `owned` like any other and end by their owner's terminal close or the process's logoffs",
+    "site": "WeakMap<OwnedConnection, CleanupPermit>",
+    "end": "none needed: keyed weakly; it only marks the connections an owner's cleanup permit admitted after its latch (withCleanupPermit), which are recorded in `owned` like any other and end by their owner's terminal close or the process's logoffs; one still connecting when that cleanup settles is ended (refuseWhenClosed)",
     "why": "a permitted connection's connect is not refused for its owner's latch (refuseWhenClosed); the process's shutdown still ends it"
   },
   {

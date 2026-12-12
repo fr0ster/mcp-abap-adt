@@ -13,7 +13,10 @@
  *   context and stated context; an `InstanceState` with `NO_IDLE_BOUND` and
  *   the held locks of the call's own session (`routedByStateHandle: false`);
  *   no envelope, no batch, no background run — those steps run and find
- *   nothing open;
+ *   nothing open; a debugger of its own (`runDebugger`): one per run,
+ *   attached to that state, so a debugger tool's `state_handle` is the
+ *   run's — the exclusions admit that one alone —, ended by the run's
+ *   cleanup before its sessions end;
  * - **its sessions by key** (`runSessions`): a call runs on the session its
  *   `{ session: n }` names, 0 by default, `n` from 0 to the run's bound − 1
  *   (`parallelCalls`), any other refused at once. A session's connection is
@@ -38,8 +41,9 @@
  *   no connection of the run — start runs one level below it from this same
  *   snapshot: the same tools (the script view), session and resources;
  * - **the dispatcher**: the run's exclusions only (spec §6.2) — a tool whose
- *   entry is not script-eligible, a `state_handle` or `background` argument
- *   — then the shared function, with the converted arguments as they came.
+ *   entry is not script-eligible, a `background` argument, a `state_handle`
+ *   but the run's own on a debugger tool — then the shared function, with
+ *   the converted arguments as they came.
  */
 
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
@@ -64,6 +68,7 @@ import { type ReadFailure, readGuarded } from '../auth/failures';
 import { ServerRefusal } from '../auth/serverRefusal';
 import type { BatchAvailability } from '../batch/availability';
 import { admitOnKind } from '../connectionFactory';
+import type { DebuggerPorts } from '../debugger/DebuggerInstance';
 import type { HandlerContext, SapEnvironment } from '../handlers/interfaces';
 import { noConnection } from '../handlers/noConnection.js';
 import { isJsonObject, type JsonValue } from '../json';
@@ -97,6 +102,7 @@ import { type MappedTool, scriptedDispatch } from './front';
 import { sameSapUser } from './identity';
 import type { NestedRunPorts } from './port';
 import type { RunContext } from './run';
+import { runDebugger } from './runDebugger';
 import type { ScriptedRun } from './start';
 
 /**
@@ -156,15 +162,16 @@ export interface ScriptRunSnapshot {
   openConnection(
     born?: (connection: IAbapConnection) => void,
   ): Promise<IAbapConnection>;
+  /**
+   * The ports of the run's own debugger; absent, the live ones
+   * (`liveDebugPorts`, `liveAmdpPorts`), as the instance's debugger uses.
+   */
+  readonly debuggerPorts?: (() => DebuggerPorts) | undefined;
   /** The SAP user the starting session's connection authenticates as. */
   readonly expectedUser: string;
   /** The SAP user a connection authenticates as (`sapUserOf`). */
   sapUserOf(connection: IAbapConnection): Promise<string | undefined>;
 }
-
-/** The words of the debugger asked from a script's call. */
-export const DEBUGGER_NOT_IN_SCRIPT_WORDS =
-  "a script's call does not reach the debugger";
 
 /**
  * The run's held locks: once the run let them go, a handler still running
@@ -207,7 +214,12 @@ export function dispatchScriptCall(
   name: string,
   args: JsonValue,
 ): Promise<CallAnswer> {
-  const excluded = scriptExclusion(site.tools.get(name)?.entry, name, args);
+  const excluded = scriptExclusion(
+    site.tools.get(name)?.entry,
+    name,
+    args,
+    () => site.state.handle,
+  );
   if (excluded !== undefined) return Promise.resolve(excluded);
   // A listed long tool runs in the call: the run's site answers
   // `longReadInBackground` false, so a long read runs in the call with its
@@ -726,6 +738,17 @@ export function detachedContext(
     const read = readGuarded((thrown) => snapshot.readFailure(thrown), error);
     return read !== undefined ? answerRead(read) : return_error(error);
   };
+  /** The starting call's request scope, as every call of the run runs in. */
+  const inRequestScope = <T>(fn: () => T): T =>
+    snapshot.requestContext === undefined
+      ? fn()
+      : runWithRequestContext(snapshot.requestContext, fn);
+  const debug = runDebugger({
+    run,
+    state,
+    ports: snapshot.debuggerPorts,
+    scope: inRequestScope,
+  });
   /**
    * The call site of one call on `session`, its turn held by the caller.
    * `callSignal` is that call's script signal: a stop aborts it.
@@ -862,9 +885,9 @@ export function detachedContext(
         readAdtFailure: () => undefined,
       },
       handlerParts: {
-        debugger: () => {
-          throw new Error(DEBUGGER_NOT_IN_SCRIPT_WORDS);
-        },
+        // The run's own debugger, never the instance's: created by the
+        // first call that asks, in that call's scope.
+        debugger: () => debug.take(),
         searchStrategies: () => snapshot.searchStrategies,
         readBuffer: () => ({}),
         longSession: undefined,
@@ -905,7 +928,7 @@ export function detachedContext(
     const entry = snapshot.tools.get(name)?.entry;
     if (
       entry === undefined ||
-      scriptExclusion(entry, name, args) !== undefined
+      scriptExclusion(entry, name, args, () => state.handle) !== undefined
     ) {
       return dispatchScriptCall(
         siteFor(sessions.session(key), signal),
@@ -950,6 +973,8 @@ export function detachedContext(
           notOfferedWords: true,
           // The call's place in its session's order, taken before `admit`.
           place: (scope) => sessions.place(session, scope),
+          // A debugger tool's `state_handle`: the run's own state's only.
+          ownStateHandle: () => state.handle,
         },
       ).catch((thrown: unknown) => refusalAnswer(thrown));
     },
@@ -963,6 +988,7 @@ export function detachedContext(
               sessions.endSessions(signal),
             ),
       ),
+    endDebugger: (shutdown) => debug.end(shutdown),
     dispose: () => locks.dispose(),
     logger: snapshot.logger,
   };

@@ -1,0 +1,205 @@
+/**
+ * A script run's own debugger (spec "The debugger in a script"): a script
+ * is the user automated, so its calls reach every debugger tool the model
+ * has — but the debug session they work on belongs to the run, never to the
+ * server instance whose call started it.
+ *
+ * - **One `DebuggerInstance` per run**, created by the first call that asks
+ *   for it, inside that call's scope — so the SAP ids are resolved as the
+ *   tools resolve them (`resolveDebuggerIds`: the request scope, then the
+ *   environment) — and attached to the run's state: the handle a start
+ *   answers is the run's state's, and only that run's calls are admitted
+ *   with it.
+ * - **Its connections are the run's**: opened through the debugger's own
+ *   ports from the connection of the call's session, under the run as owner.
+ *   An open still pending when the run's cleanup begins is no longer waited
+ *   for; its connection is ended on arrival (the run is latched).
+ * - **The run's cleanup ends it** (`end`), before the run's sessions end and
+ *   its connections are logged off: the debugger's own end — an AMDP stop
+ *   waiting for a debuggee goes on at once, then both sides stop: the
+ *   listener stopped, a held debuggee released, the breakpoints deleted, and
+ *   the listener of every identity a compact `end` left behind. It runs
+ *   under the run's cleanup permit (`withCleanupPermit`): where only a
+ *   polling connection is left, the control connection the stop needs is
+ *   still opened; any other open of the latched run stays refused. What SAP
+ *   keeps after a final refusal comes back as notes; what could not be
+ *   undone as failures.
+ * - **On the host's shutdown nothing is sent**: as for the model's debugger
+ *   and for locks, the process logs off everything at once and SAP frees
+ *   the listener. A cleanup under way when the shutdown begins is no longer
+ *   waited for.
+ * - **The state's own disposal sends nothing**: it runs after the run's
+ *   logoffs, and the cleanup above already ended the debugger.
+ */
+import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
+import { isLatched } from '../activeTools';
+import {
+  createDebuggerInstance,
+  type DebuggerInstance,
+  type DebuggerPorts,
+} from '../debugger/DebuggerInstance';
+import { DebugCleanupError } from '../debugger/DebugSession';
+import {
+  type DebugFailure,
+  describeFailures,
+  thrownFailure,
+} from '../debugger/failures';
+import { resolveDebuggerIds } from '../debugger/ids';
+import { liveAmdpPorts, liveDebugPorts } from '../debugger/ports';
+import {
+  hasCleanupPermit,
+  runAsOwner,
+  withCleanupPermit,
+} from '../ownedConnections';
+import { RequestAbortedError, raceRequestSignal } from '../requestSignal';
+import {
+  type InstanceState,
+  type StatePart,
+  StateUnavailableError,
+} from '../state/InstanceState';
+import { DEBUGGER_NOT_ENDED_WORDS } from './run';
+
+/** What the cleanup of a run's debugger answers: each entry one line. */
+export interface RunDebuggerEnd {
+  /** What could not be undone. */
+  readonly failures: readonly string[];
+  /** What SAP answered that is no debt: a final refusal, the breakpoints it keeps. */
+  readonly notes: readonly string[];
+}
+
+/** A run's debugger: taken by its calls, ended by its cleanup. */
+export interface RunDebugger {
+  /**
+   * The run's debugger, created by the first call and attached to the run's
+   * state; refused (`StateUnavailableError`) once the run's cleanup began.
+   */
+  take(): DebuggerInstance;
+  /**
+   * The cleanup's step: the debugger ended on the connections the run still
+   * holds, before they are logged off. `shutdown` is aborted by the host's
+   * shutdown alone: then nothing is sent, and a cleanup under way is not
+   * waited for. Never throws.
+   */
+  end(shutdown: AbortSignal): Promise<RunDebuggerEnd>;
+}
+
+const NOTHING: RunDebuggerEnd = { failures: [], notes: [] };
+
+/** A session's open, as its ports declare it. */
+type Open<O, S> = (origin: O, session?: S) => Promise<IAbapConnection>;
+
+/**
+ * The debugger of `run` (the connections' owner), its state part attached
+ * to `state` at its creation. `ports`, when given, are its sessions' ports
+ * (the live ones otherwise); `scope` runs the cleanup in the starting
+ * call's request scope, as every call of the run runs.
+ */
+export function runDebugger(options: {
+  readonly run: object;
+  readonly state: InstanceState;
+  readonly ports?: (() => DebuggerPorts) | undefined;
+  readonly scope: <T>(fn: () => T) => T;
+}): RunDebugger {
+  const { run, state } = options;
+  /** Aborted when the run's cleanup begins. */
+  const closing = new AbortController();
+  let created: DebuggerInstance | undefined;
+
+  /**
+   * An open of the run's debugger: awaited only until the cleanup begins —
+   * the open runs on, and its connection is ended on arrival —; the
+   * cleanup's own opens (under its permit) are awaited whole.
+   */
+  const gated =
+    <O, S>(open: Open<O, S>): Open<O, S> =>
+    (origin, session) => {
+      if (hasCleanupPermit(run)) return open(origin, session);
+      if (closing.signal.aborted) {
+        return Promise.reject(new RequestAbortedError());
+      }
+      return raceRequestSignal(open(origin, session), closing.signal);
+    };
+
+  const make = (): DebuggerInstance => {
+    const live = options.ports?.() ?? {
+      abap: liveDebugPorts(),
+      amdp: liveAmdpPorts(),
+    };
+    const { abap, amdp } = live;
+    const made = createDebuggerInstance(resolveDebuggerIds(), {
+      ports: {
+        abap: {
+          ...abap,
+          openConnection: gated((origin, session) =>
+            abap.openConnection(origin, session),
+          ),
+        },
+        amdp: {
+          ...amdp,
+          openConnection: gated((origin, session) =>
+            amdp.openConnection(origin, session),
+          ),
+        },
+      },
+      keepEnded: true,
+    });
+    const part: StatePart = {
+      holdsState: () => made.holdsState(),
+      pending: () => made.pending(),
+      failures: () => made.failures(),
+      observe: (onChange) => made.observe(onChange),
+      // The run's cleanup ends the debugger, before the logoffs; the
+      // state's disposal comes after them and sends nothing.
+      dispose: () => Promise.resolve(),
+    };
+    state.attach(part);
+    return made;
+  };
+
+  const lines = (entries: readonly DebugFailure[]): string[] =>
+    entries.map((entry) => describeFailures([entry]));
+
+  return {
+    take: () => {
+      if (closing.signal.aborted) throw new StateUnavailableError();
+      created ??= make();
+      return created;
+    },
+    end: async (shutdown) => {
+      closing.abort();
+      const made = created;
+      if (made === undefined) return NOTHING;
+      // The host's shutdown: nothing is sent — the process's logoffs end
+      // what the debugger held, and SAP frees the listener.
+      if (shutdown.aborted || isLatched()) return NOTHING;
+      const ended = runAsOwner(run, () =>
+        options.scope(() => withCleanupPermit(run, () => made.end())),
+      );
+      try {
+        return {
+          failures: [],
+          notes: lines(await raceRequestSignal(ended, shutdown)),
+        };
+      } catch (error) {
+        // Cut by the host's shutdown: as if it had begun before.
+        if (shutdown.aborted) return NOTHING;
+        const cleanup = error instanceof DebugCleanupError ? error : undefined;
+        const failures =
+          cleanup !== undefined
+            ? [...cleanup.failures]
+            : [thrownFailure(error, 'stop')];
+        const notAttempted = cleanup?.notAttempted ?? [];
+        return {
+          failures: [
+            `${DEBUGGER_NOT_ENDED_WORDS}: ${describeFailures(failures)}${
+              notAttempted.length > 0
+                ? `; not attempted: ${notAttempted.join(', ')}`
+                : ''
+            }`,
+          ],
+          notes: lines(cleanup?.notes ?? []),
+        };
+      }
+    },
+  };
+}

@@ -37,6 +37,7 @@ import {
 import type { ToolArgs } from '../../../lib/handlers/interfaces';
 import { WAIT_FALSE_IN_SCRIPT_WORDS } from '../../../lib/scriptRuns/answers';
 import { scriptExcludedWords } from '../../../lib/scriptRuns/exclusions';
+import { notOfferedWords } from '../../../lib/scriptRuns/front';
 import type {
   IScriptTools,
   ScriptToolAnswer,
@@ -573,4 +574,45 @@ describe('the model may start runs and scripts may not', () => {
       }
     }
   });
+});
+
+describe('the exporter serves no debugger, so its scripts get none', () => {
+  for (const path of PATHS) {
+    it(`${path}: a script's call of a debugger tool is refused as not a tool of this channel, the strategy not asked`, async () => {
+      const s = standOf();
+      const strategy = recording();
+      const on = await channel(path, s, strategy.tools);
+      try {
+        // The model is served none either.
+        const offered = await on.names();
+        assert.deepEqual(
+          offered.filter((name) => name.includes('Debug')),
+          [],
+          path,
+        );
+        const call = on.tool('RunScript', { script: 'top' });
+        const top = await running(s, 0);
+        const calls: ReadonlyArray<readonly [string, ToolArgs]> = [
+          ['DebugStartListener', { breakpoints: [{ statement: 'WRITE' }] }],
+          ['DebugStop', { state_handle: 'F'.repeat(32) }],
+          ['AmdpDebugStart', {}],
+          ['HandlerDebugSession', { kind: 'abap', operation: 'checkListener' }],
+          ['HandlerDebugBatch', { action: 'begin' }],
+        ];
+        let id = 0;
+        for (const [name, args] of calls) {
+          id += 1;
+          const refused = await scriptCall(top, id, name, args);
+          assert.equal(refused.isError, true, `${path}: ${name}`);
+          assert.equal(refused.text, notOfferedWords(name), `${path}: ${name}`);
+        }
+        assert.deepEqual(strategy.admitted, [], path);
+        top.done('outer');
+        const answer = await call;
+        assert.equal(answer.isError, false, `${path}: ${answer.text}`);
+      } finally {
+        await on.close();
+      }
+    });
+  }
 });

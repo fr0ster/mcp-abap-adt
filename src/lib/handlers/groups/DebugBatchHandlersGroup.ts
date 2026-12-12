@@ -4,7 +4,8 @@
  * work on the debugger's connection — the ABAP stop's — and are listed in
  * `DEBUGGER_OWN_CONNECTION_TOOLS`; `DebugBatchAnswers` reads the answers
  * kept on the instance and works on no connection (`connectionless`). No
- * tool takes a `state_handle`.
+ * tool takes a `state_handle`. None is callable from a script: a script has
+ * no batch owner and calls the debugger's steps directly.
  */
 import {
   TOOL_DEFINITION as DebugBatchAnswers_Tool,

@@ -26,10 +26,12 @@ import {
 } from '../../lib/auth/failures';
 import { closeInstance } from '../../lib/instanceClose';
 import {
+  hasCleanupPermit,
   own,
   ownedConnections,
   refuseIfClosed,
   runAsOwner,
+  withCleanupPermit,
 } from '../../lib/ownedConnections';
 import {
   openFreshConnection,
@@ -231,4 +233,100 @@ it('another instance still opens its fresh connection', async () => {
   assert.equal(got, fresh.connection);
   assert.equal(fresh.connects, 1);
   assert.deepStrictEqual(ownedConnections(open), [fresh.connection]);
+});
+
+// --- the owner's own cleanup (a script run's debugger) -----------------------
+
+it("a latched owner's cleanup permit admits a fresh connection, owned by that owner, connected and swept by its terminal close", async () => {
+  const owner = closable();
+  const fresh = fake();
+  const { main } = injected(async () => fresh.connection);
+  latch(owner);
+  const opened = await runAsOwner(owner, () =>
+    withCleanupPermit(owner, () => openFreshConnection(main, undefined)),
+  );
+  assert.equal(opened, fresh.connection);
+  assert.equal(fresh.connects, 1);
+  assert.equal(fresh.logoffs, 0);
+  assert.deepEqual(ownedConnections(owner), [fresh.connection]);
+  await closeInstance(owner);
+  assert.equal(fresh.logoffs, 1);
+});
+
+it('the permit is its own flow only: any other open of the latched owner stays refused, and another owner has none', async () => {
+  const owner = closable();
+  const other = closable();
+  const fresh = fake();
+  const { main } = injected(async () => fresh.connection);
+  latch(owner);
+  latch(other);
+  let inside: boolean | undefined;
+  let foreign: boolean | undefined;
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const cleanup = runAsOwner(owner, () =>
+    withCleanupPermit(owner, async () => {
+      inside = hasCleanupPermit(owner);
+      foreign = hasCleanupPermit(other);
+      await held;
+    }),
+  );
+  // Outside the cleanup's flow, while it runs.
+  assert.equal(hasCleanupPermit(owner), false);
+  const refused = await rejectionOf(
+    runAsOwner(owner, () => openFreshConnection(main, undefined)),
+  );
+  assert.ok(refused instanceof ClosedInstanceRefusal);
+  // Another latched owner under this owner's permit: refused too.
+  const refusedOther = await rejectionOf(
+    runAsOwner(other, () =>
+      withCleanupPermit(owner, () => openFreshConnection(main, undefined)),
+    ),
+  );
+  assert.ok(refusedOther instanceof ClosedInstanceRefusal);
+  release();
+  await cleanup;
+  assert.equal(inside, true);
+  assert.equal(foreign, false);
+  assert.equal(fresh.connects, 0);
+});
+
+it("once the process's shutdown began the permit admits nothing: the factory is not called", async () => {
+  const owner = closable();
+  const fresh = fake();
+  const { main } = injected(async () => fresh.connection);
+  latch(owner);
+  latch();
+  const refused = await rejectionOf(
+    runAsOwner(owner, () =>
+      withCleanupPermit(owner, () => {
+        assert.equal(hasCleanupPermit(owner), false);
+        assertThrows(() => refuseIfClosed(), ClosedInstanceRefusal);
+        return openFreshConnection(main, undefined);
+      }),
+    ),
+  );
+  assert.ok(refused instanceof ClosedInstanceRefusal);
+  assert.equal(fresh.connects, 0);
+  assert.equal(fresh.logoffs, 0);
+});
+
+it('a shutdown that begins while a permitted connection connects ends it: the caller gets the refusal', async () => {
+  const owner = closable();
+  const fresh = fake(true);
+  const { main } = injected(async () => fresh.connection);
+  latch(owner);
+  const opening = rejectionOf(
+    runAsOwner(owner, () =>
+      withCleanupPermit(owner, () => openFreshConnection(main, undefined)),
+    ),
+  );
+  await turns();
+  assert.equal(fresh.connects, 1);
+  latch();
+  fresh.connected();
+  assert.ok((await opening) instanceof ClosedInstanceRefusal);
+  assert.equal(fresh.logoffs, 1);
 });

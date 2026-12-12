@@ -75,6 +75,9 @@ export function endedDocument(answer: ScriptRunAnswer) {
     ...(answer.cleanup_failures !== undefined
       ? { cleanup_failures: answer.cleanup_failures }
       : {}),
+    ...(answer.cleanup_notes !== undefined
+      ? { cleanup_notes: answer.cleanup_notes }
+      : {}),
     ...(answer.store_failure !== undefined
       ? { store_failure: answer.store_failure }
       : {}),

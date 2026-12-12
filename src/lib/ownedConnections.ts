@@ -45,6 +45,13 @@
  * (connection 17 queues its logoff behind the connect); the site asks
  * `refuseWhenClosed(connection)` once the connect settled, so the caller gets
  * the refusal, never a connection whose session is gone.
+ *
+ * **One exception: the owner's own cleanup** (`withCleanupPermit`). A script
+ * run's cleanup stops its debugger after the run's latch, and that stop may
+ * need a connection the run no longer holds; inside the cleanup's own flow
+ * the same sites admit it, owned by the run and ended by its terminal close.
+ * Nothing else of a latched owner is admitted, and nothing at all once the
+ * process's shutdown began.
  */
 
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -167,6 +174,40 @@ function retained(connection: OwnedConnection): boolean {
   return owner !== undefined && retaining.has(owner);
 }
 
+/**
+ * The cleanup permit in force: the owner whose cleanup may still open a
+ * connection of its own after its latch (`withCleanupPermit`).
+ */
+const cleanupPermit = new AsyncLocalStorage<object>();
+/** The connections a cleanup permit admitted: connected and kept past their owner's latch. */
+const permitted = new WeakSet<OwnedConnection>();
+
+/**
+ * Runs `fn` — `owner`'s own cleanup — with a permit to open connections for
+ * `owner` although it is latched closed: what the cleanup still has to send
+ * (a script run's debugger, whose stop needs a control connection when only
+ * a polling one is left) goes through the same sites and the same ownership
+ * checks as any open, and the connection is `owner`'s — its terminal close
+ * ends it. Only inside `fn`'s own asynchronous flow: any other open of the
+ * latched owner (a handler still running) stays refused. Once the process's
+ * shutdown began the permit admits nothing.
+ */
+export function withCleanupPermit<T>(owner: object, fn: () => T): T {
+  return cleanupPermit.run(owner, fn);
+}
+
+/** Whether a cleanup permit of `owner` is in force here, and still admits (no process shutdown). */
+export function hasCleanupPermit(owner: object): boolean {
+  return !isLatched() && cleanupPermit.getStore() === owner;
+}
+
+/** Whether `owner` is closed to a new connection here: latched, and no cleanup permit of it in force. */
+function closedTo(owner: object | undefined): boolean {
+  if (isLatched()) return true;
+  if (owner !== undefined && cleanupPermit.getStore() === owner) return false;
+  return isLatched(owner);
+}
+
 /** Runs `fn` with `owner` as the instance a connection opened inside belongs to. */
 export function runAsOwner<T>(owner: object, fn: () => T): T {
   return ownerScope.run(owner, fn);
@@ -200,11 +241,14 @@ export function own(
     return;
   }
   owners.set(connection, owner);
-  if (isLatched(owner)) {
+  if (closedTo(owner)) {
     // Its owner's terminal close already ran: nothing would end it later.
     void endConnection(connection);
     throw new ClosedInstanceRefusal(isLatched());
   }
+  // Admitted by its owner's cleanup permit: its connect is not refused for
+  // the latch either (`refuseWhenClosed`).
+  if (isLatched(owner)) permitted.add(connection);
   owned.set(connection, { owner, role: options.role });
 }
 
@@ -216,7 +260,7 @@ export function own(
 export function refuseIfClosed(
   owner: object | undefined = currentOwner(),
 ): void {
-  if (isLatched(owner)) throw new ClosedInstanceRefusal(isLatched());
+  if (closedTo(owner)) throw new ClosedInstanceRefusal(isLatched());
 }
 
 /**
@@ -227,6 +271,9 @@ export function refuseIfClosed(
 export function refuseWhenClosed(connection: OwnedConnection): void {
   if (!owners.has(connection)) return;
   if (!isLatched(owners.get(connection))) return;
+  // A cleanup permit's connection outlives its owner's latch; the process's
+  // shutdown ends it like any other.
+  if (permitted.has(connection) && !isLatched()) return;
   void endConnection(connection);
   throw new ClosedInstanceRefusal(isLatched());
 }

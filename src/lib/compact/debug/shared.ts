@@ -67,9 +67,10 @@ export function refuseOtherKind(
 }
 
 /**
- * The instance's debugger for this call. `opens`: the tool may open the debug
- * state — without a handle while the debugger holds none; a handle given is
- * checked as on every other call.
+ * The instance's debugger for this call — in a script's call its run's own,
+ * with the run's state. `opens`: the tool may open the debug state — without
+ * a handle while the debugger holds none; a handle given is checked as on
+ * every other call.
  */
 export function debuggerFor(
   context: OutOfFlowContext,

@@ -210,6 +210,13 @@
     "why": "each recorded connection's owner, kept past its end, so refuseWhenClosed knows whether the instance a settling connect belongs to was latched closed meanwhile"
   },
   {
+    "file": "src/lib/ownedConnections.ts",
+    "function": "permitted",
+    "site": "WeakSet<OwnedConnection>",
+    "end": "none needed: keyed weakly; it only marks the connections an owner's cleanup permit admitted after its latch (withCleanupPermit), which are recorded in `owned` like any other and end by their owner's terminal close or the process's logoffs",
+    "why": "a permitted connection's connect is not refused for its owner's latch (refuseWhenClosed); the process's shutdown still ends it"
+  },
+  {
     "file": "src/lib/packageSessions.ts",
     "function": "openFreshConnection",
     "site": "createAbapConnection",
@@ -299,5 +306,19 @@
     "site": "Set<IAbapConnection>",
     "end": "drop() at the run's cleanup clears it; each entry leaves it when its connection ends (whenEnded); holds no end of its own \u2014 the connections are the run's, ended by its cleanup",
     "why": "the run's connections its source is bound to (attach)"
+  },
+  {
+    "file": "src/lib/scriptRuns/runDebugger.ts",
+    "function": "runDebugger",
+    "site": "liveAmdpPorts",
+    "end": "the run's cleanup, before its sessions end and its connections are logged off: the run's debugger is ended (RunDebugger.end: the debug sessions' own stop, closeConnection / dropConnection = endConnection); any left \u2014 a stop that failed, the host's shutdown, where the debugger is sent nothing \u2014 by closeOwnedConnections(run) and the process's logoffs (forceClose); owned by the run (runAsOwner(run), role state), so no instance's close cuts them; an open pending when the cleanup begins is ended on arrival (the run is latched)",
+    "why": "a script run's own AMDP session's connections, opened by the port's openStateful from the connection of the call's session"
+  },
+  {
+    "file": "src/lib/scriptRuns/runDebugger.ts",
+    "function": "runDebugger",
+    "site": "liveDebugPorts",
+    "end": "the run's cleanup, before its sessions end and its connections are logged off: the run's debugger is ended (RunDebugger.end: the debug sessions' own stop, closeConnection / dropConnection = endConnection); any left \u2014 a stop that failed, the host's shutdown, where the debugger is sent nothing \u2014 by closeOwnedConnections(run) and the process's logoffs (forceClose); owned by the run (runAsOwner(run), role state), so no instance's close cuts them; an open pending when the cleanup begins is ended on arrival (the run is latched)",
+    "why": "a script run's own debug session's connections, opened by the port's openStateful from the connection of the call's session; the control connection its cleanup's stop needs is opened under the run's cleanup permit"
   }
 ]

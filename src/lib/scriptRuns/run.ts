@@ -30,7 +30,12 @@
  *   nested calls in flight. The cleanup's first
  *   step joins them: every nested call ended, each sub-run's cleanup done,
  *   before anything of this run is ended.
- * - **Cleanup**, in order: (0) its sub-runs joined; (a) the child confirmed exited — its `exit`
+ * - **Cleanup**, in order: (0) its sub-runs joined; (0') its own debugger
+ *   ended (`endDebugger`) on the connections it still holds — the listener
+ *   stopped, a held debuggee released, the breakpoints deleted; what could
+ *   not be undone is a cleanup failure, what SAP keeps after a final
+ *   refusal a cleanup note; at the host's shutdown nothing is sent —;
+ *   (a) the child confirmed exited — its `exit`
  *   event, after a `SIGKILL` if it is still alive; a kill that fails leaves
  *   it owned (`liveChildren`, killed again at shutdown) and is a cleanup
  *   failure; (a') every session of the run ended on its own, all at once
@@ -190,6 +195,16 @@ export interface RunContext {
    * before the run's other logoffs.
    */
   endSessions(signal: AbortSignal): Promise<boolean>;
+  /**
+   * Ends the run's own debugger, where its context has one (`runDebugger`),
+   * on the connections the run still holds: asked after its sub-runs ended,
+   * before its sessions end. `shutdown` is aborted by the host's shutdown
+   * alone: then nothing is sent. Never throws.
+   */
+  endDebugger?(shutdown: AbortSignal): Promise<{
+    readonly failures: readonly string[];
+    readonly notes: readonly string[];
+  }>;
   /** The run's state and held locks let go; a late handler repopulates nothing. */
   dispose(): Promise<void>;
   /** Where the run's own lines go (a runner fault's cause); none, nothing is logged. */
@@ -277,6 +292,10 @@ export const LOGOFF_NOT_COMPLETED_WORDS =
 /** Cleanup (b'): a lock the script left held, not released before its session's logoff. */
 export const LOCK_NOT_RELEASED_WORDS =
   "a lock the script left held could not be released; its session's logoff follows";
+
+/** Cleanup (0'): the words before what the end of the run's debugger could not undo. */
+export const DEBUGGER_NOT_ENDED_WORDS =
+  "the run's debugger could not be ended completely; what is left ends with the run's logoff, or stays on the system until its listener is stopped";
 
 /** Cleanup (c): the run's state could not be let go. */
 export const STATE_NOT_DISPOSED_WORDS =
@@ -879,9 +898,19 @@ export class ScriptRun {
     while (this.nested.size > 0) {
       await Promise.all([...this.nested].map((entry) => entry.ended));
     }
-    // (The run's own debugger is cleaned up here: after its sub-runs
-    // ended, before its sessions end and its connections are logged off.)
     const failures: string[] = [];
+    const notes: string[] = [];
+    // The run's own debugger, after its sub-runs ended and before its
+    // sessions end and its connections are logged off: its stop is sent on
+    // connections still live. On the host's shutdown nothing is sent — the
+    // process's logoffs end what it held.
+    try {
+      const debugged = await this.context?.endDebugger?.(this.releases.signal);
+      failures.push(...(debugged?.failures ?? []));
+      notes.push(...(debugged?.notes ?? []));
+    } catch {
+      failures.push(DEBUGGER_NOT_ENDED_WORDS);
+    }
     if (!(await this.childEnded())) failures.push(CHILD_NOT_ENDED_WORDS);
     await ending;
     // A lock the script left is released in its own session before that
@@ -906,7 +935,7 @@ export class ScriptRun {
     } catch {
       failures.push(STATE_NOT_DISPOSED_WORDS);
     }
-    this.terminal = this.record(failures);
+    this.terminal = this.record(failures, notes);
     let kept = false;
     let sessionEnded = false;
     try {
@@ -926,7 +955,10 @@ export class ScriptRun {
   }
 
   /** The terminal record (spec §4). */
-  private record(failures: readonly string[]): ScriptRunAnswer {
+  private record(
+    failures: readonly string[],
+    notes: readonly string[],
+  ): ScriptRunAnswer {
     const end =
       this.decided?.state === 'finished' ? this.decided.end : this.scriptEnd;
     const error =
@@ -950,6 +982,7 @@ export class ScriptRun {
       calls: this.calls,
       log: [...this.log],
       ...(failures.length > 0 ? { cleanup_failures: [...failures] } : {}),
+      ...(notes.length > 0 ? { cleanup_notes: [...notes] } : {}),
     };
   }
 }

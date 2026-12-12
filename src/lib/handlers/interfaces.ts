@@ -130,6 +130,13 @@ export interface HandlerEntry<R extends ToolResultLike = ToolResultLike> {
    */
   readonly scriptRunStart?: true;
   /**
+   * A debugger tool a script may call: in a script run the debug state it
+   * works on is the run's own (one debugger per run, ended by the run's
+   * cleanup), and the only `state_handle` its call may give is the one that
+   * run's debugger answered.
+   */
+  readonly scriptDebugger?: true;
+  /**
    * The lock handle the call would be sent under, read from its arguments
    * as the SDK parsed them; `undefined` when it is sent under none. The
    * server refuses a handle its instance does not hold before it takes a

@@ -40,7 +40,11 @@ export function declaredReadOnly(
 export interface MappedTool {
   readonly entry: Pick<
     HandlerEntry,
-    'connectionless' | 'scriptExcluded' | 'scriptResource' | 'scriptRunStart'
+    | 'connectionless'
+    | 'scriptExcluded'
+    | 'scriptResource'
+    | 'scriptRunStart'
+    | 'scriptDebugger'
   >;
   readonly readOnly: boolean;
 }
@@ -160,7 +164,9 @@ export interface SessionPlace {
 /**
  * The library steps' options: `notOfferedWords` — an unknown name is
  * answered `not a tool of this channel` (only on the paths an exporter
- * configured; the 26.2.0 server path leaves it to `execute`) —; `place` —
+ * configured; the 26.2.0 server path leaves it to `execute`) —;
+ * `ownStateHandle` — the run's own state's handle, for the debugger tools'
+ * `state_handle` —; `place` —
  * takes the call's place in its session's order, at once, in the order the
  * calls came, and settles once the session's turn is the call's
  * (`RequestAbortedError` once the call's signal is aborted).
@@ -168,6 +174,13 @@ export interface SessionPlace {
 export interface LibraryDispatchOptions<P extends SessionPlace> {
   readonly notOfferedWords: boolean;
   place(signal: AbortSignal): Promise<P>;
+  /**
+   * The handle of the run's own state, where the path gives a run one (the
+   * strategy-backed server): the only `state_handle` a debugger tool's call
+   * may give (`scriptExclusion`). Absent (the exporter's paths, which serve
+   * no debugger): the argument is refused on every tool.
+   */
+  readonly ownStateHandle?: (() => string) | undefined;
 }
 
 /**
@@ -270,7 +283,12 @@ export async function libraryDispatch<P extends SessionPlace>(
   }
   // 3. The exclusions: the strategy is not consulted.
   if (mapped !== undefined) {
-    const excluded = scriptExclusion(mapped.entry, name, args);
+    const excluded = scriptExclusion(
+      mapped.entry,
+      name,
+      args,
+      options.ownStateHandle,
+    );
     if (excluded !== undefined) return excluded;
   }
   // The call's place in its session's order, taken now — in the order the

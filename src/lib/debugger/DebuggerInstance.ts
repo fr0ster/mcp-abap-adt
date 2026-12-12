@@ -1,9 +1,10 @@
 import type { HandlerContext } from '../../handlers/interfaces';
 import type { StatePart } from '../state/InstanceState';
-import { AmdpSession } from './AmdpSession';
+import { AmdpSession, type AmdpSessionPorts } from './AmdpSession';
 import {
   DebugCleanupError,
   DebugSession,
+  type DebugSessionPorts,
   type DebugView,
 } from './DebugSession';
 import { type DebugFailure, thrownFailure } from './failures';
@@ -21,6 +22,12 @@ import { liveAmdpPorts, liveDebugPorts } from './ports';
  */
 function cleanupErrorOf(thrown: unknown): DebugCleanupError | undefined {
   return thrown instanceof DebugCleanupError ? thrown : undefined;
+}
+
+/** The ports of a debugger's two sessions. */
+export interface DebuggerPorts {
+  readonly abap: DebugSessionPorts<HandlerContext>;
+  readonly amdp: AmdpSessionPorts<HandlerContext>;
 }
 
 /** One server instance's debugger — a part of its state: both kinds, the SAP ids. */
@@ -135,8 +142,17 @@ export class DebuggerInstance implements StatePart {
    * (`endWaits`), then both sides stop.
    */
   async dispose(): Promise<void> {
+    await this.end();
+  }
+
+  /**
+   * The end, answering what `dispose()` drops: the notes that are no debt
+   * (SAP's final refusal, the breakpoints it keeps). A script run's cleanup
+   * keeps them in the run's answer.
+   */
+  async end(): Promise<DebugFailure[]> {
     this.amdp.endWaits?.();
-    await this.stop();
+    return this.stop();
   }
 }
 
@@ -150,12 +166,19 @@ export function createDebuggerInstance(
     stated: boolean;
     terminalStated?: boolean;
   } = resolveDebuggerIds(),
-  options: { breakpointConflict?: BreakpointConflict } = {},
+  options: {
+    breakpointConflict?: BreakpointConflict;
+    /** The sessions' ports; the live ones when absent. */
+    ports?: DebuggerPorts | undefined;
+    /** A script run's debugger: see `DebugSessionOptions.keepEnded`. */
+    keepEnded?: boolean;
+  } = {},
 ): DebuggerInstance {
   return new DebuggerInstance({
-    abap: new DebugSession(liveDebugPorts(), ids, {
+    abap: new DebugSession(options.ports?.abap ?? liveDebugPorts(), ids, {
       breakpointConflict: resolveBreakpointConflict(options.breakpointConflict),
+      ...(options.keepEnded === true ? { keepEnded: true } : {}),
     }),
-    amdp: new AmdpSession(liveAmdpPorts()),
+    amdp: new AmdpSession(options.ports?.amdp ?? liveAmdpPorts()),
   });
 }

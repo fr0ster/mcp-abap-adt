@@ -58,7 +58,9 @@ export function outOfFlowHandler<A, R>(
  * create: a starting tool — nothing of ours refuses it; SAP's answer to a
  * listener of the same user (see `ids.ts`) reaches the model as it is.
  * use: the handle must be this instance's with state held. Either way the
- * sessions are bound to this call's context.
+ * sessions are bound to this call's context. In a script's call the state
+ * and the debugger are its run's own (`runDebugger`): the handle checked is
+ * the run's, and the model's session on the instance is not reached.
  */
 export function requireDebugger(
   context: OutOfFlowContext,

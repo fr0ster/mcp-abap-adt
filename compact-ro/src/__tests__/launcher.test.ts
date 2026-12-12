@@ -70,7 +70,7 @@ describe('mcp-abap-adt-compact-ro', () => {
     assert.ok(!stderr.join('\n').includes('--exposition=<'));
   });
 
-  it('serves the read-only set without the data tool: 25 tools (HandlerAbapGitGet, HandlerBatch among them), the background-run tools, the script-run tools, none of a leftover-session logoff', () => {
+  it('serves the read-only set without the data tool: 26 tools (HandlerAbapGitGet, HandlerBatch among them), the background-run tools, the script-run tools, none of a leftover-session logoff', () => {
     assert.deepStrictEqual(
       shape(readOnlyToolSet),
       shape(
@@ -81,8 +81,9 @@ describe('mcp-abap-adt-compact-ro', () => {
       ),
     );
     const toolNames = shape(readOnlyToolSet).flatMap((g) => g.tools);
-    assert.equal(toolNames.length, 25);
+    assert.equal(toolNames.length, 26);
     assert.ok(toolNames.includes('HandlerGetPartial'));
+    assert.ok(toolNames.includes('HandlerScriptRuns'));
     assert.equal(readOnlyToolSet.backgroundRuns, true);
     assert.equal(readOnlyToolSet.scriptRuns, true);
   });

@@ -3,7 +3,7 @@
 ## Why
 
 On tiny the model works only through scripts and resources. Everywhere else scripts are the cheaper way, because a
-deterministic pipeline saves model turns and context. Measured runs in the bench showed three things:
+deterministic pipeline saves model turns and context. Trial runs showed three things:
 
 - the model reaches for scripts only when it knows what they can call;
 - the model uses library scripts and trusts script results only when a hint tells it they come from the same MCP;
@@ -83,7 +83,7 @@ This task gives the model, on our servers and on any embedder's server, three th
 - **Guides by object class**, each a short handwritten text plus the generated tool list. The classes are listed
   in §3.
 - **The analytics core is three scripts:** the corpus, the dependency (object) graph, and the call graph. They are
-  taken from the bench (`~/prj/mcp-test/bench/abap-analysis/quickjs/`), analysed and improved, not copied.
+  taken from earlier experimental scripts, analysed and improved, not copied.
   - Resources follow the analysis granularity: one resource per unit and level. Its description is
     `<TYPE> <OBJECT> / <level> <PART>: <what>`, and resources carry a description, no name.
   - There is always also the full code of each unit an analysis reads: the whole method, event block or procedure.
@@ -98,7 +98,7 @@ This task gives the model, on our servers and on any embedder's server, three th
   - how the scripts combine.
 
   The same text goes into a user doc.
-- **The script hint** is the approved draft (`~/.config/mcp-abap-adt/drafts/script-hint-2026-12-11.md`), served as
+- **The script hint** is the owner-approved text (2026-12-11), served as
   `mcp-abap://guide/scripts`. It is dynamic per server:
   - it names `WriteScript`, the run tools and the session-key bound N only where they exist;
   - it is updated for what a script may now call: `RunScript` sub-runs and the debugger.
@@ -106,8 +106,7 @@ This task gives the model, on our servers and on any embedder's server, three th
   to call a tool directly.
 - **Release gates:**
   - each library script, run by its URI with real args on the on-premise test system, gives the documented result;
-  - the guides and the hint are tested by giving an LLM a task in `~/prj/mcp-test/bench` and checking that it picks
-    library scripts, uses parallel session keys and resources, and reaches the goal in few turns.
+  - the guides, the hint and the library are checked with an LLM by the owner, outside the repository.
 - **Script errors are the script author's responsibility.** A library script does what its header says; the server
   does not guard against its mistakes.
 
@@ -237,7 +236,7 @@ This task gives the model, on our servers and on any embedder's server, three th
 - **Compact coverage:** compact has `HandlerGet`, `HandlerGetPartial`, `HandlerWhereUsed`, `HandlerSearch`. If a
   call of a core script has no compact equivalent, the implementer stops and brings it to the owner. The plan does
   not ship a reduced compact version silently (my call).
-- **The three analytics scripts.** Each is self-contained: the bench's `resources.js` helper is inlined, and a
+- **The three analytics scripts.** Each is self-contained: the shared resource helper of the earlier scripts is inlined, and a
   script is run alone.
   - **corpus:** discovers and reads the objects of a scope (package, object list), with partial reads. It writes a
     resource per unit and level with the description format above, the full code of each unit, a corpus index
@@ -290,16 +289,8 @@ script by URI or write one, and pass data through resources. The other binaries 
   - tiny's prompts.
 - **Live** (on premise, test user, through the MCP endpoint handlers): each analytics script, core on the core
   server and compact on the compact server, run by URI with real args, gives the documented resources.
-- **LLM gate** (owner, 2026-12-13), in `~/prj/mcp-test/bench`, on the same system and the same task as the D1
-  runs, compared with an agent on arc-1:
-  - **Mode 1, scripts named:** the test agent is told which library scripts to use. This checks that the scripts
-    and their descriptions work on their own.
-  - **Mode 2, scripts found:** the test agent gets only the guides, the hint and the library, and must find the
-    path itself. It must solve the task no worse than the agent with arc-1, and spend fewer tokens than it.
-  - Each mode runs 3 times on tiny and 3 times on the compact server; the medians decide.
-  - A run counts only when its result is correct and it ran at least one library script by URI. The medians of
-    requests and input tokens must also be no worse than D1's.
-  - The arc-1 agent runs 3 times on the same task, and its median is the baseline for mode 2.
+- **LLM check:** the owner runs his own comparison with an LLM outside the repository; it is not part of the
+  repository's tests or docs.
 
 ## Docs
 

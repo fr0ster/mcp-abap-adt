@@ -24,6 +24,7 @@
  * @calls DescribeByList
  * @calls GetPackage
  * @calls GetObjectVersions
+ * @calls GetEnhancements
  * @calls WriteResource
  * @set core
  * @group analytics
@@ -1097,6 +1098,9 @@ function namespaceOf(name) {
   return undefined;
 }
 
+/** Every entry of the development's requests, as they list it: { pgmid, type, name, request }. */
+const requestEntries = [];
+
 /** The objects of a transport, as the corpus reads them: { type, name }; a function module's group found by a search. */
 async function transportObjects(number, key) {
   const read = await call(
@@ -1109,6 +1113,7 @@ async function transportObjects(number, key) {
     const pgmid = String(entry.pgmid ?? 'R3TR').toUpperCase();
     const type = String(entry.type ?? '').toUpperCase();
     const name = String(entry.name ?? '').toUpperCase();
+    requestEntries.push({ pgmid, type, name, request: number });
     if (pgmid === 'R3TR' && READ_TYPES[type] !== undefined) objects.push({ type: READ_TYPES[type], name });
     else if (pgmid === 'LIMU' && CLASS_PARTS.has(type)) objects.push({ type: 'CLAS/OC', name: name.slice(0, 30).trim() });
     else if (pgmid === 'LIMU' && type === 'FUNC') objects.push({ type: 'FUNC', name });
@@ -1194,6 +1199,207 @@ async function transportsOf(root) {
     developmentGaps.push({ object: `${root.type} ${root.name}`, code: 'versions_unread', message: String(error?.message ?? error) });
     return [];
   }
+}
+
+// ---- what the development changes in standard objects --------------------------
+
+/**
+ * The blocks the Modification Assistant marks in a source: each opened by
+ * `*{   <KIND> <REQUEST> <n>` and closed by `*}   <KIND>`, read by plain
+ * code: { kind, request, number, first_line, last_line, text }.
+ */
+function markedBlocks(text) {
+  const blocks = [];
+  let open;
+  text.split('\n').forEach((line, at) => {
+    if (open === undefined) {
+      if (!line.startsWith('*{')) return;
+      const words = line
+        .slice(2)
+        .split(' ')
+        .flatMap((word) => word.split('\t'))
+        .filter((word) => word !== '');
+      open = {
+        kind: String(words[0] ?? '').toUpperCase(),
+        request: String(words[1] ?? '').toUpperCase(),
+        number: words[2] ?? null,
+        first_line: at + 1,
+        lines: [line],
+      };
+      return;
+    }
+    open.lines.push(line);
+    if (line.startsWith('*}')) {
+      blocks.push({
+        kind: open.kind,
+        request: open.request,
+        number: open.number,
+        first_line: open.first_line,
+        last_line: at + 1,
+        text: open.lines.join('\n'),
+      });
+      open = undefined;
+    }
+  });
+  return blocks;
+}
+
+/**
+ * The modifications the development's requests carry: each standard
+ * include or program of a request (outside the namespace) read once, its
+ * marked blocks of the development's requests its modification units; the
+ * rest of it one step outside the development. A source without a marked
+ * block of the development is a gap: a change not marked (a direct update
+ * under a modification key) is not read by marks.
+ */
+async function readModifications() {
+  const own = new Set(development.transports);
+  const seen = new Set();
+  const wanted = [];
+  for (const entry of requestEntries) {
+    if (development.namespace !== undefined && entry.name.startsWith(development.namespace)) continue;
+    const type = entry.type === 'REPS' ? 'PROG/I' : entry.type === 'PROG' && entry.pgmid === 'R3TR' ? 'PROG/P' : undefined;
+    if (type === undefined) {
+      if (entry.type === 'FUNC' || entry.type === 'METH') {
+        modificationGaps.push({ object_type: `${entry.pgmid} ${entry.type}`, object_name: entry.name, code: 'modification_unread', message: 'its marks are not read for this kind of entry' });
+      }
+      continue;
+    }
+    const key = `${type} ${entry.name}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    wanted.push({ type, name: entry.name });
+  }
+  return inLanes(wanted, async (object, key) => {
+    let text;
+    try {
+      const read = await call(
+        object.type === 'PROG/I' ? 'GetInclude' : 'GetProgram',
+        object.type === 'PROG/I' ? { include_name: object.name } : { program_name: object.name },
+        key,
+      );
+      text = String(read.source ?? read.source_part?.text ?? '');
+    } catch (error) {
+      modificationGaps.push({ object_type: object.type, object_name: object.name, code: 'read_failed', message: String(error?.message ?? error) });
+      return undefined;
+    }
+    const blocks = markedBlocks(text).filter((block) => own.has(block.request));
+    if (blocks.length === 0) {
+      modificationGaps.push({ object_type: object.type, object_name: object.name, code: 'modification_unmarked', message: 'no marked block of the development: a change not marked is not read' });
+      return undefined;
+    }
+    const main = object.type.slice(0, 4);
+    const units = [];
+    for (const block of blocks) {
+      const unit = `${main} ${object.name} / modification ${block.first_line}`;
+      const description = `${unit}: ${block.kind} ${block.request}`;
+      const uri = await write(block.text, description, 'text/plain', key);
+      units.push({
+        uri,
+        description,
+        unit,
+        object_type: object.type,
+        object_name: object.name,
+        level: 'modification',
+        part: String(block.first_line),
+        name: String(block.first_line),
+        kind: block.kind,
+        request: block.request,
+        complete: true,
+        segments: [{ include: object.name, first_line: block.first_line, last_line: block.last_line, unit_line: 1 }],
+      });
+    }
+    const description = `${main} ${object.name} / object ${object.name}: modifications, outside the development`;
+    const uri = await write(JSON.stringify({ object_type: object.type, object_name: object.name, boundary: true, elements: [], declarations: [], units }), description, 'application/json', key);
+    return {
+      item: { ...object },
+      depth: null,
+      boundary: true,
+      kind: 'modification',
+      changes: `${object.type} ${object.name}`,
+      object: { object_type: object.type, object_name: object.name, uri, description, units: units.length },
+      units,
+      gaps: [],
+      candidates: [],
+      refs: [],
+    };
+  });
+}
+
+/** What modifications and enhancements could not be read. */
+const modificationGaps = [];
+
+/**
+ * The enhancement implementations the development holds: those that hook
+ * the standard objects the walk reached one step outside it (GetEnhancements
+ * per object), kept when they are in the development's requests, or in its
+ * package hierarchy (their packages in one batch). Each is a development
+ * unit, its source read; the standard object stays a boundary node.
+ */
+async function readEnhancements(boundaries) {
+  const kinds = { 'PROG/P': 'program', 'CLAS/OC': 'class', 'FUGR/F': 'function_group' };
+  const hooked = boundaries.filter((object) => kinds[object.type] !== undefined);
+  const found = await inLanes(hooked, async (object, key) => {
+    try {
+      const read = await call('GetEnhancements', { object_name: object.name, object_type: kinds[object.type], detail: 'medium' }, key);
+      return (read.enhancements ?? []).map((enhancement) => ({ object, enhancement }));
+    } catch (error) {
+      modificationGaps.push({ object_type: object.type, object_name: object.name, code: 'enhancements_unread', message: String(error?.message ?? error) });
+      return [];
+    }
+  });
+  const requested = new Set(
+    requestEntries.filter((entry) => entry.type === 'ENHO').map((entry) => entry.name),
+  );
+  const all = found.flat().map((each) => ({ ...each, name: String(each.enhancement.name ?? '').toUpperCase() }));
+  const unknown = all.filter((each) => !requested.has(each.name));
+  const packages = unknown.length === 0 ? new Map() : await packagesOf(unknown.map((each) => ({ type: 'ENHO/XHH', name: each.name })));
+  const kept = all.filter(
+    (each) => requested.has(each.name) || development.packages.has(String(packages.get(`ENHO/XHH ${each.name}`) ?? '').toUpperCase()),
+  );
+  return inLanes(kept, async ({ object, enhancement, name }, key) => {
+    const text = String(enhancement.sourceCode ?? '');
+    const unit = `ENHO ${name} / enhancement ${name}`;
+    const description = `${unit}: full code`;
+    const uri = await write(text, description, 'text/plain', key);
+    const units = [
+      {
+        uri,
+        description,
+        unit,
+        object_type: 'ENHO/XHH',
+        object_name: name,
+        level: 'enhancement',
+        part: name,
+        name,
+        complete: true,
+        segments: [{ include: name, first_line: 1, last_line: text === '' ? 0 : text.split('\n').length, unit_line: 1 }],
+      },
+    ];
+    const resource = `ENHO ${name} / object ${name}: enhancement of ${object.type.slice(0, 4)} ${object.name}`;
+    const objectUri = await write(
+      JSON.stringify({ object_type: 'ENHO/XHH', object_name: name, changes: `${object.type} ${object.name}`, elements: [], declarations: [], units }),
+      resource,
+      'application/json',
+      key,
+    );
+    return {
+      item: {
+        type: 'ENHO/XHH',
+        name,
+        ...(packages.has(`ENHO/XHH ${name}`) ? { package: packages.get(`ENHO/XHH ${name}`) } : {}),
+      },
+      depth: null,
+      boundary: false,
+      kind: 'enhancement',
+      changes: `${object.type} ${object.name}`,
+      object: { object_type: 'ENHO/XHH', object_name: name, uri: objectUri, description: resource, units: 1 },
+      units,
+      gaps: [],
+      candidates: [],
+      refs: [],
+    };
+  });
 }
 
 
@@ -1307,6 +1513,11 @@ if (args.root !== undefined) {
     }
     level = [...next.values()];
   }
+  // What the development changes in standard objects: its modifications,
+  // read by their marks, and its enhancement implementations.
+  results.push(...(await readModifications()).filter((each) => each !== undefined));
+  const boundaries = results.filter((each) => each.boundary && each.kind === undefined).map((each) => each.item);
+  results.push(...(await readEnhancements(boundaries)).filter((each) => each !== undefined));
 } else {
   results.push(
     ...(await inLanes(objects, async (object, key) => ({ item: object, depth: 0, ...(await readObject(object, key)) }))),
@@ -1319,7 +1530,7 @@ const missing = results.filter((each) => each.item.package === undefined).map((e
 const looked = missing.length === 0 ? new Map() : await packagesOf(missing);
 
 const units = results.flatMap((each) => each.units);
-const gaps = [...results.flatMap((each) => each.gaps), ...walkGaps, ...developmentGaps];
+const gaps = [...results.flatMap((each) => each.gaps), ...walkGaps, ...developmentGaps, ...modificationGaps];
 const candidates = results.flatMap((each) => each.candidates);
 
 const candidatesUri = await write(
@@ -1347,6 +1558,7 @@ const indexUri = await write(
       package: each.item.package ?? looked.get(objectKey(each.item)) ?? null,
       in_development: each.boundary !== true,
       boundary: each.boundary === true,
+      ...(each.kind === undefined ? {} : { kind: each.kind, changes: each.changes }),
       ...(args.root !== undefined ? { via: each.item.via } : {}),
     })),
     ...(args.root !== undefined

@@ -29,6 +29,7 @@ import {
   DYNAMIC_LINE,
   FixtureServer,
   type FixtureUnit,
+  MODIFIED_TEXT,
   PACKAGE,
   Q_STATIC_LINE,
   R_MAIN,
@@ -636,7 +637,9 @@ for (const set of SETS) {
         { depth: 0, objects: 1, units: 2, boundary: 0 },
         { depth: 1, objects: 4, units: 3, boundary: 2 },
       ]);
-      assert.equal(answer.objects, 5);
+      // The walk's five, and what the development changes: the modified
+      // include, and on core the enhancement it reads.
+      assert.equal(answer.objects, set === 'core' ? 7 : 6);
       const fg = entryOf(server, answer, 'ZFG');
       assert.equal(fg.depth, 1);
       assert.deepEqual(fg.via, {
@@ -661,13 +664,22 @@ for (const set of SETS) {
       if (set === 'core') {
         assert.deepEqual(
           named.map((call) => namesOf(call.args)),
-          [['ZROOT'], ['ZCL_NOWHERE', 'Z_FM'], ['SAPDBZLDB', 'ZOTHER', 'ZSUB']],
+          [
+            ['ZROOT'],
+            ['ZCL_NOWHERE', 'Z_FM'],
+            ['SAPDBZLDB', 'ZOTHER', 'ZSUB'],
+            // The enhancements' packages not known from the requests,
+            ['ZENH_FOREIGN'],
+            // then every package still unknown, in one batch.
+            ['RSTD_INC', 'ZENH_LDB'],
+          ],
         );
       } else {
         const searched = named.map((call) =>
           stringOf(objectOf(call.args).object_name),
         );
         assert.deepEqual(searched.sort(), [
+          'RSTD_INC',
           'SAPDBZLDB',
           'ZCL_NOWHERE',
           'ZOTHER',
@@ -780,7 +792,8 @@ for (const set of SETS) {
         { depth: 1, objects: 4, units: 3, boundary: 2 },
         { depth: 2, objects: 1, units: 1, boundary: 0 },
       ]);
-      assert.equal(answer.gaps, 1);
+      // Compact also names the enhancement it cannot read.
+      assert.equal(answer.gaps, set === 'core' ? 1 : 2);
       const index = resourceJson(server, stringOf(answer.index_uri));
       const [gap] = listOf(index.gaps).map(objectOf);
       assert.ok(gap !== undefined);
@@ -907,7 +920,9 @@ for (const set of SETS) {
         for (const entry of listOf(index.objects).map(objectOf)) {
           assert.equal(typeof entry.package, 'string', JSON.stringify(entry));
           assert.notEqual(entry.package, '', JSON.stringify(entry));
-          assert.equal(typeof entry.depth, 'number', JSON.stringify(entry));
+          if (entry.kind === undefined) {
+            assert.equal(typeof entry.depth, 'number', JSON.stringify(entry));
+          }
         }
       }
     });
@@ -1142,5 +1157,90 @@ for (const set of SETS) {
         assert.ok(declared(set, 'impact').includes(tool), tool);
       }
     });
+  });
+}
+
+for (const set of SETS) {
+  describe(`analytics/${set}/corpus.js: what a development changes in standard objects`, () => {
+    it('reads a modification by its marks: each block of the development’s request a unit, another development’s block left out, the rest of the object one step outside', async () => {
+      const server = new FixtureServer();
+      const answer = await corpusOf(set, server, {
+        root: { type: 'PROG', name: 'ZROOT' },
+        development: DEVELOPMENT,
+        depth: 1,
+      });
+      const lines = MODIFIED_TEXT.split('\n');
+      const block = (from: number, to: number) =>
+        lines.slice(from - 1, to).join('\n');
+      for (const [description, text] of [
+        ['PROG RSTD_INC / modification 2: INSERT ZFXK900003', block(2, 4)],
+        ['PROG RSTD_INC / modification 6: REPLACE ZFXK900003', block(6, 9)],
+        ['PROG RSTD_INC / modification 10: DELETE ZFXK900003', block(10, 12)],
+      ] as const) {
+        assert.equal(server.described(description)?.text, text, description);
+      }
+      assert.equal(
+        [...server.resources.values()].some((each) =>
+          each.description?.includes('ZFXK999999'),
+        ),
+        false,
+      );
+      const entry = entryOf(server, answer, 'RSTD_INC');
+      assert.deepEqual(
+        [entry.kind, entry.changes, entry.boundary, entry.units],
+        ['modification', 'PROG/I RSTD_INC', true, 3],
+      );
+    });
+
+    it(
+      set === 'core'
+        ? 'reads an enhancement implementation of the development as its unit, linked to the standard program it hooks'
+        : 'names an enhancement implementation of the development as a gap: the compact set reads none',
+      async () => {
+        const server = new FixtureServer();
+        const answer = await corpusOf(set, server, {
+          root: { type: 'PROG', name: 'ZROOT' },
+          development: DEVELOPMENT,
+          depth: 1,
+        });
+        const index = resourceJson(server, stringOf(answer.index_uri));
+        const names = listOf(index.objects).map((each) =>
+          stringOf(objectOf(each).object_name),
+        );
+        assert.equal(names.includes('ZENH_FOREIGN'), false);
+        if (set === 'core') {
+          const entry = entryOf(server, answer, 'ZENH_LDB');
+          assert.deepEqual(
+            [entry.kind, entry.changes, entry.in_development, entry.boundary],
+            ['enhancement', 'PROG/P SAPDBZLDB', true, false],
+          );
+          assert.equal(
+            server.described('ENHO ZENH_LDB / enhancement ZENH_LDB: full code')
+              ?.text,
+            "  CALL FUNCTION 'Z_FM'.",
+          );
+          const graph = await graphOf(
+            set,
+            'dependency-graph',
+            server,
+            stringOf(answer.index_uri),
+          );
+          const edge = listOf(graph.edges)
+            .map(objectOf)
+            .find(
+              (each) =>
+                each.from === 'ENHO ZENH_LDB' && each.to === 'PROG SAPDBZLDB',
+            );
+          assert.ok(edge !== undefined, JSON.stringify(graph.edges));
+          assert.equal(edge.to, 'PROG SAPDBZLDB');
+          assert.deepEqual(edge.kinds, ['enhancement']);
+        } else {
+          assert.ok(
+            JSON.stringify(index.gaps).includes('enhancement_unread'),
+            JSON.stringify(index.gaps),
+          );
+        }
+      },
+    );
   });
 }

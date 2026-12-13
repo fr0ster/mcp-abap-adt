@@ -801,6 +801,8 @@ export class FixtureServer {
               this.connection !== undefined,
             )
           : refused('GetProgram: the fixture serves the metadata only');
+      case 'GetEnhancements':
+        return enhancementsOf(text(args, 'object_name'));
       case 'GetPackage':
         return packageOf(text(args, 'package_name'), false);
       case 'GetObjectVersions':
@@ -964,6 +966,18 @@ function metadataOf(
 function searched(args: JsonValue): McpResult {
   const name = (text(args, 'object_name') ?? '').toUpperCase();
   const items: JsonValue[] = [];
+  for (const hit of hitsOf(name)) {
+    if (hit.type === 'PROG/I') {
+      items.push({
+        object_type: hit.type,
+        object_name: hit.name,
+        package: hit.package,
+        parent: null,
+        role: 'result',
+        description: hit.name,
+      });
+    }
+  }
   for (const object of [...OBJECTS, ...LISTED, ...WALK]) {
     if (object.name === name) {
       items.push({
@@ -1003,6 +1017,24 @@ function hitsOf(
 ): { type: string; name: string; uri: string; package: string }[] {
   const hits: { type: string; name: string; uri: string; package: string }[] =
     [];
+  if (name === 'RSTD_INC') {
+    hits.push({
+      type: 'PROG/I',
+      name,
+      uri: '/sap/bc/adt/programs/includes/rstd_inc',
+      package: 'SAP_STD',
+    });
+  }
+  for (const enhancement of ENHANCEMENTS) {
+    if (enhancement.name === name) {
+      hits.push({
+        type: 'ENHO/XHH',
+        name,
+        uri: `/sap/bc/adt/enhancements/enhoxhh/${name.toLowerCase()}`,
+        package: enhancement.package,
+      });
+    }
+  }
   for (const object of [...OBJECTS, ...LISTED, ...WALK]) {
     if (object.name === name) {
       hits.push({
@@ -1086,8 +1118,45 @@ function textAnswer(
   };
 }
 
+/**
+ * A standard include the development modified: the Modification Assistant's
+ * marked blocks — an INSERT, a REPLACE (the old line kept as a comment) and
+ * a DELETE of the development's request, and an INSERT of another
+ * development's.
+ */
+export const MODIFIED_TEXT = [
+  '* standard include',
+  '*{   INSERT         ZFXK900003         1',
+  '  zcl_fix_b=>run( ).',
+  '*}   INSERT',
+  "  WRITE 'standard'.",
+  '*{   REPLACE        ZFXK900003         2',
+  "*\\  WRITE 'old'.",
+  "  WRITE 'new'.",
+  '*}   REPLACE',
+  '*{   DELETE         ZFXK900003         3',
+  "*  WRITE 'gone'.",
+  '*}   DELETE',
+  '*{   INSERT         ZFXK999999         1',
+  "  WRITE 'another development'.",
+  '*}   INSERT',
+].join('\n');
+
 /** An include's source, found among the objects' includes. */
 function includeOf(name: string | undefined, compact: boolean): McpResult {
+  if (name?.toUpperCase() === 'RSTD_INC') {
+    return textAnswer(
+      {
+        success: true,
+        include_name: 'RSTD_INC',
+        version: 'active',
+        part: 'source',
+        source: MODIFIED_TEXT,
+      },
+      compact,
+      'INCLUDE.source',
+    );
+  }
   for (const object of [...OBJECTS, ...LISTED, ...WALK]) {
     for (const include of object.includes ?? []) {
       if (include.name === name?.toUpperCase()) {
@@ -1118,10 +1187,12 @@ function transportOf(number: string | undefined, compact: boolean): McpResult {
       {
         success: true,
         transport_number: number,
-        count: 2,
+        count: 4,
         objects: [
           { pgmid: 'R3TR', type: 'CLAS', name: 'ZCL_DEEP', position: null },
           { pgmid: 'R3TR', type: 'CLAS', name: 'CL_STD_X', position: null },
+          { pgmid: 'LIMU', type: 'REPS', name: 'RSTD_INC', position: null },
+          { pgmid: 'R3TR', type: 'ENHO', name: 'ZENH_LDB', position: null },
         ],
       },
       compact,
@@ -1358,6 +1429,47 @@ function versionsOf(name: string | undefined): McpResult {
           transportRequest: DEVELOPMENT_TRANSPORT,
         },
       ],
+    },
+    false,
+    '',
+  );
+}
+
+/**
+ * The enhancement implementations hooking the standard program SAPDBZLDB:
+ * ZENH_LDB, in the development's request; ZENH_FOREIGN, in a package
+ * outside the development and in none of its requests.
+ */
+const ENHANCEMENTS: readonly {
+  readonly name: string;
+  readonly package: string;
+  readonly source: string;
+}[] = [
+  {
+    name: 'ZENH_LDB',
+    package: 'ZOTHER_PKG',
+    source: "  CALL FUNCTION 'Z_FM'.",
+  },
+  { name: 'ZENH_FOREIGN', package: 'ZOTHER_PKG', source: "  WRITE 'foreign'." },
+];
+
+/** GetEnhancements at detail medium: an object's enhancement implementations with their sources. */
+function enhancementsOf(name: string | undefined): McpResult {
+  const enhancements =
+    name === 'SAPDBZLDB'
+      ? ENHANCEMENTS.map((each) => ({
+          name: each.name,
+          type: 'ENHO',
+          sourceCode: each.source,
+        }))
+      : [];
+  return textAnswer(
+    {
+      object_name: name ?? '',
+      object_type: 'program',
+      detailed: false,
+      total_enhancements: enhancements.length,
+      enhancements,
     },
     false,
     '',

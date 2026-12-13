@@ -257,6 +257,9 @@ function namespaceOf(name) {
   return undefined;
 }
 
+/** Every entry of the development's requests, as they list it: { pgmid, type, name, request }. */
+const requestEntries = [];
+
 /** The objects of a transport, as the corpus reads them: { type, name }; a function module's group found by a search. */
 async function transportObjects(number, key) {
   const read = await call(
@@ -269,6 +272,7 @@ async function transportObjects(number, key) {
     const pgmid = String(entry.pgmid ?? 'R3TR').toUpperCase();
     const type = String(entry.type ?? '').toUpperCase();
     const name = String(entry.name ?? '').toUpperCase();
+    requestEntries.push({ pgmid, type, name, request: number });
     if (pgmid === 'R3TR' && READ_TYPES[type] !== undefined) objects.push({ type: READ_TYPES[type], name });
     else if (pgmid === 'LIMU' && CLASS_PARTS.has(type)) objects.push({ type: 'CLAS/OC', name: name.slice(0, 30).trim() });
     else if (pgmid === 'LIMU' && type === 'FUNC') objects.push({ type: 'FUNC', name });

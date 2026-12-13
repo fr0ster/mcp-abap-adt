@@ -472,6 +472,20 @@ for (const { unit, text } of texts) {
   addUses(objectId(unit.object_type, unit.object_name), unit.unit, text, unit.segments);
 }
 
+// An enhancement implementation hooks a standard object: the edge between them.
+for (const object of index.objects) {
+  if (object.kind !== 'enhancement' || typeof object.changes !== 'string') continue;
+  const cut = object.changes.indexOf(' ');
+  const type = object.changes.slice(0, cut);
+  const name = object.changes.slice(cut + 1);
+  const to = objectId(type, name);
+  if (!nodes.has(to)) {
+    nodes.set(to, { id: to, type: type.slice(0, 4), name, in_corpus: false, in_development: false, boundary: true });
+  }
+  const from = objectId(object.object_type, object.object_name);
+  edges.set(`${from}\n${to}`, { from, to, kinds: ['enhancement'], sites: [] });
+}
+
 const graph = {
   corpus: index.corpus,
   index_uri: args.index,

@@ -40,6 +40,22 @@ SAP once and kept in resources.
   - `package` — a package's classes, interfaces, programs and function groups; with
     `subpackages: true`, its subpackages' too;
   - `objects` — a list of `{ type, name }`, `type` one of `CLAS`, `INTF`, `PROG`, `FUGR`.
+- **What a development changes in standard SAP** (with `root`): a standard object is never part
+  of the development, but the change it made is.
+  - A **modification**: each standard include or program in the development's requests is read
+    once, and each block the Modification Assistant marked for one of the development's requests
+    (`*{ INSERT|REPLACE|DELETE <request> <n>` … `*}`, read by plain code) is a development unit,
+    `<TYPE> <OBJECT> / modification <line>: <KIND> <request>`; another development's blocks are left
+    out, and the rest of the object stays one step outside. A change not marked (a direct update
+    under a modification key) is a gap, as is a modified function module or method (its marks are
+    not read).
+  - An **enhancement implementation** (core): the enhancements hooking the standard objects the
+    walk reached one step outside, kept when they are in the development's requests or package
+    hierarchy, each a development unit `ENHO <NAME> / enhancement <NAME>: full code`, linked to the
+    object it hooks. Compact reads no enhancement: each one in the development's requests is a
+    gap.
+  - The index marks them `kind: modification | enhancement`, with `changes`, the standard object
+    they change.
 - **`name`** (optional) names the corpus; by default `<TYPE> <root> and what it reaches`,
   `TRANSPORT <request>`, `DEVC <package>`, or the first object.
 - Example: `{ root: { type: 'PROG', name: 'ZMY_REPORT' }, parallel: 4 }`, or

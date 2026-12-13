@@ -156,9 +156,18 @@ SAP once and kept in resources.
     `CLAS`, `INTF`, `PROG`, `FUGR`, or `FUNC` for a function module): the corpus reads the root,
     then every object its code names statically — a function module's function group, the
     program of `PERFORM … IN PROGRAM`, the program of `SUBMIT`, the classes and interfaces it calls
-    or uses, the program of a report's logical database — and so on **until it finds no new
-    object: the full closure**, standard objects included. `depth` (optional) stops it after that
-    many hops. Each object is read once; one that cannot be read is a gap and the walk goes on. A
+    or uses, the program of a report's logical database — and so on, **inside the development to
+    the full closure, and exactly one step outside it**: an object outside the development is read
+    as its outline alone (its elements and the signatures its outline answers — what an edge to it
+    needs), marked a boundary, and nothing it uses is followed. `depth` (optional) stops it earlier.
+  - **`development`** (with `root`, optional): `{ packages, transports, namespace }`, each
+    optional. An object is inside the development when its package is in the package hierarchy,
+    or when it is in one of the development's transport requests **and** in its namespace (an
+    object merely locked in a request with the development's is not). By default the hierarchy is
+    the root's main package (the top package above the root's package, below its structure
+    package) with all its subpackages; the namespace is the root's (`/NS/`, `Z`, `Y`; standard SAP
+    has none, so there only the packages count); the requests are those of the root's version
+    history (core; compact reads no version history — give them as `transports`). Each object is read once; one that cannot be read is a gap and the walk goes on. A
     call whose target is held in a variable is not followed: it stays a candidate. An `INCLUDE` is
     read with its main program. The names of one hop are resolved together (core: one
     `DescribeByList`; compact: one search per name, in parallel);
@@ -168,6 +177,22 @@ SAP once and kept in resources.
   - `package` — a package's classes, interfaces, programs and function groups; with
     `subpackages: true`, its subpackages' too;
   - `objects` — a list of `{ type, name }`, `type` one of `CLAS`, `INTF`, `PROG`, `FUGR`.
+- **What a development changes in standard SAP** (with `root`): a standard object is never part
+  of the development, but the change it made is.
+  - A **modification**: each standard include or program in the development's requests is read
+    once, and each block the Modification Assistant marked for one of the development's requests
+    (`*{ INSERT|REPLACE|DELETE <request> <n>` … `*}`, read by plain code) is a development unit,
+    `<TYPE> <OBJECT> / modification <line>: <KIND> <request>`; another development's blocks are left
+    out, and the rest of the object stays one step outside. A change not marked (a direct update
+    under a modification key) is a gap, as is a modified function module or method (its marks are
+    not read).
+  - An **enhancement implementation** (core): the enhancements hooking the standard objects the
+    walk reached one step outside, kept when they are in the development's requests or package
+    hierarchy, each a development unit `ENHO <NAME> / enhancement <NAME>: full code`, linked to the
+    object it hooks. Compact reads no enhancement: each one in the development's requests is a
+    gap.
+  - The index marks them `kind: modification | enhancement`, with `changes`, the standard object
+    they change.
 - **`name`** (optional) names the corpus; by default `<TYPE> <root> and what it reaches`,
   `TRANSPORT <request>`, `DEVC <package>`, or the first object.
 - Example: `{ root: { type: 'PROG', name: 'ZMY_REPORT' }, parallel: 4 }`, or
@@ -198,9 +223,13 @@ It writes:
   the line in the unit (and in its include), the statement and its kind — `CALL FUNCTION <var>`,
   `CALL METHOD (…)`, `PERFORM (…) IN PROGRAM`, `SUBMIT (…)`, `CREATE OBJECT … TYPE (…)`: a call
   whose target is known only at run time;
+- `<TYPE> <OBJECT> / object <OBJECT>: outline, outside the development` for each boundary object
+  (with `root`): its elements and declarations, no unit;
 - `<corpus> / corpus index`: JSON listing each object's resource with its URI and description, its
-  count of units, its **package** and its **hop** from the root (0 outside `root`) — so the scope can
-  be narrowed without reading a unit —, a program's `logical_database` (with
+  count of units, its **package**, its **hop** from the root (0 outside `root`), and
+  **`in_development`** and **`boundary`** — so the scope and the edge of the development can be
+  seen without reading a unit —, with `root` the `development` (its packages, namespace, requests
+  and the objects they carry), a program's `logical_database` (with
   `logical_database_program`) (with `root` also the reference that reached it; the names no search
   found, in `not_followed`; `by_depth`), the candidates' URI, the objects not read (a table, an
   include, …) and the gaps (a unit, or an `INCLUDE` of one, SAP did not answer, with SAP's error;
@@ -294,8 +323,11 @@ the judgement of the impact stays with the reader.
     function modules, are the targets;
   - `targets` — a list of `{ type, name }`, `type` one of `CLAS`, `INTF`, `PROG`, or `FUNC` for a
     function module (named `GROUP|FM`, or with `group`, or its group found by a search).
-- **`depth`** (optional) stops after that many hops of users; absent, the walk follows the users
-  until it finds no new one: the full closure.
+- **`development`** (optional): as the corpus takes it; by default the index's (a corpus from a
+  root), else the first target's. A user inside the development is followed to the closure; a
+  user outside it is shown with its call site, marked a boundary, and its own users are not
+  searched.
+- **`depth`** (optional) stops after that many hops of users.
 - Example: `{ targets: [{ type: 'CLAS', name: 'ZCL_MY_CLASS' }], parallel: 4 }`, or
   `{ index: '<index_uri>', depth: 1, parallel: 4 }`.
 
@@ -310,7 +342,8 @@ It returns `{ graph_uri, targets, users, edges, gaps, by_depth }`: the URI of th
 counts, the targets and users of each hop.
 
 It writes `<targets> / reverse dependency graph`, `<targets>` the corpus's name or the first target:
-JSON `{ targets, nodes, edges, gaps }`. A node is `{ id, type, name, package, depth }`; an edge is
+JSON `{ targets, development, nodes, edges, gaps }`. A node is `{ id, type, name, package, depth,
+in_development, boundary }`; an edge is
 `{ target, user, package, include, line, statement }`, one per line a user uses a target on (a use
 not in code has no include, line or statement); a gap is a where-used SAP refused.
 

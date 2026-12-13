@@ -997,6 +997,7 @@ export function detachedContext(
             ),
       ),
     endDebugger: (shutdown) => debug.end(shutdown),
+    debuggerShutdown: () => debug.shutdown(),
     dispose: () => locks.dispose(),
     logger: snapshot.logger,
   };

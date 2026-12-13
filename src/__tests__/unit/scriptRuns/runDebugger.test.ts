@@ -1747,6 +1747,81 @@ describe('what the run knew held when a call that would have worked it never did
   });
 });
 
+describe("an AMDP session at a break when the run ends: the races around the stop's wait", () => {
+  /** A run whose core AMDP session stands at a break of D1, its event read open. */
+  async function atBreak(d: DebugStand) {
+    const run = await running(d);
+    run.child.call(1, 'AmdpDebugStart', {
+      breakpoints: [{ class_name: 'ZCL_A', line: 14 }],
+    });
+    await until(() => d.amdp.reads.length === 1);
+    d.amdp.reads[0]?.resolve(AMDP_SYNCED('Q1'));
+    const handle = handleOf(await answered(run.child, 1));
+    await until(() => d.amdp.reads.length === 2);
+    d.amdp.reads[1]?.resolve(AMDP_BREAK);
+    await until(() => d.amdp.reads.length === 3);
+    return { run, handle };
+  }
+
+  it("the script's own AmdpDebugStop already cancelled the debuggee and waits for its end: the run's cleanup waits for that end too, and sends the stop after it", async () => {
+    const d = debugStand();
+    const { run, handle } = await atBreak(d);
+    run.child.call(2, 'AmdpDebugStop', { state_handle: handle });
+    await until(() => d.amdp.calls.includes('delete:D1'));
+    void d.s.owner.stop(run.started.handle, d.s.runs, 'stop');
+    await turns(40);
+    // No stop before SAP reported the cancelled debuggee's end.
+    assert.equal(d.amdp.calls.includes('stop'), false, d.amdp.calls.join(', '));
+    assert.equal(d.s.events.includes('logoff main1'), false);
+    d.amdp.reads[2]?.resolve(AMDP_END);
+    const answer = await ended(run.started);
+    assert.equal(answer.cleanup_failures, undefined);
+    assert.equal(count(d.amdp.calls, 'delete:D1'), 1);
+    assert.equal(count(d.amdp.calls, 'stop'), 1);
+    before(d.s.events, 'amdp stop', 'logoff main1');
+  });
+
+  it("the stop's final batch carries another debuggee at a break: the cleanup deletes it", async () => {
+    const d = debugStand();
+    const { run } = await atBreak(d);
+    // What the open event read answers once the stop is accepted.
+    d.amdp.hold.stopAnswers = amdpBreak('D2');
+    void d.s.owner.stop(run.started.handle, d.s.runs, 'stop');
+    await until(() => d.amdp.calls.includes('delete:D1'));
+    d.amdp.reads[2]?.resolve(AMDP_END);
+    const answer = await ended(run.started);
+    assert.equal(answer.cleanup_failures, undefined);
+    assert.equal(count(d.amdp.calls, 'delete:D2'), 1, d.amdp.calls.join(', '));
+    before(d.s.events, 'amdp delete:D2', 'logoff main1');
+  });
+
+  it("after the owner's killAll no event read is sent, while the run still joins its sub-run", async () => {
+    const d = debugStand({
+      entries: [...scriptRunEntries('all')],
+      scriptNestingDepth: 1,
+      parallelCalls: 3,
+    });
+    const { run } = await atBreak(d);
+    // A sub-run whose process takes a while to end keeps the run joining.
+    run.child.call(2, 'RunScript', { script: 'sub' }, [], 2);
+    await until(() => d.s.runner.children.length === 2);
+    const sub = d.s.runner.children[1];
+    assert.ok(sub !== undefined);
+    sub.ready();
+    await until(() => sub.sent.some((sent) => sent.type === 'start'));
+    sub.windowsKill = true;
+    d.s.owner.killAll();
+    // The read sent before the shutdown answers; no other follows it.
+    d.amdp.reads[2]?.resolve(AMDP_SYNCED('Q1'));
+    await turns(40);
+    assert.equal(d.amdp.reads.length, 3);
+    assert.deepEqual(
+      d.amdp.calls.filter((call) => call !== 'start' && call !== 'sync'),
+      [],
+    );
+  });
+});
+
 describe("what a run's listens answered, read once", () => {
   const CHECK = { kind: 'abap', operation: 'checkListener' };
   const LISTEN = { kind: 'abap', operation: 'listen', hold_seconds: 60 };

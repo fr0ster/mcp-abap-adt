@@ -226,6 +226,10 @@ export class AmdpSession<O = HandlerContext> {
 
   /** A script run's session (`AmdpSessionOptions.runOwned`). */
   private readonly runOwned: boolean;
+  /** The debuggee a stop cancelled last, and what its end is counted from: on a run's session a later stop of the same AMDP session waits for that end too. */
+  private cancelPending?:
+    | { open: Open; debuggee: string; endsBefore: number }
+    | undefined;
   /**
    * A run's session: the one-request sessions a restart retired with a
    * debuggee still at a break. Their connections stay open (`retiredOnce`),
@@ -1364,7 +1368,15 @@ export class AmdpSession<O = HandlerContext> {
       // 2. Outside the serial: the cancelled debuggee's end, so no other call
       // — a retried stop, a dispose — waits behind it.
       const target = first.wait;
-      await this.waitDebuggeeEnd(target, before);
+      const ended = await this.waitDebuggeeEnd(target, before);
+      // A run's call cut by the run's own stop before the debuggee ended:
+      // nothing more is sent by it, and the session stays as it is for the
+      // run's cleanup, whose stop waits for the same end.
+      if (!ended && this.runOwned && currentRequestSignal()?.aborted === true) {
+        this.cleanupFailures = before;
+        this.notify();
+        throw new DebugCleanupError(before);
+      }
       // 3. In the serial: the stop and the cleanup of the session captured in
       // step 1 — none of a session started since, when another stop took it.
       done = await this.mutate(async () =>
@@ -1485,7 +1497,20 @@ export class AmdpSession<O = HandlerContext> {
   > {
     const open = this.open;
     const debuggee = this.debuggeeId;
-    if (!open || open.stopping || debuggee === undefined) return undefined;
+    if (!open || open.stopping) return undefined;
+    if (debuggee === undefined) {
+      // A run's session: a stop of the script's own cancelled the debuggee
+      // and its end has not been reported — the run's cleanup, the stop
+      // that follows, waits for that same end and sends no stop before it.
+      // (The model's second stop goes on at once, as before: it is what
+      // ends a stop whose debuggee never ends.)
+      const pending = this.runOwned ? this.cancelPending : undefined;
+      return pending !== undefined &&
+        pending.open === open &&
+        !(this.ends > pending.endsBefore && this.runs.size === 0)
+        ? pending
+        : undefined;
+    }
     const endsBefore = this.ends;
     const cancelled = await open.onCommands
       .deleteDebuggee(open.mainId, debuggee)
@@ -1507,7 +1532,8 @@ export class AmdpSession<O = HandlerContext> {
     }
     open.released.add(debuggee);
     if (this.debuggeeId === debuggee) this.debuggeeId = undefined;
-    return { open, debuggee, endsBefore };
+    this.cancelPending = { open, debuggee, endsBefore };
+    return this.cancelPending;
   }
 
   /**
@@ -1525,7 +1551,7 @@ export class AmdpSession<O = HandlerContext> {
   private async waitDebuggeeEnd(
     target: { open: Open; debuggee: string; endsBefore: number },
     failures: DebugFailure[],
-  ): Promise<void> {
+  ): Promise<boolean> {
     const { open, debuggee, endsBefore } = target;
     const signal = currentRequestSignal();
     const debuggeeEnded = () => this.ends > endsBefore && this.runs.size === 0;
@@ -1547,15 +1573,16 @@ export class AmdpSession<O = HandlerContext> {
       signal?.addEventListener('abort', check);
       check();
     });
-    if (!debuggeeEnded())
-      failures.push(
-        thrownFailure(
-          new Error(
-            `the debuggee ${debuggee} had not ended when the stop was sent`,
-          ),
-          'wait for the debuggee to end',
+    if (debuggeeEnded()) return true;
+    failures.push(
+      thrownFailure(
+        new Error(
+          `the debuggee ${debuggee} had not ended when the stop was sent`,
         ),
-      );
+        'wait for the debuggee to end',
+      ),
+    );
+    return false;
   }
 
   /**

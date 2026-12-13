@@ -205,6 +205,12 @@ export interface RunContext {
     readonly failures: readonly string[];
     readonly notes: readonly string[];
   }>;
+  /**
+   * The host's shutdown reached the run, told at once — before the run
+   * joined its sub-runs and its cleanup began: its debugger sends nothing
+   * from here on.
+   */
+  debuggerShutdown?(): void;
   /** The run's state and held locks let go; a late handler repopulates nothing. */
   dispose(): Promise<void>;
   /** Where the run's own lines go (a runner fault's cause); none, nothing is logged. */
@@ -494,6 +500,10 @@ export class ScriptRun {
   /** The run's detached context, built at step 3. */
   attach(context: RunContext): void {
     this.context = context;
+    // The host's shutdown is told to the run's debugger as it begins.
+    const told = () => context.debuggerShutdown?.();
+    if (this.releases.signal.aborted) told();
+    else this.releases.signal.addEventListener('abort', told, { once: true });
   }
 
   /**

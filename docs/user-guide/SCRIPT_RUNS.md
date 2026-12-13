@@ -675,6 +675,10 @@ answers reach the script as they are. The debugger batch tools are not callable
   holds, plus what a call left unattached: a debuggee a listen caught and no call attached is
   released, and AMDP debuggees left at a break are deleted. A script's compact AMDP `end` also
   deletes the debuggees it knows at a break before logging off (the model's `end` only logs off).
+  A run that ends while an AMDP debuggee stands at a break cancels it and waits, as
+  `AmdpDebugStop` does, until SAP reports that the debuggee ended, and only then stops the AMDP
+  session and logs off: the run's end takes as long as SAP takes to report it, and only the
+  host's shutdown cuts that wait.
   What SAP answers that is no failure, and what it keeps (a final refusal of the listener's stop,
   the breakpoints that stay), is in `cleanup_notes` of the run's answer; a failed step is in
   `cleanup_failures`.

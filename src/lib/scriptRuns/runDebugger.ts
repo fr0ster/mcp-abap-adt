@@ -106,6 +106,12 @@ export interface RunDebugger {
    * waited for. Never throws.
    */
   end(shutdown: AbortSignal): Promise<RunDebuggerEnd>;
+  /**
+   * The host's shutdown began (the owner's `killAll()` too, which sets no
+   * process latch): from here on no debugger request of the run is sent,
+   * the AMDP event read included.
+   */
+  shutdown(): void;
 }
 
 const NOTHING: RunDebuggerEnd = { failures: [], notes: [] };
@@ -165,19 +171,31 @@ export function runDebugger(options: {
   const mayRead = (): boolean => !settled && !shutdownBegan && !isLatched();
 
   /**
+   * What of the AMDP client goes on where `maySend()` refuses it: the
+   * session's event read, from the run's stop until its cleanup settled —
+   * the stop's waits are answered in it —, and, while the cleanup runs, the
+   * delete of a debuggee that read's last batch names at a break (the read
+   * loop runs outside the cleanup's own flow, so without its permit).
+   */
+  const amdpGoesOn = (key: PropertyKey): boolean =>
+    mayRead() &&
+    (key === 'getEvents' ||
+      (key === 'deleteDebuggee' && closing.signal.aborted));
+
+  /**
    * `client`, each request of it refused where `maySend()` says so — but
-   * the members named in `reads`, which go on until the cleanup settled.
+   * those `goesOn` admits.
    */
   const guarded = <T extends object>(
     client: T,
-    reads: readonly PropertyKey[] = [],
+    goesOn: (key: PropertyKey) => boolean = () => false,
   ): T =>
     new Proxy(client, {
       get: (target, key, receiver) => {
         const member: unknown = Reflect.get(target, key, receiver);
         if (!isMethod(member)) return member;
         return (...args: unknown[]) =>
-          maySend() || (reads.includes(key) && mayRead())
+          maySend() || goesOn(key)
             ? member.apply(target, args)
             : Promise.reject(new RequestAbortedError());
       },
@@ -232,11 +250,8 @@ export function runDebugger(options: {
           openConnection: gated((origin, session) =>
             amdp.openConnection(origin, session),
           ),
-          // The AMDP session's event read goes on until the cleanup
-          // settled: the stop waits for the cancelled debuggee's end and
-          // for its own last batch, and both arrive in that read.
           amdpDebugger: (connection) =>
-            guarded(amdp.amdpDebugger(connection), ['getEvents']),
+            guarded(amdp.amdpDebugger(connection), amdpGoesOn),
           run: launched((connection, target) => amdp.run(connection, target)),
         },
       },
@@ -262,6 +277,9 @@ export function runDebugger(options: {
     entries.map((entry) => describeFailures([entry]));
 
   return {
+    shutdown: () => {
+      shutdownBegan = true;
+    },
     take: () => {
       if (stopped()) throw new StateUnavailableError();
       created ??= make();

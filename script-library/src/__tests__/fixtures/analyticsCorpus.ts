@@ -64,12 +64,14 @@ export interface FixtureUnit {
 }
 
 export interface FixtureObject {
-  readonly type: 'CLAS/OC' | 'PROG/P';
-  readonly compact: 'CLASS' | 'PROGRAM';
+  readonly type: 'CLAS/OC' | 'PROG/P' | 'FUGR/F';
+  readonly compact: 'CLASS' | 'PROGRAM' | 'FUNCTION_GROUP';
   readonly name: string;
   readonly include: string;
   readonly units: readonly FixtureUnit[];
   readonly declarations: readonly string[];
+  /** A program's logical database, named in its metadata. */
+  readonly logicalDatabase?: string;
 }
 
 const A_RUN = ['  METHOD run.', '    zcl_fix_b=>run( ).', '  ENDMETHOD.'].join(
@@ -286,6 +288,147 @@ export const LISTED: readonly FixtureObject[] = [
 
 export { R_MAIN, R_SUB, R_TOP };
 
+/** One unit of code an object of the walk holds, at `firstLine` 3 of its include. */
+function only(
+  type: string,
+  name: string,
+  scope: readonly string[],
+  text: string,
+): FixtureUnit {
+  return {
+    type,
+    name,
+    scope,
+    ...(type.endsWith('/OM') ? { side: 'implementation' as const } : {}),
+    ...(type.endsWith('/PE') ? { occurrence: 1 } : {}),
+    ref: `ref-${name.toLowerCase()}-${scope.join('-').toLowerCase()}`,
+    firstLine: 3,
+    text,
+  };
+}
+
+/** An object of the walk: one unit. */
+function walked(
+  type: 'CLAS/OC' | 'PROG/P' | 'FUGR/F',
+  name: string,
+  unit: FixtureUnit,
+  logicalDatabase?: string,
+): FixtureObject {
+  const compact =
+    type === 'CLAS/OC'
+      ? 'CLASS'
+      : type === 'PROG/P'
+        ? 'PROGRAM'
+        : 'FUNCTION_GROUP';
+  return {
+    type,
+    compact,
+    name,
+    include: `/sap/bc/adt/${name.toLowerCase()}/source/main`,
+    declarations: [],
+    units: [unit],
+    ...(logicalDatabase === undefined ? {} : { logicalDatabase }),
+  };
+}
+
+/**
+ * The walk from the report `ZROOT`: it calls the function module `Z_FM`
+ * (group `ZFG`), `PERFORM f IN PROGRAM zother` and `SUBMIT zsub`, and two
+ * dynamic calls; its logical database is `ZLDB` (program `SAPDBZLDB`).
+ * `ZOTHER`'s FORM submits `ZSUB` again and the missing `ZMISSING`; `ZSUB`
+ * calls `ZCL_X=>RUN` and performs back into `ZROOT`; `ZCL_X=>RUN` calls
+ * `ZCL_DEEP=>GO`, three hops from the root.
+ */
+export const WALK: readonly FixtureObject[] = [
+  walked(
+    'PROG/P',
+    'ZROOT',
+    only(
+      'PROG/PE',
+      'START-OF-SELECTION',
+      [],
+      [
+        'START-OF-SELECTION.',
+        "  CALL FUNCTION 'Z_FM'.",
+        '  PERFORM f IN PROGRAM zother.',
+        '  SUBMIT zsub AND RETURN.',
+        '  CALL FUNCTION lv_dynamic.',
+        '  SUBMIT (lv_report).',
+      ].join('\n'),
+    ),
+    'ZLDB',
+  ),
+  walked(
+    'FUGR/F',
+    'ZFG',
+    only(
+      'FUGR/FF',
+      'Z_FM',
+      [],
+      ['FUNCTION z_fm.', "  WRITE 'fm'.", 'ENDFUNCTION.'].join('\n'),
+    ),
+  ),
+  walked(
+    'PROG/P',
+    'ZOTHER',
+    only(
+      'PROG/PU',
+      'F',
+      [],
+      [
+        'FORM f.',
+        '  SUBMIT zsub AND RETURN.',
+        '  SUBMIT zmissing AND RETURN.',
+        'ENDFORM.',
+      ].join('\n'),
+    ),
+  ),
+  walked(
+    'PROG/P',
+    'ZSUB',
+    only(
+      'PROG/PE',
+      'START-OF-SELECTION',
+      [],
+      [
+        'START-OF-SELECTION.',
+        '  zcl_x=>run( ).',
+        '  PERFORM back IN PROGRAM zroot.',
+      ].join('\n'),
+    ),
+  ),
+  walked(
+    'PROG/P',
+    'SAPDBZLDB',
+    only(
+      'PROG/PE',
+      'START-OF-SELECTION',
+      [],
+      ['START-OF-SELECTION.', "  WRITE 'ldb'."].join('\n'),
+    ),
+  ),
+  walked(
+    'CLAS/OC',
+    'ZCL_X',
+    only(
+      'CLAS/OM',
+      'RUN',
+      ['ZCL_X'],
+      ['  METHOD run.', '    zcl_deep=>go( ).', '  ENDMETHOD.'].join('\n'),
+    ),
+  ),
+  walked(
+    'CLAS/OC',
+    'ZCL_DEEP',
+    only(
+      'CLAS/OM',
+      'GO',
+      ['ZCL_DEEP'],
+      ['  METHOD go.', "    WRITE 'deep'.", '  ENDMETHOD.'].join('\n'),
+    ),
+  ),
+];
+
 /** The units the corpus reads: every one but a method's definition. */
 export const CODE_UNITS: readonly {
   readonly object: FixtureObject;
@@ -379,7 +522,9 @@ function packageContents(): McpResult {
 }
 
 function objectNamed(name: string | undefined): FixtureObject | undefined {
-  return [...OBJECTS, ...LISTED].find((object) => object.name === name);
+  return [...OBJECTS, ...LISTED, ...WALK].find(
+    (object) => object.name === name,
+  );
 }
 
 /** An expanded part as `handleGetSourcePart` shapes it: a gap SAP refused carries its error. */
@@ -524,11 +669,27 @@ export class FixtureServer {
           ? packageContents()
           : refused('no such package');
       case 'HandlerGet':
+        if (
+          text(args, 'object_type') === 'PROGRAM' &&
+          text(args, 'part') === 'metadata'
+        ) {
+          return metadataOf(text(args, 'program_name'), true);
+        }
         return text(args, 'object_type') === 'PACKAGE' &&
           text(args, 'part') === 'contents' &&
           text(args, 'package_name') === PACKAGE
           ? packageContents()
           : refused('HandlerGet: not served by the fixture');
+      case 'GetProgram':
+        return text(args, 'part') === 'metadata'
+          ? metadataOf(text(args, 'program_name'), false)
+          : refused('GetProgram: the fixture serves the metadata only');
+      case 'SearchObject':
+        return searched(args);
+      case 'HandlerSystem':
+        return text(args, 'action') === 'search_object'
+          ? searched(args)
+          : refused('HandlerSystem: the fixture serves search_object only');
       case 'GetObjectOutline':
       case 'HandlerGetPartial':
       case 'GetSourcePart': {
@@ -627,4 +788,74 @@ async function handled(
     );
   }
   return message.result;
+}
+
+/** A program's metadata document, its logical database named where it has one. */
+function metadataOf(name: string | undefined, compact: boolean): McpResult {
+  const object = objectNamed(name);
+  if (object === undefined || object.type !== 'PROG/P') {
+    return refused('no such program');
+  }
+  const database =
+    object.logicalDatabase === undefined
+      ? ''
+      : `<program:logicalDatabase><program:ref adtcore:name="${object.logicalDatabase}" adtcore:type="LDBA/LDB"/></program:logicalDatabase>`;
+  const metadata = `<?xml version="1.0" encoding="utf-8"?><program:abapProgram xmlns:program="http://www.sap.com/adt/programs/programs" xmlns:adtcore="http://www.sap.com/adt/core" adtcore:name="${object.name}" adtcore:type="PROG/P">${database}</program:abapProgram>`;
+  const body = JSON.stringify({
+    success: true,
+    program_name: object.name,
+    part: 'metadata',
+    metadata,
+  });
+  return {
+    content: [{ type: 'text', text: body }],
+    ...(compact
+      ? {
+          structuredContent: {
+            answer: { kind: 'unstructured', operation: 'PROGRAM.metadata' },
+          },
+        }
+      : {}),
+  };
+}
+
+/** A search by exact name: the function module of a group, or an object of the walk. */
+function searched(args: JsonValue): McpResult {
+  const name = (text(args, 'object_name') ?? '').toUpperCase();
+  const items: JsonValue[] = [];
+  for (const object of [...OBJECTS, ...LISTED, ...WALK]) {
+    if (object.name === name) {
+      items.push({
+        object_type: object.type,
+        object_name: object.name,
+        package: PACKAGE,
+        parent: null,
+        role: 'result',
+        description: object.name,
+      });
+    }
+    for (const unit of object.units) {
+      if (unit.type === 'FUGR/FF' && unit.name === name) {
+        items.push({
+          object_type: 'FUGR/FF',
+          object_name: unit.name,
+          package: PACKAGE,
+          parent: {
+            object_type: 'FUGR/F',
+            object_name: object.name,
+            package: PACKAGE,
+          },
+          uri: `/sap/bc/adt/functions/groups/${object.name.toLowerCase()}/fmodules/${unit.name.toLowerCase()}`,
+          role: 'result',
+          description: unit.name,
+        });
+      }
+    }
+  }
+  return answered({
+    query: { object_name: name },
+    items,
+    totals: { objects: items.length },
+    errors: [],
+  });
 }

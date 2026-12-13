@@ -1,17 +1,22 @@
 /**
- * @summary Reads the ABAP code of a package, or of a list of objects, unit by
- * unit into resources: the code of each method (a local class's too), event
+ * @summary Reads the ABAP code of a package, of a list of objects, or of
+ * everything a root object reaches by its static references, unit by unit
+ * into resources: the code of each method (a local class's too), event
  * block, FORM and function module, an outline per object, the dynamic-call
  * candidates, and an index of every resource written.
- * @arg package string The package whose objects are read; give this or objects.
+ * @arg package string The package whose objects are read; give this, objects or root.
  * @arg [objects] array Instead of package, the objects to read, each { type, name }: type CLAS, INTF, PROG or FUGR (or CLAS/OC, INTF/OI, PROG/P, FUGR/F).
+ * @arg [root] object Instead of package, the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it, then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces, a report's logical database), hop by hop.
+ * @arg [depth] number With root: how many hops of references to follow (default 2; 0 reads the root alone).
  * @arg [subpackages] boolean With package: read its subpackages' objects too (default false).
  * @arg [name] string The corpus's name, which starts the description of its index, candidates and graphs (default DEVC <package>, or the first object).
  * @arg [parallel] number How many session keys the script uses, keys 0 to parallel - 1 (default 1).
- * @returns { index_uri, candidates_uri, objects, units, resources, candidates, gaps, not_read }: the URI of the corpus index and of the dynamic-call candidates, and counts. The code is in resources; read the index with ReadResource.
+ * @returns { index_uri, candidates_uri, objects, units, resources, candidates, gaps, not_read }, with root also by_depth (objects and units read at each hop): the URI of the corpus index and of the dynamic-call candidates, and counts. The code is in resources; read the index with ReadResource.
  * @calls GetPackageContents
  * @calls GetObjectOutline
  * @calls GetSourcePart
+ * @calls GetProgram
+ * @calls SearchObject
  * @calls WriteResource
  * @set core
  * @group analytics
@@ -21,8 +26,13 @@ const parallel = args.parallel ?? 1;
 if (!Number.isInteger(parallel) || parallel < 1) {
   throw new Error('parallel must be a whole number of at least 1');
 }
-if ((args.package === undefined) === (args.objects === undefined)) {
-  throw new Error('give package or objects, one of them');
+const scopes = [args.package, args.objects, args.root].filter((given) => given !== undefined);
+if (scopes.length !== 1) {
+  throw new Error('give package, objects or root, one of them');
+}
+const depthLimit = args.depth ?? 2;
+if (!Number.isInteger(depthLimit) || depthLimit < 0) {
+  throw new Error('depth must be a whole number of at least 0');
 }
 
 /** The object types read, by their main type and by their ADT code. */
@@ -64,7 +74,7 @@ async function call(tool, input, key) {
   const answer = await mcp.call(tool, input, { session: key });
   if (answer.isError) throw new Error(`${tool}: ${textOf(answer)}`);
   const structured = answer.structuredContent?.answer;
-  if (structured !== undefined) {
+  if (structured !== undefined && structured.kind !== 'unstructured') {
     if (structured.kind !== 'answer') {
       throw new Error(`${tool}: ${JSON.stringify(structured.errors ?? structured)}`);
     }
@@ -340,13 +350,76 @@ function statementsOf(code) {
   return statements;
 }
 
+/** The upper-case word at `at`, or undefined for anything else. */
+const word = (tokens, at) => (tokens[at]?.word ? tokens[at].v : undefined);
+
+// ---- what a statement uses ------------------------------------------------
+
+/** Names that are never another object. */
+const NOT_OBJECTS = new Set(['ME', 'SUPER', 'DATA', 'OBJECT']);
+
+/**
+ * The objects a statement names, each { kind, name, line }: only names
+ * written in the code. A name held in a variable — the dynamic part of a
+ * dynamic call, `(lv_name)` — is none; the statement's other names are.
+ */
+function usesOf(tokens) {
+  const uses = [];
+  const use = (kind, at) => {
+    const name = word(tokens, at);
+    if (name !== undefined) uses.push({ kind, name, line: tokens[at].line });
+  };
+  const [first, second] = [word(tokens, 0), word(tokens, 1)];
+  if (first === 'CALL' && second === 'FUNCTION' && tokens[2]?.literal) {
+    uses.push({ kind: 'function', name: tokens[2].v.toUpperCase(), line: tokens[2].line });
+  }
+  if (first === 'SUBMIT') use('submit', 1);
+  if (first === 'INCLUDE' && second !== 'TYPE' && second !== 'STRUCTURE') use('include', 1);
+  if (first === 'PERFORM' && second !== undefined) {
+    if (tokens[2]?.v === '(' && tokens[2].glued && tokens[4]?.v === ')') use('perform', 3);
+    for (let at = 2; at < tokens.length; at += 1) {
+      if (word(tokens, at) === 'IN' && word(tokens, at + 1) === 'PROGRAM') use('perform', at + 2);
+    }
+  }
+  if (first === 'INTERFACES') use('interface', 1);
+  if (first === 'CREATE' && second === 'OBJECT') {
+    for (let at = 3; at < tokens.length; at += 1) {
+      if (word(tokens, at) === 'TYPE') {
+        use('create-object', at + 1);
+        break;
+      }
+    }
+  }
+  for (let at = 0; at < tokens.length; at += 1) {
+    const v = word(tokens, at);
+    if (v !== undefined && tokens[at + 1]?.v === '=>' && tokens[at + 1].glued && word(tokens, at + 2) !== undefined) {
+      const before = tokens[at - 1]?.v;
+      if (before !== '=>' && before !== '->') use('static', at);
+    }
+    if ((v === 'NEW' || v === 'CAST') && tokens[at + 2]?.v === '(' && tokens[at + 2].glued) {
+      use(v === 'NEW' ? 'new' : 'cast', at + 1);
+    }
+    if (v === 'TYPE' && word(tokens, at + 1) === 'REF' && word(tokens, at + 2) === 'TO') {
+      use('type-ref', at + 3);
+    }
+    if (v === 'INHERITING' && word(tokens, at + 1) === 'FROM') use('inherits', at + 2);
+  }
+  return uses;
+}
+
+/** The kinds of use a local class or interface of the object may answer: never a program or a function. */
+const CLASS_KINDS = new Set(['static', 'new', 'cast', 'type-ref', 'create-object', 'inherits', 'interface']);
+
 // ---- the scope ------------------------------------------------------------
 
 const objects = [];
 const notRead = [];
 let corpus;
 
-if (args.package !== undefined) {
+if (args.root !== undefined) {
+  const type = String(args.root.type).toUpperCase();
+  corpus = args.name ?? `${type.slice(0, 4)} ${String(args.root.name).toUpperCase()} and what it reaches`;
+} else if (args.package !== undefined) {
   const pkg = String(args.package).toUpperCase();
   corpus = args.name ?? `DEVC ${pkg}`;
   const contents = await call(
@@ -466,7 +539,44 @@ function placeOf(segments, line) {
   return {};
 }
 
-async function readObject(object, key) {
+/**
+ * The logical database a program's metadata names (its `logicalDatabase`
+ * element's reference), read by plain code; undefined for none.
+ */
+function logicalDatabaseOf(xml) {
+  const at = xml.indexOf('logicalDatabase');
+  if (at === -1) return undefined;
+  const tagEnd = xml.indexOf('>', at);
+  if (tagEnd === -1 || xml[tagEnd - 1] === '/') return undefined;
+  const closing = xml.indexOf('logicalDatabase', tagEnd);
+  const inside = xml.slice(tagEnd, closing === -1 ? xml.length : closing);
+  const named = inside.indexOf('name="');
+  if (named === -1) return undefined;
+  const value = inside.slice(named + 6, inside.indexOf('"', named + 6)).trim();
+  return value === '' ? undefined : value.toUpperCase();
+}
+
+/** The static references of `texts` (each code read from `object`), the object's local names left out of its class uses. */
+function referencesOf(texts, localNames) {
+  const refs = [];
+  for (const text of texts) {
+    for (const statement of statementsOf(text)) {
+      for (const used of usesOf(statement.tokens)) {
+        if (NOT_OBJECTS.has(used.name)) continue;
+        if (CLASS_KINDS.has(used.kind) && localNames.has(used.name)) continue;
+        refs.push({ kind: used.kind, name: used.name });
+      }
+    }
+  }
+  return refs;
+}
+
+/**
+ * Reads one object: its outline, its units, their candidates; with
+ * `follow`, also the static references its code makes (and a program's
+ * logical database, from its metadata), for the walk from a root.
+ */
+async function readObject(object, key, follow = false) {
   const main = object.type.slice(0, 4);
   const outline = await call(
     'GetObjectOutline',
@@ -507,6 +617,9 @@ async function readObject(object, key) {
   const units = [];
   const gaps = [];
   const candidates = [];
+  const texts = outline.interfaces
+    .filter((declaration) => typeof declaration.text === 'string')
+    .map((declaration) => declaration.text);
   if (elements.length > 0) {
     const read = await call(
       'GetSourcePart',
@@ -525,6 +638,7 @@ async function readObject(object, key) {
       const code = codeOf(part);
       const description = `${unit}: ${code.complete ? 'full code' : 'incomplete code'}`;
       const uri = await write(code.text, description, 'text/plain', key);
+      texts.push(code.text);
       units.push({
         uri,
         description,
@@ -574,19 +688,206 @@ async function readObject(object, key) {
       });
     }
   }
+  const refs = [];
+  if (follow) {
+    const localNames = new Set();
+    for (const element of outline.elements) {
+      for (const scope of element.scope) localNames.add(scope.toUpperCase());
+    }
+    localNames.delete(object.name);
+    refs.push(...referencesOf(texts, localNames));
+    if (object.type === 'PROG/P') {
+      const metadata = await call(
+        'GetProgram',
+        { program_name: object.name, part: 'metadata' },
+        key,
+      );
+      const database = logicalDatabaseOf(String(metadata.metadata ?? ''));
+      if (database !== undefined) refs.push({ kind: 'logical-database', name: database });
+    }
+  }
   return {
     object: { object_type: object.type, object_name: object.name, outline_uri: outlineUri },
     units,
     gaps,
     candidates,
+    refs,
   };
 }
 
-const read = await inLanes(objects, readObject);
+// ---- the walk from a root ------------------------------------------------------
 
-const units = read.flatMap((each) => each.units);
-const gaps = read.flatMap((each) => each.gaps);
-const candidates = read.flatMap((each) => each.candidates);
+const objectKey = (object) => `${object.type} ${object.name}`;
+
+/** A program name's object: a function group's SAPL… program is the group. */
+function programTarget(name) {
+  const cut = name.lastIndexOf('/') + 1;
+  const own = name.slice(cut);
+  return own.startsWith('SAPL') && own.length > 4
+    ? { type: 'FUGR/F', name: name.slice(0, cut) + own.slice(4) }
+    : { type: 'PROG/P', name };
+}
+
+/** A logical database's program: SAPDB<name>, its namespace kept. */
+function databaseProgram(name) {
+  const cut = name.lastIndexOf('/') + 1;
+  return { type: 'PROG/P', name: `${name.slice(0, cut)}SAPDB${name.slice(cut)}` };
+}
+
+/**
+ * What a reference reaches: an object, `{ resolve }` when only a search
+ * tells it (a function module's group; a class or an interface), or
+ * undefined for none (an INCLUDE is read with its main program).
+ */
+function targetOf(ref) {
+  switch (ref.kind) {
+    case 'function':
+      return { resolve: 'function' };
+    case 'submit':
+    case 'perform':
+      return programTarget(ref.name);
+    case 'include':
+      return undefined;
+    case 'inherits':
+      return { type: 'CLAS/OC', name: ref.name };
+    case 'interface':
+      return { type: 'INTF/OI', name: ref.name };
+    case 'logical-database':
+      return databaseProgram(ref.name);
+    default:
+      return { resolve: 'class-or-interface' };
+  }
+}
+
+/** The group of a function module, from its search hit: its parent, else its URI. */
+function groupOf(item) {
+  const parent = item.parent;
+  if (parent?.object_name && String(parent.object_type ?? '').startsWith('FUGR')) {
+    return parent.object_name.toUpperCase();
+  }
+  const parts = String(item.uri ?? '').split('/');
+  const at = parts.indexOf('groups');
+  return at === -1 || parts[at + 1] === undefined ? undefined : decodeURIComponent(parts[at + 1]).toUpperCase();
+}
+
+/** The object a search names for `name`: a function module's group, or a class or an interface; undefined when none. */
+async function resolveName(how, name, key) {
+  const found = await call(
+    'SearchObject',
+    { object_name: name, ...(how === 'function' ? { object_type: 'FUGR/FF' } : {}) },
+    key,
+  );
+  const hits = found.items.filter((item) => String(item.object_name ?? '').toUpperCase() === name);
+  if (how === 'function') {
+    const hit = hits.find((item) => item.object_type === 'FUGR/FF');
+    const group = hit === undefined ? undefined : groupOf(hit);
+    return group === undefined ? undefined : { type: 'FUGR/F', name: group };
+  }
+  const hit = hits.find((item) => item.object_type === 'CLAS/OC' || item.object_type === 'INTF/OI');
+  return hit === undefined ? undefined : { type: hit.object_type, name };
+}
+
+const results = [];
+const byDepth = [];
+const unresolved = [];
+const walkGaps = [];
+
+if (args.root !== undefined) {
+  const type = String(args.root.type).toUpperCase();
+  const name = String(args.root.name).toUpperCase();
+  let root;
+  if (type === 'FUNC' || type === 'FUGR/FF') {
+    root = await resolveName('function', name, 0);
+    if (root === undefined) throw new Error(`${name}: no function module of that name was found`);
+  } else {
+    const code = READ_TYPES[type] ?? type;
+    if (!READ_CODES.has(code)) {
+      throw new Error(`${name}: type ${args.root.type} is not one the corpus starts from (CLAS, INTF, PROG, FUGR, FUNC)`);
+    }
+    root = { type: code, name };
+  }
+  const visited = new Set();
+  const resolutions = new Map();
+  let level = [{ ...root, via: null }];
+  for (let depth = 0; level.length > 0; depth += 1) {
+    for (const object of level) visited.add(objectKey(object));
+    const follow = depth < depthLimit;
+    const read = await inLanes(level, async (object, key) => {
+      try {
+        return { item: object, depth, ...(await readObject(object, key, follow)) };
+      } catch (error) {
+        return { item: object, depth, failed: String(error?.message ?? error) };
+      }
+    });
+    for (const each of read) {
+      if (each.failed === undefined) continue;
+      walkGaps.push({
+        object_type: each.item.type,
+        object_name: each.item.name,
+        code: 'read_failed',
+        message: each.failed,
+      });
+    }
+    const done = read.filter((each) => each.failed === undefined);
+    results.push(...done);
+    byDepth.push({
+      depth,
+      objects: done.length,
+      units: done.reduce((sum, each) => sum + each.units.length, 0),
+    });
+    if (!follow) break;
+    const next = new Map();
+    const reach = (target, via) => {
+      const id = objectKey(target);
+      if (!visited.has(id) && !next.has(id)) next.set(id, { ...target, via });
+    };
+    const searches = new Map();
+    for (const each of done) {
+      const from = objectKey(each.item);
+      for (const ref of each.refs) {
+        const target = targetOf(ref);
+        if (target === undefined) continue;
+        const via = { from, kind: ref.kind, name: ref.name };
+        if (target.resolve === undefined) reach(target, via);
+        else {
+          const id = `${target.resolve} ${ref.name}`;
+          if (!searches.has(id)) searches.set(id, { how: target.resolve, name: ref.name, via });
+        }
+      }
+    }
+    const pending = [...searches.values()].filter((search) => !resolutions.has(`${search.how} ${search.name}`));
+    const answers = await inLanes(pending, async (search, key) => {
+      try {
+        return { wanted: search, target: await resolveName(search.how, search.name, key) };
+      } catch (error) {
+        return { wanted: search, failed: String(error?.message ?? error) };
+      }
+    });
+    for (const answer of answers) {
+      const id = `${answer.wanted.how} ${answer.wanted.name}`;
+      if (answer.failed !== undefined) {
+        walkGaps.push({ name: answer.wanted.name, code: 'search_failed', message: answer.failed });
+        resolutions.set(id, null);
+      } else {
+        resolutions.set(id, answer.target ?? null);
+      }
+    }
+    for (const search of searches.values()) {
+      const target = resolutions.get(`${search.how} ${search.name}`);
+      if (target) reach(target, search.via);
+      else if (!unresolved.some((each) => each.name === search.name && each.kind === search.via.kind)) {
+        unresolved.push({ name: search.name, kind: search.via.kind, from: search.via.from });
+      }
+    }
+    level = [...next.values()];
+  }
+} else {
+  results.push(...(await inLanes(objects, readObject)));
+}
+
+const units = results.flatMap((each) => each.units);
+const gaps = [...results.flatMap((each) => each.gaps), ...walkGaps];
+const candidates = results.flatMap((each) => each.candidates);
 
 const candidatesUri = await write(
   JSON.stringify({ corpus, candidates }),
@@ -600,10 +901,17 @@ const indexUri = await write(
   JSON.stringify({
     corpus,
     scope:
-      args.package !== undefined
-        ? { package: String(args.package).toUpperCase(), subpackages: args.subpackages === true }
-        : { objects: objects.map((object) => ({ type: object.type, name: object.name })) },
-    objects: read.map((each) => each.object),
+      args.root !== undefined
+        ? { root: { type: String(args.root.type).toUpperCase(), name: String(args.root.name).toUpperCase() }, depth: depthLimit }
+        : args.package !== undefined
+          ? { package: String(args.package).toUpperCase(), subpackages: args.subpackages === true }
+          : { objects: objects.map((object) => ({ type: object.type, name: object.name })) },
+    objects: results.map((each) =>
+      args.root !== undefined
+        ? { ...each.object, depth: each.depth, via: each.item.via }
+        : each.object,
+    ),
+    ...(args.root !== undefined ? { by_depth: byDepth, not_followed: unresolved } : {}),
     units,
     candidates_uri: candidatesUri,
     resources,
@@ -618,10 +926,11 @@ const indexUri = await write(
 return {
   index_uri: indexUri,
   candidates_uri: candidatesUri,
-  objects: objects.length,
+  objects: results.length,
   units: units.length,
   resources: resources.length,
   candidates: candidates.length,
   gaps: gaps.length,
   not_read: notRead.length,
+  ...(args.root !== undefined ? { by_depth: byDepth } : {}),
 };

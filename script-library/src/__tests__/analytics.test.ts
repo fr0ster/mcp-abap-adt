@@ -203,9 +203,14 @@ for (const set of SETS) {
       assert.ok(stringOf(answer.index_uri).startsWith('mcp-abap://resource/'));
     });
 
-    it('calls the tools its header names, in both scope modes', async () => {
+    it('calls the tools its header names, over its three scope modes', async () => {
       const byPackage = new FixtureServer();
       await corpusOf(set, byPackage);
+      const byRoot = new FixtureServer();
+      await corpusOf(set, byRoot, {
+        root: { type: 'PROG', name: 'ZROOT' },
+        depth: 1,
+      });
       const byObjects = new FixtureServer();
       const answer = await corpusOf(set, byObjects, {
         objects: [
@@ -219,15 +224,11 @@ for (const set of SETS) {
           undefined,
       );
       const calls = declared(set, 'corpus');
-      for (const used of [toolsCalled(byPackage), toolsCalled(byObjects)]) {
+      const modes = [byPackage, byObjects, byRoot].map(toolsCalled);
+      for (const used of modes) {
         for (const tool of used) assert.ok(calls.includes(tool), tool);
       }
-      assert.deepEqual(
-        [
-          ...new Set([...toolsCalled(byPackage), ...toolsCalled(byObjects)]),
-        ].sort(),
-        calls,
-      );
+      assert.deepEqual([...new Set(modes.flat())].sort(), calls);
       // The object list reads no package.
       assert.equal(
         toolsCalled(byObjects).length < toolsCalled(byPackage).length,
@@ -550,6 +551,117 @@ for (const set of SETS) {
       );
       // A local class's name hides a class reference, not a program's.
       assert.ok(uses.includes('PROG ZPROG → PROG LCL'), JSON.stringify(uses));
+    });
+  });
+}
+
+/** The objects whose outline `server` was asked for, each time it was. */
+function outlinesRead(server: FixtureServer): string[] {
+  return server.calls
+    .filter(
+      (call) =>
+        (call.name === 'GetObjectOutline' ||
+          call.name === 'HandlerGetPartial') &&
+        JSON.stringify(call.args).includes('"view":"parts"'),
+    )
+    .map((call) => {
+      const args = objectOf(call.args);
+      return stringOf(args.object_name);
+    })
+    .sort();
+}
+
+for (const set of SETS) {
+  describe(`analytics/${set}/corpus.js from a root`, () => {
+    it('depth 1 reads the root and its direct targets only: the FM’s group, the PERFORM’s and the SUBMIT’s programs, the logical database', async () => {
+      const server = new FixtureServer();
+      const answer = await corpusOf(set, server, {
+        root: { type: 'PROG', name: 'ZROOT' },
+        depth: 1,
+      });
+      assert.deepEqual(outlinesRead(server), [
+        'SAPDBZLDB',
+        'ZFG',
+        'ZOTHER',
+        'ZROOT',
+        'ZSUB',
+      ]);
+      assert.deepEqual(answer.by_depth, [
+        { depth: 0, objects: 1, units: 1 },
+        { depth: 1, objects: 4, units: 4 },
+      ]);
+      assert.equal(answer.objects, 5);
+      const index = resourceJson(server, stringOf(answer.index_uri));
+      const fg = listOf(index.objects)
+        .map(objectOf)
+        .find((each) => each.object_name === 'ZFG');
+      assert.ok(fg !== undefined);
+      assert.equal(fg.depth, 1);
+      assert.deepEqual(fg.via, {
+        from: 'PROG/P ZROOT',
+        kind: 'function',
+        name: 'Z_FM',
+      });
+    });
+
+    it('depth 2 also reaches ZCL_X, not ZCL_DEEP; reads nothing twice; a missing object is a gap, and the walk goes on', async () => {
+      const server = new FixtureServer();
+      const answer = await corpusOf(set, server, {
+        root: { type: 'PROG', name: 'ZROOT' },
+      });
+      const read = outlinesRead(server);
+      assert.deepEqual(read, [...new Set(read)], 'each object read once');
+      assert.deepEqual(read, [
+        'SAPDBZLDB',
+        'ZCL_X',
+        'ZFG',
+        'ZMISSING',
+        'ZOTHER',
+        'ZROOT',
+        'ZSUB',
+      ]);
+      assert.equal(read.includes('ZCL_DEEP'), false);
+      assert.deepEqual(answer.by_depth, [
+        { depth: 0, objects: 1, units: 1 },
+        { depth: 1, objects: 4, units: 4 },
+        { depth: 2, objects: 1, units: 1 },
+      ]);
+      assert.equal(answer.gaps, 1);
+      const index = resourceJson(server, stringOf(answer.index_uri));
+      const [gap] = listOf(index.gaps).map(objectOf);
+      assert.ok(gap !== undefined);
+      assert.equal(gap.object_name, 'ZMISSING');
+      assert.equal(gap.code, 'read_failed');
+      // The graphs built from the index cover the whole walk.
+      const calls = edgesOf(
+        await graphOf(set, 'call-graph', server, stringOf(answer.index_uri)),
+      );
+      for (const edge of [
+        'PROG ZROOT / event START-OF-SELECTION → FUGR ZFG / function Z_FM',
+        'PROG ZROOT / event START-OF-SELECTION → PROG ZOTHER / form F',
+        'PROG ZSUB / event START-OF-SELECTION → CLAS ZCL_X / method RUN',
+      ]) {
+        assert.ok(calls.includes(edge), JSON.stringify(calls));
+      }
+    });
+
+    it('follows no dynamic call: they stay candidates', async () => {
+      const server = new FixtureServer();
+      const answer = await corpusOf(set, server, {
+        root: { type: 'PROG', name: 'ZROOT' },
+      });
+      // What was read or searched: the writes carry the code, its variables among it.
+      const asked = JSON.stringify(
+        server.calls
+          .filter((call) => call.name !== 'WriteResource')
+          .map((call) => call.args),
+      );
+      assert.equal(asked.toUpperCase().includes('LV_DYNAMIC'), false);
+      assert.equal(asked.toUpperCase().includes('LV_REPORT'), false);
+      assert.deepEqual(candidatesOf(server, answer), [
+        'CALL FUNCTION <var>: CALL FUNCTION lv_dynamic',
+        'SUBMIT (…): SUBMIT (lv_report)',
+      ]);
     });
   });
 }

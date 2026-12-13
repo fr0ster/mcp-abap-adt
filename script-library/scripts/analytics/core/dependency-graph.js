@@ -354,6 +354,9 @@ function usesOf(tokens) {
   return uses;
 }
 
+/** The kinds of use a local class or interface of the object may answer: never a program or a function. */
+const CLASS_KINDS = new Set(['static', 'new', 'cast', 'type-ref', 'create-object', 'inherits', 'interface']);
+
 /** The main types a use of each kind may reach, in order; the first names an object outside the corpus. */
 const KIND_TYPES = {
   function: ['FUNC'],
@@ -364,8 +367,6 @@ const KIND_TYPES = {
   interface: ['INTF'],
 };
 const CLASS_OR_INTERFACE = ['CLAS', 'INTF'];
-/** The kinds of use a local class or interface of the object may answer: never a program or a function. */
-const CLASS_KINDS = new Set(['static', 'new', 'cast', 'type-ref', 'create-object', 'inherits', 'interface']);
 
 // ---- the graph ----------------------------------------------------------------
 

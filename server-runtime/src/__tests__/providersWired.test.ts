@@ -62,7 +62,7 @@ const CATALOG = 'mcp-abap://library/analytics';
 const CORPUS = 'mcp-abap://library/analytics/corpus.js';
 const EXPLAIN = 'mcp-abap://guide/usecase/analytics/explain-report';
 /** The corpus script's own error when it is given no args. */
-const ARGS_ERROR = 'give package or objects, one of them';
+const ARGS_ERROR = 'give package, objects or root, one of them';
 
 const compactSet = compactToolSetOf({
   readOnly: compactReadOnlyEntries,

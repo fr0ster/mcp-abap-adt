@@ -168,6 +168,13 @@ describe('the tiny prompts', () => {
         ARGS['change-object'] ?? {},
       );
       assert.ok(text.includes('activate'), text);
+      // Every step's answer checked: a failed read or write ends the
+      // script with that answer, and nothing is activated after it.
+      assert.ok(text.includes('isError'), text);
+      assert.ok(
+        text.includes('After a failed read or write nothing is activated.'),
+        text,
+      );
       assert.ok(
         text.includes(JSON.stringify('rename the method RUN to EXECUTE')),
       );
@@ -189,6 +196,41 @@ describe('the tiny prompts', () => {
         assert.equal(text.includes('mcp-abap://library'), false, text);
         assert.ok(text.includes('Write a script'), `${name}: ${text}`);
       }
+    } finally {
+      await client.close();
+    }
+  });
+
+  it('--deny-actions=WriteResource: no text asks a script to write a resource', async () => {
+    const client = await tinyClient(tinyToolSet, [
+      '--deny-actions=WriteResource',
+    ]);
+    try {
+      const text = await textOf(
+        client,
+        'analyse-object',
+        ARGS['analyse-object'] ?? {},
+      );
+      assert.equal(text.includes('WriteResource'), false, text);
+      assert.equal(text.includes('as resources'), false, text);
+      assert.ok(text.includes('as its result'), text);
+    } finally {
+      await client.close();
+    }
+  });
+
+  it('--allow-actions=ActivateObjects: a script cannot read or update source, so change-object is not listed', async () => {
+    const client = await tinyClient(tinyToolSet, [
+      '--allow-actions=ActivateObjects',
+    ]);
+    try {
+      // No prompt is left: the server lists none and offers no prompts at all.
+      const listed =
+        client.getServerCapabilities()?.prompts === undefined
+          ? []
+          : (await client.listPrompts()).prompts.map((prompt) => prompt.name);
+      assert.equal(listed.includes('change-object'), false, listed.join(' '));
+      assert.equal(listed.includes('analyse-object'), false, listed.join(' '));
     } finally {
       await client.close();
     }

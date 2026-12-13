@@ -12,8 +12,13 @@
  * whether a provider serves the script guide, and the library catalogs
  * listed (catalogs under `mcp-abap://library/`) — none when the library is
  * switched off, and then the text says
- * to write a script. `change-object` is listed only where a script may
- * activate (`ActivateObjects` in the script view): not on tiny-ro.
+ * to write a script. Every step a text gives a script follows the
+ * effective script view: `analyse-object` is listed where a script reads
+ * source, `where-used-impact` where it reads the where-used list
+ * (`GetWhereUsed`), `change-object` where it reads source, updates it
+ * (an `Update…` tool) and activates (`ActivateObjects`) — not on tiny-ro,
+ * nor where the access lists take one of them away. Without `WriteResource`
+ * in the script view no text asks a script to write a resource.
  */
 import type {
   McpServer,
@@ -37,8 +42,25 @@ export const SCRIPT_GUIDE_URI = 'mcp-abap://guide/scripts';
 /** Every library URI starts with it (`@mcp-abap-adt/script-library`): its catalogs are the library's. */
 export const LIBRARY_URI_PREFIX = 'mcp-abap://library/';
 
-/** The tool a script activates with: its presence in the script view lists `change-object`. */
+/** The tool a script activates with. */
 const ACTIVATION_TOOL = 'ActivateObjects';
+
+/** The tool a script reads the where-used list with. */
+const WHERE_USED_TOOL = 'GetWhereUsed';
+
+/** The tools a script reads an object's source with: one of them is enough. */
+const SOURCE_READ_TOOLS: readonly string[] = [
+  'GetSourcePart',
+  'GetObjectOutline',
+  'GetClass',
+  'GetInterface',
+  'GetProgram',
+  'GetInclude',
+  'GetFunctionModule',
+];
+
+/** The prefix of the tools a script writes an object's source with (`UpdateClass`, …). */
+const UPDATE_PREFIX = 'Update';
 
 /** A library catalog as the texts name it. */
 export interface TinyCatalog {
@@ -60,8 +82,12 @@ export interface TinyPromptContext {
   readonly guide: boolean;
   /** The library catalogs listed; empty with the library switched off. */
   readonly catalogs: readonly TinyCatalog[];
-  /** A script may activate: `change-object` is served. */
-  readonly activates: boolean;
+  /** A script reads an object's source: `analyse-object` is served. */
+  readonly readsSource: boolean;
+  /** A script reads the where-used list: `where-used-impact` is served. */
+  readonly readsWhereUsed: boolean;
+  /** A script reads, updates and activates: `change-object` is served. */
+  readonly changes: boolean;
 }
 
 /**
@@ -76,6 +102,9 @@ export function tinyPromptContextOf(
   const runTool = runToolOf(view.setKind);
   if (!view.ceiling || !view.modelTools.has(runTool)) return undefined;
   const entries = providers.flatMap((provider) => provider.list(view));
+  const readsSource = SOURCE_READ_TOOLS.some((name) =>
+    view.scriptTools.has(name),
+  );
   return {
     runTool,
     writesScripts: view.modelTools.has('WriteScript'),
@@ -89,7 +118,14 @@ export function tinyPromptContextOf(
           entry.kind === 'catalog' && entry.uri.startsWith(LIBRARY_URI_PREFIX),
       )
       .map(({ uri, description }) => ({ uri, description })),
-    activates: view.scriptTools.has(ACTIVATION_TOOL),
+    readsSource,
+    readsWhereUsed: view.scriptTools.has(WHERE_USED_TOOL),
+    changes:
+      readsSource &&
+      view.scriptTools.has(ACTIVATION_TOOL) &&
+      [...view.scriptTools.keys()].some((name) =>
+        name.startsWith(UPDATE_PREFIX),
+      ),
   };
 }
 
@@ -165,16 +201,21 @@ function scriptLines(
         ]
       : [`Write a script for it: ${writeWords(context)}.`]),
     task,
-    `Pass data through resources: a script ${
-      context.writesResources
-        ? 'writes what it found with WriteResource'
-        : 'writes what it found as resources'
-    } and returns their URIs; read them with ReadResource, or give the URIs to the next script in its args. Never copy large results into arguments.`,
+    context.writesResources
+      ? 'Pass data through resources: a script writes what it found with WriteResource and returns their URIs; read them with ReadResource, or give the URIs to the next script in its args. Never copy large results into arguments.'
+      : "A script cannot write resources on this server: it returns what it found as its result, kept short; pass a script's input through its args.",
     "Do not call the ABAP tools directly: this server serves them to scripts only, so every read or change goes through a script's mcp.call.",
   ];
 }
 
-/** The tiny prompts `context` serves, in order: `change-object` only where a script may activate. */
+/** Where the script keeps what it found: resources where it writes them, else its result. */
+function keptWords(context: TinyPromptContext, what: string): string {
+  return context.writesResources
+    ? `writes ${what} as resources; answer from those resources`
+    : `returns ${what} as its result; answer from it`;
+}
+
+/** The tiny prompts `context` serves, in order, each only where the script view carries its steps. */
 export function tinyPrompts(context: TinyPromptContext): readonly TinyPrompt[] {
   const analyse: TinyPrompt = {
     name: 'analyse-object',
@@ -187,7 +228,7 @@ export function tinyPrompts(context: TinyPromptContext): readonly TinyPrompt[] {
         `Analyse the ABAP object ${object} through scripts.`,
         ...scriptLines(
           context,
-          `The script reads ${object}: its code unit by unit (methods, forms, function modules), its outline and what it uses, and writes each part as a resource; answer from those resources.`,
+          `The script reads ${object}: its code unit by unit (methods, forms, function modules), its outline and what it uses, and ${keptWords(context, 'each part')}.`,
         ),
       ].join('\n');
     },
@@ -203,7 +244,7 @@ export function tinyPrompts(context: TinyPromptContext): readonly TinyPrompt[] {
         `Find what uses the ABAP object ${object} and what a change to it would touch, through scripts.`,
         ...scriptLines(
           context,
-          `The script reads the where-used list of ${object}, reads in each using object the places that use it, and writes per using object what a change would touch; answer from those resources.`,
+          `The script reads the where-used list of ${object}, reads in each using object the places that use it, and ${keptWords(context, 'per using object what a change would touch')}.`,
         ),
       ].join('\n');
     },
@@ -223,12 +264,16 @@ export function tinyPrompts(context: TinyPromptContext): readonly TinyPrompt[] {
         `Change the ABAP object ${object} through a script: ${what}.`,
         ...scriptLines(
           context,
-          `The script reads the current source of ${object}, applies the change, writes the source back, and then has the script activate the object; it returns the activation's messages. Check them, and after an error read the source again before the next attempt.`,
+          `The script checks the answer of every call before the next step and stops at the first answer with isError, returning that answer: it reads the current source of ${object}; it writes the changed source back; only after a write that succeeded does the script activate the object, and it returns the activation's messages. After a failed read or write nothing is activated. Check what it returned, and after an error read the source again before the next attempt.`,
         ),
       ].join('\n');
     },
   };
-  return context.activates ? [analyse, impact, change] : [analyse, impact];
+  return [
+    ...(context.readsSource ? [analyse] : []),
+    ...(context.readsWhereUsed ? [impact] : []),
+    ...(context.changes ? [change] : []),
+  ];
 }
 
 /** `prompt`'s answer for `args`: one user message, its text. */

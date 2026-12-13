@@ -1,0 +1,329 @@
+/**
+ * The guides against expectations written here, not derived from the
+ * provider or its tables (spec §7): the literal inventory of the layers,
+ * and what restricted servers serve — the read-only sets, an allow list,
+ * the SQL read denied, a compact schema left with one value (`const`), a
+ * step whose tool is gone removed whole, and prerequisites a page or the
+ * index points to only where they are served.
+ *
+ * Runs in the unit suite: nothing leaves the process.
+ */
+import assert from 'node:assert/strict';
+import { afterEach, describe, it } from 'node:test';
+import type { ProviderView } from '@mcp-abap-adt/lib/embeddable';
+import { fullReadOnlyToolSet, fullToolSet } from '@mcp-abap-adt/lib/tool-set';
+import { scriptLibraryProvider } from '../../../script-library/src/provider';
+import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
+import { guidesProvider } from '../index';
+import { compactReadOnlySet, compactSet, type Served, viewOf } from './views';
+
+afterEach(() => {
+  resetProcessLatchForTests();
+});
+
+const provider = guidesProvider({ library: scriptLibraryProvider() });
+const PREFIX = 'mcp-abap://guide/';
+
+function served(view: ProviderView): string[] {
+  return provider.list(view).map((entry) => entry.uri.slice(PREFIX.length));
+}
+
+function textOf(view: ProviderView, name: string): string {
+  const read = provider.read(`${PREFIX}${name}`, view);
+  assert.ok(read !== undefined, `${name} is served`);
+  return read.text;
+}
+
+const TOOL_HINTS = [
+  'tools/class-interface',
+  'tools/program-include',
+  'tools/function',
+  'tools/cds',
+  'tools/ddic',
+  'tools/rap',
+  'tools/package',
+  'tools/transport',
+  'tools/search',
+  'tools/debugger',
+  'tools/runtime-trace',
+  'tools/scripts-resources',
+];
+
+const USE_CASES = [
+  'usecase/analytics/explain-report',
+  'usecase/analytics/change-impact',
+  'usecase/analytics/where-used',
+  'usecase/development/change-activate',
+  'usecase/development/create-rap',
+  'usecase/development/run-class-or-fm',
+  'usecase/support/debug',
+  'usecase/support/dump-analysis',
+  'usecase/support/trace-profile',
+];
+
+const WORKAROUNDS = [
+  'workaround/helper-class',
+  'workaround/run-sequence',
+  'workaround/customizing',
+  'workaround/logs',
+];
+
+const EVERYTHING = [
+  'index',
+  'scripts',
+  'tool-search',
+  ...TOOL_HINTS,
+  ...USE_CASES,
+  ...WORKAROUNDS,
+];
+
+/** The analytics use cases and the hints a read-only server keeps. */
+const READ_ONLY_PAGES = [
+  'usecase/analytics/explain-report',
+  'usecase/analytics/change-impact',
+  'usecase/analytics/where-used',
+  'usecase/support/dump-analysis',
+];
+
+async function core(served: Served = {}): Promise<ProviderView> {
+  return viewOf(fullToolSet, served);
+}
+
+async function compact(served: Served = {}): Promise<ProviderView> {
+  return viewOf(compactSet, served);
+}
+
+describe('the inventory of spec §7', () => {
+  it('a full core and a full compact server serve every layer’s entry', async () => {
+    assert.deepEqual(served(await core()), EVERYTHING);
+    assert.deepEqual(served(await compact()), EVERYTHING);
+  });
+
+  it('the index lists them under their layers', async () => {
+    const index = textOf(await core(), 'index');
+    for (const heading of [
+      '## Start here',
+      '## Tool hints',
+      '## Use cases',
+      '### analytics',
+      '### development',
+      '### support',
+      '## Workarounds',
+      '## Script library',
+    ]) {
+      assert.ok(index.includes(`\n${heading}`), heading);
+    }
+    for (const name of EVERYTHING.slice(1)) {
+      assert.ok(index.includes(`- \`${PREFIX}${name}\``), name);
+    }
+    assert.ok(index.includes('- `mcp-abap://library/analytics`'), index);
+  });
+});
+
+describe('a read-only server', () => {
+  it('core-ro serves no change, run, debug, profile or workaround page', async () => {
+    assert.deepEqual(served(await viewOf(fullReadOnlyToolSet)), [
+      'index',
+      'scripts',
+      'tool-search',
+      ...TOOL_HINTS,
+      ...READ_ONLY_PAGES,
+    ]);
+  });
+
+  it('compact-ro serves no debugger hint either: it has no debugger tool', async () => {
+    assert.deepEqual(served(await viewOf(compactReadOnlySet)), [
+      'index',
+      'scripts',
+      'tool-search',
+      ...TOOL_HINTS.filter((name) => name !== 'tools/debugger'),
+      ...READ_ONLY_PAGES,
+    ]);
+  });
+});
+
+describe('an allow list', () => {
+  it('keeps only the pages its tools serve', async () => {
+    const view = await core({
+      allowed: [
+        'GetWhereUsed',
+        'SearchSource',
+        'RunScript',
+        'ReadResource',
+        'ListResources',
+        'WriteResource',
+      ],
+    });
+    assert.deepEqual(served(view), [
+      'index',
+      'scripts',
+      'tool-search',
+      'tools/search',
+      'tools/scripts-resources',
+      'usecase/analytics/change-impact',
+      'usecase/analytics/where-used',
+    ]);
+  });
+});
+
+describe('the SQL read', () => {
+  it('is named in the data hints only where it is served', async () => {
+    assert.ok(textOf(await core(), 'tools/ddic').includes('ABAP SQL SELECT'));
+    const noSql = textOf(await core({ denied: ['GetSqlQuery'] }), 'tools/ddic');
+    assert.equal(noSql.includes('SQL'), false, noSql);
+    assert.ok(noSql.includes("Data: the table read returns a table's"));
+    const compactNoSql = textOf(
+      await compact({ denied: ['HandlerGetData.sql'] }),
+      'tools/ddic',
+    );
+    assert.equal(compactNoSql.includes('SQL'), false, compactNoSql);
+    const noData = textOf(await core({ dataTools: false }), 'tools/ddic');
+    assert.equal(noData.includes('Data:'), false, noData);
+  });
+
+  it('is prescribed by no workaround', async () => {
+    const view = await core();
+    for (const name of WORKAROUNDS) {
+      const text = textOf(view, name);
+      assert.equal(text.includes('SQL'), false, `${name}: ${text}`);
+      assert.equal(text.includes('GetSqlQuery'), false, name);
+    }
+  });
+
+  it('a workaround is served without the data tools, never on a read-only server', async () => {
+    const noData = served(await core({ dataTools: false }));
+    for (const name of WORKAROUNDS) assert.ok(noData.includes(name), name);
+    const readOnly = served(await viewOf(fullReadOnlyToolSet));
+    for (const name of WORKAROUNDS) {
+      assert.equal(readOnly.includes(name), false, name);
+    }
+  });
+});
+
+describe('a compact schema left with one value (`const`)', () => {
+  it('keeps the search hint with where-used alone', async () => {
+    const view = await compact({
+      denied: [
+        'HandlerSystem.search_object',
+        'HandlerSystem.search_source',
+        'HandlerSystem.keyword_documentation',
+        'HandlerSystem.package_tree',
+        'HandlerSystem.transports',
+        'HandlerSystem.atc_findings',
+        'HandlerSystem.atc_results',
+        'HandlerSystem.atc_result',
+      ],
+    });
+    const text = textOf(view, 'tools/search');
+    assert.ok(text.includes('- action: `where_used`'), text);
+    assert.ok(text.includes("`HandlerSystem({ action: 'where_used',"), text);
+    assert.ok(served(view).includes('usecase/analytics/where-used'));
+  });
+
+  it('with HandlerProfileRun CLASS denied: the report run stays, no class example', async () => {
+    const view = await compact({ denied: ['HandlerProfileRun.CLASS'] });
+    const hint = textOf(view, 'tools/runtime-trace');
+    assert.ok(
+      hint.includes(
+        "- Example: `HandlerProfileRun({ target_type: 'PROGRAM', program_name: 'ZDEMO' })`",
+      ),
+      hint,
+    );
+    assert.equal(hint.includes("target_type: 'CLASS'"), false, hint);
+    const run = textOf(view, 'usecase/development/run-class-or-fm');
+    assert.ok(run.includes('A report without selection values'), run);
+    assert.equal(run.includes('if_oo_adt_classrun'), false, run);
+  });
+});
+
+describe('a step whose tool is gone is removed whole', () => {
+  it('no deletion advice where the class cannot be deleted', async () => {
+    const open = textOf(await core(), 'workaround/helper-class');
+    assert.ok(open.includes('delete the class'), open);
+    const text = textOf(
+      await core({ denied: ['DeleteClass'] }),
+      'workaround/helper-class',
+    );
+    assert.equal(text.toLowerCase().includes('delete'), false, text);
+    assert.ok(text.includes('The class stays on the system'), text);
+  });
+
+  it('a change names the lock on compact only', async () => {
+    const coreText = textOf(
+      await core(),
+      'usecase/development/change-activate',
+    );
+    assert.equal(coreText.includes('lock'), false, coreText);
+    const compactText = textOf(
+      await compact(),
+      'usecase/development/change-activate',
+    );
+    assert.ok(compactText.includes('`HandlerLock`'), compactText);
+  });
+
+  it('no compact change without the lock', async () => {
+    const view = await compact({ denied: ['HandlerLock'] });
+    const pages = served(view);
+    assert.equal(pages.includes('usecase/development/change-activate'), false);
+    assert.equal(pages.includes('workaround/helper-class'), false);
+  });
+
+  it('the explain-report fallback where the corpus script is hidden', async () => {
+    const open = textOf(await core(), 'usecase/analytics/explain-report');
+    assert.ok(open.includes('Build the call graph from that index'));
+    const text = textOf(
+      await core({ denied: ['GetObjectOutline'] }),
+      'usecase/analytics/explain-report',
+    );
+    assert.equal(text.includes('index'), false, text);
+    assert.equal(text.includes('corpus'), false, text);
+    assert.ok(text.includes("Read the program's structure"), text);
+  });
+});
+
+describe('prerequisites', () => {
+  it('the index points to the scripts guide only where it is served', async () => {
+    const view = await core({ denied: ['RunScript', 'RunScripts'] });
+    assert.equal(served(view).includes('scripts'), false);
+    const index = textOf(view, 'index');
+    assert.equal(index.includes('scripts guide'), false, index);
+    assert.equal(index.includes(`${PREFIX}scripts\``), false, index);
+  });
+
+  it('the debug use case attaches on compact, and is gone without attach', async () => {
+    const text = textOf(await compact(), 'usecase/support/debug');
+    assert.ok(text.includes('`debuggee_id`'), text);
+    assert.ok(text.includes('attach'), text);
+    const view = await compact({ denied: ['HandlerDebugSession.attach'] });
+    assert.equal(served(view).includes('usecase/support/debug'), false);
+  });
+
+  it('profiling on core runs with profile: true and schedules nothing apart', async () => {
+    const text = textOf(await core(), 'usecase/support/trace-profile');
+    assert.ok(text.includes('`profile: true`'), text);
+    assert.equal(text.toLowerCase().includes('schedule the'), false, text);
+    const compactText = textOf(
+      await compact(),
+      'usecase/support/trace-profile',
+    );
+    assert.ok(compactText.includes(`${PREFIX}tools/runtime-trace`));
+    assert.equal(compactText.includes('HandlerProfileSchedule'), false);
+    assert.equal(compactText.includes('profile: true'), false, compactText);
+    assert.equal(text.includes(`${PREFIX}tools/runtime-trace`), false, text);
+  });
+
+  it('RAP: activation and publication are separate steps', async () => {
+    for (const view of [await core(), await compact()]) {
+      const text = textOf(view, 'usecase/development/create-rap');
+      assert.ok(text.includes('Activation does not publish'), text);
+      assert.ok(
+        text.includes(
+          view.setKind === 'compact'
+            ? '`HandlerUpdate` `SERVICE_BINDING`'
+            : '`UpdateServiceBinding`',
+        ),
+        text,
+      );
+    }
+  });
+});

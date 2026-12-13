@@ -29,6 +29,7 @@ import { MemoryResourceStore } from '../../../server-runtime/src/resourceStore';
 import { ProviderServer } from '../../../src/__tests__/unit/resources/providerStand';
 import { fakeRunner } from '../../../src/__tests__/unit/scriptRuns/runHarness';
 import {
+  parseAllowedEntry,
   parseDeniedEntry,
   parseScriptOnlyEntry,
 } from '../../../src/lib/access/deniedActions';
@@ -59,6 +60,10 @@ export const TOOL_SETS: Readonly<Record<string, ToolSet>> = {
 
 export interface Served {
   readonly denied?: readonly string[];
+  /** An allow list: only these, the rest denied by default. */
+  readonly allowed?: readonly string[];
+  /** Whether the data tools are served; absent, they are. */
+  readonly dataTools?: boolean;
   readonly scriptOnly?: readonly string[];
   /** The owner's calls in flight per run; absent, its default. */
   readonly parallelCalls?: number;
@@ -80,14 +85,25 @@ export async function viewOf(
   const registry = registryOf(
     set,
     served.transport ?? 'stdio',
-    { dataTools: true },
+    { dataTools: served.dataTools ?? true },
     (served.denied ?? []).map((entry) => parseDeniedEntry(entry, 'test')),
-    served.scriptOnly === undefined
+    served.scriptOnly === undefined && served.allowed === undefined
       ? undefined
       : {
-          scriptOnlyActions: served.scriptOnly.map((entry) =>
-            parseScriptOnlyEntry(entry, 'test'),
-          ),
+          ...(served.allowed === undefined
+            ? {}
+            : {
+                allowedActions: served.allowed.map((entry) =>
+                  parseAllowedEntry(entry, 'test'),
+                ),
+              }),
+          ...(served.scriptOnly === undefined
+            ? {}
+            : {
+                scriptOnlyActions: served.scriptOnly.map((entry) =>
+                  parseScriptOnlyEntry(entry, 'test'),
+                ),
+              }),
         },
   );
   // An owner with a resource store: the instance serves the four resource

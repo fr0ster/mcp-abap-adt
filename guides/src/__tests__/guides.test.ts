@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 import type { ProviderView } from '@mcp-abap-adt/lib/embeddable';
 import { fullToolSet, tinyToolSet } from '@mcp-abap-adt/lib/tool-set';
+import { scriptLibraryProvider } from '../../../script-library/src/provider';
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
 import {
   CORE_GROUP_TOOLS,
@@ -25,7 +26,8 @@ afterEach(() => {
   resetProcessLatchForTests();
 });
 
-const provider = guidesProvider();
+// The guides as our launchers register them: with the library beside them.
+const provider = guidesProvider({ library: scriptLibraryProvider() });
 const uriOf = (name: string): string => `${GUIDE_PREFIX}${name}`;
 const hintOf = (group: string): string => `tools/${group}`;
 
@@ -312,6 +314,14 @@ describe('fixed words name a tool only where the caller has it', () => {
     assert.equal(lines[0], '### HandlerSystem');
     for (const line of lines.slice(1)) assert.ok(line.startsWith('- '), line);
     assert.equal(block.includes('package'), false, block);
+  });
+
+  it('the scripts guide names the library only where one is served beside the guides', async () => {
+    const view = await core();
+    const text = guidesProvider().read(uriOf('scripts'), view)?.text ?? '';
+    assert.ok(text.startsWith('# Working with scripts'), text);
+    assert.equal(text.includes('library'), false, text);
+    assert.equal(text.includes('Library script first'), false, text);
   });
 
   it('the scripts guide offers a run by URI only where the caller may run one', async () => {

@@ -16,7 +16,12 @@ import {
   providerViewOf,
 } from '@mcp-abap-adt/lib/embeddable';
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
-import { LIBRARY_PREFIX, parseUse, scriptLibraryProvider } from '../index';
+import {
+  LIBRARY_PREFIX,
+  parseHeader,
+  parseUse,
+  scriptLibraryProvider,
+} from '../index';
 import {
   A_SECTION,
   A_URI,
@@ -269,6 +274,45 @@ describe('the script library: the example follows the view', () => {
       b,
     );
     assert.equal(b.includes('parallel'), false, b);
+  });
+
+  it('leaves an optional arg out of the example, but not a declared parallel', async () => {
+    const code = [
+      '/**',
+      ' * @summary Reads a scope.',
+      ' * @arg package string The package to read',
+      ' * @arg [objects] array The objects to read instead',
+      ' * @arg [parallel] number How many session keys it uses',
+      ' * @returns A resource URI.',
+      ' * @calls GetClass',
+      ' * @set core',
+      ' * @group gc',
+      ' */',
+      "await mcp.call('GetClass', {});",
+    ].join('\n');
+    const header = parseHeader(code);
+    assert.ok(!('missing' in header));
+    const own = scriptLibraryProvider({
+      scripts: [{ group: 'gc', set: 'core', name: 'c', header, code }],
+      useTexts: {},
+    });
+    const withKeys = own.read(
+      'mcp-abap://library/gc',
+      await viewOf({ parallelCalls: 4 }),
+    )?.text;
+    assert.ok(withKeys !== undefined);
+    assert.ok(
+      withKeys.includes(
+        "RunScript({ script_uri: 'mcp-abap://library/gc/c.js', args: { package, parallel: 4 } })",
+      ),
+      withKeys,
+    );
+    assert.ok(
+      withKeys.includes(
+        '`objects` (array, optional): The objects to read instead',
+      ),
+      withKeys,
+    );
   });
 
   it('shows only the model’s direct run where both runs are possible', async () => {

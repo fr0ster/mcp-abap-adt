@@ -161,16 +161,18 @@ export function visible(script: LibraryScript, view: ProviderView): boolean {
 }
 
 /**
- * The args of an example run: each arg by name; a declared `parallel` set
- * to the view's session keys where that is defined. A script that declares
- * no `parallel` is passed none.
+ * The args of an example run: each required arg by name, an optional one
+ * (`[name]`) left out; a declared `parallel` set to the view's session keys
+ * where that is defined, optional or not. A script that declares no
+ * `parallel` is passed none.
  */
 function exampleArgs(script: LibraryScript, view: ProviderView): string {
-  const parts = script.header.args.map((arg) =>
-    arg.name === 'parallel' && view.sessionKeys !== undefined
-      ? `parallel: ${view.sessionKeys}`
-      : arg.name,
-  );
+  const parts = script.header.args.flatMap((arg) => {
+    if (arg.name === 'parallel' && view.sessionKeys !== undefined) {
+      return [`parallel: ${view.sessionKeys}`];
+    }
+    return arg.optional === true ? [] : [arg.name];
+  });
   return parts.length === 0 ? '{}' : `{ ${parts.join(', ')} }`;
 }
 
@@ -199,7 +201,8 @@ function scriptBlock(
       : [
           '- Args:',
           ...header.args.map(
-            (arg) => `  - \`${arg.name}\` (${arg.type}): ${arg.description}`,
+            (arg) =>
+              `  - \`${arg.name}\` (${arg.type}${arg.optional === true ? ', optional' : ''}): ${arg.description}`,
           ),
         ];
   return [

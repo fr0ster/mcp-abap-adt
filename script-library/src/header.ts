@@ -5,7 +5,8 @@
  * ```js
  * /**
  *  * @summary What the script answers, on one line.
- *  * @arg <name> <type> <description>   (one per arg; none is fine)
+ *  * @arg <name> <type> <description>   (one per arg; none is fine;
+ *                                       `[name]` marks an optional one)
  *  * @returns What the script returns.
  *  * @calls <tool>                      (one per tool it calls)
  *  * @set core|compact
@@ -22,6 +23,8 @@ export interface ScriptArg {
   readonly name: string;
   readonly type: string;
   readonly description: string;
+  /** Written `[name]`: the script runs without it, and the example omits it. */
+  readonly optional?: true;
 }
 
 /** What a script's header declares. */
@@ -93,14 +96,24 @@ function tagsOf(lines: readonly string[]): Tag[] {
   return tags;
 }
 
-/** An `@arg` tag's text as an arg, or `undefined` when a part is missing. */
+/**
+ * An `@arg` tag's text as an arg, or `undefined` when a part is missing.
+ * A name in brackets (`[name]`) is an optional arg.
+ */
 function argOf(text: string): ScriptArg | undefined {
   const name = firstWord(text);
   const type = firstWord(name.rest);
-  if (name.word === '' || type.word === '' || type.rest === '') {
+  const bracketed = name.word.startsWith('[') && name.word.endsWith(']');
+  const bare = bracketed ? name.word.slice(1, -1) : name.word;
+  if (bare === '' || type.word === '' || type.rest === '') {
     return undefined;
   }
-  return { name: name.word, type: type.word, description: type.rest };
+  return {
+    name: bare,
+    type: type.word,
+    description: type.rest,
+    ...(bracketed ? { optional: true as const } : {}),
+  };
 }
 
 /**

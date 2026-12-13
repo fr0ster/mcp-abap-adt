@@ -51,8 +51,9 @@ Everything is decided from the server's `ProviderView` when it is asked:
 - **The example** is the shallowest run the view allows: the model's own run
   (`RunScript({ script_uri, args })`, `HandlerScriptRun` on compact) where the model can run it by
   its URI; else one level deep, a script running it (`mcp.call('RunScript', { script_uri, args })`).
-  Never deeper. The args name each of the script's args; a script that declares `parallel` gets
-  `parallel: <n>`, the server's session keys per run, where that is known.
+  Never deeper. The args name each of the script's required args, not its optional ones
+  (`[name]`); a script that declares `parallel` gets `parallel: <n>`, the server's session keys per
+  run, where that is known.
 
 ## The header
 
@@ -75,7 +76,7 @@ code, and `parseHeader(code)` returns the header or the tags it misses.
 | Tag | |
 |---|---|
 | `@summary` | What the script answers. Required. |
-| `@arg <name> <type> <description>` | One per arg; none is fine. |
+| `@arg <name> <type> <description>` | One per arg; none is fine. `[name]` marks an optional arg: the catalog says so, and its example run leaves it out (a declared `parallel` excepted). |
 | `@returns` | What the script returns. Required. |
 | `@calls <tool>` | One per tool the script calls; a tool name only. Required. |
 | `@set core\|compact` | The set of tools the script is written for. Required. |

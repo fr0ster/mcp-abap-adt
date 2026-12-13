@@ -100,6 +100,24 @@ describe('parseHeader', () => {
     );
   });
 
+  it('reads an arg in brackets as optional, and refuses empty brackets', () => {
+    const parsed = parseHeader(
+      FULL.replace('@arg parallel number', '@arg [parallel] number'),
+    );
+    assert.ok(!('missing' in parsed));
+    assert.deepEqual(parsed.args[1], {
+      name: 'parallel',
+      type: 'number',
+      description: 'How many session keys the script uses',
+      optional: true,
+    });
+    assert.equal('optional' in (parsed.args[0] ?? {}), false);
+    assert.deepEqual(
+      parseHeader(FULL.replace('@arg parallel number', '@arg [] number')),
+      { missing: ['arg'] },
+    );
+  });
+
   it('reads only the leading block, after white space', () => {
     assert.ok(!('missing' in parseHeader(`\n\n  ${FULL}`)));
     const later = `const x = 1;\n${FULL}`;

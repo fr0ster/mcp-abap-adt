@@ -678,8 +678,12 @@ answers reach the script as they are. The debugger batch tools are not callable
   A run that ends while a debuggee of its `AmdpDebugStart` session stands at a break deletes the
   debuggee, sends the AMDP stop and logs off, in that order, as the compact AMDP tools' cleanup
   does. It does not wait for SAP to report that the debuggee ended: the run's logoff follows at
-  once, and the logoff of both AMDP sessions ends the AMDP debug session. (`AmdpDebugStop`, the
-  model's and a script's own call, still waits for that report before its stop.)
+  once, and the logoff of both AMDP sessions ends the AMDP debug session. Nor does it wait, once
+  SAP answered the stop, for an AMDP event read still open (of either kind of AMDP session): the
+  events already received are handled, the connections are closed and the run logs off, so a
+  break only that open read would have reported is not seen — the logoff ends it with the
+  session. (`AmdpDebugStop`, the model's and a script's own call, still waits for the debuggee's
+  end before its stop and for the read's last batch after it.)
   What SAP answers that is no failure, and what it keeps (a final refusal of the listener's stop,
   the breakpoints that stay), is in `cleanup_notes` of the run's answer; a failed step is in
   `cleanup_failures`.
@@ -691,8 +695,12 @@ answers reach the script as they are. The debugger batch tools are not callable
   in user mode) and a `stopListener` is the user's: a script, the model and an IDE of one SAP user
   share them, so one's stop or take-over can end another's listener and delete its breakpoints, in
   either direction. To keep them apart, run the script's server as another SAP user.
-- **Known limit.** In a script's compact AMDP session, a break reported late — after a restart
-  that failed, or racing a delete — may stay until SAP ends it.
+- **Known limits.**
+  - In a script's compact AMDP session, a break reported late — after a restart that failed, or
+    racing a delete — may stay until SAP ends it.
+  - A script's `DebugStop` interrupted (the run stopped or cancelled) while it opens the
+    connection to attach a debuggee a listen caught can lose that catch: the debuggee stays
+    suspended until SAP releases it, and nothing of it appears in `cleanup_failures`.
 - An embedder states the breakpoint-conflict policy of its runs in `debuggerOptions()`
   ([Embedder's guide](../../src/embeddable/docs/ARCHITECTURE.md#script-runs-nesting-and-the-debugger-2660)).
 

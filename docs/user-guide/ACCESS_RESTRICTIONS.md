@@ -702,6 +702,22 @@ Model sees (`mcp-abap-adt-tiny`, stdio): the nine tools above, exactly. Scripts 
 tool except the `Delete*` tools other than `DeleteClass`. See
 [Script runs](SCRIPT_RUNS.md#the-tiny-binaries).
 
+## Guides
+
+The guides (`mcp-abap://guide/…`, [Guides and the script library](GUIDES_AND_LIBRARY.md#the-guides))
+follow the same access decision the dispatcher enforces. They read it from the tools the server
+registered for the model and for scripts, after allow, deny, script-only and the model ceiling:
+
+- a denied tool is neither listed nor described in any guide, nor in the tool-search guide;
+- on the compact binaries a guide shows only the `object_type`, `action`, `operation` and
+  `target_type` values the tool's registered schema still offers, the model's from the model's
+  tools and a script's from the script's (a value only a script may use is listed as such);
+- a guide with nothing left — every tool of its class or operation denied, or every value an entry
+  is restricted to — is neither listed by `ListResources` nor read by `ReadResource`.
+
+The guides add no check of their own. A pair the schema still offers but the lists deny (a value
+the schema cannot drop) is refused at the call, as for any caller.
+
 ## Embedding
 
 `BaseMcpServer` / `EmbeddableMcpServer` and `HandlerExporter` take an optional `accessChecks`

@@ -46,7 +46,7 @@ fi
 # `.` and `./<dir>` per line).
 #
 # Order matters and is not cosmetic: dependency order. The library goes
-# first: background-runs-memory, script-runs, guides, responsible-rules,
+# first: background-runs-memory, script-runs, guides, script-library, responsible-rules,
 # compact-readonly-entries and compact-modify take lib as a peer (the binary
 # package owns it). server-runtime takes lib, background-runs-memory,
 # script-runs and responsible-rules as peers and holds the stdio, Streamable

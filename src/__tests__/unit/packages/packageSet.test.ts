@@ -1,5 +1,5 @@
 /**
- * The package set: twenty-four packages, sixteen of them a binary each.
+ * The package set: twenty-five packages, sixteen of them a binary each.
  *
  * Every package of this repository builds (every file its `exports` map —
  * or, without one, its `main` — names in `dist` is there after
@@ -28,6 +28,7 @@ const PACKAGES: ReadonlyArray<readonly [string, string, string | null]> = [
   ['background-runs-memory', '@mcp-abap-adt/background-runs-memory', null],
   ['script-runs', '@mcp-abap-adt/script-runs', null],
   ['guides', '@mcp-abap-adt/guides', null],
+  ['script-library', '@mcp-abap-adt/script-library', null],
   ['responsible-rules', '@mcp-abap-adt/responsible-rules', null],
   ['compact-readonly-entries', '@mcp-abap-adt/compact-readonly-entries', null],
   ['compact-modify', '@mcp-abap-adt/compact-modify', null],
@@ -160,12 +161,12 @@ function accepts(range: string, version: string): boolean {
 }
 
 describe('the package set', () => {
-  it('the release list (RELEASE_DIRS, which publish-all.sh, verify-registry.mjs and CI read) and this list name the same twenty-four packages', () => {
+  it('the release list (RELEASE_DIRS, which publish-all.sh, verify-registry.mjs and CI read) and this list name the same twenty-five packages', () => {
     const listed = PACKAGES.map(([dir]) => dir);
     const sorted = (dirs: readonly string[]) => [...dirs].sort();
     for (const dirs of [RELEASE_DIRS, listed]) {
-      assert.equal(dirs.length, 24);
-      assert.equal(new Set(dirs).size, 24);
+      assert.equal(dirs.length, 25);
+      assert.equal(new Set(dirs).size, 25);
     }
     // The order is the release list's own concern (dependency order).
     assert.deepStrictEqual(sorted(RELEASE_DIRS), sorted(listed));
@@ -187,9 +188,9 @@ describe('the package set', () => {
     assert.ok(!verify.includes("'release-dirs.json'"));
   });
 
-  it('is twenty-four packages, every manifest kept by .gitignore’s exceptions', () => {
+  it('is twenty-five packages, every manifest kept by .gitignore’s exceptions', () => {
     const ignore = fs.readFileSync(path.join(ROOT, '.gitignore'), 'utf8');
-    assert.equal(PACKAGES.length, 24);
+    assert.equal(PACKAGES.length, 25);
     for (const [dir, name] of PACKAGES) {
       assert.equal(manifestOf(dir).name, name);
       assert.equal(manifestOf(dir).workspaces, undefined);
@@ -350,6 +351,7 @@ describe('the package set', () => {
     ['background-runs-memory', ['@mcp-abap-adt/lib']],
     ['script-runs', ['@mcp-abap-adt/lib']],
     ['guides', ['@mcp-abap-adt/lib']],
+    ['script-library', ['@mcp-abap-adt/lib']],
     ['responsible-rules', ['@mcp-abap-adt/lib']],
   ];
 

@@ -30,6 +30,7 @@ const manifests = {
   'background-runs-memory': json('background-runs-memory/package.json'),
   'script-runs': json('script-runs/package.json'),
   guides: json('guides/package.json'),
+  'script-library': json('script-library/package.json'),
   'responsible-rules': json('responsible-rules/package.json'),
   'compact-readonly-entries': json('compact-readonly-entries/package.json'),
   'compact-modify': json('compact-modify/package.json'),
@@ -49,7 +50,7 @@ const version: string = manifests.lib.version;
 const major = version.split('.')[0];
 
 describe('release metadata names the version npm will carry', () => {
-  it('the twenty-four packages are released together', () => {
+  it('the twenty-five packages are released together', () => {
     for (const [name, manifest] of Object.entries(manifests)) {
       assert.equal(`${name} ${manifest.version}`, `${name} ${version}`);
     }
@@ -97,9 +98,10 @@ describe('release metadata names the version npm will carry', () => {
         );
       }
     }
-    // The peers were read at all: lib in the seven packages below the
-    // binaries (guides among them), and the runtime's three state packages.
-    assert.equal(peers, 10);
+    // The peers were read at all: lib in the eight packages below the
+    // binaries (guides and script-library among them), and the runtime's
+    // three state packages.
+    assert.equal(peers, 11);
   });
 
   // The runtime is a library of the sixteen servers, not a server: it carries

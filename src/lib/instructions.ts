@@ -18,6 +18,24 @@ function openingLine(setKind: ProviderSetKind): string {
 }
 
 /**
+ * The server's description (`serverInfo.description`, sent at initialize):
+ * what it is and where its guidance starts — the first provider's
+ * `entryUri`, else the instructions.
+ */
+export function serverDescriptionFor(
+  providers: readonly ResourceProvider[],
+): string {
+  const entry = providers.find(
+    (provider) => provider.entryUri !== undefined,
+  )?.entryUri;
+  return `MCP server for SAP ABAP systems through ADT: it reads, searches and analyses ABAP objects and, where served, changes, tests and debugs them. ${
+    entry === undefined
+      ? 'Its instructions say how to work here.'
+      : `Its guidance starts at ${entry}; its instructions say how to find what you need.`
+  }`;
+}
+
+/**
  * The instructions of a server whose tools are of `setKind` and that
  * serves `providers`: the fixed opening line, then each provider's
  * `instructionLines(setKind)` in the providers' order, one per line. A

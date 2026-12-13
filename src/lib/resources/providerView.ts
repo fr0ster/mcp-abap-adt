@@ -31,6 +31,12 @@ export interface ViewTool {
   readonly search?:
     | { readonly keywords: readonly string[]; readonly semantic: string }
     | undefined;
+  /**
+   * The JSON schema of the tool's structured result, where it registers
+   * an output schema (draft 7, output side); absent otherwise. A value
+   * from outside the type system, read with checks.
+   */
+  readonly outputSchema?: unknown;
 }
 
 /**
@@ -45,9 +51,11 @@ export function viewToolOf(
   description: string,
   inputSchema: z.core.$ZodType | undefined,
   search: { readonly _meta?: SearchMeta },
+  outputSchema?: z.core.$ZodType | undefined,
 ): ViewTool {
   const texts = search._meta?.[TOOL_SEARCH_META_KEY];
   let listed: { readonly schema: unknown } | undefined;
+  let output: { readonly schema: unknown } | undefined;
   return {
     name,
     description,
@@ -64,6 +72,19 @@ export function viewToolOf(
       };
       return listed.schema;
     },
+    ...(outputSchema === undefined
+      ? {}
+      : {
+          get outputSchema(): unknown {
+            output ??= {
+              schema: z.toJSONSchema(outputSchema, {
+                target: 'draft-7',
+                io: 'output',
+              }),
+            };
+            return output.schema;
+          },
+        }),
     ...(texts === undefined
       ? {}
       : {

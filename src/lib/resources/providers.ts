@@ -38,6 +38,8 @@ export interface ResourceProvider {
   ): { readonly entry: ProviderEntry; readonly text: string } | undefined;
   /** Lines this provider adds to the server's instructions for `setKind`. */
   instructionLines?(setKind: ProviderSetKind): readonly string[];
+  /** Where this provider's guidance starts, named in the server's description. */
+  readonly entryUri?: string;
 }
 
 /** Whether `character` is white space (`String.prototype.trim`'s set). */

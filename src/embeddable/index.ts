@@ -100,7 +100,7 @@ export { type ClosableInstance, closeInstance } from '../lib/instanceClose.js';
  * `HandlerExporter` has `instructions()` and `registerNativeResources(server,
  * transport)`.
  */
-export { instructionsFor } from '../lib/instructions.js';
+export { instructionsFor, serverDescriptionFor } from '../lib/instructions.js';
 /**
  * The owner of the process's runtime session files (leftover sessions of a
  * killed process, listed, resumed or logged off by the user): created by the

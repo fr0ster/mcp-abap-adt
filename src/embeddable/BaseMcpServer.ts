@@ -165,7 +165,7 @@ import { noConnection } from '../lib/handlers/noConnection.js';
 import { CompositeHandlersRegistry } from '../lib/handlers/registry/CompositeHandlersRegistry.js';
 import { noConnectionContext } from '../lib/handlers/registry/expositionRegistry.js';
 import { closeInstance } from '../lib/instanceClose.js';
-import { instructionsFor } from '../lib/instructions.js';
+import { instructionsFor, serverDescriptionFor } from '../lib/instructions.js';
 import {
   type ClaimedSession,
   type LeftoverSessions,
@@ -1165,7 +1165,12 @@ export abstract class BaseMcpServer extends McpServer {
       options.toolSetKind ??
       (options.scriptRunTools?.tools === 'compact' ? 'compact' : 'core');
     super(
-      { name: options.name, version: options.version ?? '1.0.0' },
+      {
+        name: options.name,
+        version: options.version ?? '1.0.0',
+        // What the server is and where its guidance starts (spec §5).
+        description: serverDescriptionFor(options.resourceProviders ?? []),
+      },
       {
         // Fixed at construction (the SDK's `ServerOptions`): the family and
         // the providers the host gives (spec §5).
@@ -3012,6 +3017,7 @@ export abstract class BaseMcpServer extends McpServer {
           description,
           inputSchema,
           listed.search,
+          listed.outputSchema,
         );
         this.modelViewTools.set(toolName, viewTool);
         if (scriptGroups === undefined) {
@@ -3135,6 +3141,7 @@ export abstract class BaseMcpServer extends McpServer {
               tool.listed.description,
               tool.site.inputSchema,
               tool.listed.search,
+              tool.listed.outputSchema,
             ),
           );
           if (isAbapGitTool(name)) {

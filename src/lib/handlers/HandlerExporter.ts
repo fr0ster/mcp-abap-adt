@@ -1082,7 +1082,13 @@ export class HandlerExporter {
           ? listed.inputSchema
           : schemaOn(definition, variant);
       return listed.listed
-        ? viewToolOf(definition.name, listed.description, schema, listed.search)
+        ? viewToolOf(
+            definition.name,
+            listed.description,
+            schema,
+            listed.search,
+            listed.outputSchema,
+          )
         : viewToolOf(definition.name, definition.description, schema, {});
     };
     const modelTools = model.map(asViewTool);

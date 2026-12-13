@@ -41,6 +41,8 @@
  * - **From the run's latch on, only the cleanup sends**: a debugger request
  *   a call queued before the stop is refused when its turn comes, and a
  *   start's target is not launched on a connection that opened before it.
+ *   The one exception is the AMDP session's event read, which goes on
+ *   until the cleanup settled: the stop's waits are answered in it.
  * - **On the host's shutdown nothing is sent**: as for the model's debugger
  *   and for locks, the process logs off everything at once and SAP frees
  *   the listener. A cleanup under way when the shutdown begins is no longer
@@ -70,7 +72,11 @@ import {
   runAsOwner,
   withCleanupPermit,
 } from '../ownedConnections';
-import { RequestAbortedError, raceRequestSignal } from '../requestSignal';
+import {
+  RequestAbortedError,
+  raceRequestSignal,
+  runWithRequestSignal,
+} from '../requestSignal';
 import {
   type InstanceState,
   type StatePart,
@@ -131,6 +137,8 @@ export function runDebugger(options: {
   const closing = new AbortController();
   /** The host's shutdown began while the cleanup ran, or before it. */
   let shutdownBegan = false;
+  /** The run's debugger cleanup settled, or was not to run. */
+  let settled = false;
   let created: DebuggerInstance | undefined;
 
   /**
@@ -149,14 +157,27 @@ export function runDebugger(options: {
   const maySend = (): boolean =>
     stopped() ? !shutdownBegan && hasCleanupPermit(run) : true;
 
-  /** `client`, each request of it refused where `maySend()` says so. */
-  const guarded = <T extends object>(client: T): T =>
+  /**
+   * Whether a read the cleanup depends on may still be sent: from the run's
+   * stop until its debugger cleanup settled, and never once the host's
+   * shutdown began.
+   */
+  const mayRead = (): boolean => !settled && !shutdownBegan && !isLatched();
+
+  /**
+   * `client`, each request of it refused where `maySend()` says so — but
+   * the members named in `reads`, which go on until the cleanup settled.
+   */
+  const guarded = <T extends object>(
+    client: T,
+    reads: readonly PropertyKey[] = [],
+  ): T =>
     new Proxy(client, {
       get: (target, key, receiver) => {
         const member: unknown = Reflect.get(target, key, receiver);
         if (!isMethod(member)) return member;
         return (...args: unknown[]) =>
-          maySend()
+          maySend() || (reads.includes(key) && mayRead())
             ? member.apply(target, args)
             : Promise.reject(new RequestAbortedError());
       },
@@ -211,7 +232,11 @@ export function runDebugger(options: {
           openConnection: gated((origin, session) =>
             amdp.openConnection(origin, session),
           ),
-          amdpDebugger: (connection) => guarded(amdp.amdpDebugger(connection)),
+          // The AMDP session's event read goes on until the cleanup
+          // settled: the stop waits for the cancelled debuggee's end and
+          // for its own last batch, and both arrive in that read.
+          amdpDebugger: (connection) =>
+            guarded(amdp.amdpDebugger(connection), ['getEvents']),
           run: launched((connection, target) => amdp.run(connection, target)),
         },
       },
@@ -245,10 +270,12 @@ export function runDebugger(options: {
     end: async (shutdown) => {
       closing.abort();
       const made = created;
-      if (made === undefined) return NOTHING;
       // The host's shutdown: nothing is sent — the process's logoffs end
       // what the debugger held, and SAP frees the listener.
-      if (shutdown.aborted || isLatched()) return NOTHING;
+      if (made === undefined || shutdown.aborted || isLatched()) {
+        settled = true;
+        return NOTHING;
+      }
       // A shutdown that begins while the cleanup runs: it sends nothing more.
       shutdown.addEventListener(
         'abort',
@@ -257,8 +284,15 @@ export function runDebugger(options: {
         },
         { once: true },
       );
+      // Its waits end with what they wait for or with the host's shutdown,
+      // not with the starting call's own signal: a cancelled run is cleaned
+      // up like any other.
       const ended = runAsOwner(run, () =>
-        options.scope(() => withCleanupPermit(run, () => made.end())),
+        options.scope(() =>
+          runWithRequestSignal(shutdown, () =>
+            withCleanupPermit(run, () => made.end()),
+          ),
+        ),
       );
       try {
         return {
@@ -284,6 +318,8 @@ export function runDebugger(options: {
           ],
           notes: lines(cleanup?.notes ?? []),
         };
+      } finally {
+        settled = true;
       }
     },
   };

@@ -50,6 +50,7 @@ import {
   openFreshConnection,
   registerFreshConnectionFactory,
 } from '../../../lib/packageSessions';
+import { runWithRequestSignal } from '../../../lib/requestSignal';
 import type { ScriptRunAnswer } from '../../../lib/scriptRuns/contract';
 import {
   detachedContext,
@@ -70,6 +71,7 @@ import { okResponse, refusedResponse } from '../../helpers/fakeClient';
 import { recordingConnection } from '../../helpers/recordingConnection';
 import {
   AMDP_BREAK,
+  AMDP_END,
   AMDP_START,
   AMDP_STOPPED,
   AMDP_SYNCED,
@@ -687,38 +689,59 @@ describe("the run's debugger is cleaned up at the run's end", () => {
     before(d.s.events, 'debugger close', 'logoff main1');
   });
 
-  it('an AMDP session at a break whose end event is pending: cancelled, not waited for, stopped — before the logoff', async () => {
-    const d = debugStand();
-    const run = await running(d);
-    run.child.call(1, 'AmdpDebugStart', {
-      breakpoints: [{ class_name: 'ZCL_A', line: 14 }],
+  for (const how of [
+    'stopped',
+    'cancel',
+    'cancel, from a request whose signal aborted',
+  ] as const) {
+    it(`an AMDP session at a break, the run ${how}: the debuggee is cancelled, its end awaited, then the stop — as the model's AmdpDebugStop, with no cleanup failure`, async () => {
+      const d = debugStand();
+      const run = await running(d);
+      run.child.call(1, 'AmdpDebugStart', {
+        breakpoints: [{ class_name: 'ZCL_A', line: 14 }],
+      });
+      await until(() => d.amdp.reads.length === 1);
+      d.amdp.reads[0]?.resolve(AMDP_SYNCED('Q1'));
+      const startAnswer = await answered(run.child, 1);
+      assert.notEqual(startAnswer.isError, true, textOf(startAnswer));
+      await until(() => d.amdp.reads.length === 2);
+      d.amdp.reads[1]?.resolve(AMDP_BREAK);
+      await until(() => d.amdp.reads.length === 3);
+      // The debuggee stands at the break; the run ends.
+      if (how === 'stopped' || how === 'cancel')
+        void end(d, run, how).catch(() => undefined);
+      else {
+        // As a client's cancellation reaches the run: inside the request
+        // it cancelled.
+        const cancelled = new AbortController();
+        cancelled.abort();
+        runWithRequestSignal(cancelled.signal, () => run.started.stop());
+      }
+      await until(() => d.amdp.calls.includes('delete:D1'));
+      // The stop waits for the cancelled debuggee's end (measured
+      // 2026-10-19: sent before it, the AMDP debugger's sessions stay).
+      await turns(40);
+      assert.equal(d.amdp.calls.includes('stop'), false);
+      assert.equal(d.s.events.includes('logoff main1'), false);
+      // As the system may: the open event read answers something else
+      // first, and the cancel's end arrives in the read after it — sent
+      // after the run's stop —; the one after that is answered by the stop.
+      d.amdp.reads[2]?.resolve(AMDP_SYNCED('Q1'));
+      await until(() => d.amdp.reads.length === 4);
+      assert.equal(d.amdp.calls.includes('stop'), false);
+      d.amdp.reads[3]?.resolve(AMDP_END);
+      const answer = await ended(run.started);
+      assert.equal(answer.cleanup_failures, undefined);
+      assert.equal(count(d.amdp.calls, 'delete:D1'), 1);
+      assert.equal(count(d.amdp.calls, 'stop'), 1);
+      assert.ok(
+        d.amdp.calls.indexOf('delete:D1') < d.amdp.calls.indexOf('stop'),
+        d.amdp.calls.join(', '),
+      );
+      before(d.s.events, 'amdp stop', 'logoff main1');
+      before(d.s.events, 'amdp close', 'logoff main1');
     });
-    await until(() => d.amdp.reads.length === 1);
-    d.amdp.reads[0]?.resolve(AMDP_SYNCED('Q1'));
-    const startAnswer = await answered(run.child, 1);
-    assert.notEqual(startAnswer.isError, true, textOf(startAnswer));
-    await until(() => d.amdp.reads.length === 2);
-    d.amdp.reads[1]?.resolve(AMDP_BREAK);
-    await until(() => d.amdp.reads.length === 3);
-    // The debuggee stands at the break; its end event never comes.
-    run.child.done(0);
-    const answer = await ended(run.started);
-    assert.equal(answer.state, 'finished');
-    assert.ok(d.amdp.calls.indexOf('delete:D1') >= 0);
-    assert.ok(
-      d.amdp.calls.indexOf('delete:D1') < d.amdp.calls.indexOf('stop'),
-      d.amdp.calls.join(', '),
-    );
-    // As a dispose answers it: the stop was sent without the debuggee's end.
-    assert.equal(answer.cleanup_failures?.length, 1);
-    assert.ok(
-      (answer.cleanup_failures?.[0] ?? '').includes(
-        'the debuggee D1 had not ended when the stop was sent',
-      ),
-    );
-    before(d.s.events, 'amdp stop', 'logoff main1');
-    before(d.s.events, 'amdp close', 'logoff main1');
-  });
+  }
 
   it('a compact end, then a new session, then the run exits: the handle ended, the new session works, the breakpoints left are deleted', async () => {
     const d = debugStand();

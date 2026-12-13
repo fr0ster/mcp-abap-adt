@@ -152,7 +152,6 @@ This task gives the model, on our servers and on any embedder's server, three th
   - an entry matches when every word occurs, case-insensitively, in its URI or its description;
   - no regex;
   - without `query`, the listing is as today plus the providers' entries.
-- `WriteResource` / `WriteScript` answer the `description` they stored. Today the write answer drops it.
 - **The library listing:** `ListResources` lists the group descriptions (`catalog`), not the scripts. A script
   appears only in its group's description.
 
@@ -243,15 +242,20 @@ This task gives the model, on our servers and on any embedder's server, three th
     listing every resource, and the dynamic-call candidates.
   - **dependency graph:** built from a corpus. It writes `<corpus> / dependency graph`.
   - **call graph:** built from a corpus. It writes `<corpus> / call graph`.
-  - Each script runs independent calls in parallel on session keys, and returns resource URIs, not data.
+  - Each script runs independent calls in parallel on session keys, and returns resource URIs, not data. The script
+    cannot see the server's session-key bound, so each takes an arg `parallel` (default 1), the number of session
+    keys it uses (my call); the catalog example passes the bound the scripts guide names.
   - No names of a real system appear in scripts, tests or docs.
 - **Hiding the library:** the operator switch `--script-library` / `MCP_SCRIPT_LIBRARY` / YAML `script-library.enabled`
-  / lib option. Default on; `off` / `false` hides it.
+  on our binaries. Default on; `off` / `false` hides it. An embedder that does not want the library does not
+  register its provider (my call: no lib option is needed for it).
 
 ### 5. Instructions and native resources
 
-- **`instructions`** go into the initialize result (the SDK's `ServerOptions.instructions`). They are built per
-  server from `view`:
+- **`instructions`** go into the initialize result (the SDK's `ServerOptions.instructions`, fixed when the server is
+  constructed). They are built from the server's set kind (core or compact names) and the providers registered,
+  not from the access view, which exists only after registration (my call); what a server actually offers the
+  model reads in the guides:
   - a few lines saying the guides and the library exist and how to find them (`ListResources`, `query`,
     `mcp-abap://guide/index`);
   - the script hint's short form.
@@ -259,9 +263,10 @@ This task gives the model, on our servers and on any embedder's server, three th
   No tool list.
 - **Native resources:** the server registers `resources/list` and `resources/read`. They return the same entries as
   `ListResources` / `ReadResource`: provider entries, and the session's written resources on stdio. Over Streamable
-  HTTP a session is named only by its `state_handle` (the owner's rule: state behind explicit handles), which a
-  native request cannot carry, so there native resources serve the provider entries only (my call). Session
-  resources stay reachable through `ListResources` with the handle.
+  HTTP (and SSE) a session is named only by its `state_handle` (the owner's rule: state behind explicit handles),
+  which a native request cannot carry, so there native resources serve the provider entries only (my call). Session
+  resources stay reachable through `ListResources` with the handle. A library script is readable natively by its
+  URI, though not listed.
   - No subscription.
   - `resources/list` is not paged beyond what the store returns.
 

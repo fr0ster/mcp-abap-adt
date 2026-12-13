@@ -953,7 +953,8 @@ function targetOfHit(search, hits) {
     return group === undefined ? undefined : { type: 'FUGR/F', name: group, ...packageOf(hit) };
   }
   if (search.how === 'object') {
-    const hit = hits.find((each) => each.object_type === search.type);
+    // A main type (ENHO) names every subtype of it.
+    const hit = hits.find((each) => each.object_type === search.type || String(each.object_type ?? '').startsWith(`${search.type}/`));
     return hit === undefined ? undefined : { type: search.type, name: search.name, ...packageOf(hit) };
   }
   const hit = hits.find((each) => each.object_type === 'CLAS/OC' || each.object_type === 'INTF/OI');
@@ -1309,15 +1310,67 @@ async function readModifications() {
 const modificationGaps = [];
 
 /**
+ * The enhancement implementations in the development's package hierarchy
+ * (one read of the packages' contents) and in its requests that no read
+ * of the hooked objects answered: each in the index as an enhancement of
+ * the development, its source unread, and a gap naming it.
+ */
+async function unreadEnhancements(readNames) {
+  const names = new Set(requestEntries.filter((entry) => entry.type === 'ENHO').map((entry) => entry.name));
+  if (development.packages.size > 0) {
+    try {
+      const contents = await call(
+        'HandlerGet',
+        { object_type: 'PACKAGE', part: 'contents', package_names: [...development.packages] },
+        0,
+      );
+      for (const listing of contents.packages ?? []) {
+        for (const item of listing.items ?? []) {
+          if (String(item.object_type ?? '').startsWith('ENHO')) names.add(String(item.object_name).toUpperCase());
+        }
+      }
+    } catch (error) {
+      modificationGaps.push({ code: 'contents_unread', message: String(error?.message ?? error) });
+    }
+  }
+  const entries = [];
+  for (const name of [...names].sort()) {
+    if (readNames.has(name)) continue;
+    modificationGaps.push({
+      object_type: 'ENHO',
+      object_name: name,
+      code: 'enhancement_unread',
+      message: 'an enhancement implementation of the development no read of the objects it hooks answered',
+    });
+    const description = `ENHO ${name} / object ${name}: enhancement, its source unread`;
+    const uri = await write(
+      JSON.stringify({ object_type: 'ENHO', object_name: name, changes: null, elements: [], declarations: [], units: [] }),
+      description,
+      'application/json',
+      0,
+    );
+    entries.push({
+      item: { type: 'ENHO', name },
+      depth: null,
+      boundary: false,
+      kind: 'enhancement',
+      changes: null,
+      object: { object_type: 'ENHO', object_name: name, uri, description, units: 0 },
+      units: [],
+      gaps: [],
+      candidates: [],
+      refs: [],
+    });
+  }
+  return entries;
+}
+
+/**
  * The enhancement implementations the development holds: the compact set
- * reads no enhancement, so each ENHO of the development's requests is a
- * gap, its source unread.
+ * reads no enhancement: those of the development are listed unread
+ * (unreadEnhancements).
  */
 async function readEnhancements() {
-  for (const entry of requestEntries) {
-    if (entry.type !== 'ENHO') continue;
-    modificationGaps.push({ object_type: 'ENHO/XHH', object_name: entry.name, code: 'enhancement_unread', message: 'the compact set reads no enhancement implementation' });
-  }
   return [];
 }
 
@@ -1436,7 +1489,9 @@ if (args.root !== undefined) {
   // read by their marks, and its enhancement implementations.
   results.push(...(await readModifications()).filter((each) => each !== undefined));
   const boundaries = results.filter((each) => each.boundary && each.kind === undefined).map((each) => each.item);
-  results.push(...(await readEnhancements(boundaries)).filter((each) => each !== undefined));
+  const enhancements = (await readEnhancements(boundaries)).filter((each) => each !== undefined);
+  results.push(...enhancements);
+  results.push(...(await unreadEnhancements(new Set(enhancements.map((each) => each.item.name)))));
 } else {
   results.push(
     ...(await inLanes(objects, async (object, key) => ({ item: object, depth: 0, ...(await readObject(object, key)) }))),

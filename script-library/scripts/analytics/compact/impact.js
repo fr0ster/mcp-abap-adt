@@ -89,7 +89,8 @@ function targetOfHit(search, hits) {
     return group === undefined ? undefined : { type: 'FUGR/F', name: group, ...packageOf(hit) };
   }
   if (search.how === 'object') {
-    const hit = hits.find((each) => each.object_type === search.type);
+    // A main type (ENHO) names every subtype of it.
+    const hit = hits.find((each) => each.object_type === search.type || String(each.object_type ?? '').startsWith(`${search.type}/`));
     return hit === undefined ? undefined : { type: search.type, name: search.name, ...packageOf(hit) };
   }
   const hit = hits.find((each) => each.object_type === 'CLAS/OC' || each.object_type === 'INTF/OI');

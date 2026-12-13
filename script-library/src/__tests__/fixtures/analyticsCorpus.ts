@@ -762,6 +762,9 @@ export class FixtureServer {
     }
     switch (name) {
       case 'GetPackageContents':
+        if (member(args, 'package_names') !== undefined) {
+          return hierarchyContents(member(args, 'package_names'));
+        }
         return text(args, 'package_name') === PACKAGE
           ? packageContents()
           : refused('no such package');
@@ -787,6 +790,13 @@ export class FixtureServer {
         }
         if (text(args, 'object_type') === 'TRANSPORT') {
           return transportOf(text(args, 'transport_number'), true);
+        }
+        if (
+          text(args, 'object_type') === 'PACKAGE' &&
+          text(args, 'part') === 'contents' &&
+          member(args, 'package_names') !== undefined
+        ) {
+          return hierarchyContents(member(args, 'package_names'));
         }
         return text(args, 'object_type') === 'PACKAGE' &&
           text(args, 'part') === 'contents' &&
@@ -967,7 +977,7 @@ function searched(args: JsonValue): McpResult {
   const name = (text(args, 'object_name') ?? '').toUpperCase();
   const items: JsonValue[] = [];
   for (const hit of hitsOf(name)) {
-    if (hit.type === 'PROG/I') {
+    if (hit.type === 'PROG/I' || hit.type.startsWith('ENHO')) {
       items.push({
         object_type: hit.type,
         object_name: hit.name,
@@ -1023,6 +1033,14 @@ function hitsOf(
       name,
       uri: '/sap/bc/adt/programs/includes/rstd_inc',
       package: 'SAP_STD',
+    });
+  }
+  if (name === 'ZENH_PKG') {
+    hits.push({
+      type: 'ENHO/XHH',
+      name,
+      uri: '/sap/bc/adt/enhancements/enhoxhh/zenh_pkg',
+      package: 'ZFIX_SUB',
     });
   }
   for (const enhancement of ENHANCEMENTS) {
@@ -1498,4 +1516,34 @@ function enhancementsOf(name: string | undefined): McpResult {
     false,
     '',
   );
+}
+
+/**
+ * Several packages' contents read together (`package_names`): what the
+ * development's hierarchy holds besides its code — ZFIX_SUB holds the
+ * enhancement implementation ZENH_PKG.
+ */
+function hierarchyContents(names: JsonValue | undefined): McpResult {
+  if (!Array.isArray(names)) return refused('package_names: a list');
+  return answered({
+    packages: names.map((name) => ({
+      package_name: String(name),
+      items:
+        name === 'ZFIX_SUB'
+          ? [
+              {
+                object_type: 'ENHO/XHH',
+                object_name: 'ZENH_PKG',
+                package: 'ZFIX_SUB',
+                parent: null,
+                role: 'result',
+                is_package: false,
+              },
+            ]
+          : [],
+      totals: { objects: name === 'ZFIX_SUB' ? 1 : 0 },
+      errors: [],
+    })),
+    errors: [],
+  });
 }

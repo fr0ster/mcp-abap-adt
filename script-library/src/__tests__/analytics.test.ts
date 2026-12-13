@@ -639,7 +639,8 @@ for (const set of SETS) {
       ]);
       // The walk's five, and what the development changes: the modified
       // include, and on core the enhancement it reads.
-      assert.equal(answer.objects, set === 'core' ? 7 : 6);
+      // and the enhancements of its requests and packages (read on core).
+      assert.equal(answer.objects, 8);
       const fg = entryOf(server, answer, 'ZFG');
       assert.equal(fg.depth, 1);
       assert.deepEqual(fg.via, {
@@ -671,7 +672,7 @@ for (const set of SETS) {
             // The enhancements' packages not known from the requests,
             ['ZENH_FOREIGN'],
             // then every package still unknown, in one batch.
-            ['RSTD_INC', 'ZENH_LDB'],
+            ['RSTD_INC', 'ZENH_LDB', 'ZENH_PKG'],
           ],
         );
       } else {
@@ -682,6 +683,8 @@ for (const set of SETS) {
           'RSTD_INC',
           'SAPDBZLDB',
           'ZCL_NOWHERE',
+          'ZENH_LDB',
+          'ZENH_PKG',
           'ZOTHER',
           'ZROOT',
           'ZSUB',
@@ -793,7 +796,8 @@ for (const set of SETS) {
         { depth: 2, objects: 1, units: 1, boundary: 0 },
       ]);
       // Compact also names the enhancement it cannot read.
-      assert.equal(answer.gaps, set === 'core' ? 1 : 2);
+      // The development's enhancements no hook read answered are gaps too.
+      assert.equal(answer.gaps, set === 'core' ? 2 : 3);
       const index = resourceJson(server, stringOf(answer.index_uri));
       const [gap] = listOf(index.gaps).map(objectOf);
       assert.ok(gap !== undefined);
@@ -1242,5 +1246,28 @@ for (const set of SETS) {
         }
       },
     );
+  });
+}
+
+for (const set of SETS) {
+  describe(`analytics/${set}/corpus.js: the development's enhancements in its packages`, () => {
+    it('lists an enhancement implementation of the development’s packages that no hook read answered, unread, as a gap', async () => {
+      const server = new FixtureServer();
+      const answer = await corpusOf(set, server, {
+        root: { type: 'PROG', name: 'ZROOT' },
+        development: DEVELOPMENT,
+        depth: 1,
+      });
+      const entry = entryOf(server, answer, 'ZENH_PKG');
+      assert.deepEqual(
+        [entry.kind, entry.in_development, entry.units, entry.package],
+        ['enhancement', true, 0, 'ZFIX_SUB'],
+      );
+      const index = resourceJson(server, stringOf(answer.index_uri));
+      assert.ok(
+        JSON.stringify(index.gaps).includes('"object_name":"ZENH_PKG"'),
+        JSON.stringify(index.gaps),
+      );
+    });
   });
 }

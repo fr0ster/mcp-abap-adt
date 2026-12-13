@@ -65,6 +65,12 @@ export interface RegistryViews<Group extends IHandlerGroup> {
   readonly may?: ToolAccess['may'] | undefined;
   /** A fixed model ceiling holds (`ToolAccessOptions.modelCeiling`, tiny). */
   readonly ceiling?: boolean | undefined;
+  /**
+   * The family of the tool set the registry was built from, as declared
+   * (`ToolSet.kind`): the core names or the compact ones. Absent: not
+   * declared.
+   */
+  readonly setKind?: 'core' | 'compact' | undefined;
 }
 
 /**
@@ -131,6 +137,11 @@ export class CompositeHandlersRegistry<
   /** Whether the registry was built under a fixed model ceiling (tiny). */
   hasModelCeiling(): boolean {
     return this.views?.ceiling === true;
+  }
+
+  /** The declared family of the registry's tool set; `undefined` when none was declared. */
+  toolSetKind(): 'core' | 'compact' | undefined {
+    return this.views?.setKind;
   }
 
   getScriptHandlerGroups(): Group[] | undefined {

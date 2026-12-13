@@ -9,6 +9,7 @@ import {
   type RegisteredPrompt,
   type RegisteredTool,
 } from '@modelcontextprotocol/sdk/server/mcp.js';
+import * as z from 'zod';
 import type { HandlerContext } from '../handlers/interfaces.js';
 import {
   type AbapGitCall,
@@ -239,9 +240,9 @@ import {
 import { type ResourceTools, resourceTools } from '../lib/resources/port.js';
 import type { ResourceProvider } from '../lib/resources/providers.js';
 import {
+  type ProviderSetKind,
   type ProviderView,
   providerViewOf,
-  setKindOf,
   type ViewTool,
   viewToolOf,
 } from '../lib/resources/providerView.js';
@@ -670,7 +671,8 @@ export abstract class BaseMcpServer extends McpServer {
   private registeredAccess: {
     readonly may: ToolAccess['may'] | undefined;
     readonly ceiling: boolean;
-  } = { may: undefined, ceiling: false };
+    readonly setKind: ProviderSetKind;
+  } = { may: undefined, ceiling: false, setKind: 'core' };
 
   /** The provider view, built on its first use after a registration (`providerView`). */
   private builtProviderView: ProviderView | undefined;
@@ -2706,23 +2708,13 @@ export abstract class BaseMcpServer extends McpServer {
       const inferred = this.withScriptRunTools(
         this.withBackgroundRunTools(registered),
       ).slice(registered.length);
-      if (this.scriptRunOwner?.resources !== undefined) {
-        inferred.push(
-          new ResourceHandlersGroup(noConnectionContext(), this.resourceScopes),
-        );
-      } else if (this.resourceProviders.length > 0) {
-        // No store: the providers alone, read and listed (spec §1).
-        inferred.push(
-          new ResourceHandlersGroup(
-            noConnectionContext(),
-            [],
-            'providers-only',
-          ),
-        );
-      }
+      inferred.push(...this.resourceGroups());
       this.registeredAccess = {
         may: handlersRegistry.accessMay(),
         ceiling: handlersRegistry.hasModelCeiling(),
+        // As the registry declares it; a registry that declares none (an
+        // embedder's own) serves the core names.
+        setKind: handlersRegistry.toolSetKind() ?? 'core',
       };
       this.builtProviderView = undefined;
       const groups = [
@@ -2741,223 +2733,7 @@ export abstract class BaseMcpServer extends McpServer {
               ...(handlersRegistry.filterImplicitScriptGroups?.(inferred) ??
                 inferred),
             ];
-      if (scriptGroups !== undefined && this.scriptSiteTools === undefined) {
-        // The tools an earlier registration without a script view gave
-        // both callers.
-        this.scriptSiteTools = new Map(this.siteTools);
-        this.scriptAbapGitSchemas = new Map(this.abapGitSchemas);
-        this.scriptViewTools = new Map(this.modelViewTools);
-      }
-      // Where the instance has a batch owner and its set serves the
-      // communication batch, every tool's description but a batch tool's
-      // ends with its batch sentence (spec §3); a set without batch mode
-      // describes none.
-      this.servesCommunicationBatch = groups.some((group) =>
-        group
-          .getHandlers()
-          .some((entry: HandlerEntry) => entry.communicationBatch === true),
-      );
-      const sentenced =
-        this.batch !== undefined && this.servesCommunicationBatch;
-      // A set with the read envelopes' tools (the core sets): its reads are
-      // recorded by `envelope_handle` (spec §5).
-      const servesEnvelopes = servesEnvelopesIn(groups);
-      // A listed long tool offers `background` only where its run can be
-      // read: this instance holds a strategy and serves the tool that reads
-      // its runs. Elsewhere it is listed without the parameter and answers
-      // in the call.
-      // The background-run tools are listed only where a strategy keeps the
-      // runs: without one, none is listed, whichever registry brought them.
-      const served = servedNames(groups);
-
-      // Every tool listed, as listed: what the prompts are built from.
-      const promptTools: ListedPromptTool[] = [];
-      for (const group of groups) {
-        const handlers = group.getHandlers();
-        for (const entry of handlers) {
-          const environment = statedEnvironment(this.statedSystemType());
-          const name = entry.toolDefinition.name;
-          const tool = this.siteToolOf(entry, environment, {
-            servesEnvelopes,
-            served,
-            model: true,
-          });
-          if (tool === undefined) continue;
-          const { listed, definition, withHandle, enveloping } = tool;
-          const inputSchema = tool.site.inputSchema;
-          // The prompts read the tool's own schema: an envelope's
-          // `envelope_handle` and looseness are the dispatch's.
-          promptTools.push({ definition, inputSchema: withHandle });
-
-          // The tool as the call site holds it: every call of it — the
-          // model's, through the registered callback below, and a script
-          // run's — admitted and executed by one function (spec §6.1).
-          const toolName = entry.toolDefinition.name;
-          this.siteTools.set(toolName, tool.site);
-          // No script view here: a script calls what the model calls. With
-          // one, the script's map is built from the script view alone
-          // (below) — the script-run tools included: a script starts its
-          // sub-runs only where its own view keeps them, whatever the
-          // model's view (or a set's model ceiling) holds.
-          if (scriptGroups === undefined) {
-            this.scriptSiteTools?.set(toolName, tool.site);
-          }
-          const description =
-            enveloping === undefined
-              ? servedDescription(
-                  listed.description,
-                  entry.toolDefinition.name,
-                  sentenced && !runsBesideBatch(entry.toolDefinition.name),
-                )
-              : envelopeSurfaceOf({
-                  name: entry.toolDefinition.name,
-                  description: servedDescription(
-                    listed.description,
-                    entry.toolDefinition.name,
-                    sentenced && !runsBesideBatch(entry.toolDefinition.name),
-                  ),
-                  inputSchema: withHandle,
-                }).description;
-          // The tool as a provider sees it: as registered, below.
-          const viewTool = viewToolOf(
-            toolName,
-            description,
-            inputSchema,
-            listed.search,
-          );
-          this.modelViewTools.set(toolName, viewTool);
-          if (scriptGroups === undefined) {
-            this.scriptViewTools?.set(toolName, viewTool);
-          }
-          // The seam and the SDK's validation ran steps 2 and 3 in front
-          // of it, against this schema (`executeValidated`). The request's
-          // signal joins the call's only for the tools that start script
-          // runs, when the call waits for them — a cancelled call stops
-          // the scripts it waits for; a `wait: false` start is never
-          // joined —, and only where it is the client's cancellation
-          // (`clientCancelReachesCall`): every other call runs to its end.
-          const joinsCancel =
-            this.clientCancelReachesCall && startsScriptRun(toolName);
-          const wrappedHandler = (
-            args: ToolArgs,
-            extra: { readonly signal: AbortSignal },
-          ) =>
-            executeValidated(
-              this.callSite(),
-              toolName,
-              args,
-              // A `wait: false` start waits for no run: nothing of its
-              // call's cancellation reaches the start.
-              joinsCancel && (startsScriptRuns(toolName) || args.wait !== false)
-                ? extra.signal
-                : undefined,
-            );
-          if (isAbapGitTool(entry.toolDefinition.name)) {
-            const schema = abapGitSchemaOf(definition, environment);
-            this.abapGitSchemas.set(entry.toolDefinition.name, schema);
-            if (scriptGroups === undefined) {
-              this.scriptAbapGitSchemas?.set(entry.toolDefinition.name, schema);
-            }
-          }
-          // Register wrapped handler via SDK registerTool, with the
-          // description the declared variant serves beside its schema.
-          // Note: connection is NOT part of MCP tool signature
-          let outputSchema = listed.outputSchema;
-          if (this.structuredContent && outputSchema !== undefined) {
-            const arms = [];
-            const dispatches = compactDispatches(name, outputSchema);
-            if (
-              this.backgroundRuns !== undefined &&
-              (isBackgroundTool(name) ||
-                (isLongTool(name) &&
-                  !this.longToolsInTheCall.has(name) &&
-                  (dispatches === undefined ||
-                    dispatches.some((args) => isLongRead(name, args)))))
-            )
-              arms.push(BackgroundStartedArm);
-            if (enveloping?.admitted && this.envelopes !== undefined)
-              arms.push(EnvelopeRecordedArm);
-            if (
-              (sentenced &&
-                batchEntries().some(
-                  (entry) =>
-                    entry.tool === name &&
-                    entry.set === 'compact' &&
-                    (dispatches === undefined ||
-                      dispatches.some((args) =>
-                        whenHolds(
-                          name,
-                          entry.when?.filter((rule) =>
-                            name === 'HandlerSystem'
-                              ? rule.argument === 'action'
-                              : rule.argument === 'part' ||
-                                rule.argument === 'object_type',
-                          ),
-                          args,
-                        ),
-                      )),
-                )) ||
-              (this.batch !== undefined &&
-                (served.has('DebugBatchBegin') ||
-                  served.has('HandlerDebugBatch')) &&
-                (recordableInDebugBatch(name, undefined, 'abap') ||
-                  recordableInDebugBatch(name, undefined, 'amdp')))
-            )
-              arms.push(BatchRecordedArm);
-            outputSchema = withAcknowledgments(outputSchema, arms);
-          }
-          registerStructuredTool(
-            this,
-            entry.toolDefinition.name,
-            {
-              description,
-              inputSchema,
-              outputSchema,
-              ...listed.search,
-              annotations: readOnlyHintAnnotations(
-                entry.toolDefinition,
-                this.readOnlyHint,
-              ),
-            },
-            this.structuredContent,
-            wrappedHandler,
-          );
-        }
-      }
-      this.registerListedPrompts(promptTools);
-      if (scriptGroups !== undefined) {
-        // The script's map: the same site tools, registered with nothing —
-        // tools/list, the prompts and a direct call see the model's alone.
-        const flags = {
-          servesEnvelopes: servesEnvelopesIn(scriptGroups),
-          served: servedNames(scriptGroups),
-          model: false,
-        };
-        for (const group of scriptGroups) {
-          for (const entry of group.getHandlers()) {
-            const environment = statedEnvironment(this.statedSystemType());
-            const tool = this.siteToolOf(entry, environment, flags);
-            if (tool === undefined) continue;
-            const name = entry.toolDefinition.name;
-            this.scriptSiteTools?.set(name, tool.site);
-            this.scriptViewTools?.set(
-              name,
-              viewToolOf(
-                name,
-                tool.listed.description,
-                tool.site.inputSchema,
-                tool.listed.search,
-              ),
-            );
-            if (isAbapGitTool(name)) {
-              this.scriptAbapGitSchemas?.set(
-                name,
-                abapGitSchemaOf(tool.definition, environment),
-              );
-            }
-          }
-        }
-      }
+      this.registerSiteGroups(groups, scriptGroups, true);
     } else {
       // A registry that registers its own tools: no connection is injected,
       // but every tool it registers goes through the same call tracking —
@@ -2967,6 +2743,297 @@ export abstract class BaseMcpServer extends McpServer {
         structuredContent: this.structuredContent,
         readOnlyHint: this.readOnlyHint,
       });
+      // The resource tools beside it, where the instance has resource
+      // providers (spec §1): through the call site, as a handler group's —
+      // the providers read what the registry registered and these.
+      if (this.resourceProviders.length > 0) {
+        this.builtProviderView = undefined;
+        this.registerSiteGroups(this.resourceGroups(), undefined, false);
+      }
+    }
+  }
+
+  /**
+   * A tool a registry registered on its own (`registerAllTools`), recorded
+   * as the providers see it — its name, description, input schema and
+   * search texts, read from the SDK's answer (`RegisteredTool`, a value the
+   * compiler sees untyped here) —, and that answer passed on unchanged.
+   * Only the model calls it: no script reaches a tool with no entry.
+   */
+  private recordedRegistryTool(
+    name: RegistrationArg,
+    registered: unknown,
+  ): unknown {
+    if (
+      typeof name !== 'string' ||
+      typeof registered !== 'object' ||
+      registered === null
+    ) {
+      return registered;
+    }
+    const description: unknown = Reflect.get(registered, 'description');
+    const schema: unknown = Reflect.get(registered, 'inputSchema');
+    this.modelViewTools.set(
+      name,
+      viewToolOf(
+        name,
+        typeof description === 'string' ? description : '',
+        // A zod 4 schema (classic or mini, as the SDK makes one from a
+        // raw shape); anything else is listed by the SDK as it can.
+        schema instanceof z.core.$ZodType ? schema : undefined,
+        searchMeta(name),
+      ),
+    );
+    this.builtProviderView = undefined;
+    return registered;
+  }
+
+  /**
+   * The resource tools this instance serves beside its registry: all of
+   * them over a store, `ListResources` and `ReadResource` for the
+   * providers alone; none without either.
+   */
+  private resourceGroups(): IHandlerGroup[] {
+    if (this.scriptRunOwner?.resources !== undefined) {
+      return [
+        new ResourceHandlersGroup(noConnectionContext(), this.resourceScopes),
+      ];
+    }
+    if (this.resourceProviders.length > 0) {
+      // No store: the providers alone, read and listed (spec §1).
+      return [
+        new ResourceHandlersGroup(noConnectionContext(), [], 'providers-only'),
+      ];
+    }
+    return [];
+  }
+
+  /**
+   * Registers `groups` for the model through the call site, and builds the
+   * script's map from `scriptGroups` where a script view is given (absent:
+   * the model's map serves both); the listed prompts with them when
+   * `prompts`.
+   */
+  private registerSiteGroups(
+    groups: readonly IHandlerGroup[],
+    scriptGroups: readonly IHandlerGroup[] | undefined,
+    prompts: boolean,
+  ): void {
+    if (scriptGroups !== undefined && this.scriptSiteTools === undefined) {
+      // The tools an earlier registration without a script view gave
+      // both callers.
+      this.scriptSiteTools = new Map(this.siteTools);
+      this.scriptAbapGitSchemas = new Map(this.abapGitSchemas);
+      this.scriptViewTools = new Map(this.modelViewTools);
+    }
+    // Where the instance has a batch owner and its set serves the
+    // communication batch, every tool's description but a batch tool's
+    // ends with its batch sentence (spec §3); a set without batch mode
+    // describes none.
+    this.servesCommunicationBatch = groups.some((group) =>
+      group
+        .getHandlers()
+        .some((entry: HandlerEntry) => entry.communicationBatch === true),
+    );
+    const sentenced = this.batch !== undefined && this.servesCommunicationBatch;
+    // A set with the read envelopes' tools (the core sets): its reads are
+    // recorded by `envelope_handle` (spec §5).
+    const servesEnvelopes = servesEnvelopesIn(groups);
+    // A listed long tool offers `background` only where its run can be
+    // read: this instance holds a strategy and serves the tool that reads
+    // its runs. Elsewhere it is listed without the parameter and answers
+    // in the call.
+    // The background-run tools are listed only where a strategy keeps the
+    // runs: without one, none is listed, whichever registry brought them.
+    const served = servedNames(groups);
+
+    // Every tool listed, as listed: what the prompts are built from.
+    const promptTools: ListedPromptTool[] = [];
+    for (const group of groups) {
+      const handlers = group.getHandlers();
+      for (const entry of handlers) {
+        const environment = statedEnvironment(this.statedSystemType());
+        const name = entry.toolDefinition.name;
+        const tool = this.siteToolOf(entry, environment, {
+          servesEnvelopes,
+          served,
+          model: true,
+        });
+        if (tool === undefined) continue;
+        const { listed, definition, withHandle, enveloping } = tool;
+        const inputSchema = tool.site.inputSchema;
+        // The prompts read the tool's own schema: an envelope's
+        // `envelope_handle` and looseness are the dispatch's.
+        promptTools.push({ definition, inputSchema: withHandle });
+
+        // The tool as the call site holds it: every call of it — the
+        // model's, through the registered callback below, and a script
+        // run's — admitted and executed by one function (spec §6.1).
+        const toolName = entry.toolDefinition.name;
+        this.siteTools.set(toolName, tool.site);
+        // No script view here: a script calls what the model calls. With
+        // one, the script's map is built from the script view alone
+        // (below) — the script-run tools included: a script starts its
+        // sub-runs only where its own view keeps them, whatever the
+        // model's view (or a set's model ceiling) holds.
+        if (scriptGroups === undefined) {
+          this.scriptSiteTools?.set(toolName, tool.site);
+        }
+        const description =
+          enveloping === undefined
+            ? servedDescription(
+                listed.description,
+                entry.toolDefinition.name,
+                sentenced && !runsBesideBatch(entry.toolDefinition.name),
+              )
+            : envelopeSurfaceOf({
+                name: entry.toolDefinition.name,
+                description: servedDescription(
+                  listed.description,
+                  entry.toolDefinition.name,
+                  sentenced && !runsBesideBatch(entry.toolDefinition.name),
+                ),
+                inputSchema: withHandle,
+              }).description;
+        // The tool as a provider sees it: as registered, below.
+        const viewTool = viewToolOf(
+          toolName,
+          description,
+          inputSchema,
+          listed.search,
+        );
+        this.modelViewTools.set(toolName, viewTool);
+        if (scriptGroups === undefined) {
+          this.scriptViewTools?.set(toolName, viewTool);
+        }
+        // The seam and the SDK's validation ran steps 2 and 3 in front
+        // of it, against this schema (`executeValidated`). The request's
+        // signal joins the call's only for the tools that start script
+        // runs, when the call waits for them — a cancelled call stops
+        // the scripts it waits for; a `wait: false` start is never
+        // joined —, and only where it is the client's cancellation
+        // (`clientCancelReachesCall`): every other call runs to its end.
+        const joinsCancel =
+          this.clientCancelReachesCall && startsScriptRun(toolName);
+        const wrappedHandler = (
+          args: ToolArgs,
+          extra: { readonly signal: AbortSignal },
+        ) =>
+          executeValidated(
+            this.callSite(),
+            toolName,
+            args,
+            // A `wait: false` start waits for no run: nothing of its
+            // call's cancellation reaches the start.
+            joinsCancel && (startsScriptRuns(toolName) || args.wait !== false)
+              ? extra.signal
+              : undefined,
+          );
+        if (isAbapGitTool(entry.toolDefinition.name)) {
+          const schema = abapGitSchemaOf(definition, environment);
+          this.abapGitSchemas.set(entry.toolDefinition.name, schema);
+          if (scriptGroups === undefined) {
+            this.scriptAbapGitSchemas?.set(entry.toolDefinition.name, schema);
+          }
+        }
+        // Register wrapped handler via SDK registerTool, with the
+        // description the declared variant serves beside its schema.
+        // Note: connection is NOT part of MCP tool signature
+        let outputSchema = listed.outputSchema;
+        if (this.structuredContent && outputSchema !== undefined) {
+          const arms = [];
+          const dispatches = compactDispatches(name, outputSchema);
+          if (
+            this.backgroundRuns !== undefined &&
+            (isBackgroundTool(name) ||
+              (isLongTool(name) &&
+                !this.longToolsInTheCall.has(name) &&
+                (dispatches === undefined ||
+                  dispatches.some((args) => isLongRead(name, args)))))
+          )
+            arms.push(BackgroundStartedArm);
+          if (enveloping?.admitted && this.envelopes !== undefined)
+            arms.push(EnvelopeRecordedArm);
+          if (
+            (sentenced &&
+              batchEntries().some(
+                (entry) =>
+                  entry.tool === name &&
+                  entry.set === 'compact' &&
+                  (dispatches === undefined ||
+                    dispatches.some((args) =>
+                      whenHolds(
+                        name,
+                        entry.when?.filter((rule) =>
+                          name === 'HandlerSystem'
+                            ? rule.argument === 'action'
+                            : rule.argument === 'part' ||
+                              rule.argument === 'object_type',
+                        ),
+                        args,
+                      ),
+                    )),
+              )) ||
+            (this.batch !== undefined &&
+              (served.has('DebugBatchBegin') ||
+                served.has('HandlerDebugBatch')) &&
+              (recordableInDebugBatch(name, undefined, 'abap') ||
+                recordableInDebugBatch(name, undefined, 'amdp')))
+          )
+            arms.push(BatchRecordedArm);
+          outputSchema = withAcknowledgments(outputSchema, arms);
+        }
+        registerStructuredTool(
+          this,
+          entry.toolDefinition.name,
+          {
+            description,
+            inputSchema,
+            outputSchema,
+            ...listed.search,
+            annotations: readOnlyHintAnnotations(
+              entry.toolDefinition,
+              this.readOnlyHint,
+            ),
+          },
+          this.structuredContent,
+          wrappedHandler,
+        );
+      }
+    }
+    if (prompts) this.registerListedPrompts(promptTools);
+    if (scriptGroups !== undefined) {
+      // The script's map: the same site tools, registered with nothing —
+      // tools/list, the prompts and a direct call see the model's alone.
+      const flags = {
+        servesEnvelopes: servesEnvelopesIn(scriptGroups),
+        served: servedNames(scriptGroups),
+        model: false,
+      };
+      for (const group of scriptGroups) {
+        for (const entry of group.getHandlers()) {
+          const environment = statedEnvironment(this.statedSystemType());
+          const tool = this.siteToolOf(entry, environment, flags);
+          if (tool === undefined) continue;
+          const name = entry.toolDefinition.name;
+          this.scriptSiteTools?.set(name, tool.site);
+          this.scriptViewTools?.set(
+            name,
+            viewToolOf(
+              name,
+              tool.listed.description,
+              tool.site.inputSchema,
+              tool.listed.search,
+            ),
+          );
+          if (isAbapGitTool(name)) {
+            this.scriptAbapGitSchemas?.set(
+              name,
+              abapGitSchemaOf(tool.definition, environment),
+            );
+          }
+        }
+      }
     }
   }
 
@@ -3784,13 +3851,21 @@ export abstract class BaseMcpServer extends McpServer {
     }
     const access = this.registeredAccess;
     const may = access.may;
+    // The run bounds only where the final surface starts a run, for the
+    // model or for a script.
+    const runs =
+      owner !== undefined &&
+      ([...this.modelViewTools.keys()].some(startsScriptRun) ||
+        script.some((tool) => startsScriptRun(tool.name)))
+        ? owner
+        : undefined;
     const view = providerViewOf({
-      setKind: setKindOf([...this.siteTools.keys(), ...scriptSites.keys()]),
+      setKind: access.setKind,
       registered: { model: [...this.modelViewTools.values()], script },
       may: may === undefined ? () => true : may,
       ceiling: access.ceiling,
-      sessionKeys: owner?.parallelCalls,
-      nestingDepth: owner?.scriptNestingDepth,
+      sessionKeys: runs?.parallelCalls,
+      nestingDepth: runs?.scriptNestingDepth,
     });
     this.builtProviderView = view;
     return view;
@@ -4573,16 +4648,19 @@ export abstract class BaseMcpServer extends McpServer {
                 Reflect.apply(register, target, registerArgs),
               );
             }
-            return withSearchMeta(
+            return this.recordedRegistryTool(
               registration[0],
-              withReadOnlyHint(
+              withSearchMeta(
                 registration[0],
-                Reflect.apply(
-                  register,
-                  target,
-                  wrapLast(described(registration)),
+                withReadOnlyHint(
+                  registration[0],
+                  Reflect.apply(
+                    register,
+                    target,
+                    wrapLast(described(registration)),
+                  ),
+                  this.readOnlyHint,
                 ),
-                this.readOnlyHint,
               ),
             );
           };

@@ -36,13 +36,14 @@ export interface ViewTool {
 /**
  * A tool as a path registers it: `name`, the `description` it is listed
  * with, its input schema as the SDK lists it (JSON schema, draft 7, input
- * side — converted when first read, so a view nobody reads costs nothing)
+ * side — converted when first read, so a view nobody reads costs nothing;
+ * none, the SDK's empty object schema)
  * and the search texts of its `_meta`.
  */
 export function viewToolOf(
   name: string,
   description: string,
-  inputSchema: z.ZodType,
+  inputSchema: z.core.$ZodType | undefined,
   search: { readonly _meta?: SearchMeta },
 ): ViewTool {
   const texts = search._meta?.[TOOL_SEARCH_META_KEY];
@@ -51,11 +52,15 @@ export function viewToolOf(
     name,
     description,
     get inputSchema(): unknown {
+      // No schema: what the SDK lists for a tool registered without one.
       listed ??= {
-        schema: z.toJSONSchema(inputSchema, {
-          target: 'draft-7',
-          io: 'input',
-        }),
+        schema:
+          inputSchema === undefined
+            ? { type: 'object', properties: {} }
+            : z.toJSONSchema(inputSchema, {
+                target: 'draft-7',
+                io: 'input',
+              }),
       };
       return listed.schema;
     },
@@ -147,17 +152,6 @@ export function providerViewOf(input: ProviderViewInput): ProviderView {
 /** The tool that runs one script in `setKind`: `RunScript`, compact's `HandlerScriptRun`. */
 export function runToolOf(setKind: ProviderSetKind): string {
   return setKind === 'compact' ? 'HandlerScriptRun' : 'RunScript';
-}
-
-/**
- * The family of a set from the names it serves: compact when one of them
- * is a compact tool (every compact tool is named `Handler…`), else core.
- */
-export function setKindOf(names: Iterable<string>): ProviderSetKind {
-  for (const name of names) {
-    if (name.startsWith('Handler')) return 'compact';
-  }
-  return 'core';
 }
 
 /**

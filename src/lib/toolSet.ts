@@ -221,6 +221,12 @@ export function registryOf(
     // view answers per value from it.
     may: (caller, tool, value) => access.may(caller, tool, value),
     ceiling: accessOptions?.modelCeiling !== undefined,
+    // The set's declared family: the compact kinds serve the compact
+    // names, every other kind (tiny included) the core ones.
+    setKind:
+      toolSet.kind === 'compact' || toolSet.kind === 'compact-ro'
+        ? 'compact'
+        : 'core',
     script: access.hasScriptView()
       ? {
           groups: filterScript(groups),

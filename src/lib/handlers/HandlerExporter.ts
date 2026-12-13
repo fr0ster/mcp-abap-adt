@@ -81,7 +81,6 @@ import type { ResourceProvider } from '../resources/providers.js';
 import {
   type ProviderView,
   providerViewOf,
-  setKindOf,
   type ViewTool,
   viewToolOf,
 } from '../resources/providerView.js';
@@ -101,7 +100,7 @@ import {
 } from '../scriptRuns/port.js';
 import type { IScriptTools } from '../scriptRuns/scriptTools.js';
 import { sessionScriptRuns } from '../scriptRuns/sessionRuns.js';
-import { isScriptRunTool } from '../scriptRuns/tools.js';
+import { isScriptRunTool, startsScriptRun } from '../scriptRuns/tools.js';
 import type { LineMatchStrategy } from '../search-source/lineMatch.js';
 import type { SapAnswerStrategy } from '../search-source/readFailure.js';
 import type { CodeAnalyzerFactory } from '../sourceParts/types.js';
@@ -224,6 +223,8 @@ class ExportedRegistry extends CompositeHandlersRegistry {
       script: scriptView,
       may: decision.may,
       ceiling: decision.ceiling,
+      // The exporter builds core groups only.
+      setKind: 'core',
     });
     this.servedGroups = [...servedGroups];
   }
@@ -1043,7 +1044,7 @@ export class HandlerExporter {
       this.providerViewOf(
         handed,
         scriptRuns === undefined ? [] : this.handedOut(key, 'script', viewOf),
-        undefined,
+        'handed',
       ),
     );
     const handed = this.handedOut(key, 'model', viewOf);
@@ -1061,34 +1062,37 @@ export class HandlerExporter {
   private providerViewOf(
     model: readonly HandlerEntry[],
     script: readonly HandlerEntry[],
-    kind: SapEnvironment | undefined,
+    path: 'handed' | 'registered',
   ): ProviderView {
+    const environment = statedEnvironment(this.systemType);
+    const variant = statedSystemKind(this.systemType);
     const asViewTool = (entry: HandlerEntry): ViewTool => {
-      const listed = listedTool(entry.toolDefinition, kind);
       const definition = entry.toolDefinition;
+      const listed = listedTool(definition, environment);
+      // A registered tool is listed with the variant's schema; a handed-out
+      // entry is dispatched against `schemaOn` on the stated kind
+      // (`wrapEntry`): the view shows what the call is checked against.
+      const schema =
+        path === 'registered' && listed.listed
+          ? listed.inputSchema
+          : schemaOn(definition, variant);
       return listed.listed
-        ? viewToolOf(
-            definition.name,
-            listed.description,
-            listed.inputSchema,
-            listed.search,
-          )
-        : viewToolOf(
-            definition.name,
-            definition.description,
-            definition.inputSchema,
-            {},
-          );
+        ? viewToolOf(definition.name, listed.description, schema, listed.search)
+        : viewToolOf(definition.name, definition.description, schema, {});
     };
     const modelTools = model.map(asViewTool);
     const scriptTools = script
       .filter((entry) => scriptEligible(entry))
       .map(asViewTool);
-    const owner = this.scriptRuns?.config.owner;
+    // The run bounds only where the final surface starts a run.
+    const owner = [...modelTools, ...scriptTools].some((tool) =>
+      startsScriptRun(tool.name),
+    )
+      ? this.scriptRuns?.config.owner
+      : undefined;
     return providerViewOf({
-      setKind: setKindOf(
-        [...modelTools, ...scriptTools].map((tool) => tool.name),
-      ),
+      // The exporter builds core groups only.
+      setKind: 'core',
       registered: { model: modelTools, script: scriptTools },
       may: this.accessDecision.may,
       ceiling: this.accessDecision.ceiling,
@@ -1774,7 +1778,7 @@ export class HandlerExporter {
       this.providerViewOf(
         [...plain, ...registeredHere],
         [...recorded.values()].map((run) => run.entry),
-        kind,
+        'registered',
       ),
     );
     let scripts: HandlerEntry[] = [];

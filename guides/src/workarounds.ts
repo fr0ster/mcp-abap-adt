@@ -1,19 +1,28 @@
 /**
  * The workaround guides (spec §7): what ADT offers no tool for but a script
- * can do — `mcp-abap://guide/workaround/<name>`. Only those the handler
- * code shows no tool for: dumps, a program's text elements and the logs
- * the runtime tools read are covered by tools and named in the tool
- * hints instead. Each is verified on an on-premise system before it ships.
+ * can do — `mcp-abap://guide/workaround/<name>`. A workaround is a helper
+ * class that calls standard function modules (owner, 2026-12-13); reading
+ * a table is a tool (the data tools' SQL read) and is named in the tool
+ * hints, never here. Only what the handler code shows no tool for: dumps,
+ * text elements, system messages and the SAP Gateway error log are tools.
+ *
+ * Every SAP name below is checked live on an on-premise system before it
+ * ships (Task 7), and a name the check refutes is removed: the classrun
+ * interface `if_oo_adt_classrun`; `SUBMIT … EXPORTING LIST TO MEMORY`,
+ * `LIST_FROM_MEMORY`, `LIST_TO_ASCI`; `BAL_DB_SEARCH`, `BAL_DB_LOAD`,
+ * `BAL_LOG_MSG_READ`; `BP_JOB_SELECT`, `BP_JOBLOG_READ`;
+ * `NUMBER_RANGE_INTERVAL_LIST`, `DATE_CONVERT_TO_FACTORYDATE`,
+ * `CONVERT_TO_LOCAL_CURRENCY`.
  */
 import type { Page } from './pages.js';
 import {
   ACTIVATE_CLASS,
   CREATE_CLASS,
   DELETE_CLASS,
-  LOCK,
+  LOCK_CLASS,
+  RUN_ANY,
   RUN_CLASS,
   RUN_PROGRAM,
-  SQL,
   UPDATE_CLASS,
 } from './pageTools.js';
 
@@ -24,24 +33,38 @@ export const WORKAROUNDS: readonly Page[] = [
     name: 'helper-class',
     title: 'Run code no tool runs: a helper class',
     summary:
-      'Run ABAP no tool runs (a function module, a report with selection values): create a helper class, run it, read its output, delete it.',
-    requires: [CREATE_CLASS, UPDATE_CLASS, ACTIVATE_CLASS, RUN_CLASS],
+      'Run ABAP no tool runs (a function module, a report with selection values): create a helper class, run it, read its output.',
+    requires: [
+      CREATE_CLASS,
+      UPDATE_CLASS,
+      ACTIVATE_CLASS,
+      RUN_CLASS,
+      { on: 'compact', link: LOCK_CLASS },
+    ],
     steps: [
       {
-        text: 'Create a class in a local package that implements if_oo_adt_classrun; its main method does the work and writes the result with out->write( ). Name it so it is clearly a helper, and keep to released APIs on a cloud system.',
+        only: 'core',
+        text: 'Create a class in a local package that implements if_oo_adt_classrun; write its main method to do the work and write the result with out->write( ). Name it so it is clearly a helper, and keep to released APIs on a cloud system.',
         needs: [CREATE_CLASS, UPDATE_CLASS],
-        see: [LOCK, { hint: 'class-interface' }],
+        see: [{ hint: 'class-interface' }],
+      },
+      {
+        only: 'compact',
+        text: 'Create a class in a local package that implements if_oo_adt_classrun; lock it, write its main method with the lock handle to do the work and write the result with out->write( ), and unlock it. Name it so it is clearly a helper, and keep to released APIs on a cloud system.',
+        needs: [CREATE_CLASS, LOCK_CLASS, UPDATE_CLASS],
+        see: [{ hint: 'class-interface' }],
       },
       {
         text: 'Activate it, run it and read its console output.',
         needs: [ACTIVATE_CLASS, RUN_CLASS],
       },
       {
-        text: 'Delete the class afterwards, also when a step failed.',
+        text: 'Do it all in one script and delete the class at the end, also when a step failed. Write the result as one line per value, or as JSON, so the script can parse it.',
         needs: [DELETE_CLASS],
       },
       {
-        text: 'Do it all in one script: create, write, activate, run, delete. Write the result as one line per value, or as JSON, so the script can parse it.',
+        text: 'Do it all in one script. Write the result as one line per value, or as JSON, so the script can parse it. The class stays on the system: name it in the answer.',
+        unless: [DELETE_CLASS],
       },
       {
         text: 'Mind what it does: the class runs as your user and its database changes and commits are real.',
@@ -53,10 +76,11 @@ export const WORKAROUNDS: readonly Page[] = [
     title: 'Run several function modules, reports or classes in order',
     summary:
       'Run a sequence of function modules, reports or classes, with or without shared state between the steps.',
-    requires: [RUN_CLASS],
+    requires: [RUN_ANY],
     steps: [
       {
         text: 'Steps that share nothing: one script runs the classes and reports in order on one session, keeps each output, and stops at the first failure.',
+        needs: [RUN_ANY],
         see: [RUN_CLASS, RUN_PROGRAM],
       },
       {
@@ -64,32 +88,33 @@ export const WORKAROUNDS: readonly Page[] = [
         needs: [HELPER_CLASS],
       },
       {
-        text: 'A report with selection values (on premise): the helper class submits it with those values, exporting its list to memory, and writes the list it reads back.',
+        text: 'A report with selection values (on premise): the helper class submits it with those values (SUBMIT … WITH … EXPORTING LIST TO MEMORY AND RETURN), reads the list back (LIST_FROM_MEMORY, LIST_TO_ASCI) and writes it.',
         needs: [HELPER_CLASS],
       },
     ],
   },
   {
     name: 'customizing',
-    title: 'Analyse customizing (SPRO)',
+    title: 'Customizing that only standard logic answers',
     summary:
-      'Analyse what an IMG activity configures: find its tables or views, read their rows, see who changed them.',
-    requires: [SQL],
+      'Customizing whose value standard logic computes (number range levels, the factory calendar, conversions): call the function module from a helper class.',
+    requires: [HELPER_CLASS],
     steps: [
       {
-        text: 'Find what the IMG activity maintains: its customizing object, from the IMG activity table (CUS_IMGACH, field C_ACTIVITY), and that object’s tables or views (CUS_ACTOBJ). Read them with SQL.',
-        needs: [SQL],
-      },
-      {
-        text: "A maintenance view: read the view's base tables and fields from the dictionary tables DD26S and DD27S, then the tables' structure.",
+        text: 'Customizing kept in plain tables is a table read, as the dictionary hint says. This guide is for values standard logic computes from it: call the function module from a helper class instead of rebuilding its logic from the tables.',
         see: [{ hint: 'ddic' }],
       },
       {
-        text: 'Read the rows with SQL, in the logon client, filtered by the keys that matter; compare clients or systems by running the same select on each.',
+        text: "Number ranges: the intervals of a number range object and each one's current level, with NUMBER_RANGE_INTERVAL_LIST.",
+        needs: [HELPER_CLASS],
       },
       {
-        text: 'Who changed it: the table change log (DBTABLOG) holds the changes where logging is on for the table; the transports that carry its keys are in E071K.',
-        see: [{ hint: 'transport' }],
+        text: 'The factory calendar: whether a date is a working day, and the next one, with DATE_CONVERT_TO_FACTORYDATE.',
+        needs: [HELPER_CLASS],
+      },
+      {
+        text: "Amounts in another currency at the system's exchange rates, with CONVERT_TO_LOCAL_CURRENCY.",
+        needs: [HELPER_CLASS],
       },
       {
         text: 'A cloud system has no SPRO: its configuration is in business configuration apps, not here.',
@@ -100,29 +125,22 @@ export const WORKAROUNDS: readonly Page[] = [
     name: 'logs',
     title: 'Read application logs and job logs',
     summary:
-      'Read the logs no tool reads: application logs (SLG1) and background job logs (SM37).',
-    requires: [SQL],
+      'Read the logs no tool reads: application log messages (SLG1) and background job logs (SM37), through a helper class.',
+    requires: [HELPER_CLASS],
     steps: [
       {
-        text: 'Application log headers: read BALHDR with SQL, filtered by OBJECT, SUBOBJECT, ALDATE and ALUSER; each header names its LOG_HANDLE.',
-        needs: [SQL],
-      },
-      {
-        text: 'Application log messages are stored compressed: read them through a helper class that loads the logs (BAL_DB_SEARCH, BAL_DB_LOAD), reads each message (BAL_LOG_MSG_READ) and writes its text.',
+        text: 'Application log messages (SLG1) are stored compressed in a cluster, so no table read shows them. A helper class finds the logs with BAL_DB_SEARCH (by object, subobject, date and user), loads them with BAL_DB_LOAD, reads each message with BAL_LOG_MSG_READ, and writes its text.',
         needs: [HELPER_CLASS],
       },
       {
-        text: 'Background jobs: read TBTCO (one row per job run: JOBNAME, JOBCOUNT, STATUS, start date and time) and TBTCP (its steps) with SQL.',
-        needs: [SQL],
-      },
-      {
-        text: 'A job log: read it through a helper class that calls BP_JOBLOG_READ with the job name and count and writes each line.',
+        text: "Background jobs (SM37): a helper class selects the jobs with BP_JOB_SELECT and reads a job's log with BP_JOBLOG_READ (its name and count), and writes each line.",
         needs: [HELPER_CLASS],
       },
       {
         text: {
           core: 'Short dumps, system messages and the SAP Gateway error log have tools of their own.',
-          compact: 'Short dumps have tools of their own.',
+          compact:
+            'Short dumps, system messages and SAP Gateway errors have tools of their own.',
         },
         see: [{ hint: 'runtime-trace' }],
       },

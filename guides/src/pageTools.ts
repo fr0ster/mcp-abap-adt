@@ -3,14 +3,14 @@
  * one only where this server serves it (`pages.ts`). Every name is checked
  * against the tool sets (`pages.test.ts`).
  */
-import type { Link } from './pages.js';
+import type { Link, ToolNames } from './pages.js';
 
 /** A tool link. */
 function tool(
   core: string | undefined,
   compact: string | undefined,
   compactValue?: string,
-): Link {
+): { readonly tool: ToolNames } {
   return {
     tool: {
       ...(core === undefined ? {} : { core }),
@@ -26,18 +26,39 @@ export const RUN_PROGRAM = tool(
   'HandlerProfileRun',
   'PROGRAM',
 );
+/** A run of a class or of a report. */
+export const RUN_ANY: Link = { anyOf: [RUN_CLASS, RUN_PROGRAM] };
 export const CREATE_CLASS = tool('CreateClass', 'HandlerCreate', 'CLASS');
 export const UPDATE_CLASS = tool('UpdateClass', 'HandlerUpdate', 'CLASS');
+export const LOCK_CLASS = tool(undefined, 'HandlerLock', 'CLASS');
 export const ACTIVATE_CLASS = tool('ActivateClass', 'HandlerActivate', 'CLASS');
 export const DELETE_CLASS = tool('DeleteClass', 'HandlerDelete', 'CLASS');
 export const LOCK = tool(undefined, 'HandlerLock');
+export const UPDATE = tool(undefined, 'HandlerUpdate');
+/** A write of the source of some object, on core one tool per type. */
+export const WRITE_ANY: Link = {
+  anyOf: [
+    'UpdateClass',
+    'UpdateInterface',
+    'UpdateProgram',
+    'UpdateInclude',
+    'UpdateFunctionModule',
+    'UpdateDdl',
+    'UpdateTable',
+    'UpdateStructure',
+    'UpdateDataElement',
+    'UpdateDomain',
+    'UpdateBehaviorDefinition',
+  ]
+    .map((core): Link => tool(core, undefined))
+    .concat([UPDATE]),
+};
 export const WHERE_USED = tool('GetWhereUsed', 'HandlerSystem', 'where_used');
 export const SEARCH_SOURCE = tool(
   'SearchSource',
   'HandlerSystem',
   'search_source',
 );
-export const SQL = tool('GetSqlQuery', 'HandlerGetData');
 export const DUMPS = tool('RuntimeListFeeds', 'HandlerDumpList');
 export const DUMP = tool('RuntimeGetDumpById', 'HandlerDumpView');
 export const BREAKPOINTS = tool(
@@ -49,10 +70,8 @@ export const LISTEN = tool(
   'HandlerDebugSession',
   'listen',
 );
-export const PROFILE_SCHEDULE = tool(
-  'RuntimeCreateProfilerTraceParameters',
-  'HandlerProfileSchedule',
-);
+export const DEBUG_WAIT = tool('DebugWait', undefined);
+export const ATTACH = tool(undefined, 'HandlerDebugSession', 'attach');
 export const TRACES = tool(
   'RuntimeListProfilerTraceFiles',
   'HandlerProfileList',
@@ -68,3 +87,34 @@ export const BINDING_TYPES = tool(
   'ListServiceBindingTypes',
   'HandlerServiceBindingListTypes',
 );
+export const CREATE_BDEF = tool(
+  'CreateBehaviorDefinition',
+  'HandlerCreate',
+  'BEHAVIOR_DEFINITION',
+);
+export const CREATE_SRVD = tool(
+  'CreateServiceDefinition',
+  'HandlerCreate',
+  'SERVICE_DEFINITION',
+);
+export const CREATE_SRVB = tool(
+  'CreateServiceBinding',
+  'HandlerCreate',
+  'SERVICE_BINDING',
+);
+export const PUBLISH_SRVB = tool(
+  'UpdateServiceBinding',
+  'HandlerUpdate',
+  'SERVICE_BINDING',
+);
+/** A table's rows. */
+export const TABLE_READ: ToolNames = {
+  core: 'GetTableContents',
+  compact: 'HandlerGetData',
+};
+/** An ABAP SQL SELECT: on compact, `HandlerGetData` with `sql_query`. */
+export const SQL_READ: ToolNames = {
+  core: 'GetSqlQuery',
+  compact: 'HandlerGetData',
+  compactProperty: 'sql_query',
+};

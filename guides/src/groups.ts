@@ -6,6 +6,8 @@
  * through its `object_type`.
  */
 
+import type { SetText, ToolNames } from './pages.js';
+import { SQL_READ, TABLE_READ } from './pageTools.js';
 import { cdsText as compactCds } from './texts/compact/cds.js';
 import { classInterfaceText as compactClassInterface } from './texts/compact/classInterface.js';
 import { ddicText as compactDdic } from './texts/compact/ddic.js';
@@ -50,6 +52,12 @@ export const TOOL_GROUPS = [
 /** One group of the tool hints. */
 export type ToolGroup = (typeof TOOL_GROUPS)[number];
 
+/** A paragraph of a tool hint shown only where every tool it needs is served. */
+export interface HintExtra {
+  readonly text: SetText;
+  readonly needs: readonly ToolNames[];
+}
+
 /** A tool hint's words: its title, its line in the index and its text per set. */
 export interface HintText {
   readonly title: string;
@@ -58,7 +66,14 @@ export interface HintText {
   readonly core: string;
   /** The text on compact. */
   readonly compact: string;
+  /** Paragraphs after the text, each where its tools are served. */
+  readonly extras?: readonly HintExtra[];
 }
+
+const TABLE_ROWS: HintExtra = {
+  text: "Data: the table read returns a table's or a view's rows.",
+  needs: [TABLE_READ],
+};
 
 export const TOOL_HINTS: Readonly<Record<ToolGroup, HintText>> = {
   'class-interface': {
@@ -88,6 +103,13 @@ export const TOOL_HINTS: Readonly<Record<ToolGroup, HintText>> = {
       'CDS views and metadata extensions (DDLS, DDLX): read, change, test, read data.',
     core: coreCds,
     compact: compactCds,
+    extras: [
+      TABLE_ROWS,
+      {
+        text: "An ABAP SQL SELECT reads a view's chosen columns and rows, its associations' fields included.",
+        needs: [SQL_READ],
+      },
+    ],
   },
   ddic: {
     title: 'Dictionary objects',
@@ -95,6 +117,13 @@ export const TOOL_HINTS: Readonly<Record<ToolGroup, HintText>> = {
       'Dictionary (TABL, TTYP, DTEL, DOMA, type groups): read, change, activate together, read data.',
     core: coreDdic,
     compact: compactDdic,
+    extras: [
+      TABLE_ROWS,
+      {
+        text: "An ABAP SQL SELECT reads chosen columns and rows, joins included. Customizing kept in plain tables is read the same way: find the table behind the setting (its structure, where it is used), then select its rows; they are the logon client's.",
+        needs: [SQL_READ],
+      },
+    ],
   },
   rap: {
     title: 'RAP: behavior definitions and services',

@@ -6,9 +6,6 @@ To change: write the object, check, then activate it together with the related o
 activation: the group activation finds the order from their dependencies. Message classes and their
 messages are written one message at a time.
 
-Data: the table and SQL reads return rows. They are served only where the server is started with
-the data tools enabled.
-
 Pitfalls: expect a refusal when you change a table, above all one holding data: changing tables is
 often not permitted. Deleting a domain or data element still in use fails.
 `;

@@ -59,10 +59,18 @@ function modelRunTools(view: ProviderView): string[] {
   return [run.one, run.several].filter((name) => view.modelTools.has(name));
 }
 
-function mainTool(view: ProviderView, runTools: readonly string[]): string {
+function mainTool(
+  view: ProviderView,
+  runTools: readonly string[],
+  library: boolean,
+): string {
   const named = [...runTools];
   if (view.modelTools.has('WriteScript')) named.push('WriteScript');
-  if (view.modelTools.has('ListResources') && uriRunnable(view, 'model')) {
+  if (
+    library &&
+    view.modelTools.has('ListResources') &&
+    uriRunnable(view, 'model')
+  ) {
     named.push(
       'the library scripts (their catalogs: `ListResources` with query `library`)',
     );
@@ -111,14 +119,21 @@ function answersWhenEnded(runTools: readonly string[]): string {
     : `**${joined(runTools)} answer when the runs have ended,** with their results. Call them and wait.`;
 }
 
-/** The `scripts` guide of `view`; `undefined` where the model has no run tool. */
-export function scriptsGuide(view: ProviderView): string | undefined {
+/**
+ * The `scripts` guide of `view`; `undefined` where the model has no run
+ * tool. `library`: whether a script library is served beside the guides
+ * (a catalog listed in this view); without one, no library is named.
+ */
+export function scriptsGuide(
+  view: ProviderView,
+  library: boolean,
+): string | undefined {
   const runTools = modelRunTools(view);
   if (runTools.length === 0) return undefined;
   const items = [
-    mainTool(view, runTools),
+    mainTool(view, runTools, library),
     '**One script per step.** Write one script that gathers everything the step needs (every read, every excerpt) and returns it in one answer. Do not run a script for a single read.',
-    ...(uriRunnable(view, 'model')
+    ...(library && uriRunnable(view, 'model')
       ? [
           '**Library script first.** When a listed script fits, run it by its URI.',
         ]

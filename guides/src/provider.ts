@@ -24,7 +24,7 @@ import { COMPACT_GROUP_TOOLS } from './compactGroups.js';
 import { CORE_GROUP_TOOLS } from './coreGroups.js';
 import { TOOL_GROUPS, TOOL_HINTS, type ToolGroup } from './groups.js';
 import { scriptsGuide } from './hint.js';
-import { type Links, renderPage } from './pages.js';
+import { type Links, renderPage, servedTool, setText } from './pages.js';
 import { compactEntry, coreEntry, entryValues } from './render.js';
 import { USE_CASE_GROUPS, USE_CASES } from './useCases.js';
 import { WORKAROUNDS } from './workarounds.js';
@@ -84,10 +84,16 @@ function hintGuide(view: ProviderView, group: ToolGroup): string | undefined {
       : coreHint(view, group);
   if (tools === undefined) return undefined;
   const text = TOOL_HINTS[group];
+  const extras = (text.extras ?? []).flatMap((extra) =>
+    extra.needs.every((names) => servedTool(view, names) !== undefined)
+      ? [setText(extra.text, view.setKind), '']
+      : [],
+  );
   return [
     `# ${text.title}`,
     '',
     view.setKind === 'compact' ? text.compact : text.core,
+    ...extras,
     tools,
     '',
   ].join('\n');
@@ -121,6 +127,14 @@ function toolSearchGuide(view: ProviderView): string | undefined {
   ].join('\n');
 }
 
+/** Whether `library` lists a catalog in `view`. */
+function libraryShown(
+  library: ResourceProvider | undefined,
+  view: ProviderView,
+): boolean {
+  return (library?.list(view) ?? []).some((entry) => entry.kind === 'catalog');
+}
+
 /** Where the pages of `view` look up what they link to. */
 function linksOf(
   view: ProviderView,
@@ -151,6 +165,8 @@ function linksOf(
       workarounds.set(name, served);
       return served;
     },
+    scriptsGuide: () =>
+      scriptsGuide(view, libraryShown(library, view)) !== undefined,
     library,
   };
   return links;
@@ -168,7 +184,7 @@ function contentGuides(library: ResourceProvider | undefined): Guide[] {
       layer: 'start',
       description:
         'Guide: how to work here, scripts first, one per step, data through resources.',
-      render: scriptsGuide,
+      render: (view) => scriptsGuide(view, libraryShown(library, view)),
     },
     {
       name: 'tool-search',
@@ -250,13 +266,30 @@ function indexText(
   guides: readonly { readonly guide: Guide; readonly rendered: Rendered }[],
   catalogs: readonly ProviderEntry[],
 ): string {
+  // Each sentence only where what it points to is listed here, and a tool
+  // only where the model has it.
+  const has = (layer: Layer, name?: string) =>
+    guides.some(
+      (each) =>
+        each.guide.layer === layer &&
+        (name === undefined || each.guide.name === name),
+    );
+  const intro = [
+    ...(has('start', 'scripts') ? ['Start with the scripts guide.'] : []),
+    ...(has('usecase')
+      ? [
+          catalogs.length > 0
+            ? 'Pick the use case nearest your task: it says which library script to start with and links the tool hints and workarounds it needs.'
+            : 'Pick the use case nearest your task: it links the tool hints and workarounds it needs.',
+        ]
+      : []),
+    ...(view.modelTools.has('ReadResource')
+      ? ['Read each with ReadResource.']
+      : []),
+  ];
   const lines: string[] = [
     '# Guides',
-    '',
-    `Start with the scripts guide. Then pick the use case nearest your task: it says which library script to start with and links the tool hints and workarounds it needs.${
-      // A tool is named only where the model has it.
-      view.modelTools.has('ReadResource') ? ' Read each with ReadResource.' : ''
-    }`,
+    ...(intro.length === 0 ? [] : ['', intro.join(' ')]),
   ];
   for (const layer of LAYERS) {
     const own = guides.filter((each) => each.guide.layer === layer);

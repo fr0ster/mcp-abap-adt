@@ -6,5 +6,6 @@ Where-used lists the objects that use an object: read it before you change a sig
 
 Versions: read an object's versions, then one version's source or the diff of two.
 
-Pitfalls: a source search covers only the packages it is given.
+Pitfalls: a source search covers the packages it is given and, unless told not to, their
+subpackages; where-used lists static uses, not a name a program holds in a variable.
 `;

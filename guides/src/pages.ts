@@ -15,7 +15,7 @@ import type {
   ResourceProvider,
 } from '@mcp-abap-adt/lib/embeddable';
 import type { ToolGroup } from './groups.js';
-import { DISPATCH_FIELDS, enumOf } from './render.js';
+import { DISPATCH_FIELDS, enumOf, hasProperty } from './render.js';
 
 /** Words, the same on every set or one text per set's names. */
 export type SetText =
@@ -25,12 +25,15 @@ export type SetText =
 /**
  * A tool by its name on each set; a set without one has none. On compact,
  * with `compactValue`, only where the tool's registered schema offers that
- * value of one of its dispatch fields (`HandlerCreate` with `CLASS`).
+ * value of one of its dispatch fields (`HandlerCreate` with `CLASS`); with
+ * `compactProperty`, only where its schema has that argument
+ * (`HandlerGetData`'s `sql_query`, gone where `sql` is denied).
  */
 export interface ToolNames {
   readonly core?: string;
   readonly compact?: string;
   readonly compactValue?: string;
+  readonly compactProperty?: string;
 }
 
 /** What a page links to. */
@@ -39,11 +42,19 @@ export type Link =
   | { readonly workaround: string }
   /** A library script by `<group>/<name>`: `mcp-abap://library/<group>/<name>.js`. */
   | { readonly script: string }
-  | { readonly tool: ToolNames };
+  | { readonly tool: ToolNames }
+  /** The scripts guide, `mcp-abap://guide/scripts`. */
+  | { readonly scriptsGuide: true }
+  /** Served where any one of them is; never named. */
+  | { readonly anyOf: readonly Link[] }
+  /** On the set `on`, served where `link` is; on the other, always; never named. */
+  | { readonly on: ProviderSetKind; readonly link: Link };
 
 /** One step of a page. */
 export interface Step {
   readonly text: SetText;
+  /** Shown on this set only. */
+  readonly only?: ProviderSetKind;
   /** Each must be served, else the step is left out; each is named after the text. */
   readonly needs?: readonly Link[];
   /** The step is left out where every one of these is served: a fallback. */
@@ -73,6 +84,8 @@ export interface Links {
   readonly hint: (group: ToolGroup) => boolean;
   /** Whether the workaround `name` is served. */
   readonly workaround: (name: string) => boolean;
+  /** Whether the scripts guide is served. */
+  readonly scriptsGuide: () => boolean;
   /** The script library beside the guides, when the host registers one. */
   readonly library: ResourceProvider | undefined;
 }
@@ -93,14 +106,19 @@ function scriptGroup(path: string): string {
 
 /**
  * The tool `names` stands for on this view's set, as a page names it —
- * with its value on compact (`HandlerSystem` `where_used`) —, where served.
+ * with its value on compact (`HandlerSystem` `where_used`) —, where served:
+ * in the model's or a script's tools, its registered schema offering the
+ * value and the argument asked for.
  */
-function servedTool(links: Links, names: ToolNames): string | undefined {
-  const { view } = links;
+export function servedTool(
+  view: ProviderView,
+  names: ToolNames,
+): string | undefined {
   const compact = view.setKind === 'compact';
   const name = compact ? names.compact : names.core;
   if (name === undefined) return undefined;
   const value = compact ? names.compactValue : undefined;
+  const property = compact ? names.compactProperty : undefined;
   const tools = [view.modelTools.get(name), view.scriptTools.get(name)];
   const offered = tools.some(
     (tool) =>
@@ -108,7 +126,8 @@ function servedTool(links: Links, names: ToolNames): string | undefined {
       (value === undefined ||
         DISPATCH_FIELDS.some((field) =>
           enumOf(tool.inputSchema, field).includes(value),
-        )),
+        )) &&
+      (property === undefined || hasProperty(tool.inputSchema, property)),
   );
   if (!offered) return undefined;
   return value === undefined ? `\`${name}\`` : `\`${name}\` \`${value}\``;
@@ -132,7 +151,22 @@ function named(links: Links, link: Link): string | undefined {
       ? undefined
       : `\`${uri}\``;
   }
-  return servedTool(links, link.tool);
+  if ('scriptsGuide' in link) {
+    return links.scriptsGuide() ? `\`${links.guidePrefix}scripts\`` : undefined;
+  }
+  if ('anyOf' in link) {
+    // Served where one is; a requirement, never named.
+    return link.anyOf.some((each) => named(links, each) !== undefined)
+      ? ''
+      : undefined;
+  }
+  if ('on' in link) {
+    return link.on !== links.view.setKind ||
+      named(links, link.link) !== undefined
+      ? ''
+      : undefined;
+  }
+  return servedTool(links.view, link.tool);
 }
 
 /** Whether every one of `list` is served. */
@@ -142,6 +176,9 @@ function allServed(links: Links, list: readonly Link[]): boolean {
 
 /** A step as the page shows it; `undefined` where it is left out. */
 function stepLine(links: Links, step: Step): string | undefined {
+  if (step.only !== undefined && step.only !== links.view.setKind) {
+    return undefined;
+  }
   const needs = step.needs ?? [];
   if (!allServed(links, needs)) return undefined;
   const unless = step.unless ?? [];
@@ -154,15 +191,15 @@ function stepLine(links: Links, step: Step): string | undefined {
         (link) => named(links, link) ?? [],
       ),
     ),
-  ];
+  ].filter((name) => name !== '');
   const text = setText(step.text, links.view.setKind);
   return names.length === 0 ? text : `${text} — ${names.join(', ')}`;
 }
 
-/** The library catalogs of the scripts a page names, where served. */
-function catalogsOf(links: Links, page: Page): string[] {
+/** The library catalogs of the scripts `steps` name, where served. */
+function catalogsOf(links: Links, steps: readonly Step[]): string[] {
   const groups = new Set<string>();
-  for (const step of page.steps) {
+  for (const step of steps) {
     for (const link of [...(step.needs ?? []), ...(step.see ?? [])]) {
       if ('script' in link && named(links, link) !== undefined) {
         groups.add(scriptGroup(link.script));
@@ -180,9 +217,16 @@ function catalogsOf(links: Links, page: Page): string[] {
 /** The text of `page` under `links`; `undefined` where it is not served. */
 export function renderPage(links: Links, page: Page): string | undefined {
   if (!allServed(links, page.requires)) return undefined;
-  const lines = page.steps.flatMap((step) => stepLine(links, step) ?? []);
-  if (lines.length === 0) return undefined;
-  const catalogs = catalogsOf(links, page);
+  const shown = page.steps.flatMap((step) => {
+    const line = stepLine(links, step);
+    return line === undefined ? [] : [{ step, line }];
+  });
+  if (shown.length === 0) return undefined;
+  const lines = shown.map((each) => each.line);
+  const catalogs = catalogsOf(
+    links,
+    shown.map((each) => each.step),
+  );
   return [
     `# ${page.title}`,
     '',

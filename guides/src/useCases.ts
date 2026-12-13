@@ -9,13 +9,19 @@
 import type { Page } from './pages.js';
 import {
   ACTIVATE_GROUP,
+  ATTACH,
   BINDING_TYPES,
   BREAKPOINTS,
+  CREATE_BDEF,
+  CREATE_SRVB,
+  CREATE_SRVD,
+  DEBUG_WAIT,
   DUMP,
   DUMPS,
   LISTEN,
   LOCK,
-  PROFILE_SCHEDULE,
+  PUBLISH_SRVB,
+  RUN_ANY,
   RUN_CLASS,
   RUN_PROGRAM,
   SEARCH_SOURCE,
@@ -23,7 +29,9 @@ import {
   TRACES,
   TRANSPORTS,
   UNIT_TEST,
+  UPDATE,
   WHERE_USED,
+  WRITE_ANY,
 } from './pageTools.js';
 
 /** The use cases' groups: the script library's. */
@@ -56,7 +64,7 @@ export const USE_CASES: readonly UseCase[] = [
       },
       {
         text: 'Build the call graph from that index, and the dependency graph when the program uses other objects; run the two together, each on its own session.',
-        needs: [CALL_GRAPH],
+        needs: [CORPUS, CALL_GRAPH],
         see: [DEPENDENCY_GRAPH],
       },
       {
@@ -89,7 +97,7 @@ export const USE_CASES: readonly UseCase[] = [
     title: 'The impact of a change',
     summary:
       'What a change to an object would touch: its users, what breaks, what to test and activate together.',
-    requires: [{ hint: 'search' }],
+    requires: [WHERE_USED],
     steps: [
       {
         text: 'List where the object is used.',
@@ -121,7 +129,7 @@ export const USE_CASES: readonly UseCase[] = [
     title: 'Where an object is used',
     summary:
       'Where an object, or one part of it, is used, grouped so a long list stays readable.',
-    requires: [{ hint: 'search' }],
+    requires: [WHERE_USED],
     steps: [
       {
         text: 'List where the object is used. For many objects, run the lists in one script and write the result to a resource.',
@@ -145,7 +153,7 @@ export const USE_CASES: readonly UseCase[] = [
     title: 'Change an object and activate it',
     summary:
       'Change an object safely: read what changes, write it, check, activate, test.',
-    requires: [],
+    requires: [WRITE_ANY, ACTIVATE_GROUP, { on: 'compact', link: LOCK }],
     steps: [
       {
         text: "Read only the part that changes, through its group's tool hint; the hint says what to read in parts and what to activate together.",
@@ -162,12 +170,14 @@ export const USE_CASES: readonly UseCase[] = [
         see: [{ hint: 'transport' }],
       },
       {
-        text: {
-          core: 'In one script: write the change, check it, then activate it together with its related objects. Stop at the first failed step: no activation after a failed write.',
-          compact:
-            'In one script: lock, write the change with the lock handle, check, activate it together with its related objects, unlock. Stop at the first failed step, with no activation after a failed write, and unlock also after a failure.',
-        },
-        see: [LOCK, ACTIVATE_GROUP],
+        only: 'core',
+        text: 'In one script: write the change, check it, then activate it together with its related objects. Stop at the first failed step: no activation after a failed write.',
+        needs: [ACTIVATE_GROUP],
+      },
+      {
+        only: 'compact',
+        text: 'In one script: lock, write the change with the lock handle, check, activate it together with its related objects, unlock. Stop at the first failed step, with no activation after a failed write, and unlock also after a failure.',
+        needs: [LOCK, UPDATE, ACTIVATE_GROUP],
       },
       {
         text: 'Run the unit tests of what you changed and of its users.',
@@ -182,27 +192,32 @@ export const USE_CASES: readonly UseCase[] = [
     name: 'create-rap',
     title: 'Create a RAP business object and its service',
     summary:
-      'Create a RAP business object end to end: table, CDS views, behavior, service definition and binding.',
-    requires: [{ hint: 'rap' }],
+      'Create a RAP business object end to end: table, CDS views, behavior, service definition and binding, published.',
+    requires: [CREATE_BDEF, CREATE_SRVD, CREATE_SRVB, ACTIVATE_GROUP],
     steps: [
       {
         text: 'Create in this order: the table, the CDS views over it, the behavior definition and its implementation class, the service definition, the service binding. Validate each name before you create it, and use one transport request for all.',
+        needs: [CREATE_BDEF, CREATE_SRVD],
         see: [{ hint: 'ddic' }, { hint: 'cds' }, { hint: 'rap' }],
       },
       {
-        text: 'Activate the views, the behavior definition and its class together, in one activation.',
+        text: 'Activate the views, the behavior definition and its class together, in one activation; then the service definition.',
         needs: [ACTIVATE_GROUP],
       },
       {
-        text: 'Before the binding: list the binding types and validate the binding; then create and activate it.',
-        needs: [BINDING_TYPES],
+        text: 'Before the binding: list the binding types and validate the binding; then create it and activate it.',
+        needs: [BINDING_TYPES, CREATE_SRVB],
+      },
+      {
+        text: 'Activation does not publish the service: publish it by updating the binding with the publication state `published`.',
+        needs: [PUBLISH_SRVB],
       },
       {
         text: 'Write each object in one script per stage, stopping at the first failure; read the activation messages when an activation fails.',
       },
     ],
     answer:
-      'The objects created, in order, with their activation result; the service binding and its URL; on a failure, the stage, the object and the message as returned.',
+      'The objects created, in order, with their activation result; the service binding, whether it is published, and its URL; on a failure, the stage, the object and the message as returned.',
   },
   {
     group: 'development',
@@ -210,7 +225,7 @@ export const USE_CASES: readonly UseCase[] = [
     title: 'Run a class, a report or a function module',
     summary:
       'Run code on the system and read its result: a class, a report, a function module.',
-    requires: [{ hint: 'runtime-trace' }],
+    requires: [RUN_ANY],
     steps: [
       {
         text: 'A class that implements if_oo_adt_classrun: run it and read its console output.',
@@ -242,18 +257,33 @@ export const USE_CASES: readonly UseCase[] = [
     title: 'Debug running code',
     summary:
       'Stop in running code and inspect it: breakpoints, listen, run, stack, variables.',
-    requires: [{ hint: 'debugger' }, BREAKPOINTS, LISTEN],
+    requires: [
+      { hint: 'debugger' },
+      BREAKPOINTS,
+      LISTEN,
+      { on: 'compact', link: ATTACH },
+      { on: 'core', link: DEBUG_WAIT },
+    ],
     steps: [
       {
         text: 'Find the lines to stop at by reading the code in parts; set the breakpoints there.',
         needs: [BREAKPOINTS],
       },
       {
-        text: 'In one script: listen on one session and start the code on another, without awaiting it first; when it stops, read the stack and the variables that matter, step, then stop the debugger. The scripts guide says how the debugger works in a script.',
-        needs: [LISTEN],
+        only: 'core',
+        text: 'In one script: start listening and wait on one session, and start the code on another, without awaiting it first; when it stops, read the stack and the variables that matter, step, then stop the debugger.',
+        needs: [LISTEN, DEBUG_WAIT],
+        see: [{ scriptsGuide: true }],
+      },
+      {
+        only: 'compact',
+        text: 'In one script: listen on one session and start the code on another, without awaiting it first. The listen answers a `debuggee_id`: attach to it, then read the stack and the variables that matter and step; end the debug state at the end.',
+        needs: [LISTEN, ATTACH],
+        see: [{ scriptsGuide: true }],
       },
       {
         text: 'Start the code with the run tools, or with a helper class when there is no tool to start it.',
+        needs: [{ anyOf: [RUN_ANY, { workaround: 'helper-class' }] }],
         see: [RUN_CLASS, RUN_PROGRAM, { workaround: 'helper-class' }],
       },
     ],
@@ -281,7 +311,7 @@ export const USE_CASES: readonly UseCase[] = [
       },
       {
         text: 'Reproduce it with the values the dump shows, in the debugger when the values alone do not explain it.',
-        see: [{ hint: 'debugger' }],
+        needs: [{ hint: 'debugger' }],
       },
     ],
     answer:
@@ -293,16 +323,23 @@ export const USE_CASES: readonly UseCase[] = [
     title: 'Find where a run spends its time',
     summary:
       'Profile a run: trace it, read the hit list, find the hot spots and their database accesses.',
-    requires: [TRACES, TRACE_VIEW],
+    requires: [RUN_ANY, TRACES, TRACE_VIEW],
     steps: [
       {
-        text: 'Schedule the trace parameters, then run the class or the report under the profiler.',
-        needs: [PROFILE_SCHEDULE],
+        only: 'core',
+        text: 'Run the class or the report with `profile: true`: the run schedules the trace itself.',
+        needs: [RUN_ANY],
         see: [RUN_CLASS, RUN_PROGRAM],
       },
       {
-        text: 'List the traces and take the newest of the object and your user; read its hit list first, then the statements and the database accesses of the top entries.',
+        only: 'core',
+        text: 'List the trace files and take the newest of the object and your user; read its hit list first, then the statements and the database accesses of the top entries.',
         needs: [TRACES, TRACE_VIEW],
+      },
+      {
+        only: 'compact',
+        text: 'Profile the run and read its trace as the runtime hint says, the hit list first.',
+        needs: [{ hint: 'runtime-trace' }],
       },
       {
         text: 'Read the source parts of the top units to see why they are slow.',

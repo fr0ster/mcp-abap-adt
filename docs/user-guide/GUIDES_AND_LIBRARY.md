@@ -112,7 +112,8 @@ any analysis that reads code, so the code is read from SAP once and kept in reso
   `{ objects: [{ type: 'CLAS', name: 'ZCL_MY_CLASS' }, { type: 'PROG', name: 'ZMY_REPORT' }] }`.
 
 It reads each object's outline, then all its units of code in one read: every method
-implementation, event block, FORM and function module, whole.
+implementation (a local class's too), event block, FORM and function module, whole. An event block
+that holds an `INCLUDE` is read across it, piece by piece.
 
 It returns `{ index_uri, candidates_uri, objects, units, resources, candidates, gaps, not_read }`:
 the URI of the corpus index, the URI of the dynamic-call candidates, and counts.
@@ -121,7 +122,8 @@ It writes:
 
 - `<TYPE> <OBJECT> / <level> <PART>: full code` for each unit, `level` one of `method`, `event`,
   `form`, `function` (a method of a local class is `<CLASS>=><METHOD>`; a repeated event block is
-  `<EVENT> (<n>)`), the unit's text as SAP holds it;
+  `<EVENT> (<n>)`), the unit's text as SAP holds it; `…: incomplete code` instead for an event
+  block read across an `INCLUDE` SAP did not answer, the gap in the index;
 - `<TYPE> <OBJECT> / object <OBJECT>: outline` for each object: its elements and the declarations
   the outline answers, as JSON;
 - `<corpus> / dynamic call candidates`: JSON `{ corpus, candidates }`, each candidate the unit,
@@ -129,8 +131,9 @@ It writes:
   `CALL METHOD (…)`, `PERFORM (…) IN PROGRAM`, `SUBMIT (…)`, `CREATE OBJECT … TYPE (…)`: a call
   whose target is known only at run time;
 - `<corpus> / corpus index`: JSON listing every resource above with its URI and description, each
-  unit with its object, level, part and lines, the objects not read (a table, an include, …) and the
-  gaps (a unit SAP did not answer).
+  unit with its object, level, part, whether it is complete and its segments (each piece's include
+  and lines), the objects not read (a table, an include, …) and the gaps (a unit, or an `INCLUDE`
+  of one, SAP did not answer, with SAP's error).
 
 #### dependency-graph
 
@@ -143,12 +146,17 @@ together.
 
 The edges come from the code of the units and the outline's declarations: static method calls and
 attributes (`ZCL_X=>`), `NEW`, `CAST`, `CREATE OBJECT … TYPE`, `TYPE REF TO`, `CALL FUNCTION` with a
-literal name, `SUBMIT`, `PERFORM … IN PROGRAM`, `INCLUDE`, `INHERITING FROM`, `INTERFACES`. A name
-local to an object (a local class) is no edge; a name held in a variable is no edge.
+literal name, `SUBMIT`, `PERFORM … IN PROGRAM`, `INCLUDE`, `INHERITING FROM`, `INTERFACES` — each
+member of a chain (`CALL FUNCTION: a, b.`) and each expression inside a string template. A name
+reaches only an object of a type its statement allows (`SUBMIT` a program, `INTERFACES` an
+interface, `ZCL_X=>` a class or an interface). A name local to an object (a local class) is no
+edge; a statement the corpus listed as a dynamic-call candidate is no edge.
 
 It returns `{ graph_uri, nodes, edges }`: the URI of the graph and its counts.
 
-It writes `<corpus> / dependency graph`: JSON `{ corpus, index_uri, nodes, edges }`. A node is
+It writes `<corpus> / dependency graph`: JSON `{ corpus, index_uri, nodes, edges,
+incomplete_units }` — `incomplete_units` the units the corpus could not read whole, read as far as
+they go. A node is
 `{ id, type, name, in_corpus }` (`id` `<TYPE> <NAME>`, or the name alone where the code does not
 tell a class from an interface); an edge is `{ from, to, kinds, sites }`, each site a unit and its
 line.
@@ -163,14 +171,16 @@ flow through the code, or to find what reaches a unit.
 
 The calls come from the code of the units: `PERFORM` (in the same program, or `IN PROGRAM`),
 `CALL FUNCTION` with a literal name, static method calls (`ZCL_X=>M( )`, `CALL METHOD`), and calls of
-the class's own methods (`M( )`, `me->M( )`). A call through an instance reference
-(`lo_x->M( )`) is listed as unresolved, since its class is known at run time; a call by a name held
-in a variable is no edge.
+the class's own methods (`M( )`, `me->M( )`) — in each member of a chain and each expression inside
+a string template. A call through an instance reference (`lo_x->M( )`) is listed as unresolved,
+since its class is known at run time; a statement the corpus listed as a dynamic-call candidate is
+no edge.
 
 It returns `{ graph_uri, nodes, edges, unresolved }`: the URI of the graph and its counts.
 
-It writes `<corpus> / call graph`: JSON `{ corpus, index_uri, nodes, edges, unresolved }`. A node is
-a unit, `{ id, object_type, object_name, level, part, uri, in_corpus }`, its `id` the unit's
+It writes `<corpus> / call graph`: JSON `{ corpus, index_uri, nodes, edges, unresolved,
+incomplete_units }`. A node is a unit, `{ id, object_type, object_name, level, part, uri, in_corpus,
+complete }`, its `id` the unit's
 description up to the colon (`CLAS ZCL_X / method RUN`); a target outside the corpus is a node with
 `in_corpus: false` and no URI. An edge is `{ from, to, kind, lines }`.
 

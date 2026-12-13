@@ -54,9 +54,21 @@ function propertyOf(schema: unknown, field: string): unknown {
   return memberOf(memberOf(schema, 'properties'), field);
 }
 
-/** The values a schema's `field` offers (its `enum`); none when it has no list. */
+/**
+ * The values a schema's `field` offers: its `enum`, or its `const` where
+ * one value is left (zod writes a one-value enum as `const`); none when it
+ * has neither.
+ */
 export function enumOf(schema: unknown, field: string): string[] {
-  return stringsOf(memberOf(propertyOf(schema, field), 'enum'));
+  const property = propertyOf(schema, field);
+  const single = memberOf(property, 'const');
+  if (typeof single === 'string') return [single];
+  return stringsOf(memberOf(property, 'enum'));
+}
+
+/** Whether an input schema has the property `field`. */
+export function hasProperty(schema: unknown, field: string): boolean {
+  return propertyOf(schema, field) !== undefined;
 }
 
 /** The required arguments of an input schema, in its order. */

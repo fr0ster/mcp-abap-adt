@@ -88,7 +88,10 @@ export const COMPACT_EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
   HandlerAbapGitGet: [{ action: 'repos' }],
   HandlerProfileList: [{}],
   HandlerProfileView: [{ trace_id_or_uri: '<trace id>', view: 'hitlist' }],
-  HandlerProfileRun: [{ target_type: 'CLASS', class_name: 'ZCL_DEMO' }],
+  HandlerProfileRun: [
+    { target_type: 'CLASS', class_name: 'ZCL_DEMO' },
+    { target_type: 'PROGRAM', program_name: 'ZDEMO' },
+  ],
   HandlerDumpList: [{}],
   HandlerDumpView: [{ dump_id: '<dump_id>' }],
   HandlerDebugSession: [{ kind: 'abap', operation: 'checkListener' }],

@@ -160,7 +160,7 @@ export const COMPACT_PARTICULARS: Readonly<
     },
     {
       objectClass: 'PROGRAM',
-      note: 'An include is locked and written as `INCLUDE`; activate the program after its includes.',
+      note: 'An include is locked and written as `INCLUDE`; activate it together with its program, in one activation.',
     },
     {
       objectClass: 'FUNCTION_MODULE',
@@ -168,11 +168,15 @@ export const COMPACT_PARTICULARS: Readonly<
     },
     {
       objectClass: 'DDL',
-      note: 'Activate a view before the views and the behavior definition built on it.',
+      note: 'Activate it together with the views and the behavior definition related to it, in one activation: the group activation finds the order.',
     },
     {
       objectClass: 'DOMAIN',
-      note: 'Dictionary order: domains, then data elements, then the tables and structures that use them.',
+      note: 'Activate it together with the data elements, tables and structures that use it, in one activation: the group activation finds the order.',
+    },
+    {
+      objectClass: 'TABLE',
+      note: 'Expect a refusal when you change a table, above all one holding data: changing tables is often not permitted.',
     },
     {
       objectClass: 'BEHAVIOR_DEFINITION',
@@ -204,7 +208,7 @@ export const COMPACT_PARTICULARS: Readonly<
     },
     {
       objectClass: 'INCLUDE',
-      note: 'An include is checked in the context of a main program.',
+      note: 'Checked in the context of a main program: the same include can be fine in one report and show errors in another, so check it in the context of the report that matters.',
     },
   ],
 };

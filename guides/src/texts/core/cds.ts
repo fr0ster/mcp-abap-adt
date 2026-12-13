@@ -2,8 +2,9 @@
 export const cdsText = `A CDS view is a DDL source. Read it, and its structure for the fields and associations. A metadata
 extension adds annotations to a view and is read and written as its own object.
 
-To change: write the DDL source, check, activate. Activate a view before the views, metadata
-extensions and behavior definitions built on it.
+To change: write the DDL source, check, then activate it together with the views, metadata
+extensions and behavior definitions related to it, in one activation: the group activation finds
+the order from their dependencies.
 
 Data: the table and SQL reads return a view's rows. They are served only where the server is
 started with the data tools enabled.

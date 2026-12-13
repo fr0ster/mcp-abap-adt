@@ -116,14 +116,26 @@ one call at a time. An error of a tool ends the run with that error.
 
 #### corpus
 
-Answers: what code does this package, or this set of objects, hold — unit by unit. Use it before
-any analysis that reads code, so the code is read from SAP once and kept in resources.
+Answers: what code does this package, this set of objects, or everything one report or object
+reaches hold — unit by unit. Use it before any analysis that reads code, so the code is read from
+SAP once and kept in resources.
 
-- **Scope:** `package` (a package's classes, interfaces, programs and function groups; with
-  `subpackages: true`, its subpackages' too) or `objects` (a list of `{ type, name }`, `type` one of
-  `CLAS`, `INTF`, `PROG`, `FUGR`). Give one of the two.
-- **`name`** (optional) names the corpus; by default `DEVC <package>`, or the first object.
-- Example: `{ package: 'ZMY_PACKAGE', parallel: 4 }`, or
+- **Scope**, one of three:
+  - `root` — **the way to start from a single report or object** (`{ type, name }`, `type` one of
+    `CLAS`, `INTF`, `PROG`, `FUGR`, or `FUNC` for a function module), with `depth` (default 2): the
+    corpus reads the root, then every object its code names statically — a function module's
+    function group, the program of `PERFORM … IN PROGRAM`, the program of `SUBMIT`, the classes
+    and interfaces it calls or uses, the program of a report's logical database — and so on, up to
+    `depth` hops. Each object is read once; one that cannot be read is a gap and the walk goes on.
+    A call whose target is held in a variable is not followed: it stays a candidate. An `INCLUDE`
+    is read with its main program;
+  - `package` — a package's classes, interfaces, programs and function groups; with
+    `subpackages: true`, its subpackages' too;
+  - `objects` — a list of `{ type, name }`, `type` one of `CLAS`, `INTF`, `PROG`, `FUGR`.
+- **`name`** (optional) names the corpus; by default `<TYPE> <root> and what it reaches`,
+  `DEVC <package>`, or the first object.
+- Example: `{ root: { type: 'PROG', name: 'ZMY_REPORT' }, depth: 2, parallel: 4 }`, or
+  `{ package: 'ZMY_PACKAGE', parallel: 4 }`, or
   `{ objects: [{ type: 'CLAS', name: 'ZCL_MY_CLASS' }, { type: 'PROG', name: 'ZMY_REPORT' }] }`.
 
 It reads each object's outline, then all its units of code in one read: every method
@@ -131,7 +143,8 @@ implementation (a local class's too), event block, FORM and function module, who
 that holds an `INCLUDE` is read across it, piece by piece.
 
 It returns `{ index_uri, candidates_uri, objects, units, resources, candidates, gaps, not_read }`:
-the URI of the corpus index, the URI of the dynamic-call candidates, and counts.
+the URI of the corpus index, the URI of the dynamic-call candidates, and counts; with `root` also
+`by_depth`, the objects and units read at each hop.
 
 It writes:
 
@@ -146,9 +159,12 @@ It writes:
   `CALL METHOD (…)`, `PERFORM (…) IN PROGRAM`, `SUBMIT (…)`, `CREATE OBJECT … TYPE (…)`: a call
   whose target is known only at run time;
 - `<corpus> / corpus index`: JSON listing every resource above with its URI and description, each
+  object (with `root`, its hop and the reference that reached it; the names no search found, in
+  `not_followed`), each
   unit with its object, level, part, whether it is complete and its segments (each piece's include
   and lines), the objects not read (a table, an include, …) and the gaps (a unit, or an `INCLUDE`
-  of one, SAP did not answer, with SAP's error).
+  of one, SAP did not answer, with SAP's error; with `root`, an object of the walk that could not
+  be read).
 
 #### dependency-graph
 
@@ -203,16 +219,18 @@ description up to the colon (`CLAS ZCL_X / method RUN`); a target outside the co
 
 #### composition: corpus, dependency-graph
 
-Run `corpus` on the scope first, then `dependency-graph` with the `index_uri` it answered. The
-corpus index is all that passes between them: the graph reads the units and outlines it lists.
+Run `corpus` on the scope first — `root` to start from one report or object and take in what it
+reaches —, then `dependency-graph` with the `index_uri` it answered. The corpus index is all that
+passes between them: the graph reads the units and outlines it lists, so it covers the whole walk.
 The chain leaves in resources the corpus (each unit's full code, each object's outline, the
 dynamic-call candidates, the index) and `<corpus> / dependency graph`. The candidates are the
 dependencies the graph cannot see.
 
 #### composition: corpus, call-graph
 
-Run `corpus` on the scope first, then `call-graph` with the `index_uri` it answered. The corpus
-index is all that passes between them: the graph reads the units it lists. The chain leaves in
+Run `corpus` on the scope first — `root` to start from one report or object and take in what it
+reaches —, then `call-graph` with the `index_uri` it answered. The corpus index is all that passes
+between them: the graph reads the units it lists, so it covers the whole walk. The chain leaves in
 resources the corpus (each unit's full code, each object's outline, the dynamic-call candidates,
 the index) and `<corpus> / call graph`. The candidates are the calls the graph cannot follow.
 

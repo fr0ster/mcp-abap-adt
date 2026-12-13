@@ -111,8 +111,13 @@ Both are served through a read-only resource-provider contract in lib, and found
       `object_type` / `action`.
     - `ceiling` is true on tiny.
     - The scripts guide reads `WriteScript` presence and the run tool names from the maps.
-  - `function providerViewOf(input: { setKind; modelGroups; scriptGroups; access: ToolAccess; ceiling: boolean }): ProviderView`
-    in `providerView.ts`. Both server paths call it after their registration and keep the result.
+  - `function providerViewOf(input: { setKind; registered: { model: readonly ViewTool[]; script: readonly ViewTool[] }; may: (caller, tool, value?) => boolean; ceiling: boolean; sessionKeys: number | undefined }): ProviderView`
+    in `providerView.ts`. Both server paths call it **after** registration. `registered` holds the final tools as
+    registered and dispatched: names and schemas after every skip and rewrite. `may` is the original access predicate,
+    which the registry must carry through (`src/lib/toolSet.ts` ~205: keep `toolAccess`'s `may` on the registry
+    beside its filtering callbacks). `sessionKeys` is the host's typed bound of session keys per run where script
+    runs are served, else `undefined`.
+  - `ProviderView` gains `readonly sessionKeys: number | undefined`.
   - `interface ProviderEntry { readonly uri: string; readonly kind: ProviderKind; readonly description: string; readonly bytes: number; readonly mime_type: string }`
   - `interface ResourceProvider { readonly prefix: string; list(view: ProviderView): readonly ProviderEntry[]; read(uri: string, view: ProviderView): { readonly entry: ProviderEntry; readonly text: string } | undefined; instructionLines?(setKind: 'core' | 'compact'): readonly string[] }`
   - `function matchesQuery(entry: { readonly uri: string; readonly description?: string | undefined }, query: string | undefined): boolean`
@@ -127,17 +132,22 @@ Both are served through a read-only resource-provider contract in lib, and found
     Other URIs go to the store, except in `'providers-only'` mode, where they are `resource_not_available`.
   - `discard` of a provider URI is `resource_not_available`.
   - `write` is unchanged.
+- **No store, providers given:** the port works in `'providers-only'` mode. `ListResources` and `ReadResource` are
+  served (read-only), and `WriteResource`, `WriteScript` and `DiscardResource` are not. Today both server paths
+  omit every resource tool when there is no store; that changes only when providers are given.
 - **The script-run dispatcher** reads `script_uri` through the same port, so a provider `script` entry runs. A nested
   run still needs `ReadResource` in the script view.
 
 - [ ] **Step 1: Write the failing tests.**
   - **`providerView.test.ts`**, on core, compact and tiny registries built by lib's tool-set exports:
+    - a tool in the registry that registration skips is absent from both maps;
     - with a deny list, `modelTools` lacks the denied tool;
     - with a script-only entry, `scriptTools` holds it and `modelTools` does not;
     - a script-ineligible tool is absent from `scriptTools`;
     - on compact with `HandlerGet` restricted by a deny entry on one object type, `may('model', 'HandlerGet', <that type>)`
       is `false` and another type is `true`;
-    - on tiny, `ceiling` is true and `scriptTools` holds the core set's eligible tools.
+    - on tiny, `ceiling` is true and `scriptTools` holds the core set's eligible tools;
+    - `sessionKeys` equals the configured bound on a server with script runs, and is `undefined` without them.
   - **`resourceProviders.test.ts`**, with a fake provider on prefix `mcp-abap://guide/`:
     - `ListResources` lists its entry after the store's;
     - `ReadResource` returns its text and kind `catalog`;
@@ -146,6 +156,8 @@ Both are served through a read-only resource-provider contract in lib, and found
     - a provider `script` entry runs through `RunScript` with `script_uri`;
     - the same nested from a script whose view has `ReadResource`, and refused when the view lacks it;
     - the same on the `HandlerExporter` path;
+    - with no store and one provider, `ListResources` and `ReadResource` are listed and serve the provider, and
+      `WriteResource` is not listed;
     - the provider's `read` receives a view whose `modelTools` has `RunScript`.
   - **`listQuery.test.ts`:**
     - `query: 'clas zcl_a'` matches the description `CLAS ZCL_A / method RUN: …`;
@@ -190,8 +202,14 @@ Both are served through a read-only resource-provider contract in lib, and found
     - It answers `resources/read` with `port().read(uri)`.
     - On `'http'` and `'sse'` the port it is handed is built in `'providers-only'` mode.
     - No subscription, no paging.
-  - `BaseMcpServer` calls both. The `HandlerExporter` path serves the providers through its port. Its embedder calls
-    the two helpers on its own server; `EmbeddableMcpServer` gets no new option, because it is to be removed.
+  - `BaseMcpServer` calls both.
+  - **`HandlerExporter`** gains `registerNativeResources(server: McpServer, transport: 'stdio' | 'http' | 'sse'): void`.
+    It uses its own view and its own session-bound port, keyed internally as its tools are, so the embedder never
+    handles a key. It also gains `instructions(): string`, which returns `instructionsFor` for its set and
+    providers.
+  - `EmbeddableMcpServer` gets no new option, because it is to be removed.
+  - **Access parity:** native `resources/list` is served only when `ListResources` is in the model's view, and
+    `resources/read` only when `ReadResource` is. Otherwise the method answers "method not found".
 
 - [ ] **Step 1: Write the failing tests.**
   - **`instructions.test.ts`:**
@@ -200,11 +218,16 @@ Both are served through a read-only resource-provider contract in lib, and found
     - with no provider, the opening line alone;
     - on compact, the opening line names `HandlerScriptRun`; on core, `RunScript`.
   - **`nativeResources.test.ts`** (SDK client, in-memory pair, stdio mode):
+    - with `ListResources` denied, `resources/list` is not served; with `ReadResource` denied, `resources/read` is
+      not served;
+    - on the `HandlerExporter` path, a resource written through `WriteResource` is read back through native
+      `resources/read` on the same server;
     - `resources/list` equals `ListResources` without a key, written resources included;
     - `resources/read` of a provider URI returns its text and mime type;
     - `resources/read` of a library-like provider script URI that `list` does not show still returns it.
   - **`nativeResourcesHttp.test.ts`** (real Streamable HTTP launcher in-process; Review Focus 5):
     - open a session with `SessionOpen` and write a session resource and a global resource;
+    - `ListResources` with the handle shows both, proving they exist;
     - with a valid `x-mcp-state-handle`, `resources/list` holds the provider entries and neither written resource;
     - `resources/read` of either written URI is not found.
 - [ ] **Step 2: Run them and see them fail.**
@@ -246,8 +269,9 @@ Both are served through a read-only resource-provider contract in lib, and found
 - **Which tools a guide lists:**
   - on core, a tool in `modelTools` or `scriptTools`;
   - on tiny (`ceiling`), the script tools;
-  - on compact, a tool with each `object_type` / `action` value from its schema enum kept by `view.may` for the
-    model or for scripts.
+  - on compact, a tool with the `object_type` values, actions and `TYPE.action` pairs from its schema, each checked
+    by `view.may` **per caller**. A value open only to scripts is marked so, and each example uses a full pair that
+    `may` allows for its caller.
   - A guide with nothing left is neither listed nor read.
 - **A guide's text** is its handwritten text, then the generated list. Each tool entry has:
   - the tool's name;
@@ -260,9 +284,10 @@ Both are served through a read-only resource-provider contract in lib, and found
   - it names `WriteScript` only when `WriteScript` is in `modelTools`;
   - it names the run tools by their names in that view (`RunScript` / `RunScripts`, or `HandlerScriptRun` /
     `HandlerScriptRuns`), and omits a run tool absent from the view;
-  - its line about `{ session: n }` says "the server's session-key bound, stated in the RunScript description",
-    since the bound is not in the view;
-  - on compact, its example is `mcp.call('HandlerGet', { object_type, … })`;
+  - its `{ session: n }` line names `n` from 0 to `view.sessionKeys − 1`, and is omitted when `sessionKeys` is
+    `undefined`;
+  - on compact, its example is `mcp.call('HandlerGet', { object_type, … })` with a type `may('script', …)` allows.
+    It is omitted when none is allowed;
   - it adds one line on `RunScript` sub-runs from a script and one on the debugger in a script, each only when
     `scriptTools` has the tool.
 - **`tool-search`** lists, for each allowed tool, its name, keywords and semantic text.
@@ -279,7 +304,10 @@ Both are served through a read-only resource-provider contract in lib, and found
     - a deny that removes `HandlerGet` for `object_type` `CLASS` → `read` lists `HandlerGet` without `CLASS` and
       with `PROGRAM`;
     - a deny of every tool of the `debugger` operation → the `debugger` guide is absent;
-    - `change` carries its particulars table.
+    - `change` carries its particulars table;
+    - with a type and an action each allowed but their `TYPE.action` pair denied, the guide does not offer that
+      pair, and its example uses an allowed pair;
+    - a value open to scripts only is marked as script-only.
   - **Tiny:** `class-interface` lists `mcp.call('GetClass', …)`.
   - **`scripts` guide:**
     - without `WriteScript` it has no `WriteScript`;
@@ -309,8 +337,10 @@ Both are served through a read-only resource-provider contract in lib, and found
 **Files:**
 - Create `script-library/` in the same layout. Under `src/`:
   - `index.ts`, `provider.ts`, `header.ts`, `catalog.ts`;
-  - `shipped.ts`: the shipped scripts and use texts as string modules generated from `scripts/` by a
-    `prebuild` step. The step is plain Node, with no regex. A test checks it is up to date.
+  - `shipped.ts`: the shipped scripts and use texts as string constants, **tracked in git**. It is generated from
+    `scripts/` by `npm run library:generate` (a plain-Node script, `script-library/tools/generate.mjs`, with no
+    regex) and committed with the sources it mirrors. Nothing generates it during a build, so the root `tsc`, lint
+    and `test:build` read the committed file.
 - Keep the sources in `scripts/<group>/<set>/<name>.js` and `scripts/<group>/USE.md`.
 - Register the package in the same places as Task 3.
 - Test: `script-library/src/__tests__/header.test.ts`, `provider.test.ts`, `shipped.test.ts`.
@@ -324,19 +354,25 @@ Both are served through a read-only resource-provider contract in lib, and found
   - `function parseHeader(code: string): ScriptHeader | { readonly missing: readonly string[] }`. It reads the `@`
     lines of the leading `/** … */` block with plain code.
   - `interface ScriptHeader { readonly summary: string; readonly args: readonly { name: string; type: string; description: string }[]; readonly returns: string; readonly calls: readonly string[]; readonly set: 'core' | 'compact'; readonly group: string }`
-  - `interface UseText { readonly intro: string; readonly perScript: Readonly<Record<string, string>> }`.
-    `USE.md` is split into an intro and one section per script, under a `## <name>` heading. A section of a hidden
-    script is never rendered.
+  - `interface UseText { readonly intro: string; readonly sections: readonly { readonly scripts: readonly string[]; readonly text: string }[] }`.
+    `USE.md` holds an intro, which names no script, and sections headed `## <name>[, <name>…]`. A section is
+    rendered only when every script it names is visible, so "how they combine" goes into a section naming all its
+    scripts.
 - **Behaviour:**
   - only scripts of `view.setKind` are served;
-  - a script is visible when every `@calls` tool is in `view.scriptTools`; a hidden script's `read` is `undefined`;
+  - `@calls` names a tool, or on compact `Tool TYPE[.action]` for each dispatch value the script uses (the
+    header's `@calls` line takes an optional second word);
+  - a script is visible when, for every `@calls` entry, the tool is in `view.scriptTools` and
+    `view.may('script', tool, value)` holds; a hidden script's `read` is `undefined`;
   - a catalog with no visible script is not listed or read;
   - `list` holds catalogs only.
 - **A catalog** holds:
   - the intro;
   - for each visible script: its use section, URI, summary, args, returns, calls, and one example —
     `RunScript({ script_uri, args })`, or `HandlerScriptRun` on compact;
-  - when `RunScript` / `HandlerScriptRun` is absent from `modelTools`, the example names `mcp.call` from a script.
+  - the example passes `parallel: <view.sessionKeys>` when that is defined;
+  - the model example is shown only when the run tool is in `modelTools`; the `mcp.call` example only when the run
+    tool and `ReadResource` are in `scriptTools`. With neither, the script is not visible.
 - **`instructionLines`:** "`ListResources` with query `library` lists the script library groups this server
   offers." This holds even when none is visible.
 
@@ -354,8 +390,15 @@ Both are served through a read-only resource-provider contract in lib, and found
       - `RunScript` of `a` from the model answers `resource_not_available`;
       - a nested `RunScript` of `a` answers `resource_not_available` (Review Focus 3);
     - `ListResources` lists `mcp-abap://library/ga` and no script URI;
-    - with both fixtures hidden, `ga` is absent.
-  - **`shipped.test.ts`:** the generated `shipped.ts` matches `scripts/`.
+    - with both fixtures hidden, `ga` is absent;
+    - a compact fixture with `@calls HandlerGet CLASS`, under a deny of `HandlerGet` `CLASS` with `PROGRAM` allowed,
+      is hidden;
+    - a section `## a, b` is not rendered when `a` is hidden, and `## b` still is;
+    - with `sessionKeys: 4`, the example carries `parallel: 4`;
+    - with `ReadResource` absent from the script view and `RunScript` denied to the model, the script is hidden.
+  - **`shipped.test.ts`:** reads the sources from `<repository root>/script-library/scripts/` (an explicit path
+    from the repository root, not the test build) and fails, naming `npm run library:generate`, when `shipped.ts`
+    differs.
 - [ ] **Step 2: Run them and see them fail.**
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run the package tests, the root `test:check` and `lint:check`.** All pass.
@@ -455,8 +498,9 @@ Both are served through a read-only resource-provider contract in lib, and found
   - **`providersWired.test.ts`,** for core, compact, tiny and tiny-http, through the real launchers:
     - `ListResources` lists `mcp-abap://guide/index` and `mcp-abap://library/analytics`;
     - initialize carries `instructions`;
-    - with the switch off there is no library entry, and `ReadResource` and `RunScript` of a library URI answer
-      `resource_not_available`.
+    - with the switch off there is no library entry, and a library URI answers `resource_not_available` to
+      `ReadResource`, to the set's run tool (`RunScript`, or `HandlerScriptRun` on compact) and to a nested run from
+      a script.
   - **`tinyPrompts.test.ts`:**
     - tiny lists the three prompts and tiny-ro two;
     - `prompts/get` of each returns text naming `mcp-abap://guide/scripts`, with no direct-call instruction;
@@ -486,16 +530,18 @@ Both are served through a read-only resource-provider contract in lib, and found
 **Interfaces:**
 - Consumes everything above.
 
-- [ ] **Step 1: Write the live suite.** Use a real server as an MCP client, on premise, as the test user. The scope
-  is the shared fixture objects named in the test config (the shared class and program used by other live suites),
-  in `objects` mode.
+- [ ] **Step 1: Write the live suite.** Use a real server as an MCP client, on premise, as the test user.
+  - **The fixture:** a caller and a callee with an explicit call between them, named by a new test-config entry
+    `script_library.caller` / `script_library.callee`, each `{ type, name }`. The template documents it.
+  - Find such a pair among the shared objects the test config already names. If none has an explicit call, stop
+    and report: the controller asks the owner. Do not create SAP objects.
+  - The scope is that pair, in `objects` mode.
   - **On a core server:**
     - run `mcp-abap://library/analytics/corpus.js` by URI;
     - then run the two graphs from its index URI;
     - assert that the index names a resource described for each fixture object;
-    - assert that the dependency graph holds the edges the fixture is known to have (the shared class's use of its
-      known dependency, as the other live suites assert);
-    - assert that the call graph holds at least the fixture's known call.
+    - assert that the dependency graph holds the edge caller → callee;
+    - assert that the call graph holds the caller's call of the callee.
   - **On a compact server:** the same assertions.
   - **On each server:** `ReadResource` of `mcp-abap://guide/index` and of one guide answers.
 - [ ] **Step 2: Run it** with the live command. It passes on both sets.

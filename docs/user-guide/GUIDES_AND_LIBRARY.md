@@ -149,8 +149,9 @@ attributes (`ZCL_X=>`), `NEW`, `CAST`, `CREATE OBJECT … TYPE`, `TYPE REF TO`, 
 literal name, `SUBMIT`, `PERFORM … IN PROGRAM`, `INCLUDE`, `INHERITING FROM`, `INTERFACES` — each
 member of a chain (`CALL FUNCTION: a, b.`) and each expression inside a string template. A name
 reaches only an object of a type its statement allows (`SUBMIT` a program, `INTERFACES` an
-interface, `ZCL_X=>` a class or an interface). A name local to an object (a local class) is no
-edge; a statement the corpus listed as a dynamic-call candidate is no edge.
+interface, `ZCL_X=>` a class or an interface). A local class's name is no class edge, and hides no
+program or function of that name. The dynamic part of a call — a name held in a variable,
+`(lv_name)` — is no edge; the statement's other names are.
 
 It returns `{ graph_uri, nodes, edges }`: the URI of the graph and its counts.
 
@@ -173,8 +174,9 @@ The calls come from the code of the units: `PERFORM` (in the same program, or `I
 `CALL FUNCTION` with a literal name, static method calls (`ZCL_X=>M( )`, `CALL METHOD`), and calls of
 the class's own methods (`M( )`, `me->M( )`) — in each member of a chain and each expression inside
 a string template. A call through an instance reference (`lo_x->M( )`) is listed as unresolved,
-since its class is known at run time; a statement the corpus listed as a dynamic-call candidate is
-no edge.
+since its class is known at run time. The dynamic part of a call — a name held in a variable,
+`(lv_name)` — is no edge; the statement's other calls are. A chain member's call is at the member's
+own line.
 
 It returns `{ graph_uri, nodes, edges, unresolved }`: the URI of the graph and its counts.
 

@@ -210,12 +210,17 @@ export function registryOf(
   policy?: ToolActionPolicy,
   options?: ToolAccessOptions,
 ): CompositeHandlersRegistry {
-  const access = toolAccess(denied, policy, accessOptionsOf(toolSet, options));
+  const accessOptions = accessOptionsOf(toolSet, options);
+  const access = toolAccess(denied, policy, accessOptions);
   const groups = toolSet.groups(noConnectionContext(), transport, served);
   const filter = (groups: IHandlerGroup[]) => access.forModel(groups);
   const filterScript = (groups: IHandlerGroup[]) => access.forScripts(groups);
   return new CompositeHandlersRegistry(filter(groups), true, filter, {
     forModel: filter,
+    // The decision's own predicate beside its filters: a server's provider
+    // view answers per value from it.
+    may: (caller, tool, value) => access.may(caller, tool, value),
+    ceiling: accessOptions?.modelCeiling !== undefined,
     script: access.hasScriptView()
       ? {
           groups: filterScript(groups),

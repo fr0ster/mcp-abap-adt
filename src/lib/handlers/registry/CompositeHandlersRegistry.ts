@@ -1,5 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { isNarrowedEntry } from '../../access/narrowedEntries.js';
+import type { ToolAccess } from '../../access/toolAccess.js';
 import {
   isBackgroundRunTool,
   longToolInTheCall,
@@ -56,6 +57,14 @@ export interface RegistryViews<Group extends IHandlerGroup> {
   forModel(groups: Group[]): Group[];
   /** Absent: no script view, the model's groups serve both callers. */
   readonly script?: ScriptView<Group> | undefined;
+  /**
+   * The decision's own predicate (`toolAccess(…).may`), carried beside its
+   * filtering callbacks: what a server's `ProviderView` answers per value.
+   * Absent: every tool the views keep is allowed.
+   */
+  readonly may?: ToolAccess['may'] | undefined;
+  /** A fixed model ceiling holds (`ToolAccessOptions.modelCeiling`, tiny). */
+  readonly ceiling?: boolean | undefined;
 }
 
 /**
@@ -111,6 +120,19 @@ export class CompositeHandlersRegistry<
    * The groups a script may call; `undefined` when there is no script view
    * (the model's groups serve both).
    */
+  /**
+   * The access predicate the registry was built with (`toolAccess(…).may`);
+   * `undefined` without one.
+   */
+  accessMay(): ToolAccess['may'] | undefined {
+    return this.views?.may;
+  }
+
+  /** Whether the registry was built under a fixed model ceiling (tiny). */
+  hasModelCeiling(): boolean {
+    return this.views?.ceiling === true;
+  }
+
   getScriptHandlerGroups(): Group[] | undefined {
     return this.scriptGroups === undefined ? undefined : [...this.scriptGroups];
   }

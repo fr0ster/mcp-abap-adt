@@ -729,7 +729,9 @@ same decision, by tool. A library script declares in its header (`@calls`) the t
   may call on this server, and where it can be run by its URI — by the model, or by a script;
 - a hidden script is named nowhere in its catalog, and `ReadResource` or a run of its URI answers
   `resource_not_available`, from the model and from a script; a catalog with no script left is
-  neither listed nor read.
+  neither listed nor read;
+- a script's run of a URI beyond the server's nesting depth is refused `script_nesting_depth`
+  before the URI is read, so that answer says nothing about the URI either.
 
 The library checks tools, not values: a call of an object type or an action the lists deny is
 refused at the call, and the script ends with that error.

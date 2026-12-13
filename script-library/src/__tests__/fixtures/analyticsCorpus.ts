@@ -1142,8 +1142,32 @@ export const MODIFIED_TEXT = [
   '*}   INSERT',
 ].join('\n');
 
-/** An include's source, found among the objects' includes. */
+/**
+ * An include's source, found among the objects' includes: on core the code
+ * alone, as GetInclude answers at its default detail (measured live); on
+ * compact a JSON text.
+ */
 function includeOf(name: string | undefined, compact: boolean): McpResult {
+  const plain = includeText(name);
+  if (!compact && plain !== undefined) {
+    return { content: [{ type: 'text', text: plain }] };
+  }
+  return includeJson(name, compact);
+}
+
+/** An include's code, or undefined for none. */
+function includeText(name: string | undefined): string | undefined {
+  if (name?.toUpperCase() === 'RSTD_INC') return MODIFIED_TEXT;
+  for (const object of [...OBJECTS, ...LISTED, ...WALK]) {
+    for (const include of object.includes ?? []) {
+      if (include.name === name?.toUpperCase()) return include.text;
+    }
+  }
+  return undefined;
+}
+
+/** An include's source as a JSON text. */
+function includeJson(name: string | undefined, compact: boolean): McpResult {
   if (name?.toUpperCase() === 'RSTD_INC') {
     return textAnswer(
       {

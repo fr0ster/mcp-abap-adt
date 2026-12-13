@@ -100,6 +100,23 @@ async function call(tool, input, key) {
   return JSON.parse(textOf(answer));
 }
 
+/**
+ * A source read's text: the structured part's, the JSON text's `source`, or
+ * the answer's text itself — a terse source read answers the code alone.
+ */
+async function callSource(tool, input, key) {
+  const answer = await mcp.call(tool, input, { session: key });
+  if (answer.isError) throw new Error(`${tool}: ${textOf(answer)}`);
+  const structured = answer.structuredContent?.answer;
+  if (structured?.kind === 'answer') {
+    return String(structured.data?.source_part?.text ?? structured.data?.source ?? '');
+  }
+  const text = textOf(answer);
+  if (!text.startsWith('{')) return text;
+  const parsed = JSON.parse(text);
+  return typeof parsed.source === 'string' ? parsed.source : text;
+}
+
 const written = [];
 
 /** Writes `text` as a resource described `description`: its URI. */
@@ -685,12 +702,11 @@ async function readObject(object, key, follow = false) {
       (topName === undefined ? element.name.toUpperCase().endsWith('TOP') : element.name.toUpperCase() === topName),
   );
   if (top !== undefined) {
-    const read = await call(
+    const text = await callSource(
       'HandlerGet',
       { object_type: 'INCLUDE', include_name: top.name },
       key,
     );
-    const text = String(read.source ?? read.source_part?.text ?? '');
     const lines = text === '' ? 0 : text.split('\n').length;
     const unit = `${main} ${object.name} / declarations ${top.name.toUpperCase()}`;
     const description = `${unit}: full code`;
@@ -1235,14 +1251,13 @@ async function readModifications() {
   return inLanes(wanted, async (object, key) => {
     let text;
     try {
-      const read = await call(
+      text = await callSource(
         'HandlerGet',
         object.type === 'PROG/I'
           ? { object_type: 'INCLUDE', include_name: object.name }
           : { object_type: 'PROGRAM', program_name: object.name },
         key,
       );
-      text = String(read.source ?? read.source_part?.text ?? '');
     } catch (error) {
       modificationGaps.push({ object_type: object.type, object_name: object.name, code: 'read_failed', message: String(error?.message ?? error) });
       return undefined;

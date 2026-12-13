@@ -179,7 +179,10 @@ function served(view: ProviderView): Rendered[] {
   const index = [
     '# Guides',
     '',
-    `The guides of this server: one per ${work}, each the order of steps, the pitfalls and the tools this server allows for it. Read one with ReadResource.`,
+    `The guides of this server: one per ${work}, each the order of steps, the pitfalls and the tools this server allows for it.${
+      // A tool is named only where the model has it.
+      view.modelTools.has('ReadResource') ? ' Read one with ReadResource.' : ''
+    }`,
     '',
     ...guides.map(
       (guide) => `- \`${guide.entry.uri}\` — ${guide.entry.description}`,

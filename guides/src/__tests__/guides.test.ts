@@ -268,6 +268,47 @@ describe('the tool-search guide', () => {
   });
 });
 
+describe('fixed words name a tool only where the caller has it', () => {
+  it('the index names ReadResource only where the model has it', async () => {
+    assert.ok(textOf(await core(), 'index').includes('ReadResource'));
+    const text = textOf(await core({ denied: ['ReadResource'] }), 'index');
+    assert.equal(text.includes('ReadResource'), false);
+  });
+
+  it('a compact tool carries no description sentence, only its values and example', async () => {
+    const view = await compact({
+      denied: ['HandlerSystem.search_source', 'HandlerSystem.where_used'],
+    });
+    const block = blockOf(textOf(view, 'search'), 'HandlerSystem');
+    const lines = block.split('\n').filter((line) => line !== '');
+    assert.equal(lines[0], '### HandlerSystem');
+    for (const line of lines.slice(1)) assert.ok(line.startsWith('- '), line);
+    assert.equal(block.includes('package'), false, block);
+  });
+
+  it('the scripts guide offers a run by URI only where the caller may run one', async () => {
+    const open = textOf(await core(), 'scripts');
+    assert.ok(open.includes('**Library script first.**'));
+    assert.ok(open.includes("mcp.call('RunScript', { script_uri"));
+    const text = textOf(await core({ denied: ['ReadResource'] }), 'scripts');
+    assert.equal(text.includes('Library script first'), false, text);
+    assert.equal(text.includes('script_uri'), false, text);
+    assert.equal(text.includes('library'), false, text);
+  });
+
+  it('the scripts guide names a debugger wait only where the script schema offers it', async () => {
+    assert.ok(textOf(await compact(), 'scripts').includes('`listen`'));
+    const text = textOf(
+      await compact({ denied: ['HandlerDebugSession.listen'] }),
+      'scripts',
+    );
+    assert.equal(text.includes('listen'), false, text);
+    assert.ok(textOf(await core(), 'scripts').includes('`DebugWait`'));
+    const coreText = textOf(await core({ denied: ['DebugWait'] }), 'scripts');
+    assert.equal(coreText.includes('DebugWait'), false, coreText);
+  });
+});
+
 describe('the instruction lines', () => {
   it('name the index and the scripts guide', () => {
     for (const setKind of ['core', 'compact'] as const) {

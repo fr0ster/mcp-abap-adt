@@ -1,11 +1,14 @@
 /**
  * The `scripts` guide: the owner-approved script hint (2026-12-11), rendered
- * per view. It names the run tools, `WriteScript` and the session keys only
- * where the view has them, and adds what a script may now call — sub-runs
- * and the debugger — only where the script view has those tools.
+ * per view. It names a tool only where the caller's map has it: the run
+ * tools, `WriteScript`, `ListResources` and the session keys for the model;
+ * a run by URI only where the caller may start one (`uriRunnable`); what a
+ * script may now call — sub-runs and the debugger's wait — only where the
+ * script view has the tool and, for a dispatch value, its registered schema
+ * offers it.
  */
-import type { ProviderView } from '@mcp-abap-adt/lib/embeddable';
-import { enumOf } from './render.js';
+import { type ProviderView, uriRunnable } from '@mcp-abap-adt/lib/embeddable';
+import { enumOf, toolExample } from './render.js';
 
 const TITLE = '# Working with scripts';
 
@@ -22,11 +25,19 @@ function runToolsOf(view: ProviderView): {
     : { one: 'RunScript', several: 'RunScripts' };
 }
 
-/** The tool a script starts debugging with, per set. */
-function debuggerToolOf(view: ProviderView): string {
-  return view.setKind === 'compact'
-    ? 'HandlerDebugSession'
-    : 'DebugStartListener';
+/**
+ * The debugger call that waits, as the script view offers it: core's
+ * `DebugWait`, compact's `HandlerDebugSession` `listen`; `undefined` where
+ * the script view has neither.
+ */
+function debuggerWaitOf(view: ProviderView): string | undefined {
+  if (view.setKind !== 'compact') {
+    return view.scriptTools.has('DebugWait') ? '`DebugWait`' : undefined;
+  }
+  const session = view.scriptTools.get('HandlerDebugSession');
+  return enumOf(session?.inputSchema, 'operation').includes('listen')
+    ? '`HandlerDebugSession` `listen`'
+    : undefined;
 }
 
 /** `a`, `a and b`, `a, b and c`. */
@@ -44,7 +55,7 @@ function modelRunTools(view: ProviderView): string[] {
 function mainTool(view: ProviderView, runTools: readonly string[]): string {
   const named = [...runTools];
   if (view.modelTools.has('WriteScript')) named.push('WriteScript');
-  if (view.modelTools.has('ListResources')) {
+  if (view.modelTools.has('ListResources') && uriRunnable(view, 'model')) {
     named.push(
       'the library scripts (their catalogs: `ListResources` with query `library`)',
     );
@@ -61,11 +72,12 @@ function insideScript(view: ProviderView): string {
     `**Inside a script:** call tools with \`mcp.call(tool, args)\`; ${sessions}`,
   ];
   const get = view.scriptTools.get('HandlerGet');
-  const firstType = enumOf(get?.inputSchema, 'object_type')[0];
-  if (view.setKind === 'compact' && firstType !== undefined) {
-    lines.push(
-      `   For example: \`mcp.call('HandlerGet', { object_type: '${firstType}', … })\`.`,
-    );
+  const example =
+    view.setKind === 'compact' && get !== undefined
+      ? toolExample('HandlerGet', get)
+      : undefined;
+  if (example !== undefined) {
+    lines.push(`   For example: \`mcp.call('HandlerGet', ${example})\`.`);
   }
   const run = runToolsOf(view).one;
   if (
@@ -74,12 +86,13 @@ function insideScript(view: ProviderView): string {
     view.nestingDepth >= 1
   ) {
     lines.push(
-      `   - A script may run scripts below itself, ${view.nestingDepth} level${view.nestingDepth === 1 ? '' : 's'} deep: \`mcp.call('${run}', { script_uri, args })\` answers when the sub-run has ended; give sub-runs that run together a session each.`,
+      `   - A script may run scripts below itself, ${view.nestingDepth} level${view.nestingDepth === 1 ? '' : 's'} deep: \`mcp.call('${run}', { ${uriRunnable(view, 'script') ? 'script_uri' : 'script'}, args })\` answers when the sub-run has ended; give sub-runs that run together a session each.`,
     );
   }
-  if (view.scriptTools.has(debuggerToolOf(view))) {
+  const wait = debuggerWaitOf(view);
+  if (wait !== undefined) {
     lines.push(
-      '   - The debugger works in a script too: a listen holds its session, so start the code under debug on another session, without awaiting it first.',
+      `   - The debugger works in a script too: ${wait} holds its session, so start the code under debug on another session, without awaiting it first.`,
     );
   }
   return lines.join('\n');
@@ -98,7 +111,11 @@ export function scriptsGuide(view: ProviderView): string | undefined {
   const items = [
     mainTool(view, runTools),
     '**One script per step.** Write one script that gathers everything the step needs (every read, every excerpt) and returns it in one answer. Do not run a script for a single read.',
-    '**Library script first.** When a listed script fits, run it by its URI.',
+    ...(uriRunnable(view, 'model')
+      ? [
+          '**Library script first.** When a listed script fits, run it by its URI.',
+        ]
+      : []),
     insideScript(view),
     answersWhenEnded(runTools),
   ];

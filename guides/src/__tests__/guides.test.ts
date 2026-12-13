@@ -180,6 +180,8 @@ describe('the guides on compact', () => {
     const text = textOf(await compact(), 'change');
     assert.ok(text.includes('| Object type | What is particular |'));
     assert.ok(text.includes('| `CLASS` |'));
+    // A pipe inside a note is escaped, so every row keeps its two cells.
+    assert.ok(text.includes('`GROUP\\|MODULE`'), text);
   });
 
   it('list a value only a script may use under scripts, not under the model', async () => {

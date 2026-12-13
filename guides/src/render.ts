@@ -274,6 +274,10 @@ export function particularsTable(
   return [
     '| Object type | What is particular |',
     '|---|---|',
-    ...rows.map((row) => `| \`${row.objectClass}\` | ${row.note} |`),
+    // A `|` in a note would end its cell: escaped, as GitHub's tables read it.
+    ...rows.map(
+      (row) =>
+        `| \`${row.objectClass}\` | ${row.note.split('|').join('\\|')} |`,
+    ),
   ].join('\n');
 }

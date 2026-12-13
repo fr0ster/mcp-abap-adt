@@ -377,9 +377,9 @@ Both are served through a read-only resource-provider contract in lib, and found
     lines of the leading `/** … */` block with plain code.
   - `interface ScriptHeader { readonly summary: string; readonly args: readonly { name: string; type: string; description: string }[]; readonly returns: string; readonly calls: readonly string[]; readonly set: 'core' | 'compact'; readonly group: string }`
   - `interface UseText { readonly intro: string; readonly sections: readonly { readonly scripts: readonly string[]; readonly text: string }[] }`.
-    `USE.md` holds an intro, which names no script, and sections headed `## <name>[, <name>…]`. A section is
-    rendered only when every script it names is visible, so "how they combine" goes into a section naming all its
-    scripts.
+    `USE.md` holds an intro, which names no script; single-script sections headed `## <name>`; and composition
+    sections headed `## composition: <name>, <name>…`, rendered after the single ones. A section is rendered only
+    when every script it names is visible.
 - **Behaviour:**
   - only scripts of `view.setKind` are served;
   - `@calls` names a tool only. A script is visible when every `@calls` tool is in `view.scriptTools`; a hidden
@@ -394,7 +394,10 @@ Both are served through a read-only resource-provider contract in lib, and found
     `RunScript({ script_uri, args })`, or `HandlerScriptRun` on compact;
   - the example passes `parallel: <view.sessionKeys>` when that is defined;
   - the model example is shown only when `uriRunnable(view, 'model')`, and the `mcp.call` example only when
-    `uriRunnable(view, 'script')`. With neither, the script is not visible.
+    `uriRunnable(view, 'script')`. With neither, the script is not visible;
+  - the examples show the least depth (owner, 2026-12-13: the shallower the better). The model's direct run comes
+    first. The `mcp.call` example is one level deep, a script running the library script itself, and is shown only
+    when the model cannot run it directly. No example nests deeper.
 - **`instructionLines`:** "`ListResources` with query `library` lists the script library groups this server
   offers." This holds even when none is visible.
 
@@ -418,6 +421,7 @@ Both are served through a read-only resource-provider contract in lib, and found
     - with `ReadResource` absent from both views, the model example is gone, and the script is hidden when the nested
       example is gone too;
     - with nesting depth 0, the nested example is gone;
+    - with both examples possible, only the model's direct run is shown;
     - with `RunScript` denied to the model, the model example is gone.
   - **`shipped.test.ts`:** reads the sources from `<repository root>/script-library/scripts/` (an explicit path
     from the repository root, not the test build) and fails, naming `npm run library:generate`, when `shipped.ts`
@@ -479,11 +483,17 @@ Both are served through a read-only resource-provider contract in lib, and found
     - with `parallel: 1` every call uses one key, and with `parallel: 3` at least two calls overlap on distinct
       keys (the fake records when each call starts and finishes).
 - [ ] **Step 2: Run them and see them fail.**
-- [ ] **Step 3: Write the six scripts and `USE.md`.** It has an intro and a `## corpus`, `## dependency-graph` and
-  `## call-graph` section. The prose on how the scripts combine goes only into the joint sections
-  `## corpus, dependency-graph` and `## corpus, call-graph`, never into a single script's section. A single
-  script's section says what the script answers, when to use it, its args with an example, what it returns and
-  where large results land.
+- [ ] **Step 3: Write the six scripts and `USE.md`** (owner, 2026-12-13).
+  - **A single script's section** (`## corpus`, `## dependency-graph`, `## call-graph`) says:
+    - what the script answers and when to use it;
+    - its args, with an example;
+    - what it returns to the consumer;
+    - what it writes to resources, with their descriptions.
+
+    It says nothing about other scripts.
+  - **The composition is described separately**, in its own sections after the single ones:
+    `## composition: corpus, dependency-graph` and `## composition: corpus, call-graph`. Each gives the order, what
+    passes between the scripts (the corpus index URI) and what the chain leaves in resources.
 - [ ] **Step 4: Run the package tests, the root `test:check` and `lint:check`.** All pass.
 - [ ] **Step 5: Docs.** `GUIDES_AND_LIBRARY.md`: the library part, with `USE.md`'s text included. Add a CHANGELOG
   entry.

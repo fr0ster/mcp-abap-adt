@@ -178,7 +178,7 @@ This task gives the model, on our servers and on any embedder's server, three th
   - `change` (`HandlerLock` → `HandlerUpdate` / `HandlerUpdatePartial` → `HandlerActivate` → `HandlerUnlock`);
   - `create-delete` (`HandlerCreate`, `HandlerDelete`, `HandlerDeletionCheck`);
   - `check-test` (`HandlerCheckRun`, `HandlerValidate`, the unit-test and CDS unit-test tools);
-  - `search` (`HandlerSearch`, `HandlerWhereUsed`);
+  - `search` (`HandlerSystem` with its `search_object`, `search_source` and `where_used` actions);
   - `transport` (the `HandlerTransport*` tools);
   - `debugger` (the `HandlerDebug*` tools);
   - `runtime-trace` (the `HandlerProfile*` and `HandlerDump*` tools);
@@ -232,7 +232,8 @@ This task gives the model, on our servers and on any embedder's server, three th
   - core and compact versions exist for each script.
 - **The group description** is generated from the headers and the group's handwritten use text (§Decided). It is
   filtered by `view`: a script whose `@calls` the script view does not allow is omitted.
-- **Compact coverage:** compact has `HandlerGet`, `HandlerGetPartial`, `HandlerWhereUsed`, `HandlerSearch`. If a
+- **Compact coverage:** compact has `HandlerGet`, `HandlerGetPartial`, and `HandlerSystem` (`search_object`,
+  `search_source`, `where_used`). If a
   call of a core script has no compact equivalent, the implementer stops and brings it to the owner. The plan does
   not ship a reduced compact version silently (my call).
 - **The three analytics scripts.** Each is self-contained: the shared resource helper of the earlier scripts is inlined, and a

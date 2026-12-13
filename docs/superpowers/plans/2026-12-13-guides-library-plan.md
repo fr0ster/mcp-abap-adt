@@ -101,7 +101,9 @@ Both are served through a read-only resource-provider contract in lib, and found
 **Interfaces:**
 - Produces, exported from lib's root:
   - `type ProviderKind = ResourceKind | 'catalog'`.
-  - `interface ViewTool { readonly name: string; readonly description: string; readonly inputSchema: unknown }`.
+  - `interface ViewTool { readonly name: string; readonly description: string; readonly inputSchema: unknown; readonly search?: { readonly keywords: readonly string[]; readonly semantic: string } | undefined }`.
+    `search` is the filtered `_meta` search text the registered tool carries (`src/lib/listedTool.ts`), not the
+    raw `toolSearchTexts()`, so denied actions are not in it.
     `inputSchema` is the JSON schema the server lists, a value from outside the type system, read with checks.
   - `interface ProviderView { readonly setKind: 'core' | 'compact'; readonly modelTools: ReadonlyMap<string, ViewTool>; readonly scriptTools: ReadonlyMap<string, ViewTool>; readonly may: (caller: 'model' | 'script', tool: string, value?: string) => boolean; readonly ceiling: boolean }`
     - `modelTools` is the model's effective tools after access.
@@ -112,12 +114,22 @@ Both are served through a read-only resource-provider contract in lib, and found
     - `ceiling` is true on tiny.
     - The scripts guide reads `WriteScript` presence and the run tool names from the maps.
   - `function providerViewOf(input: { setKind; registered: { model: readonly ViewTool[]; script: readonly ViewTool[] }; may: (caller, tool, value?) => boolean; ceiling: boolean; sessionKeys: number | undefined }): ProviderView`
-    in `providerView.ts`. Both server paths call it **after** registration. `registered` holds the final tools as
+    in `providerView.ts`. It is called **after** registration on every path that serves calls: `BaseMcpServer`, and
+    on `HandlerExporter` both `registerOnServer()` and `getHandlerEntries()` (~981), each building the view from
+    the tools that path serves. The exporter's `createRegistry()` (~1710) carries `may` like `toolSet.ts`. `registered` holds the final tools as
     registered and dispatched: names and schemas after every skip and rewrite. `may` is the original access predicate,
     which the registry must carry through (`src/lib/toolSet.ts` ~205: keep `toolAccess`'s `may` on the registry
     beside its filtering callbacks). `sessionKeys` is the host's typed bound of session keys per run where script
     runs are served, else `undefined`.
-  - `ProviderView` gains `readonly sessionKeys: number | undefined`.
+  - `ProviderView` gains `readonly sessionKeys: number | undefined` and `readonly nestingDepth: number | undefined`
+    (the script nesting depth where runs are served).
+  - `function uriRunnable(view: ProviderView, caller: 'model' | 'script'): boolean` in `providerView.ts` holds the
+    host's own conditions for a URI run.
+    - **The model:** the run tool is in `modelTools`, and `ReadResource` is in the model's or the script view, as
+      `BaseMcpServer` ~3621 gates it.
+    - **A script:** the run tool and `ReadResource` are in `scriptTools`, and `nestingDepth` ≥ 1 (`scriptRuns/port.ts`
+      ~313).
+    - A test checks each condition against a real run's refusal.
   - `interface ProviderEntry { readonly uri: string; readonly kind: ProviderKind; readonly description: string; readonly bytes: number; readonly mime_type: string }`
   - `interface ResourceProvider { readonly prefix: string; list(view: ProviderView): readonly ProviderEntry[]; read(uri: string, view: ProviderView): { readonly entry: ProviderEntry; readonly text: string } | undefined; instructionLines?(setKind: 'core' | 'compact'): readonly string[] }`
   - `function matchesQuery(entry: { readonly uri: string; readonly description?: string | undefined }, query: string | undefined): boolean`
@@ -155,7 +167,7 @@ Both are served through a read-only resource-provider contract in lib, and found
     - `WriteResource` with kind `catalog` is refused by the schema;
     - a provider `script` entry runs through `RunScript` with `script_uri`;
     - the same nested from a script whose view has `ReadResource`, and refused when the view lacks it;
-    - the same on the `HandlerExporter` path;
+    - the same through `HandlerExporter.registerOnServer()` and through `HandlerExporter.getHandlerEntries()`;
     - with no store and one provider, `ListResources` and `ReadResource` are listed and serve the provider, and
       `WriteResource` is not listed;
     - the provider's `read` receives a view whose `modelTools` has `RunScript`.
@@ -197,7 +209,10 @@ Both are served through a read-only resource-provider contract in lib, and found
     - It needs only constructor inputs. `BaseMcpServer` computes it in the `super(...)` argument from its options'
       tool set kind and `resourceProviders`.
     - An embedder passes the same text to its own `McpServer`.
-  - `function registerNativeResources(server: McpServer, port: () => ResourceTools, transport: 'stdio' | 'http' | 'sse'): void`
+  - `function registerNativeResources(server: McpServer, port: () => ResourceTools, view: ProviderView, transport: 'stdio' | 'http' | 'sse'): void`
+    - It registers the low-level `resources/list` handler only when `ListResources` is in `view.modelTools`, and the
+      `resources/read` handler only when `ReadResource` is. It does not use `registerResource`, which installs both.
+      An unregistered method answers `-32601`.
     - It answers `resources/list` with `port().list()`: `{ uri, name: uri, description, mimeType }`.
     - It answers `resources/read` with `port().read(uri)`.
     - On `'http'` and `'sse'` the port it is handed is built in `'providers-only'` mode.
@@ -254,7 +269,7 @@ Both are served through a read-only resource-provider contract in lib, and found
 - Test: `guides/src/__tests__/guides.test.ts`, `guides/src/__tests__/coverage.test.ts`.
 
 **Interfaces:**
-- Consumes: `ResourceProvider`, `ProviderView`, `instructionLines`, and lib's `toolSearchTexts()`.
+- Consumes: `ResourceProvider`, `ProviderView`, `instructionLines`; the search texts come from `ViewTool.search`.
 - Produces `function guidesProvider(): ResourceProvider` (prefix `mcp-abap://guide/`), serving:
   - `index`, `scripts`, `tool-search`;
   - on core and tiny, one guide per class: `class-interface`, `program-include`, `function`, `cds`, `ddic`, `rap`,
@@ -269,7 +284,9 @@ Both are served through a read-only resource-provider contract in lib, and found
 - **Which tools a guide lists:**
   - on core, a tool in `modelTools` or `scriptTools`;
   - on tiny (`ceiling`), the script tools;
-  - on compact, a tool with the `object_type` values, actions and `TYPE.action` pairs from its schema, each checked
+  - on compact, a tool with the values of its dispatch fields (`object_type`, `action`, `operation`, `target_type`,
+    whichever its registered schema has), taken from the **registered** schema only (so a value the set does not
+    serve, such as one absent on cloud, is never offered), and the `TYPE.action` pairs, each checked
     by `view.may` **per caller**. A value open only to scripts is marked so, and each example uses a full pair that
     `may` allows for its caller.
   - A guide with nothing left is neither listed nor read.
@@ -371,8 +388,8 @@ Both are served through a read-only resource-provider contract in lib, and found
   - for each visible script: its use section, URI, summary, args, returns, calls, and one example —
     `RunScript({ script_uri, args })`, or `HandlerScriptRun` on compact;
   - the example passes `parallel: <view.sessionKeys>` when that is defined;
-  - the model example is shown only when the run tool is in `modelTools`; the `mcp.call` example only when the run
-    tool and `ReadResource` are in `scriptTools`. With neither, the script is not visible.
+  - the model example is shown only when `uriRunnable(view, 'model')`, and the `mcp.call` example only when
+    `uriRunnable(view, 'script')`. With neither, the script is not visible.
 - **`instructionLines`:** "`ListResources` with query `library` lists the script library groups this server
   offers." This holds even when none is visible.
 
@@ -395,7 +412,10 @@ Both are served through a read-only resource-provider contract in lib, and found
       is hidden;
     - a section `## a, b` is not rendered when `a` is hidden, and `## b` still is;
     - with `sessionKeys: 4`, the example carries `parallel: 4`;
-    - with `ReadResource` absent from the script view and `RunScript` denied to the model, the script is hidden.
+    - with `ReadResource` absent from both views, the model example is gone, and the script is hidden when the nested
+      example is gone too;
+    - with nesting depth 0, the nested example is gone;
+    - with `RunScript` denied to the model, the model example is gone.
   - **`shipped.test.ts`:** reads the sources from `<repository root>/script-library/scripts/` (an explicit path
     from the repository root, not the test build) and fails, naming `npm run library:generate`, when `shipped.ts`
     differs.
@@ -433,7 +453,8 @@ Both are served through a read-only resource-provider contract in lib, and found
 - **Each script:**
   - is self-contained, with the resource helper inlined;
   - throws on an `isError` answer.
-- **The compact versions** call `HandlerGet`, `HandlerGetPartial`, `HandlerWhereUsed`, `HandlerSearch` and the
+- **The compact versions** call `HandlerGet`, `HandlerGetPartial`, `HandlerSystem` (actions `search_object`,
+  `search_source`, `where_used`; their `@calls` name the action) and the
   resource tools. If a core call has no compact equivalent, stop and report it (spec §4).
 - **The starting point** is the earlier experimental scripts the controller hands over in the brief, from outside the
   repository. Analyse and improve them; do not copy them.
@@ -451,11 +472,13 @@ Both are served through a read-only resource-provider contract in lib, and found
     - the dependency graph has exactly the edge `ZCL_FIX_A → ZCL_FIX_B` and no edge to `lv_name`;
     - the call graph has `ZFIX_P → F1` and `ZCL_FIX_A.RUN → ZCL_FIX_B.RUN`;
     - each answer holds URIs, not source text;
+    - the shipped catalog under a view hiding `call-graph` names `call-graph` nowhere;
     - with `parallel: 1` every call uses one key, and with `parallel: 3` at least two calls overlap on distinct
       keys (the fake records when each call starts and finishes).
 - [ ] **Step 2: Run them and see them fail.**
 - [ ] **Step 3: Write the six scripts and `USE.md`.** It has an intro and a `## corpus`, `## dependency-graph` and
-  `## call-graph` section. Each section says what the script answers, when to use it, its args with an example,
+  `## call-graph` section. The prose on how the scripts combine goes only into the joint sections
+  `## corpus, dependency-graph` and `## corpus, call-graph`, never into a single script's section. Each section says what the script answers, when to use it, its args with an example,
   what it returns, where large results land, and how the scripts combine.
 - [ ] **Step 4: Run the package tests, the root `test:check` and `lint:check`.** All pass.
 - [ ] **Step 5: Docs.** `GUIDES_AND_LIBRARY.md`: the library part, with `USE.md`'s text included. Add a CHANGELOG
@@ -498,7 +521,11 @@ Both are served through a read-only resource-provider contract in lib, and found
   - **`providersWired.test.ts`,** for core, compact, tiny and tiny-http, through the real launchers:
     - `ListResources` lists `mcp-abap://guide/index` and `mcp-abap://library/analytics`;
     - initialize carries `instructions`;
-    - with the switch off there is no library entry, and a library URI answers `resource_not_available` to
+    - with the switch on, `mcp-abap://library/analytics/corpus.js` is read by `ReadResource`, run directly by the
+      set's run tool, and run nested from a parent script, each on a fixture-free path (a script error about missing
+      args is a run, not a refusal). On tiny-http this happens in a long session opened with `SessionOpen`, its
+      handle passed when starting the parent;
+    - with the switch off there is no library entry, and the same URI answers `resource_not_available` to
       `ReadResource`, to the set's run tool (`RunScript`, or `HandlerScriptRun` on compact) and to a nested run from
       a script.
   - **`tinyPrompts.test.ts`:**

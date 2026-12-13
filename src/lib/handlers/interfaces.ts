@@ -124,6 +124,19 @@ export interface HandlerEntry<R extends ToolResultLike = ToolResultLike> {
    */
   readonly scriptResource?: true;
   /**
+   * The connectionless tool a script starts its sub-runs with (`RunScript`,
+   * compact's `HandlerScriptRun`): a script may call it — the run it starts
+   * is the script's sub-run, up to the owner's nesting depth.
+   */
+  readonly scriptRunStart?: true;
+  /**
+   * A debugger tool a script may call: in a script run the debug state it
+   * works on is the run's own (one debugger per run, ended by the run's
+   * cleanup), and the only `state_handle` its call may give is the one that
+   * run's debugger answered.
+   */
+  readonly scriptDebugger?: true;
+  /**
    * The lock handle the call would be sent under, read from its arguments
    * as the SDK parsed them; `undefined` when it is sent under none. The
    * server refuses a handle its instance does not hold before it takes a
@@ -145,10 +158,12 @@ export interface HandlerEntry<R extends ToolResultLike = ToolResultLike> {
   readonly communicationBatch?: true;
   /**
    * Why a script run's dispatcher never calls the tool (spec §6.2): it is
-   * bound to the MCP session, to a batch or an envelope, to the debugger,
-   * to the background runs, or is a script tool itself. Absent: the tool is
+   * bound to the MCP session, to a batch or an envelope, to the debugger's
+   * batch (the debugger's other tools are a script's: `scriptDebugger`),
+   * to the background runs, or is the model's script-run tool. Absent: the tool is
    * callable from a script (a `connectionless` entry is excluded
-   * whatever this says). **A new entry decides its script eligibility** — a
+   * whatever this says, unless it is a resource tool, `scriptResource`, or
+   * starts a script's sub-runs, `scriptRunStart`). **A new entry decides its script eligibility** — a
    * tool of the sets with no decision in `eligibility.test.ts`'s
    * table fails it. See `scriptEligible`.
    */

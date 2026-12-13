@@ -30,8 +30,11 @@ import {
 } from '../resources/index.js';
 import {
   DEFAULT_PARALLEL_CALLS,
+  DEFAULT_SCRIPT_NESTING_DEPTH,
   DEFAULT_SCRIPT_RUNS_PARALLEL,
+  isNestingDepth,
   isParallelCalls,
+  nestingDepthRefusal,
   parallelCallsRefusal,
 } from '../scriptRuns/parallelCalls.js';
 import {
@@ -1405,6 +1408,49 @@ export const SCRIPT_RUNS_PARALLEL_ROW: Parameter = {
   default: DEFAULT_SCRIPT_RUNS_PARALLEL,
   section: 'OPTIONS',
   help: `How many scripts of one RunScripts call run at once; the rest wait in order. A whole number of at least 1. Default (not given or blank): ${DEFAULT_SCRIPT_RUNS_PARALLEL}.`,
+};
+
+export const SCRIPT_NESTING_DEPTH_CLI = '--script-nesting-depth';
+export const SCRIPT_NESTING_DEPTH_ENV = 'MCP_SCRIPT_NESTING_DEPTH';
+export const SCRIPT_NESTING_DEPTH_YAML = 'script-runs.nesting-depth';
+
+/**
+ * `--script-nesting-depth`'s value: a whole number of at least 0, read by
+ * plain code — ASCII digits as a string, or a YAML integer. Any other value
+ * is refused in fixed words (`nestingDepthRefusal`), never repeated.
+ */
+export function parseScriptNestingDepth(raw: JsonValue, name: string): number {
+  const text = typeof raw === 'string' ? raw.trim() : '';
+  const value =
+    typeof raw === 'number'
+      ? raw
+      : isDigits(text)
+        ? Number.parseInt(text, 10)
+        : Number.NaN;
+  if (!isNestingDepth(value)) {
+    throw new ParameterRefusal(nestingDepthRefusal(name));
+  }
+  return value;
+}
+
+/**
+ * `--script-nesting-depth` / `MCP_SCRIPT_NESTING_DEPTH` / YAML
+ * `script-runs.nesting-depth`: how many levels of scripts a script may
+ * start below itself; 0, no script runs a script. Apart from the two
+ * bounds of script runs. In the table of every binary that serves script
+ * runs.
+ */
+export const SCRIPT_NESTING_DEPTH_ROW: Parameter = {
+  key: 'scriptNestingDepth',
+  cli: SCRIPT_NESTING_DEPTH_CLI,
+  env: SCRIPT_NESTING_DEPTH_ENV,
+  yaml: SCRIPT_NESTING_DEPTH_YAML,
+  kind: 'custom',
+  parse: parseScriptNestingDepth,
+  valueHint: '=<levels>',
+  default: DEFAULT_SCRIPT_NESTING_DEPTH,
+  section: 'OPTIONS',
+  help: `How many levels of scripts a script may start below itself (RunScript, or HandlerScriptRun, called from a script in wait mode): 0, no script runs a script. A whole number of at least 0. Default (not given or blank): ${DEFAULT_SCRIPT_NESTING_DEPTH}.`,
 };
 
 export const ENABLE_DATA_TOOLS_CLI = '--enable-data-tools';

@@ -37,6 +37,11 @@
  *   locks then gone), an abort check, and the exporter's wrapped entry on
  *   it, the turn given back when the call answers; the answer is the plain registration's conversion
  *   (`plainToolAnswer`).
+ * - **the script's own `RunScript`**: the call's context
+ *   carries the run's ports (`nested`, the owner's for this run), so the
+ *   sub-runs start from this run's source — the same map, captured strategy
+ *   and session —, a saved script read through `readScript`. Such a call
+ *   keeps its session's turn and takes no SAP connection.
  * - **long reads** run as any other call: on the call's session's
  *   connection, in that session's turn — a run has no main flow for a
  *   connection of their own (`runLongCall`) to free —, as do the run modes
@@ -57,9 +62,14 @@ import {
   schemaOn,
   type ToolArgs,
 } from '../handlers/interfaces';
+import { noConnection } from '../handlers/noConnection';
 import { isJsonObject, type JsonValue } from '../json';
 import { runAsOwner } from '../ownedConnections';
-import { runWithRequestSignal, throwIfRequestAborted } from '../requestSignal';
+import {
+  raceRequestSignal,
+  runWithRequestSignal,
+  throwIfRequestAborted,
+} from '../requestSignal';
 import { statedSystemKind } from '../systemKind';
 import { plainToolAnswer } from '../toolResult';
 import {
@@ -78,13 +88,12 @@ import {
   notOfferedWords,
 } from './front';
 import { type ScriptOwnerRefusal, sameSapUser, sapUserOf } from './identity';
-import type { RunContext } from './run';
 import {
   type RunConnectionFactory,
   runConnectionSource,
 } from './runConnections';
 import type { ScriptCaller, ScriptToolAnswer } from './scriptTools';
-import type { ScriptedRun } from './start';
+import type { RunContextBuilder, ScriptedRun } from './start';
 
 type Logger = HandlerContext['logger'];
 
@@ -167,21 +176,32 @@ export interface ExporterRunInput {
     >;
     readonly systemType: SapEnvironment | undefined;
   };
+  /**
+   * Reads a saved script for a sub-run the run's script starts (`RunScript` with
+   * `script_uri`), under the session the top run was
+   * started in; absent where the path's script view serves no reading.
+   */
+  readonly readScript?:
+    | ((uri: string, signal: AbortSignal) => Promise<string>)
+    | undefined;
 }
 
 /**
  * The builder of a run's context on an exporter path (see the file header),
  * for the start's context form. Every entry is wrapped here, once.
  */
-export function exporterRunContext(
-  input: ExporterRunInput,
-): (run: object, parallelCalls: number) => RunContext {
+export function exporterRunContext(input: ExporterRunInput): RunContextBuilder {
   const { scripted, exporter } = input;
   const entries = new Map<string, RunEntry>();
   /** Each tool's own declaration of the lock handle a call names. */
   const heldLockOf = new Map<string, HandlerEntry['heldLockOf']>();
   /** Each tool's own declaration of a lock its call takes. */
   const takesLock = new Map<string, HandlerEntry['takesLock']>();
+  /**
+   * The tools that start the script's sub-runs, as handed out: they work
+   * on no connection, so a call of one takes none of the run's.
+   */
+  const starts = new Map<string, HandlerEntry>();
   for (const [name, tool] of input.entries) {
     entries.set(name, {
       entry: input.wrap(tool.entry),
@@ -189,8 +209,10 @@ export function exporterRunContext(
     });
     heldLockOf.set(name, tool.entry.heldLockOf);
     takesLock.set(name, tool.entry.takesLock);
+    if (tool.entry.scriptRunStart === true) starts.set(name, tool.entry);
   }
-  return (run, parallelCalls) => {
+  const { readScript } = input;
+  return (run, parallelCalls, nested) => {
     const source = runConnectionSource(
       run,
       input.runConnections.from,
@@ -222,6 +244,14 @@ export function exporterRunContext(
       ...(exporter.systemType !== undefined
         ? { systemType: exporter.systemType }
         : {}),
+      // The script's own RunScript: the run's ports, which the
+      // exporter's wrapper keeps (`withScriptRunPort`) — its sub-runs start
+      // from this run's source, never from a port of the model's call.
+      ...nested?.(
+        readScript === undefined
+          ? undefined
+          : (uri) => raceRequestSignal(readScript(uri, signal), signal),
+      ),
     });
     /**
      * The call in its session's turn — the place the shared front took and
@@ -271,6 +301,24 @@ export function exporterRunContext(
         return plainToolAnswer({ thrown });
       }
       if ('refused' in session) return refused(session.refused);
+      // A start of a sub-run works on no connection: in its session's
+      // turn, but that session's SAP connection is not taken — a
+      // connection that cannot be opened never masks the call's own
+      // refusals (the nesting depth, `wait: false`). The entry parses its
+      // arguments with its own schema.
+      const start = starts.get(name);
+      if (start !== undefined) {
+        try {
+          throwIfRequestAborted(signal);
+          const result = await start.call(
+            contextOn(noConnection, session, signal),
+            toolArgs,
+          );
+          return plainToolAnswer({ result });
+        } catch (thrown) {
+          return plainToolAnswer({ thrown });
+        }
+      }
       try {
         const connection = await session.take(signal);
         throwIfRequestAborted(signal);

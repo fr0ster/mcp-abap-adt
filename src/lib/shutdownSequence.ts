@@ -72,6 +72,28 @@ export async function logOffAtOnce(
  */
 export interface ScriptRunChildren {
   killAll(): void;
+  /**
+   * Resolves once every run the owner holds ended, its sub-runs before it:
+   * the orderly shutdown waits for it after the logoffs. Absent: nothing
+   * is waited for.
+   */
+  joined?(): Promise<void>;
+}
+
+/**
+ * The host's script runs joined (`ScriptRunChildren.joined`): every run
+ * ended, its sub-runs before it. Called by the orderly shutdown after the
+ * logoffs at once, which it never delays; a throw changes nothing of the
+ * shutdown.
+ */
+export async function joinScriptRuns(
+  scriptRuns: ScriptRunChildren | undefined,
+): Promise<void> {
+  try {
+    await scriptRuns?.joined?.();
+  } catch {
+    // The shutdown goes on: a run that could not be joined ends with the process.
+  }
 }
 
 /** Kills every script run's child, synchronously; a throw changes nothing of the shutdown. */

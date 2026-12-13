@@ -55,6 +55,13 @@ export interface ScriptRunAnswer {
   readonly log: readonly string[];
   /** Only when a cleanup step failed: fixed words per step. */
   readonly cleanup_failures?: readonly string[];
+  /**
+   * Only when the run's cleanup has something to tell that is no failure:
+   * what SAP answered to the end of the run's debugger and keeps on the
+   * system (a final refusal of its listener's stop, the breakpoints that
+   * stay).
+   */
+  readonly cleanup_notes?: readonly string[];
   /** Only when the store refused the terminal record: fixed words. */
   readonly store_failure?: string;
 }

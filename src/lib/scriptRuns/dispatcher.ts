@@ -13,7 +13,10 @@
  *   context and stated context; an `InstanceState` with `NO_IDLE_BOUND` and
  *   the held locks of the call's own session (`routedByStateHandle: false`);
  *   no envelope, no batch, no background run — those steps run and find
- *   nothing open;
+ *   nothing open; a debugger of its own (`runDebugger`): one per run,
+ *   attached to that state, so a debugger tool's `state_handle` is the
+ *   run's — the exclusions admit that one alone —, ended by the run's
+ *   cleanup before its sessions end;
  * - **its sessions by key** (`runSessions`): a call runs on the session its
  *   `{ session: n }` names, 0 by default, `n` from 0 to the run's bound − 1
  *   (`parallelCalls`), any other refused at once. A session's connection is
@@ -33,9 +36,14 @@
  *   call registered with the run (`registerActiveTool`, under the run) and
  *   run as the run's (`runAsOwner`), so a connection a handler opens is the
  *   run's;
+ * - **its sub-runs** (`nested`, the owner's ports for this run): the
+ *   script's own `RunScript` — connectionless tools, run on
+ *   no connection of the run — start runs one level below it from this same
+ *   snapshot: the same tools (the script view), session and resources;
  * - **the dispatcher**: the run's exclusions only (spec §6.2) — a tool whose
- *   entry is not script-eligible, a `state_handle` or `background` argument
- *   — then the shared function, with the converted arguments as they came.
+ *   entry is not script-eligible, a `background` argument, a `state_handle`
+ *   but the run's own on a debugger tool — then the shared function, with
+ *   the converted arguments as they came.
  */
 
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
@@ -60,6 +68,7 @@ import { type ReadFailure, readGuarded } from '../auth/failures';
 import { ServerRefusal } from '../auth/serverRefusal';
 import type { BatchAvailability } from '../batch/availability';
 import { admitOnKind } from '../connectionFactory';
+import type { BreakpointConflict } from '../debugger/ids';
 import type { HandlerContext, SapEnvironment } from '../handlers/interfaces';
 import { noConnection } from '../handlers/noConnection.js';
 import { isJsonObject, type JsonValue } from '../json';
@@ -75,6 +84,7 @@ import {
   throwIfRequestAborted,
 } from '../requestSignal';
 import type { ResolvedSystemContext } from '../requestSystemResolution';
+import { READ_RESOURCE } from '../resources/group.js';
 import type { ResourceTools } from '../resources/port.js';
 import {
   HeldLocks,
@@ -90,7 +100,9 @@ import { return_error } from '../utils';
 import { refused, scriptExcludedWords, scriptExclusion } from './exclusions';
 import { type MappedTool, scriptedDispatch } from './front';
 import { sameSapUser } from './identity';
+import type { NestedRunPorts } from './port';
 import type { RunContext } from './run';
+import { runDebugger } from './runDebugger';
 import type { ScriptedRun } from './start';
 
 /**
@@ -150,15 +162,17 @@ export interface ScriptRunSnapshot {
   openConnection(
     born?: (connection: IAbapConnection) => void,
   ): Promise<IAbapConnection>;
+  /**
+   * The breakpoint-conflict policy of the instance's own debugger (an
+   * embedder's `debuggerFor()` may state one): the run's debugger follows
+   * it where the request scope states none.
+   */
+  readonly debuggerBreakpointConflict?: BreakpointConflict | undefined;
   /** The SAP user the starting session's connection authenticates as. */
   readonly expectedUser: string;
   /** The SAP user a connection authenticates as (`sapUserOf`). */
   sapUserOf(connection: IAbapConnection): Promise<string | undefined>;
 }
-
-/** The words of the debugger asked from a script's call. */
-export const DEBUGGER_NOT_IN_SCRIPT_WORDS =
-  "a script's call does not reach the debugger";
 
 /**
  * The run's held locks: once the run let them go, a handler still running
@@ -201,7 +215,12 @@ export function dispatchScriptCall(
   name: string,
   args: JsonValue,
 ): Promise<CallAnswer> {
-  const excluded = scriptExclusion(site.tools.get(name)?.entry, name, args);
+  const excluded = scriptExclusion(
+    site.tools.get(name)?.entry,
+    name,
+    args,
+    () => site.state.handle,
+  );
   if (excluded !== undefined) return Promise.resolve(excluded);
   // A listed long tool runs in the call: the run's site answers
   // `longReadInBackground` false, so a long read runs in the call with its
@@ -697,13 +716,16 @@ export interface DetachedFront {
  * call meets the shared front first (`scriptedDispatch`: the embedder's
  * tools, the map — an unknown name `not a tool of this channel` —, the
  * exclusions, the strategy, the abort check); without it, 26.2.0's
- * dispatch.
+ * dispatch. With `nested` (the owner's, for this run), the script's own
+ * `RunScript` calls start its sub-runs through it; a saved
+ * script is read for them where the run's tools hold `ReadResource`.
  */
 export function detachedContext(
   snapshot: ScriptRunSnapshot,
   run: object,
   parallelCalls: number,
   front?: DetachedFront | undefined,
+  nested?: NestedRunPorts | undefined,
 ): DetachedRun {
   const locks = runState();
   const { state } = locks;
@@ -717,6 +739,17 @@ export function detachedContext(
     const read = readGuarded((thrown) => snapshot.readFailure(thrown), error);
     return read !== undefined ? answerRead(read) : return_error(error);
   };
+  /** The starting call's request scope, as every call of the run runs in. */
+  const inRequestScope = <T>(fn: () => T): T =>
+    snapshot.requestContext === undefined
+      ? fn()
+      : runWithRequestContext(snapshot.requestContext, fn);
+  const debug = runDebugger({
+    run,
+    state,
+    breakpointConflict: snapshot.debuggerBreakpointConflict,
+    scope: inRequestScope,
+  });
   /**
    * The call site of one call on `session`, its turn held by the caller.
    * `callSignal` is that call's script signal: a stop aborts it.
@@ -786,20 +819,42 @@ export function detachedContext(
       },
       // A run's call is inside the long session that started the run.
       sessionAdmission: () => undefined,
+      // A script's connectionless tools: the resource tools, where the
+      // host keeps a store, and the tools that start its sub-runs, where
+      // the owner gave the run its ports.
       runConnectionless: async (call, args, signal) => {
-        if (snapshot.resources === undefined) {
+        const resources = snapshot.resources?.(signal);
+        if (resources === undefined && nested === undefined) {
           return refused(scriptExcludedWords('a connectionless tool'));
         }
+        // A saved script is read for a sub-run where the run's script view
+        // serves reading; the read ends with the call's signal.
+        const readScript =
+          resources !== undefined && snapshot.tools.has(READ_RESOURCE)
+            ? async (uri: string): Promise<string> => {
+                const record = await raceRequestSignal(
+                  resources.read(uri),
+                  signal,
+                );
+                if (record.kind !== 'script') {
+                  throw new ServerRefusal('resource_kind_mismatch');
+                }
+                return record.text;
+              }
+            : undefined;
         try {
-          throwIfRequestAborted(signal);
-          const result = await call(
-            {
-              connection: noConnection,
-              logger: snapshot.logger,
-              resources: snapshot.resources(signal),
-            },
-            args,
-          );
+          const result = await runWithRequestSignal(signal, () => {
+            throwIfRequestAborted(signal);
+            return call(
+              {
+                connection: noConnection,
+                logger: snapshot.logger,
+                ...(resources !== undefined ? { resources } : {}),
+                ...nested?.(readScript),
+              },
+              args,
+            );
+          });
           return plainToolAnswer({ result });
         } catch (error) {
           return refusalAnswer(error);
@@ -831,9 +886,9 @@ export function detachedContext(
         readAdtFailure: () => undefined,
       },
       handlerParts: {
-        debugger: () => {
-          throw new Error(DEBUGGER_NOT_IN_SCRIPT_WORDS);
-        },
+        // The run's own debugger, never the instance's: created by the
+        // first call that asks, in that call's scope.
+        debugger: () => debug.take(),
         searchStrategies: () => snapshot.searchStrategies,
         readBuffer: () => ({}),
         longSession: undefined,
@@ -874,7 +929,7 @@ export function detachedContext(
     const entry = snapshot.tools.get(name)?.entry;
     if (
       entry === undefined ||
-      scriptExclusion(entry, name, args) !== undefined
+      scriptExclusion(entry, name, args, () => state.handle) !== undefined
     ) {
       return dispatchScriptCall(
         siteFor(sessions.session(key), signal),
@@ -919,19 +974,17 @@ export function detachedContext(
           notOfferedWords: true,
           // The call's place in its session's order, taken before `admit`.
           place: (scope) => sessions.place(session, scope),
+          // A debugger tool's `state_handle`: the run's own state's only.
+          ownStateHandle: () => state.handle,
         },
       ).catch((thrown: unknown) => refusalAnswer(thrown));
     },
     // As the run's, in the starting call's request context: a connection
     // an unlock opens is the run's.
     endSessions: (signal) =>
-      runAsOwner(run, () =>
-        snapshot.requestContext === undefined
-          ? sessions.endSessions(signal)
-          : runWithRequestContext(snapshot.requestContext, () =>
-              sessions.endSessions(signal),
-            ),
-      ),
+      runAsOwner(run, () => inRequestScope(() => sessions.endSessions(signal))),
+    endDebugger: (shutdown) => debug.end(shutdown),
+    debuggerShutdown: () => debug.shutdown(),
     dispose: () => locks.dispose(),
     logger: snapshot.logger,
   };

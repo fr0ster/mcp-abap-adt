@@ -290,9 +290,14 @@ describe('the read-only sets', () => {
           readOnly || !run,
           name,
         );
-        // Connectionless, and a script calls none of them.
+        // Connectionless; a script starts its sub-runs with the single
+        // run tool alone: several runs in one call are the model's, and a
+        // sub-run has no handle to read or stop.
+        const single = name === 'RunScript' || name === 'HandlerScriptRun';
         assert.equal(entry.connectionless, true, name);
-        assert.equal(entry.scriptExcluded, 'script', name);
+        assert.equal(entry.scriptExcluded, single ? undefined : 'script', name);
+        assert.equal(entry.scriptRunStart, single ? true : undefined, name);
+        assert.equal(scriptEligible(entry), single, name);
       }
     });
   }
@@ -916,8 +921,8 @@ describe('the descriptions (spec §8)', () => {
       "the session's MCP tools",
       'resource tools when available',
       'mcp.call(name, args)',
-      'the session-bound ones (long and leftover sessions, batch mode, recorded reads, the debugger)',
-      'the background-run tools and the script tools',
+      'the session-bound ones (long and leftover sessions, batch mode, recorded reads, the debugger batch)',
+      'the background-run tools and the script tools, except that the program may start a script and wait for it',
     ]) {
       assert.ok(text.includes(words), words);
     }

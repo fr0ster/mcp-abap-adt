@@ -133,6 +133,7 @@ import {
   createDebuggerInstance,
   type DebuggerInstance,
 } from '../lib/debugger/DebuggerInstance.js';
+import type { BreakpointConflict } from '../lib/debugger/ids.js';
 import {
   isDebuggerOwnConnectionTool,
   recordableInDebugBatch,
@@ -254,7 +255,6 @@ import type { ScriptRunOwner } from '../lib/scriptRuns/owner.js';
 import { scriptRunPorts } from '../lib/scriptRuns/port.js';
 import {
   FRESH_CONNECTION_NOT_NEW_WORDS,
-  type RunContext,
   ScriptStartFailure,
 } from '../lib/scriptRuns/run.js';
 import type {
@@ -262,7 +262,10 @@ import type {
   ScriptCaller,
 } from '../lib/scriptRuns/scriptTools.js';
 import { sessionScriptRuns } from '../lib/scriptRuns/sessionRuns.js';
-import type { ScriptedRun } from '../lib/scriptRuns/start.js';
+import type {
+  RunContextBuilder,
+  ScriptedRun,
+} from '../lib/scriptRuns/start.js';
 import {
   isScriptRunTool,
   startsScriptRun,
@@ -1233,11 +1236,23 @@ export abstract class BaseMcpServer extends McpServer {
    */
   protected debuggerFor(): DebuggerInstance {
     if (!this.debuggerInstance) {
-      const created = createDebuggerInstance();
+      const created = createDebuggerInstance(undefined, this.debuggerOptions());
       this.state.attach(created);
       this.debuggerInstance = created;
     }
     return this.debuggerInstance;
+  }
+
+  /**
+   * What the host states for its debuggers: the breakpoint-conflict policy
+   * where the request scope states none. The instance's debugger
+   * (`debuggerFor()`) and each script run's own are made with it — an
+   * embedder states its policy here, so a script's debugging follows it as
+   * the model's does. A run reads only this (and its own request scope):
+   * never what the instance's debugger resolved for a request before.
+   */
+  protected debuggerOptions(): { breakpointConflict?: BreakpointConflict } {
+    return {};
   }
 
   /** The context's `debugger`: `debuggerFor()`, kept for a session close to read. */
@@ -2724,19 +2739,22 @@ export abstract class BaseMcpServer extends McpServer {
           const toolName = entry.toolDefinition.name;
           this.siteTools.set(toolName, tool.site);
           // No script view here: a script calls what the model calls. With
-          // one, the model's script-run tools join the script's map as the
-          // exporter's run map holds them: a script's call of one meets its
-          // exclusion words, not "not found" (script-only spec §6).
-          if (scriptGroups === undefined || isScriptRunTool(toolName)) {
+          // one, the script's map is built from the script view alone
+          // (below) — the script-run tools included: a script starts its
+          // sub-runs only where its own view keeps them, whatever the
+          // model's view (or a set's model ceiling) holds.
+          if (scriptGroups === undefined) {
             this.scriptSiteTools?.set(toolName, tool.site);
           }
           // The seam and the SDK's validation ran steps 2 and 3 in front
           // of it, against this schema (`executeValidated`). The request's
-          // signal joins the call's only for the tools that run several
-          // scripts, and only where it is the client's cancellation
+          // signal joins the call's only for the tools that start script
+          // runs, when the call waits for them — a cancelled call stops
+          // the scripts it waits for; a `wait: false` start is never
+          // joined —, and only where it is the client's cancellation
           // (`clientCancelReachesCall`): every other call runs to its end.
           const joinsCancel =
-            this.clientCancelReachesCall && startsScriptRuns(toolName);
+            this.clientCancelReachesCall && startsScriptRun(toolName);
           const wrappedHandler = (
             args: ToolArgs,
             extra: { readonly signal: AbortSignal },
@@ -2745,7 +2763,11 @@ export abstract class BaseMcpServer extends McpServer {
               this.callSite(),
               toolName,
               args,
-              joinsCancel ? extra.signal : undefined,
+              // A `wait: false` start waits for no run: nothing of its
+              // call's cancellation reaches the start.
+              joinsCancel && (startsScriptRuns(toolName) || args.wait !== false)
+                ? extra.signal
+                : undefined,
             );
           if (isAbapGitTool(entry.toolDefinition.name)) {
             const schema = abapGitSchemaOf(definition, environment);
@@ -3826,8 +3848,16 @@ export abstract class BaseMcpServer extends McpServer {
       // ended (spec §2.4).
       const keys = this.liveSessionKeys;
       const key = this.callSessionKey();
+      const tools = new Map(this.scriptSiteTools ?? this.siteTools);
+      // The host's breakpoint-conflict policy is the run's debugger's too.
+      // What the host states (`debuggerOptions()`), never what the
+      // instance's debugger resolved for an earlier request of the model's.
+      const debuggerPolicy = this.debuggerOptions().breakpointConflict;
       const snapshot: ScriptRunSnapshot = {
-        tools: new Map(this.scriptSiteTools ?? this.siteTools),
+        tools,
+        ...(debuggerPolicy !== undefined
+          ? { debuggerBreakpointConflict: debuggerPolicy }
+          : {}),
         readOnlyTools: this.readOnlyTools ?? readOnlyToolNames(),
         ...(store === undefined
           ? {}
@@ -3891,7 +3921,7 @@ export abstract class BaseMcpServer extends McpServer {
     | { readonly refused: ScriptOwnerRefusal }
     | { readonly snapshot: ScriptRunSnapshot }
     | {
-        readonly context: (run: object, parallelCalls: number) => RunContext;
+        readonly context: RunContextBuilder;
         readonly scripted: ScriptedRun;
       }
   > {
@@ -3911,8 +3941,8 @@ export abstract class BaseMcpServer extends McpServer {
     if ('refused' in scripted) return scripted;
     return {
       scripted,
-      context: (run: object, parallelCalls: number) =>
-        detachedContext(snapshot, run, parallelCalls, { scripted, map })
+      context: (run, parallelCalls, nested) =>
+        detachedContext(snapshot, run, parallelCalls, { scripted, map }, nested)
           .context,
     };
   }
@@ -4180,10 +4210,12 @@ export abstract class BaseMcpServer extends McpServer {
    * request's `extra.signal`, which the SDK also aborts for a client's
    * `notifications/cancelled`, is not read — the call runs to its end (the
    * SDK then sends no answer to a cancelled request). The one exception is
-   * `cancel`, given only for the tools that run several scripts on a
-   * transport whose cancellation is the client's (`clientCancelReachesCall`):
-   * the call's signal then aborts also when `cancel` aborts, and its scripts
-   * stop. The registry of live
+   * `cancel`, given only for the tools that start script runs (`RunScript`,
+   * `RunScripts` and their compact forms) on a transport whose cancellation
+   * is the client's (`clientCancelReachesCall`): the call's signal then
+   * aborts also when `cancel` aborts, and the scripts the call waits for
+   * stop — a start with `wait: false` is given no `cancel`: neither its
+   * start nor its run is touched. The registry of live
    * calls, where the call is registered here before anything else, keeps
    * its controller: the instance close (`closeInstance`) and the process
    * shutdown (`logOffAtOnce`) abort it — the call is interrupted, its

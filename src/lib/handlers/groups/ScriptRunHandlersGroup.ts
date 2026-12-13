@@ -40,8 +40,11 @@ export type ScriptRunScope = 'all' | 'reads';
  * The script-run tools (spec §2): a model's JavaScript program started,
  * stopped and read by its handle. Each works on no connection of the
  * instance (`connectionless`): the process's owner of script runs keeps
- * them, and the caller is resolved from the request. A script calls none of
- * them (`scriptExcluded: 'script'`). Listed only where the host gave an
+ * them, and the caller is resolved from the request. A script starts its
+ * sub-runs with RunScript (`scriptRunStart`), up to the owner's nesting
+ * depth; it calls none of the others (`scriptExcluded: 'script'`):
+ * RunScripts is the model's call of several runs, and a sub-run has no
+ * handle for StopScript or GetScriptRun. Listed only where the host gave an
  * owner of script runs. `parallelCalls`: the owner's bound of a run's
  * calls, stated in RunScript's and RunScripts' descriptions;
  * `scriptRunsParallel`: its bound of one RunScripts call's scripts, stated
@@ -61,14 +64,18 @@ export function scriptRunEntries(
     parallelCalls === undefined
       ? definition
       : withParallelCallsNote(definition, parallelCalls);
-  return excludedFromScripts(
-    'script',
-    [
-      {
-        ...defineTool(withCalls(runScript), handleRunScript),
-        // The run it starts is state of the long session.
-        createsState: true as const,
-      },
+  return [
+    {
+      ...defineTool(withCalls(runScript), handleRunScript),
+      // The run it starts is state of the long session.
+      createsState: true as const,
+      // A script starts its sub-runs with it.
+      scriptRunStart: true as const,
+    },
+    // The model's alone: several runs in one call, and a run by its
+    // handle — a script runs its sub-runs side by side itself (RunScript
+    // on several of its sessions), and a sub-run has no handle.
+    ...excludedFromScripts('script', [
       {
         ...defineTool(
           scriptRunsParallel === undefined
@@ -84,8 +91,8 @@ export function scriptRunEntries(
       },
       defineTool(StopScript_Tool, handleStopScript),
       defineTool(GetScriptRun_Tool, handleGetScriptRun),
-    ].map((entry) => ({ ...entry, connectionless: true as const })),
-  );
+    ]),
+  ].map((entry) => ({ ...entry, connectionless: true as const }));
 }
 
 export class ScriptRunHandlersGroup extends BaseHandlerGroup {

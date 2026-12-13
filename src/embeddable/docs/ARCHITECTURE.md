@@ -646,8 +646,9 @@ which an embedder installs only to offer scripts (it installs on Node 22; script
   cannot be read refuses the start (`script_owner_unknown`). Without `freshConnection` a run fails
   `fresh_connection_unavailable`.
 - **What a script may call** is the session's tools as the instance registered them from its
-  registry's entries, less the exclusions (session-bound, batch, envelope, debugger,
-  background-run and script tools; `state_handle` and `background` refused). **A registry's own
+  registry's entries, less the exclusions (session-bound, batch, envelope, debugger-batch,
+  background-run and script tools, but for the wait-mode `RunScript`; `background` refused, and
+  `state_handle` too except on a debugger tool, where it must be the run's own). **A registry's own
   tools** — ones it registers itself in `registerAllTools`, with no `HandlerEntry` — are not in
   that map, so no script reaches them, unless the embedder's strategy lists and runs them
   ([`embedderTools`](#script-runs-the-exporters-channels-and-the-strategy-2630), 26.3.0).
@@ -703,6 +704,17 @@ which an embedder installs only to offer scripts (it installs on Node 22; script
   - `HeldLocks.hold(handle, session?, release?)`, `HeldLocks.releaseHeld(signal)`, `LockRelease` — `(signal: AbortSignal) => Promise<boolean>`: check `signal` right before your UNLOCK is sent, and send nothing once it aborted.
 - **compact-modify 26.6.0** registers the release that the run's cleanup uses, and holds a PACKAGE lock over HTTP as the caller's session's (`packageLockSession`, a new export of `@mcp-abap-adt/lib/handlers/write`; over RFC it lives in a session of its own). With an older compact-modify, a left lock ends only with the logoff and is recorded in `cleanup_failures`.
 - **An embedder tool's call** now takes its session's turn as a library call's does: two calls on one session reach your `call` one after another, in the script's order.
+
+<a id="script-runs-nesting-and-the-debugger-2660"></a>
+**Added — script runs: nesting and the debugger (26.6.0)**
+
+What a script may call grows by two things; the user's view is
+[Script runs](../../../docs/user-guide/SCRIPT_RUNS.md#a-script-runs-scripts).
+
+- **`scriptNestingDepth`** on `ScriptRunOwner`'s options (and on `scriptRunOwner({ scriptNestingDepth })` of `@mcp-abap-adt/script-runs`): a whole number of at least 0, default `DEFAULT_SCRIPT_NESTING_DEPTH` (1), a `RangeError` otherwise. A script's `RunScript` / `HandlerScriptRun` in wait mode starts a sub-run down to that depth; deeper, the call is refused `script_nesting_depth`. `RunScripts`, `GetScriptRun` and `StopScript` (and the compact forms) stay out of scripts. A sub-run takes no place of the session's limit and has no handle; stopping a run, its session's end and `killAll()` stop the tree, deepest first, and the shutdown's join waits for it (`joinScriptRuns`). On the exporter's paths a script's start of a sub-run takes no SAP connection of its own.
+- **The debugger in a script.** The debugger tools (core and compact; not the debugger batch) are callable from a script under the allow and deny lists. A run owns its debug session: one `DebuggerInstance` made by its first debugger call, its `state_handle` the only one the run's calls accept. Its cleanup runs at the run's end (every end but the host's shutdown, which sends nothing extra) before the run's connections are logged off, and is the model's `DebugStop` for the state it holds plus the releases above. The run's answer carries SAP's final notes in `cleanup_notes` (`ScriptRunAnswer`, beside `cleanup_failures`). `HandlerExporter`'s scripts reach no debugger, as it serves none to the model.
+- **`debuggerOptions()`** is the protected method of `BaseMcpServer` where a subclass states the breakpoint-conflict policy (`{ breakpointConflict? }`) for its debuggers: the instance's own (`debuggerFor()`) and each run's. An override of `debuggerFor()` alone is not followed by runs.
+- **Migrating.** Nothing changes without the new calls: default depth 1 lets a script run scripts, so an embedder that must not allow it sets `scriptNestingDepth: 0`. A script's call of `RunScript` or of a debugger tool, refused before, is now served. A compact `listen` that SAP refuses (a 409, or the user refused) with nothing armed adds no `stopListener` obligation at the debug state's stop, for the model's debugger as for a run's; a stop may still be owed from an earlier accepted listen, from something armed, or from a failure that left the system unknown.
 
 **Changed — resources: descriptions (26.6.0)**
 - `WriteResource` and `WriteScript` take an optional `description`: what the resource holds, beside its URI, in one line (which object or part, at which level). It must be printable text on one line (`isPrintableResourceText`). The server passes it to the store as given and never parses it; descriptions may repeat.
@@ -876,8 +888,9 @@ error first), keeps the first registration's session and leaves its tools and re
   `readOnly` and the `caller` (`{ system, client, user }`, the SAP identity read from the starting
   call's connection, never anything stated). It is asked for every call, with the call's signal,
   aborted when the run is stopped; a throw or rejection refuses the call. **A strategy only
-  narrows.** It is never asked for a tool the library excludes (session-bound, batch, debugger,
-  background-run, script tools, `state_handle`, `background`), and `allowed` lifts nothing: the
+  narrows.** It is never asked for a tool the library excludes (session-bound, batch, debugger batch,
+  background-run and script tools but for an eligible nested `RunScript`, which it is asked for like
+  any other; `background`, and a `state_handle` other than the run's own on a debugger tool), and `allowed` lifts nothing: the
   schema, the exporter's access checks, the tool policy and the kind check run at execution
   whatever it says. `words` are yours; the library puts them verbatim inside a fixed sentence.
   `defaultScriptTools()` admits every call that reaches it and offers no embedder tools — "the

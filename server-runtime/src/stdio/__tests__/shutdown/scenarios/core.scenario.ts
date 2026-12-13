@@ -49,6 +49,54 @@ const cases: Record<string, () => Promise<Facts>> = {
     tool.end();
     return { abortedInTick, order };
   },
+  'script runs joined': async () => {
+    const joined = deferred();
+    const s = setup({
+      scriptRuns: (order) => ({
+        killAll: () => {
+          order.push('kill script runs');
+        },
+        joined: () => {
+          order.push('join script runs');
+          return joined.promise;
+        },
+      }),
+    });
+    s.processLike.emit('SIGTERM');
+    const orderInTick = [...s.order];
+    await turns();
+    // The logoffs are done; the run tree is not: nothing goes on.
+    const orderJoining = [...s.order];
+    joined.resolve();
+    await turns();
+    return { orderInTick, orderJoining, order: s.order, stderr: s.stderr };
+  },
+  'script runs forced': async () => {
+    const s = setup({
+      scriptRuns: () => ({
+        killAll: () => {},
+        // A run that never ends.
+        joined: () => new Promise<void>(() => {}),
+      }),
+    });
+    s.processLike.emit('SIGTERM');
+    await turns();
+    const exitsJoining = [...s.exits];
+    s.processLike.emit('SIGTERM');
+    await turns();
+    return { exitsJoining, exits: s.exits, stderr: s.stderr };
+  },
+  'script runs join throws': async () => {
+    const s = setup({
+      scriptRuns: () => ({
+        killAll: () => {},
+        joined: () => Promise.reject(new Error('lost')),
+      }),
+    });
+    s.processLike.emit('SIGTERM');
+    await turns();
+    return { order: s.order, stderr: s.stderr };
+  },
   'not stored': async () => {
     const s = setup({
       settle: async () => ({

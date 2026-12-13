@@ -333,10 +333,16 @@ type RunMap = () => ReadonlyMap<string, RunEntry>;
 interface ExporterScriptRuns {
   readonly config: HandlerExporterScriptRuns;
   /**
-   * The script-run tools for a scope (`reads` or `all`), the denied ones
-   * removed: each path decides RunScript's scope from its own map.
+   * The script-run tools for a scope (`reads` or `all`) in one view, the
+   * ones that view's access decision denies removed: each path decides
+   * RunScript's scope from its own map. The model's are handed out and
+   * registered; the script's are what a run's map holds — a script starts
+   * its sub-runs only where the script view keeps the tools.
    */
-  readonly groupsOf: (scope: ScriptRunScope) => BaseHandlerGroup[];
+  readonly groupsOf: (
+    scope: ScriptRunScope,
+    view: Caller,
+  ) => BaseHandlerGroup[];
   /**
    * The strategy's `embedderTools` as they were at construction: RunScript's
    * scope reads their presence, and every run's start asks their `list` for
@@ -710,6 +716,8 @@ export class HandlerExporter {
   private readonly scriptRuns: ExporterScriptRuns | undefined;
   /** The script-run tools handed out: none without `scriptRuns`, the denied removed. */
   private readonly scriptRunGroups: BaseHandlerGroup[];
+  /** The script-run tools a run's map holds: the script view's (the model's without one). */
+  private readonly scriptRunScriptGroups: BaseHandlerGroup[];
 
   constructor(options?: HandlerExporterOptions) {
     this.structuredContent = options?.structuredContent === true;
@@ -866,6 +874,7 @@ export class HandlerExporter {
     if (scriptRuns === undefined) {
       this.scriptRuns = undefined;
       this.scriptRunGroups = [];
+      this.scriptRunScriptGroups = [];
     } else {
       const readOnly = this.access?.readOnly ?? readOnlyToolNames();
       // The strategy's `embedderTools` as they are now — ones given later are
@@ -901,16 +910,21 @@ export class HandlerExporter {
         };
       this.scriptRuns = {
         config: { ...scriptRuns },
-        // The model's alone: scripts never call the script-run tools.
-        groupsOf: (scope) =>
-          access.forModel([
+        // Per view: the model's verdict for the tools handed out, the
+        // script view's for the ones a run's map holds.
+        groupsOf: (scope, view) => {
+          const groups = [
             new ScriptRunHandlersGroup(
               dummyContext,
               scope,
               scriptRuns.owner.parallelCalls,
               scriptRuns.owner.scriptRunsParallel,
             ),
-          ]),
+          ];
+          return view === 'script' && this.scriptView
+            ? access.forScripts(groups)
+            : access.forModel(groups);
+        },
         embedderTools,
         readOnly,
         keys:
@@ -936,9 +950,12 @@ export class HandlerExporter {
               },
       };
       // RunScript's scope reads what a script may call: the script view.
-      this.scriptRunGroups = this.scriptRuns.groupsOf(
-        this.scriptRunScope(this.libraryEntries('script'), this.scriptRuns),
+      const scope = this.scriptRunScope(
+        this.libraryEntries('script'),
+        this.scriptRuns,
       );
+      this.scriptRunGroups = this.scriptRuns.groupsOf(scope, 'model');
+      this.scriptRunScriptGroups = this.scriptRuns.groupsOf(scope, 'script');
     }
   }
 
@@ -1009,7 +1026,12 @@ export class HandlerExporter {
       entries.push(...this.resourceEntries(scriptRuns, key, view));
       const map: RunMap = () =>
         this.scriptRunMap(this.handedOut(key, 'script'), scriptRuns.readOnly);
-      for (const group of this.scriptRunGroups) {
+      // The script-run tools in `view`: a run's map holds the script
+      // view's, so a script starts its sub-runs only where that view keeps
+      // them.
+      const runGroups =
+        view === 'model' ? this.scriptRunGroups : this.scriptRunScriptGroups;
+      for (const group of runGroups) {
         for (const entry of group.getHandlers()) {
           entries.push(this.withScriptRunPort(entry, scriptRuns, map, key));
         }
@@ -1094,6 +1116,10 @@ export class HandlerExporter {
   /**
    * A script-run tool whose call works on the exporter's owner through a
    * port built for that call, from the call's connection (spec §4.1, §6.1).
+   * A script's own call of it comes with its run's ports
+   * (`scriptRunBatch.inScript`, the run's context): those are kept as they
+   * are — its sub-runs start from the parent run's source, with the strategy
+   * and session that run captured —, and no port of a model's call is built.
    */
   private withScriptRunPort(
     entry: HandlerEntry,
@@ -1106,10 +1132,12 @@ export class HandlerExporter {
       ...entry,
       call: (context, args) =>
         original(
-          {
-            ...context,
-            ...this.scriptRunPort(scriptRuns, context, map, key),
-          },
+          context.scriptRunBatch?.inScript === true
+            ? context
+            : {
+                ...context,
+                ...this.scriptRunPort(scriptRuns, context, map, key),
+              },
           args,
         ),
     };
@@ -1205,6 +1233,27 @@ export class HandlerExporter {
               strategies: this.strategies(),
               systemType: this.systemType,
             },
+            // A sub-run's saved script, where the script view reads
+            // resources: under the session this run is started in.
+            ...(resources !== undefined &&
+            resources.entries.script.some(
+              (entry) => entry.toolDefinition.name === READ_RESOURCE,
+            )
+              ? {
+                  readScript: async (uri: string, reading: AbortSignal) => {
+                    const record = await resourceTools({
+                      store: resources.store,
+                      keys,
+                      key,
+                      signal: reading,
+                    }).read(uri);
+                    if (record.kind !== 'script') {
+                      throw new ServerRefusal('resource_kind_mismatch');
+                    }
+                    return record.text;
+                  },
+                }
+              : {}),
           }),
         };
       },
@@ -1553,19 +1602,22 @@ export class HandlerExporter {
     const sessionKey = existing ?? scriptRuns.keys.begin();
     let recorded: ReadonlyMap<string, RunEntry> = new Map();
     const map: RunMap = () => recorded;
-    const scripts = scriptRuns
-      .groupsOf(scope)
-      .flatMap((group) => group.getHandlers())
-      .map((entry) =>
-        this.withScriptRunPort(entry, scriptRuns, map, sessionKey),
-      );
+    const runTools = (view: Caller) =>
+      scriptRuns
+        .groupsOf(scope, view)
+        .flatMap((group) => group.getHandlers())
+        .map((entry) =>
+          this.withScriptRunPort(entry, scriptRuns, map, sessionKey),
+        );
+    // The model's are registered; the script view's are the run's map's.
+    const scripts = runTools('model');
     // The resource tools, bound to this server's session: the script view's
     // in the run's map, the model view's registered beside the script tools.
     recorded = this.scriptRunMap(
       [
         ...library,
         ...this.resourceEntries(scriptRuns, sessionKey, 'script'),
-        ...scripts,
+        ...runTools('script'),
       ],
       scriptRuns.readOnly,
     );
@@ -1673,9 +1725,8 @@ export class HandlerExporter {
       group.getHandlers(),
     );
     const strategy = scriptRuns.config.tools;
-    const scriptRunGroups = scriptRuns.groupsOf(
-      this.scriptRunScope(library, scriptRuns),
-    );
+    const scope = this.scriptRunScope(library, scriptRuns);
+    const scriptRunGroups = scriptRuns.groupsOf(scope, 'model');
     return new ExportedRegistry(
       [...this.registryGroups, ...scriptRunGroups],
       this.handlerGroups,
@@ -1693,17 +1744,17 @@ export class HandlerExporter {
         },
       },
       this.filterImplicitGroups,
-      this.registryScriptView(scriptRunGroups),
+      this.registryScriptView(scriptRuns.groupsOf(scope, 'script')),
       this.readOnlyHint,
     );
   }
 
   /**
    * The script view a server given `createRegistry()` builds its runs' map
-   * from: the script view's groups beside `scriptRunGroups` (the model's
-   * script-run tools, which a run's map holds as on the other paths), and
-   * the policy on the server's own groups. None without a script view: the
-   * server builds one map.
+   * from: the script view's groups beside `scriptRunGroups` (the script
+   * view's script-run tools, which a run's map holds as on the other
+   * paths), and the policy on the server's own groups. None without a
+   * script view: the server builds one map.
    */
   private registryScriptView(
     scriptRunGroups: readonly BaseHandlerGroup[],

@@ -694,6 +694,8 @@ export interface StandOptions {
   parallelCalls?: number;
   /** The owner's bound of scripts of one RunScripts call; absent, its default. */
   scriptRunsParallel?: number;
+  /** The owner's nesting depth of scripts; absent, its default. */
+  scriptNestingDepth?: number;
   /** Tools the snapshot serves beside the test tools. */
   entries?: readonly HandlerEntry[];
   /**
@@ -726,6 +728,9 @@ export function stand(options: StandOptions = {}): Stand {
       : {}),
     ...(options.scriptRunsParallel !== undefined
       ? { scriptRunsParallel: options.scriptRunsParallel }
+      : {}),
+    ...(options.scriptNestingDepth !== undefined
+      ? { scriptNestingDepth: options.scriptNestingDepth }
       : {}),
   });
   const seen: Seen[] = [];

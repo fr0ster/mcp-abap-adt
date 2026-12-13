@@ -17,7 +17,10 @@ import {
   type HandlerEntry,
   stateCreatingCalls,
 } from '../../handlers/index';
-import { excludedFromScripts } from '../../scriptRuns/eligibility';
+import {
+  excludedFromScripts,
+  ofRunDebugger,
+} from '../../scriptRuns/eligibility';
 import {
   TOOL_DEFINITION as HandlerDebugBatch_Tool,
   handleHandlerDebugBatch,
@@ -45,7 +48,8 @@ import {
  * hands a `(context, args)` handler the call's context.
  */
 export function compactDebugEntries(): HandlerEntry[] {
-  return excludedFromScripts('debugger', [
+  // Callable from a script: there the debug state is its run's own.
+  return ofRunDebugger([
     {
       ...defineOutOfFlowTool(
         HandlerDebugBreakpoints_Tool,
@@ -103,7 +107,9 @@ export class CompactDebugHandlersGroup extends BaseHandlerGroup {
 /**
  * The debugger batch in the compact set (`compactToolSetOf` only):
  * `HandlerDebugBatch`, beside the four debugger tools. It works on the ABAP
- * stop's connection and is listed in `DEBUGGER_OWN_CONNECTION_TOOLS`.
+ * stop's connection and is listed in `DEBUGGER_OWN_CONNECTION_TOOLS`. Not
+ * callable from a script: a script has no batch owner and calls the steps
+ * directly.
  */
 export function compactDebugBatchEntries(): HandlerEntry[] {
   return excludedFromScripts('debugger', [

@@ -303,9 +303,12 @@ answers move out of the conversation: walking a transport and collecting every o
 where-used edges is one script. By default the call answers once the run ended, with its state,
 result and `console.log` lines; with `wait: false` it answers a handle at once, `GetScriptRun`
 (`HandlerScriptGet`) reads the run, and `StopScript` (`HandlerScriptStop`) stops it or discards
-it once ended. A script calls only what the model
-could — the same admission, tool policy and access lists — and never the session-bound, batch,
-debugger, background-run or script tools. Runs are their long session's, 16 executing at once
+it once ended. A script goes through the model's admission, tool policy and
+access lists, in a view of its own (script-only actions and the tiny binaries open tools to scripts
+that the model does not see), and never calls the session-bound, batch, debugger-batch or
+background-run tools. It may run scripts itself (`RunScript`, to a nesting
+depth, default 1) and use the debugger, which it owns for the run's length — [Script
+runs](docs/user-guide/SCRIPT_RUNS.md). Runs are their long session's, 16 executing at once
 per session, with no timeout. The installed servers serve the tools on Node 22.13 or later; a portable
 (single-executable) build does not serve them — see [Portable build](docs/installation/PORTABLE.md#running-it).
 Use `WriteScript` to save a script once and run it by its URI (`script_uri`) with other `args`,

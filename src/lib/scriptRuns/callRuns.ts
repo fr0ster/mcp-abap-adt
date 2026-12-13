@@ -11,7 +11,8 @@
  * - `CallScope`: the call's bound, from its opening until its close; the
  *   owner finds it by its key and instance, so the session's end and the
  *   host's shutdown stop it — and every run held under it — before any run
- *   is held as well as after.
+ *   is held as well as after. A script's own `RunScript` opens one too, registered with the script's run: that
+ *   run's stop stops it, and its close is what the run's cleanup joins.
  *
  * No timer: every wait ends by an event.
  */
@@ -64,6 +65,8 @@ export class CallScope {
   private readonly listeners = new Set<{
     readonly listener: CallStopListener;
   }>();
+  /** What `close()` tells, once each, in registration order. */
+  private readonly closers: Array<() => void> = [];
 
   constructor(
     /** The session key of the call. */
@@ -124,11 +127,35 @@ export class CallScope {
     };
   }
 
+  /**
+   * `listener` runs at the scope's `close()`, once — at once when it is
+   * closed already —, its throw contained: what a script's run waits for of
+   * a nested call (its sub-runs ended).
+   */
+  onClose(listener: () => void): void {
+    if (!this.closed) {
+      this.closers.push(listener);
+      return;
+    }
+    try {
+      listener();
+    } catch {
+      // Contained as at the close.
+    }
+  }
+
   /** The call ended: the owner lets the scope go; nothing stops it from here. */
   close(): void {
     if (this.closed) return;
     this.closed = true;
     this.listeners.clear();
     this.release(this);
+    for (const closer of this.closers.splice(0)) {
+      try {
+        closer();
+      } catch {
+        // One listener's fault tells the others all the same.
+      }
+    }
   }
 }

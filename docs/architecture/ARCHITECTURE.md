@@ -649,8 +649,9 @@ key captured at its start.
   checks, the abapGit restrictions, the system type, the starting call's request context, an
   `InstanceState` with no idle bound and the run's own `HeldLocks`. The script dispatcher adds
   only its exclusions: an entry marked `connectionless` or `scriptExcluded` (session, batch,
-  envelope, debugger, background runs, script), and the `state_handle` / `background`
-  arguments; a listed long tool runs in the call with its schema untouched. A new `HandlerEntry`
+  envelope, debugger batch, background runs, script — but for the wait-mode `RunScript`), and the
+  `background` argument and the `state_handle` of any tool but a debugger tool, where it must be the
+  run's own; a listed long tool runs in the call with its schema untouched. A new `HandlerEntry`
   is callable from a script unless its metadata excludes it; a test classifies every registered
   tool of every set.
 - **Connections.** From its reservation the run is a connection owner (`runAsOwner(run, …)`):

@@ -1375,6 +1375,12 @@ outline_cloud_read:
 # reason. The write case needs no keys: it creates its own class in $TMP on
 # premise and in environment.default_package on the cloud.
 # Read by coverage/scriptRuns.live.test.ts. onprem and cloud.
+# coverage/scriptCalls.live.test.ts (what a script may call; onprem) reads
+# class_names too: its two sub-scripts each read one of the two classes. Its
+# debugger cases create their own probe class in $TMP, and its AMDP case
+# reads and runs shared_dependencies.amdp_class (default ZMCP_SHR_DBG_AMDP;
+# skipped where the class is not on the system). Nothing else may debug for
+# the configured SAP user while it runs.
 script_runs:
   test_cases:
     - name: "outline_method_counts"

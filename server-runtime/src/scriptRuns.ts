@@ -44,6 +44,8 @@ export interface LauncherResourceSettings {
   readonly parallelCalls?: number | undefined;
   /** `--script-runs-parallel` / `MCP_SCRIPT_RUNS_PARALLEL` / YAML `script-runs.parallel`; absent, the default. */
   readonly scriptRunsParallel?: number | undefined;
+  /** `--script-nesting-depth` / `MCP_SCRIPT_NESTING_DEPTH` / YAML `script-runs.nesting-depth`; absent, the default. */
+  readonly scriptNestingDepth?: number | undefined;
 }
 
 /**
@@ -80,6 +82,7 @@ export function launcherScriptRuns(
       resources,
       parallelCalls: settings.parallelCalls,
       scriptRunsParallel: settings.scriptRunsParallel,
+      scriptNestingDepth: settings.scriptNestingDepth,
     });
   } catch {
     // The manifest walk threw: its words name paths, so none of them is

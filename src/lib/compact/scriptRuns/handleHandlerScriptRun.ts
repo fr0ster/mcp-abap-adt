@@ -6,6 +6,7 @@ import {
 } from '../../../handlers/script_run/handleRunScript';
 import { compactOf } from '../../description/index';
 import type { HandlerContext } from '../../handlers/index';
+import { currentRequestSignal } from '../../requestSignal';
 import { answerScriptStarted } from '../../scriptRuns/answers';
 
 export const TOOL_DEFINITION = {
@@ -22,9 +23,14 @@ export const READ_ONLY_TOOL_DEFINITION = {
   readOnlyHint: true,
 } as const;
 
+/** The call's request signal: a cancelled waiting call stops the run it waits for. */
 export async function handleHandlerScriptRun(
   context: HandlerContext,
   args: z.output<typeof RUN_SCRIPT_SCHEMA>,
 ) {
-  return answerScriptStarted(context, args);
+  return answerScriptStarted(
+    context,
+    args,
+    currentRequestSignal() ?? new AbortController().signal,
+  );
 }

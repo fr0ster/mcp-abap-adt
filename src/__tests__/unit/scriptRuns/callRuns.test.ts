@@ -288,6 +288,35 @@ describe('the runs of one call', () => {
     assert.equal((await second.started.ended()).stopped_by, 'stop');
   });
 
+  it('a close listener runs once at the close, in order, a throw telling the others all the same', () => {
+    const s = stand();
+    const scope = opened(s);
+    const seen: string[] = [];
+    scope.onClose(() => seen.push('first'));
+    scope.onClose(() => {
+      throw new Error('a listener fault');
+    });
+    scope.onClose(() => seen.push('last'));
+    // Its stop is not its close: the call still runs to its end.
+    scope.stop();
+    assert.deepEqual(seen, []);
+    scope.close();
+    scope.close();
+    assert.deepEqual(seen, ['first', 'last']);
+  });
+
+  it('a close listener registered on a closed scope runs at once, its throw contained', () => {
+    const s = stand();
+    const scope = opened(s);
+    scope.close();
+    const seen: string[] = [];
+    scope.onClose(() => seen.push('late'));
+    scope.onClose(() => {
+      throw new Error('a listener fault');
+    });
+    assert.deepEqual(seen, ['late']);
+  });
+
   it('a scope’s stop (the request’s abort) stops its running runs', async () => {
     const s = stand();
     const scope = opened(s);

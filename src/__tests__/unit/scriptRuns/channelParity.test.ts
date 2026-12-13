@@ -412,8 +412,8 @@ const ROWS: readonly Row[] = [
   },
   {
     what: 'an excluded tool: 26.2.0 words, the strategy not asked',
-    calls: [['RunScript', { script: 'return 1' }]],
-    expected: () => [refusal(scriptExcludedWords('RunScript'))],
+    calls: [['GetScriptRun', {}]],
+    expected: () => [refusal(scriptExcludedWords('GetScriptRun'))],
     admitted: [],
   },
   {

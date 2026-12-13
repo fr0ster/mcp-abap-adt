@@ -55,6 +55,11 @@ export function setup(
     settle?: () => Promise<SettleReport>;
     shutdownTimeoutMs?: number;
     onStdinEnd?: boolean;
+    /** The host's script runs, as the shutdown sees them; given the order to record into. */
+    scriptRuns?: (order: string[]) => {
+      killAll(): void;
+      joined?(): Promise<void>;
+    };
   } = {},
 ): CoreHarness {
   resetProcessLatchForTests();
@@ -89,6 +94,7 @@ export function setup(
     stderr: (line) => stderr.push(line),
     processLike,
     shutdownTimeoutMs: options.shutdownTimeoutMs,
+    scriptRuns: options.scriptRuns?.(order),
   });
   return {
     run,

@@ -99,6 +99,16 @@ export interface AmdpSessionPorts<O = HandlerContext> {
   headersOf?(origin: O): AdtHeadersContext;
   run(c: IAbapConnection, target: RunTarget): Promise<RunOutcome>;
 }
+export interface AmdpSessionOptions {
+  /**
+   * A script run's session: its cleanup is the run's end. On the
+   * one-request path it then deletes every debuggee an event read answered
+   * at a break and the script left there, before the stop — a stop alone
+   * leaves a suspended debuggee held (measured). Absent (the model's
+   * session): the one-request cleanup sends the stop alone, as before.
+   */
+  runOwned?: boolean;
+}
 export interface AmdpBreakpoint {
   class_name: string;
   line: number;
@@ -149,6 +159,16 @@ interface OnceAmdp {
   hanaSession: string;
   /** The stop request was answered ok. */
   stopped: boolean;
+  /**
+   * The ledger of the debuggees at a break: each with the place, in the
+   * order the events arrived, of the break that holds it. Written by every
+   * event read's answer as it arrives; a step or a delete SAP accepted
+   * takes a debuggee out unless a break of it arrived after the request
+   * was sent. A run's cleanup deletes what is in it.
+   */
+  suspended: Map<string, number>;
+  /** Counts the events its reads answered. */
+  arrived: number;
 }
 
 const bodyOf = (a: IAdtResponse<string | void>): string =>
@@ -202,7 +222,22 @@ export class AmdpSession<O = HandlerContext> {
   private readonly unclosed = new Set<IAbapConnection>();
   private changed?: () => void;
 
-  constructor(private readonly ports: AmdpSessionPorts<O>) {}
+  /** A script run's session (`AmdpSessionOptions.runOwned`). */
+  private readonly runOwned: boolean;
+  /**
+   * A run's session: the one-request sessions a restart retired with a
+   * debuggee still at a break. Their connections stay open (`retiredOnce`),
+   * and the cleanup — or an end, before its logoffs — deletes each debuggee
+   * on its own session's commands connection.
+   */
+  private readonly retiredSuspended = new Set<OnceAmdp>();
+
+  constructor(
+    private readonly ports: AmdpSessionPorts<O>,
+    options: AmdpSessionOptions = {},
+  ) {
+    this.runOwned = options.runOwned === true;
+  }
   bind(origin: O): this {
     this.origin = origin;
     return this;
@@ -592,7 +627,11 @@ export class AmdpSession<O = HandlerContext> {
     // kept open for it.
     if (open.stopped) open.cleared = true;
     const owed = failures.filter((f) => f.step !== 'clear breakpoints');
-    if (owed.length || !open.readDone) return failures; // kept: retried by stop(), or finished by the read loop
+    // A run's end waits for no event read: once the stop is answered the
+    // connections are closed, the read still open with them — the run's
+    // logoff follows, and it ends the AMDP session.
+    const awaitsRead = !open.readDone && !this.runEnding();
+    if (owed.length || awaitsRead) return failures; // kept: retried by stop(), or finished by the read loop
     // Done with the session; a connection whose close throws stays in `unclosed` for the next stop.
     this.closing = undefined;
     await this.closeOrKeep(open.events, "the events' connection", failures);
@@ -733,7 +772,9 @@ export class AmdpSession<O = HandlerContext> {
         );
       }
       open.released.add(debuggee);
-      this.debuggeeId = undefined;
+      // Only its own target: a break of another debuggee recorded while
+      // the cancel was answered stays, for its own cancel or the stop.
+      if (this.debuggeeId === debuggee) this.debuggeeId = undefined;
     });
   }
 
@@ -929,6 +970,8 @@ export class AmdpSession<O = HandlerContext> {
       const origin = this.requireOrigin();
       const user = (await this.ports.requestUser(origin)).toUpperCase();
       if (this.once) {
+        if (this.runOwned && this.once.suspended.size > 0)
+          this.retiredSuspended.add(this.once);
         this.retiredOnce.add(this.once.events);
         this.retiredOnce.add(this.once.commands);
         this.once = undefined;
@@ -960,6 +1003,8 @@ export class AmdpSession<O = HandlerContext> {
         mainId,
         hanaSession,
         stopped: false,
+        suspended: new Map(),
+        arrived: 0,
       };
       return {
         value: { mainId, hanaSession },
@@ -975,7 +1020,25 @@ export class AmdpSession<O = HandlerContext> {
   async getEventsOnce(): Promise<DebugView<AmdpEvent[]>> {
     const once = await this.mutate(async () => this.requireOnce());
     try {
-      const answer = await once.onEvents.getEvents(once.mainId);
+      const sent = once.onEvents.getEvents(once.mainId);
+      // The ledger reads the answer first, in arrival order, whoever waits.
+      const read: Promise<void> = sent.then(
+        (answer) => {
+          if (!answer.ok) return;
+          for (const event of readAmdpEvents(bodyOf(answer))) {
+            if (!event.debuggeeId) continue;
+            once.arrived += 1;
+            // A break holds its debuggee; any other event of a debuggee
+            // says it moved on or ended.
+            if (event.kind === 'ON_BREAK')
+              once.suspended.set(event.debuggeeId, once.arrived);
+            else once.suspended.delete(event.debuggeeId);
+          }
+        },
+        () => undefined,
+      );
+      await read;
+      const answer = await sent;
       if (!answer.ok)
         throw failedAt(
           new DebugRequestError(messageOf(answer)),
@@ -1025,7 +1088,7 @@ export class AmdpSession<O = HandlerContext> {
     debuggeeId: string,
     step: 'over' | 'continue',
   ): Promise<DebugView<{ requestId: string }>> {
-    return this.command('step', (once) =>
+    return this.moved('step', debuggeeId, (once) =>
       once.onCommands.step(once.mainId, debuggeeId, step),
     );
   }
@@ -1034,8 +1097,32 @@ export class AmdpSession<O = HandlerContext> {
   deleteDebuggeeOnce(
     debuggeeId: string,
   ): Promise<DebugView<{ requestId: string }>> {
-    return this.command('delete debuggee', (once) =>
+    return this.moved('delete debuggee', debuggeeId, (once) =>
       once.onCommands.deleteDebuggee(once.mainId, debuggeeId),
+    );
+  }
+
+  /**
+   * A command that moves `debuggeeId` off its break (a step, a delete): once
+   * SAP accepted it the debuggee leaves the ledger — unless a break of that
+   * debuggee arrived after the request was sent, which holds it again.
+   */
+  private moved(
+    step: string,
+    debuggeeId: string,
+    send: (once: OnceAmdp) => Promise<IAdtResponse<IAdtWireResponse>>,
+  ): Promise<DebugView<{ requestId: string }>> {
+    let sentAt = 0;
+    return this.command(
+      step,
+      (once) => {
+        sentAt = once.arrived;
+        return send(once);
+      },
+      (once) => {
+        if ((once.suspended.get(debuggeeId) ?? 0) <= sentAt)
+          once.suspended.delete(debuggeeId);
+      },
     );
   }
 
@@ -1103,11 +1190,14 @@ export class AmdpSession<O = HandlerContext> {
   private command(
     step: string,
     send: (once: OnceAmdp) => Promise<IAdtResponse<IAdtWireResponse>>,
+    accepted?: (once: OnceAmdp) => void,
   ): Promise<DebugView<{ requestId: string }>> {
     return this.mutate(async () => {
-      const answer = await send(this.requireOnce());
+      const once = this.requireOnce();
+      const answer = await send(once);
       if (!answer.ok)
         throw failedAt(new DebugRequestError(messageOf(answer)), answer, step);
+      accepted?.(once);
       const value = { requestId: locationId(wireOf(answer)) };
       return { value, raw: JSON.stringify(value) };
     });
@@ -1115,9 +1205,15 @@ export class AmdpSession<O = HandlerContext> {
 
   /** Inside stop: the one-request session stopped where it runs, its connections closed. */
   private async finishOnce(failures: DebugFailure[]): Promise<void> {
+    await this.deleteRetiredSuspended(failures);
     const once = this.once;
     if (once) {
+      const refused = new Set<string>();
       if (!once.stopped) {
+        // A run's session: a debuggee left at a break is deleted first — a
+        // stop alone leaves it held. A delete that fails is answered; the
+        // stop is sent all the same: the session is ending.
+        if (this.runOwned) await this.deleteSuspended(once, failures, refused);
         const stopped = await once.onCommands
           .stop(once.mainId)
           .catch(asFailure);
@@ -1131,11 +1227,54 @@ export class AmdpSession<O = HandlerContext> {
           return this.closeRetiredOnce(failures);
         } else failures.push(failedEntry(stopped, 'stop'));
       }
+      // A run's session, once the stop was accepted — this cleanup's, or the
+      // script's own before it: a debuggee on record at a break — one the
+      // script left there when it stopped — is deleted now; what SAP
+      // refuses is a failure. No event read still open is waited for: the
+      // run's logoff follows, and it ends the AMDP session.
+      if (once.stopped && this.runOwned)
+        await this.deleteSuspended(once, failures, refused);
       this.once = undefined;
       this.retiredOnce.add(once.events);
       this.retiredOnce.add(once.commands);
     }
     await this.closeRetiredOnce(failures);
+  }
+
+  /**
+   * A run's session: every debuggee in the ledger deleted, but those a
+   * delete already failed for (`refused`); a delete that fails is answered.
+   */
+  private async deleteSuspended(
+    once: OnceAmdp,
+    failures: DebugFailure[],
+    refused: Set<string>,
+  ): Promise<void> {
+    for (const debuggeeId of [...once.suspended.keys()]) {
+      if (refused.has(debuggeeId)) continue;
+      const deleted = await once.onCommands
+        .deleteDebuggee(once.mainId, debuggeeId)
+        .catch(asFailure);
+      if (deleted.ok) once.suspended.delete(debuggeeId);
+      else {
+        refused.add(debuggeeId);
+        failures.push(failedEntry(deleted, `delete debuggee ${debuggeeId}`));
+      }
+    }
+  }
+
+  /**
+   * A run's session: the debuggees at a break of the sessions a restart
+   * retired, each deleted on its own session; a delete that fails is
+   * answered. Asked once: their connections close next.
+   */
+  private async deleteRetiredSuspended(
+    failures: DebugFailure[],
+  ): Promise<void> {
+    for (const retired of [...this.retiredSuspended]) {
+      this.retiredSuspended.delete(retired);
+      await this.deleteSuspended(retired, failures, new Set());
+    }
   }
 
   /** The one-request sessions' retired connections, each closed; a close that throws is kept. */
@@ -1150,7 +1289,8 @@ export class AmdpSession<O = HandlerContext> {
   /**
    * The end of the one-request path: one logoff per connection the AMDP
    * session opened — the events and the commands connection, the retired ones
-   * — and nothing else: no stop, no breakpoint sync. The logoff of both ends
+   * — and nothing else: no stop, no breakpoint sync (a run's session first
+   * deletes the debuggees it knows at a break). The logoff of both ends
    * the AMDP debug session (measured 2026-10-17). A close that throws keeps
    * its connection for a later end or stop, and is answered.
    */
@@ -1160,6 +1300,14 @@ export class AmdpSession<O = HandlerContext> {
       let logoffs = 0;
       const once = this.once;
       this.once = undefined;
+      // A run's session: a debuggee known at a break is deleted while its
+      // session's connections still stand — the logoffs below end the AMDP
+      // session, and no later cleanup could reach it. A delete that fails
+      // is answered.
+      if (this.runOwned) {
+        await this.deleteRetiredSuspended(failures);
+        if (once) await this.deleteSuspended(once, failures, new Set());
+      }
       const connections = [
         ...(once ? [once.events, once.commands] : []),
         ...this.retiredOnce,
@@ -1213,7 +1361,11 @@ export class AmdpSession<O = HandlerContext> {
       // 2. Outside the serial: the cancelled debuggee's end, so no other call
       // — a retried stop, a dispose — waits behind it.
       const target = first.wait;
-      await this.waitDebuggeeEnd(target, before);
+      // A run's end (its cleanup called `endWaits`) waits for no debuggee:
+      // the run's logoff follows this stop, and the logoff of both sessions
+      // ends the AMDP debug session (measured 2026-10-17). Every other stop
+      // waits.
+      if (!this.runEnding()) await this.waitDebuggeeEnd(target, before);
       // 3. In the serial: the stop and the cleanup of the session captured in
       // step 1 — none of a session started since, when another stop took it.
       done = await this.mutate(async () =>
@@ -1226,7 +1378,8 @@ export class AmdpSession<O = HandlerContext> {
       throw new DebugCleanupError(done.failures, [], done.notAttempted);
     // Outside the serial: the read's last batch, and what it could not undo is this
     // stop's failure too — its own, not whatever a later call left in cleanupFailures.
-    if (done.ending) {
+    // A run's end does not wait for it: its session is closed already.
+    if (done.ending && !this.runEnding()) {
       const failures = await this.lastBatchHandled(done.ending);
       if (failures.length)
         throw new DebugCleanupError(
@@ -1405,6 +1558,11 @@ export class AmdpSession<O = HandlerContext> {
           'wait for the debuggee to end',
         ),
       );
+  }
+
+  /** A script run's session whose run is ending: its cleanup called `endWaits`. */
+  private runEnding(): boolean {
+    return this.runOwned && this.sessionEnding;
   }
 
   /**

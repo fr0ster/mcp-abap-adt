@@ -75,6 +75,9 @@ export function endedDocument(answer: ScriptRunAnswer) {
     ...(answer.cleanup_failures !== undefined
       ? { cleanup_failures: answer.cleanup_failures }
       : {}),
+    ...(answer.cleanup_notes !== undefined
+      ? { cleanup_notes: answer.cleanup_notes }
+      : {}),
     ...(answer.store_failure !== undefined
       ? { store_failure: answer.store_failure }
       : {}),
@@ -93,25 +96,41 @@ export function runListDocument(runs: readonly ScriptRunListing[]) {
   };
 }
 
+/** What `RunScript` is given: a program inline or saved, its `args`, and whether the call waits. */
+export type ScriptStartSource =
+  | {
+      script?: string | undefined;
+      script_uri?: string | undefined;
+      args?: JsonObject | undefined;
+      wait?: boolean | undefined;
+    }
+  | string;
+
+/** The words of `wait: false` given by a script's own `RunScript` (spec "A script runs scripts"). */
+export const WAIT_FALSE_IN_SCRIPT_WORDS =
+  "wait: false cannot be given in a script's call: a script's sub-run never outlives the script, so the call answers once the sub-run ended; nothing was started";
+
 /**
  * Starts a run (spec §2.1): its document once the start settled — `running`,
  * `stopped` or `failed` —, or refused with nothing reserved: the session's
  * limit of executing runs, the shutdown. By default (`wait` absent or
  * true) the call answers once the run ended, with `GetScriptRun`'s document
- * of it: the wait ends only by the run's own end, never by a timer;
- * `wait: false` answers the start's document.
+ * of it: the wait ends only by the run's own end, never by a timer —
+ * `signal`'s abort (the call's cancellation) stops the run, and so its
+ * sub-runs, from its hold on (while it starts included: no program is
+ * sent then), and the wait ends by that end; `wait: false` answers the
+ * start's document, and the run goes on whatever becomes of the call.
+ *
+ * In a script (`scriptRunBatch.inScript`) the run is the script's sub-run
+ * (`answerSubRun`).
  */
 export async function answerScriptStarted(
   context: HandlerContext,
-  source:
-    | {
-        script?: string | undefined;
-        script_uri?: string | undefined;
-        args?: JsonObject | undefined;
-        wait?: boolean | undefined;
-      }
-    | string,
+  source: ScriptStartSource,
+  signal: AbortSignal = new AbortController().signal,
 ): Promise<ScriptRunToolAnswer | FailureAnswer> {
+  const nested = context.scriptRunBatch;
+  if (nested?.inScript === true) return answerSubRun(nested, source, signal);
   const port = portOf(context);
   let script = typeof source === 'string' ? source : source.script;
   if (script === undefined) {
@@ -122,7 +141,11 @@ export async function answerScriptStarted(
     script = await port.readScript(uri);
   }
   const args = typeof source === 'string' ? undefined : source.args;
-  const started = await port.start(script, args);
+  const wait = typeof source === 'string' || source.wait !== false;
+  // The waiting call's cancellation is the run's from its hold on, the
+  // startup included: a cancelled start sends no program. A `wait: false`
+  // start gives none: its run goes on whatever becomes of the call.
+  const started = await port.start(script, args, wait ? signal : undefined);
   if ('refused' in started) {
     if (started.refused === 'shutdown') return shutdownRefusalAnswer();
     throw new ServerRefusal(
@@ -130,9 +153,58 @@ export async function answerScriptStarted(
       scriptRunLimitWords(started.limit),
     );
   }
-  const wait = typeof source === 'string' || source.wait !== false;
   if (!wait) return json(startDocument(started));
   return json(runDocument(started.handle, await started.ended()));
+}
+
+/**
+ * A script's own `RunScript` (spec "A script runs scripts"): one sub-run of
+ * the script's run, outside the session's runs — no place of its limit, no
+ * record, no handle —, answered once it ended with its document without a
+ * handle (`endedDocument`). `wait: false` is refused first, before a saved
+ * script is read or anything is reserved: a sub-run never outlives its
+ * parent. Then the call's scope is opened (`openCall`: the nesting depth
+ * refuses the call there, `script_nesting_depth`; the scope is the
+ * parent's, so the parent's stop stops the sub-run, pending or held), the
+ * script read, the sub-run started under the scope. `signal`'s abort stops
+ * the scope too.
+ */
+async function answerSubRun(
+  port: ScriptRunBatchTools,
+  source: ScriptStartSource,
+  signal: AbortSignal,
+): Promise<ScriptRunToolAnswer | FailureAnswer> {
+  if (typeof source !== 'string' && source.wait === false) {
+    return return_error(new Error(WAIT_FALSE_IN_SCRIPT_WORDS));
+  }
+  const scope = port.openCall();
+  if ('refused' in scope) return shutdownRefusalAnswer();
+  const abort = () => scope.stop();
+  signal.addEventListener('abort', abort, { once: true });
+  if (signal.aborted) scope.stop();
+  try {
+    let script = typeof source === 'string' ? source : source.script;
+    if (script === undefined) {
+      const uri = typeof source === 'string' ? undefined : source.script_uri;
+      if (uri === undefined || port.readScript === undefined) {
+        throw new ServerRefusal('resource_not_available');
+      }
+      script = await port.readScript(uri);
+    }
+    const args = typeof source === 'string' ? undefined : source.args;
+    const started = await port.startInCall(scope, script, args);
+    if ('refused' in started) {
+      if (started.refused === 'shutdown') return shutdownRefusalAnswer();
+      throw new ServerRefusal(
+        'script_run_limit',
+        scriptRunLimitWords(started.limit),
+      );
+    }
+    return json(endedDocument(await started.ended()));
+  } finally {
+    signal.removeEventListener('abort', abort);
+    scope.close();
+  }
 }
 
 function batchOf(context: HandlerContext): ScriptRunBatchTools {

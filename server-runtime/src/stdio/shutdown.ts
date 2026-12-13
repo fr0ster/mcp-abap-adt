@@ -18,7 +18,8 @@
  *    call is interrupted; nothing waits for a running tool, and a queued
  *    call never sends. Held state ends with its connections: no state undo
  *    is sent. Every script run's child is killed (`SIGKILL`) in the
- *    trigger's tick, before the logoffs;
+ *    trigger's tick, before the logoffs; then the script runs are joined
+ *    (`joinScriptRuns`: every run ended, its sub-runs before it);
  * 3. the MCP server closed;
  * 4. `settle({ signal })`: the gate closes, the composed logins are
  *    disposed, the counted calls drain, every broker is flushed — no
@@ -42,6 +43,7 @@
 import { errorClassOf } from '@mcp-abap-adt/lib/auth';
 import {
   installShutdownSequence,
+  joinScriptRuns,
   logOffAtOnce,
   type ScriptRunChildren,
   type ShutdownProcess,
@@ -177,6 +179,10 @@ export function installShutdown(options: ShutdownOptions): () => Promise<void> {
         logOffAtOnce(options.scriptRuns),
         beforeStart ? factory.endLogins() : undefined,
       ]);
+      // The script runs' tree, after the logoffs (never before: nothing
+      // of a run delays a logoff): every run ended, its sub-runs before it.
+      step('the script runs');
+      await joinScriptRuns(options.scriptRuns);
       if (beforeStart) {
         // The start ends with the logoffs; its own failure line first.
         step('the start');

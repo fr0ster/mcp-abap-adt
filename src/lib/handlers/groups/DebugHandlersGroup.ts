@@ -118,7 +118,7 @@ import {
   handleMemorySnapshotList,
   TOOL_DEFINITION as MemorySnapshotList_Tool,
 } from '../../../handlers/debugger/debug/handleMemorySnapshotList';
-import { excludedFromScripts } from '../../scriptRuns/eligibility.js';
+import { ofRunDebugger } from '../../scriptRuns/eligibility.js';
 import { BaseHandlerGroup } from '../base/BaseHandlerGroup.js';
 import {
   defineOutOfFlowTool,
@@ -130,7 +130,7 @@ import {
  * The debugger tools — served by the full write binaries (`fullToolSet`),
  * never by a `-ro` one: a breakpoint catches every request of the request
  * user. Their state lives in the server
- * instance (`HandlerContext.debugger`). The memory snapshot reads
+ * instance (`HandlerContext.debugger`) — for a script's call, in its run. The memory snapshot reads
  * (`MemorySnapshotList`, `…Get`, `…Delta`) work outside any debug session,
  * so the readonly group serves them too, and the `-ro` sets with it.
  */
@@ -148,9 +148,13 @@ export class DebugHandlersGroup extends BaseHandlerGroup {
     ];
   }
 
-  /** The debugger's own tools: its state is the instance's, never a script's. */
+  /**
+   * The debugger's own tools. A model's call works on the instance's debug
+   * state; a script's on its run's own (`scriptDebugger`), with the same
+   * tools and parameters — a script is the user automated.
+   */
   private debuggerEntries(): HandlerEntry[] {
-    return excludedFromScripts('debugger', [
+    return ofRunDebugger([
       // Begins a debug session.
       {
         ...defineOutOfFlowTool(

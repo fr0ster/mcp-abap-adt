@@ -47,6 +47,16 @@ export const boundIsNumber: [
   >,
 ] = [true, true];
 
+/** The nesting depth's default is a number, the same value from both entries. */
+export const depthIsNumber: [
+  typeof embeddable.DEFAULT_SCRIPT_NESTING_DEPTH extends number ? true : false,
+  Same<
+    typeof root.DEFAULT_SCRIPT_NESTING_DEPTH,
+    typeof embeddable.DEFAULT_SCRIPT_NESTING_DEPTH
+  >,
+  Same<embeddable.ScriptRunOwner['scriptNestingDepth'], number>,
+] = [true, true, true];
+
 /** The context's batch port is the exported one. */
 export const batchPortIsExported: Same<
   NonNullable<root.HandlerContext['scriptRunBatch']>,

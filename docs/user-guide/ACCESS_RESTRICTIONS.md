@@ -114,11 +114,12 @@ The rules:
 - Script-only opens only what it names. It does not re-open a route a deny closed: under
   `deny-actions: [HandlerGet]` and `script-only-actions: [HandlerGet]`, scripts get `HandlerGet`
   and not `HandlerGetPartial`; name `HandlerGetPartial` too to open it.
-- A tool no script may call (the session, batch, envelope, debugger and background-run tools) is
-  closed for everyone by a script-only entry: the model does not see it, and a script's call is
-  refused as before. An exact allow of it opens it to the model alone. The start line counts
-  these tools. An exact entry for such a tool does not stop the start, so one configuration fits
-  every binary.
+- A tool no script may call (the session, batch, envelope, debugger batch and background-run
+  tools) is closed for everyone by a script-only entry: the model does not see it, and a script's
+  call is refused as before. An exact allow of it opens it to the model alone. The start line
+  counts these tools. An exact entry for such a tool does not stop the start, so one configuration
+  fits every binary. The script-run tools are the exception: a script-only entry never hides them,
+  and one that names one exactly stops the start ([below](#the-script-run-tools)).
 
 | X in allow | X in script-only | X in deny | Model | Script |
 |---|---|---|---|---|
@@ -135,8 +136,10 @@ The rules:
 | `default-action: deny`, no allowlist | yes | no | no | yes |
 
 "In allow" means an exact entry names X. "In script-only" and "in deny" mean an entry of that list
-names X, exactly or by a pattern. A script never calls the script-run tools, whatever the lists
-say.
+names X, exactly or by a pattern. A script never calls the script tools that stay the model's
+(`RunScripts`, `StopScript`, `GetScriptRun` and their compact forms), whatever the lists say;
+`RunScript` / `HandlerScriptRun` follows the script view like any other tool — see
+[A script's own calls](#the-script-run-tools) below.
 
 ### The script-run tools
 
@@ -168,6 +171,14 @@ ceiling no list reaches a ceiling tool, so there the plural is never closed by a
 So a configuration that closes `RunScript` closes `RunScripts` with no new entry. To keep single runs out and
 allow the parallel call: `deny: RunScript` and `allow: RunScripts`. See [`RunScripts`](SCRIPT_RUNS.md#runscripts).
 
+**A script's own calls.** From a script only `RunScript` / `HandlerScriptRun` in wait mode is callable
+among these tools ([A script runs scripts](SCRIPT_RUNS.md#a-script-runs-scripts)); `RunScripts`,
+`StopScript`, `GetScriptRun` and the compact forms of the three are refused to it. For the script
+the tool follows the script view like any other (deny, allow, script-only patterns), and a model
+ceiling does not limit it: under the tiny binaries `deny: RunScript` closes the script's nested
+start and leaves the model's. The nesting depth (`--script-nesting-depth`, default 1) bounds how
+deep scripts start scripts and is not an access list.
+
 ### Examples
 
 In every example the server serves `GetClass`, `UpdateClass`, `GetProgram`, `GetTable` and the
@@ -182,7 +193,7 @@ restrictions:
 ```
 
 - Model sees: `GetProgram`, `GetTable`, `RunScript`, `RunScripts`, `StopScript`, `GetScriptRun`
-- Scripts reach: `GetClass`, `UpdateClass`, `GetProgram`, `GetTable`
+- Scripts reach: `GetClass`, `UpdateClass`, `GetProgram`, `GetTable`, `RunScript`
 
 The same list on the command line, and in the environment:
 
@@ -201,10 +212,10 @@ restrictions:
 ```
 
 - Model sees: `GetProgram`, `RunScript`, `RunScripts`, `StopScript`, `GetScriptRun`
-- Scripts reach: `GetClass`, `UpdateClass`, `GetProgram`, `GetTable`
+- Scripts reach: `GetClass`, `UpdateClass`, `GetProgram`, `GetTable`, `RunScript`
 
 Script-only with deny. Script-only wins, so the model keeps the script-run tools and scripts get
-the two tools:
+the two tools (the deny pattern closes `RunScript` for scripts too):
 
 ```yaml
 restrictions:
@@ -237,7 +248,7 @@ restrictions:
 ```
 
 - Model sees: `RunScript`, `RunScripts`, `StopScript`, `GetScriptRun`
-- Scripts reach: `GetClass`
+- Scripts reach: `GetClass`, `RunScript`
 
 Without the three allow entries the model would see nothing.
 
@@ -607,9 +618,13 @@ calls go through **the same admission** as a model's call — one function on bo
 session's effective tool set (with the tool policy already applied), the
 raw abapGit refusals, the schema, the allowed packages, requests and tables, the abapGit
 admission — and a refusal reaches the script as the same answer the model would get. The script
-side only adds refusals: the session-bound, batch, envelope, debugger, background-run and script
-tools are not callable from a script, and `state_handle` and `background` are refused on every
-call.
+side only adds refusals: the session-bound, batch, envelope, debugger batch, background-run and
+script tools (but for `RunScript` / `HandlerScriptRun` in wait mode,
+[below](#the-script-run-tools)) are not callable from a script, and `background` is refused on
+every call, as is `state_handle` on every tool but a debugger tool, where it must be the run's own
+([Script runs](SCRIPT_RUNS.md#debugging-from-a-script)). The debugger's tools are callable from a
+script under the usual allow and deny lists, with the powers the model has; `HandlerExporter`'s
+scripts reach none.
 
 **A strategy only narrows** (26.3.0). An application embedding the library may give the exporter a
 strategy that decides which library tools a script may call. It is asked only for a tool the
@@ -644,11 +659,14 @@ The same action lists apply to `WriteResource`, `WriteScript` (26.5.8), `ReadRes
 an allow list — exact names only — by its name). All five are `read-only` in the policy: they change no SAP object and open
 no SAP connection. The lists apply alike to an MCP call, to `mcp.call` inside a script and to a
 call stating `background: true`: the three reach the same verdict, except for script-only
-actions, which a script reaches and the model does not. `RunScript` takes `script_uri` while
-either view keeps `ReadResource`, the model's or a script's: a deny of `ReadResource` prevents
-starting a script by `script_uri` only when no script-only entry and no model ceiling keeps
-`ReadResource` in one of them. Writing or discarding a resource affects the MCP
-host's store only.
+actions, which a script reaches and the model does not. A `RunScript` **the model calls** takes
+`script_uri` while either view keeps `ReadResource`, the model's or a script's: a deny of
+`ReadResource` prevents the model from starting a script by `script_uri` only when no script-only
+entry and no model ceiling keeps `ReadResource` in one of them. A `RunScript` **a script calls**
+(a nested start) takes `script_uri` only while the script view keeps `ReadResource`: on a tiny
+binary with `ReadResource` denied the model still starts a saved script, and that script's own
+`RunScript` with `script_uri` answers `resource_not_available`. Writing or discarding a resource
+affects the MCP host's store only.
 
 ## The tiny binaries
 

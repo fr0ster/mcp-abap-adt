@@ -21,7 +21,21 @@
  *   once, `failed`, every call in flight aborted as a stop aborts it. A startup failure (spec §5.2) does too, its step named.
  * - **Entering cleanup is the single winner's**: the terminal state is fixed
  *   there; every later event joins.
- * - **Cleanup**, in order: (a) the child confirmed exited — its `exit`
+ * - **Its sub-runs** (a script's `RunScript`): each nested
+ *   call registers with the run before its first await (`adopt`) — a start
+ *   still pending included —, and only while a stop still changes the run:
+ *   from its stop or its decision no sub-run is admitted. A stop stops them
+ *   first, each with its own sub-runs before it (deepest first), with the
+ *   stop's `stopped_by`; a failure stops them `stop`, by the abort of the
+ *   nested calls in flight. The cleanup's first
+ *   step joins them: every nested call ended, each sub-run's cleanup done,
+ *   before anything of this run is ended.
+ * - **Cleanup**, in order: (0) its sub-runs joined; (0') its own debugger
+ *   ended (`endDebugger`) on the connections it still holds — the listener
+ *   stopped, a held debuggee released, the breakpoints deleted; what could
+ *   not be undone is a cleanup failure, what SAP keeps after a final
+ *   refusal a cleanup note; at the host's shutdown nothing is sent —;
+ *   (a) the child confirmed exited — its `exit`
  *   event, after a `SIGKILL` if it is still alive; a kill that fails leaves
  *   it owned (`liveChildren`, killed again at shutdown) and is a cleanup
  *   failure; (a') every session of the run ended on its own, all at once
@@ -181,6 +195,22 @@ export interface RunContext {
    * before the run's other logoffs.
    */
   endSessions(signal: AbortSignal): Promise<boolean>;
+  /**
+   * Ends the run's own debugger, where its context has one (`runDebugger`),
+   * on the connections the run still holds: asked after its sub-runs ended,
+   * before its sessions end. `shutdown` is aborted by the host's shutdown
+   * alone: then nothing is sent. Never throws.
+   */
+  endDebugger?(shutdown: AbortSignal): Promise<{
+    readonly failures: readonly string[];
+    readonly notes: readonly string[];
+  }>;
+  /**
+   * The host's shutdown reached the run, told at once — before the run
+   * joined its sub-runs and its cleanup began: its debugger sends nothing
+   * from here on.
+   */
+  debuggerShutdown?(): void;
   /** The run's state and held locks let go; a late handler repopulates nothing. */
   dispose(): Promise<void>;
   /** Where the run's own lines go (a runner fault's cause); none, nothing is logged. */
@@ -269,6 +299,10 @@ export const LOGOFF_NOT_COMPLETED_WORDS =
 export const LOCK_NOT_RELEASED_WORDS =
   "a lock the script left held could not be released; its session's logoff follows";
 
+/** Cleanup (0'): the words before what the end of the run's debugger could not undo. */
+export const DEBUGGER_NOT_ENDED_WORDS =
+  "the run's debugger could not be ended completely; what is left ends with the run's logoff, or stays on the system until its listener is stopped";
+
 /** Cleanup (c): the run's state could not be let go. */
 export const STATE_NOT_DISPOSED_WORDS =
   "the run's state and held locks could not be let go";
@@ -343,6 +377,15 @@ export class ScriptRun {
   private readonly unregister: () => void;
   /** Aborted by the host's shutdown alone: the cleanup's lock releases run under it. */
   private readonly releases = new AbortController();
+  /**
+   * The nested calls of the run's script still under way (`adopt`): each
+   * one's stop, and its end — the sub-runs it started ended, their cleanup
+   * done.
+   */
+  private readonly nested = new Set<{
+    readonly stop: (by: ScriptRunStoppedBy) => void;
+    readonly ended: Promise<void>;
+  }>();
   private resolveEnded: () => void = () => {};
   /** Settles once cleanup completed and `finish` was asked. */
   readonly ended: Promise<void>;
@@ -364,6 +407,11 @@ export class ScriptRun {
      * owner's `list`, `get` and `stop` never show or touch it.
      */
     readonly callLocal: boolean = false,
+    /**
+     * How many runs are above this one: 0 for a run the model started, its
+     * parent's plus one for a script's sub-run.
+     */
+    readonly depth: number = 0,
   ) {
     this.unregister = unregister;
     // The cleanup's lock releases are cut by the host's shutdown alone: its
@@ -452,6 +500,10 @@ export class ScriptRun {
   /** The run's detached context, built at step 3. */
   attach(context: RunContext): void {
     this.context = context;
+    // The host's shutdown is told to the run's debugger as it begins.
+    const told = () => context.debuggerShutdown?.();
+    if (this.releases.signal.aborted) told();
+    else this.releases.signal.addEventListener('abort', told, { once: true });
   }
 
   /**
@@ -529,14 +581,54 @@ export class ScriptRun {
     this.decide({ state: 'failed', error: { message: words } });
   }
 
+  // ---- sub-runs ----
+
+  /**
+   * Registers a nested call of the run's script (a `RunScript` it made),
+   * synchronously, before that call awaits anything:
+   * `stop` is called — once, with the reason — when the run stops while
+   * the call is under way (a run that fails aborts the call instead), and
+   * the run's cleanup waits for the
+   * returned `ended()` (idempotent), which the call makes once everything
+   * it started ended. `undefined` when the run admits no sub-run any more:
+   * a stop or its end was decided.
+   */
+  adopt(stop: (by: ScriptRunStoppedBy) => void): (() => void) | undefined {
+    if (!this.stoppable) return undefined;
+    let settle: () => void = () => {};
+    const entry = {
+      stop,
+      ended: new Promise<void>((resolve) => {
+        settle = resolve;
+      }),
+    };
+    this.nested.add(entry);
+    return () => {
+      this.nested.delete(entry);
+      settle();
+    };
+  }
+
+  /** Stops every nested call under way (`by`), each once; a throw stops none of the others. */
+  private stopNested(by: ScriptRunStoppedBy): void {
+    for (const entry of [...this.nested]) {
+      try {
+        entry.stop(by);
+      } catch {
+        // One nested call's fault leaves the others stopped.
+      }
+    }
+  }
+
   // ---- stop ----
 
   /**
    * A stop (spec §5.4): wins in `starting`, `running` and `finishing`.
    * Synchronous, in this tick: the connection latch first, then the call
-   * latch, the child's `SIGKILL`, every in-flight call's abort; cleanup then
-   * runs once a startup step still pending settled. Resolves when the run
-   * ended (its record asked). A later stop joins — the host's shutdown
+   * latch, its sub-runs' stops (each with its own before it: deepest
+   * first), the child's `SIGKILL`, every in-flight call's abort; cleanup
+   * then runs once a startup step still pending settled. Resolves when the
+   * run ended (its record asked). A later stop joins — the host's shutdown
    * (`host_shutdown`) still cuts the cleanup's lock releases.
    */
   stop(by: ScriptRunStoppedBy): Promise<void> {
@@ -549,6 +641,7 @@ export class ScriptRun {
     this.phase = 'stopping';
     latch(this);
     this.callLatched = true;
+    this.stopNested(by);
     this.killChild();
     for (const controller of this.inFlight.values()) controller.abort();
     this.onReady?.('gone');
@@ -767,8 +860,15 @@ export class ScriptRun {
     this.phase = 'cleanup';
     latch(this);
     this.callLatched = true;
-    // A failed run aborts every call in flight, as a stop does.
+    // A failed run aborts every call in flight, as a stop does — and with
+    // them its sub-runs: a nested call's abort stops its scope
+    // (`stopped_by` `stop`). A finished run has neither.
     for (const controller of this.inFlight.values()) controller.abort();
+    // A failed run's process is killed at once, as a stop kills it: it may
+    // still be running the script, and the cleanup first joins the sub-runs
+    // and ends the debugger. Its exit is confirmed where it was
+    // (`childEnded`). A finished run's process exits by itself.
+    if (decided.state === 'failed') this.killChild();
     this.onReady?.('gone');
     void this.cleanup();
   }
@@ -806,7 +906,26 @@ export class ScriptRun {
     const ending = this.stepPending ? closeOwnedConnections(this) : undefined;
     await this.pendingStep;
     this.phase = 'cleanup';
+    // Its sub-runs first: every nested call of the script ended — a start
+    // still pending never started, a sub-run's own cleanup is done, its
+    // own sub-runs' before it — before anything of this run is ended. No
+    // timer: a nested call ends by its sub-runs' ends.
+    while (this.nested.size > 0) {
+      await Promise.all([...this.nested].map((entry) => entry.ended));
+    }
     const failures: string[] = [];
+    const notes: string[] = [];
+    // The run's own debugger, after its sub-runs ended and before its
+    // sessions end and its connections are logged off: its stop is sent on
+    // connections still live. On the host's shutdown nothing is sent — the
+    // process's logoffs end what it held.
+    try {
+      const debugged = await this.context?.endDebugger?.(this.releases.signal);
+      failures.push(...(debugged?.failures ?? []));
+      notes.push(...(debugged?.notes ?? []));
+    } catch {
+      failures.push(DEBUGGER_NOT_ENDED_WORDS);
+    }
     if (!(await this.childEnded())) failures.push(CHILD_NOT_ENDED_WORDS);
     await ending;
     // A lock the script left is released in its own session before that
@@ -831,7 +950,7 @@ export class ScriptRun {
     } catch {
       failures.push(STATE_NOT_DISPOSED_WORDS);
     }
-    this.terminal = this.record(failures);
+    this.terminal = this.record(failures, notes);
     let kept = false;
     let sessionEnded = false;
     try {
@@ -851,7 +970,10 @@ export class ScriptRun {
   }
 
   /** The terminal record (spec §4). */
-  private record(failures: readonly string[]): ScriptRunAnswer {
+  private record(
+    failures: readonly string[],
+    notes: readonly string[],
+  ): ScriptRunAnswer {
     const end =
       this.decided?.state === 'finished' ? this.decided.end : this.scriptEnd;
     const error =
@@ -875,6 +997,7 @@ export class ScriptRun {
       calls: this.calls,
       log: [...this.log],
       ...(failures.length > 0 ? { cleanup_failures: [...failures] } : {}),
+      ...(notes.length > 0 ? { cleanup_notes: [...notes] } : {}),
     };
   }
 }

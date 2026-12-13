@@ -24,9 +24,16 @@
  *   run, under the session's key — the session's end and the shutdown stop
  *   them —, but never shown or touched by `list`, `get` and `stop`; each
  *   call's scope (`openCall`) is stopped by the same ends.
+ * - **A script's sub-runs** (its own `RunScript`): started
+ *   through the ports the owner gives each run (`nestedScriptRunPorts`),
+ *   call-local runs under the top run's session key and instance, refused
+ *   beyond `scriptNestingDepth`. A run's stop stops its sub-runs first and
+ *   its cleanup joins them, so every end here — a stop, a session's cut,
+ *   the shutdown — ends the whole tree.
  * - **Its children**: every child whose end is not confirmed stays in its
  *   set until its `exit`; `killAll()` (the host's shutdown, at its start and
- *   again when forced) stops every run and kills every child, synchronously.
+ *   again when forced) stops every run and kills every child, synchronously,
+ *   and no run starts after it; `joined()` resolves once every run ended.
  *
  * No timer: every wait ends by an event.
  */
@@ -44,10 +51,14 @@ import type {
 } from './contract';
 import {
   DEFAULT_PARALLEL_CALLS,
+  DEFAULT_SCRIPT_NESTING_DEPTH,
   DEFAULT_SCRIPT_RUNS_PARALLEL,
+  isNestingDepth,
   isParallelCalls,
+  nestingDepthRefusal,
   parallelCallsRefusal,
 } from './parallelCalls';
+import { nestedScriptRunPorts } from './port';
 import type {
   RunnerChild,
   ScriptRun,
@@ -108,6 +119,14 @@ export interface ScriptRunOwnerOptions {
    * other value makes the constructor throw (`parallelCallsRefusal`).
    */
   readonly scriptRunsParallel?: number | undefined;
+  /**
+   * How many levels of scripts a script may start below itself: 0, no
+   * script runs a script; 1, a script the model started runs scripts and
+   * those run none. A whole number of at least 0; absent,
+   * `DEFAULT_SCRIPT_NESTING_DEPTH`; any other value makes the constructor
+   * throw (`nestingDepthRefusal`).
+   */
+  readonly scriptNestingDepth?: number | undefined;
 }
 
 /** A call the owner does not open: the host's shutdown began. */
@@ -152,9 +171,11 @@ export class ScriptRunOwner implements ScriptRunChildren {
    * first stop settled without it, they are answered `undefined`.
    */
   private readonly stopsAwaitingHold = new Map<string, AwaitingHold>();
+  /** What waits for every reservation under way to settle (`joined`). */
+  private readonly reservationWaiters: Array<() => void> = [];
   /** The open call scopes (RunScripts), until each one's close. */
   private readonly calls = new Set<CallScope>();
-  /** `killAll()` ran: no call opens from here. */
+  /** `killAll()` ran: no call opens and no run starts from here. */
   private shutDown = false;
   private readonly port: StartPort;
   readonly resources: IResourceStore | undefined;
@@ -162,6 +183,8 @@ export class ScriptRunOwner implements ScriptRunChildren {
   readonly parallelCalls: number;
   /** How many scripts of one call run at once (`ScriptRunOwnerOptions.scriptRunsParallel`). */
   readonly scriptRunsParallel: number;
+  /** How many levels of scripts a script may start below itself (`ScriptRunOwnerOptions.scriptNestingDepth`). */
+  readonly scriptNestingDepth: number;
   /**
    * The host's store of runs: bound to a key before any use
    * (`sessionScriptRuns`), and held by the host's live-key registry.
@@ -186,6 +209,12 @@ export class ScriptRunOwner implements ScriptRunChildren {
       throw new RangeError(parallelCallsRefusal('scriptRunsParallel'));
     }
     this.scriptRunsParallel = scriptRunsParallel;
+    const scriptNestingDepth =
+      own.scriptNestingDepth ?? DEFAULT_SCRIPT_NESTING_DEPTH;
+    if (!isNestingDepth(scriptNestingDepth)) {
+      throw new RangeError(nestingDepthRefusal('scriptNestingDepth'));
+    }
+    this.scriptNestingDepth = scriptNestingDepth;
     this.port = {
       runner: own.runner,
       liveChildren: this.children,
@@ -213,6 +242,9 @@ export class ScriptRunOwner implements ScriptRunChildren {
         this.reservations.add(token);
         return () => {
           this.reservations.delete(token);
+          if (this.reservations.size === 0) {
+            for (const settled of this.reservationWaiters.splice(0)) settled();
+          }
           for (const [handle, awaiting] of [...this.stopsAwaitingHold]) {
             awaiting.pending.delete(token);
             if (awaiting.pending.size > 0) continue;
@@ -225,10 +257,32 @@ export class ScriptRunOwner implements ScriptRunChildren {
       kept: (run) => {
         if (this.runs.get(run.handle) === run) this.runs.delete(run.handle);
       },
+      closed: () => this.shutDown,
+      nested: (run, input) =>
+        nestedScriptRunPorts({
+          owner: this,
+          instance: input.instance,
+          runs: input.runs,
+          parent: run,
+          source:
+            'context' in input
+              ? {
+                  context: input.context,
+                  ...(input.scripted !== undefined
+                    ? { scripted: input.scripted }
+                    : {}),
+                }
+              : { snapshot: input.snapshot },
+        }),
     };
   }
 
-  /** Starts a run of the session `input.runs` is bound to (spec §5.2). */
+  /**
+   * Starts a run of the session `input.runs` is bound to (spec §5.2).
+   * Refused `shutdown` once `killAll()` ran, nothing reserved; a start
+   * whose reservation was pending then is stopped as it is held
+   * (`host_shutdown`), nothing opened.
+   */
   start(input: ScriptRunStartInput): Promise<StartAnswer | StartRefusal> {
     return startScriptRun(this.port, input);
   }
@@ -427,6 +481,30 @@ export class ScriptRunOwner implements ScriptRunChildren {
     // Last: a call's listener is consumer-side work, never in the way of
     // the kills.
     this.stopCalls(() => true, 'host_shutdown');
+  }
+
+  /**
+   * Resolves once every run the owner holds ended (its record asked) — a
+   * run with its sub-runs joined first, so the whole tree —, a run whose
+   * reservation is still under way included: what the host's
+   * orderly shutdown waits for after `killAll()` and its logoffs. No timer:
+   * each run ends by its own cleanup.
+   */
+  async joined(): Promise<void> {
+    for (;;) {
+      // A reservation under way first (an asynchronous store): once it
+      // settled its run is held — stopped at its hold after `killAll()` —
+      // and joined below, through its cleanup and its record.
+      if (this.reservations.size > 0) {
+        await new Promise<void>((settled) => {
+          this.reservationWaiters.push(settled);
+        });
+        continue;
+      }
+      const open = [...this.runs.values()].filter((run) => !run.recorded);
+      if (open.length === 0) return;
+      await Promise.all(open.map((run) => run.ended));
+    }
   }
 
   /**

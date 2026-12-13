@@ -35,6 +35,7 @@ import {
 import { scriptNestingDepthWords } from '../../../lib/auth/serverRefusal';
 import { noopLogger } from '../../../lib/handlerLogger';
 import type { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
+import { closeInstance } from '../../../lib/instanceClose';
 import { registerFreshConnectionFactory } from '../../../lib/packageSessions';
 import type { ScriptRunAnswer } from '../../../lib/scriptRuns/contract';
 import { scriptExcludedWords } from '../../../lib/scriptRuns/exclusions';
@@ -145,7 +146,7 @@ async function stand(set: ToolSet, options: Options = {}) {
     if ('ended' in answer) ends.push(answer.ended());
     return answer;
   });
-  return { events, runner, owner, client, store, ends };
+  return { events, runner, owner, client, server, store, ends };
 }
 
 type Stand = Awaited<ReturnType<typeof stand>>;
@@ -495,6 +496,67 @@ for (const [kind, set, tool] of [
     });
   });
 }
+
+describe('a waiting RunScript whose run is already running when its session or the host ends', () => {
+  /** A waiting call whose run is held and running. */
+  async function held(s: Stand) {
+    const done = s.client
+      .callTool({ name: 'RunScript', arguments: { script: 'top' } })
+      .then(
+        (answer) => ({ answer }),
+        (error: unknown) => ({ error }),
+      );
+    const top = await running(s, 0);
+    return { top, done };
+  }
+
+  /** The one run's end. */
+  async function endOf(s: Stand): Promise<ScriptRunAnswer> {
+    await until(() => s.ends.length === 1);
+    const end = s.ends[0];
+    assert.ok(end !== undefined);
+    return end;
+  }
+
+  it('the session closes (closeInstance): the run is recorded session_closed, not stopped by its call’s own abort', async () => {
+    const s = await stand(fullToolSet);
+    try {
+      const { top, done } = await held(s);
+      // The instance's close itself, as a host calls it for a session's
+      // end: its script runs are cut before its calls are interrupted, so
+      // the run is stopped by the session's end and not by the abort of
+      // its waiting call.
+      const closed = closeInstance(s.server);
+      const answer = await endOf(s);
+      assert.equal(answer.state, 'stopped');
+      assert.equal(answer.stopped_by, 'session_closed');
+      assert.ok(top.kills.includes('SIGKILL'));
+      await closed;
+      await done;
+    } finally {
+      await s.client.close();
+    }
+  });
+
+  it('the host shuts down (logOffAtOnce): the run is recorded host_shutdown, not stopped by its call’s own abort', async () => {
+    const s = await stand(fullToolSet);
+    try {
+      const { top, done } = await held(s);
+      // The shutdown's first tick: the latch, then the logoffs at once —
+      // the script runs are killed before every live call is interrupted.
+      latch();
+      const logoffs = logOffAtOnce(s.owner);
+      const answer = await endOf(s);
+      assert.equal(answer.state, 'stopped');
+      assert.equal(answer.stopped_by, 'host_shutdown');
+      assert.ok(top.kills.includes('SIGKILL'));
+      await logoffs;
+      await done;
+    } finally {
+      await s.client.close();
+    }
+  });
+});
 
 describe('a waiting RunScript whose reservation is pending when its session or the host ends', () => {
   /** A waiting call whose reservation the store has not answered yet. */

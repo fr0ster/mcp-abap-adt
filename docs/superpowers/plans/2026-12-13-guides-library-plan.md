@@ -623,3 +623,37 @@ use it, as a harness that builds a server with an injected connection, plus docs
   embedders use `HandlerExporter`, with a pointer to `docs/architecture/HANDLER_EXPORTER.md`. Mark it as breaking
   for an embedder that imported it.
 - [ ] **Step 4: Commit,** in small commits: the move, the deletion, the docs.
+
+### Task 9: the guidance restructure (owner, 2026-12-13) — before the arc-1 comparison
+
+Spec §7. It runs after Task 6, before the comparison, Task 7 and Task 8.
+
+**Files:**
+- Modify: the `guides/` package.
+  - Tool hints move to `guide/tools/<group>`, one set of object-class groups for every server kind. The compact
+    groups list `Handler*` tools with their `object_type` values for the group. The operation guides are removed.
+  - New: `guide/usecase/<group>/<name>` (the nine use cases of spec §7) and `guide/workaround/<name>` (only those the
+    handler code shows no tool for).
+  - The index groups the layers.
+- Modify: `src/lib/prompts/` and the launchers: the tiny prompts are removed (tiny lists no prompts again). Revert
+  their tests and fixture, and the docs that now name them.
+- Modify: `script-library/scripts/`. Create the groups `development` and `support` (empty, each with a `USE.md`
+  intro). A use case names library scripts through the catalog.
+- Test: the guides tests, rewritten for the new URIs.
+  - Every group of every server kind resolves.
+  - Every tool is in some group.
+  - A use case links only to served hints, workarounds and scripts.
+  - The index lists exactly the served groups.
+
+- [ ] **Step 1:** check each workaround candidate against the handler code: run FM / report / class sequences, a
+  helper class, text elements, customizing (SPRO), logs. Write in the report which already have a tool and which
+  need a workaround guide.
+- [ ] **Step 2:** failing tests for the new layout. Run them and see them red.
+- [ ] **Step 3:** implement the layout. Draft the texts: the nine use cases and the workaround guides. Keep them
+  short, with no repeats across layers.
+- [ ] **Step 4:** remove the tiny prompts, their tests and their docs.
+- [ ] **Step 5:** tests, `test:check`, `lint:check`, `check:sources`, `library:generate`, and the packed-install
+  probe, which now reads `guide/index`. All pass.
+- [ ] **Step 6 (controller):** the owner reads the texts. Then the workarounds and the support and development use
+  cases are verified live on the on-premise test system, as the test user, in Task 7.
+- [ ] **Step 7:** docs and CHANGELOG. Commit.

@@ -277,6 +277,44 @@ Tiny gets prompts written for scripts: analyse an object, the where-used impact,
 Each one tells the model to read `mcp-abap://guide/scripts` and the library description, run a fitting library
 script by URI or write one, and pass data through resources. The other binaries keep their prompts.
 
+
+### 7. The guidance structure, revised (owner, 2026-12-13, after Task 6)
+
+This replaces the object-class / operation split of §3 and the tiny prompts of §6. Everything is grouped, and no
+text says the same thing twice.
+
+1. **Tool hints, grouped by object class**, the same groups on core, tiny and compact: `mcp-abap://guide/tools/<group>`.
+   - The groups: `class-interface`, `program-include`, `function`, `cds`, `ddic`, `rap`, `package`, `transport`,
+     `search`, `debugger`, `runtime-trace`, `scripts-resources`.
+   - Each says how to work with that group's tools.
+   - On compact, a group lists the `Handler*` tools with that group's `object_type` values. The operation guides go.
+2. **Use cases, grouped like the library**: `mcp-abap://guide/usecase/<group>/<name>`. Each is ready advice for a
+   typical task: which library script to start with, how to compose scripts, what to read next with which tools,
+   how to shape the answer.
+   - `analytics`: `explain-report`, `change-impact`, `where-used`.
+   - `development`: `change-activate`, `create-rap`, `run-class-or-fm`.
+   - `support`: `debug`, `dump-analysis`, `trace-profile`.
+   - A use case links to the tool hints and workaround guides it needs; it does not repeat them.
+   - The `explain-report` use case is written in general terms, with nothing of any one task. The owner's comparison
+     task must not be answered by it.
+3. **Guides: hard points and workarounds**: `mcp-abap://guide/workaround/<name>`. These cover what ADT does not
+   offer directly but a script can do:
+   - run a sequence of FMs, reports or classes;
+   - create a helper class, run it and read its output;
+   - edit text elements;
+   - analyse customizing (SPRO);
+   - read logs.
+
+   Before writing one, the builder checks the handler code. Where a tool already covers it (e.g. dumps through the
+   dump tools, program text elements partly), there is no workaround guide, only a hint. Each workaround is
+   verified on the on-premise test system with the test user before it ships.
+4. **The script library** uses the same groups. Today `analytics` is filled; `development` and `support` start empty.
+- **The tiny prompts go** (owner): all recommendations live in the hints and guides. Tiny lists no MCP prompts
+  again.
+- **The index** (`mcp-abap://guide/index`) lists the groups of each layer, so an agent finds the use case nearest its
+  task.
+- Every list of tools and scripts is computed from what this server serves, as before.
+
 ## Tests
 
 - **Unit:**

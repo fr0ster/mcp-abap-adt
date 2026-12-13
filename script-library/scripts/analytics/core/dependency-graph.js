@@ -297,8 +297,14 @@ function placeOf(segments, line) {
 }
 
 const index = JSON.parse(await readText(args.index, 0));
+/** Each object's resource: its outline, its declarations and its units. */
+const objectData = await inLanes(index.objects, async (object, key) =>
+  JSON.parse(await readText(object.uri, key)),
+);
+/** Every unit of the corpus, each with its resource's URI. */
+const units = objectData.flatMap((data) => data.units);
 /** The units the corpus could not read whole: analysed as read, and listed. */
-const incompleteUnits = index.units.filter((unit) => !unit.complete).map((unit) => unit.unit);
+const incompleteUnits = units.filter((unit) => !unit.complete).map((unit) => unit.unit);
 
 // ---- what a statement uses ------------------------------------------------
 
@@ -377,17 +383,14 @@ for (const object of index.objects) {
 }
 /** A function module of the corpus → its function group's node. */
 const functionOwners = new Map();
-for (const unit of index.units) {
+for (const unit of units) {
   if (unit.level === 'function') {
     functionOwners.set(unit.name, nodes.get(objectId(unit.object_type, unit.object_name)));
   }
 }
 
-const outlines = await inLanes(index.objects, async (object, key) => ({
-  object,
-  outline: JSON.parse(await readText(object.outline_uri, key)),
-}));
-const texts = await inLanes(index.units, async (unit, key) => ({
+const outlines = index.objects.map((object, at) => ({ object, outline: objectData[at] }));
+const texts = await inLanes(units, async (unit, key) => ({
   unit,
   text: await readText(unit.uri, key),
 }));

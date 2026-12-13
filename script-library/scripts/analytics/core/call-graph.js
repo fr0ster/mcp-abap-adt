@@ -296,12 +296,18 @@ function placeOf(segments, line) {
 }
 
 const index = JSON.parse(await readText(args.index, 0));
+/** Each object's resource: its outline, its declarations and its units. */
+const objectData = await inLanes(index.objects, async (object, key) =>
+  JSON.parse(await readText(object.uri, key)),
+);
+/** Every unit of the corpus, each with its resource's URI. */
+const units = objectData.flatMap((data) => data.units);
 /** The units the corpus could not read whole: analysed as read, and listed. */
-const incompleteUnits = index.units.filter((unit) => !unit.complete).map((unit) => unit.unit);
+const incompleteUnits = units.filter((unit) => !unit.complete).map((unit) => unit.unit);
 
 // ---- the graph ----------------------------------------------------------------
 
-const texts = await inLanes(index.units, async (unit, key) => ({
+const texts = await inLanes(units, async (unit, key) => ({
   unit,
   text: await readText(unit.uri, key),
 }));
@@ -312,7 +318,7 @@ const methods = new Map();
 const forms = new Map();
 const functions = new Map();
 const objectIds = new Set(index.objects.map((object) => objectId(object.object_type, object.object_name)));
-for (const unit of index.units) {
+for (const unit of units) {
   const owner = objectId(unit.object_type, unit.object_name);
   nodes.set(unit.unit, {
     id: unit.unit,

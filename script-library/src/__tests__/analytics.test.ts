@@ -150,7 +150,7 @@ for (const set of SETS) {
       assert.equal(answer.candidates, 1);
     });
 
-    it('writes an index naming every resource it wrote, with its URI and description', async () => {
+    it('reaches every resource it wrote from its index: the objects’ resources, each naming its units, and the candidates', async () => {
       const server = new FixtureServer();
       const answer = await corpusOf(set, server);
       const indexUri = stringOf(answer.index_uri);
@@ -159,15 +159,30 @@ for (const set of SETS) {
         server.resources.get(indexUri)?.description,
         `${CORPUS} / corpus index`,
       );
-      const listed = listOf(index.resources).map((entry) => {
+      const named = (entry: JsonValue): string[] => {
         const each = objectOf(entry);
         return [stringOf(each.uri), stringOf(each.description)];
-      });
+      };
+      const objects = listOf(index.objects);
+      const listed = [
+        ...objects.map(named),
+        ...objects.flatMap((entry) =>
+          listOf(resourceJson(server, stringOf(objectOf(entry).uri)).units).map(
+            named,
+          ),
+        ),
+        [stringOf(index.candidates_uri), `${CORPUS} / dynamic call candidates`],
+      ];
       const written = [...server.resources.values()]
         .filter((resource) => resource.uri !== indexUri)
         .map((resource) => [resource.uri, resource.description ?? '']);
       assert.deepEqual(listed.sort(), written.sort());
       assert.equal(answer.resources, listed.length);
+      assert.ok(
+        server.described(
+          'CLAS ZCL_FIX_A / object ZCL_FIX_A: outline and units',
+        ) !== undefined,
+      );
       // The table has no units of code: it is named among those not read.
       assert.ok(JSON.stringify(index.not_read).includes('ZFIX_T'));
     });
@@ -469,7 +484,11 @@ for (const set of SETS) {
       );
       assert.equal(answer.gaps, 1);
       const index = resourceJson(server, stringOf(answer.index_uri));
-      const units = listOf(index.units).map(objectOf);
+      const [object] = listOf(index.objects).map(objectOf);
+      assert.ok(object !== undefined);
+      const units = listOf(
+        resourceJson(server, stringOf(object.uri)).units,
+      ).map(objectOf);
       const [start, end] = units;
       assert.ok(start !== undefined && end !== undefined);
       assert.deepEqual(start.segments, [
@@ -602,12 +621,53 @@ for (const set of SETS) {
         kind: 'function',
         name: 'Z_FM',
       });
+      // The names one hop must resolve: one batch call on core, a search each on compact.
+      const named = server.calls.filter(
+        (call) =>
+          call.name === 'DescribeByList' ||
+          call.name === 'SearchObject' ||
+          call.name === 'HandlerSystem',
+      );
+      if (set === 'core') {
+        assert.deepEqual(
+          named.map((call) => call.name),
+          ['DescribeByList'],
+        );
+        const [batch] = named;
+        assert.ok(batch !== undefined);
+        assert.deepEqual(
+          listOf(objectOf(batch.args).objects)
+            .map((each) => stringOf(objectOf(each).name))
+            .sort(),
+          ['ZCL_NOWHERE', 'Z_FM'],
+        );
+      } else {
+        assert.equal(named.length, 2);
+      }
+      assert.ok(JSON.stringify(index.not_followed).includes('ZCL_NOWHERE'));
+    });
+
+    it('without depth follows every hop until no new object: the full closure, ZCL_DEEP three hops away included', async () => {
+      const server = new FixtureServer();
+      const answer = await corpusOf(set, server, {
+        root: { type: 'PROG', name: 'ZROOT' },
+      });
+      const read = outlinesRead(server);
+      assert.deepEqual(read, [...new Set(read)], 'each object read once');
+      assert.ok(read.includes('ZCL_DEEP'), JSON.stringify(read));
+      assert.deepEqual(answer.by_depth, [
+        { depth: 0, objects: 1, units: 1 },
+        { depth: 1, objects: 4, units: 4 },
+        { depth: 2, objects: 1, units: 1 },
+        { depth: 3, objects: 1, units: 1 },
+      ]);
     });
 
     it('depth 2 also reaches ZCL_X, not ZCL_DEEP; reads nothing twice; a missing object is a gap, and the walk goes on', async () => {
       const server = new FixtureServer();
       const answer = await corpusOf(set, server, {
         root: { type: 'PROG', name: 'ZROOT' },
+        depth: 2,
       });
       const read = outlinesRead(server);
       assert.deepEqual(read, [...new Set(read)], 'each object read once');

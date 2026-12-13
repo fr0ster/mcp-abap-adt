@@ -16,19 +16,21 @@ SAP once and kept in resources.
 
 - **Scope**, one of three:
   - `root` — **the way to start from a single report or object** (`{ type, name }`, `type` one of
-    `CLAS`, `INTF`, `PROG`, `FUGR`, or `FUNC` for a function module), with `depth` (default 2): the
-    corpus reads the root, then every object its code names statically — a function module's
-    function group, the program of `PERFORM … IN PROGRAM`, the program of `SUBMIT`, the classes
-    and interfaces it calls or uses, the program of a report's logical database — and so on, up to
-    `depth` hops. Each object is read once; one that cannot be read is a gap and the walk goes on.
-    A call whose target is held in a variable is not followed: it stays a candidate. An `INCLUDE`
-    is read with its main program;
+    `CLAS`, `INTF`, `PROG`, `FUGR`, or `FUNC` for a function module): the corpus reads the root,
+    then every object its code names statically — a function module's function group, the
+    program of `PERFORM … IN PROGRAM`, the program of `SUBMIT`, the classes and interfaces it calls
+    or uses, the program of a report's logical database — and so on **until it finds no new
+    object: the full closure**, standard objects included. `depth` (optional) stops it after that
+    many hops. Each object is read once; one that cannot be read is a gap and the walk goes on. A
+    call whose target is held in a variable is not followed: it stays a candidate. An `INCLUDE` is
+    read with its main program. The names of one hop are resolved together (core: one
+    `DescribeByList`; compact: one search per name, in parallel);
   - `package` — a package's classes, interfaces, programs and function groups; with
     `subpackages: true`, its subpackages' too;
   - `objects` — a list of `{ type, name }`, `type` one of `CLAS`, `INTF`, `PROG`, `FUGR`.
 - **`name`** (optional) names the corpus; by default `<TYPE> <root> and what it reaches`,
   `DEVC <package>`, or the first object.
-- Example: `{ root: { type: 'PROG', name: 'ZMY_REPORT' }, depth: 2, parallel: 4 }`, or
+- Example: `{ root: { type: 'PROG', name: 'ZMY_REPORT' }, parallel: 4 }`, or
   `{ package: 'ZMY_PACKAGE', parallel: 4 }`, or
   `{ objects: [{ type: 'CLAS', name: 'ZCL_MY_CLASS' }, { type: 'PROG', name: 'ZMY_REPORT' }] }`.
 
@@ -46,19 +48,19 @@ It writes:
   `form`, `function` (a method of a local class is `<CLASS>=><METHOD>`; a repeated event block is
   `<EVENT> (<n>)`), the unit's text as SAP holds it; `…: incomplete code` instead for an event
   block read across an `INCLUDE` SAP did not answer, the gap in the index;
-- `<TYPE> <OBJECT> / object <OBJECT>: outline` for each object: its elements and the declarations
-  the outline answers, as JSON;
+- `<TYPE> <OBJECT> / object <OBJECT>: outline and units` for each object, as JSON: its elements,
+  the declarations the outline answers, and its units — each with its URI and description, its
+  level, part, whether it is complete and its segments (each piece's include and lines);
 - `<corpus> / dynamic call candidates`: JSON `{ corpus, candidates }`, each candidate the unit,
   the line in the unit (and in its include), the statement and its kind — `CALL FUNCTION <var>`,
   `CALL METHOD (…)`, `PERFORM (…) IN PROGRAM`, `SUBMIT (…)`, `CREATE OBJECT … TYPE (…)`: a call
   whose target is known only at run time;
-- `<corpus> / corpus index`: JSON listing every resource above with its URI and description, each
-  object (with `root`, its hop and the reference that reached it; the names no search found, in
-  `not_followed`), each
-  unit with its object, level, part, whether it is complete and its segments (each piece's include
-  and lines), the objects not read (a table, an include, …) and the gaps (a unit, or an `INCLUDE`
-  of one, SAP did not answer, with SAP's error; with `root`, an object of the walk that could not
-  be read).
+- `<corpus> / corpus index`: JSON listing each object's resource with its URI and description and
+  its count of units (with `root`, its hop and the reference that reached it; the names no search
+  found, in `not_followed`; `by_depth`), the candidates' URI, the objects not read (a table, an
+  include, …) and the gaps (a unit, or an `INCLUDE` of one, SAP did not answer, with SAP's error;
+  with `root`, an object of the walk that could not be read). Every resource the corpus wrote is
+  reached from it: the objects' resources name their units.
 
 ## dependency-graph
 
@@ -115,8 +117,9 @@ description up to the colon (`CLAS ZCL_X / method RUN`); a target outside the co
 
 Run `corpus` on the scope first — `root` to start from one report or object and take in what it
 reaches —, then `dependency-graph` with the `index_uri` it answered. The corpus index is all that
-passes between them: the graph reads the units and outlines it lists, so it covers the whole walk.
-The chain leaves in resources the corpus (each unit's full code, each object's outline, the
+passes between them: the graph reads the objects' resources it lists and their units, so it covers
+the whole walk.
+The chain leaves in resources the corpus (each unit's full code, each object's outline and units, the
 dynamic-call candidates, the index) and `<corpus> / dependency graph`. The candidates are the
 dependencies the graph cannot see.
 
@@ -124,6 +127,6 @@ dependencies the graph cannot see.
 
 Run `corpus` on the scope first — `root` to start from one report or object and take in what it
 reaches —, then `call-graph` with the `index_uri` it answered. The corpus index is all that passes
-between them: the graph reads the units it lists, so it covers the whole walk. The chain leaves in
-resources the corpus (each unit's full code, each object's outline, the dynamic-call candidates,
+between them: the graph reads the units its objects' resources list, so it covers the whole walk. The chain leaves in
+resources the corpus (each unit's full code, each object's outline and units, the dynamic-call candidates,
 the index) and `<corpus> / call graph`. The candidates are the calls the graph cannot follow.

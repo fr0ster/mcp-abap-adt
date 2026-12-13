@@ -350,6 +350,7 @@ export const WALK: readonly FixtureObject[] = [
       [
         'START-OF-SELECTION.',
         "  CALL FUNCTION 'Z_FM'.",
+        '  zcl_nowhere=>run( ).',
         '  PERFORM f IN PROGRAM zother.',
         '  SUBMIT zsub AND RETURN.',
         '  CALL FUNCTION lv_dynamic.',
@@ -686,6 +687,8 @@ export class FixtureServer {
           : refused('GetProgram: the fixture serves the metadata only');
       case 'SearchObject':
         return searched(args);
+      case 'DescribeByList':
+        return described(args);
       case 'HandlerSystem':
         return text(args, 'action') === 'search_object'
           ? searched(args)
@@ -799,7 +802,7 @@ function metadataOf(name: string | undefined, compact: boolean): McpResult {
   const database =
     object.logicalDatabase === undefined
       ? ''
-      : `<program:logicalDatabase><program:ref adtcore:name="${object.logicalDatabase}" adtcore:type="LDBA/LDB"/></program:logicalDatabase>`;
+      : `<program:logicalDatabase program:selectionScreen="903"><program:ref adtcore:name="${object.logicalDatabase}"/></program:logicalDatabase>`;
   const metadata = `<?xml version="1.0" encoding="utf-8"?><program:abapProgram xmlns:program="http://www.sap.com/adt/programs/programs" xmlns:adtcore="http://www.sap.com/adt/core" adtcore:name="${object.name}" adtcore:type="PROG/P">${database}</program:abapProgram>`;
   const body = JSON.stringify({
     success: true,
@@ -840,11 +843,7 @@ function searched(args: JsonValue): McpResult {
           object_type: 'FUGR/FF',
           object_name: unit.name,
           package: PACKAGE,
-          parent: {
-            object_type: 'FUGR/F',
-            object_name: object.name,
-            package: PACKAGE,
-          },
+          parent: null,
           uri: `/sap/bc/adt/functions/groups/${object.name.toLowerCase()}/fmodules/${unit.name.toLowerCase()}`,
           role: 'result',
           description: unit.name,
@@ -858,4 +857,66 @@ function searched(args: JsonValue): McpResult {
     totals: { objects: items.length },
     errors: [],
   });
+}
+
+/** The hits of `name`, as the search finds them: objects of that name, and function modules. */
+function hitsOf(name: string): { type: string; name: string; uri: string }[] {
+  const hits: { type: string; name: string; uri: string }[] = [];
+  for (const object of [...OBJECTS, ...LISTED, ...WALK]) {
+    if (object.name === name) {
+      hits.push({ type: object.type, name: object.name, uri: object.include });
+    }
+    for (const unit of object.units) {
+      if (unit.type === 'FUGR/FF' && unit.name === name) {
+        hits.push({
+          type: 'FUGR/FF',
+          name: unit.name,
+          uri: `/sap/bc/adt/functions/groups/${object.name.toLowerCase()}/fmodules/${unit.name.toLowerCase()}`,
+        });
+      }
+    }
+  }
+  return hits;
+}
+
+/**
+ * DescribeByList at detail medium, as the live system answers it: one text
+ * entry per object asked, `{ name, results: [ the parsed search document ] }`,
+ * the hits under `adtcore:objectReferences` / `adtcore:objectReference`.
+ */
+function described(args: JsonValue): McpResult {
+  const objects = member(args, 'objects');
+  if (!Array.isArray(objects)) return refused('objects required');
+  return {
+    content: objects.map((each) => {
+      const name = (text(each, 'name') ?? '').toUpperCase();
+      const references = hitsOf(name).map((hit) => ({
+        '@': {
+          'adtcore:uri': hit.uri,
+          'adtcore:type': hit.type,
+          'adtcore:name': hit.name,
+          'adtcore:packageName': PACKAGE,
+        },
+      }));
+      const document =
+        references.length === 0
+          ? { '@': { 'xmlns:adtcore': 'http://www.sap.com/adt/core' } }
+          : {
+              'adtcore:objectReference': references,
+              '@': { 'xmlns:adtcore': 'http://www.sap.com/adt/core' },
+            };
+      return {
+        type: 'text',
+        text: JSON.stringify({
+          name,
+          results: [
+            {
+              '?xml': { '@': { version: '1.0', encoding: 'utf-8' } },
+              'adtcore:objectReferences': document,
+            },
+          ],
+        }),
+      };
+    }),
+  };
 }

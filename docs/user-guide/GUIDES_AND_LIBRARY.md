@@ -131,7 +131,7 @@ listed.
 
 ### analytics
 
-Three scripts: `corpus`, `dependency-graph` and `call-graph`, each in a core and a compact version
+Five scripts: `corpus`, `dependency-graph`, `call-graph`, `excerpt` and `impact`, each in a core and a compact version
 (the compact `corpus` reads through `HandlerGet` and `HandlerGetPartial`). The catalog
 `mcp-abap://library/analytics` carries the text below.
 
@@ -147,11 +147,11 @@ one call at a time. An error of a tool ends the run with that error.
 
 #### corpus
 
-Answers: what code does this package, this set of objects, or everything one report or object
-reaches hold — unit by unit. Use it before any analysis that reads code, so the code is read from
+Answers: what code does this package, this set of objects, this development (a transport
+request), or everything one report or object reaches hold — unit by unit. Use it before any analysis that reads code, so the code is read from
 SAP once and kept in resources.
 
-- **Scope**, one of three:
+- **Scope**, one of four:
   - `root` — **the way to start from a single report or object** (`{ type, name }`, `type` one of
     `CLAS`, `INTF`, `PROG`, `FUGR`, or `FUNC` for a function module): the corpus reads the root,
     then every object its code names statically — a function module's function group, the
@@ -162,18 +162,24 @@ SAP once and kept in resources.
     call whose target is held in a variable is not followed: it stays a candidate. An `INCLUDE` is
     read with its main program. The names of one hop are resolved together (core: one
     `DescribeByList`; compact: one search per name, in parallel);
+  - `transport` — **one development**: the objects of a transport request (or task). An entry for
+    a part of a class (a method, a section) reads the class; one for a function module, its
+    function group; an entry of another kind is named among the objects not read;
   - `package` — a package's classes, interfaces, programs and function groups; with
     `subpackages: true`, its subpackages' too;
   - `objects` — a list of `{ type, name }`, `type` one of `CLAS`, `INTF`, `PROG`, `FUGR`.
 - **`name`** (optional) names the corpus; by default `<TYPE> <root> and what it reaches`,
-  `DEVC <package>`, or the first object.
+  `TRANSPORT <request>`, `DEVC <package>`, or the first object.
 - Example: `{ root: { type: 'PROG', name: 'ZMY_REPORT' }, parallel: 4 }`, or
+  `{ transport: 'DEVK900123', parallel: 4 }`, or
   `{ package: 'ZMY_PACKAGE', parallel: 4 }`, or
   `{ objects: [{ type: 'CLAS', name: 'ZCL_MY_CLASS' }, { type: 'PROG', name: 'ZMY_REPORT' }] }`.
 
 It reads each object's outline, then all its units of code in one read: every method
 implementation (a local class's too), event block, FORM and function module, whole. An event block
-that holds an `INCLUDE` is read across it, piece by piece.
+that holds an `INCLUDE` is read across it, piece by piece. A function group's `L<group>TOP` include,
+and a program's include named `…TOP`, is read too, as the object's `declarations` unit: its types,
+constants and data. A program's logical database is read from its metadata.
 
 It returns `{ index_uri, candidates_uri, objects, units, resources, candidates, gaps, not_read }`:
 the URI of the corpus index, the URI of the dynamic-call candidates, and counts; with `root` also
@@ -182,7 +188,7 @@ the URI of the corpus index, the URI of the dynamic-call candidates, and counts;
 It writes:
 
 - `<TYPE> <OBJECT> / <level> <PART>: full code` for each unit, `level` one of `method`, `event`,
-  `form`, `function` (a method of a local class is `<CLASS>=><METHOD>`; a repeated event block is
+  `form`, `function`, `declarations` (a method of a local class is `<CLASS>=><METHOD>`; a repeated event block is
   `<EVENT> (<n>)`), the unit's text as SAP holds it; `…: incomplete code` instead for an event
   block read across an `INCLUDE` SAP did not answer, the gap in the index;
 - `<TYPE> <OBJECT> / object <OBJECT>: outline and units` for each object, as JSON: its elements,
@@ -192,8 +198,10 @@ It writes:
   the line in the unit (and in its include), the statement and its kind — `CALL FUNCTION <var>`,
   `CALL METHOD (…)`, `PERFORM (…) IN PROGRAM`, `SUBMIT (…)`, `CREATE OBJECT … TYPE (…)`: a call
   whose target is known only at run time;
-- `<corpus> / corpus index`: JSON listing each object's resource with its URI and description and
-  its count of units (with `root`, its hop and the reference that reached it; the names no search
+- `<corpus> / corpus index`: JSON listing each object's resource with its URI and description, its
+  count of units, its **package** and its **hop** from the root (0 outside `root`) — so the scope can
+  be narrowed without reading a unit —, a program's `logical_database` (with
+  `logical_database_program`) (with `root` also the reference that reached it; the names no search
   found, in `not_followed`; `by_depth`), the candidates' URI, the objects not read (a table, an
   include, …) and the gaps (a unit, or an `INCLUDE` of one, SAP did not answer, with SAP's error;
   with `root`, an object of the walk that could not be read). Every resource the corpus wrote is
@@ -237,7 +245,8 @@ flow through the code, or to find what reaches a unit.
 The calls come from the code of the units: `PERFORM` (in the same program, or `IN PROGRAM`),
 `CALL FUNCTION` with a literal name, static method calls (`ZCL_X=>M( )`, `CALL METHOD`), and calls of
 the class's own methods (`M( )`, `me->M( )`) — in each member of a chain and each expression inside
-a string template. A call through an instance reference (`lo_x->M( )`) is listed as unresolved,
+a string template. A report's `GET <node>` event has an edge to its logical database's
+`PUT_<node>` form (kind `logical-database`), the program the corpus read from the report's metadata. A call through an instance reference (`lo_x->M( )`) is listed as unresolved,
 since its class is known at run time. The dynamic part of a call — a name held in a variable,
 `(lv_name)` — is no edge; the statement's other calls are. A chain member's call is at the member's
 own line.
@@ -249,6 +258,61 @@ incomplete_units }`. A node is a unit, `{ id, object_type, object_name, level, p
 complete }`, its `id` the unit's
 description up to the colon (`CLAS ZCL_X / method RUN`); a target outside the corpus is a node with
 `in_corpus: false` and no URI. An edge is `{ from, to, kind, lines }`.
+
+#### excerpt
+
+Answers: the evidence — the lines of code that show a point, each with its include and its line
+there. Use it to quote code already read: it reads only the corpus's resources, never SAP again.
+
+- **`index`**: the URI of a corpus index.
+- **`take`**: a list, each `{ unit | include, from?, to?, pattern? }`:
+  - `unit` — a unit's id as the corpus names it (`CLAS ZCL_X / method RUN`); `from` and `to` are
+    lines of the unit;
+  - `include` — an include's name or URI; `from` and `to` are lines of the include;
+  - `pattern` — a text a line must hold, case ignored (plain text, never a pattern language). With
+    `pattern` and neither `unit` nor `include`, every unit of the corpus is searched: the search of
+    code already read.
+- Example: `{ index: '<index_uri>', take: [{ unit: 'PROG ZMY_REPORT / event START-OF-SELECTION',
+  from: 1, to: 20 }, { pattern: 'BAPI_' }], parallel: 4 }`.
+
+A unit's lines are mapped to their include and line through the unit's segments, so a line of an
+event block read across an `INCLUDE` names the include it is in.
+
+It returns `{ excerpts_uri, excerpts, lines }`: the URI of the excerpts and their counts.
+
+It writes `<corpus> / excerpts`: JSON `{ corpus, index_uri, excerpts }`, each excerpt
+`{ take, unit, lines }` and each line `{ unit_line, include, include_line, text }`.
+
+#### impact
+
+Answers: the impact of a development — what uses its objects, what uses those, and so on: the
+reverse dependency graph. Use it before a change, to see what it may touch. It reports the uses;
+the judgement of the impact stays with the reader.
+
+- **Targets**, one of two:
+  - `index` — a corpus index: its classes, interfaces and programs, and its function groups'
+    function modules, are the targets;
+  - `targets` — a list of `{ type, name }`, `type` one of `CLAS`, `INTF`, `PROG`, or `FUNC` for a
+    function module (named `GROUP|FM`, or with `group`, or its group found by a search).
+- **`depth`** (optional) stops after that many hops of users; absent, the walk follows the users
+  until it finds no new one: the full closure.
+- Example: `{ targets: [{ type: 'CLAS', name: 'ZCL_MY_CLASS' }], parallel: 4 }`, or
+  `{ index: '<index_uri>', depth: 1, parallel: 4 }`.
+
+Each hop asks where-used once for all its targets — a function module in its `GROUP|FM` form,
+never by its plain name first —, then, for each target and user, where-used inside that one user:
+the lines it uses the target on, each with its include and line, read by SAP's own snippet read
+(no whole source is read). The users that can themselves be used — classes, interfaces, programs,
+includes, function modules, structures, tables, table types, data elements, CDS views — are the
+next hop's targets; each is asked once.
+
+It returns `{ graph_uri, targets, users, edges, gaps, by_depth }`: the URI of the graph and its
+counts, the targets and users of each hop.
+
+It writes `<targets> / reverse dependency graph`, `<targets>` the corpus's name or the first target:
+JSON `{ targets, nodes, edges, gaps }`. A node is `{ id, type, name, package, depth }`; an edge is
+`{ target, user, package, include, line, statement }`, one per line a user uses a target on (a use
+not in code has no include, line or statement); a gap is a where-used SAP refused.
 
 #### composition: corpus, dependency-graph
 
@@ -267,6 +331,23 @@ reaches —, then `call-graph` with the `index_uri` it answered. The corpus inde
 between them: the graph reads the units its objects' resources list, so it covers the whole walk. The chain leaves in
 resources the corpus (each unit's full code, each object's outline and units, the dynamic-call candidates,
 the index) and `<corpus> / call graph`. The candidates are the calls the graph cannot follow.
+
+#### composition: corpus, dependency-graph, call-graph, excerpt
+
+Documenting a development: run `corpus` with `root` (from its report or main object) or with
+`transport` (its request), then `dependency-graph` and `call-graph` on the `index_uri` it answered,
+then `excerpt` on the same index for the evidence — the lines each point of the documentation rests
+on, with their includes and lines. The index is all that passes between them; the graphs and the
+excerpts read only the corpus's resources. The chain leaves in resources the corpus, the two graphs
+and `<corpus> / excerpts`.
+
+#### composition: corpus, impact, excerpt
+
+The impact of a development: run `corpus` (`transport`, `root` or `objects`) on it, then `impact`
+with the `index_uri` it answered — the reverse dependency graph of its objects —, then `excerpt` on
+the same index for the lines of the development that the users depend on. The chain leaves in
+resources the corpus, `<corpus> / reverse dependency graph` and `<corpus> / excerpts`; the uses in
+the reverse graph name their own includes and lines.
 
 ## On our binaries
 

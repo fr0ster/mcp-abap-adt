@@ -22,10 +22,12 @@ let SOURCES = join(PACKAGE, 'scripts');
 let TARGET = join(PACKAGE, 'src', 'shipped.ts');
 // `--sources <dir>` and `--out <file>`: another tree, for the generator's
 // own test; the defaults are the package's.
+let explicitSources = false;
 const argv = process.argv.slice(2);
 for (let i = 0; i < argv.length; i += 1) {
   if (argv[i] === '--sources' && i + 1 < argv.length) {
     SOURCES = argv[i + 1];
+    explicitSources = true;
     i += 1;
   } else if (argv[i] === '--out' && i + 1 < argv.length) {
     TARGET = argv[i + 1];
@@ -96,6 +98,14 @@ function sortedEntries(dir) {
 
 const scripts = [];
 const useTexts = [];
+// The package's own scripts/ may be absent (no script yet); a tree named
+// with --sources must be there.
+if (
+  explicitSources &&
+  (!existsSync(SOURCES) || !statSync(SOURCES).isDirectory())
+) {
+  fail(`--sources ${SOURCES}: not a directory`);
+}
 if (existsSync(SOURCES)) {
   for (const group of sortedEntries(SOURCES)) {
     const groupDir = join(SOURCES, group);

@@ -88,4 +88,21 @@ describe('the generator', () => {
     assert.ok(run.stderr.includes('@group'), run.stderr);
     assert.equal(run.written, false);
   });
+
+  it('refuses a --sources that is not a directory, naming it, and writes nothing', () => {
+    const out = join(work, 'never.ts');
+    for (const sources of [
+      join(work, 'no-such-tree'),
+      GENERATOR, // a file, not a directory
+    ]) {
+      const run = spawnSync(
+        process.execPath,
+        [GENERATOR, '--sources', sources, '--out', out],
+        { encoding: 'utf8' },
+      );
+      assert.notEqual(run.status, 0, sources);
+      assert.ok(run.stderr.includes(sources), run.stderr);
+      assert.equal(existsSync(out), false);
+    }
+  });
 });

@@ -73,6 +73,7 @@ import {
   type SystemContextRules,
 } from '../requestSystemResolution.js';
 import { READ_RESOURCE, ResourceHandlersGroup } from '../resources/group.js';
+import { guideToolsGroup } from '../resources/guideTools.js';
 import {
   type IResourceStore,
   offeredResourceScopes,
@@ -1053,7 +1054,11 @@ export class HandlerExporter {
       ),
     );
     const handed = this.handedOut(key, 'model', viewOf);
-    const entries = handed.map((entry) => this.wrapEntry(entry));
+    // The guide tools last, from this list's view of the others.
+    const guides = this.guideEntries(key, viewOf);
+    const entries = [...handed, ...guides].map((entry) =>
+      this.wrapEntry(entry),
+    );
     if (key !== undefined) this.sessions.set(entries, key);
     return entries;
   }
@@ -1263,6 +1268,57 @@ export class HandlerExporter {
           ),
       };
     });
+  }
+
+  /**
+   * FindGuide, ReadGuide and FindTool of a path (owner, 2026-12-13), from
+   * the providers' guide pages and tool cards in the path's view of its
+   * other tools (`viewOf`, built here), through the model's access filter;
+   * each call reads through the path's resource port. None without
+   * resources or where no provider offers guidance.
+   */
+  private guideEntries(
+    key: SessionKey | undefined,
+    viewOf: ViewOf,
+  ): HandlerEntry[] {
+    const resources = this.resources;
+    if (resources === undefined || this.resourceProviders.length === 0) {
+      return [];
+    }
+    const view = viewOf();
+    const group = guideToolsGroup(
+      { connection: noConnection, logger: this.logger },
+      this.resourceProviders.flatMap(
+        (provider) => provider.guidePages?.(view) ?? [],
+      ),
+      this.resourceProviders.flatMap(
+        (provider) => provider.toolCards?.(view) ?? [],
+      ),
+    );
+    if (group === undefined) return [];
+    return this.filterImplicitGroups([group])
+      .flatMap((each) => each.getHandlers())
+      .map((entry) => {
+        const original = entry.call;
+        return {
+          ...entry,
+          // A resource tool's way: no connection, the path's port.
+          scriptResource: true,
+          call: (context, args) =>
+            original(
+              {
+                ...context,
+                resources: this.resourcePort(
+                  resources,
+                  key,
+                  currentRequestSignal() ?? new AbortController().signal,
+                  viewOf,
+                ),
+              },
+              args,
+            ),
+        };
+      });
   }
 
   /**
@@ -1932,6 +1988,46 @@ export class HandlerExporter {
       }
     }
     registeredHere = served;
+    // The guide tools last, from this registration's view of the others.
+    for (const entry of this.guideEntries(sessionKey, viewOf)) {
+      const listed = listedTool(entry.toolDefinition, kind);
+      if (!listed.listed) continue;
+      try {
+        registered.push(
+          registerStructuredTool(
+            server,
+            entry.toolDefinition.name,
+            {
+              description: listed.description,
+              inputSchema: listed.inputSchema,
+              outputSchema: listed.outputSchema,
+              ...listed.search,
+              annotations: readOnlyHintAnnotations(
+                entry.toolDefinition,
+                this.readOnlyHint,
+              ),
+            },
+            this.structuredContent,
+            (args: ToolArgs, extra) =>
+              runWithRequestSignal(extra.signal, async () => {
+                try {
+                  return plainToolAnswer({
+                    result: await entry.call(
+                      { connection: noConnection, logger: this.logger },
+                      args,
+                    ),
+                  });
+                } catch (thrown) {
+                  return plainToolAnswer({ thrown });
+                }
+              }),
+          ),
+        );
+      } catch {
+        for (const tool of registered) tool.remove();
+        throw new Error(SCRIPT_TOOL_NAME_TAKEN_WORDS);
+      }
+    }
     if (resources.length > 0) {
       this.registrations.set(server, { key: sessionKey, viewOf });
     }

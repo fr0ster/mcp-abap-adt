@@ -18,8 +18,23 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const PACKAGE = dirname(dirname(fileURLToPath(import.meta.url)));
-const SOURCES = join(PACKAGE, 'scripts');
-const TARGET = join(PACKAGE, 'src', 'shipped.ts');
+let SOURCES = join(PACKAGE, 'scripts');
+let TARGET = join(PACKAGE, 'src', 'shipped.ts');
+// `--sources <dir>` and `--out <file>`: another tree, for the generator's
+// own test; the defaults are the package's.
+const argv = process.argv.slice(2);
+for (let i = 0; i < argv.length; i += 1) {
+  if (argv[i] === '--sources' && i + 1 < argv.length) {
+    SOURCES = argv[i + 1];
+    i += 1;
+  } else if (argv[i] === '--out' && i + 1 < argv.length) {
+    TARGET = argv[i + 1];
+    i += 1;
+  } else {
+    console.error(`library:generate: unknown argument: ${argv[i]}`);
+    process.exit(1);
+  }
+}
 const SETS = ['core', 'compact'];
 
 function fail(words) {
@@ -50,6 +65,28 @@ function templateBody(text) {
     .join('\\`')
     .split('${')
     .join('\\${');
+}
+
+/**
+ * The text of the first non-empty `@<tag>` line of the leading `/** … *\/`
+ * block of `code`, as `parseHeader` (`src/header.ts`) reads it; `''` for
+ * none.
+ */
+function headerTag(code, tag) {
+  const start = code.trimStart();
+  if (!start.startsWith('/**')) return '';
+  const end = start.indexOf('*/', 3);
+  if (end === -1) return '';
+  for (const raw of start.slice(3, end).split('\n')) {
+    const trimmed = raw.trim();
+    const line = (trimmed.startsWith('*') ? trimmed.slice(1) : trimmed).trim();
+    if (!line.startsWith(`@${tag}`)) continue;
+    const rest = line.slice(tag.length + 1);
+    // The tag is the whole first word: `@settings` is not `@set`.
+    if (rest !== '' && rest.trim() === rest) continue;
+    if (rest.trim() !== '') return rest.trim();
+  }
+  return '';
 }
 
 /** The names under `dir`, sorted. */
@@ -86,12 +123,23 @@ if (existsSync(SOURCES)) {
         if (!plainName(name)) {
           fail(`${group}/${set}/${file}: a script is <plain name>.js`);
         }
-        scripts.push({
-          group,
-          set,
-          name,
-          code: readFileSync(join(setDir, file), 'utf8'),
-        });
+        const code = readFileSync(join(setDir, file), 'utf8');
+        // The provider serves a script by its path: its header must say
+        // the same group and set.
+        const source = `scripts/${group}/${set}/${file}`;
+        const headerSet = headerTag(code, 'set');
+        const headerGroup = headerTag(code, 'group');
+        if (headerSet !== set) {
+          fail(
+            `${source}: its @set is "${headerSet}", its directory says "${set}"`,
+          );
+        }
+        if (headerGroup !== group) {
+          fail(
+            `${source}: its @group is "${headerGroup}", its directory says "${group}"`,
+          );
+        }
+        scripts.push({ group, set, name, code });
       }
     }
   }

@@ -6,6 +6,11 @@
  * computed from the server's `ProviderView` when it is read.
  */
 export {
+  COMPACT_EXAMPLES,
+  type Example,
+  type ExampleValue,
+} from './compactExamples.js';
+export {
   COMPACT_OPERATION_TEXTS,
   COMPACT_OPERATIONS,
   COMPACT_PARTICULARS,

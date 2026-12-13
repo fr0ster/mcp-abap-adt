@@ -8,7 +8,7 @@
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
 import { noopLogger } from '../../../lib/handlerLogger';
-import type { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
+import type { IHandlersRegistry } from '../../../lib/handlers/interfaces';
 import { registerFreshConnectionFactory } from '../../../lib/packageSessions';
 import type {
   ProviderEntry,
@@ -81,7 +81,7 @@ export function fakeProvider(): ResourceProvider & {
 /** A server instance on an injected connection, serving `registry` and the providers. */
 export class ProviderServer extends BaseMcpServer {
   constructor(options: {
-    readonly registry: CompositeHandlersRegistry;
+    readonly registry: IHandlersRegistry;
     readonly owner?: ScriptRunOwner | undefined;
     readonly providers?: readonly ResourceProvider[] | undefined;
     readonly connection?: IAbapConnection | undefined;

@@ -25,7 +25,7 @@ import { HandlerExporter } from '../../../lib/handlers/HandlerExporter';
 import type { ToolArgs } from '../../../lib/handlers/interfaces';
 import { uriRunnable } from '../../../lib/resources/providerView';
 import type { ScriptToolAnswer } from '../../../lib/scriptRuns/scriptTools';
-import { fullToolSet, registryOf } from '../../../lib/toolSet';
+import { fullToolSet, registryOf, tinyToolSet } from '../../../lib/toolSet';
 import { clientOf } from '../backgroundRuns/harness';
 import {
   type FakeChild,
@@ -274,6 +274,47 @@ describe('a provider on a server instance', () => {
       const start = client.call('RunScript', { script: 'top', wait: false });
       const top = await running(s, 0);
       assert.equal((await start).payload.state, 'running');
+      const nested = await scriptCall(top, 1, 'RunScript', {
+        script_uri: GUIDE_SCRIPT_URI,
+      });
+      assert.equal(nested.isError, true);
+      assert.equal(nested.payload.error, 'resource_not_available');
+      assert.equal(s.runner.children.length, 1);
+      top.done('outer');
+    } finally {
+      await client.close();
+    }
+  });
+
+  it('runs by URI from the model where only its view has ReadResource, and refuses it nested', async () => {
+    const s = standWithStore();
+    const provider = fakeProvider();
+    // tiny: the ceiling keeps ReadResource for the model; the deny reaches
+    // the script view alone.
+    const client = await clientOf(
+      new ProviderServer({
+        registry: registryOf(tinyToolSet, 'stdio', { dataTools: false }, [
+          parseDeniedEntry('ReadResource', 'test'),
+        ]),
+        owner: s.owner,
+        providers: [provider],
+      }),
+    );
+    try {
+      await client.call('ListResources', {});
+      const view = provider.views.at(-1);
+      assert.ok(view !== undefined);
+      assert.ok(view.modelTools.has('ReadResource'));
+      assert.equal(view.scriptTools.has('ReadResource'), false);
+      assert.equal(uriRunnable(view, 'model'), true);
+      assert.equal(uriRunnable(view, 'script'), false);
+      const start = client.call('RunScript', {
+        script_uri: GUIDE_SCRIPT_URI,
+        wait: false,
+      });
+      const top = await running(s, 0);
+      assert.equal((await start).payload.state, 'running');
+      assert.equal(programOf(top), GUIDE_SCRIPT_TEXT);
       const nested = await scriptCall(top, 1, 'RunScript', {
         script_uri: GUIDE_SCRIPT_URI,
       });

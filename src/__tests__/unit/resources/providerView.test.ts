@@ -15,6 +15,7 @@ import {
   compactDataEntries,
   compactReadOnlyEntries,
 } from '@mcp-abap-adt/compact-readonly-entries';
+import * as z from 'zod';
 import {
   matchesQuery,
   PROVIDER_KINDS,
@@ -27,7 +28,9 @@ import {
   parseScriptOnlyEntry,
 } from '../../../lib/access/deniedActions';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
+import { noopLogger } from '../../../lib/handlerLogger';
 import { HandlerExporter } from '../../../lib/handlers/HandlerExporter';
+import type { IHandlersRegistry } from '../../../lib/handlers/interfaces';
 import type { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
 import type { ProviderView } from '../../../lib/resources/providerView';
 import { scriptEligible } from '../../../lib/scriptRuns/eligibility';
@@ -39,8 +42,13 @@ import {
   tinyToolSet,
 } from '../../../lib/toolSet';
 import { clientOf } from '../backgroundRuns/harness';
-import { stand } from '../scriptRuns/runHarness';
-import { fakeProvider, ProviderServer } from './providerStand';
+import { sapConnection, stand } from '../scriptRuns/runHarness';
+import {
+  fakeProvider,
+  GUIDE_INDEX_TEXT,
+  GUIDE_INDEX_URI,
+  ProviderServer,
+} from './providerStand';
 
 afterEach(() => {
   mock.restoreAll();
@@ -250,5 +258,122 @@ describe('the provider view', () => {
     assert.equal(view.may('script', 'RunScript'), false);
     assert.equal(view.may('model', 'GetClass'), false);
     assert.equal(uriRunnable(view, 'model'), false);
+  });
+
+  it('reports the declared family: a compact server with its Handler tools denied is still compact', async () => {
+    const view = await viewOf(compactSet, { owner: {}, denied: ['Handler*'] });
+    assert.equal(
+      [...view.modelTools.keys()].some((name) => name.startsWith('Handler')),
+      false,
+    );
+    assert.ok(view.modelTools.has('ListResources'));
+    assert.equal(view.setKind, 'compact');
+  });
+
+  it('states no run bounds where no start tool is served, though an owner is given', async () => {
+    const view = await viewOf(fullToolSet, {
+      owner: { parallelCalls: 5 },
+      denied: ['RunScript', 'RunScripts'],
+    });
+    assert.equal(view.modelTools.has('RunScript'), false);
+    assert.equal(view.scriptTools.has('RunScript'), false);
+    assert.equal(view.sessionKeys, undefined);
+    assert.equal(view.nestingDepth, undefined);
+  });
+
+  it("on an exporter's handed-out entries: the variant's schema the call is checked against", async () => {
+    const provider = fakeProvider();
+    const entries = new HandlerExporter({
+      systemType: 'cloud',
+      resourceProviders: [provider],
+    }).getHandlerEntries();
+    const list = entries.find(
+      (entry) => entry.toolDefinition.name === 'ListResources',
+    );
+    assert.ok(list !== undefined);
+    await list.call(
+      { connection: sapConnection('from', 'RUN_USER'), logger: noopLogger },
+      {},
+    );
+    const view = provider.views.at(-1);
+    assert.ok(view !== undefined);
+    const schema = view.modelTools.get('GetObjectDraft')?.inputSchema;
+    const properties = Reflect.get(Object(schema), 'properties');
+    const types = Reflect.get(
+      Object(Reflect.get(Object(properties), 'object_type')),
+      'enum',
+    );
+    assert.ok(Array.isArray(types), JSON.stringify(schema));
+    assert.ok(types.includes('CLASS'), JSON.stringify(types));
+    assert.equal(types.includes('PROGRAM'), false);
+    assert.equal(types.includes('INCLUDE'), false);
+  });
+
+  it('states no run bounds on an exporter whose start tools are denied', async () => {
+    const provider = fakeProvider();
+    const entries = new HandlerExporter({
+      systemType: 'onprem',
+      deniedActions: [
+        parseDeniedEntry('RunScript', 'test'),
+        parseDeniedEntry('RunScripts', 'test'),
+      ],
+      scriptRuns: {
+        owner: stand({ parallelCalls: 5 }).owner,
+        tools: { admit: () => ({ allowed: true }) },
+      },
+      resourceProviders: [provider],
+    }).getHandlerEntries();
+    const list = entries.find(
+      (entry) => entry.toolDefinition.name === 'ListResources',
+    );
+    assert.ok(list !== undefined);
+    await list.call(
+      { connection: sapConnection('from', 'RUN_USER'), logger: noopLogger },
+      {},
+    );
+    const view = provider.views.at(-1);
+    assert.ok(view !== undefined);
+    assert.equal(view.sessionKeys, undefined);
+    assert.equal(view.nestingDepth, undefined);
+  });
+
+  it("serves the providers beside an embedder's own registry, its tools in the model's map", async () => {
+    const provider = fakeProvider();
+    const registry: IHandlersRegistry = {
+      registerAllTools(server) {
+        server.registerTool(
+          'MyTool',
+          {
+            description: 'An embedder tool',
+            inputSchema: { order: z.string().describe('An order') },
+          },
+          async () => ({ content: [{ type: 'text', text: 'mine' }] }),
+        );
+      },
+      registerTool() {},
+      getRegisteredTools: () => ['MyTool'],
+    };
+    const client = await clientOf(
+      new ProviderServer({ registry, providers: [provider] }),
+    );
+    try {
+      const names = (await client.list()).tools.map((tool) => tool.name);
+      assert.ok(names.includes('MyTool'));
+      assert.ok(names.includes('ListResources'));
+      assert.ok(names.includes('ReadResource'));
+      const read = await client.call('ReadResource', { uri: GUIDE_INDEX_URI });
+      assert.equal(read.payload.text, GUIDE_INDEX_TEXT);
+      const view = provider.views.at(-1);
+      assert.ok(view !== undefined);
+      const mine = view.modelTools.get('MyTool');
+      assert.ok(mine !== undefined);
+      assert.equal(mine.description, 'An embedder tool');
+      const properties = Reflect.get(Object(mine.inputSchema), 'properties');
+      assert.ok(Object.hasOwn(Object(properties), 'order'));
+      assert.ok(view.modelTools.has('ListResources'));
+      assert.equal(view.setKind, 'core');
+    } finally {
+      await client.close();
+    }
   });
 });

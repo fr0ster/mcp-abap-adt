@@ -395,3 +395,18 @@ function statedBy(group: IHandlerGroup): SapEnvironment | undefined {
     ? group.statedSystemType()
     : undefined;
 }
+
+/**
+ * The family of the tool set `registry` serves, when it declares one: the
+ * declared `ToolSet`'s family on a registry `registryOf` built; else
+ * `undefined`. What a host passes `BaseMcpServer` as `toolSetKind` when it
+ * holds the registry before constructing the server (spec §5): the
+ * instructions and the providers' view then name one family.
+ */
+export function toolSetKindOf(
+  registry: IHandlersRegistry,
+): 'core' | 'compact' | undefined {
+  return registry instanceof CompositeHandlersRegistry
+    ? registry.toolSetKind()
+    : undefined;
+}

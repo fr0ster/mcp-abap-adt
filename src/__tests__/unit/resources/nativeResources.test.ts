@@ -11,16 +11,23 @@
  * transport, a memory store; nothing leaves the process.
  */
 import assert from 'node:assert/strict';
-import { afterEach, describe, it, mock } from 'node:test';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, afterEach, before, describe, it, mock } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { McpServer as SdkMcpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
-import { MemoryResourceStore } from '../../../../server-runtime/src/resourceStore';
+import {
+  MemoryResourceStore,
+  standaloneResourceStore,
+} from '../../../../server-runtime/src/resourceStore';
 import { parseDeniedEntry } from '../../../lib/access/deniedActions';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { HandlerExporter } from '../../../lib/handlers/HandlerExporter';
+import type { IHandlersRegistry } from '../../../lib/handlers/interfaces';
 import type { ResourceProvider } from '../../../lib/resources/providers';
 import { fullToolSet, registryOf } from '../../../lib/toolSet';
 import { sapConnection, stand } from '../scriptRuns/runHarness';
@@ -111,7 +118,7 @@ function toolListing(
   }));
 }
 
-describe('native resources on a server instance (stdio)', () => {
+describe('native resources on a server instance', () => {
   it('serve resources/list only where ListResources is in the model view', async () => {
     const session = await connected(
       new ProviderServer({
@@ -170,12 +177,13 @@ describe('native resources on a server instance (stdio)', () => {
     }
   });
 
-  it('list what ListResources lists without a key, written resources included', async () => {
+  it('list what ListResources lists without a key, written resources included, where the host opts in to stdio', async () => {
     const session = await connected(
       new ProviderServer({
         registry: registry(),
         owner: ownerWithStore(),
         providers: [fakeProvider()],
+        nativeResources: 'stdio',
       }),
     );
     try {
@@ -284,6 +292,108 @@ describe('native resources on a server instance (stdio)', () => {
         ),
         RESOURCE_NOT_FOUND,
       );
+    } finally {
+      await session.close();
+    }
+  });
+});
+
+describe('native resources in the default mode: the providers alone', () => {
+  let directory: string;
+  let scripts: string;
+  before(async () => {
+    directory = await mkdtemp(join(tmpdir(), 'native-default-'));
+    scripts = await mkdtemp(join(tmpdir(), 'native-operator-'));
+    await writeFile(join(scripts, 'operator.js'), 'return "operator"');
+  });
+  after(async () => {
+    await rm(directory, { recursive: true, force: true });
+    await rm(scripts, { recursive: true, force: true });
+  });
+
+  it('list no global and read no global or operator entry', async () => {
+    const s = stand();
+    Object.assign(s.owner, {
+      resources: standaloneResourceStore({
+        directory,
+        scriptDirectory: scripts,
+      }),
+    });
+    const session = await connected(
+      new ProviderServer({
+        registry: registry(),
+        owner: s.owner,
+        providers: [fakeProvider()],
+      }),
+    );
+    try {
+      const global = await session.call('WriteResource', {
+        text: 'return 1',
+        kind: 'script',
+        scope: 'global',
+        description: 'a global script',
+      });
+      assert.equal(global.payload.scope, 'global', JSON.stringify(global));
+      const operator = await session.call('ReadResource', {
+        uri: 'mcp-abap://scripts/operator.js',
+      });
+      assert.equal(
+        operator.payload.scope,
+        'operator',
+        JSON.stringify(operator),
+      );
+      const uris = (await session.client.listResources()).resources.map(
+        (each) => each.uri,
+      );
+      assert.deepEqual(uris, [GUIDE_INDEX_URI, GUIDE_SCRIPT_URI]);
+      for (const uri of [
+        String(global.payload.uri),
+        'mcp-abap://scripts/operator.js',
+      ]) {
+        assert.equal(
+          await errorCodeOf(session.client.readResource({ uri })),
+          RESOURCE_NOT_FOUND,
+          uri,
+        );
+      }
+    } finally {
+      await session.close();
+    }
+  });
+});
+
+describe("a custom registry's own resource tools", () => {
+  it('leave resources/list unserved where the registry registered its own ListResources', async () => {
+    const registry: IHandlersRegistry = {
+      registerAllTools(server) {
+        server.registerTool(
+          'ListResources',
+          { description: "The embedder's own listing" },
+          async () => ({
+            content: [{ type: 'text', text: '{"resources":[]}' }],
+          }),
+        );
+      },
+      registerTool() {},
+      getRegisteredTools: () => ['ListResources'],
+    };
+    const session = await connected(
+      new ProviderServer({
+        registry,
+        owner: ownerWithStore(),
+        providers: [fakeProvider()],
+        nativeResources: 'stdio',
+      }),
+    );
+    try {
+      const own = await session.call('ListResources', {});
+      assert.deepEqual(own.payload, { resources: [] });
+      assert.equal(
+        await errorCodeOf(session.client.listResources()),
+        ErrorCode.MethodNotFound,
+      );
+      const read = await session.client.readResource({ uri: GUIDE_INDEX_URI });
+      assert.equal(read.contents[0]?.uri, GUIDE_INDEX_URI);
     } finally {
       await session.close();
     }

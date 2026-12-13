@@ -17,6 +17,7 @@ import {
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { resetProcessLatchForTests } from '../../lib/activeTools';
+import { CompositeHandlersRegistry } from '../../lib/handlers/registry/CompositeHandlersRegistry';
 import { instructionsFor } from '../../lib/instructions';
 import type { ResourceProvider } from '../../lib/resources/providers';
 import type { ProviderSetKind } from '../../lib/resources/providerView';
@@ -40,7 +41,7 @@ const compactSet = compactToolSetOf({
 const GUIDE_LINE = `The guides: read ${GUIDE_INDEX_URI} first.`;
 
 /** The fake provider, adding one line that names the guide index; records each kind asked. */
-function providerWithLines(): ResourceProvider & {
+function providerWithLines(): ReturnType<typeof fakeProvider> & {
   readonly asked: ProviderSetKind[];
 } {
   const asked: ProviderSetKind[] = [];
@@ -113,10 +114,33 @@ describe('instructions at initialize', () => {
     assert.deepEqual(provider.asked, ['compact']);
   });
 
+  it('name one family in the instructions and the view: the one stated, over the registry it serves', async () => {
+    // The family resolved at construction is the view's too: a core
+    // registry under a stated compact family is compact in both.
+    const provider = providerWithLines();
+    const server = new ProviderServer({
+      registry: coreRegistry(),
+      toolSetKind: 'compact',
+      providers: [provider],
+    });
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: 'view', version: '1.0.0' });
+    await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
+    try {
+      const instructions = client.getInstructions() ?? '';
+      assert.ok(instructions.includes('HandlerScriptRun'), instructions);
+      await client.callTool({ name: 'ListResources', arguments: {} });
+    } finally {
+      await client.close();
+    }
+    assert.equal(provider.views.at(-1)?.setKind, 'compact');
+  });
+
   it('take compact from the script-run tools the host states, without a kind', async () => {
     const instructions = await instructionsOf(
       new ProviderServer({
-        registry: coreRegistry(),
+        // A registry that declares no family.
+        registry: new CompositeHandlersRegistry([]),
         scriptRunTools: { tools: 'compact', scope: 'all' },
       }),
     );

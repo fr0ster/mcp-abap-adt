@@ -73,7 +73,10 @@ export {
 // Interfaces
 export * from './interfaces.js';
 // Registry implementations
-export { CompositeHandlersRegistry } from './registry/CompositeHandlersRegistry.js';
+export {
+  CompositeHandlersRegistry,
+  toolSetKindOf,
+} from './registry/CompositeHandlersRegistry.js';
 export {
   expositionGroups,
   noConnectionContext,

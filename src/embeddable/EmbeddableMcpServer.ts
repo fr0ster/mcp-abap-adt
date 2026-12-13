@@ -30,7 +30,10 @@ import type {
   SapEnvironment,
 } from '../lib/handlers/interfaces.js';
 import { noConnection } from '../lib/handlers/noConnection.js';
-import { CompositeHandlersRegistry } from '../lib/handlers/registry/CompositeHandlersRegistry.js';
+import {
+  CompositeHandlersRegistry,
+  toolSetKindOf,
+} from '../lib/handlers/registry/CompositeHandlersRegistry.js';
 import { registerFreshConnectionFactory } from '../lib/packageSessions.js';
 import type {
   SystemContextResolver,
@@ -502,6 +505,11 @@ export class EmbeddableMcpServer extends BaseMcpServer {
       name: 'mcp-abap-adt',
       version: options.version ?? DEFAULT_VERSION,
       logger: options.logger,
+      // The registry's family: what the instructions and the view name.
+      toolSetKind: toolSetKindOf(registry),
+      // No native resources: this server takes no resource provider, and
+      // a native request names no session of a host's transport (spec §5).
+      nativeResources: false,
       systemType: options.systemType,
       // This instance's own: never merged into the process context.
       systemContext: options.systemContext,

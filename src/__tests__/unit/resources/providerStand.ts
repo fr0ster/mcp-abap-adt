@@ -9,6 +9,7 @@ import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
 import { noopLogger } from '../../../lib/handlerLogger';
 import type { IHandlersRegistry } from '../../../lib/handlers/interfaces';
+import { toolSetKindOf } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
 import { registerFreshConnectionFactory } from '../../../lib/packageSessions';
 import type {
   ProviderEntry,
@@ -91,7 +92,7 @@ export class ProviderServer extends BaseMcpServer {
       | undefined;
     /** The family the instructions name. */
     readonly toolSetKind?: 'core' | 'compact' | undefined;
-    /** Where native resources are served from; absent, stdio. */
+    /** How native resources are served; absent, the providers alone. */
     readonly nativeResources?: 'stdio' | 'http' | 'sse' | undefined;
   }) {
     super({
@@ -105,9 +106,8 @@ export class ProviderServer extends BaseMcpServer {
       ...(options.scriptRunTools !== undefined
         ? { scriptRunTools: options.scriptRunTools }
         : {}),
-      ...(options.toolSetKind !== undefined
-        ? { toolSetKind: options.toolSetKind }
-        : {}),
+      // The registry's family unless the case states one, as the hosts pass it.
+      toolSetKind: options.toolSetKind ?? toolSetKindOf(options.registry),
       ...(options.nativeResources !== undefined
         ? { nativeResources: options.nativeResources }
         : {}),

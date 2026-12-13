@@ -664,10 +664,10 @@ export abstract class BaseMcpServer extends McpServer {
 
   /** The host's resource providers (`resourceProviders`); none by default. */
   private readonly resourceProviders: readonly ResourceProvider[];
-  /** The family the host stated (`toolSetKind`); absent: not stated. */
-  private readonly statedToolSetKind: ProviderSetKind | undefined;
-  /** Where the native resources are served (`nativeResources`). */
-  private readonly nativeResourcesTransport: NativeResourcesTransport;
+  /** The instance's one family (`toolSetKind`), resolved at construction. */
+  private readonly setKind: ProviderSetKind;
+  /** How the native resources are served (`nativeResources`); `false`: none. */
+  private readonly nativeResourcesMode: NativeResourcesTransport | false;
 
   /**
    * Each registered tool as a provider sees it (`ViewTool`), beside
@@ -681,9 +681,7 @@ export abstract class BaseMcpServer extends McpServer {
   private registeredAccess: {
     readonly may: ToolAccess['may'] | undefined;
     readonly ceiling: boolean;
-    /** As the registry declares it; `undefined`: none declared. */
-    readonly setKind: ProviderSetKind | undefined;
-  } = { may: undefined, ceiling: false, setKind: undefined };
+  } = { may: undefined, ceiling: false };
 
   /** The names a registry of its own registered (`registerAllTools`). */
   private readonly registryToolNames = new Set<string>();
@@ -980,25 +978,26 @@ export abstract class BaseMcpServer extends McpServer {
     resourceProviders?: readonly ResourceProvider[] | undefined;
     /**
      * The family of the tool set this instance serves — the core names
-     * (`RunScript`) or the compact ones (`HandlerScriptRun`) —, which its
-     * `instructions` name (spec §5): they are sent at initialize and fixed
-     * here, before any tool is registered, so the host states the family
-     * of the registry it will hand `registerHandlers`. Absent: compact when
-     * the stated script-run tools are (`scriptRunTools`), else core. The
-     * providers' view takes the family the registry declares first.
+     * (`RunScript`) or the compact ones (`HandlerScriptRun`). Resolved once,
+     * here: what the `instructions` name (spec §5; sent at initialize and
+     * fixed at construction, before any tool is registered) and the
+     * family of the providers' view. A host that holds the registry before
+     * constructing the instance passes its family
+     * (`toolSetKindOf(registry)`). Absent: compact when the stated
+     * script-run tools are (`scriptRunTools`), else core.
      */
     toolSetKind?: ProviderSetKind | undefined;
     /**
-     * The transport this instance's native `resources/list` and
-     * `resources/read` are served on (spec §5). `stdio` (the default; an
-     * embedder's connected transport too): the store's resources of the
-     * instance's session and the providers' entries, as `ListResources` and
-     * `ReadResource` answer them. `http` and `sse`: the providers' entries
-     * alone — a session is named there only by its `state_handle`, which a
-     * native request cannot carry. Each method is served only where its
-     * tool is in the model's view.
+     * Whether and how this instance serves the native `resources/list` and
+     * `resources/read` (spec §5), each only where its own tool of that
+     * name is in the model's view. Absent, `http` or `sse`: the providers'
+     * entries alone — a native request names no session (over Streamable
+     * HTTP a session is named only by its `state_handle`). `stdio`: an
+     * explicit opt-in for a host whose instance is one session (stdio's
+     * launcher): the store's resources that session reaches too, as
+     * `ListResources` and `ReadResource` answer them. `false`: none.
      */
-    nativeResources?: NativeResourcesTransport | undefined;
+    nativeResources?: NativeResourcesTransport | false | undefined;
     /**
      * The owner of this instance's batch state, created by the host for this
      * instance alone (never shared between instances): the open batch and
@@ -1158,18 +1157,20 @@ export abstract class BaseMcpServer extends McpServer {
      */
     abapGitRestrictions?: AbapGitRestrictionSignal | undefined;
   }) {
+    // The one family of the instance: its instructions and its providers'
+    // view name it.
+    const setKind: ProviderSetKind =
+      options.toolSetKind ??
+      (options.scriptRunTools?.tools === 'compact' ? 'compact' : 'core');
     super(
       { name: options.name, version: options.version ?? '1.0.0' },
       {
-        // Fixed at construction (the SDK's `ServerOptions`): the family the
-        // host states and the providers it gives (spec §5).
-        instructions: instructionsFor(
-          options.toolSetKind ??
-            (options.scriptRunTools?.tools === 'compact' ? 'compact' : 'core'),
-          options.resourceProviders ?? [],
-        ),
+        // Fixed at construction (the SDK's `ServerOptions`): the family and
+        // the providers the host gives (spec §5).
+        instructions: instructionsFor(setKind, options.resourceProviders ?? []),
       },
     );
+    this.setKind = setKind;
     this.structuredContent = options.structuredContent === true;
     this.readOnlyHint = readOnlyHintOption(options.toolAnnotations);
     const keepAliveMs =
@@ -1212,8 +1213,7 @@ export abstract class BaseMcpServer extends McpServer {
     this.resourceScopes =
       resourceStore === undefined ? [] : offeredResourceScopes(resourceStore);
     this.resourceProviders = [...(options.resourceProviders ?? [])];
-    this.statedToolSetKind = options.toolSetKind;
-    this.nativeResourcesTransport = options.nativeResources ?? 'stdio';
+    this.nativeResourcesMode = options.nativeResources ?? 'http';
     this.scriptRunTools = options.scriptRunTools;
     this.scriptRunStrategy = options.scriptRunStrategy;
     this.state = new InstanceState({
@@ -2760,9 +2760,6 @@ export abstract class BaseMcpServer extends McpServer {
       this.registeredAccess = {
         may: handlersRegistry.accessMay(),
         ceiling: handlersRegistry.hasModelCeiling(),
-        // As the registry declares it (its `ToolSet`); a registry that
-        // declares none takes the family the host stated.
-        setKind: handlersRegistry.toolSetKind(),
       };
       this.builtProviderView = undefined;
       const groups = [
@@ -2818,12 +2815,19 @@ export abstract class BaseMcpServer extends McpServer {
    * custom registry's own resource tools stay its own.
    */
   private serveNativeResources(): void {
-    if (!this.servesResources()) return;
+    const mode = this.nativeResourcesMode;
+    if (mode === false || !this.servesResources()) return;
+    const view = this.providerView();
+    // Only a tool of the server's own answers through the port the native
+    // methods use: a name a custom registry registered itself answers as
+    // that registry decides, so its native method is not served.
+    const modelTools = new Map(view.modelTools);
+    for (const name of this.registryToolNames) modelTools.delete(name);
     registerNativeResources(
       this,
-      () => this.nativeResourcePort(),
-      this.providerView(),
-      this.nativeResourcesTransport,
+      () => this.nativeResourcePort(mode),
+      { ...view, modelTools },
+      mode,
     );
   }
 
@@ -2832,9 +2836,9 @@ export abstract class BaseMcpServer extends McpServer {
    * stdio; over HTTP and SSE the providers alone, no session key
    * (`providers-only`).
    */
-  private nativeResourcePort(): ResourceTools {
+  private nativeResourcePort(mode: NativeResourcesTransport): ResourceTools {
     const signal = currentRequestSignal() ?? new AbortController().signal;
-    if (this.nativeResourcesTransport === 'stdio') {
+    if (mode === 'stdio') {
       return this.resourcePortOf(this.callSessionKey(), signal);
     }
     return resourceTools({
@@ -3957,13 +3961,8 @@ export abstract class BaseMcpServer extends McpServer {
         ? owner
         : undefined;
     const view = providerViewOf({
-      // The declared `ToolSet`'s family; else the family the host stated
-      // (`toolSetKind`); else the script-run tools it stated
-      // (`scriptRunTools`); else core.
-      setKind:
-        access.setKind ??
-        this.statedToolSetKind ??
-        (this.scriptRunTools?.tools === 'compact' ? 'compact' : 'core'),
+      // The family resolved at construction, as the instructions name it.
+      setKind: this.setKind,
       registered: { model: [...this.modelViewTools.values()], script },
       may: may === undefined ? () => true : may,
       ceiling: access.ceiling,

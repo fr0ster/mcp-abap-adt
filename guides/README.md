@@ -42,8 +42,9 @@ its layers, and that the `scripts` guide names the way to work.
 No layer repeats another. A **tool hint** is a short handwritten text (one for the core names, one
 for compact), then the tools this server allows for that object class. A **use case** says which
 library script to start with, how to compose scripts, what to read next with which tools and how to
-shape the answer, linking hints and workarounds instead of repeating them. A **workaround** exists
-only where the handler code offers no tool for the work.
+shape the answer, linking hints and workarounds instead of repeating them. A **workaround** is a helper
+class that calls standard function modules, and exists only where the handler code offers no tool
+for the work; a table read is a tool, named in the data hints.
 
 Everything is computed from the server's `ProviderView` when it is read: the tools the model and a
 script may call, as registered — their descriptions and input schemas already lack what the access
@@ -58,9 +59,10 @@ configuration denies. The guides add no check of their own:
   and an example, not its description;
 - an example is the first of `COMPACT_EXAMPLES` (verified least arguments per route) whose route
   the caller's registered schema still offers; with none, no example;
-- a use case or workaround names a tool, a hint, a workaround or a library script only where it is
-  served; a step that needs one that is not is left out, and a page whose requirements are not
-  served is neither listed nor read;
+- a use case or workaround names a tool, a value, a hint, a workaround or a library script only
+  where it is served; a step that needs one that is not is left out whole, and a page whose
+  requirements are not served is neither listed nor read; a compact value counts where the
+  registered schema offers it, in its `enum` or as its `const`;
 - the fixed words (the index, the `scripts` guide) name a tool, a debugger operation or a run by URI
   only where the caller's tools offer it;
 - a guide with nothing left is neither listed nor read.

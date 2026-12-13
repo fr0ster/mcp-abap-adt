@@ -56,11 +56,13 @@ on instead of saying what they say.
   compose scripts, what to read next with which tools, and how to shape the answer. It names a
   library script by its URI, and the catalog that holds its args, only where the library serves it.
   `explain-report` is written in general terms, for any program.
-- **A workaround** covers what ADT offers no tool for: a helper class that runs code no tool runs (a
-  function module, a report with selection values), a sequence of runs that must share state,
-  customizing (SPRO), application and job logs. Where a tool already covers the work — short
-  dumps, a program's text elements, the system messages and the SAP Gateway error log — there is no
-  workaround; the tool hint names it.
+- **A workaround** covers what ADT offers no tool for: a helper class that calls standard function
+  modules — code no tool runs (a function module, a report with selection values), a sequence of
+  runs that must share state, customizing values standard logic computes, application log messages
+  and job logs. It needs a class to be created and run, so a read-only binary serves none. Where a
+  tool already covers the work — a table read (the data hints name the SQL read, customizing kept
+  in plain tables included), short dumps, text elements, system messages, the SAP Gateway error
+  log — there is no workaround; the tool hint names it.
 - **The `scripts` guide** is the script hint. It names the run tools of the binary (`RunScript`,
   `RunScripts`; compact `HandlerScriptRun`, `HandlerScriptRuns`) and `WriteScript` only where the
   model has them, the session keys a script may use (`{ session: n }`, n from 0 to the bound minus
@@ -70,9 +72,10 @@ on instead of saying what they say.
 
 The guides follow the access configuration: a denied tool is neither listed nor described (the
 fixed words of a guide name a tool only where the caller has it), a compact hint shows only the
-values the tool's registered schema still offers, a use case or workaround leaves out a step whose
-tool, hint or workaround is not served and links only to what is, and a guide with nothing left is
-neither listed nor read ([Access restrictions](ACCESS_RESTRICTIONS.md#guides)). The server's
+values the tool's registered schema still offers (its `enum`, or its `const` where one is left), a
+use case or workaround leaves out whole a step whose tool, value, hint or workaround is not served
+and links only to what is, a page whose purpose is not served is not listed, and a guide with
+nothing left is neither listed nor read ([Access restrictions](ACCESS_RESTRICTIONS.md#guides)). The server's
 instructions add two lines for the guides: where the index is, with its layers, and that the
 `scripts` guide names the way to work.
 

@@ -216,11 +216,16 @@ export function runDebugger(options: {
   /**
    * An open of the run's debugger: awaited only until the cleanup begins —
    * the open runs on, and its connection is ended on arrival —; the
-   * cleanup's own opens (under its permit) are awaited whole.
+   * cleanup's own opens (under its permit) are awaited whole, and none is
+   * made once the host's shutdown began.
    */
   const gated =
     <O, S>(open: Open<O, S>): Open<O, S> =>
     (origin, session) => {
+      // The host's shutdown began — the owner's `killAll()` too, which sets
+      // no process latch —: no connection is opened any more, the
+      // cleanup's own included.
+      if (shutdownBegan) return Promise.reject(new RequestAbortedError());
       if (hasCleanupPermit(run)) return open(origin, session);
       if (stopped()) return Promise.reject(new RequestAbortedError());
       return raceRequestSignal(open(origin, session), closing.signal);

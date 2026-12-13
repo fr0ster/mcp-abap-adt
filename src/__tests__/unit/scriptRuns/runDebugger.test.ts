@@ -1319,6 +1319,38 @@ describe("races at the run's end", () => {
     assert.equal(count(d.world.calls, 'stopListener'), 1);
   });
 
+  it("the owner's killAll while the cleanup of a run that holds a caught debuggee is under way: no connection is opened and no debugger request is sent", async () => {
+    const d = debugStand();
+    const run = await running(d);
+    run.child.call(1, 'HandlerDebugSession', {
+      kind: 'abap',
+      operation: 'listen',
+      hold_seconds: 60,
+    });
+    await until(() => d.world.polls.length === 1);
+    d.world.polls[0]?.resolve(LISTEN_CATCH());
+    assert.notEqual((await answered(run.child, 1)).isError, true);
+    const held = deferred();
+    d.world.override.stopListener = async () => {
+      d.world.calls.push('stopListener');
+      await held.promise;
+      return okResponse(undefined);
+    };
+    void d.s.owner.stop(run.started.handle, d.s.runs, 'stop');
+    await until(() => d.world.calls.includes('stopListener'));
+    d.s.owner.killAll();
+    const sent = d.world.calls.length;
+    const opened = d.world.opened.length;
+    held.resolve();
+    await ended(run.started);
+    await turns(40);
+    // The release of the caught debuggee would take a connection of its
+    // own: none is opened once the shutdown began, and nothing is sent.
+    assert.equal(d.world.opened.length, opened);
+    assert.equal(d.world.calls.length, sent, d.world.calls.join(', '));
+    assert.ok(d.s.events.includes('logoff main1'));
+  });
+
   it("a cleanup under way when the host's shutdown begins sends nothing more", async () => {
     const d = debugStand();
     const run = await running(d);

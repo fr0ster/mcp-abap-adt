@@ -47,17 +47,22 @@ guide follows one operation.
 - **A core or tiny guide** lists each tool with the first sentence of its description. A tool only a
   script reaches (on tiny, every SAP tool) is shown with its call: `mcp.call('GetClass', { class_name })`.
 - **A compact guide** lists each tool with the values of its dispatch field (`object_type`,
-  `action`, `operation`, `target_type`) and one example of its arguments, then a table of what is
-  particular to an object type in that operation (what to activate together, what to read first).
+  `action`, `operation`, `target_type`) — not its description, which lists every type it serves —
+  and an example of its arguments, then a table of what is particular to an object type in that
+  operation (what to activate together, what to read first). An example is the least arguments of
+  one route, taken from a table of examples checked against each tool's handler and schema: the
+  first whose route the registered schema still offers. A tool or route with none shows no example.
   The `search` guide lists `HandlerSystem` with its `search_object`, `search_source` and
   `where_used` actions only.
 - **The `scripts` guide** is the script hint. It names the run tools of the binary (`RunScript`,
   `RunScripts`; compact `HandlerScriptRun`, `HandlerScriptRuns`) and `WriteScript` only where the
   model has them, the session keys a script may use (`{ session: n }`, n from 0 to the bound minus
-  one), sub-runs and the debugger from a script only where a script may call them; on compact it
-  shows `mcp.call('HandlerGet', { object_type, … })`.
+  one), sub-runs and the debugger's wait from a script only where a script may call them, and a run
+  by URI (a library script, a sub-run's `script_uri`) only where the caller may start one; on
+  compact it shows a `mcp.call('HandlerGet', { object_type, … })` example.
 
-The guides follow the access configuration: a denied tool is neither listed nor described, a
+The guides follow the access configuration: a denied tool is neither listed nor described (the
+fixed words of a guide name a tool only where the caller has it), a
 compact guide shows only the values the tool's registered schema still offers, and a guide with
 nothing left is neither listed nor read ([Access restrictions](ACCESS_RESTRICTIONS.md#guides)). The
 server's instructions add two lines for the guides: where the index is, and that the `scripts`

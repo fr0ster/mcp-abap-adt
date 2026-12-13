@@ -708,7 +708,9 @@ The guides (`mcp-abap://guide/…`, [Guides and the script library](GUIDES_AND_L
 follow the same access decision the dispatcher enforces. They read it from the tools the server
 registered for the model and for scripts, after allow, deny, script-only and the model ceiling:
 
-- a denied tool is neither listed nor described in any guide, nor in the tool-search guide;
+- a denied tool is neither listed nor described in any guide, nor in the tool-search guide; a
+  guide's fixed words (the index, the `scripts` guide) name a tool, a debugger operation or a run
+  by URI only where the caller's tools offer it;
 - on the compact binaries a guide shows only the `object_type`, `action`, `operation` and
   `target_type` values the tool's registered schema still offers, the model's from the model's
   tools and a script's from the script's (a value only a script may use is listed as such);

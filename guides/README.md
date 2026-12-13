@@ -41,13 +41,18 @@ schemas already lack what the access configuration denies. A guide adds no check
 - on compact, a tool's dispatch values (`object_type`, `action`, `operation`, `target_type`) come
   from its registered schema, the model's from the model's tools and a script's from the script's;
   an entry restricted to some values (`HandlerSystem` in `search`) with none of them left counts as
-  absent;
+  absent; a compact tool shows its values and an example, not its description;
+- an example is the first of `COMPACT_EXAMPLES` (verified least arguments per route) whose route
+  the caller's registered schema still offers; with none, no example;
+- the fixed words (the index, the `scripts` guide) name a tool, a debugger operation or a run by URI
+  only where the caller's tools offer it;
 - a guide with nothing left is neither listed nor read.
 
 ## The tables
 
 `CORE_CLASSES` (guide → tools; a tool may be in several classes), `COMPACT_OPERATIONS` (guide →
-`{ tool, values? }`) and `COMPACT_PARTICULARS` (guide → `{ objectClass, note }`, the table after a
+`{ tool, values? }`), `COMPACT_EXAMPLES` (tool → examples, each checked by a test against the
+tool's registered schema on every variant offering its route) and `COMPACT_PARTICULARS` (guide → `{ objectClass, note }`, the table after a
 compact guide's list) are exported. A test holds them to lib's tool sets: every tool they name is
 served by a set of its kind, and every tool of every set — the resource, run and session tools
 included — is in some class or operation.

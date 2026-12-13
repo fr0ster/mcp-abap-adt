@@ -113,14 +113,15 @@ Both are served through a read-only resource-provider contract in lib, and found
       `object_type` / `action`.
     - `ceiling` is true on tiny.
     - The scripts guide reads `WriteScript` presence and the run tool names from the maps.
-  - `function providerViewOf(input: { setKind; registered: { model: readonly ViewTool[]; script: readonly ViewTool[] }; may: (caller, tool, value?) => boolean; ceiling: boolean; sessionKeys: number | undefined }): ProviderView`
+  - `function providerViewOf(input: { setKind; registered: { model: readonly ViewTool[]; script: readonly ViewTool[] }; may: (caller, tool, value?) => boolean; ceiling: boolean; sessionKeys: number | undefined; nestingDepth: number | undefined }): ProviderView`
     in `providerView.ts`. It is called **after** registration on every path that serves calls: `BaseMcpServer`, and
     on `HandlerExporter` both `registerOnServer()` and `getHandlerEntries()` (~981), each building the view from
     the tools that path serves. The exporter's `createRegistry()` (~1710) carries `may` like `toolSet.ts`. `registered` holds the final tools as
     registered and dispatched: names and schemas after every skip and rewrite. `may` is the original access predicate,
     which the registry must carry through (`src/lib/toolSet.ts` ~205: keep `toolAccess`'s `may` on the registry
     beside its filtering callbacks). `sessionKeys` is the host's typed bound of session keys per run where script
-    runs are served, else `undefined`.
+    runs are served, else `undefined`; `nestingDepth` is the script-run owner's `scriptNestingDepth`, passed on every
+    serving path.
   - `ProviderView` gains `readonly sessionKeys: number | undefined` and `readonly nestingDepth: number | undefined`
     (the script nesting depth where runs are served).
   - `function uriRunnable(view: ProviderView, caller: 'model' | 'script'): boolean` in `providerView.ts` holds the
@@ -278,7 +279,10 @@ Both are served through a read-only resource-provider contract in lib, and found
     `debugger`, `runtime-trace`, `scripts-resources`.
 - **Tables:**
   - `CORE_CLASSES: Readonly<Record<string, readonly string[]>>` (a tool may be in several classes);
-  - `COMPACT_OPERATIONS: Readonly<Record<string, readonly string[]>>`;
+  - `COMPACT_OPERATIONS: Readonly<Record<string, readonly { tool: string; values?: readonly string[] }[]>>`. An
+    entry may restrict a tool to some dispatch values: the `search` operation lists `HandlerSystem` with only
+    `search_object`, `search_source` and `where_used`. The guide shows only those values the registered schema still
+    offers, and an entry with none left counts as absent;
   - `COMPACT_PARTICULARS: Readonly<Record<string, readonly { objectClass: string; note: string }[]>>`, per
     operation.
 - **Which tools a guide lists:**
@@ -322,6 +326,8 @@ Both are served through a read-only resource-provider contract in lib, and found
     - a deny that removes `HandlerGet` for `object_type` `CLASS` → `read` lists `HandlerGet` without `CLASS` and
       with `PROGRAM`;
     - a deny of every tool of the `debugger` operation → the `debugger` guide is absent;
+    - a deny of `search_object`, `search_source` and `where_used` → the `search` guide is absent, although
+      `HandlerSystem` still serves other actions;
     - `change` carries its particulars table;
     - a value only the script view's schema offers is listed under scripts and not under the model.
   - **Tiny:** `class-interface` lists `mcp.call('GetClass', …)`.
@@ -475,8 +481,9 @@ Both are served through a read-only resource-provider contract in lib, and found
 - [ ] **Step 2: Run them and see them fail.**
 - [ ] **Step 3: Write the six scripts and `USE.md`.** It has an intro and a `## corpus`, `## dependency-graph` and
   `## call-graph` section. The prose on how the scripts combine goes only into the joint sections
-  `## corpus, dependency-graph` and `## corpus, call-graph`, never into a single script's section. Each section says what the script answers, when to use it, its args with an example,
-  what it returns, where large results land, and how the scripts combine.
+  `## corpus, dependency-graph` and `## corpus, call-graph`, never into a single script's section. A single
+  script's section says what the script answers, when to use it, its args with an example, what it returns and
+  where large results land.
 - [ ] **Step 4: Run the package tests, the root `test:check` and `lint:check`.** All pass.
 - [ ] **Step 5: Docs.** `GUIDES_AND_LIBRARY.md`: the library part, with `USE.md`'s text included. Add a CHANGELOG
   entry.

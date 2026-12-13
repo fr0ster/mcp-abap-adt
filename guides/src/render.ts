@@ -7,7 +7,11 @@
  * guide adds no check of its own). An input schema is JSON from outside
  * the type system, read with checks.
  */
-import type { ProviderView, ViewTool } from '@mcp-abap-adt/lib/embeddable';
+import {
+  type ProviderView,
+  uriRunnable,
+  type ViewTool,
+} from '@mcp-abap-adt/lib/embeddable';
 import {
   COMPACT_EXAMPLES,
   type Example,
@@ -181,17 +185,28 @@ function written(value: ExampleValue): string {
   );
 }
 
+/** Whether an example runs a script by its URI, at any depth (`runs[…].script_uri`). */
+function runsByUri(value: ExampleValue): boolean {
+  if (typeof value !== 'object') return false;
+  if (isExampleList(value)) return value.some(runsByUri);
+  return Object.entries(value).some(
+    ([key, item]) => key === 'script_uri' || runsByUri(item),
+  );
+}
+
 /**
  * The example of `name` for one caller: the hand table's first whose route
  * — its value of each dispatch field the tool's schema lists values for —
  * is among `values`, the values that caller's registered schema offers
- * within the entry. `undefined` where none is (no example rather than a
- * wrong one).
+ * within the entry, and that runs a script by URI only where the caller
+ * may (`byUri`, the host's `uriRunnable`). `undefined` where none is (no
+ * example rather than a wrong one).
  */
 function exampleOf(
   name: string,
   tool: ViewTool,
   values: ReadonlyMap<string, readonly string[]>,
+  byUri: boolean,
 ): string | undefined {
   const routed = (example: Example) =>
     DISPATCH_FIELDS.every((field) => {
@@ -202,7 +217,9 @@ function exampleOf(
         typeof value === 'string' && (values.get(field) ?? []).includes(value)
       );
     });
-  const example = (COMPACT_EXAMPLES[name] ?? []).find(routed);
+  const example = (COMPACT_EXAMPLES[name] ?? []).find(
+    (each) => routed(each) && (byUri || !runsByUri(each)),
+  );
   if (example === undefined) return undefined;
   return argumentList(
     Object.entries(example).map(([key, value]) => `${key}: ${written(value)}`),
@@ -213,19 +230,36 @@ function exampleOf(
  * The first example of `name` whose route `tool`'s registered schema
  * offers, as a call writes its arguments; `undefined` where none is.
  */
-export function toolExample(name: string, tool: ViewTool): string | undefined {
+export function toolExample(
+  name: string,
+  tool: ViewTool,
+  byUri: boolean,
+): string | undefined {
   const values = new Map<string, readonly string[]>();
   for (const field of DISPATCH_FIELDS) {
     values.set(field, enumOf(tool.inputSchema, field));
   }
-  return exampleOf(name, tool, values);
+  return exampleOf(name, tool, values, byUri);
 }
 
 /** A tool as a compact guide lists it: its heading, line, values and example. */
-export function compactEntry(name: string, left: EntryValues): string {
-  // No description sentence: on compact it lists every type or action the
-  // tool serves, which the values line already says within this guide.
+export function compactEntry(
+  view: ProviderView,
+  name: string,
+  left: EntryValues,
+): string {
+  // The description sentence only for a tool with no dispatch values: for
+  // one with them it lists every type or action the tool serves, which the
+  // values line already says within this guide.
   const lines: string[] = [`### ${name}`];
+  const tool = left.model ?? left.script;
+  if (
+    tool !== undefined &&
+    left.modelValues.size === 0 &&
+    left.scriptValues.size === 0
+  ) {
+    lines.push(firstSentence(tool.description));
+  }
   if (left.model !== undefined) {
     for (const [field, values] of left.modelValues) {
       lines.push(
@@ -243,7 +277,12 @@ export function compactEntry(name: string, left: EntryValues): string {
     if (scriptOnly.length > 0) {
       lines.push(`- From a script only: ${scriptOnly.join('; ')}`);
     }
-    const example = exampleOf(name, left.model, left.modelValues);
+    const example = exampleOf(
+      name,
+      left.model,
+      left.modelValues,
+      uriRunnable(view, 'model'),
+    );
     if (example !== undefined) {
       lines.push(`- Example: \`${name}(${example})\``);
     }
@@ -254,7 +293,12 @@ export function compactEntry(name: string, left: EntryValues): string {
     if (scriptValues.length > 0) {
       lines.push(`- From a script only: ${scriptValues.join('; ')}`);
     }
-    const example = exampleOf(name, left.script, left.scriptValues);
+    const example = exampleOf(
+      name,
+      left.script,
+      left.scriptValues,
+      uriRunnable(view, 'script'),
+    );
     lines.push(
       example === undefined
         ? '- Only from a script.'

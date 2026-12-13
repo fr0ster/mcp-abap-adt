@@ -92,8 +92,15 @@ export const COMPACT_EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
   HandlerDumpList: [{}],
   HandlerDumpView: [{ dump_id: '<dump_id>' }],
   HandlerDebugSession: [{ kind: 'abap', operation: 'checkListener' }],
-  HandlerScriptRun: [{ script_uri: '<script uri>' }],
-  HandlerScriptRuns: [{ runs: [{ script_uri: '<script uri>' }] }],
+  // By URI only where the caller may run one (`uriRunnable`); else inline.
+  HandlerScriptRun: [
+    { script_uri: '<script uri>' },
+    { script: '<the program>' },
+  ],
+  HandlerScriptRuns: [
+    { runs: [{ script_uri: '<script uri>' }] },
+    { runs: [{ script: '<the program>' }] },
+  ],
   HandlerScriptGet: [{}],
   HandlerScriptStop: [{ handle: '<handle>' }],
   WriteScript: [{ script: '<the program>' }],

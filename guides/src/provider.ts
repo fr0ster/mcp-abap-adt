@@ -67,7 +67,7 @@ function compactGuide(view: ProviderView, name: string): string | undefined {
   for (const entry of entries) {
     const left = entryValues(view, entry);
     if (left === undefined) continue;
-    blocks.push(compactEntry(entry.tool, left));
+    blocks.push(compactEntry(view, entry.tool, left));
     for (const values of [left.modelValues, left.scriptValues]) {
       for (const value of values.get('object_type') ?? []) types.add(value);
     }

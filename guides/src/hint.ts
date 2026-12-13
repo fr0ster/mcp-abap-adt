@@ -26,13 +26,20 @@ function runToolsOf(view: ProviderView): {
 }
 
 /**
- * The debugger call that waits, as the script view offers it: core's
- * `DebugWait`, compact's `HandlerDebugSession` `listen`; `undefined` where
- * the script view has neither.
+ * The debugger call that waits, as the script view offers it, where the
+ * script can also start its own debug session for it: core's `DebugWait`
+ * beside `DebugStartListener` or `DebugTakeOverListener`; compact's
+ * `HandlerDebugSession` `listen`, which opens the session itself when no
+ * handle is given. `undefined` where the script view offers neither.
  */
 function debuggerWaitOf(view: ProviderView): string | undefined {
   if (view.setKind !== 'compact') {
-    return view.scriptTools.has('DebugWait') ? '`DebugWait`' : undefined;
+    const starts =
+      view.scriptTools.has('DebugStartListener') ||
+      view.scriptTools.has('DebugTakeOverListener');
+    return starts && view.scriptTools.has('DebugWait')
+      ? '`DebugWait`'
+      : undefined;
   }
   const session = view.scriptTools.get('HandlerDebugSession');
   return enumOf(session?.inputSchema, 'operation').includes('listen')
@@ -74,7 +81,7 @@ function insideScript(view: ProviderView): string {
   const get = view.scriptTools.get('HandlerGet');
   const example =
     view.setKind === 'compact' && get !== undefined
-      ? toolExample('HandlerGet', get)
+      ? toolExample('HandlerGet', get, uriRunnable(view, 'script'))
       : undefined;
   if (example !== undefined) {
     lines.push(`   For example: \`mcp.call('HandlerGet', ${example})\`.`);

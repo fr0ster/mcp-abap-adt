@@ -311,6 +311,44 @@ describe('fixed words name a tool only where the caller has it', () => {
   });
 });
 
+describe('the re-review', () => {
+  it('a compact run example takes script_uri only where the caller may run by URI', async () => {
+    const open = textOf(await compact(), 'scripts-resources');
+    assert.ok(blockOf(open, 'HandlerScriptRun').includes('script_uri'));
+    const view = await compact({ denied: ['ReadResource'] });
+    const text = textOf(view, 'scripts-resources');
+    for (const tool of ['HandlerScriptRun', 'HandlerScriptRuns']) {
+      const block = blockOf(text, tool);
+      assert.equal(block.includes('script_uri'), false, block);
+      assert.ok(block.includes("script: '"), block);
+    }
+  });
+
+  it('the debugger wait is advised only where a script can start its debug session', async () => {
+    const text = textOf(
+      await core({ denied: ['DebugStartListener', 'DebugTakeOverListener'] }),
+      'scripts',
+    );
+    assert.equal(text.includes('DebugWait'), false, text);
+    const one = textOf(
+      await core({ denied: ['DebugStartListener'] }),
+      'scripts',
+    );
+    assert.ok(one.includes('`DebugWait`'), one);
+  });
+
+  it('a compact tool without dispatch values keeps its first description sentence', async () => {
+    const view = await compact();
+    const tool = view.modelTools.get('HandlerUnitTestRun');
+    assert.ok(tool !== undefined);
+    const block = blockOf(textOf(view, 'check-test'), 'HandlerUnitTestRun');
+    const lines = block.split('\n').filter((line) => line !== '');
+    assert.equal(lines[0], '### HandlerUnitTestRun');
+    assert.ok(lines[1] !== undefined && !lines[1].startsWith('- '), block);
+    assert.ok(tool.description.startsWith(lines[1] ?? '-'), block);
+  });
+});
+
 describe('the instruction lines', () => {
   it('name the index and the scripts guide', () => {
     for (const setKind of ['core', 'compact'] as const) {

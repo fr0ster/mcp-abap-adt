@@ -68,6 +68,127 @@ nothing left is neither listed nor read ([Access restrictions](ACCESS_RESTRICTIO
 server's instructions add two lines for the guides: where the index is, and that the `scripts`
 guide names the way to work.
 
+## The script library
+
+The library comes from `@mcp-abap-adt/script-library` ([its README](../../script-library/README.md)):
+ready scripts the model runs by their URI, `RunScript({ script_uri, args })` (`HandlerScriptRun` on
+the compact binaries), so their code never enters its context.
+
+| URI | What it holds |
+|---|---|
+| `mcp-abap://library/<group>` | The group's catalog: its use text and, for each script this server lets the caller run, its URI, summary, args, result, the tools it calls and an example run. `ListResources({ query: "library" })` lists the catalogs. |
+| `mcp-abap://library/<group>/<name>.js` | A script, in the server's set: core and tiny get its core version, compact its compact one. Run it by this URI; it is not listed. |
+
+A script is shown only where every tool it calls is a tool scripts may call on this server, and
+where it can be run by its URI ([Access restrictions](ACCESS_RESTRICTIONS.md#script-library)). Every
+script ends with the error of a tool that answers one.
+
+### analytics
+
+Three scripts: `corpus`, `dependency-graph` and `call-graph`, each in a core and a compact version
+(the compact `corpus` reads through `HandlerGet` and `HandlerGetPartial`). The catalog
+`mcp-abap://library/analytics` carries the text below.
+
+Scripts that analyse ABAP code without bringing it into the conversation. Each reads what it needs,
+writes what it finds to resources of this session, and answers only URIs and counts: read a
+resource with `ReadResource` when you need its content, or find one with `ListResources` and a
+`query` (a resource of one object is described `<TYPE> <OBJECT> / <level> <PART>: <what>`, one of
+a whole analysed set `<name of the set> / <what>`).
+
+Every script takes `parallel`: how many session keys it uses (keys 0 to `parallel` − 1). Give it
+the server's session keys per run, as the example does, to read in parallel; 1, the default, reads
+one call at a time. An error of a tool ends the run with that error.
+
+#### corpus
+
+Answers: what code does this package, or this set of objects, hold — unit by unit. Use it before
+any analysis that reads code, so the code is read from SAP once and kept in resources.
+
+- **Scope:** `package` (a package's classes, interfaces, programs and function groups; with
+  `subpackages: true`, its subpackages' too) or `objects` (a list of `{ type, name }`, `type` one of
+  `CLAS`, `INTF`, `PROG`, `FUGR`). Give one of the two.
+- **`name`** (optional) names the corpus; by default `DEVC <package>`, or the first object.
+- Example: `{ package: 'ZMY_PACKAGE', parallel: 4 }`, or
+  `{ objects: [{ type: 'CLAS', name: 'ZCL_MY_CLASS' }, { type: 'PROG', name: 'ZMY_REPORT' }] }`.
+
+It reads each object's outline, then all its units of code in one read: every method
+implementation, event block, FORM and function module, whole.
+
+It returns `{ index_uri, candidates_uri, objects, units, resources, candidates, gaps, not_read }`:
+the URI of the corpus index, the URI of the dynamic-call candidates, and counts.
+
+It writes:
+
+- `<TYPE> <OBJECT> / <level> <PART>: full code` for each unit, `level` one of `method`, `event`,
+  `form`, `function` (a method of a local class is `<CLASS>=><METHOD>`; a repeated event block is
+  `<EVENT> (<n>)`), the unit's text as SAP holds it;
+- `<TYPE> <OBJECT> / object <OBJECT>: outline` for each object: its elements and the declarations
+  the outline answers, as JSON;
+- `<corpus> / dynamic call candidates`: JSON `{ corpus, candidates }`, each candidate the unit,
+  the line in the unit (and in its include), the statement and its kind — `CALL FUNCTION <var>`,
+  `CALL METHOD (…)`, `PERFORM (…) IN PROGRAM`, `SUBMIT (…)`, `CREATE OBJECT … TYPE (…)`: a call
+  whose target is known only at run time;
+- `<corpus> / corpus index`: JSON listing every resource above with its URI and description, each
+  unit with its object, level, part and lines, the objects not read (a table, an include, …) and the
+  gaps (a unit SAP did not answer).
+
+#### dependency-graph
+
+Answers: which object uses which, among the corpus's objects and towards the objects they name.
+Use it for impact and order: what a change of an object may touch, what to read or transport
+together.
+
+- **`index`**: the URI of a corpus index.
+- Example: `{ index: '<index_uri>', parallel: 4 }`.
+
+The edges come from the code of the units and the outline's declarations: static method calls and
+attributes (`ZCL_X=>`), `NEW`, `CAST`, `CREATE OBJECT … TYPE`, `TYPE REF TO`, `CALL FUNCTION` with a
+literal name, `SUBMIT`, `PERFORM … IN PROGRAM`, `INCLUDE`, `INHERITING FROM`, `INTERFACES`. A name
+local to an object (a local class) is no edge; a name held in a variable is no edge.
+
+It returns `{ graph_uri, nodes, edges }`: the URI of the graph and its counts.
+
+It writes `<corpus> / dependency graph`: JSON `{ corpus, index_uri, nodes, edges }`. A node is
+`{ id, type, name, in_corpus }` (`id` `<TYPE> <NAME>`, or the name alone where the code does not
+tell a class from an interface); an edge is `{ from, to, kinds, sites }`, each site a unit and its
+line.
+
+#### call-graph
+
+Answers: which unit calls which — method, event block, FORM, function module. Use it to follow a
+flow through the code, or to find what reaches a unit.
+
+- **`index`**: the URI of a corpus index.
+- Example: `{ index: '<index_uri>', parallel: 4 }`.
+
+The calls come from the code of the units: `PERFORM` (in the same program, or `IN PROGRAM`),
+`CALL FUNCTION` with a literal name, static method calls (`ZCL_X=>M( )`, `CALL METHOD`), and calls of
+the class's own methods (`M( )`, `me->M( )`). A call through an instance reference
+(`lo_x->M( )`) is listed as unresolved, since its class is known at run time; a call by a name held
+in a variable is no edge.
+
+It returns `{ graph_uri, nodes, edges, unresolved }`: the URI of the graph and its counts.
+
+It writes `<corpus> / call graph`: JSON `{ corpus, index_uri, nodes, edges, unresolved }`. A node is
+a unit, `{ id, object_type, object_name, level, part, uri, in_corpus }`, its `id` the unit's
+description up to the colon (`CLAS ZCL_X / method RUN`); a target outside the corpus is a node with
+`in_corpus: false` and no URI. An edge is `{ from, to, kind, lines }`.
+
+#### composition: corpus, dependency-graph
+
+Run `corpus` on the scope first, then `dependency-graph` with the `index_uri` it answered. The
+corpus index is all that passes between them: the graph reads the units and outlines it lists.
+The chain leaves in resources the corpus (each unit's full code, each object's outline, the
+dynamic-call candidates, the index) and `<corpus> / dependency graph`. The candidates are the
+dependencies the graph cannot see.
+
+#### composition: corpus, call-graph
+
+Run `corpus` on the scope first, then `call-graph` with the `index_uri` it answered. The corpus
+index is all that passes between them: the graph reads the units it lists. The chain leaves in
+resources the corpus (each unit's full code, each object's outline, the dynamic-call candidates,
+the index) and `<corpus> / call graph`. The candidates are the calls the graph cannot follow.
+
 ## Native resources
 
 `resources/list` answers one entry per resource: its `uri`, `name` (the URI again — resources carry

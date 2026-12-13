@@ -1,7 +1,7 @@
 {
   "name": "@mcp-abap-adt/guides",
   "version": "26.5.14",
-  "description": "Guides of the MCP ABAP ADT server: the read-only resources under mcp-abap://guide/ — an index, the script hint, the tool-search index and one guide per object class (core, tiny) or per operation (compact), each a short text plus the list of tools this server allows. A ResourceProvider of @mcp-abap-adt/lib.",
+  "description": "Guides of the MCP ABAP ADT server: the read-only resources under mcp-abap://guide/ — an index by layer, the script hint, the tool-search index, tool hints by object class, use cases grouped like the script library, and workaround guides, each naming only what this server allows. A ResourceProvider of @mcp-abap-adt/lib.",
   "license": "Apache-2.0",
   "publishConfig": {
     "access": "public"

@@ -28,32 +28,39 @@ A provider's resources are never written or discarded: `DiscardResource` of one 
 
 ## The guides
 
-The guides come from `@mcp-abap-adt/guides` ([its README](../../guides/README.md)). Each is a short
-handwritten text — the order of steps, what to read in parts, the usual pitfalls — followed by the
-tools this server allows for that work, computed when the guide is read.
+The guides come from `@mcp-abap-adt/guides` ([its README](../../guides/README.md)). They are grouped
+in layers, and no layer repeats another: a use case links the tool hints and workarounds it builds
+on instead of saying what they say.
 
 | URI | What it holds |
 |---|---|
-| `mcp-abap://guide/index` | The guides this server serves, one line each. |
+| `mcp-abap://guide/index` | Every layer's served guides, one line each, under its layer; the use cases under their group; and the script library's catalogs. |
 | `mcp-abap://guide/scripts` | How to work here: scripts first, one per step, data through resources. |
 | `mcp-abap://guide/tool-search` | Each allowed tool's search keywords and semantic text. |
-| `mcp-abap://guide/<class>` | Core and tiny: one per object class — `class-interface`, `program-include`, `function`, `cds`, `ddic`, `rap`, `package`, `transport`, `search`, `debugger`, `runtime-trace`, `scripts-resources`. |
-| `mcp-abap://guide/<operation>` | Compact: one per operation — `read`, `change`, `create-delete`, `check-test`, `search`, `transport`, `debugger`, `runtime-trace`, `scripts-resources`. |
+| `mcp-abap://guide/tools/<group>` | A tool hint, one per object class, the same groups on every binary: `class-interface`, `program-include`, `function`, `cds`, `ddic`, `rap`, `package`, `transport`, `search`, `debugger`, `runtime-trace`, `scripts-resources`. |
+| `mcp-abap://guide/usecase/<group>/<name>` | A use case, grouped like the library: `analytics` (`explain-report`, `change-impact`, `where-used`), `development` (`change-activate`, `create-rap`, `run-class-or-fm`), `support` (`debug`, `dump-analysis`, `trace-profile`). |
+| `mcp-abap://guide/workaround/<name>` | A workaround for what no tool does but a script can: `helper-class`, `run-sequence`, `customizing`, `logs`. |
 
-The two structures follow the binaries: a core tool serves one object type, so a core guide gathers
-the tools of one class; a compact tool serves every object type through its arguments, so a compact
-guide follows one operation.
-
-- **A core or tiny guide** lists each tool with the first sentence of its description. A tool only a
-  script reaches (on tiny, every SAP tool) is shown with its call: `mcp.call('GetClass', { class_name })`.
-- **A compact guide** lists each tool with the values of its dispatch field (`object_type`,
-  `action`, `operation`, `target_type`) — not its description, which lists every type it serves —
-  and an example of its arguments, then a table of what is particular to an object type in that
-  operation (what to activate together, what to read first). An example is the least arguments of
-  one route, taken from a table of examples checked against each tool's handler and schema: the
-  first whose route the registered schema still offers. A tool or route with none shows no example.
-  The `search` guide lists `HandlerSystem` with its `search_object`, `search_source` and
-  `where_used` actions only.
+- **A tool hint** is a short handwritten text on how to work with that object class's tools — what
+  to read in parts, what to activate together, the usual pitfalls — followed by the tools this
+  server allows for it, computed when the hint is read. On core and tiny each tool comes with the
+  first sentence of its description; a tool only a script reaches (on tiny, every SAP tool) is
+  shown with its call: `mcp.call('GetClass', { class_name })`. On compact a group lists the
+  `Handler*` tools with that group's values of their dispatch field — `HandlerGet` in
+  `program-include` with `PROGRAM`, `INCLUDE` and `PROGRAM_TEXT_ELEMENTS` —, their other dispatch
+  fields whole (`HandlerLock`'s `lock` and `unlock`), and an example of the arguments: the least
+  arguments of one route, from a table of examples checked against each tool's handler and schema,
+  the first whose route the registered schema still offers. A tool or route with none shows no
+  example.
+- **A use case** is ready advice for a typical task: which library script to start with and how to
+  compose scripts, what to read next with which tools, and how to shape the answer. It names a
+  library script by its URI, and the catalog that holds its args, only where the library serves it.
+  `explain-report` is written in general terms, for any program.
+- **A workaround** covers what ADT offers no tool for: a helper class that runs code no tool runs (a
+  function module, a report with selection values), a sequence of runs that must share state,
+  customizing (SPRO), application and job logs. Where a tool already covers the work — short
+  dumps, a program's text elements, the system messages and the SAP Gateway error log — there is no
+  workaround; the tool hint names it.
 - **The `scripts` guide** is the script hint. It names the run tools of the binary (`RunScript`,
   `RunScripts`; compact `HandlerScriptRun`, `HandlerScriptRuns`) and `WriteScript` only where the
   model has them, the session keys a script may use (`{ session: n }`, n from 0 to the bound minus
@@ -62,11 +69,12 @@ guide follows one operation.
   compact it shows a `mcp.call('HandlerGet', { object_type, … })` example.
 
 The guides follow the access configuration: a denied tool is neither listed nor described (the
-fixed words of a guide name a tool only where the caller has it), a
-compact guide shows only the values the tool's registered schema still offers, and a guide with
-nothing left is neither listed nor read ([Access restrictions](ACCESS_RESTRICTIONS.md#guides)). The
-server's instructions add two lines for the guides: where the index is, and that the `scripts`
-guide names the way to work.
+fixed words of a guide name a tool only where the caller has it), a compact hint shows only the
+values the tool's registered schema still offers, a use case or workaround leaves out a step whose
+tool, hint or workaround is not served and links only to what is, and a guide with nothing left is
+neither listed nor read ([Access restrictions](ACCESS_RESTRICTIONS.md#guides)). The server's
+instructions add two lines for the guides: where the index is, with its layers, and that the
+`scripts` guide names the way to work.
 
 ## The script library
 
@@ -82,6 +90,10 @@ the compact binaries), so their code never enters its context.
 A script is shown only where every tool it calls is a tool scripts may call on this server, and
 where it can be run by its URI ([Access restrictions](ACCESS_RESTRICTIONS.md#script-library)). Every
 script ends with the error of a tool that answers one.
+
+The groups are the use cases' groups: `analytics`, `development` and `support`. Today `analytics`
+holds scripts; `development` and `support` hold only their intro, and a group with no script is not
+listed.
 
 ### analytics
 
@@ -218,21 +230,16 @@ the server's instructions lose the library's line. Any other value stops the sta
 ([CLI options](CLI_OPTIONS.md), [YAML config](../configuration/YAML_CONFIG.md)).
 
 An embedder has no option for it: it registers `scriptLibraryProvider()` with its server, or does
-not.
+not. Registering both, it gives the guides the same library, so a use case names a library script
+only where it is served:
 
-### The tiny binaries' prompts
+```ts
+const library = scriptLibraryProvider();
+const resourceProviders = [guidesProvider({ library }), library];
+```
 
-The tiny binaries' model sees the script runs and the resources only, so the prompts of the other
-binaries, which call tools directly, are not listed there. Tiny lists three prompts written for
-scripts instead: `analyse-object`, `where-used-impact` and `change-object` (tiny-ro the first two:
-its scripts change nothing). Each tells the model to read `mcp-abap://guide/scripts` and the
-library's catalog, to run a fitting library script by its URI or to write one with `WriteScript`,
-and to pass data through resources — never to call a tool directly. Each follows the tools scripts
-may call under the access lists: a prompt whose calls a script cannot make is not listed, and
-without `WriteResource` for scripts no text asks a script to write a resource. `change-object` has
-the script check every call's answer and stop at the first error, activating the object only after
-a write that succeeded. With the library hidden, the texts name no catalog and say to write a script.
-See [MCP Prompts](PROMPTS.md#tiny-binaries-prompts-for-scripts).
+The tiny binaries list no MCP prompts: their model calls no tool directly, and the use cases say how
+to do such work with scripts.
 
 ## Native resources
 

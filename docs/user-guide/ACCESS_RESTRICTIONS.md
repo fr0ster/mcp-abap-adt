@@ -711,11 +711,13 @@ registered for the model and for scripts, after allow, deny, script-only and the
 - a denied tool is neither listed nor described in any guide, nor in the tool-search guide; a
   guide's fixed words (the index, the `scripts` guide) name a tool, a debugger operation or a run
   by URI only where the caller's tools offer it;
-- on the compact binaries a guide shows only the `object_type`, `action`, `operation` and
+- on the compact binaries a tool hint shows only the `object_type`, `action`, `operation` and
   `target_type` values the tool's registered schema still offers, the model's from the model's
   tools and a script's from the script's (a value only a script may use is listed as such);
-- a guide with nothing left — every tool of its class or operation denied, or every value an entry
-  is restricted to — is neither listed by `ListResources` nor read by `ReadResource`.
+- a use case or workaround leaves out a step whose tool, tool hint or workaround is not served, and
+  links only to what is; one whose requirements are not served is neither listed nor read;
+- a guide with nothing left — every tool of its group denied, or every value an entry is restricted
+  to — is neither listed by `ListResources` nor read by `ReadResource`.
 
 The guides add no check of their own. A pair the schema still offers but the lists deny (a value
 the schema cannot drop) is refused at the call, as for any caller.

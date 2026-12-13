@@ -44,8 +44,9 @@ group's description, not in the listing, and `resources/read` of its URI still r
 
 ### On stdio: everything the session reaches
 
-On stdio the process is one session, and the native methods are answered inside it: the resources
-the session wrote, then the providers' entries, exactly as `ListResources` lists them.
+On the stdio binaries the process is one session, and the native methods are answered inside it:
+the resources the session wrote, then the providers' entries, exactly as `ListResources` lists them.
+An embedded server serves the session's resources natively only where its host opts in.
 
 ### Over Streamable HTTP and SSE: the providers only
 

@@ -131,7 +131,9 @@ A tool that fails **returns** its error; it never throws one.
   `MCP error -N: ` prefix in its own `.message`. A Biome plugin,
   `tools/biome/mcpError.grit`, forbids the `McpError` identifier anywhere in `src/`
   (imports and uses alike) except the compatibility re-export in `lib/utils.ts` and the
-  prompt refusals (`lib/prompts/refusals.ts`) — so `throw new McpError`, or importing it,
+  protocol methods' JSON-RPC errors: the prompt refusals (`lib/prompts/refusals.ts`) and
+  the native resources (`lib/resources/native.ts`, `-32002` for a resource not found) —
+  so `throw new McpError`, or importing it,
   fails `npm run lint:check` and the build (and CI).
 - **Helpers throw a plain `Error`, they do not return a tool result.** When a function's
   return value is spread into a success payload (e.g. `{ success: true, ...data }`),

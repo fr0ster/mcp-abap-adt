@@ -675,15 +675,11 @@ answers reach the script as they are. The debugger batch tools are not callable
   holds, plus what a call left unattached: a debuggee a listen caught and no call attached is
   released, and AMDP debuggees left at a break are deleted. A script's compact AMDP `end` also
   deletes the debuggees it knows at a break before logging off (the model's `end` only logs off).
-  A run that ends while a debuggee of its `AmdpDebugStart` session stands at a break does what
-  `AmdpDebugStop` does: it cancels the debuggee, waits for SAP's event read to report the
-  debuggee's end and for the run the session started to return, and then stops the AMDP session;
-  the logoff follows. The run's end therefore takes as long as SAP takes to report it. The wait
-  also ends when that event read fails or the host shuts down; after a failed read the stop is
-  sent all the same, and `cleanup_failures` names the debuggee that had not ended. A cancel SAP
-  refuses sends no stop: the failure is in `cleanup_failures`, and the session ends with the run's
-  logoff. The compact AMDP tools take no such wait: their debuggees at a break are deleted, then
-  the stop is sent.
+  A run that ends while a debuggee of its `AmdpDebugStart` session stands at a break deletes the
+  debuggee, sends the AMDP stop and logs off, in that order, as the compact AMDP tools' cleanup
+  does. It does not wait for SAP to report that the debuggee ended: the run's logoff follows at
+  once, and the logoff of both AMDP sessions ends the AMDP debug session. (`AmdpDebugStop`, the
+  model's and a script's own call, still waits for that report before its stop.)
   What SAP answers that is no failure, and what it keeps (a final refusal of the listener's stop,
   the breakpoints that stay), is in `cleanup_notes` of the run's answer; a failed step is in
   `cleanup_failures`.
@@ -691,12 +687,6 @@ answers reach the script as they are. The debugger batch tools are not callable
   SAP frees the listener, as for the model's debugger and for locks; the run tree is still stopped
   and joined. A cleanup already under way when the shutdown begins opens no connection and sends
   nothing more.
-- **Known limits** of the AMDP cleanup, both narrow; in each the AMDP session lives at most until
-  the run logs off from SAP, or until SAP's own timeout:
-  - A script that queues `AmdpDebugCancel` and then ends: the cleanup may send the AMDP stop
-    before SAP reports that the debuggee ended.
-  - When SAP already accepted the script's own `AmdpDebugStop`, the cleanup does not wait for the
-    final event batch: a debuggee named only in that batch stays until the run's logoff.
 - **One debugging slot per SAP user.** Breakpoints belong to the SAP user (with the request user,
   in user mode) and a `stopListener` is the user's: a script, the model and an IDE of one SAP user
   share them, so one's stop or take-over can end another's listener and delete its breakpoints, in

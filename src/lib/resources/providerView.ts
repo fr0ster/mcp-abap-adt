@@ -72,19 +72,17 @@ export function viewToolOf(
       };
       return listed.schema;
     },
-    ...(outputSchema === undefined
-      ? {}
-      : {
-          get outputSchema(): unknown {
-            output ??= {
-              schema: z.toJSONSchema(outputSchema, {
-                target: 'draft-7',
-                io: 'output',
-              }),
-            };
-            return output.schema;
-          },
+    // A getter of the literal itself: a spread would run it at once.
+    get outputSchema(): unknown {
+      if (outputSchema === undefined) return undefined;
+      output ??= {
+        schema: z.toJSONSchema(outputSchema, {
+          target: 'draft-7',
+          io: 'output',
         }),
+      };
+      return output.schema;
+    },
     ...(texts === undefined
       ? {}
       : {

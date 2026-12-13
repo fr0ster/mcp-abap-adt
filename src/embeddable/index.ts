@@ -125,6 +125,20 @@ export {
   throwIfRequestAborted,
 } from '../lib/requestSignal.js';
 /**
+ * The guide tools (FindGuide, ReadGuide, FindTool): what a provider offers
+ * as guidance pages (`guidePages`) and tool cards (`toolCards`).
+ */
+export {
+  FIND_GUIDE,
+  FIND_TOOL,
+  GUIDE_KINDS,
+  GUIDE_TOOL_NAMES,
+  type GuideKind,
+  type GuidePage,
+  READ_GUIDE,
+  type ToolCard,
+} from '../lib/resources/guideTools.js';
+/**
  * The resource store's contract (spec §2.2, §3), keyed by the long
  * session's key, and what a store checks and computes: the input domain,
  * the bound of one resource and the largest global record on disk. The

@@ -47,8 +47,12 @@ import { launch as launchStdio, main as stdioMain } from '../../stdio/launcher';
 /** The ceiling's tools a stdio tiny binary serves, by name. */
 const STDIO_CEILING = [
   'DiscardResource',
+  // The guide tools: our launchers register the guides.
+  'FindGuide',
+  'FindTool',
   'GetScriptRun',
   'ListResources',
+  'ReadGuide',
   'ReadResource',
   'RunScript',
   'RunScripts',

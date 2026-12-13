@@ -57,6 +57,10 @@ export const SCRIPT_MODEL_CEILING: ReadonlySet<string> = new Set([
   'WriteResource',
   'WriteScript',
   'DiscardResource',
+  // The guide tools, where guide providers are registered (owner).
+  'FindGuide',
+  'ReadGuide',
+  'FindTool',
 ]);
 
 /**

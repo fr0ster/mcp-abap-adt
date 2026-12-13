@@ -293,6 +293,9 @@ describe('toolAccess', () => {
         'WriteResource',
         'WriteScript',
         'DiscardResource',
+        'FindGuide',
+        'ReadGuide',
+        'FindTool',
       ].sort(),
     );
   });

@@ -237,6 +237,7 @@ import {
   READ_RESOURCE,
   ResourceHandlersGroup,
 } from '../lib/resources/group.js';
+import { guideToolsGroup } from '../lib/resources/guideTools.js';
 import {
   offeredResourceScopes,
   type ResourceScopeInfo,
@@ -2786,6 +2787,12 @@ export abstract class BaseMcpServer extends McpServer {
                 inferred),
             ];
       this.registerSiteGroups(groups, scriptGroups, true);
+      this.registerGuideTools(
+        (guideGroups) =>
+          handlersRegistry.filterImplicitGroups?.(guideGroups) ?? guideGroups,
+        scriptGroups !== undefined,
+        new Set(),
+      );
     } else {
       // A registry that registers its own tools: no connection is injected,
       // but every tool it registers goes through the same call tracking —
@@ -2808,9 +2815,47 @@ export abstract class BaseMcpServer extends McpServer {
           false,
           this.registryToolNames,
         );
+        this.registerGuideTools(
+          (guideGroups) => guideGroups,
+          false,
+          this.registryToolNames,
+        );
       }
     }
     this.serveNativeResources();
+  }
+
+  /**
+   * FindGuide, ReadGuide and FindTool (owner, 2026-12-13), registered last,
+   * once every other tool is and the view is built: each schema lists what
+   * the providers serve in that view (their `guidePages` and `toolCards`).
+   * Through the model's access filter (`filter`: allow, deny, a model
+   * ceiling); never in a script's own view, where one is kept
+   * (`scriptView`). None where no provider offers guidance.
+   */
+  private registerGuideTools(
+    filter: (groups: IHandlerGroup[]) => IHandlerGroup[],
+    scriptView: boolean,
+    taken: ReadonlySet<string>,
+  ): void {
+    if (this.resourceProviders.length === 0) return;
+    const view = this.providerView();
+    const pages = this.resourceProviders.flatMap(
+      (provider) => provider.guidePages?.(view) ?? [],
+    );
+    const cards = this.resourceProviders.flatMap(
+      (provider) => provider.toolCards?.(view) ?? [],
+    );
+    const group = guideToolsGroup(noConnectionContext(), pages, cards);
+    if (group === undefined) return;
+    this.builtProviderView = undefined;
+    this.registerSiteGroups(
+      filter([group]),
+      scriptView ? [] : undefined,
+      false,
+      taken,
+      true,
+    );
   }
 
   /**
@@ -2933,6 +2978,11 @@ export abstract class BaseMcpServer extends McpServer {
     prompts: boolean,
     /** Names already registered (by a registry of its own): not registered again. */
     taken: ReadonlySet<string> = new Set(),
+    /**
+     * A registration beside an earlier one (the guide tools): the batch
+     * state the earlier one decided stays.
+     */
+    beside = false,
   ): void {
     if (scriptGroups !== undefined && this.scriptSiteTools === undefined) {
       // The tools an earlier registration without a script view gave
@@ -2945,11 +2995,13 @@ export abstract class BaseMcpServer extends McpServer {
     // communication batch, every tool's description but a batch tool's
     // ends with its batch sentence (spec §3); a set without batch mode
     // describes none.
-    this.servesCommunicationBatch = groups.some((group) =>
-      group
-        .getHandlers()
-        .some((entry: HandlerEntry) => entry.communicationBatch === true),
-    );
+    if (!beside) {
+      this.servesCommunicationBatch = groups.some((group) =>
+        group
+          .getHandlers()
+          .some((entry: HandlerEntry) => entry.communicationBatch === true),
+      );
+    }
     const sentenced = this.batch !== undefined && this.servesCommunicationBatch;
     // A set with the read envelopes' tools (the core sets): its reads are
     // recorded by `envelope_handle` (spec §5).

@@ -8,6 +8,7 @@
  * to the model and to scripts, and the access decision. It reads no
  * environment.
  */
+import type { GuidePage, ToolCard } from './guideTools.js';
 import type { ProviderKind } from './index.js';
 import type { ProviderSetKind, ProviderView } from './providerView.js';
 
@@ -40,6 +41,13 @@ export interface ResourceProvider {
   instructionLines?(setKind: ProviderSetKind): readonly string[];
   /** Where this provider's guidance starts, named in the server's description. */
   readonly entryUri?: string;
+  /**
+   * The pages this provider offers as guidance in `view` (FindGuide,
+   * ReadGuide): each one it serves at that URI.
+   */
+  guidePages?(view: ProviderView): readonly GuidePage[];
+  /** The tools this provider can tell about in `view` (FindTool). */
+  toolCards?(view: ProviderView): readonly ToolCard[];
 }
 
 /** Whether `character` is white space (`String.prototype.trim`'s set). */

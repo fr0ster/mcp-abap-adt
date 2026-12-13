@@ -521,7 +521,7 @@ sent, and the script goes on:
 - `<tool> cannot be called from this script: <the embedder's words>; nothing was sent`
 - `the admission of <tool> could not decide; nothing was sent` — the strategy threw.
 - `<tool> is not a tool of this channel; nothing was sent` — on an exporter's channels, a name the
-  channel does not serve. On a server, an unknown name is answered as it is today.
+  channel does not serve. On a server, an unknown name is answered as it is today, except on a strategy-backed server, which answers it in the same words.
 
 A tool must be available under the session's tool policy for a script to call it; a call
 is checked by the same admission as a model's call — the schema, the allowed packages, requests
@@ -722,10 +722,16 @@ for (let i = 0; i < (args.waits ?? 2); i += 1) {
 const trace = { caught };
 if (caught.state === 'stopped') {
   trace.stepped = doc(await mcp.call('DebugStep', { state_handle, action: 'over' }, on(1)));
-  trace.stack = doc(await mcp.call('DebugGetStack', { state_handle }, on(1)));
-  trace.variables = doc(await mcp.call('DebugGetVariables', { state_handle, names: args.names }, on(1)));
-  // Let the program go before awaiting it; a refusal ends the script here and the cleanup takes over.
-  doc(await mcp.call('DebugStep', { state_handle, action: 'release_debugger' }, on(1)));
+  // The step may have run the program to its end: then there is no stop to read.
+  let listening = false;
+  if (trace.stepped.state === 'stopped') {
+    trace.stack = doc(await mcp.call('DebugGetStack', { state_handle }, on(1)));
+    trace.variables = doc(await mcp.call('DebugGetVariables', { state_handle, names: args.names }, on(1)));
+    // Let the program go before awaiting it; a refusal ends the script here and the cleanup takes over.
+    // Freeing the debugger restarts the listener, which answers `listening`.
+    listening = doc(await mcp.call('DebugStep', { state_handle, action: 'release_debugger' }, on(1))).state === 'listening';
+  }
+  if (listening) doc(await mcp.call('DebugStop', { state_handle }, on(1)));
 } else if (caught.state === 'listening') {
   // Nothing was caught: stop listening so the program is not caught after this point.
   doc(await mcp.call('DebugStop', { state_handle }, on(1)));

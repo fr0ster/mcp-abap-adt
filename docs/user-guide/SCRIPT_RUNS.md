@@ -701,6 +701,11 @@ answers reach the script as they are. The debugger batch tools are not callable
   - A script's `DebugStop` interrupted (the run stopped or cancelled) while it opens the
     connection to attach a debuggee a listen caught can lose that catch: the debuggee stays
     suspended until SAP releases it, and nothing of it appears in `cleanup_failures`.
+  - A break SAP reports for another debuggee of the run's `AmdpDebugStart` session while the
+    run's cleanup is already under way is not deleted: the cleanup reports no failure, and the
+    run's logoff ends the AMDP session.
+  - After a script cleared all its breakpoints and ended a compact session again, a refused
+    `stopListener` at the run's end may name in `cleanup_failures` a breakpoint already deleted.
 - An embedder states the breakpoint-conflict policy of its runs in `debuggerOptions()`
   ([Embedder's guide](../../src/embeddable/docs/ARCHITECTURE.md#script-runs-nesting-and-the-debugger-2660)).
 

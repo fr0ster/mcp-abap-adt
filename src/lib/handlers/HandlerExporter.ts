@@ -33,12 +33,17 @@ import type {
 } from '../access/deniedActions.js';
 import { refusalOf } from '../access/listedAccessChecks.js';
 import { lazyPackageReader } from '../access/packageReader.js';
-import { type Caller, toolAccess } from '../access/toolAccess.js';
+import {
+  type Caller,
+  type ToolAccess,
+  toolAccess,
+} from '../access/toolAccess.js';
 import {
   NO_RUN_CONNECTION_SOURCE_WORDS,
   ServerRefusal,
 } from '../auth/serverRefusal.js';
 import {
+  isBackgroundRunTool,
   isBackgroundTool,
   longToolInTheCall,
   withoutBackgroundParameter,
@@ -71,7 +76,16 @@ import {
   type IResourceStore,
   offeredResourceScopes,
 } from '../resources/index.js';
-import { resourceTools } from '../resources/port.js';
+import { type ResourceTools, resourceTools } from '../resources/port.js';
+import type { ResourceProvider } from '../resources/providers.js';
+import {
+  type ProviderView,
+  providerViewOf,
+  setKindOf,
+  type ViewTool,
+  viewToolOf,
+} from '../resources/providerView.js';
+import { scriptEligible } from '../scriptRuns/eligibility.js';
 import {
   exporterCaller,
   exporterRunContext,
@@ -87,6 +101,7 @@ import {
 } from '../scriptRuns/port.js';
 import type { IScriptTools } from '../scriptRuns/scriptTools.js';
 import { sessionScriptRuns } from '../scriptRuns/sessionRuns.js';
+import { isScriptRunTool } from '../scriptRuns/tools.js';
 import type { LineMatchStrategy } from '../search-source/lineMatch.js';
 import type { SapAnswerStrategy } from '../search-source/readFailure.js';
 import type { CodeAnalyzerFactory } from '../sourceParts/types.js';
@@ -199,12 +214,16 @@ class ExportedRegistry extends CompositeHandlersRegistry {
     scriptView: ScriptView<IHandlerGroup> | undefined,
     /** The exporter's read-only-hint list: a plain registration's when it states none. */
     private readonly readOnlyHint: readonly ToolPattern[] | undefined,
+    /** The exporter's access predicate and ceiling, carried for a server's provider view. */
+    decision: { readonly may: ToolAccess['may']; readonly ceiling: boolean },
   ) {
     // The plain groups copied: a group this registry adds or removes reaches
     // no other registry and none of the exporter's own paths.
     super([...plainGroups], true, filterImplicitGroups, {
       forModel: filterImplicitGroups,
       script: scriptView,
+      may: decision.may,
+      ceiling: decision.ceiling,
     });
     this.servedGroups = [...servedGroups];
   }
@@ -353,23 +372,29 @@ interface ExporterScriptRuns {
   readonly readOnly: ReadonlySet<string>;
   /** The registry the sessions' keys are minted in (`keys`, else the exporter's own). */
   readonly keys: LiveSessionKeys;
-  /**
-   * The resource store (`owner.resources`) and the four resource tools the
-   * exporter's own paths serve over it, per view, the denied removed; none
-   * without a store.
-   */
-  readonly resources:
-    | {
-        readonly store: IResourceStore;
-        readonly entries: Readonly<Record<Caller, readonly HandlerEntry[]>>;
-        /**
-         * Whether `ReadResource` is served in either view: RunScript then
-         * takes `script_uri`.
-         */
-        readonly readsScripts: boolean;
-      }
-    | undefined;
 }
+
+/**
+ * The resource tools the exporter's own paths serve, per view, the denied
+ * removed: over the store (`scriptRuns.owner.resources`) and the resource
+ * providers; the providers alone (ListResources and ReadResource) without a
+ * store; none without either.
+ */
+interface ExporterResources {
+  /** The store and the live keys its port goes through; `undefined`: the providers alone. */
+  readonly backing:
+    | { readonly store: IResourceStore; readonly keys: LiveSessionKeys }
+    | undefined;
+  readonly entries: Readonly<Record<Caller, readonly HandlerEntry[]>>;
+  /**
+   * Whether `ReadResource` is served in either view: RunScript then takes
+   * `script_uri`.
+   */
+  readonly readsScripts: boolean;
+}
+
+/** A path's provider view, built on its first use, once the path's tools are known. */
+type ViewOf = () => ProviderView;
 
 /**
  * Options for creating handler exporter
@@ -626,6 +651,18 @@ export interface HandlerExporterOptions extends ToolActionPolicy {
    * Absent: no script tool.
    */
   scriptRuns?: HandlerExporterScriptRuns | undefined;
+  /**
+   * Read-only resources served beside the store (spec §1): each provider's
+   * entries are listed by `ListResources` after the store's, a URI under
+   * its prefix is read from it — a provider `script` entry runs by its URI
+   * as `script_uri` —, and none is written or discarded. Each path that
+   * serves calls (`registerOnServer()`, `getHandlerEntries()`) asks them
+   * with its own `ProviderView`, built from the tools it serves. Without a
+   * store (`scriptRuns.owner.resources`), `ListResources` and
+   * `ReadResource` are served for the providers alone. Absent or empty:
+   * none.
+   */
+  resourceProviders?: readonly ResourceProvider[] | undefined;
 }
 
 /**
@@ -714,6 +751,15 @@ export class HandlerExporter {
   >;
   /** The script runs given, with the read-only tool names their map reads. */
   private readonly scriptRuns: ExporterScriptRuns | undefined;
+  /** The resource tools the paths serve; `undefined`: none. */
+  private readonly resources: ExporterResources | undefined;
+  /** The resource providers (`resourceProviders`); none by default. */
+  private readonly resourceProviders: readonly ResourceProvider[];
+  /** The access decision's own predicate and ceiling: what a path's provider view reads. */
+  private readonly accessDecision: {
+    readonly may: ToolAccess['may'];
+    readonly ceiling: boolean;
+  };
   /** The script-run tools handed out: none without `scriptRuns`, the denied removed. */
   private readonly scriptRunGroups: BaseHandlerGroup[];
   /** The script-run tools a run's map holds: the script view's (the model's without one). */
@@ -840,6 +886,11 @@ export class HandlerExporter {
       modelCeiling: options?.modelCeiling,
     });
     this.scriptView = access.hasScriptView();
+    this.accessDecision = {
+      may: (caller, tool, value) => access.may(caller, tool, value),
+      ceiling: options?.modelCeiling !== undefined,
+    };
+    this.resourceProviders = [...(options?.resourceProviders ?? [])];
     // The tool policy also applies to groups a server adds to an exported registry.
     this.filterImplicitGroups = (groups) => access.forModel(groups);
     this.filterImplicitScriptGroups = this.scriptView
@@ -871,6 +922,34 @@ export class HandlerExporter {
     // tools handed out and the strategy as it is now; `registerOnServer()`
     // decides it from the tools it lists (`registerScriptTools`).
     const scriptRuns = options?.scriptRuns;
+    const store = scriptRuns?.owner.resources;
+    // The resource tools, as a server serves them beside an owner with a
+    // store — or, without one, beside resource providers alone: subject to
+    // the same access decision as any group, per view.
+    const resourceGroups =
+      store !== undefined
+        ? [
+            new ResourceHandlersGroup(
+              dummyContext,
+              // The store's scopes, an embedder's values: checked
+              // once, here — a malformed set refuses the construction.
+              offeredResourceScopes(store),
+            ),
+          ]
+        : this.resourceProviders.length > 0
+          ? [new ResourceHandlersGroup(dummyContext, [], 'providers-only')]
+          : [];
+    const modelResources = access
+      .forModel(resourceGroups)
+      .flatMap((group) => group.getHandlers());
+    const resourceEntries: Readonly<Record<Caller, readonly HandlerEntry[]>> = {
+      model: modelResources,
+      script: this.scriptView
+        ? access
+            .forScripts(resourceGroups)
+            .flatMap((group) => group.getHandlers())
+        : modelResources,
+    };
     if (scriptRuns === undefined) {
       this.scriptRuns = undefined;
       this.scriptRunGroups = [];
@@ -882,32 +961,6 @@ export class HandlerExporter {
       // their `list` (that run's tools and dispatcher). Its `admit` is read
       // at each run's start (spec §2.3).
       const embedderTools = scriptRuns.tools.embedderTools;
-      const store = scriptRuns.owner.resources;
-      // The resource tools, as a server serves them beside an owner with a
-      // store: subject to the same access decision as any group, per view.
-      const resourceGroups =
-        store === undefined
-          ? []
-          : [
-              new ResourceHandlersGroup(
-                dummyContext,
-                // The store's scopes, an embedder's values: checked
-                // once, here — a malformed set refuses the construction.
-                offeredResourceScopes(store),
-              ),
-            ];
-      const modelResources = access
-        .forModel(resourceGroups)
-        .flatMap((group) => group.getHandlers());
-      const resourceEntries: Readonly<Record<Caller, readonly HandlerEntry[]>> =
-        {
-          model: modelResources,
-          script: this.scriptView
-            ? access
-                .forScripts(resourceGroups)
-                .flatMap((group) => group.getHandlers())
-            : modelResources,
-        };
       this.scriptRuns = {
         config: { ...scriptRuns },
         // Per view: the model's verdict for the tools handed out, the
@@ -936,18 +989,6 @@ export class HandlerExporter {
                 ? [scriptRuns.owner.store]
                 : [scriptRuns.owner.store, scriptRuns.owner.resources],
           }),
-        resources:
-          store === undefined
-            ? undefined
-            : {
-                store,
-                entries: resourceEntries,
-                // Either view serving ReadResource (script-only spec §5.5).
-                readsScripts: [
-                  ...resourceEntries.model,
-                  ...resourceEntries.script,
-                ].some((entry) => entry.toolDefinition.name === READ_RESOURCE),
-              },
       };
       // RunScript's scope reads what a script may call: the script view.
       const scope = this.scriptRunScope(
@@ -957,6 +998,21 @@ export class HandlerExporter {
       this.scriptRunGroups = this.scriptRuns.groupsOf(scope, 'model');
       this.scriptRunScriptGroups = this.scriptRuns.groupsOf(scope, 'script');
     }
+    this.resources =
+      resourceGroups.length === 0
+        ? undefined
+        : {
+            backing:
+              store === undefined || this.scriptRuns === undefined
+                ? undefined
+                : { store, keys: this.scriptRuns.keys },
+            entries: resourceEntries,
+            // Either view serving ReadResource (script-only spec §5.5).
+            readsScripts: [
+              ...resourceEntries.model,
+              ...resourceEntries.script,
+            ].some((entry) => entry.toolDefinition.name === READ_RESOURCE),
+          };
   }
 
   /**
@@ -981,11 +1037,64 @@ export class HandlerExporter {
   getHandlerEntries(): HandlerEntry[] {
     const scriptRuns = this.scriptRuns;
     const key = scriptRuns?.keys.begin();
-    const entries = this.handedOut(key, 'model').map((entry) =>
-      this.wrapEntry(entry),
+    // The providers' view of this entry list: the entries it hands out and
+    // its runs' map, built on its first use.
+    const viewOf = lazyView(() =>
+      this.providerViewOf(
+        handed,
+        scriptRuns === undefined ? [] : this.handedOut(key, 'script', viewOf),
+        undefined,
+      ),
     );
+    const handed = this.handedOut(key, 'model', viewOf);
+    const entries = handed.map((entry) => this.wrapEntry(entry));
     if (key !== undefined) this.sessions.set(entries, key);
     return entries;
+  }
+
+  /**
+   * A path's provider view (spec §1): the tools it serves the model
+   * (`model`) and a run's map (`script`, empty where no script runs are
+   * served; only the script-eligible ones), each as listed on `kind`, and
+   * the exporter's access decision and owner's bounds.
+   */
+  private providerViewOf(
+    model: readonly HandlerEntry[],
+    script: readonly HandlerEntry[],
+    kind: SapEnvironment | undefined,
+  ): ProviderView {
+    const asViewTool = (entry: HandlerEntry): ViewTool => {
+      const listed = listedTool(entry.toolDefinition, kind);
+      const definition = entry.toolDefinition;
+      return listed.listed
+        ? viewToolOf(
+            definition.name,
+            listed.description,
+            listed.inputSchema,
+            listed.search,
+          )
+        : viewToolOf(
+            definition.name,
+            definition.description,
+            definition.inputSchema,
+            {},
+          );
+    };
+    const modelTools = model.map(asViewTool);
+    const scriptTools = script
+      .filter((entry) => scriptEligible(entry))
+      .map(asViewTool);
+    const owner = this.scriptRuns?.config.owner;
+    return providerViewOf({
+      setKind: setKindOf(
+        [...modelTools, ...scriptTools].map((tool) => tool.name),
+      ),
+      registered: { model: modelTools, script: scriptTools },
+      may: this.accessDecision.may,
+      ceiling: this.accessDecision.ceiling,
+      sessionKeys: owner?.parallelCalls,
+      nestingDepth: owner?.scriptNestingDepth,
+    });
   }
 
   /**
@@ -1019,13 +1128,20 @@ export class HandlerExporter {
    * map on that path (spec §4.0); the run tools' port bound to `key`, and
    * the resource tools' port bound to the same key.
    */
-  private handedOut(key: SessionKey | undefined, view: Caller): HandlerEntry[] {
+  private handedOut(
+    key: SessionKey | undefined,
+    view: Caller,
+    viewOf: ViewOf,
+  ): HandlerEntry[] {
     const entries = this.libraryEntries(view);
+    entries.push(...this.resourceEntries(key, view, viewOf));
     const scriptRuns = this.scriptRuns;
     if (scriptRuns !== undefined) {
-      entries.push(...this.resourceEntries(scriptRuns, key, view));
       const map: RunMap = () =>
-        this.scriptRunMap(this.handedOut(key, 'script'), scriptRuns.readOnly);
+        this.scriptRunMap(
+          this.handedOut(key, 'script', viewOf),
+          scriptRuns.readOnly,
+        );
       // The script-run tools in `view`: a run's map holds the script
       // view's, so a script starts its sub-runs only where that view keeps
       // them.
@@ -1033,7 +1149,9 @@ export class HandlerExporter {
         view === 'model' ? this.scriptRunGroups : this.scriptRunScriptGroups;
       for (const group of runGroups) {
         for (const entry of group.getHandlers()) {
-          entries.push(this.withScriptRunPort(entry, scriptRuns, map, key));
+          entries.push(
+            this.withScriptRunPort(entry, scriptRuns, map, key, viewOf),
+          );
         }
       }
     }
@@ -1047,12 +1165,12 @@ export class HandlerExporter {
    * request's signal in scope, else one that never aborts (spec §4).
    */
   private resourceEntries(
-    { resources, keys }: ExporterScriptRuns,
     key: SessionKey | undefined,
     view: Caller,
+    viewOf: ViewOf,
   ): HandlerEntry[] {
+    const resources = this.resources;
     if (resources === undefined) return [];
-    const { store } = resources;
     return resources.entries[view].map((entry) => {
       const original = entry.call;
       return {
@@ -1061,17 +1179,44 @@ export class HandlerExporter {
           original(
             {
               ...context,
-              resources: resourceTools({
-                store,
-                keys,
+              resources: this.resourcePort(
+                resources,
                 key,
-                signal: currentRequestSignal() ?? new AbortController().signal,
-              }),
+                currentRequestSignal() ?? new AbortController().signal,
+                viewOf,
+              ),
             },
             args,
           ),
       };
     });
+  }
+
+  /**
+   * The resource port of a call under `key` (`resourceTools`): the store
+   * through the live-key port and the providers, asked with the path's
+   * view; the providers alone without a store (`providers-only`).
+   */
+  private resourcePort(
+    resources: ExporterResources,
+    key: SessionKey | undefined,
+    signal: AbortSignal,
+    viewOf: ViewOf,
+  ): ResourceTools {
+    const providers =
+      this.resourceProviders.length === 0
+        ? {}
+        : { providers: this.resourceProviders, view: viewOf() };
+    const backing = resources.backing;
+    return backing === undefined
+      ? resourceTools({ mode: 'providers-only', key, signal, ...providers })
+      : resourceTools({
+          store: backing.store,
+          keys: backing.keys,
+          key,
+          signal,
+          ...providers,
+        });
   }
 
   /**
@@ -1126,6 +1271,7 @@ export class HandlerExporter {
     scriptRuns: ExporterScriptRuns,
     map: RunMap,
     key: SessionKey | undefined,
+    viewOf: ViewOf,
   ): HandlerEntry {
     const original = entry.call;
     return {
@@ -1136,7 +1282,7 @@ export class HandlerExporter {
             ? context
             : {
                 ...context,
-                ...this.scriptRunPort(scriptRuns, context, map, key),
+                ...this.scriptRunPort(scriptRuns, context, map, key, viewOf),
               },
           args,
         ),
@@ -1154,10 +1300,11 @@ export class HandlerExporter {
    * signal is the request's in scope, else one that never aborts.
    */
   private scriptRunPort(
-    { config, embedderTools, keys, resources }: ExporterScriptRuns,
+    { config, embedderTools, keys }: ExporterScriptRuns,
     context: HandlerContext,
     map: RunMap,
     key: SessionKey | undefined,
+    viewOf: ViewOf,
   ): {
     readonly scriptRuns: ScriptRunTools;
     readonly scriptRunBatch: ScriptRunBatchTools;
@@ -1165,18 +1312,19 @@ export class HandlerExporter {
     const connection = context.connection;
     const logger = context.logger;
     const signal = currentRequestSignal() ?? new AbortController().signal;
+    const resources = this.resources;
     return scriptRunPorts({
       // A saved script by URI where the path serves ReadResource, read as
       // the server reads it: a `script` resource only.
       ...(resources?.readsScripts === true
         ? {
             readScript: async (uri: string) => {
-              const record = await resourceTools({
-                store: resources.store,
-                keys,
+              const record = await this.resourcePort(
+                resources,
                 key,
                 signal,
-              }).read(uri);
+                viewOf,
+              ).read(uri);
               if (record.kind !== 'script') {
                 throw new ServerRefusal('resource_kind_mismatch');
               }
@@ -1241,12 +1389,12 @@ export class HandlerExporter {
             )
               ? {
                   readScript: async (uri: string, reading: AbortSignal) => {
-                    const record = await resourceTools({
-                      store: resources.store,
-                      keys,
+                    const record = await this.resourcePort(
+                      resources,
                       key,
-                      signal: reading,
-                    }).read(uri);
+                      reading,
+                      viewOf,
+                    ).read(uri);
                     if (record.kind !== 'script') {
                       throw new ServerRefusal('resource_kind_mismatch');
                     }
@@ -1565,64 +1713,101 @@ export class HandlerExporter {
         readOnlyHint: this.readOnlyHint,
       },
     );
-    if (this.scriptRuns !== undefined) {
-      this.registerScriptTools(server, callContext, this.scriptRuns);
+    if (this.scriptRuns !== undefined || this.resources !== undefined) {
+      this.registerSessionTools(server, callContext, this.plainListed());
     }
   }
 
   /**
-   * The script-run tools on an embedder's `McpServer` (spec §4.2), after the
-   * other tools and not through `BaseHandlerGroup.registerOneTool` (which
-   * skips them). The run's map is recorded here: the tools the registration
-   * listed on the exporter's kind (`listedTool`), and the three; RunScript's
-   * scope is read from it. Each call runs in the SDK's request signal
-   * (`extra.signal`), asks the provider for its connection, and runs the
-   * entry wrapped as `getHandlerEntries()` wraps it; a run's own calls never
-   * ask the provider. With a resource store (`owner.resources`) the four
-   * resource tools are registered here too, in the run's map, bound to this
-   * server's session; their calls ask no provider. A name the server
-   * already has removes the tools registered here and throws; the other
-   * tools stay.
+   * The tools a plain registration of the exporter's groups lists
+   * (`registerAllToolsOnCall`) on its kind: no background-run or script-run
+   * tool, a long tool answered in the call, a name once.
    */
-  private registerScriptTools(
+  private plainListed(): HandlerEntry[] {
+    const kind = statedEnvironment(this.systemType);
+    const names = new Set<string>();
+    const listed: HandlerEntry[] = [];
+    for (const entry of this.libraryEntries('model')) {
+      const name = entry.toolDefinition.name;
+      if (isBackgroundRunTool(name) || isScriptRunTool(name)) continue;
+      if (names.has(name)) continue;
+      if (!listedTool(entry.toolDefinition, kind).listed) continue;
+      names.add(name);
+      listed.push(entry);
+    }
+    return listed;
+  }
+
+  /**
+   * The script-run tools and the resource tools on an embedder's
+   * `McpServer` (spec §4.2), after the other tools and not through
+   * `BaseHandlerGroup.registerOneTool` (which skips them). The run's map is
+   * recorded here: the tools the registration listed on the exporter's
+   * kind (`listedTool`), and the three; RunScript's scope is read from it.
+   * Each call runs in the SDK's request signal (`extra.signal`), asks the
+   * provider for its connection, and runs the entry wrapped as
+   * `getHandlerEntries()` wraps it; a run's own calls never ask the
+   * provider. With a resource store (`owner.resources`) or resource
+   * providers the resource tools are registered here too, in the run's
+   * map, bound to this server's session; their calls ask no provider. The
+   * providers are asked with this registration's view: `plain` and the
+   * tools registered here, and the run's map. A name the server already
+   * has removes the tools registered here and throws; the other tools
+   * stay.
+   */
+  private registerSessionTools(
     server: McpServer,
     callContext: CallContext,
-    scriptRuns: ExporterScriptRuns,
+    plain: readonly HandlerEntry[],
   ): void {
     const kind = statedEnvironment(this.systemType);
-    // The run's map and RunScript's scope read the script view.
-    const library = this.libraryEntries('script').filter(
-      (entry) => listedTool(entry.toolDefinition, kind).listed,
-    );
-    const scope = this.scriptRunScope(library, scriptRuns);
+    const scriptRuns = this.scriptRuns;
     // This server is one long session (spec §1.1): its runs live under a
     // key of their own until the server closes or `endSession(server)`.
     // Registered again on the same server: the same session, no new key.
     const existing = this.sessions.get(server);
-    const sessionKey = existing ?? scriptRuns.keys.begin();
+    const sessionKey = existing ?? scriptRuns?.keys.begin();
     let recorded: ReadonlyMap<string, RunEntry> = new Map();
     const map: RunMap = () => recorded;
-    const runTools = (view: Caller) =>
-      scriptRuns
-        .groupsOf(scope, view)
-        .flatMap((group) => group.getHandlers())
-        .map((entry) =>
-          this.withScriptRunPort(entry, scriptRuns, map, sessionKey),
-        );
-    // The model's are registered; the script view's are the run's map's.
-    const scripts = runTools('model');
-    // The resource tools, bound to this server's session: the script view's
-    // in the run's map, the model view's registered beside the script tools.
-    recorded = this.scriptRunMap(
-      [
-        ...library,
-        ...this.resourceEntries(scriptRuns, sessionKey, 'script'),
-        ...runTools('script'),
-      ],
-      scriptRuns.readOnly,
+    let registeredHere: readonly HandlerEntry[] = [];
+    const viewOf = lazyView(() =>
+      this.providerViewOf(
+        [...plain, ...registeredHere],
+        [...recorded.values()].map((run) => run.entry),
+        kind,
+      ),
     );
-    const resources = this.resourceEntries(scriptRuns, sessionKey, 'model');
+    let scripts: HandlerEntry[] = [];
+    if (scriptRuns !== undefined) {
+      // The run's map and RunScript's scope read the script view.
+      const library = this.libraryEntries('script').filter(
+        (entry) => listedTool(entry.toolDefinition, kind).listed,
+      );
+      const scope = this.scriptRunScope(library, scriptRuns);
+      const runTools = (view: Caller) =>
+        scriptRuns
+          .groupsOf(scope, view)
+          .flatMap((group) => group.getHandlers())
+          .map((entry) =>
+            this.withScriptRunPort(entry, scriptRuns, map, sessionKey, viewOf),
+          );
+      // The model's are registered; the script view's are the run's map's.
+      scripts = runTools('model');
+      // The resource tools, bound to this server's session: the script
+      // view's in the run's map, the model view's registered beside the
+      // script tools.
+      recorded = this.scriptRunMap(
+        [
+          ...library,
+          ...this.resourceEntries(sessionKey, 'script', viewOf),
+          ...runTools('script'),
+        ],
+        scriptRuns.readOnly,
+      );
+    }
+    const resources = this.resourceEntries(sessionKey, 'model', viewOf);
     const registered: RegisteredTool[] = [];
+    const served: HandlerEntry[] = [];
     for (const entry of [...resources, ...scripts]) {
       const listed = listedTool(entry.toolDefinition, kind);
       if (!listed.listed) continue;
@@ -1663,16 +1848,18 @@ export class HandlerExporter {
               }),
           ),
         );
+        served.push(entry);
       } catch {
         for (const tool of registered) tool.remove();
         // No script tool registered: a session begun here holds nothing.
-        if (existing === undefined) {
-          scriptRuns.keys.retire(sessionKey)?.end(() => Promise.resolve());
+        if (existing === undefined && sessionKey !== undefined) {
+          scriptRuns?.keys.retire(sessionKey)?.end(() => Promise.resolve());
         }
         throw new Error(SCRIPT_TOOL_NAME_TAKEN_WORDS);
       }
     }
-    if (existing !== undefined) return;
+    registeredHere = served;
+    if (existing !== undefined || sessionKey === undefined) return;
     this.sessions.set(server, sessionKey);
     // The server's close ends its session; an `onclose` set before is
     // chained (its throw does not skip the end), one set later replaces this
@@ -1717,6 +1904,7 @@ export class HandlerExporter {
         this.filterImplicitGroups,
         this.registryScriptView([]),
         this.readOnlyHint,
+        this.accessDecision,
       );
     }
     // RunScript's scope decided from the tools a script may call before a
@@ -1746,6 +1934,7 @@ export class HandlerExporter {
       this.filterImplicitGroups,
       this.registryScriptView(scriptRuns.groupsOf(scope, 'script')),
       this.readOnlyHint,
+      this.accessDecision,
     );
   }
 
@@ -1766,6 +1955,15 @@ export class HandlerExporter {
       forScripts: this.filterImplicitScriptGroups,
     };
   }
+}
+
+/** `build`'s view, built on the first call and kept. */
+function lazyView(build: () => ProviderView): ViewOf {
+  let built: ProviderView | undefined;
+  return () => {
+    built ??= build();
+    return built;
+  };
 }
 
 /**

@@ -1,0 +1,254 @@
+/**
+ * The view a provider is asked with (spec §1), as a server instance builds
+ * it once its tools are registered, on the core, compact and tiny sets
+ * lib's tool-set exports build: each caller's effective tools after every
+ * skip of the registration and the access decision, `may` restricted to
+ * them, the ceiling, and the host's script-run bounds.
+ *
+ * Runs in the unit suite: a real `McpServer` over the SDK's in-memory
+ * transport; nothing leaves the process.
+ */
+import assert from 'node:assert/strict';
+import { afterEach, describe, it, mock } from 'node:test';
+import { compactModifyEntries } from '@mcp-abap-adt/compact-modify';
+import {
+  compactDataEntries,
+  compactReadOnlyEntries,
+} from '@mcp-abap-adt/compact-readonly-entries';
+import {
+  matchesQuery,
+  PROVIDER_KINDS,
+  providerViewOf,
+  RESOURCE_KINDS,
+  uriRunnable,
+} from '../../../index';
+import {
+  parseDeniedEntry,
+  parseScriptOnlyEntry,
+} from '../../../lib/access/deniedActions';
+import { resetProcessLatchForTests } from '../../../lib/activeTools';
+import { HandlerExporter } from '../../../lib/handlers/HandlerExporter';
+import type { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
+import type { ProviderView } from '../../../lib/resources/providerView';
+import { scriptEligible } from '../../../lib/scriptRuns/eligibility';
+import {
+  compactToolSetOf,
+  fullToolSet,
+  registryOf,
+  type ToolSet,
+  tinyToolSet,
+} from '../../../lib/toolSet';
+import { clientOf } from '../backgroundRuns/harness';
+import { stand } from '../scriptRuns/runHarness';
+import { fakeProvider, ProviderServer } from './providerStand';
+
+afterEach(() => {
+  mock.restoreAll();
+  resetProcessLatchForTests();
+});
+
+const compactSet = compactToolSetOf({
+  readOnly: compactReadOnlyEntries,
+  data: compactDataEntries,
+  modify: compactModifyEntries,
+});
+
+interface Served {
+  readonly denied?: readonly string[];
+  readonly scriptOnly?: readonly string[];
+  /** Absent: no owner of script runs. */
+  readonly owner?: { readonly parallelCalls?: number } | undefined;
+}
+
+function registryFor(set: ToolSet, served: Served): CompositeHandlersRegistry {
+  return registryOf(
+    set,
+    'stdio',
+    { dataTools: false },
+    (served.denied ?? []).map((entry) => parseDeniedEntry(entry, 'test')),
+    served.scriptOnly === undefined
+      ? undefined
+      : {
+          scriptOnlyActions: served.scriptOnly.map((entry) =>
+            parseScriptOnlyEntry(entry, 'test'),
+          ),
+        },
+  );
+}
+
+/** The view the provider of a server serving `set` is asked with. */
+async function viewOf(
+  set: ToolSet,
+  served: Served = {},
+): Promise<ProviderView> {
+  const provider = fakeProvider();
+  const owner =
+    served.owner === undefined
+      ? undefined
+      : stand(
+          served.owner.parallelCalls === undefined
+            ? {}
+            : { parallelCalls: served.owner.parallelCalls },
+        ).owner;
+  const client = await clientOf(
+    new ProviderServer({
+      registry: registryFor(set, served),
+      owner,
+      providers: [provider],
+    }),
+  );
+  try {
+    const listing = await client.call('ListResources', {});
+    assert.equal(listing.isError, false, JSON.stringify(listing.payload));
+    const view = provider.views.at(-1);
+    assert.ok(view !== undefined);
+    return view;
+  } finally {
+    await client.close();
+  }
+}
+
+/** The names `set`'s registry holds before any server skips one. */
+function registryNames(set: ToolSet): Set<string> {
+  return new Set(
+    registryFor(set, {})
+      .getHandlerGroups()
+      .flatMap((group) => group.getHandlers())
+      .map((entry) => entry.toolDefinition.name),
+  );
+}
+
+describe('the provider view', () => {
+  it('leaves out a tool the registration skips, from both maps', async () => {
+    // No background-run strategy: the server lists no background-run tool.
+    assert.ok(registryNames(fullToolSet).has('GetBackgroundRun'));
+    const view = await viewOf(fullToolSet, { owner: {} });
+    assert.equal(view.modelTools.has('GetBackgroundRun'), false);
+    assert.equal(view.scriptTools.has('GetBackgroundRun'), false);
+    assert.equal(view.setKind, 'core');
+    assert.equal(view.ceiling, false);
+  });
+
+  it('leaves out of the model a tool denied', async () => {
+    const view = await viewOf(fullToolSet, {
+      owner: {},
+      denied: ['GetClass'],
+    });
+    assert.equal(view.modelTools.has('GetClass'), false);
+    assert.equal(view.scriptTools.has('GetClass'), false);
+    assert.equal(view.may('model', 'GetClass'), false);
+    assert.ok(view.modelTools.has('GetProgram'));
+    assert.equal(view.may('model', 'GetProgram'), true);
+  });
+
+  it('holds a script-only tool in the script view alone', async () => {
+    const view = await viewOf(fullToolSet, {
+      owner: {},
+      scriptOnly: ['GetClass'],
+    });
+    assert.equal(view.modelTools.has('GetClass'), false);
+    assert.ok(view.scriptTools.has('GetClass'));
+    assert.equal(view.may('model', 'GetClass'), false);
+    assert.equal(view.may('script', 'GetClass'), true);
+    // With its schema.
+    const schema = view.scriptTools.get('GetClass')?.inputSchema;
+    assert.equal(typeof schema, 'object');
+  });
+
+  it('leaves out of the script view a tool no script may call', async () => {
+    const view = await viewOf(fullToolSet, { owner: {} });
+    const ineligible = registryFor(fullToolSet, {})
+      .getHandlerGroups()
+      .flatMap((group) => group.getHandlers())
+      .filter((entry) => !scriptEligible(entry))
+      .map((entry) => entry.toolDefinition.name)
+      .filter((name) => view.modelTools.has(name));
+    assert.ok(ineligible.length > 0, 'the model sees a script-ineligible tool');
+    for (const name of ineligible) {
+      assert.equal(view.scriptTools.has(name), false, name);
+      assert.equal(view.may('script', name), false, name);
+    }
+  });
+
+  it('answers per value on compact: a type denied, another allowed', async () => {
+    const view = await viewOf(compactSet, {
+      owner: {},
+      denied: ['HandlerGet.CLASS'],
+    });
+    assert.equal(view.setKind, 'compact');
+    assert.ok(view.modelTools.has('HandlerGet'));
+    assert.equal(view.may('model', 'HandlerGet', 'CLASS'), false);
+    assert.equal(view.may('model', 'HandlerGet', 'PROGRAM'), true);
+  });
+
+  it('on tiny: the ceiling holds, and scripts reach the core set', async () => {
+    const tiny = await viewOf(tinyToolSet, { owner: {} });
+    const core = await viewOf(fullToolSet, { owner: {} });
+    assert.equal(tiny.ceiling, true);
+    assert.equal(tiny.setKind, 'core');
+    assert.equal(tiny.modelTools.has('GetClass'), false);
+    assert.ok(tiny.modelTools.has('RunScript'));
+    assert.deepEqual([...tiny.scriptTools.keys()].sort(), [
+      ...[...core.scriptTools.keys()].sort(),
+    ]);
+  });
+
+  it('states the session keys and the nesting depth only where script runs are served', async () => {
+    const served = await viewOf(fullToolSet, { owner: { parallelCalls: 5 } });
+    assert.equal(served.sessionKeys, 5);
+    assert.equal(served.nestingDepth, 1);
+    const none = await viewOf(fullToolSet);
+    assert.equal(none.sessionKeys, undefined);
+    assert.equal(none.nestingDepth, undefined);
+    assert.equal(none.modelTools.has('RunScript'), false);
+  });
+
+  it('carries the listed description, schema and search texts of a tool', async () => {
+    const view = await viewOf(fullToolSet, { owner: {} });
+    const tool = view.modelTools.get('GetClass');
+    assert.ok(tool !== undefined);
+    assert.ok(tool.description.length > 0);
+    const schema = tool.inputSchema;
+    assert.ok(typeof schema === 'object' && schema !== null);
+    assert.equal(Reflect.get(schema, 'type'), 'object');
+    assert.ok(tool.search !== undefined);
+    assert.ok(tool.search.keywords.length > 0);
+  });
+
+  it("is built from the access decision a registry carries: registryOf's and an exporter's", () => {
+    const denied = [parseDeniedEntry('GetClass', 'test')];
+    const core = registryOf(fullToolSet, 'stdio', { dataTools: false }, denied);
+    assert.equal(core.accessMay()?.('model', 'GetClass'), false);
+    assert.equal(core.accessMay()?.('model', 'GetProgram'), true);
+    assert.equal(core.hasModelCeiling(), false);
+    assert.equal(
+      registryOf(tinyToolSet, 'stdio', { dataTools: false }).hasModelCeiling(),
+      true,
+    );
+    const exported = new HandlerExporter({
+      systemType: 'onprem',
+      deniedActions: denied,
+    }).createRegistry();
+    assert.equal(exported.accessMay()?.('model', 'GetClass'), false);
+    assert.equal(exported.accessMay()?.('model', 'GetProgram'), true);
+    assert.equal(exported.hasModelCeiling(), false);
+  });
+
+  it("is exported from the lib entry, and restricts may to each caller's map", () => {
+    assert.deepEqual(PROVIDER_KINDS, [...RESOURCE_KINDS, 'catalog']);
+    assert.equal(matchesQuery({ uri: 'a' }, undefined), true);
+    const tool = { name: 'RunScript', description: 'runs', inputSchema: {} };
+    const view = providerViewOf({
+      setKind: 'core',
+      registered: { model: [tool], script: [] },
+      may: () => true,
+      ceiling: false,
+      sessionKeys: undefined,
+      nestingDepth: undefined,
+    });
+    assert.equal(view.may('model', 'RunScript'), true);
+    assert.equal(view.may('script', 'RunScript'), false);
+    assert.equal(view.may('model', 'GetClass'), false);
+    assert.equal(uriRunnable(view, 'model'), false);
+  });
+});

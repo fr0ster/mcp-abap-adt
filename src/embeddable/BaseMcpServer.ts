@@ -671,8 +671,12 @@ export abstract class BaseMcpServer extends McpServer {
   private registeredAccess: {
     readonly may: ToolAccess['may'] | undefined;
     readonly ceiling: boolean;
-    readonly setKind: ProviderSetKind;
-  } = { may: undefined, ceiling: false, setKind: 'core' };
+    /** As the registry declares it; `undefined`: none declared. */
+    readonly setKind: ProviderSetKind | undefined;
+  } = { may: undefined, ceiling: false, setKind: undefined };
+
+  /** The names a registry of its own registered (`registerAllTools`). */
+  private readonly registryToolNames = new Set<string>();
 
   /** The provider view, built on its first use after a registration (`providerView`). */
   private builtProviderView: ProviderView | undefined;
@@ -2712,9 +2716,9 @@ export abstract class BaseMcpServer extends McpServer {
       this.registeredAccess = {
         may: handlersRegistry.accessMay(),
         ceiling: handlersRegistry.hasModelCeiling(),
-        // As the registry declares it; a registry that declares none (an
-        // embedder's own) serves the core names.
-        setKind: handlersRegistry.toolSetKind() ?? 'core',
+        // As the registry declares it (its `ToolSet`); a registry that
+        // declares none takes the family the host stated.
+        setKind: handlersRegistry.toolSetKind(),
       };
       this.builtProviderView = undefined;
       const groups = [
@@ -2746,9 +2750,16 @@ export abstract class BaseMcpServer extends McpServer {
       // The resource tools beside it, where the instance has resource
       // providers (spec §1): through the call site, as a handler group's —
       // the providers read what the registry registered and these.
+      // A name the registry already registered stays the registry's: its
+      // own tool serves it, and the server adds only the others.
       if (this.resourceProviders.length > 0) {
         this.builtProviderView = undefined;
-        this.registerSiteGroups(this.resourceGroups(), undefined, false);
+        this.registerSiteGroups(
+          this.resourceGroups(),
+          undefined,
+          false,
+          this.registryToolNames,
+        );
       }
     }
   }
@@ -2818,6 +2829,8 @@ export abstract class BaseMcpServer extends McpServer {
     groups: readonly IHandlerGroup[],
     scriptGroups: readonly IHandlerGroup[] | undefined,
     prompts: boolean,
+    /** Names already registered (by a registry of its own): not registered again. */
+    taken: ReadonlySet<string> = new Set(),
   ): void {
     if (scriptGroups !== undefined && this.scriptSiteTools === undefined) {
       // The tools an earlier registration without a script view gave
@@ -2854,6 +2867,7 @@ export abstract class BaseMcpServer extends McpServer {
       for (const entry of handlers) {
         const environment = statedEnvironment(this.statedSystemType());
         const name = entry.toolDefinition.name;
+        if (taken.has(name)) continue;
         const tool = this.siteToolOf(entry, environment, {
           servesEnvelopes,
           served,
@@ -3860,7 +3874,11 @@ export abstract class BaseMcpServer extends McpServer {
         ? owner
         : undefined;
     const view = providerViewOf({
-      setKind: access.setKind,
+      // The declared `ToolSet`'s family; else the script-run tools the host
+      // stated (`scriptRunTools`); else core.
+      setKind:
+        access.setKind ??
+        (this.scriptRunTools?.tools === 'compact' ? 'compact' : 'core'),
       registered: { model: [...this.modelViewTools.values()], script },
       may: may === undefined ? () => true : may,
       ceiling: access.ceiling,
@@ -4638,6 +4656,8 @@ export abstract class BaseMcpServer extends McpServer {
           // Its search texts are attached whatever the batch owner, in
           // either form (`registerTool` or `tool`), once it is registered.
           const registerTracked: RegisteredToolCallback = (...registerArgs) => {
+            const named = registerArgs[0];
+            if (typeof named === 'string') this.registryToolNames.add(named);
             // Read once: the SDK's forms take strings and objects (a config,
             // a schema, annotations, the callback); a call holding anything
             // else is passed on as it came.

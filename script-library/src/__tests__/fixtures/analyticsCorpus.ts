@@ -313,6 +313,11 @@ function only(
   };
 }
 
+/** `object` with one more unit. */
+function withUnit(object: FixtureObject, unit: FixtureUnit): FixtureObject {
+  return { ...object, units: [...object.units, unit] };
+}
+
 /** An object of the walk: one unit. */
 function walked(
   type: 'CLAS/OC' | 'PROG/P' | 'FUGR/F',
@@ -353,24 +358,32 @@ export const TOP_TEXT = [
  * `ZCL_DEEP=>GO`, three hops from the root.
  */
 export const WALK: readonly FixtureObject[] = [
-  walked(
-    'PROG/P',
-    'ZROOT',
+  withUnit(
+    walked(
+      'PROG/P',
+      'ZROOT',
+      only(
+        'PROG/PE',
+        'START-OF-SELECTION',
+        [],
+        [
+          'START-OF-SELECTION.',
+          "  CALL FUNCTION 'Z_FM'.",
+          '  zcl_nowhere=>run( ).',
+          '  PERFORM f IN PROGRAM zother.',
+          '  SUBMIT zsub AND RETURN.',
+          '  CALL FUNCTION lv_dynamic.',
+          '  SUBMIT (lv_report).',
+        ].join('\n'),
+      ),
+      'ZLDB',
+    ),
     only(
       'PROG/PE',
-      'START-OF-SELECTION',
+      'GET PERNR',
       [],
-      [
-        'START-OF-SELECTION.',
-        "  CALL FUNCTION 'Z_FM'.",
-        '  zcl_nowhere=>run( ).',
-        '  PERFORM f IN PROGRAM zother.',
-        '  SUBMIT zsub AND RETURN.',
-        '  CALL FUNCTION lv_dynamic.',
-        '  SUBMIT (lv_report).',
-      ].join('\n'),
+      ['GET pernr.', "  WRITE 'node'."].join('\n'),
     ),
-    'ZLDB',
   ),
   {
     ...walked(
@@ -421,14 +434,22 @@ export const WALK: readonly FixtureObject[] = [
       ].join('\n'),
     ),
   ),
-  walked(
-    'PROG/P',
-    'SAPDBZLDB',
+  withUnit(
+    walked(
+      'PROG/P',
+      'SAPDBZLDB',
+      only(
+        'PROG/PE',
+        'START-OF-SELECTION',
+        [],
+        ['START-OF-SELECTION.', "  WRITE 'ldb'."].join('\n'),
+      ),
+    ),
     only(
-      'PROG/PE',
-      'START-OF-SELECTION',
+      'PROG/PU',
+      'PUT_PERNR',
       [],
-      ['START-OF-SELECTION.', "  WRITE 'ldb'."].join('\n'),
+      ['FORM put_pernr.', '  PUT pernr.', 'ENDFORM.'].join('\n'),
     ),
   ),
   walked(

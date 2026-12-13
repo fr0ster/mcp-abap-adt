@@ -1,7 +1,8 @@
 /**
  * @summary Builds the call graph of a corpus: which unit calls which —
  * PERFORM, CALL FUNCTION with a literal name, static method calls and the
- * calls of a class's own methods — read from the code of its units. A
+ * calls of a class's own methods — read from the code of its units — and a
+ * report's GET <node> event fed by its logical database's PUT_<node> form. A
  * target held in a variable (a dynamic call) is no edge; a call through an
  * instance reference is listed as unresolved.
  * @arg index string The URI of the corpus index the corpus script answered (index_uri).
@@ -461,6 +462,25 @@ for (const { unit, text } of texts) {
       if (to !== undefined) edge(from, to, 'method', tokens[at].line);
     }
   }
+}
+
+// A report's GET <node> event is fed by its logical database's PUT_<node>
+// form: the edge from the event to that form.
+const databaseOf = new Map(
+  index.objects
+    .filter((object) => object.logical_database_program)
+    .map((object) => [objectId(object.object_type, object.object_name), object.logical_database_program]),
+);
+for (const unit of units) {
+  if (unit.level !== 'event' || !unit.name.startsWith('GET ')) continue;
+  const program = databaseOf.get(objectId(unit.object_type, unit.object_name));
+  if (program === undefined) continue;
+  const node = unit.name.slice(4).trim().split(' ')[0];
+  const form = `PUT_${node}`;
+  const to =
+    forms.get(`PROG ${program}|${form}`) ??
+    outside(`${program} / form ${form}`, { object_type: null, object_name: program, level: 'form', part: form });
+  edge(unit.unit, to, 'logical-database', 1);
 }
 
 const graph = {

@@ -108,7 +108,8 @@ flow through the code, or to find what reaches a unit.
 The calls come from the code of the units: `PERFORM` (in the same program, or `IN PROGRAM`),
 `CALL FUNCTION` with a literal name, static method calls (`ZCL_X=>M( )`, `CALL METHOD`), and calls of
 the class's own methods (`M( )`, `me->M( )`) — in each member of a chain and each expression inside
-a string template. A call through an instance reference (`lo_x->M( )`) is listed as unresolved,
+a string template. A report's `GET <node>` event has an edge to its logical database's
+`PUT_<node>` form (kind `logical-database`), the program the corpus read from the report's metadata. A call through an instance reference (`lo_x->M( )`) is listed as unresolved,
 since its class is known at run time. The dynamic part of a call — a name held in a variable,
 `(lv_name)` — is no edge; the statement's other calls are. A chain member's call is at the member's
 own line.

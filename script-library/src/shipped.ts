@@ -27,7 +27,8 @@ export const SHIPPED_SCRIPTS: readonly ShippedScript[] = [
     code: `/**
  * @summary Builds the call graph of a corpus: which unit calls which —
  * PERFORM, CALL FUNCTION with a literal name, static method calls and the
- * calls of a class's own methods — read from the code of its units. A
+ * calls of a class's own methods — read from the code of its units — and a
+ * report's GET <node> event fed by its logical database's PUT_<node> form. A
  * target held in a variable (a dynamic call) is no edge; a call through an
  * instance reference is listed as unresolved.
  * @arg index string The URI of the corpus index the corpus script answered (index_uri).
@@ -487,6 +488,25 @@ for (const { unit, text } of texts) {
       if (to !== undefined) edge(from, to, 'method', tokens[at].line);
     }
   }
+}
+
+// A report's GET <node> event is fed by its logical database's PUT_<node>
+// form: the edge from the event to that form.
+const databaseOf = new Map(
+  index.objects
+    .filter((object) => object.logical_database_program)
+    .map((object) => [objectId(object.object_type, object.object_name), object.logical_database_program]),
+);
+for (const unit of units) {
+  if (unit.level !== 'event' || !unit.name.startsWith('GET ')) continue;
+  const program = databaseOf.get(objectId(unit.object_type, unit.object_name));
+  if (program === undefined) continue;
+  const node = unit.name.slice(4).trim().split(' ')[0];
+  const form = \`PUT_\${node}\`;
+  const to =
+    forms.get(\`PROG \${program}|\${form}\`) ??
+    outside(\`\${program} / form \${form}\`, { object_type: null, object_name: program, level: 'form', part: form });
+  edge(unit.unit, to, 'logical-database', 1);
 }
 
 const graph = {
@@ -2135,7 +2155,8 @@ return { graph_uri: saved.uri, nodes: graph.nodes.length, edges: graph.edges.len
     code: `/**
  * @summary Builds the call graph of a corpus: which unit calls which —
  * PERFORM, CALL FUNCTION with a literal name, static method calls and the
- * calls of a class's own methods — read from the code of its units. A
+ * calls of a class's own methods — read from the code of its units — and a
+ * report's GET <node> event fed by its logical database's PUT_<node> form. A
  * target held in a variable (a dynamic call) is no edge; a call through an
  * instance reference is listed as unresolved.
  * @arg index string The URI of the corpus index the corpus script answered (index_uri).
@@ -2595,6 +2616,25 @@ for (const { unit, text } of texts) {
       if (to !== undefined) edge(from, to, 'method', tokens[at].line);
     }
   }
+}
+
+// A report's GET <node> event is fed by its logical database's PUT_<node>
+// form: the edge from the event to that form.
+const databaseOf = new Map(
+  index.objects
+    .filter((object) => object.logical_database_program)
+    .map((object) => [objectId(object.object_type, object.object_name), object.logical_database_program]),
+);
+for (const unit of units) {
+  if (unit.level !== 'event' || !unit.name.startsWith('GET ')) continue;
+  const program = databaseOf.get(objectId(unit.object_type, unit.object_name));
+  if (program === undefined) continue;
+  const node = unit.name.slice(4).trim().split(' ')[0];
+  const form = \`PUT_\${node}\`;
+  const to =
+    forms.get(\`PROG \${program}|\${form}\`) ??
+    outside(\`\${program} / form \${form}\`, { object_type: null, object_name: program, level: 'form', part: form });
+  edge(unit.unit, to, 'logical-database', 1);
 }
 
 const graph = {
@@ -4328,7 +4368,8 @@ flow through the code, or to find what reaches a unit.
 The calls come from the code of the units: \`PERFORM\` (in the same program, or \`IN PROGRAM\`),
 \`CALL FUNCTION\` with a literal name, static method calls (\`ZCL_X=>M( )\`, \`CALL METHOD\`), and calls of
 the class's own methods (\`M( )\`, \`me->M( )\`) — in each member of a chain and each expression inside
-a string template. A call through an instance reference (\`lo_x->M( )\`) is listed as unresolved,
+a string template. A report's \`GET <node>\` event has an edge to its logical database's
+\`PUT_<node>\` form (kind \`logical-database\`), the program the corpus read from the report's metadata. A call through an instance reference (\`lo_x->M( )\`) is listed as unresolved,
 since its class is known at run time. The dynamic part of a call — a name held in a variable,
 \`(lv_name)\` — is no edge; the statement's other calls are. A chain member's call is at the member's
 own line.

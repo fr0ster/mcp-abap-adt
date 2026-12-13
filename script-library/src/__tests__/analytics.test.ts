@@ -614,8 +614,8 @@ for (const set of SETS) {
         'ZSUB',
       ]);
       assert.deepEqual(answer.by_depth, [
-        { depth: 0, objects: 1, units: 1 },
-        { depth: 1, objects: 4, units: 5 },
+        { depth: 0, objects: 1, units: 2 },
+        { depth: 1, objects: 4, units: 6 },
       ]);
       assert.equal(answer.objects, 5);
       const index = resourceJson(server, stringOf(answer.index_uri));
@@ -680,8 +680,8 @@ for (const set of SETS) {
       assert.deepEqual(read, [...new Set(read)], 'each object read once');
       assert.ok(read.includes('ZCL_DEEP'), JSON.stringify(read));
       assert.deepEqual(answer.by_depth, [
-        { depth: 0, objects: 1, units: 1 },
-        { depth: 1, objects: 4, units: 5 },
+        { depth: 0, objects: 1, units: 2 },
+        { depth: 1, objects: 4, units: 6 },
         { depth: 2, objects: 1, units: 1 },
         { depth: 3, objects: 1, units: 1 },
       ]);
@@ -706,8 +706,8 @@ for (const set of SETS) {
       ]);
       assert.equal(read.includes('ZCL_DEEP'), false);
       assert.deepEqual(answer.by_depth, [
-        { depth: 0, objects: 1, units: 1 },
-        { depth: 1, objects: 4, units: 5 },
+        { depth: 0, objects: 1, units: 2 },
+        { depth: 1, objects: 4, units: 6 },
         { depth: 2, objects: 1, units: 1 },
       ]);
       assert.equal(answer.gaps, 1);
@@ -721,6 +721,8 @@ for (const set of SETS) {
         await graphOf(set, 'call-graph', server, stringOf(answer.index_uri)),
       );
       for (const edge of [
+        // The report's GET event, fed by its logical database's PUT form.
+        'PROG ZROOT / event GET PERNR → PROG SAPDBZLDB / form PUT_PERNR',
         'PROG ZROOT / event START-OF-SELECTION → FUGR ZFG / function Z_FM',
         'PROG ZROOT / event START-OF-SELECTION → PROG ZOTHER / form F',
         'PROG ZSUB / event START-OF-SELECTION → CLAS ZCL_X / method RUN',

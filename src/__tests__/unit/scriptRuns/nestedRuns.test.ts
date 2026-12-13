@@ -95,14 +95,20 @@ async function running(s: Stand, index: number): Promise<FakeChild> {
 async function top(
   s: Stand,
   snapshot: ScriptRunSnapshot = s.snapshot,
-): Promise<{ started: StartAnswer; child: FakeChild }> {
+): Promise<{ started: StartAnswer; child: FakeChild; cancel: () => void }> {
   const at = s.runner.children.length;
-  const pending = s.owner.start({ ...s.input('top'), snapshot });
+  // The waiting call's own signal: its abort is the call's cancellation.
+  const call = new AbortController();
+  const pending = s.owner.start({
+    ...s.input('top'),
+    snapshot,
+    cancel: call.signal,
+  });
   const child = await running(s, at);
   const started = await pending;
   assert.ok(!('refused' in started));
   assert.equal(started.state, 'running');
-  return { started, child };
+  return { started, child, cancel: () => call.abort() };
 }
 
 interface Answer {
@@ -548,9 +554,11 @@ describe('a parent’s stop stops its tree and joins it', () => {
   it('a sub-run’s stop reaches the levels below it in the same tick, the deepest first', async () => {
     const s = nesting({ scriptNestingDepth: 2 });
     let started: StartAnswer | undefined;
+    let cancel: (() => void) | undefined;
     const { child, one, two } = await tree(s, async () => {
       const made = await top(s);
       started = made.started;
+      cancel = made.cancel;
       return made.child;
     });
     const kills: string[] = [];
@@ -565,7 +573,7 @@ describe('a parent’s stop stops its tree and joins it', () => {
         return kill(signal);
       };
     }
-    started?.stop();
+    cancel?.();
     // Synchronous: no turn of the event loop between the stop and the kills.
     assert.deepEqual(kills, ['two', 'one', 'top']);
     await started?.ended();
@@ -607,12 +615,12 @@ describe('a sub-run’s start pending when its parent stops', () => {
         },
       }),
     };
-    const { started, child } = await top(s, snapshot);
+    const { started, child, cancel } = await top(s, snapshot);
     child.call(1, 'RunScript', { script_uri: 'mem://late' });
     await turns();
     assert.equal(s.runner.children.length, 1);
     const ended = started.ended();
-    started.stop();
+    cancel();
     // The parent ends without waiting for the store.
     assert.equal((await ended).state, 'stopped');
     read.resolve();
@@ -628,7 +636,7 @@ describe('a sub-run’s start pending when its parent stops', () => {
   it('its connection still opening: stopped with the parent, never forked, joined before the parent’s logoff', async () => {
     const opening = deferred<void>();
     const s = nesting({ openHeld: { at: 2, gate: opening.promise } });
-    const { started, child } = await top(s);
+    const { started, child, cancel } = await top(s);
     child.call(1, 'RunScript', { script: 'sub' });
     await until(
       () => s.events.filter((event) => event === 'connection').length === 2,
@@ -639,7 +647,7 @@ describe('a sub-run’s start pending when its parent stops', () => {
       parentEnded = true;
       return answer;
     });
-    started.stop();
+    cancel();
     await turns();
     // The parent waits for its sub-run's own end: nothing of the parent is
     // logged off while the sub-run's start is still settling.
@@ -690,12 +698,12 @@ describe('a sub-run’s start pending when its parent stops', () => {
       },
     );
     const s = nesting({ entries: [held] });
-    const { started, child } = await top(s);
+    const { started, child, cancel } = await top(s);
     // Session 0 is taken by `Held`; the RunScript behind it waits its turn.
     child.call(1, 'Held', {});
     child.call(2, 'RunScript', { script: 'sub' });
     await turns();
-    started.stop();
+    cancel();
     gate.resolve();
     assert.equal((await started.ended()).state, 'stopped');
     await turns();
@@ -711,10 +719,12 @@ describe("a run's ports once it admits no sub-run", () => {
   it('a stopped run adopts no nested call: its port ends the call, no scope left open', async () => {
     const s = nesting();
     let ports: NestedRunPorts | undefined;
+    const call = new AbortController();
     const pending = s.owner.start({
       instance: s.instance,
       runs: s.runs,
       script: 'top',
+      cancel: call.signal,
       context: (run, parallelCalls, nested) => {
         ports = nested;
         return detachedContext(
@@ -735,7 +745,7 @@ describe("a run's ports once it admits no sub-run", () => {
     // While the run runs, a call opens a scope the run's stop stops.
     const scope = port.openCall();
     assert.ok(!('refused' in scope));
-    started.stop();
+    call.abort();
     assert.equal(scope.stopped, true);
     // From its stop on, nothing is adopted.
     assert.throws(() => port.openCall(), RequestAbortedError);

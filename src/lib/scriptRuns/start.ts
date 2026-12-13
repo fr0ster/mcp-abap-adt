@@ -158,12 +158,6 @@ export interface StartAnswer {
    * away. Settles only by the run's own end, never by a timer.
    */
   readonly ended: () => Promise<ScriptRunAnswer>;
-  /**
-   * Stops the run (`stopped_by` `stop`) when a stop still changes it —
-   * its sub-runs with it —; nothing once it ended. What a wait-mode call's
-   * cancellation asks.
-   */
-  readonly stop: () => void;
 }
 
 /** A start refused with nothing reserved. */
@@ -245,9 +239,6 @@ export async function startScriptRun(
     await started.ended;
     return started.answer();
   };
-  const stop = (): void => {
-    void started.stop('stop');
-  };
   const ended = async (): Promise<StartAnswer> => {
     const answer = await endedAnswer();
     const state = answer.state === 'stopped' ? 'stopped' : 'failed';
@@ -256,7 +247,6 @@ export async function startScriptRun(
       state,
       started_at: startedAt,
       ended: endedAnswer,
-      stop,
       ...(state === 'failed' && answer.error !== undefined
         ? { error: answer.error }
         : {}),
@@ -379,6 +369,5 @@ export async function startScriptRun(
     state: 'running',
     started_at: startedAt,
     ended: endedAnswer,
-    stop,
   };
 }

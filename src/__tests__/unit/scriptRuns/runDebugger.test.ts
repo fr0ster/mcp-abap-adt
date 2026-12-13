@@ -293,9 +293,15 @@ function debugStand(
 async function running(
   d: DebugStand,
   snapshot: ScriptRunSnapshot = d.snapshot,
-): Promise<{ started: StartAnswer; child: FakeChild }> {
+): Promise<{ started: StartAnswer; child: FakeChild; cancel: () => void }> {
   const at = d.s.runner.children.length;
-  const pending = d.s.owner.start({ ...d.s.input(), snapshot });
+  // The waiting call's own signal: its abort is the call's cancellation.
+  const call = new AbortController();
+  const pending = d.s.owner.start({
+    ...d.s.input(),
+    snapshot,
+    cancel: call.signal,
+  });
   await until(() => d.s.runner.children.length > at);
   const child = d.s.runner.children[at];
   assert.ok(child !== undefined);
@@ -303,7 +309,7 @@ async function running(
   const started = await pending;
   assert.ok(!('refused' in started));
   assert.equal(started.state, 'running');
-  return { started, child };
+  return { started, child, cancel: () => call.abort() };
 }
 
 /** The answer the child was sent under `id`, once it was. */
@@ -555,7 +561,7 @@ describe("the run's debugger is cleaned up at the run's end", () => {
   /** Ends the run of `started` as `how` says. */
   async function end(
     d: DebugStand,
-    run: { started: StartAnswer; child: FakeChild },
+    run: { started: StartAnswer; child: FakeChild; cancel: () => void },
     how: End,
   ): Promise<ScriptRunAnswer> {
     if (how === 'finished') run.child.done(0);
@@ -564,7 +570,7 @@ describe("the run's debugger is cleaned up at the run's end", () => {
       void d.s.owner.stop(run.started.handle, d.s.runs, 'stop');
     } else if (how === 'session end') {
       void d.s.owner.cutSession(d.s.key, 'session_closed');
-    } else run.started.stop();
+    } else run.cancel();
     return ended(run.started);
   }
 
@@ -715,7 +721,7 @@ describe("the run's debugger is cleaned up at the run's end", () => {
         // it cancelled.
         const cancelled = new AbortController();
         cancelled.abort();
-        runWithRequestSignal(cancelled.signal, () => run.started.stop());
+        runWithRequestSignal(cancelled.signal, () => run.cancel());
       }
       await until(() => d.amdp.calls.includes('delete:D1'));
       // The stop waits for the cancelled debuggee's end (measured
@@ -926,7 +932,7 @@ describe("the run's debugger is cleaned up at the run's end", () => {
         void d.s.owner.stop(parent.started.handle, d.s.runs, 'stop');
       } else if (how === 'session end') {
         void d.s.owner.cutSession(d.s.key, 'session_closed');
-      } else parent.started.stop();
+      } else parent.cancel();
       const answer = await ended(parent.started);
       assert.equal(answer.state, 'stopped');
       assert.equal(count(d.world.calls, 'stopListener'), 1);

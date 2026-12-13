@@ -26,6 +26,7 @@ against a `?: T`.
 | `!` | a non-null assertion (`x!`) and a definite assignment (`let x!: T`, `field!: T`) | `staticTypes.test.ts` |
 | Suppression | `@ts-ignore`, `@ts-expect-error`, `@ts-nocheck`, `biome-ignore` in any comment | `staticTypes.test.ts` |
 | Regex | a regex literal and any reference to `RegExp` (a call, a `new`, an alias, a type, `globalThis.RegExp` / `['RegExp']`); `match` / `matchAll` / `search` on a string, called or taken off it (`call`, `bind`, `String.prototype`, destructuring) | Biome `noRestrictedGlobals` and `tools/biome/regex.grit`; the string half needs types: `noRegexOverInput.test.ts` |
+| Regex in a library script | in `script-library/scripts/` (script bodies Biome cannot parse, left out of Biome and of the prose scan), a regex literal, `RegExp`, or a call of `match` / `matchAll` / `search` / `test` / `exec` (or `replace` / `replaceAll` / `split` given a regex) anywhere but a corpus script's dynamic-call detection, `DYNAMIC` and `dynamicKind` (the owner's exception, 2026-12-12) | `libraryScriptRegex.test.ts` (the scan: `unit/sources/helpers/libraryRegexScan.ts`) |
 | `any` value | an expression the checker types `any` that is not handed on whole into a slot declared `unknown` or `any`, outside the boundaries | `unknownSweep.test.ts` (no lint rule or compiler option sees it) |
 
 - **The scans read syntax trees, never text** (`src/__tests__/unit/sources/helpers/typeEscapeScan.ts`,

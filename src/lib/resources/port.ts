@@ -1,30 +1,52 @@
 import { resourceTooLargeWords, ServerRefusal } from '../auth/serverRefusal.js';
 import { throwIfRequestAborted } from '../requestSignal.js';
 import type { LiveSessionKeys, SessionKey } from '../state/sessionKeys.js';
-import type {
-  IResourceStore,
-  ResourceInput,
-  ResourceRecord,
-  ResourceReference,
+import {
+  descriptionOf,
+  type IResourceStore,
+  type ProviderKind,
+  type ResourceInput,
+  type ResourceRecord,
+  type ResourceReference,
 } from './index.js';
+import {
+  matchesQuery,
+  type ProviderEntry,
+  type ResourceProvider,
+} from './providers.js';
+import type { ProviderView } from './providerView.js';
+
+/** The scope a provider's resource is listed and read with. */
+export const PROVIDER_SCOPE = 'provider';
+
+/**
+ * A resource as the port lists it: a store's reference, or a provider's
+ * entry (`scope: 'provider'`, its kind possibly `catalog`).
+ */
+export interface ListedResource extends Omit<ResourceReference, 'kind'> {
+  readonly kind: ProviderKind;
+}
+
+/** A resource as the port reads it: its listing and its text. */
+export interface ReadResourceRecord extends ListedResource {
+  readonly text: string;
+}
 
 /**
  * The resource operations a tool or a script's own call reaches: bound to
  * one session key and the live-key registry, never a bare store (spec
- * §2.3).
+ * §2.3), and to the server's resource providers.
  */
 export interface ResourceTools {
-  read(uri: string): Promise<ResourceRecord>;
+  read(uri: string): Promise<ReadResourceRecord>;
   write(input: ResourceInput): Promise<ResourceReference>;
-  list(): Promise<readonly ResourceReference[]>;
+  /** The resources the caller reaches whose URI or description holds every word of `query`. */
+  list(query?: string): Promise<readonly ListedResource[]>;
   /** The URI discarded. */
   discard(uri: string): Promise<string>;
 }
 
-export interface ResourceToolsOptions {
-  readonly store: IResourceStore;
-  /** The host's registry of live keys: the one port to the store. */
-  readonly keys: LiveSessionKeys;
+interface ResourceToolsCommon {
   /**
    * The session key the server resolved for the call — for a script's own
    * call, the key captured at its start. `undefined` outside a long
@@ -33,6 +55,54 @@ export interface ResourceToolsOptions {
    */
   readonly key: SessionKey | undefined;
   readonly signal?: AbortSignal | undefined;
+}
+
+/** The store and its live-key port, in either mode; or none, providers only. */
+type ResourceToolsStore =
+  | {
+      readonly store: IResourceStore;
+      /** The host's registry of live keys: the one port to the store. */
+      readonly keys: LiveSessionKeys;
+      /**
+       * `all` (the default): the store and the providers;
+       * `providers-only`: the providers alone, the store neither listed nor
+       * read.
+       */
+      readonly mode?: 'all' | 'providers-only' | undefined;
+    }
+  | {
+      readonly store?: undefined;
+      readonly keys?: LiveSessionKeys | undefined;
+      /** No store: the providers alone. */
+      readonly mode: 'providers-only';
+    };
+
+/** The server's resource providers and the view each is asked with; or none. */
+type ResourceToolsProviders =
+  | {
+      readonly providers?: undefined;
+      readonly view?: undefined;
+    }
+  | {
+      readonly providers: readonly ResourceProvider[];
+      readonly view: ProviderView;
+    };
+
+export type ResourceToolsOptions = ResourceToolsCommon &
+  ResourceToolsStore &
+  ResourceToolsProviders;
+
+/** A provider's entry as the port lists it. */
+function listedEntryOf(entry: ProviderEntry): ListedResource {
+  const { uri, kind, mime_type, bytes, description } = entry;
+  return {
+    uri,
+    kind,
+    scope: PROVIDER_SCOPE,
+    mime_type,
+    bytes,
+    ...descriptionOf({ description }),
+  };
 }
 
 /**
@@ -46,9 +116,24 @@ export interface ResourceToolsOptions {
  * scope `resource_scope_refused`, in fixed words (the store's reason is
  * never stated). The input, its `scope` included, reaches the store as
  * given: the port routes nothing.
+ *
+ * The providers (`providers`, asked with `view`) come after the store: a
+ * listing is the store's references, then each provider's entries (scope
+ * `provider`), every one filtered by `query` (`matchesQuery`); a URI under
+ * a provider's prefix is read from that provider — `undefined` is
+ * `resource_not_available` — and is never discarded
+ * (`resource_not_available`). In `providers-only` mode (no store) the store
+ * is neither listed nor read: any other URI is `resource_not_available`.
  */
 export function resourceTools(options: ResourceToolsOptions): ResourceTools {
-  const { store, keys, key, signal } = { ...options };
+  const own = { ...options };
+  const { key, signal } = own;
+  const providers = own.providers ?? [];
+  const view = own.view;
+  const store =
+    own.store !== undefined && own.mode !== 'providers-only'
+      ? { store: own.store, keys: own.keys }
+      : undefined;
 
   function operation<T>(
     run: (key: SessionKey | undefined) => Promise<T>,
@@ -63,19 +148,43 @@ export function resourceTools(options: ResourceToolsOptions): ResourceTools {
       }
     };
     // The port's own refusal (a key no longer live) reaches the caller as it is.
-    return key === undefined ? asked() : keys.operate(key, asked);
+    return key === undefined || store === undefined
+      ? asked()
+      : store.keys.operate(key, asked);
+  }
+
+  /** The provider whose prefix `uri` is under; `undefined` for none. */
+  function providerOf(uri: string): ResourceProvider | undefined {
+    return providers.find((provider) => uri.startsWith(provider.prefix));
   }
 
   return {
     async read(uri) {
-      const record = await operation((own) => store.read(own, uri));
+      const provider = providerOf(uri);
+      if (provider !== undefined && view !== undefined) {
+        if (signal !== undefined) throwIfRequestAborted(signal);
+        const found = provider.read(uri, view);
+        if (found === undefined) {
+          throw new ServerRefusal('resource_not_available');
+        }
+        return { ...listedEntryOf(found.entry), text: found.text };
+      }
+      if (store === undefined) {
+        throw new ServerRefusal('resource_not_available');
+      }
+      const record: ResourceRecord | undefined = await operation((key) =>
+        store.store.read(key, uri),
+      );
       if (record === undefined)
         throw new ServerRefusal('resource_not_available');
       return record;
     },
     async write(input) {
+      if (store === undefined) {
+        throw new ServerRefusal('resource_store_unavailable');
+      }
       if (key === undefined) throw new ServerRefusal('long_session_required');
-      const written = await operation(() => store.write(key, input));
+      const written = await operation(() => store.store.write(key, input));
       if ('refused' in written) {
         if (written.refused === 'scope') {
           throw new ServerRefusal('resource_scope_refused');
@@ -87,9 +196,27 @@ export function resourceTools(options: ResourceToolsOptions): ResourceTools {
       }
       return written;
     },
-    list: async () => operation((own) => store.list(own)),
+    async list(query) {
+      const stored: readonly ListedResource[] =
+        store === undefined
+          ? []
+          : await operation((key) => store.store.list(key));
+      if (signal !== undefined) throwIfRequestAborted(signal);
+      const provided =
+        view === undefined
+          ? []
+          : providers.flatMap((provider) =>
+              provider.list(view).map(listedEntryOf),
+            );
+      return [...stored, ...provided].filter((resource) =>
+        matchesQuery(resource, query),
+      );
+    },
     async discard(uri) {
-      const discarded = await operation((own) => store.discard(own, uri));
+      if (providerOf(uri) !== undefined || store === undefined) {
+        throw new ServerRefusal('resource_not_available');
+      }
+      const discarded = await operation((key) => store.store.discard(key, uri));
       if (!discarded) throw new ServerRefusal('resource_not_available');
       return uri;
     },

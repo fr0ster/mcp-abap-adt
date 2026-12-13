@@ -17,12 +17,24 @@ import {
   type ResourceReference,
   type ResourceScopeInfo,
 } from './index.js';
+import type { ListedResource } from './port.js';
 
 export const READ_RESOURCE = 'ReadResource';
 export const WRITE_RESOURCE = 'WriteResource';
 export const LIST_RESOURCES = 'ListResources';
 export const DISCARD_RESOURCE = 'DiscardResource';
 export const WRITE_SCRIPT = 'WriteScript';
+
+/** ListResources' `query` in its schema. */
+export const LIST_QUERY_WORDS =
+  "Words to look for in each resource's URI and description; every word must occur, case does not matter.";
+
+/**
+ * Which resource tools a group serves: `all` beside a store; `providers-only`
+ * where only resource providers are served (no store) — ListResources and
+ * ReadResource alone.
+ */
+export type ResourceToolsMode = 'all' | 'providers-only';
 
 function port(context: HandlerContext) {
   if (context.resources === undefined) {
@@ -35,7 +47,7 @@ function port(context: HandlerContext) {
  * A resource's reference as ReadResource answers it: its scope says whose
  * it is; its description as the store kept it.
  */
-function referenceOf(reference: ResourceReference) {
+function referenceOf(reference: ListedResource) {
   const { uri, kind, scope, mime_type, bytes } = reference;
   return { uri, ...descriptionOf(reference), kind, scope, mime_type, bytes };
 }
@@ -52,7 +64,7 @@ function acknowledgementOf(reference: ResourceReference) {
 }
 
 /** One entry of ListResources: the reference without its MIME type. */
-function listingEntryOf(reference: ResourceReference) {
+function listingEntryOf(reference: ListedResource) {
   const { uri, kind, scope, bytes } = reference;
   return { uri, ...descriptionOf(reference), kind, scope, bytes };
 }
@@ -101,19 +113,27 @@ function scopeDescription(scopes: readonly ResourceScopeInfo[]): string {
  * text on one line) and pass it to the store as given; a write answers
  * `uri`, `kind`, `scope` and `bytes`, and a read and the listing carry the
  * description as the store kept it, never echoed from the input.
- * ListResources takes no argument and lists every resource the caller
- * reaches with its description.
+ * ListResources lists every resource the caller reaches with its
+ * description — the store's, then the resource providers' (scope
+ * `provider`) —, those whose URI or description holds every word of its
+ * optional `query` (`matchesQuery`).
+ *
+ * In `providers-only` mode (resource providers and no store) the group
+ * serves ReadResource and ListResources alone.
  */
 export class ResourceHandlersGroup extends BaseHandlerGroup {
   protected groupName = 'ResourceHandlers';
   private readonly scopes: readonly ResourceScopeInfo[];
+  private readonly mode: ResourceToolsMode;
 
   constructor(
     context: HandlerContext,
     scopes: readonly ResourceScopeInfo[] = [],
+    mode: ResourceToolsMode = 'all',
   ) {
     super(context);
     this.scopes = scopes;
+    this.mode = mode;
   }
 
   getHandlers(): HandlerEntry[] {
@@ -237,10 +257,12 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
           ),
           notes: [resourceListingFrame],
         }),
-        inputSchema: z.object({}),
+        inputSchema: z.object({
+          query: z.string().optional().describe(LIST_QUERY_WORDS),
+        }),
       },
-      async (context) => {
-        const resources = await port(context).list();
+      async (context, { query }) => {
+        const resources = await port(context).list(query);
         return {
           content: [
             {
@@ -270,13 +292,17 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
         return { content: [{ type: 'json', json: { discarded } }] };
       },
     );
-    return [
-      read,
-      { ...write, createsState: true as const },
-      { ...writeScript, createsState: true as const },
-      list,
-      discard,
-    ].map((entry) => ({
+    const served: HandlerEntry[] =
+      this.mode === 'providers-only'
+        ? [read, list]
+        : [
+            read,
+            { ...write, createsState: true as const },
+            { ...writeScript, createsState: true as const },
+            list,
+            discard,
+          ];
+    return served.map((entry) => ({
       ...entry,
       connectionless: true,
       scriptResource: true,

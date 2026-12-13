@@ -3,7 +3,7 @@
  * take an optional `description`, printable text on one line, and pass it
  * to the store as given; a write answers `uri`, `kind`, `scope` and `bytes`;
  * `ReadResource` answers the description with the reference;
- * `ListResources` takes no argument and lists every resource with `uri`,
+ * `ListResources` takes only an optional `query` and lists every resource with `uri`,
  * `description`, `kind`, `scope` and `bytes`, a key present only when it
  * has a value; a refused description stores nothing; descriptions may
  * repeat; a `name` is no argument: it is neither kept nor listed; what is
@@ -217,7 +217,7 @@ describe('described resources', () => {
     }
   });
 
-  it('ListResources lists every resource, described and undescribed, and takes no argument', async () => {
+  it('ListResources lists every resource, described and undescribed, and takes only an optional query', async () => {
     const one = await session(standaloneResourceStore());
     try {
       const uris = [
@@ -237,7 +237,10 @@ describe('described resources', () => {
         (candidate) => candidate.name === 'ListResources',
       );
       assert.ok(tool !== undefined);
-      assert.deepEqual(Object.keys(tool.inputSchema.properties ?? {}), []);
+      assert.deepEqual(Object.keys(tool.inputSchema.properties ?? {}), [
+        'query',
+      ]);
+      assert.equal(tool.inputSchema.required, undefined);
     } finally {
       await one.close();
     }

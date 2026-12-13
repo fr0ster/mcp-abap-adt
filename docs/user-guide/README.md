@@ -19,6 +19,7 @@ This directory contains documentation for end users of the MCP ABAP ADT Server.
 - **Script runs** (new in 26.2.0): a model's JavaScript program calling the session's tools, started, read and stopped by its handle; not in a portable build — [Script runs](SCRIPT_RUNS.md)
 - **Terse answers**: TSV for a list, every row answered; `detail` (`terse`, `medium`, `full`, `raw`) chooses the reading — [Answers](../../README.md#answers)
 - **Tool search**: keywords and semantic texts per tool — [Tool Search](TOOL_SEARCH.md)
+- **Guides and the script library** (new in 26.6.0): server instructions at initialize, `ListResources` with a `query`, and the protocol's own `resources/list` and `resources/read` — [Guides and the script library](GUIDES_AND_LIBRARY.md)
 - **The long session**: on stdio the process, on SSE the client's SSE session, over Streamable HTTP the session `SessionOpen` opens (one SAP session across calls by `state_handle`); the state a call creates is that session's — [`@mcp-abap-adt/http`](../../http/README.md#held-state-and-the-long-session)
 - **Data tools, off by default**: freestyle SQL and table preview only with `--enable-data-tools` — [The data tools](../../README.md#the-data-tools-off-unless-enabled)
 - **Authentication**: basic, SNC, JWT with browser login; destinations — [Authentication](AUTHENTICATION.md)

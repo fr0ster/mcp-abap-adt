@@ -164,7 +164,7 @@ export const COMPACT_PARTICULARS: Readonly<
     },
     {
       objectClass: 'FUNCTION_MODULE',
-      note: 'Name its function group (`function_group_name`) in each call.',
+      note: 'Lock and activate it by `object_name` `GROUP|MODULE`, its function group first; the update names it by `function_module_name` and `function_group_name`.',
     },
     {
       objectClass: 'DDL',

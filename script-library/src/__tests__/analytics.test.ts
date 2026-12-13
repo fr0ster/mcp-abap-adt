@@ -1,0 +1,356 @@
+/**
+ * The analytics scripts — corpus, dependency-graph, call-graph — in each
+ * set, run in QuickJS through script-runs' job pump against the fixture
+ * corpus (`fixtures/analyticsCorpus.ts`): what each calls, what it writes
+ * to resources, what it answers, and how it spreads its calls over the
+ * session keys `parallel` gives it. The catalog hides a graph script a view
+ * cannot run.
+ *
+ * Runs in the unit suite: the scripts in a real QuickJS, the server a fake
+ * in this process; nothing leaves the process.
+ */
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { providerViewOf } from '@mcp-abap-adt/lib/embeddable';
+import type {
+  JsonObject,
+  JsonValue,
+} from '../../../script-runs/src/runner/wire';
+import { parseHeader, scriptLibraryProvider, shippedLibrary } from '../index';
+import {
+  CODE_UNITS,
+  DYNAMIC_LINE,
+  FixtureServer,
+  type FixtureUnit,
+  PACKAGE,
+} from './fixtures/analyticsCorpus';
+import { overlapOnDistinctKeys, runScript } from './quickjsRun';
+import { compactSet, viewOf } from './stand';
+
+const SETS = ['core', 'compact'] as const;
+type SetName = (typeof SETS)[number];
+
+const CORPUS = `DEVC ${PACKAGE}`;
+
+/** The shipped code of `analytics/<set>/<name>.js`. */
+function codeOf(set: SetName, name: string): string {
+  const script = shippedLibrary().scripts.find(
+    (each) =>
+      each.group === 'analytics' && each.set === set && each.name === name,
+  );
+  assert.ok(script !== undefined, `analytics/${set}/${name}.js is shipped`);
+  return script.code;
+}
+
+/** The tools `analytics/<set>/<name>.js` declares in `@calls`. */
+function declared(set: SetName, name: string): string[] {
+  const header = parseHeader(codeOf(set, name));
+  assert.ok(!('missing' in header), JSON.stringify(header));
+  return [...header.calls].sort();
+}
+
+function objectOf(value: JsonValue | undefined): JsonObject {
+  assert.ok(
+    value !== null &&
+      value !== undefined &&
+      typeof value === 'object' &&
+      !Array.isArray(value),
+    `an object: ${JSON.stringify(value)}`,
+  );
+  return value;
+}
+
+function listOf(value: JsonValue | undefined): JsonValue[] {
+  assert.ok(Array.isArray(value), `a list: ${JSON.stringify(value)}`);
+  return value;
+}
+
+function stringOf(value: JsonValue | undefined): string {
+  assert.equal(typeof value, 'string', JSON.stringify(value));
+  return String(value);
+}
+
+/** The tools `server` was called with, each once, sorted. */
+function toolsCalled(server: FixtureServer): string[] {
+  return [...new Set(server.calls.map((call) => call.name))].sort();
+}
+
+/** The JSON a resource the server holds at `uri` carries. */
+function resourceJson(server: FixtureServer, uri: string): JsonObject {
+  const stored = server.resources.get(uri);
+  assert.ok(stored !== undefined, `${uri} is written`);
+  return objectOf(JSON.parse(stored.text));
+}
+
+/** The unit's description as the corpus writes it. */
+function unitDescription(object: string, unit: FixtureUnit): string {
+  const main = object.startsWith('ZCL') ? 'CLAS' : 'PROG';
+  const level = unit.type.endsWith('/OM')
+    ? 'method'
+    : unit.type.endsWith('/PE')
+      ? 'event'
+      : 'form';
+  return `${main} ${object} / ${level} ${unit.name}: full code`;
+}
+
+/** The corpus of the package, run on `server`: its answer. */
+async function corpusOf(
+  set: SetName,
+  server: FixtureServer,
+  args: JsonObject = { package: PACKAGE },
+): Promise<JsonObject> {
+  return objectOf(await runScript(codeOf(set, 'corpus'), args, server));
+}
+
+/** The index URI of a fresh corpus of the package, the server's calls then cleared. */
+async function indexOn(set: SetName, server: FixtureServer): Promise<string> {
+  const answer = await corpusOf(set, server);
+  server.calls.splice(0);
+  return stringOf(answer.index_uri);
+}
+
+/** The edges of a graph resource, as `from → to`. */
+function edgesOf(graph: JsonObject): string[] {
+  return listOf(graph.edges).map((edge) => {
+    const each = objectOf(edge);
+    return `${stringOf(each.from)} → ${stringOf(each.to)}`;
+  });
+}
+
+for (const set of SETS) {
+  describe(`analytics/${set}/corpus.js`, () => {
+    it('reads a package unit by unit: one resource per unit with its full code', async () => {
+      const server = new FixtureServer();
+      const answer = await corpusOf(set, server);
+      const a = server.described('CLAS ZCL_FIX_A / method RUN: full code');
+      assert.ok(a !== undefined, 'CLAS ZCL_FIX_A / method RUN is written');
+      for (const { object, unit } of CODE_UNITS) {
+        const written = server.described(unitDescription(object.name, unit));
+        assert.ok(written !== undefined, unitDescription(object.name, unit));
+        assert.equal(written.text, unit.text);
+      }
+      // A method's definition is not a unit of code.
+      assert.equal(
+        [...server.resources.values()].filter((resource) =>
+          resource.description?.startsWith('CLAS ZCL_FIX_A / method RUN'),
+        ).length,
+        1,
+      );
+      assert.equal(answer.objects, 3);
+      assert.equal(answer.units, CODE_UNITS.length);
+      assert.equal(answer.candidates, 1);
+    });
+
+    it('writes an index naming every resource it wrote, with its URI and description', async () => {
+      const server = new FixtureServer();
+      const answer = await corpusOf(set, server);
+      const indexUri = stringOf(answer.index_uri);
+      const index = resourceJson(server, indexUri);
+      assert.equal(
+        server.resources.get(indexUri)?.description,
+        `${CORPUS} / corpus index`,
+      );
+      const listed = listOf(index.resources).map((entry) => {
+        const each = objectOf(entry);
+        return [stringOf(each.uri), stringOf(each.description)];
+      });
+      const written = [...server.resources.values()]
+        .filter((resource) => resource.uri !== indexUri)
+        .map((resource) => [resource.uri, resource.description ?? '']);
+      assert.deepEqual(listed.sort(), written.sort());
+      assert.equal(answer.resources, listed.length);
+      // The table has no units of code: it is named among those not read.
+      assert.ok(JSON.stringify(index.not_read).includes('ZFIX_T'));
+    });
+
+    it('lists the dynamic call as a candidate: its unit, line and statement kind', async () => {
+      const server = new FixtureServer();
+      const answer = await corpusOf(set, server);
+      const uri = stringOf(answer.candidates_uri);
+      const stored = server.resources.get(uri);
+      assert.ok(stored !== undefined);
+      assert.equal(stored.description, `${CORPUS} / dynamic call candidates`);
+      assert.ok(stored.text.includes('ZFIX_P'));
+      assert.ok(stored.text.includes('CALL FUNCTION lv_name'));
+      const candidates = listOf(objectOf(JSON.parse(stored.text)).candidates);
+      assert.equal(candidates.length, 1);
+      const [candidate] = candidates.map(objectOf);
+      assert.ok(candidate !== undefined);
+      assert.equal(candidate.unit, 'PROG ZFIX_P / event START-OF-SELECTION');
+      assert.equal(candidate.kind, 'CALL FUNCTION <var>');
+      assert.equal(candidate.include_line, DYNAMIC_LINE);
+      assert.equal(candidate.statement, 'CALL FUNCTION lv_name');
+    });
+
+    it('answers URIs and counts, no source text', async () => {
+      const server = new FixtureServer();
+      const answer = await corpusOf(set, server);
+      const text = JSON.stringify(answer);
+      for (const { unit } of CODE_UNITS) {
+        for (const line of unit.text.split('\n')) {
+          assert.equal(text.includes(line.trim()), false, line);
+        }
+      }
+      assert.ok(stringOf(answer.index_uri).startsWith('mcp-abap://resource/'));
+    });
+
+    it('calls the tools its header names, in both scope modes', async () => {
+      const byPackage = new FixtureServer();
+      await corpusOf(set, byPackage);
+      const byObjects = new FixtureServer();
+      const answer = await corpusOf(set, byObjects, {
+        objects: [
+          { type: 'CLAS', name: 'ZCL_FIX_A' },
+          { type: 'PROG/P', name: 'ZFIX_P' },
+        ],
+      });
+      assert.equal(answer.objects, 2);
+      assert.ok(
+        byObjects.described('CLAS ZCL_FIX_A / method RUN: full code') !==
+          undefined,
+      );
+      const calls = declared(set, 'corpus');
+      for (const used of [toolsCalled(byPackage), toolsCalled(byObjects)]) {
+        for (const tool of used) assert.ok(calls.includes(tool), tool);
+      }
+      assert.deepEqual(
+        [
+          ...new Set([...toolsCalled(byPackage), ...toolsCalled(byObjects)]),
+        ].sort(),
+        calls,
+      );
+      // The object list reads no package.
+      assert.equal(
+        toolsCalled(byObjects).length < toolsCalled(byPackage).length,
+        true,
+      );
+    });
+  });
+
+  describe(`analytics/${set}/dependency-graph.js`, () => {
+    it('writes the corpus’s dependency graph: ZCL_FIX_A → ZCL_FIX_B, no edge for a dynamic call', async () => {
+      const server = new FixtureServer();
+      const index = await indexOn(set, server);
+      const answer = objectOf(
+        await runScript(codeOf(set, 'dependency-graph'), { index }, server),
+      );
+      const uri = stringOf(answer.graph_uri);
+      assert.equal(
+        server.resources.get(uri)?.description,
+        `${CORPUS} / dependency graph`,
+      );
+      const graph = resourceJson(server, uri);
+      assert.deepEqual(edgesOf(graph), ['CLAS ZCL_FIX_A → CLAS ZCL_FIX_B']);
+      assert.equal(
+        JSON.stringify(graph).toUpperCase().includes('LV_NAME'),
+        false,
+      );
+      assert.deepEqual(toolsCalled(server), declared(set, 'dependency-graph'));
+      assert.deepEqual(Object.keys(answer).sort(), [
+        'edges',
+        'graph_uri',
+        'nodes',
+      ]);
+    });
+  });
+
+  describe(`analytics/${set}/call-graph.js`, () => {
+    it('writes the corpus’s call graph: the PERFORM and the static method call', async () => {
+      const server = new FixtureServer();
+      const index = await indexOn(set, server);
+      const answer = objectOf(
+        await runScript(codeOf(set, 'call-graph'), { index }, server),
+      );
+      const uri = stringOf(answer.graph_uri);
+      assert.equal(
+        server.resources.get(uri)?.description,
+        `${CORPUS} / call graph`,
+      );
+      const graph = resourceJson(server, uri);
+      const edges = edgesOf(graph);
+      assert.ok(
+        edges.includes(
+          'PROG ZFIX_P / event START-OF-SELECTION → PROG ZFIX_P / form F1',
+        ),
+        JSON.stringify(edges),
+      );
+      assert.ok(
+        edges.includes(
+          'CLAS ZCL_FIX_A / method RUN → CLAS ZCL_FIX_B / method RUN',
+        ),
+        JSON.stringify(edges),
+      );
+      assert.equal(edges.length, 2, JSON.stringify(edges));
+      assert.equal(
+        JSON.stringify(graph).toUpperCase().includes('LV_NAME'),
+        false,
+      );
+      assert.deepEqual(toolsCalled(server), declared(set, 'call-graph'));
+      assert.equal(JSON.stringify(answer).includes('ENDMETHOD'), false);
+    });
+  });
+
+  describe(`analytics/${set}: the session keys parallel gives`, () => {
+    for (const name of ['corpus', 'dependency-graph', 'call-graph']) {
+      it(`${name}: one key with parallel 1; calls in flight together on distinct keys with parallel 3`, async () => {
+        const one = new FixtureServer();
+        const oneArgs: JsonObject =
+          name === 'corpus'
+            ? { package: PACKAGE, parallel: 1 }
+            : { index: await indexOn(set, one), parallel: 1 };
+        await runScript(codeOf(set, name), oneArgs, one);
+        assert.ok(one.calls.length > 1);
+        assert.deepEqual([...new Set(one.calls.map((c) => c.session))], [0]);
+
+        const three = new FixtureServer();
+        const threeArgs: JsonObject =
+          name === 'corpus'
+            ? { package: PACKAGE, parallel: 3 }
+            : { index: await indexOn(set, three), parallel: 3 };
+        await runScript(codeOf(set, name), threeArgs, three);
+        assert.ok(
+          three.calls.every((call) => call.session >= 0 && call.session < 3),
+        );
+        assert.ok(
+          overlapOnDistinctKeys(three.calls),
+          JSON.stringify(three.calls),
+        );
+      });
+    }
+  });
+}
+
+describe('the analytics catalog', () => {
+  it('names call-graph nowhere under a view whose scripts cannot run it', async () => {
+    for (const served of [{}, { set: compactSet }]) {
+      const full = await viewOf(served);
+      // Scripts may not read resources; the model still may, so the
+      // corpus stays runnable by its URI.
+      const view = providerViewOf({
+        setKind: full.setKind,
+        registered: {
+          model: [...full.modelTools.values()],
+          script: [...full.scriptTools.values()].filter(
+            (tool) => tool.name !== 'ReadResource',
+          ),
+        },
+        may: full.may,
+        ceiling: full.ceiling,
+        sessionKeys: full.sessionKeys,
+        nestingDepth: full.nestingDepth,
+      });
+      const provider = scriptLibraryProvider();
+      const catalog = provider.read('mcp-abap://library/analytics', view);
+      assert.ok(catalog !== undefined, 'the catalog is served');
+      assert.ok(
+        catalog.text.includes('mcp-abap://library/analytics/corpus.js'),
+      );
+      assert.equal(catalog.text.includes('call-graph'), false, catalog.text);
+      assert.equal(catalog.entry.description.includes('call-graph'), false);
+      assert.equal(
+        provider.read('mcp-abap://library/analytics/call-graph.js', view),
+        undefined,
+      );
+    }
+  });
+});

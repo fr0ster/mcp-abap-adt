@@ -19,6 +19,2574 @@ export interface ShippedUseText {
   readonly text: string;
 }
 
-export const SHIPPED_SCRIPTS: readonly ShippedScript[] = [];
+export const SHIPPED_SCRIPTS: readonly ShippedScript[] = [
+  {
+    group: 'analytics',
+    set: 'core',
+    name: 'call-graph',
+    code: `/**
+ * @summary Builds the call graph of a corpus: which unit calls which —
+ * PERFORM, CALL FUNCTION with a literal name, static method calls and the
+ * calls of a class's own methods — read from the code of its units. A call
+ * by a name held in a variable is no edge; a call through an instance
+ * reference is listed as unresolved.
+ * @arg index string The URI of the corpus index the corpus script answered (index_uri).
+ * @arg parallel number How many session keys the script uses, keys 0 to parallel - 1 (default 1).
+ * @returns { graph_uri, nodes, edges, unresolved }: the URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, unresolved }; read it with ReadResource.
+ * @calls ReadResource
+ * @calls WriteResource
+ * @set core
+ * @group analytics
+ */
 
-export const SHIPPED_USE_TEXTS: readonly ShippedUseText[] = [];
+const parallel = args.parallel ?? 1;
+if (!Number.isInteger(parallel) || parallel < 1) {
+  throw new Error('parallel must be a whole number of at least 1');
+}
+if (typeof args.index !== 'string') {
+  throw new Error('index: the URI of a corpus index is required');
+}
+
+// ---- calls and resources -------------------------------------------------
+
+function textOf(answer) {
+  return answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\\n');
+}
+
+/** A tool's answer as JSON. Throws on an error. */
+async function call(tool, input, key) {
+  const answer = await mcp.call(tool, input, { session: key });
+  if (answer.isError) throw new Error(\`\${tool}: \${textOf(answer)}\`);
+  return JSON.parse(textOf(answer));
+}
+
+async function readText(uri, key) {
+  return (await call('ReadResource', { uri }, key)).text;
+}
+
+/** Runs \`work(item, key)\` over \`items\` on keys 0..parallel-1; results in order. */
+async function inLanes(items, work) {
+  const results = new Array(items.length);
+  let next = 0;
+  const lane = async (key) => {
+    while (next < items.length) {
+      const at = next;
+      next += 1;
+      results[at] = await work(items[at], key);
+    }
+  };
+  const lanes = [];
+  for (let key = 0; key < Math.min(parallel, items.length); key += 1) {
+    lanes.push(lane(key));
+  }
+  await Promise.all(lanes);
+  return results;
+}
+
+// ---- ABAP statements, read by plain code -------------------------------
+
+function isWordChar(c) {
+  return (
+    (c >= 'a' && c <= 'z') ||
+    (c >= 'A' && c <= 'Z') ||
+    (c >= '0' && c <= '9') ||
+    c === '_' ||
+    c === '$' ||
+    c === '%' ||
+    c === '~' ||
+    c === '!'
+  );
+}
+
+/** The end of the string template opened at \`start\` (\`|…|\`, with \`{ }\` inside). */
+function templateEnd(code, start) {
+  let at = start + 1;
+  let depth = 0;
+  while (at < code.length) {
+    const c = code[at];
+    if (depth === 0) {
+      if (c === '\\\\') at += 2;
+      else if (c === '|') return at + 1;
+      else {
+        if (c === '{') depth += 1;
+        at += 1;
+      }
+      continue;
+    }
+    if (c === '}') depth -= 1;
+    else if (c === '{') depth += 1;
+    else if (c === '|') {
+      at = templateEnd(code, at);
+      continue;
+    } else if (c === "'" || c === '\`') {
+      at += 1;
+      while (at < code.length && code[at] !== c) at += 1;
+    }
+    at += 1;
+  }
+  return code.length;
+}
+
+/**
+ * The statements of \`code\`: each its tokens ({ v: upper-case value, raw,
+ * line, glued: no space before it, word, literal }), its first line and its
+ * text, the tokens as written. Comments are dropped.
+ */
+function statementsOf(code) {
+  const statements = [];
+  let tokens = [];
+  let at = 0;
+  let line = 1;
+  let lineStart = 0;
+  let spaced = true;
+  const push = (token) => {
+    tokens.push({ ...token, glued: !spaced && tokens.length > 0 });
+    spaced = false;
+  };
+  const end = () => {
+    if (tokens.length > 0) {
+      const text = tokens
+        .map((token, i) => (i === 0 || token.glued ? '' : ' ') + token.raw)
+        .join('');
+      statements.push({ tokens, line: tokens[0].line, text });
+    }
+    tokens = [];
+  };
+  const linesIn = (from, to) => {
+    for (let i = from; i < to; i += 1) if (code[i] === '\\n') line += 1;
+  };
+  while (at < code.length) {
+    const c = code[at];
+    if (c === '\\n') {
+      line += 1;
+      at += 1;
+      lineStart = at;
+      spaced = true;
+    } else if (c <= ' ') {
+      at += 1;
+      spaced = true;
+    } else if (c === '"' || (c === '*' && at === lineStart)) {
+      while (at < code.length && code[at] !== '\\n') at += 1;
+      spaced = true;
+    } else if (c === "'" || c === '\`') {
+      const first = line;
+      let to = at + 1;
+      let value = '';
+      while (to < code.length) {
+        if (code[to] === c) {
+          if (code[to + 1] !== c) break;
+          to += 1;
+        }
+        value += code[to];
+        to += 1;
+      }
+      linesIn(at, to);
+      push({ v: value, raw: code.slice(at, to + 1), line: first, literal: true });
+      at = to + 1;
+    } else if (c === '|') {
+      const first = line;
+      const to = templateEnd(code, at);
+      linesIn(at, to);
+      push({ v: '', raw: code.slice(at, to), line: first, literal: true });
+      at = to;
+    } else if (isWordChar(c) || (c === '/' && isWordChar(code[at + 1] ?? ''))) {
+      let to = at + 1;
+      while (to < code.length) {
+        const d = code[to];
+        if (isWordChar(d) || d === '/') to += 1;
+        else if (d === '-' && isWordChar(code[to + 1] ?? '')) to += 1;
+        else break;
+      }
+      const raw = code.slice(at, to);
+      push({ v: raw.toUpperCase(), raw, line, word: true });
+      at = to;
+    } else if ((c === '=' || c === '-') && code[at + 1] === '>') {
+      push({ v: \`\${c}>\`, raw: \`\${c}>\`, line });
+      at += 2;
+    } else if (c === '.') {
+      at += 1;
+      end();
+      spaced = true;
+    } else {
+      push({ v: c, raw: c, line });
+      at += 1;
+    }
+  }
+  end();
+  return statements;
+}
+
+/** The upper-case word at \`at\`, or undefined for anything else. */
+const word = (tokens, at) => (tokens[at]?.word ? tokens[at].v : undefined);
+
+// ---- the graph ----------------------------------------------------------------
+
+const index = JSON.parse(await readText(args.index, 0));
+const texts = await inLanes(index.units, async (unit, key) => ({
+  unit,
+  text: await readText(unit.uri, key),
+}));
+
+const nodes = new Map();
+/** Methods by \`OBJECT|CLASS|METHOD\`, forms by \`OBJECT|FORM\`, function modules by name. */
+const methods = new Map();
+const forms = new Map();
+const functions = new Map();
+const objectTypes = new Map();
+for (const unit of index.units) {
+  nodes.set(unit.unit, {
+    id: unit.unit,
+    object_type: unit.object_type,
+    object_name: unit.object_name,
+    level: unit.level,
+    part: unit.part,
+    uri: unit.uri,
+    in_corpus: true,
+  });
+  if (unit.level === 'method') {
+    methods.set(\`\${unit.object_name}|\${unit.class}|\${unit.name}\`, unit.unit);
+  } else if (unit.level === 'form') {
+    forms.set(\`\${unit.object_name}|\${unit.name}\`, unit.unit);
+  } else if (unit.level === 'function') {
+    functions.set(unit.name, unit.unit);
+  }
+}
+for (const object of index.objects) objectTypes.set(object.object_name, object.object_type);
+
+/** A node outside the corpus, made once. */
+function outside(id, fields) {
+  if (!nodes.has(id)) nodes.set(id, { id, ...fields, uri: null, in_corpus: false });
+  return id;
+}
+
+/** The object a program name means: a program of the corpus, or a function group's SAPL… program. */
+function programObject(name) {
+  if (objectTypes.has(name)) return name;
+  if (name.startsWith('SAPL') && objectTypes.get(name.slice(4)) === 'FUGR/F') {
+    return name.slice(4);
+  }
+  return undefined;
+}
+
+/** The node \`CLASS=>METHOD\` reaches from \`object\`: a local class first, then a global one. */
+function staticMethod(object, owner, method) {
+  return (
+    methods.get(\`\${object}|\${owner}|\${method}\`) ??
+    methods.get(\`\${owner}|\${owner}|\${method}\`) ??
+    outside(\`\${owner} / method \${method}\`, {
+      object_type: null,
+      object_name: owner,
+      level: 'method',
+      part: method,
+    })
+  );
+}
+
+/** Words that open an expression, after which a name with ( is a type, not a call. */
+const CONSTRUCTORS = new Set([
+  'NEW', 'CAST', 'CONV', 'VALUE', 'REF', 'CORRESPONDING', 'EXACT', 'REDUCE', 'FILTER', 'COND', 'SWITCH',
+]);
+
+const edges = new Map();
+const unresolved = [];
+
+function edge(from, to, kind, line) {
+  const key = \`\${from}\\n\${to}\\n\${kind}\`;
+  const found = edges.get(key) ?? { from, to, kind, lines: [] };
+  found.lines.push(line);
+  edges.set(key, found);
+}
+
+for (const { unit, text } of texts) {
+  const from = unit.unit;
+  const object = unit.object_name;
+  const ownClass = unit.class;
+  const lineOf = (token) => token.line;
+  for (const statement of statementsOf(text)) {
+    const tokens = statement.tokens;
+    const first = word(tokens, 0);
+    const second = word(tokens, 1);
+    if (first === 'CALL' && second === 'FUNCTION' && tokens[2]?.literal) {
+      const name = tokens[2].v.toUpperCase();
+      const to =
+        functions.get(name) ??
+        outside(\`function \${name}\`, { object_type: null, object_name: null, level: 'function', part: name });
+      edge(from, to, 'function', lineOf(tokens[0]));
+      continue;
+    }
+    if (first === 'PERFORM' && second !== undefined) {
+      let program;
+      if (tokens[2]?.v === '(' && tokens[2].glued && tokens[4]?.v === ')') program = word(tokens, 3);
+      for (let at = 2; at < tokens.length; at += 1) {
+        if (word(tokens, at) === 'IN' && word(tokens, at + 1) === 'PROGRAM') program = word(tokens, at + 2);
+      }
+      const owner = program === undefined ? object : programObject(program);
+      const to =
+        (owner === undefined ? undefined : forms.get(\`\${owner}|\${second}\`)) ??
+        outside(\`\${program ?? object} / form \${second}\`, {
+          object_type: null,
+          object_name: program ?? object,
+          level: 'form',
+          part: second,
+        });
+      edge(from, to, 'perform', lineOf(tokens[0]));
+      continue;
+    }
+    const explicit = first === 'CALL' && second === 'METHOD';
+    for (let at = explicit ? 2 : 0; at < tokens.length; at += 1) {
+      const name = word(tokens, at);
+      if (name === undefined) continue;
+      const arrow = tokens[at + 1]?.v;
+      const before = tokens[at - 1]?.v;
+      if ((arrow === '=>' || arrow === '->') && tokens[at + 1].glued && before !== '=>' && before !== '->') {
+        const method = word(tokens, at + 2);
+        if (method === undefined) continue;
+        const called = (explicit && at === 2) || (tokens[at + 3]?.v === '(' && tokens[at + 3].glued);
+        if (!called) continue;
+        if (arrow === '=>') {
+          edge(from, staticMethod(object, name, method), 'method', lineOf(tokens[at]));
+        } else if (name === 'ME' && ownClass !== undefined) {
+          const to = methods.get(\`\${object}|\${ownClass}|\${method}\`);
+          if (to !== undefined) edge(from, to, 'method', lineOf(tokens[at]));
+          else unresolved.push({ from, call: \`me->\${method}\`, line: lineOf(tokens[at]), reason: 'not a method of the class in the corpus' });
+        } else {
+          unresolved.push({ from, call: \`\${name.toLowerCase()}->\${method}\`, line: lineOf(tokens[at]), reason: 'an instance reference: its class is known at run time' });
+        }
+        at += 2;
+        continue;
+      }
+      // A method of the unit's own class, called by its name alone.
+      if (ownClass === undefined || before === '=>' || before === '->' || before === '~') continue;
+      if (CONSTRUCTORS.has(before ?? '')) continue;
+      const bare = (explicit && at === 2) || (tokens[at + 1]?.v === '(' && tokens[at + 1].glued);
+      if (!bare) continue;
+      const to = methods.get(\`\${object}|\${ownClass}|\${name}\`);
+      if (to !== undefined) edge(from, to, 'method', lineOf(tokens[at]));
+    }
+  }
+}
+
+const graph = {
+  corpus: index.corpus,
+  index_uri: args.index,
+  nodes: [...nodes.values()],
+  edges: [...edges.values()],
+  unresolved,
+};
+const saved = await call(
+  'WriteResource',
+  {
+    kind: 'transfer',
+    text: JSON.stringify(graph),
+    description: \`\${index.corpus} / call graph\`,
+    mime_type: 'application/json',
+  },
+  0,
+);
+
+return {
+  graph_uri: saved.uri,
+  nodes: graph.nodes.length,
+  edges: graph.edges.length,
+  unresolved: unresolved.length,
+};
+`,
+  },
+  {
+    group: 'analytics',
+    set: 'core',
+    name: 'corpus',
+    code: `/**
+ * @summary Reads the ABAP code of a package, or of a list of objects, unit by
+ * unit into resources: the full code of each method, event block, FORM and
+ * function module, an outline per object, the dynamic-call candidates, and
+ * an index of every resource written.
+ * @arg package string The package whose objects are read; give this or objects.
+ * @arg objects array The objects to read, each { type, name }: type CLAS, INTF, PROG or FUGR (or CLAS/OC, INTF/OI, PROG/P, FUGR/F); give this or package.
+ * @arg subpackages boolean With package: read its subpackages' objects too (default false).
+ * @arg name string The corpus's name, which starts the description of its index, candidates and graphs (default DEVC <package>, or the first object).
+ * @arg parallel number How many session keys the script uses, keys 0 to parallel - 1 (default 1).
+ * @returns { index_uri, candidates_uri, objects, units, resources, candidates, gaps, not_read }: the URI of the corpus index and of the dynamic-call candidates, and counts. The code is in resources; read the index with ReadResource.
+ * @calls GetPackageContents
+ * @calls GetObjectOutline
+ * @calls GetSourcePart
+ * @calls WriteResource
+ * @set core
+ * @group analytics
+ */
+
+const parallel = args.parallel ?? 1;
+if (!Number.isInteger(parallel) || parallel < 1) {
+  throw new Error('parallel must be a whole number of at least 1');
+}
+if ((args.package === undefined) === (args.objects === undefined)) {
+  throw new Error('give package or objects, one of them');
+}
+
+/** The object types read, by their main type and by their ADT code. */
+const READ_TYPES = {
+  CLAS: 'CLAS/OC',
+  INTF: 'INTF/OI',
+  PROG: 'PROG/P',
+  FUGR: 'FUGR/F',
+};
+const READ_CODES = new Set(Object.values(READ_TYPES));
+
+/** The units of code, by the end of their outline element's type. */
+const LEVELS = { '/OM': 'method', '/PE': 'event', '/PU': 'form', '/FF': 'function' };
+
+/** The statements that signal a dynamic call: the candidates' kinds. */
+const DYNAMIC = [
+  ['CALL FUNCTION <var>', /^CALL\\s+FUNCTION\\s+[^'\`\\s]/i],
+  ['CALL METHOD (…)', /^CALL\\s+METHOD\\s+(\\(|[^\\s(]*[-=]>\\s*\\()/i],
+  ['PERFORM (…) IN PROGRAM', /^PERFORM\\s+(\\(|\\S+\\s+IN\\s+PROGRAM\\s+\\()/i],
+  ['SUBMIT (…)', /^SUBMIT\\s+\\(/i],
+  ['CREATE OBJECT … TYPE (…)', /^CREATE\\s+OBJECT\\s+\\S+\\s+TYPE\\s+\\(/i],
+];
+
+// ---- calls and resources -------------------------------------------------
+
+function textOf(answer) {
+  return answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\\n');
+}
+
+/** A tool's answer: its structured data, else its text as JSON. Throws on an error. */
+async function call(tool, input, key) {
+  const answer = await mcp.call(tool, input, { session: key });
+  if (answer.isError) throw new Error(\`\${tool}: \${textOf(answer)}\`);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined) {
+    if (structured.kind !== 'answer') {
+      throw new Error(\`\${tool}: \${JSON.stringify(structured.errors ?? structured)}\`);
+    }
+    return structured.data;
+  }
+  return JSON.parse(textOf(answer));
+}
+
+const written = [];
+
+/** Writes \`text\` as a resource described \`description\`: its URI. */
+async function write(text, description, mimeType, key) {
+  const saved = await call(
+    'WriteResource',
+    { kind: 'transfer', text, description, mime_type: mimeType },
+    key,
+  );
+  written.push({ uri: saved.uri, description });
+  return saved.uri;
+}
+
+/** Runs \`work(item, key)\` over \`items\` on keys 0..parallel-1; results in order. */
+async function inLanes(items, work) {
+  const results = new Array(items.length);
+  let next = 0;
+  const lane = async (key) => {
+    while (next < items.length) {
+      const at = next;
+      next += 1;
+      results[at] = await work(items[at], key);
+    }
+  };
+  const lanes = [];
+  for (let key = 0; key < Math.min(parallel, items.length); key += 1) {
+    lanes.push(lane(key));
+  }
+  await Promise.all(lanes);
+  return results;
+}
+
+// ---- ABAP statements, read by plain code -------------------------------
+
+function isWordChar(c) {
+  return (
+    (c >= 'a' && c <= 'z') ||
+    (c >= 'A' && c <= 'Z') ||
+    (c >= '0' && c <= '9') ||
+    c === '_' ||
+    c === '$' ||
+    c === '%' ||
+    c === '~' ||
+    c === '!'
+  );
+}
+
+/** The end of the string template opened at \`start\` (\`|…|\`, with \`{ }\` inside). */
+function templateEnd(code, start) {
+  let at = start + 1;
+  let depth = 0;
+  while (at < code.length) {
+    const c = code[at];
+    if (depth === 0) {
+      if (c === '\\\\') at += 2;
+      else if (c === '|') return at + 1;
+      else {
+        if (c === '{') depth += 1;
+        at += 1;
+      }
+      continue;
+    }
+    if (c === '}') depth -= 1;
+    else if (c === '{') depth += 1;
+    else if (c === '|') {
+      at = templateEnd(code, at);
+      continue;
+    } else if (c === "'" || c === '\`') {
+      at += 1;
+      while (at < code.length && code[at] !== c) at += 1;
+    }
+    at += 1;
+  }
+  return code.length;
+}
+
+/**
+ * The statements of \`code\`: each its tokens ({ v: upper-case value, raw,
+ * line, glued: no space before it, word, literal }), its first line and its
+ * text, the tokens as written. Comments are dropped.
+ */
+function statementsOf(code) {
+  const statements = [];
+  let tokens = [];
+  let at = 0;
+  let line = 1;
+  let lineStart = 0;
+  let spaced = true;
+  const push = (token) => {
+    tokens.push({ ...token, glued: !spaced && tokens.length > 0 });
+    spaced = false;
+  };
+  const end = () => {
+    if (tokens.length > 0) {
+      const text = tokens
+        .map((token, i) => (i === 0 || token.glued ? '' : ' ') + token.raw)
+        .join('');
+      statements.push({ tokens, line: tokens[0].line, text });
+    }
+    tokens = [];
+  };
+  const linesIn = (from, to) => {
+    for (let i = from; i < to; i += 1) if (code[i] === '\\n') line += 1;
+  };
+  while (at < code.length) {
+    const c = code[at];
+    if (c === '\\n') {
+      line += 1;
+      at += 1;
+      lineStart = at;
+      spaced = true;
+    } else if (c <= ' ') {
+      at += 1;
+      spaced = true;
+    } else if (c === '"' || (c === '*' && at === lineStart)) {
+      while (at < code.length && code[at] !== '\\n') at += 1;
+      spaced = true;
+    } else if (c === "'" || c === '\`') {
+      const first = line;
+      let to = at + 1;
+      let value = '';
+      while (to < code.length) {
+        if (code[to] === c) {
+          if (code[to + 1] !== c) break;
+          to += 1;
+        }
+        value += code[to];
+        to += 1;
+      }
+      linesIn(at, to);
+      push({ v: value, raw: code.slice(at, to + 1), line: first, literal: true });
+      at = to + 1;
+    } else if (c === '|') {
+      const first = line;
+      const to = templateEnd(code, at);
+      linesIn(at, to);
+      push({ v: '', raw: code.slice(at, to), line: first, literal: true });
+      at = to;
+    } else if (isWordChar(c) || (c === '/' && isWordChar(code[at + 1] ?? ''))) {
+      let to = at + 1;
+      while (to < code.length) {
+        const d = code[to];
+        if (isWordChar(d) || d === '/') to += 1;
+        else if (d === '-' && isWordChar(code[to + 1] ?? '')) to += 1;
+        else break;
+      }
+      const raw = code.slice(at, to);
+      push({ v: raw.toUpperCase(), raw, line, word: true });
+      at = to;
+    } else if ((c === '=' || c === '-') && code[at + 1] === '>') {
+      push({ v: \`\${c}>\`, raw: \`\${c}>\`, line });
+      at += 2;
+    } else if (c === '.') {
+      at += 1;
+      end();
+      spaced = true;
+    } else {
+      push({ v: c, raw: c, line });
+      at += 1;
+    }
+  }
+  end();
+  return statements;
+}
+
+// ---- the scope ------------------------------------------------------------
+
+const objects = [];
+const notRead = [];
+let corpus;
+
+if (args.package !== undefined) {
+  const pkg = String(args.package).toUpperCase();
+  corpus = args.name ?? \`DEVC \${pkg}\`;
+  const contents = await call(
+    'GetPackageContents',
+    { package_name: pkg, include_subpackages: args.subpackages === true },
+    0,
+  );
+  const seen = new Set();
+  for (const listing of contents.packages) {
+    for (const item of listing.items) {
+      if (item.is_package || item.role !== 'result') continue;
+      const key = \`\${item.object_type} \${item.object_name}\`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (READ_CODES.has(item.object_type)) {
+        objects.push({ type: item.object_type, name: item.object_name });
+      } else {
+        notRead.push({
+          type: item.object_type,
+          name: item.object_name,
+          reason:
+            item.object_type === 'PROG/I'
+              ? 'an include: its units are read with its main program'
+              : 'no units of code read for this type',
+        });
+      }
+    }
+  }
+} else {
+  for (const given of args.objects) {
+    const type = String(given.type).toUpperCase();
+    const code = READ_TYPES[type] ?? type;
+    if (!READ_CODES.has(code)) {
+      throw new Error(\`\${given.name}: type \${given.type} is not one the corpus reads (CLAS, INTF, PROG, FUGR)\`);
+    }
+    objects.push({ type: code, name: String(given.name).toUpperCase() });
+  }
+  const [first] = objects;
+  corpus =
+    args.name ??
+    (first === undefined
+      ? 'no objects'
+      : \`\${first.type.slice(0, 4)} \${first.name}\${objects.length > 1 ? \` and \${objects.length - 1} more\` : ''}\`);
+}
+
+// ---- one object: its outline, its units, their candidates -------------------
+
+/** The part name of a unit: a method of a class not the object's as CLASS=>METHOD. */
+function partOf(object, element, level) {
+  if (level === 'method') {
+    const owner = element.scope.at(-1) ?? object.name;
+    return owner.toUpperCase() === object.name ? element.name : \`\${owner}=>\${element.name}\`;
+  }
+  const occurrence = element.address?.occurrence;
+  return occurrence !== undefined && occurrence > 1
+    ? \`\${element.name} (\${occurrence})\`
+    : element.name;
+}
+
+async function readObject(object, key) {
+  const main = object.type.slice(0, 4);
+  const outline = await call(
+    'GetObjectOutline',
+    { object_type: object.type, object_name: object.name, view: 'parts' },
+    key,
+  );
+  const outlineUri = await write(
+    JSON.stringify({
+      object_type: object.type,
+      object_name: object.name,
+      version: outline.version,
+      elements: outline.elements.map((element) => ({
+        type: element.type,
+        name: element.name,
+        scope: element.scope,
+        include: element.include,
+        first_line: element.first_line ?? null,
+        last_line: element.last_line ?? null,
+        readable: element.readable,
+      })),
+      declarations: outline.interfaces.map((declaration) => ({
+        include: declaration.include,
+        first_line: declaration.first_line ?? null,
+        text: declaration.text,
+      })),
+    }),
+    \`\${main} \${object.name} / object \${object.name}: outline\`,
+    'application/json',
+    key,
+  );
+  const elements = outline.elements.filter((element) => {
+    const level = LEVELS[element.type.slice(-3)];
+    if (level === undefined || !element.readable || !element.ref) return false;
+    return level !== 'method' || element.address?.side !== 'definition';
+  });
+  const units = [];
+  const gaps = [];
+  const candidates = [];
+  if (elements.length > 0) {
+    const read = await call(
+      'GetSourcePart',
+      {
+        object_type: object.type,
+        object_name: object.name,
+        targets: elements.map((element) => ({ ref: element.ref })),
+      },
+      key,
+    );
+    for (const part of read.parts) {
+      const element = elements[part.target_index];
+      const level = LEVELS[element.type.slice(-3)];
+      const name = partOf(object, element, level);
+      const unit = \`\${main} \${object.name} / \${level} \${name}\`;
+      const expanded = part.kind !== 'part';
+      const text = expanded
+        ? part.segments
+            .filter((segment) => segment.kind === 'source')
+            .map((segment) => segment.text)
+            .join('\\n')
+        : part.text;
+      const description = \`\${unit}: full code\`;
+      const uri = await write(text, description, 'text/plain', key);
+      const firstLine = expanded ? null : part.first_line;
+      units.push({
+        uri,
+        description,
+        unit,
+        object_type: object.type,
+        object_name: object.name,
+        level,
+        part: name,
+        name: element.name,
+        ...(level === 'method'
+          ? { class: (element.scope.at(-1) ?? object.name).toUpperCase() }
+          : {}),
+        include: part.include ?? part.address.include,
+        first_line: firstLine,
+        complete: expanded ? part.complete : true,
+      });
+      for (const statement of statementsOf(text)) {
+        for (const [kind, pattern] of DYNAMIC) {
+          if (!pattern.test(statement.text)) continue;
+          candidates.push({
+            unit,
+            uri,
+            line: statement.line,
+            ...(firstLine === null ? {} : { include_line: firstLine + statement.line - 1 }),
+            kind,
+            statement: statement.text,
+          });
+        }
+      }
+    }
+    for (const error of read.errors) {
+      const element = elements[error.target_index];
+      gaps.push({
+        object_type: object.type,
+        object_name: object.name,
+        part: element?.name ?? null,
+        code: error.code,
+        message: error.message,
+      });
+    }
+  }
+  return {
+    object: { object_type: object.type, object_name: object.name, outline_uri: outlineUri },
+    units,
+    gaps,
+    candidates,
+  };
+}
+
+const read = await inLanes(objects, readObject);
+
+const units = read.flatMap((each) => each.units);
+const gaps = read.flatMap((each) => each.gaps);
+const candidates = read.flatMap((each) => each.candidates);
+
+const candidatesUri = await write(
+  JSON.stringify({ corpus, candidates }),
+  \`\${corpus} / dynamic call candidates\`,
+  'application/json',
+  0,
+);
+
+const resources = written.slice();
+const indexUri = await write(
+  JSON.stringify({
+    corpus,
+    scope:
+      args.package !== undefined
+        ? { package: String(args.package).toUpperCase(), subpackages: args.subpackages === true }
+        : { objects: objects.map((object) => ({ type: object.type, name: object.name })) },
+    objects: read.map((each) => each.object),
+    units,
+    candidates_uri: candidatesUri,
+    resources,
+    not_read: notRead,
+    gaps,
+  }),
+  \`\${corpus} / corpus index\`,
+  'application/json',
+  0,
+);
+
+return {
+  index_uri: indexUri,
+  candidates_uri: candidatesUri,
+  objects: objects.length,
+  units: units.length,
+  resources: resources.length,
+  candidates: candidates.length,
+  gaps: gaps.length,
+  not_read: notRead.length,
+};
+`,
+  },
+  {
+    group: 'analytics',
+    set: 'core',
+    name: 'dependency-graph',
+    code: `/**
+ * @summary Builds the dependency graph of a corpus: which object uses which,
+ * read from the code of its units and the declarations of its outlines —
+ * static method calls and attributes, NEW, CAST, CREATE OBJECT … TYPE,
+ * TYPE REF TO, CALL FUNCTION with a literal name, SUBMIT, PERFORM … IN
+ * PROGRAM, INCLUDE, INHERITING FROM and INTERFACES. A call by a name held in
+ * a variable is no edge.
+ * @arg index string The URI of the corpus index the corpus script answered (index_uri).
+ * @arg parallel number How many session keys the script uses, keys 0 to parallel - 1 (default 1).
+ * @returns { graph_uri, nodes, edges }: the URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges }; read it with ReadResource.
+ * @calls ReadResource
+ * @calls WriteResource
+ * @set core
+ * @group analytics
+ */
+
+const parallel = args.parallel ?? 1;
+if (!Number.isInteger(parallel) || parallel < 1) {
+  throw new Error('parallel must be a whole number of at least 1');
+}
+if (typeof args.index !== 'string') {
+  throw new Error('index: the URI of a corpus index is required');
+}
+
+// ---- calls and resources -------------------------------------------------
+
+function textOf(answer) {
+  return answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\\n');
+}
+
+/** A tool's answer as JSON. Throws on an error. */
+async function call(tool, input, key) {
+  const answer = await mcp.call(tool, input, { session: key });
+  if (answer.isError) throw new Error(\`\${tool}: \${textOf(answer)}\`);
+  return JSON.parse(textOf(answer));
+}
+
+async function readText(uri, key) {
+  return (await call('ReadResource', { uri }, key)).text;
+}
+
+/** Runs \`work(item, key)\` over \`items\` on keys 0..parallel-1; results in order. */
+async function inLanes(items, work) {
+  const results = new Array(items.length);
+  let next = 0;
+  const lane = async (key) => {
+    while (next < items.length) {
+      const at = next;
+      next += 1;
+      results[at] = await work(items[at], key);
+    }
+  };
+  const lanes = [];
+  for (let key = 0; key < Math.min(parallel, items.length); key += 1) {
+    lanes.push(lane(key));
+  }
+  await Promise.all(lanes);
+  return results;
+}
+
+// ---- ABAP statements, read by plain code -------------------------------
+
+function isWordChar(c) {
+  return (
+    (c >= 'a' && c <= 'z') ||
+    (c >= 'A' && c <= 'Z') ||
+    (c >= '0' && c <= '9') ||
+    c === '_' ||
+    c === '$' ||
+    c === '%' ||
+    c === '~' ||
+    c === '!'
+  );
+}
+
+/** The end of the string template opened at \`start\` (\`|…|\`, with \`{ }\` inside). */
+function templateEnd(code, start) {
+  let at = start + 1;
+  let depth = 0;
+  while (at < code.length) {
+    const c = code[at];
+    if (depth === 0) {
+      if (c === '\\\\') at += 2;
+      else if (c === '|') return at + 1;
+      else {
+        if (c === '{') depth += 1;
+        at += 1;
+      }
+      continue;
+    }
+    if (c === '}') depth -= 1;
+    else if (c === '{') depth += 1;
+    else if (c === '|') {
+      at = templateEnd(code, at);
+      continue;
+    } else if (c === "'" || c === '\`') {
+      at += 1;
+      while (at < code.length && code[at] !== c) at += 1;
+    }
+    at += 1;
+  }
+  return code.length;
+}
+
+/**
+ * The statements of \`code\`: each its tokens ({ v: upper-case value, raw,
+ * line, glued: no space before it, word, literal }), its first line and its
+ * text, the tokens as written. Comments are dropped.
+ */
+function statementsOf(code) {
+  const statements = [];
+  let tokens = [];
+  let at = 0;
+  let line = 1;
+  let lineStart = 0;
+  let spaced = true;
+  const push = (token) => {
+    tokens.push({ ...token, glued: !spaced && tokens.length > 0 });
+    spaced = false;
+  };
+  const end = () => {
+    if (tokens.length > 0) {
+      const text = tokens
+        .map((token, i) => (i === 0 || token.glued ? '' : ' ') + token.raw)
+        .join('');
+      statements.push({ tokens, line: tokens[0].line, text });
+    }
+    tokens = [];
+  };
+  const linesIn = (from, to) => {
+    for (let i = from; i < to; i += 1) if (code[i] === '\\n') line += 1;
+  };
+  while (at < code.length) {
+    const c = code[at];
+    if (c === '\\n') {
+      line += 1;
+      at += 1;
+      lineStart = at;
+      spaced = true;
+    } else if (c <= ' ') {
+      at += 1;
+      spaced = true;
+    } else if (c === '"' || (c === '*' && at === lineStart)) {
+      while (at < code.length && code[at] !== '\\n') at += 1;
+      spaced = true;
+    } else if (c === "'" || c === '\`') {
+      const first = line;
+      let to = at + 1;
+      let value = '';
+      while (to < code.length) {
+        if (code[to] === c) {
+          if (code[to + 1] !== c) break;
+          to += 1;
+        }
+        value += code[to];
+        to += 1;
+      }
+      linesIn(at, to);
+      push({ v: value, raw: code.slice(at, to + 1), line: first, literal: true });
+      at = to + 1;
+    } else if (c === '|') {
+      const first = line;
+      const to = templateEnd(code, at);
+      linesIn(at, to);
+      push({ v: '', raw: code.slice(at, to), line: first, literal: true });
+      at = to;
+    } else if (isWordChar(c) || (c === '/' && isWordChar(code[at + 1] ?? ''))) {
+      let to = at + 1;
+      while (to < code.length) {
+        const d = code[to];
+        if (isWordChar(d) || d === '/') to += 1;
+        else if (d === '-' && isWordChar(code[to + 1] ?? '')) to += 1;
+        else break;
+      }
+      const raw = code.slice(at, to);
+      push({ v: raw.toUpperCase(), raw, line, word: true });
+      at = to;
+    } else if ((c === '=' || c === '-') && code[at + 1] === '>') {
+      push({ v: \`\${c}>\`, raw: \`\${c}>\`, line });
+      at += 2;
+    } else if (c === '.') {
+      at += 1;
+      end();
+      spaced = true;
+    } else {
+      push({ v: c, raw: c, line });
+      at += 1;
+    }
+  }
+  end();
+  return statements;
+}
+
+// ---- what a statement uses ------------------------------------------------
+
+/** Names that are never another object. */
+const NOT_OBJECTS = new Set(['ME', 'SUPER', 'DATA', 'OBJECT']);
+
+const word = (tokens, at) => (tokens[at]?.word ? tokens[at].v : undefined);
+
+/**
+ * The objects a statement names, each { kind, name, line }: only names
+ * written in the code, never one held in a variable.
+ */
+function usesOf(tokens) {
+  const uses = [];
+  const use = (kind, at) => {
+    const name = word(tokens, at);
+    if (name !== undefined) uses.push({ kind, name, line: tokens[at].line });
+  };
+  const [first, second] = [word(tokens, 0), word(tokens, 1)];
+  if (first === 'CALL' && second === 'FUNCTION' && tokens[2]?.literal) {
+    uses.push({ kind: 'function', name: tokens[2].v.toUpperCase(), line: tokens[2].line });
+  }
+  if (first === 'SUBMIT') use('submit', 1);
+  if (first === 'INCLUDE' && !['TYPE', 'STRUCTURE'].includes(second)) use('include', 1);
+  if (first === 'PERFORM' && second !== undefined) {
+    if (tokens[2]?.v === '(' && tokens[2].glued && tokens[4]?.v === ')') use('perform', 3);
+    for (let at = 2; at < tokens.length; at += 1) {
+      if (word(tokens, at) === 'IN' && word(tokens, at + 1) === 'PROGRAM') use('perform', at + 2);
+    }
+  }
+  if (first === 'INTERFACES') {
+    use('interface', tokens[1]?.v === ':' ? 2 : 1);
+    if (tokens[1]?.v === ':') {
+      for (let at = 2; at < tokens.length; at += 1) {
+        if (tokens[at].v === ',') use('interface', at + 1);
+      }
+    }
+  }
+  if (first === 'CREATE' && second === 'OBJECT') {
+    for (let at = 3; at < tokens.length; at += 1) {
+      if (word(tokens, at) === 'TYPE') {
+        use('create-object', at + 1);
+        break;
+      }
+    }
+  }
+  for (let at = 0; at < tokens.length; at += 1) {
+    const v = word(tokens, at);
+    if (v !== undefined && tokens[at + 1]?.v === '=>' && tokens[at + 1].glued) {
+      const before = tokens[at - 1]?.v;
+      if (before !== '=>' && before !== '->') use('static', at);
+    }
+    if ((v === 'NEW' || v === 'CAST') && tokens[at + 2]?.v === '(' && tokens[at + 2].glued) {
+      use(v === 'NEW' ? 'new' : 'cast', at + 1);
+    }
+    if (v === 'TYPE' && word(tokens, at + 1) === 'REF' && word(tokens, at + 2) === 'TO') {
+      use('type-ref', at + 3);
+    }
+    if (v === 'INHERITING' && word(tokens, at + 1) === 'FROM') use('inherits', at + 2);
+  }
+  return uses;
+}
+
+/** The main type a use's kind names, where the kind alone tells it. */
+const KIND_TYPES = {
+  function: 'FUNC',
+  submit: 'PROG',
+  perform: 'PROG',
+  include: 'PROG',
+  inherits: 'CLAS',
+  interface: 'INTF',
+};
+
+// ---- the graph ----------------------------------------------------------------
+
+const index = JSON.parse(await readText(args.index, 0));
+
+const nodes = new Map();
+const corpusObjects = new Map();
+for (const object of index.objects) {
+  const main = object.object_type.slice(0, 4);
+  const id = \`\${main} \${object.object_name}\`;
+  const node = { id, type: main, name: object.object_name, in_corpus: true };
+  nodes.set(id, node);
+  corpusObjects.set(object.object_name, node);
+}
+/** A function module of the corpus → its function group's node. */
+const functionOwners = new Map();
+for (const unit of index.units) {
+  if (unit.level === 'function') {
+    functionOwners.set(unit.part, corpusObjects.get(unit.object_name));
+  }
+}
+
+const outlines = await inLanes(index.objects, async (object, key) => ({
+  object,
+  outline: JSON.parse(await readText(object.outline_uri, key)),
+}));
+const texts = await inLanes(index.units, async (unit, key) => ({
+  unit,
+  text: await readText(unit.uri, key),
+}));
+
+/** The names local to each object: its local classes, interfaces and the like. */
+const localNames = new Map();
+for (const { object, outline } of outlines) {
+  const names = new Set();
+  for (const element of outline.elements) {
+    for (const scope of element.scope) names.add(scope.toUpperCase());
+  }
+  names.delete(object.object_name);
+  localNames.set(object.object_name, names);
+}
+
+/** The node a use of \`name\` by \`kind\` reaches. */
+function target(kind, name) {
+  if (kind === 'function') {
+    const owner = functionOwners.get(name);
+    if (owner !== undefined) return owner;
+  } else if (kind === 'submit' || kind === 'perform') {
+    const program = corpusObjects.get(name);
+    if (program !== undefined) return program;
+    if (name.startsWith('SAPL')) {
+      const group = corpusObjects.get(name.slice(4));
+      if (group !== undefined && group.type === 'FUGR') return group;
+    }
+  } else {
+    const object = corpusObjects.get(name);
+    if (object !== undefined) return object;
+  }
+  const type = KIND_TYPES[kind] ?? null;
+  const id = type === null ? name : \`\${type} \${name}\`;
+  if (!nodes.has(id)) nodes.set(id, { id, type, name, in_corpus: false });
+  return nodes.get(id);
+}
+
+const edges = new Map();
+function addUses(objectName, site, text, firstLine) {
+  const from = corpusObjects.get(objectName);
+  const local = localNames.get(objectName) ?? new Set();
+  for (const statement of statementsOf(text)) {
+    for (const used of usesOf(statement.tokens)) {
+      if (NOT_OBJECTS.has(used.name) || local.has(used.name)) continue;
+      const to = target(used.kind, used.name);
+      if (to === from) continue;
+      const key = \`\${from.id}\\n\${to.id}\`;
+      const edge = edges.get(key) ?? { from: from.id, to: to.id, kinds: [], sites: [] };
+      if (!edge.kinds.includes(used.kind)) edge.kinds.push(used.kind);
+      edge.sites.push({
+        unit: site,
+        line: used.line,
+        ...(firstLine === null ? {} : { include_line: firstLine + used.line - 1 }),
+      });
+      edges.set(key, edge);
+    }
+  }
+}
+
+for (const { object, outline } of outlines) {
+  const site = \`\${object.object_type.slice(0, 4)} \${object.object_name} / declarations\`;
+  for (const declaration of outline.declarations) {
+    addUses(object.object_name, site, declaration.text, declaration.first_line);
+  }
+}
+for (const { unit, text } of texts) {
+  addUses(unit.object_name, unit.unit, text, unit.first_line);
+}
+
+const graph = {
+  corpus: index.corpus,
+  index_uri: args.index,
+  nodes: [...nodes.values()],
+  edges: [...edges.values()],
+};
+const saved = await call(
+  'WriteResource',
+  {
+    kind: 'transfer',
+    text: JSON.stringify(graph),
+    description: \`\${index.corpus} / dependency graph\`,
+    mime_type: 'application/json',
+  },
+  0,
+);
+
+return { graph_uri: saved.uri, nodes: graph.nodes.length, edges: graph.edges.length };
+`,
+  },
+  {
+    group: 'analytics',
+    set: 'compact',
+    name: 'call-graph',
+    code: `/**
+ * @summary Builds the call graph of a corpus: which unit calls which —
+ * PERFORM, CALL FUNCTION with a literal name, static method calls and the
+ * calls of a class's own methods — read from the code of its units. A call
+ * by a name held in a variable is no edge; a call through an instance
+ * reference is listed as unresolved.
+ * @arg index string The URI of the corpus index the corpus script answered (index_uri).
+ * @arg parallel number How many session keys the script uses, keys 0 to parallel - 1 (default 1).
+ * @returns { graph_uri, nodes, edges, unresolved }: the URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, unresolved }; read it with ReadResource.
+ * @calls ReadResource
+ * @calls WriteResource
+ * @set compact
+ * @group analytics
+ */
+
+const parallel = args.parallel ?? 1;
+if (!Number.isInteger(parallel) || parallel < 1) {
+  throw new Error('parallel must be a whole number of at least 1');
+}
+if (typeof args.index !== 'string') {
+  throw new Error('index: the URI of a corpus index is required');
+}
+
+// ---- calls and resources -------------------------------------------------
+
+function textOf(answer) {
+  return answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\\n');
+}
+
+/** A tool's answer as JSON. Throws on an error. */
+async function call(tool, input, key) {
+  const answer = await mcp.call(tool, input, { session: key });
+  if (answer.isError) throw new Error(\`\${tool}: \${textOf(answer)}\`);
+  return JSON.parse(textOf(answer));
+}
+
+async function readText(uri, key) {
+  return (await call('ReadResource', { uri }, key)).text;
+}
+
+/** Runs \`work(item, key)\` over \`items\` on keys 0..parallel-1; results in order. */
+async function inLanes(items, work) {
+  const results = new Array(items.length);
+  let next = 0;
+  const lane = async (key) => {
+    while (next < items.length) {
+      const at = next;
+      next += 1;
+      results[at] = await work(items[at], key);
+    }
+  };
+  const lanes = [];
+  for (let key = 0; key < Math.min(parallel, items.length); key += 1) {
+    lanes.push(lane(key));
+  }
+  await Promise.all(lanes);
+  return results;
+}
+
+// ---- ABAP statements, read by plain code -------------------------------
+
+function isWordChar(c) {
+  return (
+    (c >= 'a' && c <= 'z') ||
+    (c >= 'A' && c <= 'Z') ||
+    (c >= '0' && c <= '9') ||
+    c === '_' ||
+    c === '$' ||
+    c === '%' ||
+    c === '~' ||
+    c === '!'
+  );
+}
+
+/** The end of the string template opened at \`start\` (\`|…|\`, with \`{ }\` inside). */
+function templateEnd(code, start) {
+  let at = start + 1;
+  let depth = 0;
+  while (at < code.length) {
+    const c = code[at];
+    if (depth === 0) {
+      if (c === '\\\\') at += 2;
+      else if (c === '|') return at + 1;
+      else {
+        if (c === '{') depth += 1;
+        at += 1;
+      }
+      continue;
+    }
+    if (c === '}') depth -= 1;
+    else if (c === '{') depth += 1;
+    else if (c === '|') {
+      at = templateEnd(code, at);
+      continue;
+    } else if (c === "'" || c === '\`') {
+      at += 1;
+      while (at < code.length && code[at] !== c) at += 1;
+    }
+    at += 1;
+  }
+  return code.length;
+}
+
+/**
+ * The statements of \`code\`: each its tokens ({ v: upper-case value, raw,
+ * line, glued: no space before it, word, literal }), its first line and its
+ * text, the tokens as written. Comments are dropped.
+ */
+function statementsOf(code) {
+  const statements = [];
+  let tokens = [];
+  let at = 0;
+  let line = 1;
+  let lineStart = 0;
+  let spaced = true;
+  const push = (token) => {
+    tokens.push({ ...token, glued: !spaced && tokens.length > 0 });
+    spaced = false;
+  };
+  const end = () => {
+    if (tokens.length > 0) {
+      const text = tokens
+        .map((token, i) => (i === 0 || token.glued ? '' : ' ') + token.raw)
+        .join('');
+      statements.push({ tokens, line: tokens[0].line, text });
+    }
+    tokens = [];
+  };
+  const linesIn = (from, to) => {
+    for (let i = from; i < to; i += 1) if (code[i] === '\\n') line += 1;
+  };
+  while (at < code.length) {
+    const c = code[at];
+    if (c === '\\n') {
+      line += 1;
+      at += 1;
+      lineStart = at;
+      spaced = true;
+    } else if (c <= ' ') {
+      at += 1;
+      spaced = true;
+    } else if (c === '"' || (c === '*' && at === lineStart)) {
+      while (at < code.length && code[at] !== '\\n') at += 1;
+      spaced = true;
+    } else if (c === "'" || c === '\`') {
+      const first = line;
+      let to = at + 1;
+      let value = '';
+      while (to < code.length) {
+        if (code[to] === c) {
+          if (code[to + 1] !== c) break;
+          to += 1;
+        }
+        value += code[to];
+        to += 1;
+      }
+      linesIn(at, to);
+      push({ v: value, raw: code.slice(at, to + 1), line: first, literal: true });
+      at = to + 1;
+    } else if (c === '|') {
+      const first = line;
+      const to = templateEnd(code, at);
+      linesIn(at, to);
+      push({ v: '', raw: code.slice(at, to), line: first, literal: true });
+      at = to;
+    } else if (isWordChar(c) || (c === '/' && isWordChar(code[at + 1] ?? ''))) {
+      let to = at + 1;
+      while (to < code.length) {
+        const d = code[to];
+        if (isWordChar(d) || d === '/') to += 1;
+        else if (d === '-' && isWordChar(code[to + 1] ?? '')) to += 1;
+        else break;
+      }
+      const raw = code.slice(at, to);
+      push({ v: raw.toUpperCase(), raw, line, word: true });
+      at = to;
+    } else if ((c === '=' || c === '-') && code[at + 1] === '>') {
+      push({ v: \`\${c}>\`, raw: \`\${c}>\`, line });
+      at += 2;
+    } else if (c === '.') {
+      at += 1;
+      end();
+      spaced = true;
+    } else {
+      push({ v: c, raw: c, line });
+      at += 1;
+    }
+  }
+  end();
+  return statements;
+}
+
+/** The upper-case word at \`at\`, or undefined for anything else. */
+const word = (tokens, at) => (tokens[at]?.word ? tokens[at].v : undefined);
+
+// ---- the graph ----------------------------------------------------------------
+
+const index = JSON.parse(await readText(args.index, 0));
+const texts = await inLanes(index.units, async (unit, key) => ({
+  unit,
+  text: await readText(unit.uri, key),
+}));
+
+const nodes = new Map();
+/** Methods by \`OBJECT|CLASS|METHOD\`, forms by \`OBJECT|FORM\`, function modules by name. */
+const methods = new Map();
+const forms = new Map();
+const functions = new Map();
+const objectTypes = new Map();
+for (const unit of index.units) {
+  nodes.set(unit.unit, {
+    id: unit.unit,
+    object_type: unit.object_type,
+    object_name: unit.object_name,
+    level: unit.level,
+    part: unit.part,
+    uri: unit.uri,
+    in_corpus: true,
+  });
+  if (unit.level === 'method') {
+    methods.set(\`\${unit.object_name}|\${unit.class}|\${unit.name}\`, unit.unit);
+  } else if (unit.level === 'form') {
+    forms.set(\`\${unit.object_name}|\${unit.name}\`, unit.unit);
+  } else if (unit.level === 'function') {
+    functions.set(unit.name, unit.unit);
+  }
+}
+for (const object of index.objects) objectTypes.set(object.object_name, object.object_type);
+
+/** A node outside the corpus, made once. */
+function outside(id, fields) {
+  if (!nodes.has(id)) nodes.set(id, { id, ...fields, uri: null, in_corpus: false });
+  return id;
+}
+
+/** The object a program name means: a program of the corpus, or a function group's SAPL… program. */
+function programObject(name) {
+  if (objectTypes.has(name)) return name;
+  if (name.startsWith('SAPL') && objectTypes.get(name.slice(4)) === 'FUGR/F') {
+    return name.slice(4);
+  }
+  return undefined;
+}
+
+/** The node \`CLASS=>METHOD\` reaches from \`object\`: a local class first, then a global one. */
+function staticMethod(object, owner, method) {
+  return (
+    methods.get(\`\${object}|\${owner}|\${method}\`) ??
+    methods.get(\`\${owner}|\${owner}|\${method}\`) ??
+    outside(\`\${owner} / method \${method}\`, {
+      object_type: null,
+      object_name: owner,
+      level: 'method',
+      part: method,
+    })
+  );
+}
+
+/** Words that open an expression, after which a name with ( is a type, not a call. */
+const CONSTRUCTORS = new Set([
+  'NEW', 'CAST', 'CONV', 'VALUE', 'REF', 'CORRESPONDING', 'EXACT', 'REDUCE', 'FILTER', 'COND', 'SWITCH',
+]);
+
+const edges = new Map();
+const unresolved = [];
+
+function edge(from, to, kind, line) {
+  const key = \`\${from}\\n\${to}\\n\${kind}\`;
+  const found = edges.get(key) ?? { from, to, kind, lines: [] };
+  found.lines.push(line);
+  edges.set(key, found);
+}
+
+for (const { unit, text } of texts) {
+  const from = unit.unit;
+  const object = unit.object_name;
+  const ownClass = unit.class;
+  const lineOf = (token) => token.line;
+  for (const statement of statementsOf(text)) {
+    const tokens = statement.tokens;
+    const first = word(tokens, 0);
+    const second = word(tokens, 1);
+    if (first === 'CALL' && second === 'FUNCTION' && tokens[2]?.literal) {
+      const name = tokens[2].v.toUpperCase();
+      const to =
+        functions.get(name) ??
+        outside(\`function \${name}\`, { object_type: null, object_name: null, level: 'function', part: name });
+      edge(from, to, 'function', lineOf(tokens[0]));
+      continue;
+    }
+    if (first === 'PERFORM' && second !== undefined) {
+      let program;
+      if (tokens[2]?.v === '(' && tokens[2].glued && tokens[4]?.v === ')') program = word(tokens, 3);
+      for (let at = 2; at < tokens.length; at += 1) {
+        if (word(tokens, at) === 'IN' && word(tokens, at + 1) === 'PROGRAM') program = word(tokens, at + 2);
+      }
+      const owner = program === undefined ? object : programObject(program);
+      const to =
+        (owner === undefined ? undefined : forms.get(\`\${owner}|\${second}\`)) ??
+        outside(\`\${program ?? object} / form \${second}\`, {
+          object_type: null,
+          object_name: program ?? object,
+          level: 'form',
+          part: second,
+        });
+      edge(from, to, 'perform', lineOf(tokens[0]));
+      continue;
+    }
+    const explicit = first === 'CALL' && second === 'METHOD';
+    for (let at = explicit ? 2 : 0; at < tokens.length; at += 1) {
+      const name = word(tokens, at);
+      if (name === undefined) continue;
+      const arrow = tokens[at + 1]?.v;
+      const before = tokens[at - 1]?.v;
+      if ((arrow === '=>' || arrow === '->') && tokens[at + 1].glued && before !== '=>' && before !== '->') {
+        const method = word(tokens, at + 2);
+        if (method === undefined) continue;
+        const called = (explicit && at === 2) || (tokens[at + 3]?.v === '(' && tokens[at + 3].glued);
+        if (!called) continue;
+        if (arrow === '=>') {
+          edge(from, staticMethod(object, name, method), 'method', lineOf(tokens[at]));
+        } else if (name === 'ME' && ownClass !== undefined) {
+          const to = methods.get(\`\${object}|\${ownClass}|\${method}\`);
+          if (to !== undefined) edge(from, to, 'method', lineOf(tokens[at]));
+          else unresolved.push({ from, call: \`me->\${method}\`, line: lineOf(tokens[at]), reason: 'not a method of the class in the corpus' });
+        } else {
+          unresolved.push({ from, call: \`\${name.toLowerCase()}->\${method}\`, line: lineOf(tokens[at]), reason: 'an instance reference: its class is known at run time' });
+        }
+        at += 2;
+        continue;
+      }
+      // A method of the unit's own class, called by its name alone.
+      if (ownClass === undefined || before === '=>' || before === '->' || before === '~') continue;
+      if (CONSTRUCTORS.has(before ?? '')) continue;
+      const bare = (explicit && at === 2) || (tokens[at + 1]?.v === '(' && tokens[at + 1].glued);
+      if (!bare) continue;
+      const to = methods.get(\`\${object}|\${ownClass}|\${name}\`);
+      if (to !== undefined) edge(from, to, 'method', lineOf(tokens[at]));
+    }
+  }
+}
+
+const graph = {
+  corpus: index.corpus,
+  index_uri: args.index,
+  nodes: [...nodes.values()],
+  edges: [...edges.values()],
+  unresolved,
+};
+const saved = await call(
+  'WriteResource',
+  {
+    kind: 'transfer',
+    text: JSON.stringify(graph),
+    description: \`\${index.corpus} / call graph\`,
+    mime_type: 'application/json',
+  },
+  0,
+);
+
+return {
+  graph_uri: saved.uri,
+  nodes: graph.nodes.length,
+  edges: graph.edges.length,
+  unresolved: unresolved.length,
+};
+`,
+  },
+  {
+    group: 'analytics',
+    set: 'compact',
+    name: 'corpus',
+    code: `/**
+ * @summary Reads the ABAP code of a package, or of a list of objects, unit by
+ * unit into resources: the full code of each method, event block, FORM and
+ * function module, an outline per object, the dynamic-call candidates, and
+ * an index of every resource written.
+ * @arg package string The package whose objects are read; give this or objects.
+ * @arg objects array The objects to read, each { type, name }: type CLAS, INTF, PROG or FUGR (or CLAS/OC, INTF/OI, PROG/P, FUGR/F); give this or package.
+ * @arg subpackages boolean With package: read its subpackages' objects too (default false).
+ * @arg name string The corpus's name, which starts the description of its index, candidates and graphs (default DEVC <package>, or the first object).
+ * @arg parallel number How many session keys the script uses, keys 0 to parallel - 1 (default 1).
+ * @returns { index_uri, candidates_uri, objects, units, resources, candidates, gaps, not_read }: the URI of the corpus index and of the dynamic-call candidates, and counts. The code is in resources; read the index with ReadResource.
+ * @calls HandlerGet
+ * @calls HandlerGetPartial
+ * @calls WriteResource
+ * @set compact
+ * @group analytics
+ */
+
+const parallel = args.parallel ?? 1;
+if (!Number.isInteger(parallel) || parallel < 1) {
+  throw new Error('parallel must be a whole number of at least 1');
+}
+if ((args.package === undefined) === (args.objects === undefined)) {
+  throw new Error('give package or objects, one of them');
+}
+
+/** The object types read, by their main type and by their ADT code. */
+const READ_TYPES = {
+  CLAS: 'CLAS/OC',
+  INTF: 'INTF/OI',
+  PROG: 'PROG/P',
+  FUGR: 'FUGR/F',
+};
+const READ_CODES = new Set(Object.values(READ_TYPES));
+/** Each type read, as HandlerGetPartial's object_type names it. */
+const PARTIAL_TYPES = {
+  'CLAS/OC': 'CLASS',
+  'INTF/OI': 'INTERFACE',
+  'PROG/P': 'PROGRAM',
+  'FUGR/F': 'FUNCTION_GROUP',
+};
+
+/** The units of code, by the end of their outline element's type. */
+const LEVELS = { '/OM': 'method', '/PE': 'event', '/PU': 'form', '/FF': 'function' };
+
+/** The statements that signal a dynamic call: the candidates' kinds. */
+const DYNAMIC = [
+  ['CALL FUNCTION <var>', /^CALL\\s+FUNCTION\\s+[^'\`\\s]/i],
+  ['CALL METHOD (…)', /^CALL\\s+METHOD\\s+(\\(|[^\\s(]*[-=]>\\s*\\()/i],
+  ['PERFORM (…) IN PROGRAM', /^PERFORM\\s+(\\(|\\S+\\s+IN\\s+PROGRAM\\s+\\()/i],
+  ['SUBMIT (…)', /^SUBMIT\\s+\\(/i],
+  ['CREATE OBJECT … TYPE (…)', /^CREATE\\s+OBJECT\\s+\\S+\\s+TYPE\\s+\\(/i],
+];
+
+// ---- calls and resources -------------------------------------------------
+
+function textOf(answer) {
+  return answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\\n');
+}
+
+/** A tool's answer: its structured data, else its text as JSON. Throws on an error. */
+async function call(tool, input, key) {
+  const answer = await mcp.call(tool, input, { session: key });
+  if (answer.isError) throw new Error(\`\${tool}: \${textOf(answer)}\`);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined) {
+    if (structured.kind !== 'answer') {
+      throw new Error(\`\${tool}: \${JSON.stringify(structured.errors ?? structured)}\`);
+    }
+    return structured.data;
+  }
+  return JSON.parse(textOf(answer));
+}
+
+const written = [];
+
+/** Writes \`text\` as a resource described \`description\`: its URI. */
+async function write(text, description, mimeType, key) {
+  const saved = await call(
+    'WriteResource',
+    { kind: 'transfer', text, description, mime_type: mimeType },
+    key,
+  );
+  written.push({ uri: saved.uri, description });
+  return saved.uri;
+}
+
+/** Runs \`work(item, key)\` over \`items\` on keys 0..parallel-1; results in order. */
+async function inLanes(items, work) {
+  const results = new Array(items.length);
+  let next = 0;
+  const lane = async (key) => {
+    while (next < items.length) {
+      const at = next;
+      next += 1;
+      results[at] = await work(items[at], key);
+    }
+  };
+  const lanes = [];
+  for (let key = 0; key < Math.min(parallel, items.length); key += 1) {
+    lanes.push(lane(key));
+  }
+  await Promise.all(lanes);
+  return results;
+}
+
+// ---- ABAP statements, read by plain code -------------------------------
+
+function isWordChar(c) {
+  return (
+    (c >= 'a' && c <= 'z') ||
+    (c >= 'A' && c <= 'Z') ||
+    (c >= '0' && c <= '9') ||
+    c === '_' ||
+    c === '$' ||
+    c === '%' ||
+    c === '~' ||
+    c === '!'
+  );
+}
+
+/** The end of the string template opened at \`start\` (\`|…|\`, with \`{ }\` inside). */
+function templateEnd(code, start) {
+  let at = start + 1;
+  let depth = 0;
+  while (at < code.length) {
+    const c = code[at];
+    if (depth === 0) {
+      if (c === '\\\\') at += 2;
+      else if (c === '|') return at + 1;
+      else {
+        if (c === '{') depth += 1;
+        at += 1;
+      }
+      continue;
+    }
+    if (c === '}') depth -= 1;
+    else if (c === '{') depth += 1;
+    else if (c === '|') {
+      at = templateEnd(code, at);
+      continue;
+    } else if (c === "'" || c === '\`') {
+      at += 1;
+      while (at < code.length && code[at] !== c) at += 1;
+    }
+    at += 1;
+  }
+  return code.length;
+}
+
+/**
+ * The statements of \`code\`: each its tokens ({ v: upper-case value, raw,
+ * line, glued: no space before it, word, literal }), its first line and its
+ * text, the tokens as written. Comments are dropped.
+ */
+function statementsOf(code) {
+  const statements = [];
+  let tokens = [];
+  let at = 0;
+  let line = 1;
+  let lineStart = 0;
+  let spaced = true;
+  const push = (token) => {
+    tokens.push({ ...token, glued: !spaced && tokens.length > 0 });
+    spaced = false;
+  };
+  const end = () => {
+    if (tokens.length > 0) {
+      const text = tokens
+        .map((token, i) => (i === 0 || token.glued ? '' : ' ') + token.raw)
+        .join('');
+      statements.push({ tokens, line: tokens[0].line, text });
+    }
+    tokens = [];
+  };
+  const linesIn = (from, to) => {
+    for (let i = from; i < to; i += 1) if (code[i] === '\\n') line += 1;
+  };
+  while (at < code.length) {
+    const c = code[at];
+    if (c === '\\n') {
+      line += 1;
+      at += 1;
+      lineStart = at;
+      spaced = true;
+    } else if (c <= ' ') {
+      at += 1;
+      spaced = true;
+    } else if (c === '"' || (c === '*' && at === lineStart)) {
+      while (at < code.length && code[at] !== '\\n') at += 1;
+      spaced = true;
+    } else if (c === "'" || c === '\`') {
+      const first = line;
+      let to = at + 1;
+      let value = '';
+      while (to < code.length) {
+        if (code[to] === c) {
+          if (code[to + 1] !== c) break;
+          to += 1;
+        }
+        value += code[to];
+        to += 1;
+      }
+      linesIn(at, to);
+      push({ v: value, raw: code.slice(at, to + 1), line: first, literal: true });
+      at = to + 1;
+    } else if (c === '|') {
+      const first = line;
+      const to = templateEnd(code, at);
+      linesIn(at, to);
+      push({ v: '', raw: code.slice(at, to), line: first, literal: true });
+      at = to;
+    } else if (isWordChar(c) || (c === '/' && isWordChar(code[at + 1] ?? ''))) {
+      let to = at + 1;
+      while (to < code.length) {
+        const d = code[to];
+        if (isWordChar(d) || d === '/') to += 1;
+        else if (d === '-' && isWordChar(code[to + 1] ?? '')) to += 1;
+        else break;
+      }
+      const raw = code.slice(at, to);
+      push({ v: raw.toUpperCase(), raw, line, word: true });
+      at = to;
+    } else if ((c === '=' || c === '-') && code[at + 1] === '>') {
+      push({ v: \`\${c}>\`, raw: \`\${c}>\`, line });
+      at += 2;
+    } else if (c === '.') {
+      at += 1;
+      end();
+      spaced = true;
+    } else {
+      push({ v: c, raw: c, line });
+      at += 1;
+    }
+  }
+  end();
+  return statements;
+}
+
+// ---- the scope ------------------------------------------------------------
+
+const objects = [];
+const notRead = [];
+let corpus;
+
+if (args.package !== undefined) {
+  const pkg = String(args.package).toUpperCase();
+  corpus = args.name ?? \`DEVC \${pkg}\`;
+  const contents = await call(
+    'HandlerGet',
+    {
+      object_type: 'PACKAGE',
+      part: 'contents',
+      package_name: pkg,
+      include_subpackages: args.subpackages === true,
+    },
+    0,
+  );
+  const seen = new Set();
+  for (const listing of contents.packages) {
+    for (const item of listing.items) {
+      if (item.is_package || item.role !== 'result') continue;
+      const key = \`\${item.object_type} \${item.object_name}\`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (READ_CODES.has(item.object_type)) {
+        objects.push({ type: item.object_type, name: item.object_name });
+      } else {
+        notRead.push({
+          type: item.object_type,
+          name: item.object_name,
+          reason:
+            item.object_type === 'PROG/I'
+              ? 'an include: its units are read with its main program'
+              : 'no units of code read for this type',
+        });
+      }
+    }
+  }
+} else {
+  for (const given of args.objects) {
+    const type = String(given.type).toUpperCase();
+    const code = READ_TYPES[type] ?? type;
+    if (!READ_CODES.has(code)) {
+      throw new Error(\`\${given.name}: type \${given.type} is not one the corpus reads (CLAS, INTF, PROG, FUGR)\`);
+    }
+    objects.push({ type: code, name: String(given.name).toUpperCase() });
+  }
+  const [first] = objects;
+  corpus =
+    args.name ??
+    (first === undefined
+      ? 'no objects'
+      : \`\${first.type.slice(0, 4)} \${first.name}\${objects.length > 1 ? \` and \${objects.length - 1} more\` : ''}\`);
+}
+
+// ---- one object: its outline, its units, their candidates -------------------
+
+/** The part name of a unit: a method of a class not the object's as CLASS=>METHOD. */
+function partOf(object, element, level) {
+  if (level === 'method') {
+    const owner = element.scope.at(-1) ?? object.name;
+    return owner.toUpperCase() === object.name ? element.name : \`\${owner}=>\${element.name}\`;
+  }
+  const occurrence = element.address?.occurrence;
+  return occurrence !== undefined && occurrence > 1
+    ? \`\${element.name} (\${occurrence})\`
+    : element.name;
+}
+
+async function readObject(object, key) {
+  const main = object.type.slice(0, 4);
+  const outline = await call(
+    'HandlerGetPartial',
+    { object_type: PARTIAL_TYPES[object.type], object_name: object.name, view: 'parts' },
+    key,
+  );
+  const outlineUri = await write(
+    JSON.stringify({
+      object_type: object.type,
+      object_name: object.name,
+      version: outline.version,
+      elements: outline.elements.map((element) => ({
+        type: element.type,
+        name: element.name,
+        scope: element.scope,
+        include: element.include,
+        first_line: element.first_line ?? null,
+        last_line: element.last_line ?? null,
+        readable: element.readable,
+      })),
+      declarations: outline.interfaces.map((declaration) => ({
+        include: declaration.include,
+        first_line: declaration.first_line ?? null,
+        text: declaration.text,
+      })),
+    }),
+    \`\${main} \${object.name} / object \${object.name}: outline\`,
+    'application/json',
+    key,
+  );
+  const elements = outline.elements.filter((element) => {
+    const level = LEVELS[element.type.slice(-3)];
+    if (level === undefined || !element.readable || !element.ref) return false;
+    return level !== 'method' || element.address?.side !== 'definition';
+  });
+  const units = [];
+  const gaps = [];
+  const candidates = [];
+  if (elements.length > 0) {
+    const read = await call(
+      'HandlerGetPartial',
+      {
+        object_type: PARTIAL_TYPES[object.type],
+        object_name: object.name,
+        targets: elements.map((element) => ({ ref: element.ref })),
+      },
+      key,
+    );
+    for (const part of read.parts) {
+      const element = elements[part.target_index];
+      const level = LEVELS[element.type.slice(-3)];
+      const name = partOf(object, element, level);
+      const unit = \`\${main} \${object.name} / \${level} \${name}\`;
+      const expanded = part.kind !== 'part';
+      const text = expanded
+        ? part.segments
+            .filter((segment) => segment.kind === 'source')
+            .map((segment) => segment.text)
+            .join('\\n')
+        : part.text;
+      const description = \`\${unit}: full code\`;
+      const uri = await write(text, description, 'text/plain', key);
+      const firstLine = expanded ? null : part.first_line;
+      units.push({
+        uri,
+        description,
+        unit,
+        object_type: object.type,
+        object_name: object.name,
+        level,
+        part: name,
+        name: element.name,
+        ...(level === 'method'
+          ? { class: (element.scope.at(-1) ?? object.name).toUpperCase() }
+          : {}),
+        include: part.include ?? part.address.include,
+        first_line: firstLine,
+        complete: expanded ? part.complete : true,
+      });
+      for (const statement of statementsOf(text)) {
+        for (const [kind, pattern] of DYNAMIC) {
+          if (!pattern.test(statement.text)) continue;
+          candidates.push({
+            unit,
+            uri,
+            line: statement.line,
+            ...(firstLine === null ? {} : { include_line: firstLine + statement.line - 1 }),
+            kind,
+            statement: statement.text,
+          });
+        }
+      }
+    }
+    for (const error of read.errors) {
+      const element = elements[error.target_index];
+      gaps.push({
+        object_type: object.type,
+        object_name: object.name,
+        part: element?.name ?? null,
+        code: error.code,
+        message: error.message,
+      });
+    }
+  }
+  return {
+    object: { object_type: object.type, object_name: object.name, outline_uri: outlineUri },
+    units,
+    gaps,
+    candidates,
+  };
+}
+
+const read = await inLanes(objects, readObject);
+
+const units = read.flatMap((each) => each.units);
+const gaps = read.flatMap((each) => each.gaps);
+const candidates = read.flatMap((each) => each.candidates);
+
+const candidatesUri = await write(
+  JSON.stringify({ corpus, candidates }),
+  \`\${corpus} / dynamic call candidates\`,
+  'application/json',
+  0,
+);
+
+const resources = written.slice();
+const indexUri = await write(
+  JSON.stringify({
+    corpus,
+    scope:
+      args.package !== undefined
+        ? { package: String(args.package).toUpperCase(), subpackages: args.subpackages === true }
+        : { objects: objects.map((object) => ({ type: object.type, name: object.name })) },
+    objects: read.map((each) => each.object),
+    units,
+    candidates_uri: candidatesUri,
+    resources,
+    not_read: notRead,
+    gaps,
+  }),
+  \`\${corpus} / corpus index\`,
+  'application/json',
+  0,
+);
+
+return {
+  index_uri: indexUri,
+  candidates_uri: candidatesUri,
+  objects: objects.length,
+  units: units.length,
+  resources: resources.length,
+  candidates: candidates.length,
+  gaps: gaps.length,
+  not_read: notRead.length,
+};
+`,
+  },
+  {
+    group: 'analytics',
+    set: 'compact',
+    name: 'dependency-graph',
+    code: `/**
+ * @summary Builds the dependency graph of a corpus: which object uses which,
+ * read from the code of its units and the declarations of its outlines —
+ * static method calls and attributes, NEW, CAST, CREATE OBJECT … TYPE,
+ * TYPE REF TO, CALL FUNCTION with a literal name, SUBMIT, PERFORM … IN
+ * PROGRAM, INCLUDE, INHERITING FROM and INTERFACES. A call by a name held in
+ * a variable is no edge.
+ * @arg index string The URI of the corpus index the corpus script answered (index_uri).
+ * @arg parallel number How many session keys the script uses, keys 0 to parallel - 1 (default 1).
+ * @returns { graph_uri, nodes, edges }: the URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges }; read it with ReadResource.
+ * @calls ReadResource
+ * @calls WriteResource
+ * @set compact
+ * @group analytics
+ */
+
+const parallel = args.parallel ?? 1;
+if (!Number.isInteger(parallel) || parallel < 1) {
+  throw new Error('parallel must be a whole number of at least 1');
+}
+if (typeof args.index !== 'string') {
+  throw new Error('index: the URI of a corpus index is required');
+}
+
+// ---- calls and resources -------------------------------------------------
+
+function textOf(answer) {
+  return answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\\n');
+}
+
+/** A tool's answer as JSON. Throws on an error. */
+async function call(tool, input, key) {
+  const answer = await mcp.call(tool, input, { session: key });
+  if (answer.isError) throw new Error(\`\${tool}: \${textOf(answer)}\`);
+  return JSON.parse(textOf(answer));
+}
+
+async function readText(uri, key) {
+  return (await call('ReadResource', { uri }, key)).text;
+}
+
+/** Runs \`work(item, key)\` over \`items\` on keys 0..parallel-1; results in order. */
+async function inLanes(items, work) {
+  const results = new Array(items.length);
+  let next = 0;
+  const lane = async (key) => {
+    while (next < items.length) {
+      const at = next;
+      next += 1;
+      results[at] = await work(items[at], key);
+    }
+  };
+  const lanes = [];
+  for (let key = 0; key < Math.min(parallel, items.length); key += 1) {
+    lanes.push(lane(key));
+  }
+  await Promise.all(lanes);
+  return results;
+}
+
+// ---- ABAP statements, read by plain code -------------------------------
+
+function isWordChar(c) {
+  return (
+    (c >= 'a' && c <= 'z') ||
+    (c >= 'A' && c <= 'Z') ||
+    (c >= '0' && c <= '9') ||
+    c === '_' ||
+    c === '$' ||
+    c === '%' ||
+    c === '~' ||
+    c === '!'
+  );
+}
+
+/** The end of the string template opened at \`start\` (\`|…|\`, with \`{ }\` inside). */
+function templateEnd(code, start) {
+  let at = start + 1;
+  let depth = 0;
+  while (at < code.length) {
+    const c = code[at];
+    if (depth === 0) {
+      if (c === '\\\\') at += 2;
+      else if (c === '|') return at + 1;
+      else {
+        if (c === '{') depth += 1;
+        at += 1;
+      }
+      continue;
+    }
+    if (c === '}') depth -= 1;
+    else if (c === '{') depth += 1;
+    else if (c === '|') {
+      at = templateEnd(code, at);
+      continue;
+    } else if (c === "'" || c === '\`') {
+      at += 1;
+      while (at < code.length && code[at] !== c) at += 1;
+    }
+    at += 1;
+  }
+  return code.length;
+}
+
+/**
+ * The statements of \`code\`: each its tokens ({ v: upper-case value, raw,
+ * line, glued: no space before it, word, literal }), its first line and its
+ * text, the tokens as written. Comments are dropped.
+ */
+function statementsOf(code) {
+  const statements = [];
+  let tokens = [];
+  let at = 0;
+  let line = 1;
+  let lineStart = 0;
+  let spaced = true;
+  const push = (token) => {
+    tokens.push({ ...token, glued: !spaced && tokens.length > 0 });
+    spaced = false;
+  };
+  const end = () => {
+    if (tokens.length > 0) {
+      const text = tokens
+        .map((token, i) => (i === 0 || token.glued ? '' : ' ') + token.raw)
+        .join('');
+      statements.push({ tokens, line: tokens[0].line, text });
+    }
+    tokens = [];
+  };
+  const linesIn = (from, to) => {
+    for (let i = from; i < to; i += 1) if (code[i] === '\\n') line += 1;
+  };
+  while (at < code.length) {
+    const c = code[at];
+    if (c === '\\n') {
+      line += 1;
+      at += 1;
+      lineStart = at;
+      spaced = true;
+    } else if (c <= ' ') {
+      at += 1;
+      spaced = true;
+    } else if (c === '"' || (c === '*' && at === lineStart)) {
+      while (at < code.length && code[at] !== '\\n') at += 1;
+      spaced = true;
+    } else if (c === "'" || c === '\`') {
+      const first = line;
+      let to = at + 1;
+      let value = '';
+      while (to < code.length) {
+        if (code[to] === c) {
+          if (code[to + 1] !== c) break;
+          to += 1;
+        }
+        value += code[to];
+        to += 1;
+      }
+      linesIn(at, to);
+      push({ v: value, raw: code.slice(at, to + 1), line: first, literal: true });
+      at = to + 1;
+    } else if (c === '|') {
+      const first = line;
+      const to = templateEnd(code, at);
+      linesIn(at, to);
+      push({ v: '', raw: code.slice(at, to), line: first, literal: true });
+      at = to;
+    } else if (isWordChar(c) || (c === '/' && isWordChar(code[at + 1] ?? ''))) {
+      let to = at + 1;
+      while (to < code.length) {
+        const d = code[to];
+        if (isWordChar(d) || d === '/') to += 1;
+        else if (d === '-' && isWordChar(code[to + 1] ?? '')) to += 1;
+        else break;
+      }
+      const raw = code.slice(at, to);
+      push({ v: raw.toUpperCase(), raw, line, word: true });
+      at = to;
+    } else if ((c === '=' || c === '-') && code[at + 1] === '>') {
+      push({ v: \`\${c}>\`, raw: \`\${c}>\`, line });
+      at += 2;
+    } else if (c === '.') {
+      at += 1;
+      end();
+      spaced = true;
+    } else {
+      push({ v: c, raw: c, line });
+      at += 1;
+    }
+  }
+  end();
+  return statements;
+}
+
+// ---- what a statement uses ------------------------------------------------
+
+/** Names that are never another object. */
+const NOT_OBJECTS = new Set(['ME', 'SUPER', 'DATA', 'OBJECT']);
+
+const word = (tokens, at) => (tokens[at]?.word ? tokens[at].v : undefined);
+
+/**
+ * The objects a statement names, each { kind, name, line }: only names
+ * written in the code, never one held in a variable.
+ */
+function usesOf(tokens) {
+  const uses = [];
+  const use = (kind, at) => {
+    const name = word(tokens, at);
+    if (name !== undefined) uses.push({ kind, name, line: tokens[at].line });
+  };
+  const [first, second] = [word(tokens, 0), word(tokens, 1)];
+  if (first === 'CALL' && second === 'FUNCTION' && tokens[2]?.literal) {
+    uses.push({ kind: 'function', name: tokens[2].v.toUpperCase(), line: tokens[2].line });
+  }
+  if (first === 'SUBMIT') use('submit', 1);
+  if (first === 'INCLUDE' && !['TYPE', 'STRUCTURE'].includes(second)) use('include', 1);
+  if (first === 'PERFORM' && second !== undefined) {
+    if (tokens[2]?.v === '(' && tokens[2].glued && tokens[4]?.v === ')') use('perform', 3);
+    for (let at = 2; at < tokens.length; at += 1) {
+      if (word(tokens, at) === 'IN' && word(tokens, at + 1) === 'PROGRAM') use('perform', at + 2);
+    }
+  }
+  if (first === 'INTERFACES') {
+    use('interface', tokens[1]?.v === ':' ? 2 : 1);
+    if (tokens[1]?.v === ':') {
+      for (let at = 2; at < tokens.length; at += 1) {
+        if (tokens[at].v === ',') use('interface', at + 1);
+      }
+    }
+  }
+  if (first === 'CREATE' && second === 'OBJECT') {
+    for (let at = 3; at < tokens.length; at += 1) {
+      if (word(tokens, at) === 'TYPE') {
+        use('create-object', at + 1);
+        break;
+      }
+    }
+  }
+  for (let at = 0; at < tokens.length; at += 1) {
+    const v = word(tokens, at);
+    if (v !== undefined && tokens[at + 1]?.v === '=>' && tokens[at + 1].glued) {
+      const before = tokens[at - 1]?.v;
+      if (before !== '=>' && before !== '->') use('static', at);
+    }
+    if ((v === 'NEW' || v === 'CAST') && tokens[at + 2]?.v === '(' && tokens[at + 2].glued) {
+      use(v === 'NEW' ? 'new' : 'cast', at + 1);
+    }
+    if (v === 'TYPE' && word(tokens, at + 1) === 'REF' && word(tokens, at + 2) === 'TO') {
+      use('type-ref', at + 3);
+    }
+    if (v === 'INHERITING' && word(tokens, at + 1) === 'FROM') use('inherits', at + 2);
+  }
+  return uses;
+}
+
+/** The main type a use's kind names, where the kind alone tells it. */
+const KIND_TYPES = {
+  function: 'FUNC',
+  submit: 'PROG',
+  perform: 'PROG',
+  include: 'PROG',
+  inherits: 'CLAS',
+  interface: 'INTF',
+};
+
+// ---- the graph ----------------------------------------------------------------
+
+const index = JSON.parse(await readText(args.index, 0));
+
+const nodes = new Map();
+const corpusObjects = new Map();
+for (const object of index.objects) {
+  const main = object.object_type.slice(0, 4);
+  const id = \`\${main} \${object.object_name}\`;
+  const node = { id, type: main, name: object.object_name, in_corpus: true };
+  nodes.set(id, node);
+  corpusObjects.set(object.object_name, node);
+}
+/** A function module of the corpus → its function group's node. */
+const functionOwners = new Map();
+for (const unit of index.units) {
+  if (unit.level === 'function') {
+    functionOwners.set(unit.part, corpusObjects.get(unit.object_name));
+  }
+}
+
+const outlines = await inLanes(index.objects, async (object, key) => ({
+  object,
+  outline: JSON.parse(await readText(object.outline_uri, key)),
+}));
+const texts = await inLanes(index.units, async (unit, key) => ({
+  unit,
+  text: await readText(unit.uri, key),
+}));
+
+/** The names local to each object: its local classes, interfaces and the like. */
+const localNames = new Map();
+for (const { object, outline } of outlines) {
+  const names = new Set();
+  for (const element of outline.elements) {
+    for (const scope of element.scope) names.add(scope.toUpperCase());
+  }
+  names.delete(object.object_name);
+  localNames.set(object.object_name, names);
+}
+
+/** The node a use of \`name\` by \`kind\` reaches. */
+function target(kind, name) {
+  if (kind === 'function') {
+    const owner = functionOwners.get(name);
+    if (owner !== undefined) return owner;
+  } else if (kind === 'submit' || kind === 'perform') {
+    const program = corpusObjects.get(name);
+    if (program !== undefined) return program;
+    if (name.startsWith('SAPL')) {
+      const group = corpusObjects.get(name.slice(4));
+      if (group !== undefined && group.type === 'FUGR') return group;
+    }
+  } else {
+    const object = corpusObjects.get(name);
+    if (object !== undefined) return object;
+  }
+  const type = KIND_TYPES[kind] ?? null;
+  const id = type === null ? name : \`\${type} \${name}\`;
+  if (!nodes.has(id)) nodes.set(id, { id, type, name, in_corpus: false });
+  return nodes.get(id);
+}
+
+const edges = new Map();
+function addUses(objectName, site, text, firstLine) {
+  const from = corpusObjects.get(objectName);
+  const local = localNames.get(objectName) ?? new Set();
+  for (const statement of statementsOf(text)) {
+    for (const used of usesOf(statement.tokens)) {
+      if (NOT_OBJECTS.has(used.name) || local.has(used.name)) continue;
+      const to = target(used.kind, used.name);
+      if (to === from) continue;
+      const key = \`\${from.id}\\n\${to.id}\`;
+      const edge = edges.get(key) ?? { from: from.id, to: to.id, kinds: [], sites: [] };
+      if (!edge.kinds.includes(used.kind)) edge.kinds.push(used.kind);
+      edge.sites.push({
+        unit: site,
+        line: used.line,
+        ...(firstLine === null ? {} : { include_line: firstLine + used.line - 1 }),
+      });
+      edges.set(key, edge);
+    }
+  }
+}
+
+for (const { object, outline } of outlines) {
+  const site = \`\${object.object_type.slice(0, 4)} \${object.object_name} / declarations\`;
+  for (const declaration of outline.declarations) {
+    addUses(object.object_name, site, declaration.text, declaration.first_line);
+  }
+}
+for (const { unit, text } of texts) {
+  addUses(unit.object_name, unit.unit, text, unit.first_line);
+}
+
+const graph = {
+  corpus: index.corpus,
+  index_uri: args.index,
+  nodes: [...nodes.values()],
+  edges: [...edges.values()],
+};
+const saved = await call(
+  'WriteResource',
+  {
+    kind: 'transfer',
+    text: JSON.stringify(graph),
+    description: \`\${index.corpus} / dependency graph\`,
+    mime_type: 'application/json',
+  },
+  0,
+);
+
+return { graph_uri: saved.uri, nodes: graph.nodes.length, edges: graph.edges.length };
+`,
+  },
+];
+
+export const SHIPPED_USE_TEXTS: readonly ShippedUseText[] = [
+  {
+    group: 'analytics',
+    text: `Scripts that analyse ABAP code without bringing it into the conversation. Each reads what it needs,
+writes what it finds to resources of this session, and answers only URIs and counts: read a
+resource with \`ReadResource\` when you need its content, or find one with \`ListResources\` and a
+\`query\` (a resource of one object is described \`<TYPE> <OBJECT> / <level> <PART>: <what>\`, one of
+a whole analysed set \`<name of the set> / <what>\`).
+
+Every script takes \`parallel\`: how many session keys it uses (keys 0 to \`parallel\` − 1). Give it
+the server's session keys per run, as the example does, to read in parallel; 1, the default, reads
+one call at a time. An error of a tool ends the run with that error.
+
+## corpus
+
+Answers: what code does this package, or this set of objects, hold — unit by unit. Use it before
+any analysis that reads code, so the code is read from SAP once and kept in resources.
+
+- **Scope:** \`package\` (a package's classes, interfaces, programs and function groups; with
+  \`subpackages: true\`, its subpackages' too) or \`objects\` (a list of \`{ type, name }\`, \`type\` one of
+  \`CLAS\`, \`INTF\`, \`PROG\`, \`FUGR\`). Give one of the two.
+- **\`name\`** (optional) names the corpus; by default \`DEVC <package>\`, or the first object.
+- Example: \`{ package: 'ZMY_PACKAGE', parallel: 4 }\`, or
+  \`{ objects: [{ type: 'CLAS', name: 'ZCL_MY_CLASS' }, { type: 'PROG', name: 'ZMY_REPORT' }] }\`.
+
+It reads each object's outline, then all its units of code in one read: every method
+implementation, event block, FORM and function module, whole.
+
+It returns \`{ index_uri, candidates_uri, objects, units, resources, candidates, gaps, not_read }\`:
+the URI of the corpus index, the URI of the dynamic-call candidates, and counts.
+
+It writes:
+
+- \`<TYPE> <OBJECT> / <level> <PART>: full code\` for each unit, \`level\` one of \`method\`, \`event\`,
+  \`form\`, \`function\` (a method of a local class is \`<CLASS>=><METHOD>\`; a repeated event block is
+  \`<EVENT> (<n>)\`), the unit's text as SAP holds it;
+- \`<TYPE> <OBJECT> / object <OBJECT>: outline\` for each object: its elements and the declarations
+  the outline answers, as JSON;
+- \`<corpus> / dynamic call candidates\`: JSON \`{ corpus, candidates }\`, each candidate the unit,
+  the line in the unit (and in its include), the statement and its kind — \`CALL FUNCTION <var>\`,
+  \`CALL METHOD (…)\`, \`PERFORM (…) IN PROGRAM\`, \`SUBMIT (…)\`, \`CREATE OBJECT … TYPE (…)\`: a call
+  whose target is known only at run time;
+- \`<corpus> / corpus index\`: JSON listing every resource above with its URI and description, each
+  unit with its object, level, part and lines, the objects not read (a table, an include, …) and the
+  gaps (a unit SAP did not answer).
+
+## dependency-graph
+
+Answers: which object uses which, among the corpus's objects and towards the objects they name.
+Use it for impact and order: what a change of an object may touch, what to read or transport
+together.
+
+- **\`index\`**: the URI of a corpus index.
+- Example: \`{ index: '<index_uri>', parallel: 4 }\`.
+
+The edges come from the code of the units and the outline's declarations: static method calls and
+attributes (\`ZCL_X=>\`), \`NEW\`, \`CAST\`, \`CREATE OBJECT … TYPE\`, \`TYPE REF TO\`, \`CALL FUNCTION\` with a
+literal name, \`SUBMIT\`, \`PERFORM … IN PROGRAM\`, \`INCLUDE\`, \`INHERITING FROM\`, \`INTERFACES\`. A name
+local to an object (a local class) is no edge; a name held in a variable is no edge.
+
+It returns \`{ graph_uri, nodes, edges }\`: the URI of the graph and its counts.
+
+It writes \`<corpus> / dependency graph\`: JSON \`{ corpus, index_uri, nodes, edges }\`. A node is
+\`{ id, type, name, in_corpus }\` (\`id\` \`<TYPE> <NAME>\`, or the name alone where the code does not
+tell a class from an interface); an edge is \`{ from, to, kinds, sites }\`, each site a unit and its
+line.
+
+## call-graph
+
+Answers: which unit calls which — method, event block, FORM, function module. Use it to follow a
+flow through the code, or to find what reaches a unit.
+
+- **\`index\`**: the URI of a corpus index.
+- Example: \`{ index: '<index_uri>', parallel: 4 }\`.
+
+The calls come from the code of the units: \`PERFORM\` (in the same program, or \`IN PROGRAM\`),
+\`CALL FUNCTION\` with a literal name, static method calls (\`ZCL_X=>M( )\`, \`CALL METHOD\`), and calls of
+the class's own methods (\`M( )\`, \`me->M( )\`). A call through an instance reference
+(\`lo_x->M( )\`) is listed as unresolved, since its class is known at run time; a call by a name held
+in a variable is no edge.
+
+It returns \`{ graph_uri, nodes, edges, unresolved }\`: the URI of the graph and its counts.
+
+It writes \`<corpus> / call graph\`: JSON \`{ corpus, index_uri, nodes, edges, unresolved }\`. A node is
+a unit, \`{ id, object_type, object_name, level, part, uri, in_corpus }\`, its \`id\` the unit's
+description up to the colon (\`CLAS ZCL_X / method RUN\`); a target outside the corpus is a node with
+\`in_corpus: false\` and no URI. An edge is \`{ from, to, kind, lines }\`.
+
+## composition: corpus, dependency-graph
+
+Run \`corpus\` on the scope first, then \`dependency-graph\` with the \`index_uri\` it answered. The
+corpus index is all that passes between them: the graph reads the units and outlines it lists.
+The chain leaves in resources the corpus (each unit's full code, each object's outline, the
+dynamic-call candidates, the index) and \`<corpus> / dependency graph\`. The candidates are the
+dependencies the graph cannot see.
+
+## composition: corpus, call-graph
+
+Run \`corpus\` on the scope first, then \`call-graph\` with the \`index_uri\` it answered. The corpus
+index is all that passes between them: the graph reads the units it lists. The chain leaves in
+resources the corpus (each unit's full code, each object's outline, the dynamic-call candidates,
+the index) and \`<corpus> / call graph\`. The candidates are the calls the graph cannot follow.
+`,
+  },
+];

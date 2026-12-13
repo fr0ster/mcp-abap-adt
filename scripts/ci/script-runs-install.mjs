@@ -212,6 +212,16 @@ function readProvided(bin, work) {
         try {
           message = JSON.parse(line);
         } catch {
+          message = undefined;
+        }
+        // A JSON-RPC frame is an object (not null, not an array) of
+        // version 2.0; anything else is the probe's failure.
+        if (
+          typeof message !== 'object' ||
+          message === null ||
+          Array.isArray(message) ||
+          message.jsonrpc !== '2.0'
+        ) {
           malformed = new Error(
             'mcp-abap-adt from the install wrote a line to stdout that is not JSON-RPC',
           );

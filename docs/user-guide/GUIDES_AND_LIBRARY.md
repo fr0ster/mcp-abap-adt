@@ -79,6 +79,37 @@ nothing left is neither listed nor read ([Access restrictions](ACCESS_RESTRICTIO
 instructions add two lines for the guides: where the index is, with its layers, and that the
 `scripts` guide names the way to work.
 
+## The guide tools: FindGuide, ReadGuide, FindTool
+
+Where guide providers are registered (every binary of ours), the server also serves three tools that
+make the guidance visible in `tools/list`, on core, compact and tiny alike (on tiny in the model's
+ceiling, beside the resource tools). They are registered after every other tool, once the server's
+view is built, so each schema lists only what this server serves; allow and deny apply as for any
+tool.
+
+| Tool | Input | Answer |
+|---|---|---|
+| `FindGuide` | `query` (words from the task; its description lists the served use cases and example queries), `kind` (`usecase`, `tools`, `workaround`, `library`, `scripts`, `tool`, the served ones) | `{ matches: [{ uri, kind, group, title, description }] }` — the pages `ListResources` lists for the same `query`, with the same descriptions |
+| `ReadGuide` | `uri`, an enum of the served guide pages and library catalogs | `{ uri, kind, text }` — the text `ReadResource` reads |
+| `FindTool` | `action`, `object`, `usecase` (each an enum of the values this server serves), `query` (words matched in a tool's name, keywords and purpose); at least one | `{ matches: [{ name, group, actions, objects, purpose, hint_uri, call, schema_uri }] }` |
+
+FindTool's facets come from what exists: a verb per tool family (read, search, where-used, create,
+update, delete, lock, activate, check, test, run, trace, debug, transport, …), the tool hint groups,
+and on compact the values a tool's schema offers for its group; every served tool has at least one
+action and one object. The use-case facet returns the tools a use case names.
+
+The output schemas are listed where the server sends structured content (`--structured-content`),
+as for every tool. The guidance (the instructions, the index, the scripts guide) points to the
+guide tools where they are served.
+
+### Tool schema pages on tiny
+
+Where the model does not see a tool's schema — on tiny, every tool only scripts call — the guides
+serve `mcp-abap://guide/tool/<name>`, generated from the tool as registered: the advice line, its
+call from a script, its arguments (type, required, values, description) and, where the tool has an
+output schema, its result fields. The tiny tool hints link each tool's page; core and compact have
+no such pages, since their model lists the schemas itself.
+
 ## The script library
 
 The library comes from `@mcp-abap-adt/script-library` ([its README](../../script-library/README.md)):

@@ -163,38 +163,6 @@ export function adviceOf(
   return advice.text;
 }
 
-/**
- * The key fields of a tool's answer where no output schema says them,
- * from the handlers' code: the resource and script-run tools.
- */
-const RESULT_FIELDS: Readonly<Record<string, string>> = {
-  ReadResource:
-    "`{ uri, description, kind, scope, mime_type, bytes, text }`, the resource's text in `text`",
-  WriteResource: '`{ uri, kind, scope, bytes }`',
-  WriteScript: '`{ uri, kind, scope, bytes }`',
-  ListResources:
-    '`{ resources }`, each `{ uri, description, kind, scope, bytes }`',
-  DiscardResource: '`{ discarded }`',
-  RunScript: '`{ state, result }` when it finished, `error` when it failed',
-};
-
-/**
- * What `tool` answers, as a tiny hint says it next to its call: the top
- * fields of its registered output schema; else the key fields from its
- * handler (`RESULT_FIELDS`); else its answer's JSON text.
- */
-function resultOf(tool: ViewTool): string {
-  const properties = memberOf(tool.outputSchema, 'properties');
-  if (typeof properties === 'object' && properties !== null) {
-    const fields = Object.keys(properties);
-    if (fields.length > 0) return `\`{ ${fields.join(', ')} }\``;
-  }
-  return (
-    RESULT_FIELDS[tool.name] ??
-    'its answer as JSON text, `JSON.parse(content[0].text)`'
-  );
-}
-
 /** How a core hint lists one tool: an advice or call line, or its name alone. */
 export type CoreEntry = { readonly line: string } | { readonly name: string };
 
@@ -208,13 +176,15 @@ export function coreEntry(
   view: ProviderView,
   group: string,
   name: string,
+  /** Where a tool only a script reaches has its schema page. */
+  schemaUri: (name: string) => string,
 ): CoreEntry | undefined {
   const model = view.modelTools.get(name);
   const script = view.scriptTools.get(name);
   if (model === undefined && script === undefined) return undefined;
   const advice = adviceOf(view, group, name);
   if (model === undefined && script !== undefined) {
-    const call = `From a script: \`${scriptCall(script)}\`. Result: ${resultOf(script)}.`;
+    const call = `From a script: \`${scriptCall(script)}\`; its arguments and result: \`${schemaUri(name)}\`.`;
     return {
       line: `- **${name}** — ${advice === undefined ? call : `${advice} ${call}`}`,
     };

@@ -11,7 +11,10 @@
  */
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
-import type { ProviderView } from '@mcp-abap-adt/lib/embeddable';
+import {
+  GUIDE_TOOL_NAMES,
+  type ProviderView,
+} from '@mcp-abap-adt/lib/embeddable';
 import { registryOf, type ToolSet } from '@mcp-abap-adt/lib/tool-set';
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
 import {
@@ -108,13 +111,19 @@ describe('the tool hints cover every tool set', () => {
         .filter((each) => isCompact(each.kind))
         .flatMap((each) => [...each.names]),
     );
+    // The guide tools are the server's where guide providers are
+    // registered: no tool set serves them by itself.
+    const guideTool = (name: string) => GUIDE_TOOL_NAMES.includes(name);
     for (const [group, tools] of Object.entries(CORE_GROUP_TOOLS)) {
       for (const tool of tools)
-        assert.ok(coreNames.has(tool), `${group}: ${tool}`);
+        assert.ok(coreNames.has(tool) || guideTool(tool), `${group}: ${tool}`);
     }
     for (const [group, entries] of Object.entries(COMPACT_GROUP_TOOLS)) {
       for (const entry of entries) {
-        assert.ok(compactNames.has(entry.tool), `${group}: ${entry.tool}`);
+        assert.ok(
+          compactNames.has(entry.tool) || guideTool(entry.tool),
+          `${group}: ${entry.tool}`,
+        );
       }
     }
   });

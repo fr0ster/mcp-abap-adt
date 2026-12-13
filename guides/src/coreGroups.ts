@@ -382,5 +382,8 @@ export const CORE_GROUP_TOOLS: Readonly<Record<ToolGroup, readonly string[]>> =
       'SessionClose',
       'ListLeftoverSessions',
       'LogoffLeftoverSession',
+      'FindGuide',
+      'ReadGuide',
+      'FindTool',
     ],
   };

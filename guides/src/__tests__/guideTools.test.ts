@@ -1,0 +1,358 @@
+/**
+ * FindGuide, ReadGuide and FindTool (owner, 2026-12-13): the guidance made
+ * visible in `tools/list`. A real server serving the guides and the library
+ * over the SDK's in-memory transport, under the access configurations of
+ * the case; the schemas list what this server serves, and the answers are
+ * the resource tools' own on the same pages.
+ *
+ * Runs in the unit suite: nothing leaves the process.
+ */
+import assert from 'node:assert/strict';
+import { afterEach, describe, it } from 'node:test';
+import {
+  fullToolSet,
+  registryOf,
+  type ToolSet,
+  tinyToolSet,
+} from '@mcp-abap-adt/lib/tool-set';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { scriptLibraryProvider } from '../../../script-library/src/provider';
+import { InMemoryScriptRuns } from '../../../script-runs/src/InMemoryScriptRuns';
+import { MemoryResourceStore } from '../../../server-runtime/src/resourceStore';
+import { ProviderServer } from '../../../src/__tests__/unit/resources/providerStand';
+import { fakeRunner } from '../../../src/__tests__/unit/scriptRuns/runHarness';
+import {
+  parseAllowedEntry,
+  parseDeniedEntry,
+} from '../../../src/lib/access/deniedActions';
+import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
+import { ScriptRunOwner } from '../../../src/lib/scriptRuns/owner';
+import { CORE_GROUP_TOOLS, guidesProvider } from '../index';
+
+afterEach(() => {
+  resetProcessLatchForTests();
+});
+
+interface Connected {
+  readonly client: Client;
+  close(): Promise<void>;
+}
+
+async function connect(
+  set: ToolSet,
+  served: {
+    readonly denied?: readonly string[];
+    readonly allowed?: readonly string[];
+    readonly providers?: boolean;
+  } = {},
+): Promise<Connected> {
+  const library = scriptLibraryProvider();
+  const registry = registryOf(
+    set,
+    'stdio',
+    { dataTools: true },
+    (served.denied ?? []).map((entry) => parseDeniedEntry(entry, 'test')),
+    served.allowed === undefined
+      ? undefined
+      : {
+          allowedActions: served.allowed.map((entry) =>
+            parseAllowedEntry(entry, 'test'),
+          ),
+        },
+  );
+  const owner = new ScriptRunOwner({
+    store: new InMemoryScriptRuns(),
+    runner: fakeRunner([]),
+    resources: new MemoryResourceStore(),
+  });
+  const server = new ProviderServer({
+    registry,
+    owner,
+    ...(served.providers === false
+      ? {}
+      : { providers: [guidesProvider({ library }), library] }),
+  });
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+  const client = new Client({ name: 'guide-tools', version: '1.0.0' });
+  await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
+  return {
+    client,
+    close: async () => {
+      await client.close();
+      await server.close();
+    },
+  };
+}
+
+type Listed = Awaited<ReturnType<Client['listTools']>>['tools'][number];
+
+async function toolsOf(client: Client): Promise<Map<string, Listed>> {
+  const { tools } = await client.listTools();
+  return new Map(tools.map((tool) => [tool.name, tool]));
+}
+
+function member(value: unknown, key: string): unknown {
+  return typeof value === 'object' && value !== null
+    ? Reflect.get(value, key)
+    : undefined;
+}
+
+function enumOf(tool: Listed | undefined, field: string): string[] {
+  const values = member(
+    member(member(tool?.inputSchema, 'properties'), field),
+    'enum',
+  );
+  return Array.isArray(values)
+    ? values.filter((value): value is string => typeof value === 'string')
+    : [];
+}
+
+function describedOf(tool: Listed | undefined, field: string): string {
+  const text = member(
+    member(member(tool?.inputSchema, 'properties'), field),
+    'description',
+  );
+  return typeof text === 'string' ? text : '';
+}
+
+/** A call's JSON answer. */
+async function call(
+  client: Client,
+  name: string,
+  args: Record<string, unknown>,
+): Promise<{
+  readonly isError: boolean;
+  readonly json: unknown;
+  readonly text: string;
+}> {
+  const result = await client.callTool({ name, arguments: args });
+  const content = Array.isArray(result.content) ? result.content : [];
+  const first: unknown = content[0];
+  const text = member(first, 'text');
+  const words = typeof text === 'string' ? text : '';
+  let json: unknown;
+  try {
+    json = JSON.parse(words);
+  } catch {
+    json = undefined;
+  }
+  return { isError: result.isError === true, json, text: words };
+}
+
+function listOf(value: unknown, key: string): unknown[] {
+  const list = member(value, key);
+  return Array.isArray(list) ? list : [];
+}
+
+function stringOf(value: unknown, key: string): string {
+  const text = member(value, key);
+  return typeof text === 'string' ? text : '';
+}
+
+const NAMES = ['FindGuide', 'ReadGuide', 'FindTool'];
+
+describe('FindGuide, ReadGuide and FindTool', () => {
+  it('are listed where guide providers are registered, on core and for tiny’s model', async () => {
+    for (const set of [fullToolSet, tinyToolSet]) {
+      const served = await connect(set);
+      try {
+        const tools = await toolsOf(served.client);
+        for (const name of NAMES) assert.ok(tools.has(name), name);
+      } finally {
+        await served.close();
+      }
+    }
+    const bare = await connect(fullToolSet, { providers: false });
+    try {
+      const tools = await toolsOf(bare.client);
+      for (const name of NAMES) assert.equal(tools.has(name), false, name);
+    } finally {
+      await bare.close();
+    }
+  });
+
+  it('carry the served kinds, use cases and pages in their schemas', async () => {
+    const served = await connect(fullToolSet);
+    try {
+      const tools = await toolsOf(served.client);
+      const find = tools.get('FindGuide');
+      for (const kind of [
+        'usecase',
+        'tools',
+        'workaround',
+        'library',
+        'scripts',
+      ]) {
+        assert.ok(enumOf(find, 'kind').includes(kind), kind);
+      }
+      assert.ok(
+        describedOf(find, 'query').includes('analytics/explain-report'),
+        describedOf(find, 'query'),
+      );
+      const read = enumOf(tools.get('ReadGuide'), 'uri');
+      for (const uri of [
+        'mcp-abap://guide/index',
+        'mcp-abap://guide/tools/rap',
+        'mcp-abap://guide/usecase/analytics/explain-report',
+        'mcp-abap://library/analytics',
+      ]) {
+        assert.ok(read.includes(uri), uri);
+      }
+      const findTool = tools.get('FindTool');
+      for (const action of ['read', 'debug', 'where-used']) {
+        assert.ok(enumOf(findTool, 'action').includes(action), action);
+      }
+      assert.ok(enumOf(findTool, 'object').includes('class'));
+      assert.ok(enumOf(findTool, 'usecase').includes('support/debug'));
+    } finally {
+      await served.close();
+    }
+  });
+
+  it('shrink under a deny and an allow list', async () => {
+    const denied = await connect(fullToolSet, {
+      denied: [...CORE_GROUP_TOOLS.rap, ...CORE_GROUP_TOOLS.debugger],
+    });
+    try {
+      const tools = await toolsOf(denied.client);
+      assert.equal(
+        enumOf(tools.get('ReadGuide'), 'uri').includes(
+          'mcp-abap://guide/tools/rap',
+        ),
+        false,
+      );
+      assert.equal(
+        enumOf(tools.get('FindTool'), 'action').includes('debug'),
+        false,
+      );
+    } finally {
+      await denied.close();
+    }
+    const allowed = await connect(fullToolSet, {
+      allowed: [
+        'GetWhereUsed',
+        'SearchSource',
+        'RunScript',
+        'ReadResource',
+        'ListResources',
+        'FindGuide',
+        'ReadGuide',
+        'FindTool',
+      ],
+    });
+    try {
+      const tools = await toolsOf(allowed.client);
+      const uris = enumOf(tools.get('ReadGuide'), 'uri');
+      assert.equal(
+        uris.some((uri) => uri.includes('/workaround/')),
+        false,
+        uris.join(' '),
+      );
+      assert.deepEqual(
+        enumOf(tools.get('FindTool'), 'action').includes('create'),
+        false,
+      );
+    } finally {
+      await allowed.close();
+    }
+  });
+
+  it('answer as ListResources and ReadResource do on the same pages', async () => {
+    const served = await connect(fullToolSet);
+    try {
+      const found = await call(served.client, 'FindGuide', { query: 'impact' });
+      assert.equal(found.isError, false, found.text);
+      const matches = listOf(found.json, 'matches');
+      assert.ok(matches.length > 0, found.text);
+      const listed = await call(served.client, 'ListResources', {
+        query: 'impact',
+      });
+      const resources = listOf(listed.json, 'resources');
+      for (const match of matches) {
+        const uri = stringOf(match, 'uri');
+        const entry = resources.find((each) => stringOf(each, 'uri') === uri);
+        assert.ok(entry !== undefined, uri);
+        assert.equal(
+          stringOf(match, 'description'),
+          stringOf(entry, 'description'),
+        );
+      }
+      const uri = 'mcp-abap://guide/usecase/analytics/explain-report';
+      const page = await call(served.client, 'ReadGuide', { uri });
+      const resource = await call(served.client, 'ReadResource', { uri });
+      assert.equal(
+        stringOf(page.json, 'text'),
+        stringOf(resource.json, 'text'),
+      );
+      const missing = await call(served.client, 'ReadGuide', {
+        uri: 'mcp-abap://guide/no-such-page',
+      });
+      // Not one of the schema's pages: refused at the call.
+      assert.equal(missing.isError, true, missing.text);
+    } finally {
+      await served.close();
+    }
+  });
+
+  it('the guidance points to them where they are served', async () => {
+    const served = await connect(fullToolSet);
+    try {
+      const index = await call(served.client, 'ReadGuide', {
+        uri: 'mcp-abap://guide/index',
+      });
+      const text = stringOf(index.json, 'text');
+      assert.ok(text.includes('`FindGuide`'), text);
+      assert.ok(text.includes('`FindTool`'), text);
+      assert.equal(text.includes('`ListResources` and `query`'), false, text);
+      const scripts = await call(served.client, 'ReadGuide', {
+        uri: 'mcp-abap://guide/scripts',
+      });
+      assert.ok(stringOf(scripts.json, 'text').includes('`FindGuide`'));
+      const instructions = served.client.getInstructions() ?? '';
+      assert.ok(instructions.includes('FindGuide'), instructions);
+      assert.ok(instructions.includes('FindTool'), instructions);
+    } finally {
+      await served.close();
+    }
+  });
+
+  it('FindTool filters by each facet', async () => {
+    const served = await connect(fullToolSet);
+    try {
+      const names = async (args: Record<string, unknown>) =>
+        listOf(
+          (await call(served.client, 'FindTool', args)).json,
+          'matches',
+        ).map((match) => stringOf(match, 'name'));
+      const classReads = await names({ action: 'read', object: 'class' });
+      assert.ok(classReads.includes('GetClass'), classReads.join(' '));
+      assert.equal(classReads.includes('GetProgram'), false);
+      const debug = await names({ usecase: 'support/debug' });
+      assert.ok(debug.includes('DebugSetBreakpoints'), debug.join(' '));
+      const words = await names({ query: 'where used' });
+      assert.ok(words.includes('GetWhereUsed'), words.join(' '));
+    } finally {
+      await served.close();
+    }
+  });
+
+  it('FindTool gives tiny’s matches their call from a script', async () => {
+    const served = await connect(tinyToolSet);
+    try {
+      const found = await call(served.client, 'FindTool', {
+        action: 'read',
+        object: 'class',
+      });
+      const match = listOf(found.json, 'matches').find(
+        (each) => stringOf(each, 'name') === 'GetClass',
+      );
+      assert.ok(
+        stringOf(match, 'call').startsWith("mcp.call('GetClass', "),
+        found.text,
+      );
+    } finally {
+      await served.close();
+    }
+  });
+});

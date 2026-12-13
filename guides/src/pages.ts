@@ -260,3 +260,41 @@ export function renderPage(links: Links, page: Page): string | undefined {
     '',
   ].join('\n');
 }
+
+/**
+ * The tools `page` names in `links`' view, served (FindTool's use-case
+ * facet): its requirements' and its steps' tool links, an `anyOf`'s and
+ * an `on`'s included; each by its name alone.
+ */
+export function toolsNamed(links: Links, page: Page): string[] {
+  const names: string[] = [];
+  const visit = (link: Link): void => {
+    if ('anyOf' in link) {
+      for (const each of link.anyOf) visit(each);
+    } else if ('on' in link) {
+      visit(link.link);
+    } else if ('tool' in link) {
+      const { view } = links;
+      const name =
+        view.setKind === 'compact' ? link.tool.compact : link.tool.core;
+      if (
+        name !== undefined &&
+        servedTool(view, link.tool) !== undefined &&
+        !names.includes(name)
+      ) {
+        names.push(name);
+      }
+    }
+  };
+  for (const link of page.requires) visit(link);
+  for (const step of page.steps) {
+    for (const link of [
+      ...(step.needs ?? []),
+      ...(step.unless ?? []),
+      ...(step.see ?? []),
+    ]) {
+      visit(link);
+    }
+  }
+  return names;
+}

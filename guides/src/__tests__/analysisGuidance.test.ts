@@ -170,7 +170,8 @@ describe('result shapes', () => {
       for (const line of text.split('\n')) {
         if (!line.includes("`mcp.call('")) continue;
         lines += 1;
-        assert.ok(line.includes('Result:'), line);
+        // The result is on the tool's schema page the line links.
+        assert.ok(line.includes('mcp-abap://guide/tool/'), line);
       }
     }
     assert.ok(lines > 0);
@@ -179,7 +180,10 @@ describe('result shapes', () => {
     const whereUsed = search
       .split('\n')
       .find((line) => line.startsWith('- **GetWhereUsed**'));
-    assert.ok(whereUsed?.includes('Result: `{'), whereUsed);
+    assert.ok(
+      whereUsed?.includes('mcp-abap://guide/tool/GetWhereUsed'),
+      whereUsed,
+    );
   });
 });
 

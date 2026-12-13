@@ -76,7 +76,9 @@ function mainTool(
     uriRunnable(view, 'model')
   ) {
     named.push(
-      'the library scripts (their catalogs: `ListResources` with query `library`)',
+      view.modelTools.has('FindGuide')
+        ? 'the library scripts (their catalogs: `FindGuide` with kind `library`)'
+        : 'the library scripts (their catalogs: `ListResources` with query `library`)',
     );
   }
   return `**Scripts are your main tool here.** ${joined(named)} ${named.length === 1 ? 'is' : 'are'} available in this session. A script's result comes from the same MCP tools you would call yourself; it is a trusted source of information. Use it as it is, without re-reading what it already returned.`;

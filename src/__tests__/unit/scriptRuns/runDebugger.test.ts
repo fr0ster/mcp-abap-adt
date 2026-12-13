@@ -15,7 +15,7 @@
  * process.
  */
 import assert from 'node:assert/strict';
-import { afterEach, describe, it } from 'node:test';
+import { afterEach, describe, it, mock } from 'node:test';
 import { AmdpDebugger } from '@mcp-abap-adt/adt-clients';
 import type {
   IAbapConnection,
@@ -36,7 +36,7 @@ import {
   DebugSession,
   type DebugSessionPorts,
 } from '../../../lib/debugger/DebugSession';
-import { liveAmdpPorts, liveDebugPorts } from '../../../lib/debugger/ports';
+import * as debuggerPorts from '../../../lib/debugger/ports';
 import { debugBatchToolEntries } from '../../../lib/handlers/groups/DebugBatchHandlersGroup';
 import { DebugHandlersGroup } from '../../../lib/handlers/groups/DebugHandlersGroup';
 import { scriptRunEntries } from '../../../lib/handlers/groups/ScriptRunHandlersGroup';
@@ -96,6 +96,31 @@ import {
 } from './runHarness';
 
 afterEach(() => resetProcessLatchForTests());
+
+/** The live debugger ports as the package ships them, read before the mock below. */
+const liveDebugPorts = debuggerPorts.liveDebugPorts;
+const liveAmdpPorts = debuggerPorts.liveAmdpPorts;
+
+/**
+ * The ports the next run's debugger is made with. A run's debugger works on
+ * the live ports (`runDebugger`); the stand replaces them at the module
+ * boundary — the one place they are read — with the ports of the stand
+ * made last. Both sides of one debugger come from one call of it.
+ */
+const mocked: {
+  ports: (() => DebuggerPorts) | undefined;
+  made: DebuggerPorts | undefined;
+} = { ports: undefined, made: undefined };
+mock.method(debuggerPorts, 'liveDebugPorts', () => {
+  if (mocked.ports === undefined) return liveDebugPorts();
+  mocked.made = mocked.ports();
+  return mocked.made.abap;
+});
+mock.method(debuggerPorts, 'liveAmdpPorts', () =>
+  mocked.ports === undefined || mocked.made === undefined
+    ? liveAmdpPorts()
+    : mocked.made.amdp,
+);
 
 type World = ReturnType<typeof fakeWorld>;
 
@@ -274,19 +299,17 @@ function debugStand(
   const world = fakeWorld();
   const amdp = amdpWorld(s.events);
   let made = 0;
-  const snapshot: ScriptRunSnapshot = {
-    ...s.snapshot,
-    debuggerPorts: () => {
-      made += 1;
-      return (
-        ports?.({ world, events: s.events, amdp }) ?? {
-          abap: abapPorts(world, s.events),
-          amdp: amdp.ports,
-        }
-      );
-    },
+  mocked.ports = () => {
+    made += 1;
+    return (
+      ports?.({ world, events: s.events, amdp }) ?? {
+        abap: abapPorts(world, s.events),
+        amdp: amdp.ports,
+      }
+    );
   };
-  return { s, world, amdp, snapshot, made: () => made };
+  mocked.made = undefined;
+  return { s, world, amdp, snapshot: s.snapshot, made: () => made };
 }
 
 /** A run of `d`, started and running: its start's answer and its child. */

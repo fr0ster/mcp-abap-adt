@@ -19,7 +19,7 @@
  * process.
  */
 import assert from 'node:assert/strict';
-import { afterEach, describe, it } from 'node:test';
+import { afterEach, describe, it, mock } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
@@ -35,7 +35,7 @@ import {
   type BreakpointConflict,
   resolveDebuggerIds,
 } from '../../../lib/debugger/ids';
-import { liveAmdpPorts } from '../../../lib/debugger/ports';
+import * as debuggerPorts from '../../../lib/debugger/ports';
 import { noopLogger } from '../../../lib/handlerLogger';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import type { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
@@ -65,6 +65,21 @@ afterEach(() => resetProcessLatchForTests());
 type World = ReturnType<typeof fakeWorld>;
 
 /** A debugger's ports over `world`'s fakes. */
+/** The live AMDP ports as the package ships them, read before the mock below. */
+const liveAmdpPorts = debuggerPorts.liveAmdpPorts;
+
+/**
+ * The world the runs' debuggers work on. A run's debugger is made with the
+ * live ports (`runDebugger`); the stand replaces them at the module
+ * boundary with the ports of the stand made last. The model's debugger is
+ * given its own ports (`debuggerFor` below) and never reads these.
+ */
+const runsOn: { world: World | undefined } = { world: undefined };
+mock.method(debuggerPorts, 'liveDebugPorts', () => {
+  assert.ok(runsOn.world !== undefined, 'no stand was made');
+  return portsOf(runsOn.world).abap;
+});
+
 function portsOf(world: World): DebuggerPorts {
   return {
     abap: {
@@ -82,7 +97,7 @@ function portsOf(world: World): DebuggerPorts {
   };
 }
 
-/** An instance whose own debugger works on `model`, and its runs' on `runs`. */
+/** An instance whose own debugger works on `model`; its runs' work on the mocked live ports. */
 class DebuggingServer extends BaseMcpServer {
   private own: DebuggerInstance | undefined;
 
@@ -91,7 +106,6 @@ class DebuggingServer extends BaseMcpServer {
     registry: CompositeHandlersRegistry,
     owner: ScriptRunOwner,
     private readonly model: World,
-    private readonly runs: World,
     private readonly policy?: BreakpointConflict,
     /** What the instance's own debugger resolved (a header of a model's request). */
     private readonly modelPolicy?: BreakpointConflict,
@@ -122,18 +136,6 @@ class DebuggingServer extends BaseMcpServer {
   protected override debuggerOptions() {
     return this.policy !== undefined ? { breakpointConflict: this.policy } : {};
   }
-
-  protected override async scriptRunSource(signal: AbortSignal) {
-    const source = await super.scriptRunSource(signal);
-    if ('refused' in source) return source;
-    return {
-      ...source,
-      snapshot: {
-        ...source.snapshot,
-        debuggerPorts: () => portsOf(this.runs),
-      },
-    };
-  }
 }
 
 async function stand(
@@ -154,6 +156,7 @@ async function stand(
   );
   const model = fakeWorld();
   const runs = fakeWorld();
+  runsOn.world = runs;
   const server = new DebuggingServer(
     starting,
     registryOf(
@@ -164,7 +167,6 @@ async function stand(
     ),
     owner,
     model,
-    runs,
     policy,
     modelPolicy,
   );

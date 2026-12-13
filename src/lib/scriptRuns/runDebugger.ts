@@ -41,8 +41,12 @@
  * - **From the run's latch on, only the cleanup sends**: a debugger request
  *   a call queued before the stop is refused when its turn comes, and a
  *   start's target is not launched on a connection that opened before it.
- *   The one exception is the AMDP session's event read, which goes on
- *   until the cleanup settled: the stop's waits are answered in it.
+ *   Two requests of the AMDP client go on all the same (`amdpGoesOn`): its
+ *   session's event read, from the run's stop until the cleanup settled —
+ *   the stop's waits are answered in it —, and, while the cleanup runs, a
+ *   `deleteDebuggee` from any flow: the session's read loop sends it for a
+ *   debuggee the stop's last batch names at a break, and a script's own
+ *   delete queued before the stop (`AmdpDebugCancel`) passes with it.
  * - **On the host's shutdown nothing is sent**: as for the model's debugger
  *   and for locks, the process logs off everything at once and SAP frees
  *   the listener. A cleanup under way when the shutdown begins is no longer
@@ -57,7 +61,6 @@ import { isLatched } from '../activeTools';
 import {
   createDebuggerInstance,
   type DebuggerInstance,
-  type DebuggerPorts,
 } from '../debugger/DebuggerInstance';
 import { DebugCleanupError } from '../debugger/DebugSession';
 import {
@@ -126,14 +129,13 @@ type Open<O, S> = (origin: O, session?: S) => Promise<IAbapConnection>;
 
 /**
  * The debugger of `run` (the connections' owner), its state part attached
- * to `state` at its creation. `ports`, when given, are its sessions' ports
- * (the live ones otherwise); `scope` runs the cleanup in the starting
- * call's request scope, as every call of the run runs.
+ * to `state` at its creation. Its sessions work on the live debugger ports;
+ * `scope` runs the cleanup in the starting call's request scope, as every
+ * call of the run runs.
  */
 export function runDebugger(options: {
   readonly run: object;
   readonly state: InstanceState;
-  readonly ports?: (() => DebuggerPorts) | undefined;
   /** The host's breakpoint-conflict policy, where the request scope states none. */
   readonly breakpointConflict?: BreakpointConflict | undefined;
   readonly scope: <T>(fn: () => T) => T;
@@ -232,11 +234,8 @@ export function runDebugger(options: {
     };
 
   const make = (): DebuggerInstance => {
-    const live = options.ports?.() ?? {
-      abap: liveDebugPorts(),
-      amdp: liveAmdpPorts(),
-    };
-    const { abap, amdp } = live;
+    const abap = liveDebugPorts();
+    const amdp = liveAmdpPorts();
     const made = createDebuggerInstance(resolveDebuggerIds(), {
       ports: {
         abap: {
@@ -307,13 +306,21 @@ export function runDebugger(options: {
         },
         { once: true },
       );
+      // The run's end is the model's stop of both sides (`stop()`), which
+      // answers the notes that are no debt — SAP's final refusal, the
+      // breakpoints it keeps — for the run's answer. Not `dispose()`: that
+      // ends the AMDP stop's wait at once (`endWaits`), and the run's
+      // logoffs follow this stop — it waits, as the model's `AmdpDebugStop`
+      // does, for a cancelled AMDP debuggee's end before the stop (measured
+      // 2026-10-19: a stop and logoffs sent before it leave the AMDP
+      // debugger's sessions alive).
       // Its waits end with what they wait for or with the host's shutdown,
       // not with the starting call's own signal: a cancelled run is cleaned
       // up like any other.
       const ended = runAsOwner(run, () =>
         options.scope(() =>
           runWithRequestSignal(shutdown, () =>
-            withCleanupPermit(run, () => made.end()),
+            withCleanupPermit(run, () => made.stop()),
           ),
         ),
       );

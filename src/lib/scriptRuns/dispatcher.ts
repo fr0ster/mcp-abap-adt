@@ -68,7 +68,6 @@ import { type ReadFailure, readGuarded } from '../auth/failures';
 import { ServerRefusal } from '../auth/serverRefusal';
 import type { BatchAvailability } from '../batch/availability';
 import { admitOnKind } from '../connectionFactory';
-import type { DebuggerPorts } from '../debugger/DebuggerInstance';
 import type { BreakpointConflict } from '../debugger/ids';
 import type { HandlerContext, SapEnvironment } from '../handlers/interfaces';
 import { noConnection } from '../handlers/noConnection.js';
@@ -163,11 +162,6 @@ export interface ScriptRunSnapshot {
   openConnection(
     born?: (connection: IAbapConnection) => void,
   ): Promise<IAbapConnection>;
-  /**
-   * The ports of the run's own debugger; absent, the live ones
-   * (`liveDebugPorts`, `liveAmdpPorts`), as the instance's debugger uses.
-   */
-  readonly debuggerPorts?: (() => DebuggerPorts) | undefined;
   /**
    * The breakpoint-conflict policy of the instance's own debugger (an
    * embedder's `debuggerFor()` may state one): the run's debugger follows
@@ -753,7 +747,6 @@ export function detachedContext(
   const debug = runDebugger({
     run,
     state,
-    ports: snapshot.debuggerPorts,
     breakpointConflict: snapshot.debuggerBreakpointConflict,
     scope: inRequestScope,
   });
@@ -989,13 +982,7 @@ export function detachedContext(
     // As the run's, in the starting call's request context: a connection
     // an unlock opens is the run's.
     endSessions: (signal) =>
-      runAsOwner(run, () =>
-        snapshot.requestContext === undefined
-          ? sessions.endSessions(signal)
-          : runWithRequestContext(snapshot.requestContext, () =>
-              sessions.endSessions(signal),
-            ),
-      ),
+      runAsOwner(run, () => inRequestScope(() => sessions.endSessions(signal))),
     endDebugger: (shutdown) => debug.end(shutdown),
     debuggerShutdown: () => debug.shutdown(),
     dispose: () => locks.dispose(),

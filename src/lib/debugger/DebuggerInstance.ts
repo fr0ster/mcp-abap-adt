@@ -145,18 +145,6 @@ export class DebuggerInstance implements StatePart {
     this.amdp.endWaits?.();
     await this.stop();
   }
-
-  /**
-   * A script run's end: the model's stop of both sides, answering the notes
-   * that are no debt (SAP's final refusal, the breakpoints it keeps) for
-   * the run's answer. Unlike `dispose()` it waits as the model's
-   * `AmdpDebugStop` does for a cancelled AMDP debuggee's end before the
-   * stop (measured 2026-10-19: a stop and logoffs sent before it leave the
-   * AMDP debugger's sessions alive); the run's logoffs come after it.
-   */
-  end(): Promise<DebugFailure[]> {
-    return this.stop();
-  }
 }
 
 /**

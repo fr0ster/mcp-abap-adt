@@ -158,7 +158,8 @@ export interface HandlerEntry<R extends ToolResultLike = ToolResultLike> {
   readonly communicationBatch?: true;
   /**
    * Why a script run's dispatcher never calls the tool (spec §6.2): it is
-   * bound to the MCP session, to a batch or an envelope, to the debugger,
+   * bound to the MCP session, to a batch or an envelope, to the debugger's
+   * batch (the debugger's other tools are a script's: `scriptDebugger`),
    * to the background runs, or is the model's script-run tool. Absent: the tool is
    * callable from a script (a `connectionless` entry is excluded
    * whatever this says, unless it is a resource tool, `scriptResource`, or

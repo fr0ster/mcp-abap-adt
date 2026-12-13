@@ -122,6 +122,30 @@ complete }`, its `id` the unit's
 description up to the colon (`CLAS ZCL_X / method RUN`); a target outside the corpus is a node with
 `in_corpus: false` and no URI. An edge is `{ from, to, kind, lines }`.
 
+## excerpt
+
+Answers: the evidence — the lines of code that show a point, each with its include and its line
+there. Use it to quote code already read: it reads only the corpus's resources, never SAP again.
+
+- **`index`**: the URI of a corpus index.
+- **`take`**: a list, each `{ unit | include, from?, to?, pattern? }`:
+  - `unit` — a unit's id as the corpus names it (`CLAS ZCL_X / method RUN`); `from` and `to` are
+    lines of the unit;
+  - `include` — an include's name or URI; `from` and `to` are lines of the include;
+  - `pattern` — a text a line must hold, case ignored (plain text, never a pattern language). With
+    `pattern` and neither `unit` nor `include`, every unit of the corpus is searched: the search of
+    code already read.
+- Example: `{ index: '<index_uri>', take: [{ unit: 'PROG ZMY_REPORT / event START-OF-SELECTION',
+  from: 1, to: 20 }, { pattern: 'BAPI_' }], parallel: 4 }`.
+
+A unit's lines are mapped to their include and line through the unit's segments, so a line of an
+event block read across an `INCLUDE` names the include it is in.
+
+It returns `{ excerpts_uri, excerpts, lines }`: the URI of the excerpts and their counts.
+
+It writes `<corpus> / excerpts`: JSON `{ corpus, index_uri, excerpts }`, each excerpt
+`{ take, unit, lines }` and each line `{ unit_line, include, include_line, text }`.
+
 ## composition: corpus, dependency-graph
 
 Run `corpus` on the scope first — `root` to start from one report or object and take in what it

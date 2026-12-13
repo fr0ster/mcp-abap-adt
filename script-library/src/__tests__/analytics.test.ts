@@ -796,3 +796,83 @@ for (const set of SETS) {
     });
   });
 }
+
+for (const set of SETS) {
+  describe(`analytics/${set}/excerpt.js`, () => {
+    /** The excerpts `take` gives over the corpus of `args`, and the tools the excerpt called. */
+    async function excerpts(
+      args: JsonObject,
+      take: JsonValue[],
+    ): Promise<{
+      excerpts: JsonObject[];
+      tools: string[];
+      answer: JsonObject;
+    }> {
+      const server = new FixtureServer();
+      const index = stringOf((await corpusOf(set, server, args)).index_uri);
+      server.calls.splice(0);
+      const answer = objectOf(
+        await runScript(codeOf(set, 'excerpt'), { index, take }, server),
+      );
+      const stored = server.resources.get(stringOf(answer.excerpts_uri));
+      assert.ok(stored !== undefined);
+      assert.equal(stored.description?.endsWith(' / excerpts'), true);
+      return {
+        excerpts: listOf(objectOf(JSON.parse(stored.text)).excerpts).map(
+          objectOf,
+        ),
+        tools: toolsCalled(server),
+        answer,
+      };
+    }
+
+    /** An excerpt's lines as `include:line text`. */
+    function linesOf(excerpt: JsonObject | undefined): string[] {
+      assert.ok(excerpt !== undefined);
+      return listOf(excerpt.lines).map((line) => {
+        const each = objectOf(line);
+        return `${stringOf(each.include)}:${String(each.include_line)} ${stringOf(each.text)}`;
+      });
+    }
+
+    it('takes a unit’s lines by range, each mapped to its include and line through the segments', async () => {
+      const {
+        excerpts: found,
+        tools,
+        answer,
+      } = await excerpts({ objects: [{ type: 'PROG', name: 'ZFIX_R' }] }, [
+        { unit: 'PROG ZFIX_R / event START-OF-SELECTION', from: 3, to: 4 },
+      ]);
+      assert.deepEqual(linesOf(found[0]), [
+        `${R_TOP}:1   WRITE 'top'.`,
+        `${R_TOP}:2   SUBMIT (lv_report).`,
+      ]);
+      // Corpus resources alone: nothing read from SAP again.
+      assert.deepEqual(tools, ['ReadResource', 'WriteResource']);
+      assert.deepEqual(Object.keys(answer).sort(), [
+        'excerpts',
+        'excerpts_uri',
+        'lines',
+      ]);
+    });
+
+    it('takes an include’s lines by its own line numbers', async () => {
+      const { excerpts: found } = await excerpts(
+        { objects: [{ type: 'PROG', name: 'ZFIX_R' }] },
+        [{ include: 'ZFIX_R_TOP', from: 2, to: 2 }],
+      );
+      assert.deepEqual(linesOf(found[0]), [`${R_TOP}:2   SUBMIT (lv_report).`]);
+    });
+
+    it('with a text and no unit, searches every unit of the corpus', async () => {
+      const { excerpts: found } = await excerpts({ package: PACKAGE }, [
+        { pattern: 'ZCL_FIX_B=>' },
+      ]);
+      assert.equal(found.length, 1);
+      assert.equal(found[0]?.unit, 'CLAS ZCL_FIX_A / method RUN');
+      assert.deepEqual(linesOf(found[0]), [
+        '/sap/bc/adt/oo/classes/zcl_fix_a/source/main:10     zcl_fix_b=>run( ).',
+      ]);
+    });
+  });
+}

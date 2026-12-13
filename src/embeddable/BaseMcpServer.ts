@@ -27,6 +27,7 @@ import { installToolRequestSeam } from '../lib/abapGit/toolRequestSeam.js';
 import { isAbapGitTool } from '../lib/abapGit/tools.js';
 import type { IAccessChecks } from '../lib/access/accessChecks.js';
 import { checkedArgumentsOf } from '../lib/access/checkedArguments.js';
+import type { ToolAccess } from '../lib/access/toolAccess.js';
 import {
   isLatched,
   registerActiveTool,
@@ -235,11 +236,20 @@ import {
   offeredResourceScopes,
   type ResourceScopeInfo,
 } from '../lib/resources/index.js';
-import { resourceTools } from '../lib/resources/port.js';
+import { type ResourceTools, resourceTools } from '../lib/resources/port.js';
+import type { ResourceProvider } from '../lib/resources/providers.js';
+import {
+  type ProviderView,
+  providerViewOf,
+  setKindOf,
+  type ViewTool,
+  viewToolOf,
+} from '../lib/resources/providerView.js';
 import {
   detachedContext,
   type ScriptRunSnapshot,
 } from '../lib/scriptRuns/dispatcher.js';
+import { scriptEligible } from '../lib/scriptRuns/eligibility.js';
 import {
   captureScriptTools,
   declaredReadOnly,
@@ -645,6 +655,26 @@ export abstract class BaseMcpServer extends McpServer {
    */
   private readonly resourceScopes: readonly ResourceScopeInfo[];
 
+  /** The host's resource providers (`resourceProviders`); none by default. */
+  private readonly resourceProviders: readonly ResourceProvider[];
+
+  /**
+   * Each registered tool as a provider sees it (`ViewTool`), beside
+   * `siteTools` and `scriptSiteTools`: the model's, and the script map's
+   * where a script view is given.
+   */
+  private readonly modelViewTools = new Map<string, ViewTool>();
+  private scriptViewTools: Map<string, ViewTool> | undefined;
+
+  /** The registry's access predicate and ceiling, read at registration. */
+  private registeredAccess: {
+    readonly may: ToolAccess['may'] | undefined;
+    readonly ceiling: boolean;
+  } = { may: undefined, ceiling: false };
+
+  /** The provider view, built on its first use after a registration (`providerView`). */
+  private builtProviderView: ProviderView | undefined;
+
   /** The script-run tools the host stated (`scriptRunTools`). */
   private readonly scriptRunTools: ScriptRunToolsStatement | undefined;
   /** The strategy a script's calls meet (`scriptRunStrategy`); absent: 26.2.0's runs. */
@@ -923,6 +953,16 @@ export abstract class BaseMcpServer extends McpServer {
      */
     scriptRunStrategy?: IScriptTools | undefined;
     /**
+     * Read-only resources served beside the store (spec §1): each
+     * provider's entries are listed by `ListResources` after the store's,
+     * a URI under its prefix is read from it, and none is written or
+     * discarded. Each is asked with this instance's `ProviderView`, built
+     * once its tools are registered. Without a store
+     * (`scriptRunOwner.resources`), `ListResources` and `ReadResource` are
+     * served for the providers alone. Absent or empty: none.
+     */
+    resourceProviders?: readonly ResourceProvider[] | undefined;
+    /**
      * The owner of this instance's batch state, created by the host for this
      * instance alone (never shared between instances): the open batch and
      * the last batch's answers, held state under the idle bound. Absent:
@@ -1123,6 +1163,7 @@ export abstract class BaseMcpServer extends McpServer {
     const resourceStore = options.scriptRunOwner?.resources;
     this.resourceScopes =
       resourceStore === undefined ? [] : offeredResourceScopes(resourceStore);
+    this.resourceProviders = [...(options.resourceProviders ?? [])];
     this.scriptRunTools = options.scriptRunTools;
     this.scriptRunStrategy = options.scriptRunStrategy;
     this.state = new InstanceState({
@@ -2669,7 +2710,21 @@ export abstract class BaseMcpServer extends McpServer {
         inferred.push(
           new ResourceHandlersGroup(noConnectionContext(), this.resourceScopes),
         );
+      } else if (this.resourceProviders.length > 0) {
+        // No store: the providers alone, read and listed (spec §1).
+        inferred.push(
+          new ResourceHandlersGroup(
+            noConnectionContext(),
+            [],
+            'providers-only',
+          ),
+        );
       }
+      this.registeredAccess = {
+        may: handlersRegistry.accessMay(),
+        ceiling: handlersRegistry.hasModelCeiling(),
+      };
+      this.builtProviderView = undefined;
       const groups = [
         ...registered,
         ...(handlersRegistry.filterImplicitGroups?.(inferred) ?? inferred),
@@ -2691,6 +2746,7 @@ export abstract class BaseMcpServer extends McpServer {
         // both callers.
         this.scriptSiteTools = new Map(this.siteTools);
         this.scriptAbapGitSchemas = new Map(this.abapGitSchemas);
+        this.scriptViewTools = new Map(this.modelViewTools);
       }
       // Where the instance has a batch owner and its set serves the
       // communication batch, every tool's description but a batch tool's
@@ -2745,6 +2801,33 @@ export abstract class BaseMcpServer extends McpServer {
           // model's view (or a set's model ceiling) holds.
           if (scriptGroups === undefined) {
             this.scriptSiteTools?.set(toolName, tool.site);
+          }
+          const description =
+            enveloping === undefined
+              ? servedDescription(
+                  listed.description,
+                  entry.toolDefinition.name,
+                  sentenced && !runsBesideBatch(entry.toolDefinition.name),
+                )
+              : envelopeSurfaceOf({
+                  name: entry.toolDefinition.name,
+                  description: servedDescription(
+                    listed.description,
+                    entry.toolDefinition.name,
+                    sentenced && !runsBesideBatch(entry.toolDefinition.name),
+                  ),
+                  inputSchema: withHandle,
+                }).description;
+          // The tool as a provider sees it: as registered, below.
+          const viewTool = viewToolOf(
+            toolName,
+            description,
+            inputSchema,
+            listed.search,
+          );
+          this.modelViewTools.set(toolName, viewTool);
+          if (scriptGroups === undefined) {
+            this.scriptViewTools?.set(toolName, viewTool);
           }
           // The seam and the SDK's validation ran steps 2 and 3 in front
           // of it, against this schema (`executeValidated`). The request's
@@ -2827,23 +2910,7 @@ export abstract class BaseMcpServer extends McpServer {
             this,
             entry.toolDefinition.name,
             {
-              description:
-                enveloping === undefined
-                  ? servedDescription(
-                      listed.description,
-                      entry.toolDefinition.name,
-                      sentenced && !runsBesideBatch(entry.toolDefinition.name),
-                    )
-                  : envelopeSurfaceOf({
-                      name: entry.toolDefinition.name,
-                      description: servedDescription(
-                        listed.description,
-                        entry.toolDefinition.name,
-                        sentenced &&
-                          !runsBesideBatch(entry.toolDefinition.name),
-                      ),
-                      inputSchema: withHandle,
-                    }).description,
+              description,
               inputSchema,
               outputSchema,
               ...listed.search,
@@ -2873,6 +2940,15 @@ export abstract class BaseMcpServer extends McpServer {
             if (tool === undefined) continue;
             const name = entry.toolDefinition.name;
             this.scriptSiteTools?.set(name, tool.site);
+            this.scriptViewTools?.set(
+              name,
+              viewToolOf(
+                name,
+                tool.listed.description,
+                tool.site.inputSchema,
+                tool.listed.search,
+              ),
+            );
             if (isAbapGitTool(name)) {
               this.scriptAbapGitSchemas?.set(
                 name,
@@ -3558,18 +3634,9 @@ export abstract class BaseMcpServer extends McpServer {
     signal: AbortSignal,
   ): Promise<CallAnswer> {
     try {
-      const store = this.scriptRunOwner?.resources;
       // The store through the live-key port, bound to the call's session
-      // key: no SAP connection, no SAP user (spec §4).
-      const resources =
-        store === undefined
-          ? undefined
-          : resourceTools({
-              store,
-              keys: this.liveSessionKeys,
-              key: this.callSessionKey(),
-              signal,
-            });
+      // key, and the providers: no SAP connection, no SAP user (spec §4).
+      const resources = this.resourcePort(this.callSessionKey(), signal);
       const context: HandlerContext = {
         // No connection of the instance: its every member refuses in words.
         connection: noConnection,
@@ -3648,6 +3715,85 @@ export abstract class BaseMcpServer extends McpServer {
       }
       return return_error(error);
     }
+  }
+
+  /** Whether this instance serves resources: a store, or resource providers. */
+  private servesResources(): boolean {
+    return (
+      this.scriptRunOwner?.resources !== undefined ||
+      this.resourceProviders.length > 0
+    );
+  }
+
+  /**
+   * The resource port of a call under `key` (`resourceTools`): the store
+   * through the live-key port and the providers, asked with this instance's
+   * view; the providers alone without a store (`providers-only`).
+   * `undefined` when the instance serves neither.
+   */
+  private resourcePort(
+    key: SessionKey | undefined,
+    signal: AbortSignal,
+  ): ResourceTools | undefined {
+    return this.servesResources()
+      ? this.resourcePortOf(key, signal)
+      : undefined;
+  }
+
+  /** `resourcePort` where the instance serves resources. */
+  private resourcePortOf(
+    key: SessionKey | undefined,
+    signal: AbortSignal,
+  ): ResourceTools {
+    const store = this.scriptRunOwner?.resources;
+    const providers =
+      this.resourceProviders.length === 0
+        ? {}
+        : { providers: this.resourceProviders, view: this.providerView() };
+    return store === undefined
+      ? resourceTools({ mode: 'providers-only', key, signal, ...providers })
+      : resourceTools({
+          store,
+          keys: this.liveSessionKeys,
+          key,
+          signal,
+          ...providers,
+        });
+  }
+
+  /**
+   * What a resource provider sees of this instance (spec §1): the tools it
+   * registered for the model and for scripts — a script's only where the
+   * instance serves script runs, and only those a script may call
+   * (`scriptEligible`) —, the registry's access predicate and ceiling, and
+   * the owner's bounds. Built on its first use after a registration.
+   */
+  protected providerView(): ProviderView {
+    if (this.builtProviderView !== undefined) return this.builtProviderView;
+    const owner = this.scriptRunOwner;
+    const scriptSites = this.scriptSiteTools ?? this.siteTools;
+    const scriptViews = this.scriptViewTools ?? this.modelViewTools;
+    const script: ViewTool[] = [];
+    if (owner !== undefined) {
+      for (const [name, site] of scriptSites) {
+        const tool = scriptViews.get(name);
+        if (tool !== undefined && scriptEligible(site.entry)) {
+          script.push(tool);
+        }
+      }
+    }
+    const access = this.registeredAccess;
+    const may = access.may;
+    const view = providerViewOf({
+      setKind: setKindOf([...this.siteTools.keys(), ...scriptSites.keys()]),
+      registered: { model: [...this.modelViewTools.values()], script },
+      may: may === undefined ? () => true : may,
+      ceiling: access.ceiling,
+      sessionKeys: owner?.parallelCalls,
+      nestingDepth: owner?.scriptNestingDepth,
+    });
+    this.builtProviderView = view;
+    return view;
   }
 
   /**
@@ -3842,12 +3988,11 @@ export abstract class BaseMcpServer extends McpServer {
       const system =
         this.systems.get(connection)?.parameters ??
         (await this.requireSystem(connection));
-      const store = this.scriptRunOwner?.resources;
       // The run's own resource calls go under the key of the session that
       // started it, through the live-key port: refused once that session
-      // ended (spec §2.4).
-      const keys = this.liveSessionKeys;
+      // ended (spec §2.4). The providers beside the store.
       const key = this.callSessionKey();
+      const servesResources = this.servesResources();
       const tools = new Map(this.scriptSiteTools ?? this.siteTools);
       // The host's breakpoint-conflict policy is the run's debugger's too.
       // What the host states (`debuggerOptions()`), never what the
@@ -3859,12 +4004,12 @@ export abstract class BaseMcpServer extends McpServer {
           ? { debuggerBreakpointConflict: debuggerPolicy }
           : {}),
         readOnlyTools: this.readOnlyTools ?? readOnlyToolNames(),
-        ...(store === undefined
-          ? {}
-          : {
+        ...(servesResources
+          ? {
               resources: (signal: AbortSignal) =>
-                resourceTools({ store, keys, key, signal }),
-            }),
+                this.resourcePortOf(key, signal),
+            }
+          : {}),
         logger,
         systemType: this.systemType,
         accessChecks: this.accessChecks,

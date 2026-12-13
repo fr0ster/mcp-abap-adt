@@ -1,0 +1,106 @@
+/**
+ * The stand of the resource-provider suites, inside the unit suite: a fake
+ * provider on the guides' prefix that records every view it is asked
+ * with, and a server instance (`BaseMcpServer`) given a registry, an
+ * optional owner of script runs and the providers, on an injected
+ * connection. Nothing leaves the process.
+ */
+import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
+import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
+import { noopLogger } from '../../../lib/handlerLogger';
+import type { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
+import { registerFreshConnectionFactory } from '../../../lib/packageSessions';
+import type {
+  ProviderEntry,
+  ResourceProvider,
+} from '../../../lib/resources/providers';
+import type { ProviderView } from '../../../lib/resources/providerView';
+import type { ScriptRunOwner } from '../../../lib/scriptRuns/owner';
+import { sapConnection } from '../scriptRuns/runHarness';
+
+export const GUIDE_PREFIX = 'mcp-abap://guide/';
+export const GUIDE_INDEX_URI = `${GUIDE_PREFIX}index`;
+export const GUIDE_SCRIPT_URI = `${GUIDE_PREFIX}scripts/hello.js`;
+export const GUIDE_INDEX_TEXT = 'the guides of this server';
+export const GUIDE_SCRIPT_TEXT = 'return "hello from the guide"';
+
+function entryOf(
+  uri: string,
+  kind: ProviderEntry['kind'],
+  description: string,
+  text: string,
+  mime_type: string,
+): { readonly entry: ProviderEntry; readonly text: string } {
+  return {
+    entry: {
+      uri,
+      kind,
+      description,
+      bytes: Buffer.byteLength(text),
+      mime_type,
+    },
+    text,
+  };
+}
+
+/** A provider of one catalog and one script under `mcp-abap://guide/`, recording each view. */
+export function fakeProvider(): ResourceProvider & {
+  readonly views: ProviderView[];
+} {
+  const views: ProviderView[] = [];
+  const served = [
+    entryOf(
+      GUIDE_INDEX_URI,
+      'catalog',
+      'The guides: what to call and how',
+      GUIDE_INDEX_TEXT,
+      'text/markdown',
+    ),
+    entryOf(
+      GUIDE_SCRIPT_URI,
+      'script',
+      'A script that greets',
+      GUIDE_SCRIPT_TEXT,
+      'text/javascript',
+    ),
+  ];
+  return {
+    prefix: GUIDE_PREFIX,
+    views,
+    list(view) {
+      views.push(view);
+      return served.map((each) => each.entry);
+    },
+    read(uri, view) {
+      views.push(view);
+      return served.find((each) => each.entry.uri === uri);
+    },
+  };
+}
+
+/** A server instance on an injected connection, serving `registry` and the providers. */
+export class ProviderServer extends BaseMcpServer {
+  constructor(options: {
+    readonly registry: CompositeHandlersRegistry;
+    readonly owner?: ScriptRunOwner | undefined;
+    readonly providers?: readonly ResourceProvider[] | undefined;
+    readonly connection?: IAbapConnection | undefined;
+  }) {
+    super({
+      name: 'resource-providers',
+      logger: noopLogger,
+      systemType: 'onprem',
+      ...(options.owner !== undefined ? { scriptRunOwner: options.owner } : {}),
+      ...(options.providers !== undefined
+        ? { resourceProviders: options.providers }
+        : {}),
+    });
+    const connection =
+      options.connection ?? sapConnection('starting', 'EMBEDDED_SAP');
+    registerFreshConnectionFactory(connection, async () =>
+      sapConnection('run', 'EMBEDDED_SAP'),
+    );
+    this.setConnectionContext({ kind: 'injected', connection });
+    this.registerHandlers(options.registry);
+  }
+}

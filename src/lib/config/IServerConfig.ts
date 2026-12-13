@@ -142,6 +142,13 @@ export interface IServerConfig {
   scriptNestingDepth?: number | undefined;
 
   /**
+   * Whether the script library is served beside the guides
+   * (`--script-library`, `MCP_SCRIPT_LIBRARY`, `script-library.enabled`):
+   * `false` hides it. Our launchers read it; absent: `true`.
+   */
+  scriptLibrary?: boolean | undefined;
+
+  /**
    * The tools registered with `readOnlyHint` (`--read-only-hint-actions`,
    * `MCP_READ_ONLY_HINT_ACTIONS`, `annotations.read-only-hint`): tool-name
    * patterns, checked; `[]` (`none`) marks none. Absent: the default.

@@ -1453,6 +1453,50 @@ export const SCRIPT_NESTING_DEPTH_ROW: Parameter = {
   help: `How many levels of scripts a script may start below itself (RunScript, or HandlerScriptRun, called from a script in wait mode): 0, no script runs a script. A whole number of at least 0. Default (not given or blank): ${DEFAULT_SCRIPT_NESTING_DEPTH}.`,
 };
 
+export const SCRIPT_LIBRARY_CLI = '--script-library';
+export const SCRIPT_LIBRARY_ENV = 'MCP_SCRIPT_LIBRARY';
+export const SCRIPT_LIBRARY_YAML = 'script-library.enabled';
+
+/** The refusal of a `--script-library` value that is none of its words: fixed, the value not repeated. */
+export function scriptLibraryRefusal(name: string): string {
+  return `Invalid ${name}: must be on, off, true or false`;
+}
+
+/**
+ * `--script-library`'s value, read by plain code: `on` / `true` shows the
+ * library, `off` / `false` hides it, in any case, around white space; a
+ * YAML boolean as it is. Any other value is refused in fixed words
+ * (`scriptLibraryRefusal`), never repeated.
+ */
+export function parseScriptLibrary(raw: JsonValue, name: string): boolean {
+  if (typeof raw === 'boolean') return raw;
+  const word = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  if (word === 'on' || word === 'true') return true;
+  if (word === 'off' || word === 'false') return false;
+  throw new ParameterRefusal(scriptLibraryRefusal(name));
+}
+
+/**
+ * `--script-library` / `MCP_SCRIPT_LIBRARY` / YAML `script-library.enabled`:
+ * whether our binaries serve the script library
+ * (`@mcp-abap-adt/script-library`) beside the guides. On by default;
+ * `off` or `false` hides it — nothing of it is listed, read or run. In
+ * every binary's table. No lib option: an embedder that does not want the
+ * library does not register its provider.
+ */
+export const SCRIPT_LIBRARY_ROW: Parameter = {
+  key: 'scriptLibrary',
+  cli: SCRIPT_LIBRARY_CLI,
+  env: SCRIPT_LIBRARY_ENV,
+  yaml: SCRIPT_LIBRARY_YAML,
+  kind: 'custom',
+  parse: parseScriptLibrary,
+  valueHint: '=on|off',
+  default: true,
+  section: 'OPTIONS',
+  help: 'Serves the script library: ready scripts the model runs by their URI (mcp-abap://library/<group>/<name>.js) and one catalog per group, listed by ListResources. on or off (true or false); on by default (not given or blank). off hides it: nothing of it is listed, read or run.',
+};
+
 export const ENABLE_DATA_TOOLS_CLI = '--enable-data-tools';
 export const ENABLE_DATA_TOOLS_ENV = 'MCP_ENABLE_DATA_TOOLS';
 export const ENABLE_DATA_TOOLS_YAML = 'enable-data-tools';

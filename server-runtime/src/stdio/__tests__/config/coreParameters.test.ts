@@ -585,6 +585,7 @@ describe('the YAML template and validation come from the table', () => {
         'requests',
         'resources',
         'restrictions',
+        'script-library',
         'script-runs',
         'saprouter',
         'session-keep-alive-minutes',

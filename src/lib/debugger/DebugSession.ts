@@ -2283,11 +2283,21 @@ export class DebugSession<O = HandlerContext> {
         await close(connection, 'a connection');
       // A run's session keeps on record what this end leaves on the system:
       // the identity's breakpoints, a listener.
-      if (this.runOwned && this.fixed && (this.changed || this.armed.size > 0))
-        this.endedLeft.set(identityKey(this.fixed), {
-          identity: this.fixed,
-          placed: this.listBreakpoints(),
-        });
+      if (
+        this.runOwned &&
+        this.fixed &&
+        (this.changed || this.armed.size > 0)
+      ) {
+        const key = identityKey(this.fixed);
+        // A session that armed nothing itself (it only listened) left the
+        // identity's breakpoint set as an earlier end recorded it: those
+        // rows stay on record.
+        const placed =
+          this.armed.size > 0
+            ? this.listBreakpoints()
+            : (this.endedLeft.get(key)?.placed ?? []);
+        this.endedLeft.set(key, { identity: this.fixed, placed });
+      }
       this.forgetAll();
       this.owesNothing();
       this.fixed = undefined;

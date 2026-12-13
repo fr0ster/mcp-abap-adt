@@ -335,6 +335,18 @@ describe("a run's debug session after a compact end", () => {
     );
   });
 
+  it('a second end of a session that only listened keeps the breakpoints the first end left: they are still deleted by id when that stop fails', async () => {
+    const { world, abap } = session(true);
+    await abap.setBreakpointsOnce({}, BP);
+    await abap.endOnce();
+    // The same identity again, the breakpoint set untouched.
+    await listened(world, abap);
+    await abap.endOnce();
+    answering(world, 'stopListener', () => refusedResponse('listener busy'));
+    await assertRejects(abap.stop(), DebugCleanupError);
+    assert.deepEqual(deletes(world), ['deleteBreakpoint:ID1']);
+  });
+
   it('any other failure of that stop is kept for the next stop', async () => {
     const { world, abap } = session(true);
     await abap.setBreakpointsOnce({}, BP);

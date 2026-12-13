@@ -16,7 +16,7 @@ import {
   providerViewOf,
 } from '@mcp-abap-adt/lib/embeddable';
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
-import { LIBRARY_PREFIX, scriptLibraryProvider } from '../index';
+import { LIBRARY_PREFIX, parseUse, scriptLibraryProvider } from '../index';
 import {
   A_SECTION,
   A_URI,
@@ -137,10 +137,18 @@ describe('the script library: what a view serves', () => {
     try {
       const listed = await client.call('ListResources', { query: 'library' });
       assert.equal(listed.isError, false);
-      const uris = (listed.payload.resources as { uri: string }[]).map(
-        (entry) => entry.uri,
-      );
-      assert.deepEqual(uris, [CATALOG_URI]);
+      const [catalog] = provider.list(view);
+      assert.ok(catalog !== undefined);
+      // The listing holds the catalog alone, as the provider lists it.
+      assert.deepEqual(listed.payload.resources, [
+        {
+          uri: CATALOG_URI,
+          description: catalog.description,
+          kind: 'catalog',
+          scope: 'provider',
+          bytes: catalog.bytes,
+        },
+      ]);
     } finally {
       await client.close();
     }
@@ -242,16 +250,25 @@ describe('the script library under a view that denies GetClass to scripts', () =
 });
 
 describe('the script library: the example follows the view', () => {
-  it('passes parallel: <sessionKeys> where that is defined', async () => {
+  it('passes parallel: <sessionKeys> to a script that declares parallel, and none to one that does not', async () => {
     const view = await viewOf({ parallelCalls: 4 });
     assert.equal(view.sessionKeys, 4);
-    const a = blockOf(catalogOf(view), 'a');
+    const text = catalogOf(view);
+    const a = blockOf(text, 'a');
     assert.ok(
       a.includes(
         "RunScript({ script_uri: 'mcp-abap://library/ga/a.js', args: { scope, parallel: 4 } })",
       ),
       a,
     );
+    const b = blockOf(text, 'b');
+    assert.ok(
+      b.includes(
+        "RunScript({ script_uri: 'mcp-abap://library/ga/b.js', args: { scope } })",
+      ),
+      b,
+    );
+    assert.equal(b.includes('parallel'), false, b);
   });
 
   it('shows only the model’s direct run where both runs are possible', async () => {
@@ -285,5 +302,101 @@ describe('the script library: the example follows the view', () => {
     // The model's run is unaffected by the depth.
     const open = blockOf(await catalogUnder({ nestingDepth: 0 }), 'a');
     assert.ok(open.includes(MODEL_RUN), open);
+  });
+});
+
+describe('the script library: a nested run of a hidden URI keeps lib’s precedence', () => {
+  /** The answer of a nested `RunScript` of a hidden `a` at `nestingDepth`. */
+  async function nestedRunOfHidden(
+    nestingDepth: number,
+  ): Promise<Record<string, unknown>> {
+    const { client, stand: s } = await clientFor({
+      denied: ['GetClass'],
+      nestingDepth,
+    });
+    try {
+      const start = client.call('RunScript', { script: 'top', wait: false });
+      const top = await running(s, 0);
+      assert.equal((await start).payload.state, 'running');
+      const nested = await scriptCall(top, 1, 'RunScript', {
+        script_uri: A_URI,
+      });
+      assert.equal(nested.isError, true);
+      assert.equal(s.runner.children.length, 1);
+      top.done('outer');
+      return nested.payload;
+    } finally {
+      await client.close();
+    }
+  }
+
+  it('beyond the depth: script_nesting_depth, before the URI is read', async () => {
+    assert.equal((await nestedRunOfHidden(0)).error, 'script_nesting_depth');
+  });
+
+  it('within the depth: resource_not_available', async () => {
+    assert.equal((await nestedRunOfHidden(1)).error, 'resource_not_available');
+  });
+});
+
+describe('the script library: a fenced heading in USE.md', () => {
+  const hiddenText = 'Hidden text of a.';
+  const fenced = [
+    'The ga group.',
+    '',
+    '## a',
+    '',
+    hiddenText,
+    '',
+    '~~~~markdown',
+    '## b',
+    'Fenced text inside a, not a heading.',
+    '```',
+    '~~~',
+    'Still fenced: the closing run is shorter than the opening one.',
+    '~~~~',
+    '',
+    'After the fence, still a.',
+    '',
+    '## b',
+    '',
+    B_SECTION,
+    '',
+  ].join('\n');
+
+  it('is not a heading: a hidden script’s fenced `## b` stays in its section', async () => {
+    const use = parseUse(fenced);
+    assert.deepEqual(
+      use.sections.map((section) => section.scripts),
+      [['a'], ['b']],
+    );
+    const library = scriptLibraryProvider({
+      scripts: SCRIPTS,
+      useTexts: { ga: use },
+    });
+    const read = library.read(
+      CATALOG_URI,
+      await viewOf({ denied: ['GetClass'] }),
+    );
+    assert.ok(read !== undefined);
+    assert.ok(read.text.includes(B_SECTION), read.text);
+    for (const leak of [
+      hiddenText,
+      'Fenced text inside a',
+      'Still fenced',
+      'After the fence',
+    ]) {
+      assert.equal(read.text.includes(leak), false, leak);
+    }
+  });
+
+  it('a backtick fence closes on a run as long, and a fence indented four spaces is none', () => {
+    const use = parseUse(
+      ['## a', '```', '## not a', '````', '## b', '    ```', '## c'].join('\n'),
+    );
+    assert.deepEqual(
+      use.sections.map((section) => section.scripts),
+      [['a'], ['b'], ['c']],
+    );
   });
 });

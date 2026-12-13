@@ -155,16 +155,17 @@ export function visible(script: LibraryScript, view: ProviderView): boolean {
   );
 }
 
-/** The args of an example run: each arg by name, `parallel` the view's session keys. */
+/**
+ * The args of an example run: each arg by name; a declared `parallel` set
+ * to the view's session keys where that is defined. A script that declares
+ * no `parallel` is passed none.
+ */
 function exampleArgs(script: LibraryScript, view: ProviderView): string {
-  const parts = script.header.args
-    .filter((arg) => arg.name !== 'parallel')
-    .map((arg) => arg.name);
-  if (view.sessionKeys !== undefined) {
-    parts.push(`parallel: ${view.sessionKeys}`);
-  } else if (script.header.args.some((arg) => arg.name === 'parallel')) {
-    parts.push('parallel');
-  }
+  const parts = script.header.args.map((arg) =>
+    arg.name === 'parallel' && view.sessionKeys !== undefined
+      ? `parallel: ${view.sessionKeys}`
+      : arg.name,
+  );
   return parts.length === 0 ? '{}' : `{ ${parts.join(', ')} }`;
 }
 

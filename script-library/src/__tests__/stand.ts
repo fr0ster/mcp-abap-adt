@@ -55,11 +55,15 @@ function fixture(
   name: string,
   summary: string,
   calls: readonly string[],
+  parallel = false,
 ): LibraryScript {
   const code = [
     '/**',
     ` * @summary ${summary}`,
     ' * @arg scope string What the script reads',
+    ...(parallel
+      ? [' * @arg parallel number How many session keys it uses']
+      : []),
     ' * @returns A resource URI.',
     ...calls.map((tool) => ` * @calls ${tool}`),
     ` * @set ${set}`,
@@ -73,9 +77,12 @@ function fixture(
   return { group: 'ga', set, name, header, code };
 }
 
-/** `ga/core/a.js` calls GetClass, `ga/core/b.js` GetProgram, `ga/compact/a.js` HandlerGet. */
+/**
+ * `ga/core/a.js` calls GetClass and declares `parallel`, `ga/core/b.js`
+ * calls GetProgram and declares none, `ga/compact/a.js` calls HandlerGet.
+ */
 export const SCRIPTS: readonly LibraryScript[] = [
-  fixture('core', 'a', 'Reads the classes.', ['GetClass']),
+  fixture('core', 'a', 'Reads the classes.', ['GetClass'], true),
   fixture('core', 'b', 'Reads the programs.', ['GetProgram']),
   fixture('compact', 'a', 'Reads the classes, compact.', ['HandlerGet']),
 ];

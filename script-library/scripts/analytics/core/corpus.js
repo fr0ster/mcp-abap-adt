@@ -204,9 +204,9 @@ function embeddedRanges(code, start, end) {
 /**
  * The tokens of `code`, whose first line is `firstLine`: each { v (the
  * upper-case value), raw, line, glued (no space before it), word?,
- * literal? }; a period is a token `.`. Comments are dropped; a string
- * template is one literal, followed by the tokens of the expressions it
- * embeds.
+ * literal?, embedded? }; a period is a token `.`. Comments are dropped; a
+ * string template is one literal, followed by the tokens of the expressions
+ * it embeds, each marked embedded.
  */
 function tokensOf(code, firstLine) {
   const out = [];
@@ -255,7 +255,7 @@ function tokensOf(code, firstLine) {
       push({ v: '', raw: code.slice(at, to), line, literal: true });
       for (const [from, end] of embeddedRanges(code, at, to)) {
         for (const token of tokensOf(code.slice(from, end), line + linesIn(at, from))) {
-          out.push(token);
+          out.push({ ...token, embedded: true });
         }
       }
       line += linesIn(at, to);
@@ -283,9 +283,13 @@ function tokensOf(code, firstLine) {
   return out;
 }
 
-/** A statement of `tokens`: its tokens, the line of its first token and its text as written. */
+/**
+ * A statement of `tokens`: its tokens, the line of its first token and its
+ * text as written — a template's expressions once, inside the template.
+ */
 function statementOf(tokens) {
   const text = tokens
+    .filter((token) => !token.embedded)
     .map((token, i) => (i === 0 || token.glued ? '' : ' ') + token.raw)
     .join('');
   return { tokens, line: tokens[0].line, text };

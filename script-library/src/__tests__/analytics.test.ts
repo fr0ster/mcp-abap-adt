@@ -29,6 +29,7 @@ import {
   FixtureServer,
   type FixtureUnit,
   PACKAGE,
+  Q_STATIC_LINE,
   R_MAIN,
   R_TOP,
 } from './fixtures/analyticsCorpus';
@@ -397,19 +398,34 @@ for (const set of SETS) {
           { type: 'CLAS', name: 'ZDEST' },
         ],
       });
+      // A template's expression is in the statement once, as written.
       assert.deepEqual(candidatesOf(server, answer), [
+        'CALL FUNCTION <var>: CALL FUNCTION lv_fm EXPORTING iv = |{ zcl_template=>value( ) }|',
         'CALL FUNCTION <var>: CALL FUNCTION lv_func',
-        'CALL METHOD (…): CALL METHOD zcl_target=>(lv_method)',
+        'CALL METHOD (…): CALL METHOD zcl_target=>(lv_method) EXPORTING iv_input = zcl_helper=>value( )',
         'PERFORM (…) IN PROGRAM: PERFORM f1 IN PROGRAM (lv_program) IF FOUND',
       ]);
       const index = stringOf(answer.index_uri);
-      const calls = edgesOf(await graphOf(set, 'call-graph', server, index));
+      const callGraph = await graphOf(set, 'call-graph', server, index);
+      const calls = edgesOf(callGraph);
       const start = 'PROG ZFIX_Q / event START-OF-SELECTION';
+      // The static calls of a dynamic call's statement stay edges.
       assert.deepEqual(
         calls.sort(),
-        [`${start} → ZCL_HIDDEN / method RUN`, `${start} → function Z_STATIC`],
+        [
+          `${start} → ZCL_HELPER / method VALUE`,
+          `${start} → ZCL_HIDDEN / method RUN`,
+          `${start} → ZCL_TEMPLATE / method VALUE`,
+          `${start} → function Z_STATIC`,
+        ],
         JSON.stringify(calls),
       );
+      // A chain member's call site is its own line.
+      const chained = listOf(callGraph.edges)
+        .map(objectOf)
+        .find((edge) => edge.to === 'function Z_STATIC');
+      assert.ok(chained !== undefined);
+      assert.deepEqual(chained.lines, [Q_STATIC_LINE]);
       const uses = edgesOf(
         await graphOf(set, 'dependency-graph', server, index),
       );
@@ -418,7 +434,9 @@ for (const set of SETS) {
         [
           'PROG ZFIX_Q → FUNC Z_STATIC',
           'PROG ZFIX_Q → PROG ZDEST',
+          'PROG ZFIX_Q → ZCL_HELPER',
           'PROG ZFIX_Q → ZCL_HIDDEN',
+          'PROG ZFIX_Q → ZCL_TEMPLATE',
         ],
         JSON.stringify(uses),
       );
@@ -488,10 +506,10 @@ for (const set of SETS) {
 
   describe(`analytics/${set}: over the served outline and parts reads`, () => {
     it('reads the local methods GO (program) and HELP (class) as units, with their calls', async () => {
-      const program = fixture('zprog.abap.txt').replace(
-        "    WRITE 'go'.",
-        '    PERFORM calc.',
-      );
+      // GO calls CALC; END-OF-SELECTION submits a program named as the local class LCL.
+      const program = fixture('zprog.abap.txt')
+        .replace("    WRITE 'go'.", '    PERFORM calc.')
+        .replace("  WRITE 'one'.", '  SUBMIT lcl AND RETURN.');
       const helper = fixture('zcl_implementations.abap.txt').replace(
         '    RETURN.',
         '    zcl_target=>run( ).',
@@ -530,6 +548,8 @@ for (const set of SETS) {
         uses.includes('CLAS ZMCP_D1_276D_CL → ZCL_TARGET'),
         JSON.stringify(uses),
       );
+      // A local class's name hides a class reference, not a program's.
+      assert.ok(uses.includes('PROG ZPROG → PROG LCL'), JSON.stringify(uses));
     });
   });
 }

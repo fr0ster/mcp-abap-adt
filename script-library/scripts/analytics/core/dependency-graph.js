@@ -3,8 +3,8 @@
  * read from the code of its units and the declarations of its outlines —
  * static method calls and attributes, NEW, CAST, CREATE OBJECT … TYPE,
  * TYPE REF TO, CALL FUNCTION with a literal name, SUBMIT, PERFORM … IN
- * PROGRAM, INCLUDE, INHERITING FROM and INTERFACES. A dynamic call the
- * corpus listed is no edge.
+ * PROGRAM, INCLUDE, INHERITING FROM and INTERFACES. A target held in a
+ * variable (a dynamic call) is no edge.
  * @arg index string The URI of the corpus index the corpus script answered (index_uri).
  * @arg [parallel] number How many session keys the script uses, keys 0 to parallel - 1 (default 1).
  * @returns { graph_uri, nodes, edges }: the URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units }; read it with ReadResource.
@@ -141,9 +141,9 @@ function embeddedRanges(code, start, end) {
 /**
  * The tokens of `code`, whose first line is `firstLine`: each { v (the
  * upper-case value), raw, line, glued (no space before it), word?,
- * literal? }; a period is a token `.`. Comments are dropped; a string
- * template is one literal, followed by the tokens of the expressions it
- * embeds.
+ * literal?, embedded? }; a period is a token `.`. Comments are dropped; a
+ * string template is one literal, followed by the tokens of the expressions
+ * it embeds, each marked embedded.
  */
 function tokensOf(code, firstLine) {
   const out = [];
@@ -192,7 +192,7 @@ function tokensOf(code, firstLine) {
       push({ v: '', raw: code.slice(at, to), line, literal: true });
       for (const [from, end] of embeddedRanges(code, at, to)) {
         for (const token of tokensOf(code.slice(from, end), line + linesIn(at, from))) {
-          out.push(token);
+          out.push({ ...token, embedded: true });
         }
       }
       line += linesIn(at, to);
@@ -220,9 +220,13 @@ function tokensOf(code, firstLine) {
   return out;
 }
 
-/** A statement of `tokens`: its tokens, the line of its first token and its text as written. */
+/**
+ * A statement of `tokens`: its tokens, the line of its first token and its
+ * text as written — a template's expressions once, inside the template.
+ */
 function statementOf(tokens) {
   const text = tokens
+    .filter((token) => !token.embedded)
     .map((token, i) => (i === 0 || token.glued ? '' : ' ') + token.raw)
     .join('');
   return { tokens, line: tokens[0].line, text };
@@ -293,13 +297,6 @@ function placeOf(segments, line) {
 }
 
 const index = JSON.parse(await readText(args.index, 0));
-const candidateList = JSON.parse(await readText(index.candidates_uri, 0)).candidates;
-/** The dynamic calls the corpus listed: never an edge. */
-const dynamicStatements = new Set(
-  candidateList.map((candidate) => `${candidate.unit}\n${candidate.line}\n${candidate.statement}`),
-);
-const isDynamic = (unit, statement) =>
-  dynamicStatements.has(`${unit}\n${statement.line}\n${statement.text}`);
 /** The units the corpus could not read whole: analysed as read, and listed. */
 const incompleteUnits = index.units.filter((unit) => !unit.complete).map((unit) => unit.unit);
 
@@ -310,7 +307,8 @@ const NOT_OBJECTS = new Set(['ME', 'SUPER', 'DATA', 'OBJECT']);
 
 /**
  * The objects a statement names, each { kind, name, line }: only names
- * written in the code, never one held in a variable.
+ * written in the code. A name held in a variable — the dynamic part of a
+ * dynamic call, `(lv_name)` — is none; the statement's other names are.
  */
 function usesOf(tokens) {
   const uses = [];
@@ -366,6 +364,8 @@ const KIND_TYPES = {
   interface: ['INTF'],
 };
 const CLASS_OR_INTERFACE = ['CLAS', 'INTF'];
+/** The kinds of use a local class or interface of the object may answer: never a program or a function. */
+const CLASS_KINDS = new Set(['static', 'new', 'cast', 'type-ref', 'create-object', 'inherits', 'interface']);
 
 // ---- the graph ----------------------------------------------------------------
 
@@ -428,9 +428,9 @@ function addUses(fromId, site, text, segments) {
   const from = nodes.get(fromId);
   const local = localNames.get(fromId) ?? new Set();
   for (const statement of statementsOf(text)) {
-    if (isDynamic(site, statement)) continue;
     for (const used of usesOf(statement.tokens)) {
-      if (NOT_OBJECTS.has(used.name) || local.has(used.name)) continue;
+      if (NOT_OBJECTS.has(used.name)) continue;
+      if (CLASS_KINDS.has(used.kind) && local.has(used.name)) continue;
       const to = target(used.kind, used.name);
       if (to === from) continue;
       const key = `${from.id}\n${to.id}`;

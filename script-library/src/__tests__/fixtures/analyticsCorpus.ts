@@ -164,11 +164,17 @@ const Q_INCLUDE = '/sap/bc/adt/programs/programs/zfix_q/source/main';
 const Q_START = [
   'START-OF-SELECTION.',
   '  PERFORM f1 IN PROGRAM (lv_program) IF FOUND.',
-  '  CALL METHOD zcl_target=>(lv_method).',
-  "  CALL FUNCTION: lv_func, 'Z_STATIC'.",
+  '  CALL METHOD zcl_target=>(lv_method) EXPORTING iv_input = zcl_helper=>value( ).',
+  '  CALL FUNCTION:',
+  '    lv_func,',
+  "    'Z_STATIC'.",
   '  lv_text = |{ zcl_hidden=>run( ) }|.',
   '  SUBMIT zdest AND RETURN.',
+  '  CALL FUNCTION lv_fm EXPORTING iv = |{ zcl_template=>value( ) }|.',
 ].join('\n');
+
+/** The line of `'Z_STATIC'` in ZFIX_Q's START-OF-SELECTION: a chain member on its own line. */
+export const Q_STATIC_LINE = 6;
 
 const R_MAIN = '/sap/bc/adt/programs/programs/zfix_r/source/main';
 const R_TOP = '/sap/bc/adt/programs/includes/zfix_r_top/source/main';

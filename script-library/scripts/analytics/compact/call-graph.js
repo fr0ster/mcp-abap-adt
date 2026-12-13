@@ -2,8 +2,8 @@
  * @summary Builds the call graph of a corpus: which unit calls which —
  * PERFORM, CALL FUNCTION with a literal name, static method calls and the
  * calls of a class's own methods — read from the code of its units. A
- * dynamic call the corpus listed is no edge; a call through an instance
- * reference is listed as unresolved.
+ * target held in a variable (a dynamic call) is no edge; a call through an
+ * instance reference is listed as unresolved.
  * @arg index string The URI of the corpus index the corpus script answered (index_uri).
  * @arg [parallel] number How many session keys the script uses, keys 0 to parallel - 1 (default 1).
  * @returns { graph_uri, nodes, edges, unresolved }: the URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units }; read it with ReadResource.
@@ -140,9 +140,9 @@ function embeddedRanges(code, start, end) {
 /**
  * The tokens of `code`, whose first line is `firstLine`: each { v (the
  * upper-case value), raw, line, glued (no space before it), word?,
- * literal? }; a period is a token `.`. Comments are dropped; a string
- * template is one literal, followed by the tokens of the expressions it
- * embeds.
+ * literal?, embedded? }; a period is a token `.`. Comments are dropped; a
+ * string template is one literal, followed by the tokens of the expressions
+ * it embeds, each marked embedded.
  */
 function tokensOf(code, firstLine) {
   const out = [];
@@ -191,7 +191,7 @@ function tokensOf(code, firstLine) {
       push({ v: '', raw: code.slice(at, to), line, literal: true });
       for (const [from, end] of embeddedRanges(code, at, to)) {
         for (const token of tokensOf(code.slice(from, end), line + linesIn(at, from))) {
-          out.push(token);
+          out.push({ ...token, embedded: true });
         }
       }
       line += linesIn(at, to);
@@ -219,9 +219,13 @@ function tokensOf(code, firstLine) {
   return out;
 }
 
-/** A statement of `tokens`: its tokens, the line of its first token and its text as written. */
+/**
+ * A statement of `tokens`: its tokens, the line of its first token and its
+ * text as written — a template's expressions once, inside the template.
+ */
 function statementOf(tokens) {
   const text = tokens
+    .filter((token) => !token.embedded)
     .map((token, i) => (i === 0 || token.glued ? '' : ' ') + token.raw)
     .join('');
   return { tokens, line: tokens[0].line, text };
@@ -292,13 +296,6 @@ function placeOf(segments, line) {
 }
 
 const index = JSON.parse(await readText(args.index, 0));
-const candidateList = JSON.parse(await readText(index.candidates_uri, 0)).candidates;
-/** The dynamic calls the corpus listed: never an edge. */
-const dynamicStatements = new Set(
-  candidateList.map((candidate) => `${candidate.unit}\n${candidate.line}\n${candidate.statement}`),
-);
-const isDynamic = (unit, statement) =>
-  dynamicStatements.has(`${unit}\n${statement.line}\n${statement.text}`);
 /** The units the corpus could not read whole: analysed as read, and listed. */
 const incompleteUnits = index.units.filter((unit) => !unit.complete).map((unit) => unit.unit);
 
@@ -385,21 +382,19 @@ for (const { unit, text } of texts) {
   const owner = objectId(unit.object_type, unit.object_name);
   const ownClass = unit.class;
   for (const statement of statementsOf(text)) {
-    if (isDynamic(from, statement)) continue;
     const tokens = statement.tokens;
     const first = word(tokens, 0);
     const second = word(tokens, 1);
-    if (first === 'CALL' && second === 'FUNCTION') {
-      if (!tokens[2]?.literal) continue;
+    const callsFunction = first === 'CALL' && second === 'FUNCTION';
+    if (callsFunction && tokens[2]?.literal) {
       const name = tokens[2].v.toUpperCase();
       const to =
         functions.get(name) ??
         outside(`function ${name}`, { object_type: null, object_name: null, level: 'function', part: name });
-      edge(from, to, 'function', tokens[0].line);
-      continue;
+      edge(from, to, 'function', tokens[2].line);
     }
-    if (first === 'PERFORM') {
-      if (second === undefined) continue;
+    const performs = first === 'PERFORM' && second !== undefined;
+    if (performs) {
       let program;
       let named = true;
       if (tokens[2]?.v === '(' && tokens[2].glued) {
@@ -412,21 +407,23 @@ for (const { unit, text } of texts) {
           named = program !== undefined;
         }
       }
-      if (!named) continue;
-      const target = program === undefined ? owner : programObject(program);
-      const to =
-        (target === undefined ? undefined : forms.get(`${target}|${second}`)) ??
-        outside(`${program ?? unit.object_name} / form ${second}`, {
-          object_type: null,
-          object_name: program ?? unit.object_name,
-          level: 'form',
-          part: second,
-        });
-      edge(from, to, 'perform', tokens[0].line);
-      continue;
+      if (named) {
+        const target = program === undefined ? owner : programObject(program);
+        const to =
+          (target === undefined ? undefined : forms.get(`${target}|${second}`)) ??
+          outside(`${program ?? unit.object_name} / form ${second}`, {
+            object_type: null,
+            object_name: program ?? unit.object_name,
+            level: 'form',
+            part: second,
+          });
+        edge(from, to, 'perform', tokens[1].line);
+      }
     }
     const explicit = first === 'CALL' && second === 'METHOD';
-    for (let at = explicit ? 2 : 0; at < tokens.length; at += 1) {
+    // The method calls of the statement, its arguments' too.
+    const firstAt = explicit ? 2 : callsFunction ? 3 : performs ? 2 : 0;
+    for (let at = firstAt; at < tokens.length; at += 1) {
       const name = word(tokens, at);
       if (name === undefined) continue;
       const arrow = tokens[at + 1]?.v;

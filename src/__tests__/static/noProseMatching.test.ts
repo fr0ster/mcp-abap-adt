@@ -33,8 +33,19 @@ import {
 import { REPO, rel } from '../unit/sources/helpers/failureScan';
 import { type ProseForm, scanProse } from '../unit/sources/helpers/proseScan';
 
+/**
+ * The script library's scripts (`script-library/scripts/`) are not the
+ * server's code: each is the body of an async function a script run
+ * evaluates in QuickJS, untyped, reading ABAP source — a document — with
+ * the dynamic-call regex the owner allowed there (2026-12-12). Their own
+ * suite (`script-library/src/__tests__/analytics.test.ts`) holds them.
+ */
+const LIBRARY_SCRIPTS = 'script-library/scripts/';
+
 describe('production', () => {
-  const files = productionSources();
+  const files = productionSources().filter(
+    (file) => !rel(file).startsWith(LIBRARY_SCRIPTS),
+  );
   const program = createDerivationProgram(files);
 
   it('scans every package, the scripts and the tools', () => {

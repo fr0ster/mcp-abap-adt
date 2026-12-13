@@ -13,6 +13,7 @@
       "!src/__tests__/unit/sources/__fixtures__",
       "!src/__tests__/unit/coverage/__fixtures__/coverage",
       "!scripts/**/__fixtures__",
+      "!script-library/scripts",
       "!tests/fixtures/tools/shipped-readings.json",
       "!tests/fixtures/tools/terse-goldens.json"
     ]

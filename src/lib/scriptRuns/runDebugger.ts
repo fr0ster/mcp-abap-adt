@@ -41,12 +41,18 @@
  * - **From the run's latch on, only the cleanup sends**: a debugger request
  *   a call queued before the stop is refused when its turn comes, and a
  *   start's target is not launched on a connection that opened before it.
- *   Two requests of the AMDP client go on all the same (`amdpGoesOn`): its
- *   session's event read, from the run's stop until the cleanup settled —
- *   the stop's waits are answered in it —, and, while the cleanup runs, a
- *   `deleteDebuggee` from any flow: the session's read loop sends it for a
- *   debuggee the stop's last batch names at a break, and a script's own
- *   delete queued before the stop (`AmdpDebugCancel`) passes with it.
+ *   One request of the AMDP client goes on all the same (`amdpGoesOn`):
+ *   while the cleanup runs, a `deleteDebuggee` from any flow — the
+ *   session's read loop sends it for a debuggee the stop's last batch names
+ *   at a break, and a script's own delete queued before the stop
+ *   (`AmdpDebugCancel`) passes with it. No event read is sent after the
+ *   run's stop.
+ * - **The cleanup waits for no AMDP debuggee** (the owner's decision,
+ *   2026-12-13): a debuggee of the run's `AmdpDebugStart` session at a break
+ *   is deleted, the stop is sent, and the run's logoff follows — the logoff
+ *   of both AMDP sessions ends the AMDP debug session (measured
+ *   2026-10-17). The model's `AmdpDebugStop`, and a script's own, wait for
+ *   the debuggee's end as before.
  * - **On the host's shutdown nothing is sent**: as for the model's debugger
  *   and for locks, the process logs off everything at once and SAP frees
  *   the listener. A cleanup under way when the shutdown begins is no longer
@@ -75,11 +81,7 @@ import {
   runAsOwner,
   withCleanupPermit,
 } from '../ownedConnections';
-import {
-  RequestAbortedError,
-  raceRequestSignal,
-  runWithRequestSignal,
-} from '../requestSignal';
+import { RequestAbortedError, raceRequestSignal } from '../requestSignal';
 import {
   type InstanceState,
   type StatePart,
@@ -166,23 +168,18 @@ export function runDebugger(options: {
     stopped() ? !shutdownBegan && hasCleanupPermit(run) : true;
 
   /**
-   * Whether a read the cleanup depends on may still be sent: from the run's
-   * stop until its debugger cleanup settled, and never once the host's
-   * shutdown began.
-   */
-  const mayRead = (): boolean => !settled && !shutdownBegan && !isLatched();
-
-  /**
-   * What of the AMDP client goes on where `maySend()` refuses it: the
-   * session's event read, from the run's stop until its cleanup settled —
-   * the stop's waits are answered in it —, and, while the cleanup runs, the
-   * delete of a debuggee that read's last batch names at a break (the read
-   * loop runs outside the cleanup's own flow, so without its permit).
+   * What of the AMDP client goes on where `maySend()` refuses it: while the
+   * cleanup runs — never once the host's shutdown began —, the delete of a
+   * debuggee that the stop's last event batch names at a break. The
+   * session's read loop sends it, outside the cleanup's own flow, so
+   * without its permit.
    */
   const amdpGoesOn = (key: PropertyKey): boolean =>
-    mayRead() &&
-    (key === 'getEvents' ||
-      (key === 'deleteDebuggee' && closing.signal.aborted));
+    key === 'deleteDebuggee' &&
+    closing.signal.aborted &&
+    !settled &&
+    !shutdownBegan &&
+    !isLatched();
 
   /**
    * `client`, each request of it refused where `maySend()` says so — but
@@ -306,22 +303,18 @@ export function runDebugger(options: {
         },
         { once: true },
       );
-      // The run's end is the model's stop of both sides (`stop()`), which
-      // answers the notes that are no debt — SAP's final refusal, the
-      // breakpoints it keeps — for the run's answer. Not `dispose()`: that
-      // ends the AMDP stop's wait at once (`endWaits`), and the run's
-      // logoffs follow this stop — it waits, as the model's `AmdpDebugStop`
-      // does, for a cancelled AMDP debuggee's end before the stop (measured
-      // 2026-10-19: a stop and logoffs sent before it leave the AMDP
-      // debugger's sessions alive).
-      // Its waits end with what they wait for or with the host's shutdown,
-      // not with the starting call's own signal: a cancelled run is cleaned
-      // up like any other.
+      // The run's end: no AMDP stop waits for a debuggee's end any more
+      // (`endWaits` — a script's own stop in flight goes on, and this one
+      // sends the delete and the stop at once), then both sides stop.
+      // `stop()`, not `dispose()`: it answers the notes that are no debt —
+      // SAP's final refusal, the breakpoints it keeps — for the run's
+      // answer.
       const ended = runAsOwner(run, () =>
         options.scope(() =>
-          runWithRequestSignal(shutdown, () =>
-            withCleanupPermit(run, () => made.stop()),
-          ),
+          withCleanupPermit(run, () => {
+            made.amdp.endWaits();
+            return made.stop();
+          }),
         ),
       );
       try {

@@ -41,18 +41,16 @@
  * - **From the run's latch on, only the cleanup sends**: a debugger request
  *   a call queued before the stop is refused when its turn comes, and a
  *   start's target is not launched on a connection that opened before it.
- *   One request of the AMDP client goes on all the same (`amdpGoesOn`):
- *   while the cleanup runs, a `deleteDebuggee` from any flow — the
- *   session's read loop sends it for a debuggee the stop's last batch names
- *   at a break, and a script's own delete queued before the stop
- *   (`AmdpDebugCancel`) passes with it. No event read is sent after the
- *   run's stop.
- * - **The cleanup waits for no AMDP debuggee** (the owner's decision,
- *   2026-12-13): a debuggee of the run's `AmdpDebugStart` session at a break
- *   is deleted, the stop is sent, and the run's logoff follows — the logoff
- *   of both AMDP sessions ends the AMDP debug session (measured
- *   2026-10-17). The model's `AmdpDebugStop`, and a script's own, wait for
- *   the debuggee's end as before.
+ *   No event read is sent after the run's stop.
+ * - **The cleanup waits for no AMDP debuggee and no AMDP event read** (the
+ *   owner's decisions, 2026-12-13): a debuggee on record at a break — of
+ *   the run's `AmdpDebugStart` session, or of its compact AMDP session — is
+ *   deleted, the stop is sent, and once SAP answered it the connections are
+ *   closed and the run's logoff follows, an event read still open with
+ *   them: the logoff of both AMDP sessions ends the AMDP debug session
+ *   (measured 2026-10-17). A break only that open read would have reported
+ *   is not seen. The model's `AmdpDebugStop`, and a script's own, wait for
+ *   the debuggee's end and for the read's last batch as before.
  * - **On the host's shutdown nothing is sent**: as for the model's debugger
  *   and for locks, the process logs off everything at once and SAP frees
  *   the listener. A cleanup under way when the shutdown begins is no longer
@@ -147,8 +145,6 @@ export function runDebugger(options: {
   const closing = new AbortController();
   /** The host's shutdown began while the cleanup ran, or before it. */
   let shutdownBegan = false;
-  /** The run's debugger cleanup settled, or was not to run. */
-  let settled = false;
   let created: DebuggerInstance | undefined;
 
   /**
@@ -167,34 +163,14 @@ export function runDebugger(options: {
   const maySend = (): boolean =>
     stopped() ? !shutdownBegan && hasCleanupPermit(run) : true;
 
-  /**
-   * What of the AMDP client goes on where `maySend()` refuses it: while the
-   * cleanup runs — never once the host's shutdown began —, the delete of a
-   * debuggee that the stop's last event batch names at a break. The
-   * session's read loop sends it, outside the cleanup's own flow, so
-   * without its permit.
-   */
-  const amdpGoesOn = (key: PropertyKey): boolean =>
-    key === 'deleteDebuggee' &&
-    closing.signal.aborted &&
-    !settled &&
-    !shutdownBegan &&
-    !isLatched();
-
-  /**
-   * `client`, each request of it refused where `maySend()` says so — but
-   * those `goesOn` admits.
-   */
-  const guarded = <T extends object>(
-    client: T,
-    goesOn: (key: PropertyKey) => boolean = () => false,
-  ): T =>
+  /** `client`, each request of it refused where `maySend()` says so. */
+  const guarded = <T extends object>(client: T): T =>
     new Proxy(client, {
       get: (target, key, receiver) => {
         const member: unknown = Reflect.get(target, key, receiver);
         if (!isMethod(member)) return member;
         return (...args: unknown[]) =>
-          maySend() || goesOn(key)
+          maySend()
             ? member.apply(target, args)
             : Promise.reject(new RequestAbortedError());
       },
@@ -251,8 +227,7 @@ export function runDebugger(options: {
           openConnection: gated((origin, session) =>
             amdp.openConnection(origin, session),
           ),
-          amdpDebugger: (connection) =>
-            guarded(amdp.amdpDebugger(connection), amdpGoesOn),
+          amdpDebugger: (connection) => guarded(amdp.amdpDebugger(connection)),
           run: launched((connection, target) => amdp.run(connection, target)),
         },
       },
@@ -291,10 +266,7 @@ export function runDebugger(options: {
       const made = created;
       // The host's shutdown: nothing is sent — the process's logoffs end
       // what the debugger held, and SAP frees the listener.
-      if (made === undefined || shutdown.aborted || isLatched()) {
-        settled = true;
-        return NOTHING;
-      }
+      if (made === undefined || shutdown.aborted || isLatched()) return NOTHING;
       // A shutdown that begins while the cleanup runs: it sends nothing more.
       shutdown.addEventListener(
         'abort',
@@ -341,8 +313,6 @@ export function runDebugger(options: {
           ],
           notes: lines(cleanup?.notes ?? []),
         };
-      } finally {
-        settled = true;
       }
     },
   };

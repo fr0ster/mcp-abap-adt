@@ -144,10 +144,19 @@ function amdpWorld(events: string[]) {
     events.push(`amdp ${call}`);
   };
   /** What the case holds back: a step's acknowledgment. */
-  const hold: { step: Promise<void>; stopAnswers: string } = {
+  const hold: {
+    step: Promise<void>;
+    cancel: Promise<void>;
+    stopAnswers: string;
+    stopWakes: boolean;
+  } = {
     step: Promise.resolve(),
+    // A debuggee's delete, acknowledged once the case lets it.
+    cancel: Promise.resolve(),
     // What the open event read answers once the stop is accepted.
     stopAnswers: AMDP_STOPPED,
+    // `false`: the stop is acknowledged and the open event read stays open.
+    stopWakes: true,
   };
   /** What a request is answered with: its body and headers, once it may be. */
   const answerTo = async (
@@ -177,12 +186,14 @@ function amdpWorld(events: string[]) {
     }
     if (method === 'DELETE' && parts[1] === 'debuggees') {
       said(`delete:${parts[2] ?? ''}`);
+      await hold.cancel;
       return { headers: { location: 'Q3' } };
     }
     if (method === 'DELETE') {
       said('stop');
       // As the system does: an accepted stop answers the open event read.
-      for (const read of reads) read.resolve(hold.stopAnswers);
+      if (hold.stopWakes)
+        for (const read of reads) read.resolve(hold.stopAnswers);
       return { headers: { location: 'Q4' } };
     }
     throw new Error(
@@ -735,8 +746,9 @@ describe("the run's debugger is cleaned up at the run's end", () => {
       await until(() => d.amdp.reads.length === 2);
       d.amdp.reads[1]?.resolve(AMDP_BREAK);
       await until(() => d.amdp.reads.length === 3);
-      // The debuggee stands at the break, its end never reported: the open
-      // event read is answered by nothing but the stop itself.
+      // The debuggee stands at the break, its end never reported, and the
+      // open event read is answered by nothing — not by the stop either.
+      d.amdp.hold.stopWakes = false;
       const at = d.amdp.calls.length;
       if (how === 'stopped' || how === 'cancel')
         void end(d, run, how).catch(() => undefined);
@@ -1828,16 +1840,54 @@ describe('an AMDP session at a break when the run ends: what else is in flight',
     before(d.s.events, 'amdp stop', 'logoff main1');
   });
 
-  it("the stop's final batch carries another debuggee at a break: the cleanup deletes it", async () => {
+  it('a cancel of one debuggee acknowledged after another broke leaves that other on record: the cleanup deletes it', async () => {
     const d = debugStand();
-    const { run } = await atBreak(d);
-    // What the open event read answers once the stop is accepted.
-    d.amdp.hold.stopAnswers = amdpBreak('D2');
-    void d.s.owner.stop(run.started.handle, d.s.runs, 'stop');
+    const { run, handle } = await atBreak(d);
+    const acknowledged = deferred<void>();
+    d.amdp.hold.cancel = acknowledged.promise;
+    run.child.call(2, 'AmdpDebugCancel', { state_handle: handle });
+    await until(() => d.amdp.calls.includes('delete:D1'));
+    // While the cancel of D1 is unanswered, D2 breaks.
+    d.amdp.reads[2]?.resolve(amdpBreak('D2'));
+    await until(() => d.amdp.reads.length === 4);
+    acknowledged.resolve();
+    d.amdp.hold.cancel = Promise.resolve();
+    assert.notEqual((await answered(run.child, 2)).isError, true);
+    run.child.done(0);
     const answer = await ended(run.started);
     assert.equal(answer.cleanup_failures, undefined);
     assert.equal(count(d.amdp.calls, 'delete:D2'), 1, d.amdp.calls.join(', '));
-    before(d.s.events, 'amdp delete:D2', 'logoff main1');
+    before(d.s.events, 'amdp delete:D2', 'amdp stop');
+  });
+
+  it('a compact AMDP session whose event read stays open past the stop: the debuggee known at a break is deleted, the stop sent, and the run logs off and answers', async () => {
+    const d = debugStand();
+    const run = await running(d);
+    run.child.call(1, 'HandlerDebugSession', {
+      kind: 'amdp',
+      operation: 'start',
+    });
+    const handle = handleOf(await answered(run.child, 1));
+    const events = {
+      kind: 'amdp',
+      operation: 'getEvents',
+      state_handle: handle,
+    };
+    run.child.call(2, 'HandlerDebugSession', events);
+    await until(() => d.amdp.reads.length === 1);
+    d.amdp.reads[0]?.resolve(AMDP_BREAK);
+    assert.notEqual((await answered(run.child, 2)).isError, true);
+    // A second read, which nothing answers — not the stop either.
+    run.child.call(3, 'HandlerDebugSession', events, [], 1);
+    await until(() => d.amdp.reads.length === 2);
+    d.amdp.hold.stopWakes = false;
+    const at = d.amdp.calls.length;
+    void d.s.owner.stop(run.started.handle, d.s.runs, 'stop');
+    const answer = await ended(run.started);
+    assert.equal(answer.state, 'stopped');
+    assert.equal(answer.cleanup_failures, undefined);
+    assert.deepEqual(d.amdp.calls.slice(at), ['delete:D1', 'stop']);
+    before(d.s.events, 'amdp stop', 'logoff main1');
   });
 
   it("after the owner's killAll no event read is sent, while the run still joins its sub-run", async () => {
@@ -2001,31 +2051,6 @@ describe("what a run's listens answered, read once", () => {
     await ended(run.started);
     assert.equal(count(d.amdp.calls, 'delete:D1'), 0, d.amdp.calls.join(', '));
     assert.equal(count(d.amdp.calls, 'delete:D2'), 1, d.amdp.calls.join(', '));
-  });
-
-  it('AMDP: a break the open event read answers while the stop is in flight is deleted too', async () => {
-    const d = debugStand();
-    const run = await running(d);
-    run.child.call(1, 'HandlerDebugSession', {
-      kind: 'amdp',
-      operation: 'start',
-    });
-    const handle = handleOf(await answered(run.child, 1));
-    run.child.call(2, 'HandlerDebugSession', {
-      kind: 'amdp',
-      operation: 'getEvents',
-      state_handle: handle,
-    });
-    await until(() => d.amdp.reads.length === 1);
-    // The read answers a break just as the stop is accepted.
-    d.amdp.hold.stopAnswers = AMDP_BREAK;
-    void d.s.owner.stop(run.started.handle, d.s.runs, 'stop');
-    await ended(run.started);
-    assert.ok(
-      d.amdp.calls.indexOf('delete:D1') > d.amdp.calls.indexOf('stop') &&
-        d.amdp.calls.indexOf('stop') >= 0,
-      d.amdp.calls.join(', '),
-    );
   });
 });
 

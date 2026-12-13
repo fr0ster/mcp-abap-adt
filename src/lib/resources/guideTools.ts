@@ -32,6 +32,9 @@ export const GUIDE_TOOL_NAMES: readonly string[] = [
   FIND_TOOL,
 ];
 
+/** Where a tool's schema page lives (`kind` `tool`). */
+export const TOOL_PAGE_PREFIX = 'mcp-abap://guide/tool/';
+
 /** What a guide page is about. */
 export const GUIDE_KINDS = [
   'usecase',
@@ -199,7 +202,7 @@ function findGuide(pages: readonly GuidePage[]): HandlerEntry {
       description: toolDescription({
         tag: 'read-only',
         purpose: purpose(
-          'Start here before a multi-step task (analysis, impact of a change, debugging, development): finds the use case, tool hints, workarounds and ready library scripts this server offers.',
+          'Start here before a multi-step task (analysis, impact of a change, debugging, development): finds the use case, tool hints, workarounds and ready library scripts this server offers, each answered with its uri, kind, group, title and description.',
         ),
       }),
       inputSchema,
@@ -237,28 +240,38 @@ function findGuide(pages: readonly GuidePage[]): HandlerEntry {
 
 /** ReadGuide over `pages`. */
 function readGuide(pages: readonly GuidePage[]): HandlerEntry | undefined {
-  const uris = enumOf(pages.map((page) => page.uri));
+  // The guide and catalog pages in the enum; the tool schema pages, which
+  // FindTool hands out in `schema_uri`, read by URI without growing the
+  // listing (owner, 2026-12-13).
+  const listedPages = pages.filter((page) => page.kind !== 'tool');
+  const uris = enumOf(listedPages.map((page) => page.uri));
   if (uris === undefined) return undefined;
+  const toolPages = pages.some((page) => page.kind === 'tool');
+  const uriSchema = toolPages
+    ? z
+        .union([uris, z.string().startsWith(TOOL_PAGE_PREFIX)])
+        .describe(
+          `The page to read: a guide or a library catalog this server serves, or a tool's schema page (${TOOL_PAGE_PREFIX}<name>) that FindTool answers in schema_uri.`,
+        )
+    : uris.describe(
+        'The page to read: a guide or a library catalog this server serves.',
+      );
   return defineTool(
     {
       name: READ_GUIDE,
       description: toolDescription({
         tag: 'read-only',
         purpose: purpose(
-          'Reads one guide page this server offers: a use case, a tool hint, a workaround or a library catalog.',
+          "Reads one guide page this server offers — a use case, a tool hint, a workaround, a library catalog or a tool's schema page —, answering its uri, kind and text.",
         ),
       }),
-      inputSchema: z.object({
-        uri: uris.describe(
-          'The page to read: a guide or a library catalog this server serves.',
-        ),
-      }),
+      inputSchema: z.object({ uri: uriSchema }),
       outputSchema: z.object({
         uri: z.string().describe('The page read.'),
         kind: z
           .string()
           .describe(
-            'What it is about: usecase, tools, workaround, library or scripts.',
+            'What it is about: usecase, tools, workaround, library, scripts or tool.',
           ),
         text: z.string().describe("The page's text, Markdown."),
       }),
@@ -324,7 +337,7 @@ function findTool(cards: readonly ToolCard[]): HandlerEntry | undefined {
       description: toolDescription({
         tag: 'read-only',
         purpose: purpose(
-          'Finds the tools this server serves for an action, an object, a use case or a few words, each with what it is for and the tool hint that lists it.',
+          'Finds the tools this server serves for an action, an object, a use case or a few words, each answered with its name, group, actions, objects, purpose and hint_uri, and for a tool only scripts call its call and schema_uri.',
         ),
       }),
       inputSchema,

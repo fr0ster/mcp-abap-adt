@@ -337,6 +337,64 @@ describe('FindGuide, ReadGuide and FindTool', () => {
     }
   });
 
+  it('ReadGuide lists no tool schema page in its enum on tiny, yet reads one', async () => {
+    const served = await connect(tinyToolSet);
+    try {
+      const tools = await toolsOf(served.client);
+      const uri = member(
+        member(tools.get('ReadGuide')?.inputSchema, 'properties'),
+        'uri',
+      );
+      const variants = member(uri, 'anyOf');
+      const enums = [uri, ...(Array.isArray(variants) ? variants : [])].flatMap(
+        (each) => {
+          const values = member(each, 'enum');
+          return Array.isArray(values) ? values : [];
+        },
+      );
+      assert.ok(enums.includes('mcp-abap://guide/index'), JSON.stringify(uri));
+      assert.equal(
+        enums.some((value) =>
+          String(value).startsWith('mcp-abap://guide/tool/'),
+        ),
+        false,
+      );
+      const page = await call(served.client, 'ReadGuide', {
+        uri: 'mcp-abap://guide/tool/GetClass',
+      });
+      assert.equal(page.isError, false, page.text);
+      assert.ok(
+        stringOf(page.json, 'text').includes('## Arguments'),
+        page.text,
+      );
+      const missing = await call(served.client, 'ReadGuide', {
+        uri: 'mcp-abap://guide/tool/NoSuchTool',
+      });
+      assert.equal(missing.isError, true);
+      assert.ok(missing.text.includes('resource_not_available'), missing.text);
+    } finally {
+      await served.close();
+    }
+  });
+
+  it('name the fields they answer in their descriptions', async () => {
+    const served = await connect(fullToolSet);
+    try {
+      const tools = await toolsOf(served.client);
+      assert.ok(
+        tools
+          .get('FindGuide')
+          ?.description?.includes('uri, kind, group, title and description'),
+      );
+      assert.ok(
+        tools.get('ReadGuide')?.description?.includes('uri, kind and text'),
+      );
+      assert.ok(tools.get('FindTool')?.description?.includes('schema_uri'));
+    } finally {
+      await served.close();
+    }
+  });
+
   it('FindTool gives tiny’s matches their call from a script', async () => {
     const served = await connect(tinyToolSet);
     try {

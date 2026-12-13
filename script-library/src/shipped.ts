@@ -3367,4 +3367,18 @@ resources the corpus (each unit's full code, each object's outline, the dynamic-
 the index) and \`<corpus> / call graph\`. The candidates are the calls the graph cannot follow.
 `,
   },
+  {
+    group: 'development',
+    text: `Scripts that change ABAP objects: create, write, check, activate and test, each step through the
+tools of this server, stopping at the first failed step. The group holds no script yet; until it
+does, the guides' development use cases say how to do this work with scripts of your own.
+`,
+  },
+  {
+    group: 'support',
+    text: `Scripts that help find why something fails or is slow: short dumps, the debugger, profiler traces
+and logs. The group holds no script yet; until it does, the guides' support use cases say how to do
+this work with scripts of your own.
+`,
+  },
 ];

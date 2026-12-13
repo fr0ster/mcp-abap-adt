@@ -6959,8 +6959,10 @@ SAP once and kept in resources.
   - An **enhancement implementation** (core): the enhancements hooking the standard objects the
     walk reached one step outside, kept when they are in the development's requests or package
     hierarchy, each a development unit \`ENHO <NAME> / enhancement <NAME>: full code\`, linked to the
-    object it hooks. Compact reads no enhancement: each one in the development's requests is a
-    gap.
+    object it hooks. An enhancement implementation of the development's packages (one read of
+    their contents) or requests that no such read answered — a class enhancement among them,
+    which the enhancement read does not answer — is listed as the development's, its source
+    unread, a gap; compact reads no enhancement and lists each one so.
   - The index marks them \`kind: modification | enhancement\`, with \`changes\`, the standard object
     they change.
 - **\`name\`** (optional) names the corpus; by default \`<TYPE> <root> and what it reaches\`,

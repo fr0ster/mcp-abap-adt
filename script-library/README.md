@@ -45,12 +45,14 @@ Everything is decided from the server's `ProviderView` when it is asked:
   call, and the script ends with that error; the catalog does not check values.
 - **Hidden.** A hidden script is not in its catalog — neither its block nor its use section — and
   reading or running it by its URI answers `resource_not_available`, from the model and from a
-  script. A catalog with no visible script is neither listed nor read.
+  script. A catalog with no visible script is neither listed nor read. A script's run of any URI
+  beyond the server's nesting depth is refused `script_nesting_depth` before anything is read, so
+  that answer says nothing about the URI either.
 - **The example** is the shallowest run the view allows: the model's own run
   (`RunScript({ script_uri, args })`, `HandlerScriptRun` on compact) where the model can run it by
   its URI; else one level deep, a script running it (`mcp.call('RunScript', { script_uri, args })`).
-  Never deeper. The args name each of the script's args, and `parallel: <n>` with the server's
-  session keys per run where that is known.
+  Never deeper. The args name each of the script's args; a script that declares `parallel` gets
+  `parallel: <n>`, the server's session keys per run, where that is known.
 
 ## The header
 
@@ -79,7 +81,9 @@ code, and `parseHeader(code)` returns the header or the tags it misses.
 | `@set core\|compact` | The set of tools the script is written for. Required. |
 | `@group` | The group it belongs to. Required. |
 
-A line that is not a tag continues the `@summary`, `@returns` or `@arg` above it.
+A line that is not a tag continues the `@summary`, `@returns` or `@arg` above it. The `@set` and
+`@group` must be the script's directories (`scripts/<group>/<set>/`): `npm run library:generate`
+refuses a script whose header says otherwise, naming its file.
 
 ## `USE.md`
 
@@ -91,7 +95,8 @@ Each group has a handwritten `scripts/<group>/USE.md`, its catalog's text:
 - **composition sections**, headed `## composition: <name>, <name>…`: how the named scripts combine,
   in which order and what passes between them. They are rendered after the single ones.
 
-A section is rendered only when every script it names is visible.
+A section is rendered only when every script it names is visible. A `## ` line inside a fenced code
+block (`` ``` `` or `~~~`, closed by a run of the same character at least as long) is not a heading.
 
 ## Adding a script
 

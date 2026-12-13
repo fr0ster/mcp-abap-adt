@@ -368,3 +368,65 @@ describe('fix round 2', () => {
     assert.ok(two.includes('In one script'), two);
   });
 });
+
+describe('the index: how to find what you need', () => {
+  /** The section's text: from its heading to the next `## `. */
+  function sectionOf(index: string): string {
+    const start = index.indexOf('## How to find what you need\n');
+    assert.ok(start !== -1, index);
+    const end = index.indexOf('\n## ', start + 1);
+    return index.slice(start, end === -1 ? undefined : end);
+  }
+
+  it('heads the index and names the use cases, the tool search and the library', async () => {
+    const index = textOf(await core(), 'index');
+    assert.ok(
+      index.indexOf('## How to find what you need') <
+        index.indexOf('## Start here'),
+      index,
+    );
+    const section = sectionOf(index);
+    for (const piece of [
+      '`mcp-abap://guide/usecase/<group>/<name>`',
+      '`ListResources`',
+      '`query: "impact"`',
+      '`query: "debug"`',
+      '`mcp-abap://guide/tool-search`',
+      '`mcp-abap://library/<group>`',
+    ]) {
+      assert.ok(section.includes(piece), `${piece}\n${section}`);
+    }
+  });
+
+  it('names only what this server serves', async () => {
+    const noList = sectionOf(
+      textOf(await core({ denied: ['ListResources'] }), 'index'),
+    );
+    assert.equal(noList.includes('ListResources'), false, noList);
+    assert.equal(noList.includes('query'), false, noList);
+    const noLibrary = guidesProvider().read(`${PREFIX}index`, await core());
+    assert.ok(noLibrary !== undefined);
+    assert.equal(
+      sectionOf(noLibrary.text).includes('mcp-abap://library'),
+      false,
+      noLibrary.text,
+    );
+    const allowed = await core({
+      allowed: [
+        'GetWhereUsed',
+        'SearchSource',
+        'RunScript',
+        'ReadResource',
+        'ListResources',
+        'WriteResource',
+      ],
+    });
+    const section = sectionOf(textOf(allowed, 'index'));
+    assert.ok(section.includes('`query: "impact"`'), section);
+    assert.equal(section.includes('debug'), false, section);
+    const tiny = sectionOf(
+      textOf(await core({ denied: ['DescribeByList'] }), 'index'),
+    );
+    assert.ok(tiny.includes('tool-search'), tiny);
+  });
+});

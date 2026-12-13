@@ -55,7 +55,12 @@ function textOf(
 function urisIn(text: string): string[] {
   const uris: string[] = [];
   for (const piece of text.split('`')) {
-    if (piece.startsWith('mcp-abap://') && !piece.includes(' ')) {
+    // A pattern (`…/<group>/<name>`) names a family of URIs, not one.
+    if (
+      piece.startsWith('mcp-abap://') &&
+      !piece.includes(' ') &&
+      !piece.includes('<')
+    ) {
       uris.push(piece);
     }
   }

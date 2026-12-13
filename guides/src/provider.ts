@@ -288,6 +288,66 @@ function indexLine(entry: {
   return `- \`${entry.uri}\` — ${entry.description ?? ''}`;
 }
 
+/**
+ * The index's "How to find what you need" (owner, 2026-12-13): how to get
+ * from a task to its guidance. Each item names a tool, a page or a `query`
+ * word only where this server serves it; none where nothing is left.
+ */
+function findingLines(
+  view: ProviderView,
+  guides: readonly { readonly guide: Guide }[],
+  catalogs: readonly ProviderEntry[],
+): string[] {
+  const shown = (name: string) =>
+    guides.some((each) => each.guide.name === name);
+  const useCases = guides.some((each) => each.guide.layer === 'usecase');
+  const hints = guides.some((each) => each.guide.layer === 'tools');
+  const list = view.modelTools.has('ListResources');
+  // A `query` word only where a page it finds is served.
+  const words = [
+    ...(shown('usecase/analytics/change-impact') ? ['impact'] : []),
+    ...(shown('usecase/support/debug') ? ['debug'] : []),
+  ];
+  const items: string[] = [];
+  if (useCases) {
+    const search = list
+      ? ` Find it with \`ListResources\` and \`query\` words from the task${
+          words.length === 0
+            ? ''
+            : ` (${words.map((word) => `\`query: "${word}"\``).join(', ')})`
+        }: the words are matched in the URI and the description.`
+      : '';
+    items.push(
+      `Start from the task: read the use case nearest to it (\`${GUIDE_PREFIX}usecase/<group>/<name>\`).${search}`,
+    );
+    if (hints) {
+      items.push(
+        'From the use case, open only the tool hints of the groups it names, not every group.',
+      );
+    }
+  }
+  if (shown('tool-search')) {
+    items.push(
+      `To pick a tool for a step, search \`${GUIDE_PREFIX}tool-search\` (each tool's keywords and purpose)${
+        list ? ', or `ListResources` with `query`' : ''
+      }.`,
+    );
+  }
+  if (catalogs.length > 0) {
+    items.push(
+      'The library catalog (`mcp-abap://library/<group>`) lists the ready scripts, each with its URI.',
+    );
+  }
+  return items.length === 0
+    ? []
+    : [
+        '',
+        '## How to find what you need',
+        '',
+        ...items.map((item) => `- ${item}`),
+      ];
+}
+
 /** The index of `guides` and the library's catalogs, each layer under its heading. */
 function indexText(
   view: ProviderView,
@@ -318,6 +378,7 @@ function indexText(
   const lines: string[] = [
     '# Guides',
     ...(intro.length === 0 ? [] : ['', intro.join(' ')]),
+    ...findingLines(view, guides, catalogs),
   ];
   for (const layer of LAYERS) {
     const own = guides.filter((each) => each.guide.layer === layer);

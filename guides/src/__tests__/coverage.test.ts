@@ -66,6 +66,11 @@ async function everySet(): Promise<Served[]> {
   return served;
 }
 
+/** Whether `value` is an array: its items still unknown. */
+function isList(value: unknown): value is readonly unknown[] {
+  return Array.isArray(value);
+}
+
 /** The values of a JSON schema's property `field`'s `enum`, read with checks. */
 function enumOf(schema: unknown, field: string): string[] {
   if (typeof schema !== 'object' || schema === null) return [];
@@ -74,7 +79,7 @@ function enumOf(schema: unknown, field: string): string[] {
   const property: unknown = Reflect.get(properties, field);
   if (typeof property !== 'object' || property === null) return [];
   const values: unknown = Reflect.get(property, 'enum');
-  return Array.isArray(values)
+  return isList(values)
     ? values.filter((value): value is string => typeof value === 'string')
     : [];
 }

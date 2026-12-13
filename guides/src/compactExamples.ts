@@ -1,0 +1,107 @@
+/**
+ * The compact guides' examples: per tool, the least arguments of a route
+ * (its dispatch value, when it has one) that the call takes as shown, each
+ * checked against the handler's code and its registered schema
+ * (`examples.test.ts` runs every one through the schema's own rules on
+ * each variant that offers its route). A guide shows a tool's first example
+ * whose route the caller's registered schema still offers; a tool or route
+ * with none here shows no example rather than a wrong one. A value in
+ * angle brackets comes from an earlier answer; the names are examples.
+ */
+
+/** An argument value as an example writes it. */
+export type ExampleValue =
+  | string
+  | number
+  | boolean
+  | readonly ExampleValue[]
+  | { readonly [key: string]: ExampleValue };
+
+/** One example: the arguments of a call, its dispatch value among them. */
+export type Example = Readonly<Record<string, ExampleValue>>;
+
+export const COMPACT_EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
+  HandlerGet: [
+    { object_type: 'CLASS', class_name: 'ZCL_DEMO' },
+    { object_type: 'PROGRAM', program_name: 'ZDEMO' },
+    { object_type: 'INTERFACE', interface_name: 'ZIF_DEMO' },
+    { object_type: 'DDL', ddl_name: 'ZI_DEMO' },
+    { object_type: 'TABLE', table_name: 'ZDEMO_TAB' },
+    // A package has no source: its contents are read.
+    { object_type: 'PACKAGE', package_name: 'ZDEMO', part: 'contents' },
+  ],
+  HandlerGetPartial: [
+    { object_type: 'CLASS', object_name: 'ZCL_DEMO' },
+    { object_type: 'PROGRAM', object_name: 'ZDEMO' },
+    { object_type: 'INTERFACE', object_name: 'ZIF_DEMO' },
+  ],
+  HandlerGetData: [{ object_name: 'ZDEMO_TAB', max_rows: 100 }],
+  HandlerSystem: [
+    { action: 'search_object', object_name: 'ZCL_DEMO*' },
+    { action: 'search_source', query: 'demo', packages: ['ZDEMO'] },
+    { action: 'where_used', object_name: 'ZCL_DEMO', object_type: 'class' },
+    { action: 'package_tree', package_name: 'ZDEMO' },
+    { action: 'keyword_documentation', query: 'SELECT' },
+    { action: 'transports' },
+    { action: 'atc_findings', worklist_id: '<worklist_id>' },
+    { action: 'atc_results', created_by: '*' },
+    { action: 'atc_result', display_id: '<display_id>' },
+  ],
+  HandlerLock: [
+    { object_type: 'CLASS', action: 'lock', object_name: 'ZCL_DEMO' },
+    { object_type: 'PROGRAM', action: 'lock', object_name: 'ZDEMO' },
+  ],
+  HandlerUpdate: [
+    {
+      object_type: 'CLASS',
+      class_name: 'ZCL_DEMO',
+      source_code: '<the whole source>',
+      lock_handle: '<lock_handle>',
+    },
+  ],
+  HandlerActivate: [
+    { object_type: 'CLASS', object_name: 'ZCL_DEMO' },
+    { object_type: 'PROGRAM', object_name: 'ZDEMO' },
+  ],
+  HandlerValidate: [{ object_type: 'CLASS', object_name: 'ZCL_DEMO' }],
+  HandlerCreate: [
+    {
+      object_type: 'CLASS',
+      class_name: 'ZCL_DEMO',
+      package_name: 'ZDEMO',
+      description: 'Demo class',
+    },
+  ],
+  HandlerDeletionCheck: [{ object_type: 'CLASS', object_name: 'ZCL_DEMO' }],
+  HandlerDelete: [{ object_type: 'CLASS', class_name: 'ZCL_DEMO' }],
+  HandlerCheckRun: [
+    { object_type: 'CLASS', object_name: 'ZCL_DEMO' },
+    { object_type: 'PROGRAM', object_name: 'ZDEMO' },
+  ],
+  HandlerUnitTestStatus: [{ run_id: '<run_id>' }],
+  HandlerUnitTestResult: [{ run_id: '<run_id>' }],
+  HandlerCdsUnitTestStatus: [{ run_id: '<run_id>' }],
+  HandlerCdsUnitTestResult: [{ run_id: '<run_id>' }],
+  HandlerServiceBindingListTypes: [{}],
+  HandlerTransportCreate: [{ description: 'Demo change' }],
+  HandlerTransportSortAndCompress: [{ transport_number: '<task number>' }],
+  HandlerAbapGitGet: [{ action: 'repos' }],
+  HandlerProfileList: [{}],
+  HandlerProfileView: [{ trace_id_or_uri: '<trace id>', view: 'hitlist' }],
+  HandlerProfileRun: [{ target_type: 'CLASS', class_name: 'ZCL_DEMO' }],
+  HandlerDumpList: [{}],
+  HandlerDumpView: [{ dump_id: '<dump_id>' }],
+  HandlerDebugSession: [{ kind: 'abap', operation: 'checkListener' }],
+  HandlerScriptRun: [{ script_uri: '<script uri>' }],
+  HandlerScriptRuns: [{ runs: [{ script_uri: '<script uri>' }] }],
+  HandlerScriptGet: [{}],
+  HandlerScriptStop: [{ handle: '<handle>' }],
+  WriteScript: [{ script: '<the program>' }],
+  ListResources: [{ query: 'library' }],
+  ReadResource: [{ uri: '<uri>' }],
+  WriteResource: [{ text: '<text>' }],
+  DiscardResource: [{ uri: '<uri>' }],
+  HandlerBatch: [{ action: 'begin' }],
+  HandlerLeftoverSessionList: [{}],
+  HandlerLeftoverSessionLogoff: [{ handle: '<handle>' }],
+};

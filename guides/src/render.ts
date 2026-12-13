@@ -8,6 +8,11 @@
  * the type system, read with checks.
  */
 import type { ProviderView, ViewTool } from '@mcp-abap-adt/lib/embeddable';
+import {
+  COMPACT_EXAMPLES,
+  type Example,
+  type ExampleValue,
+} from './compactExamples.js';
 import type { OperationTool, Particular } from './compactOperations.js';
 
 /** The fields a compact tool dispatches on, as its schemas name them. */
@@ -25,9 +30,14 @@ function memberOf(value: unknown, key: string): unknown {
     : undefined;
 }
 
+/** Whether `value` is an array: its items still unknown. */
+function isList(value: unknown): value is readonly unknown[] {
+  return Array.isArray(value);
+}
+
 /** The strings of `value`, when it is an array; else none. */
 function stringsOf(value: unknown): string[] {
-  return Array.isArray(value)
+  return isList(value)
     ? value.filter((item): item is string => typeof item === 'string')
     : [];
 }
@@ -71,27 +81,6 @@ export function firstSentence(description: string): string {
     }
   }
   return line.trim();
-}
-
-/** An argument's placeholder in an example, by its schema's type. */
-function placeholderOf(schema: unknown, field: string): string {
-  const property = propertyOf(schema, field);
-  const values = stringsOf(memberOf(property, 'enum'));
-  const first = values[0];
-  if (first !== undefined) return `'${first}'`;
-  switch (memberOf(property, 'type')) {
-    case 'array':
-      return '[…]';
-    case 'object':
-      return '{…}';
-    case 'number':
-    case 'integer':
-      return '1';
-    case 'boolean':
-      return 'true';
-    default:
-      return "'…'";
-  }
 }
 
 /** `{ a, b }`: the arguments a call names, or `{}`. */
@@ -175,31 +164,68 @@ function valueList(field: string, values: readonly string[]): string {
   return `${field} ${values.map((value) => `\`${value}\``).join(', ')}`;
 }
 
-/** An example of `tool`'s arguments: its first dispatch value, then its required arguments. */
-function exampleArguments(
+/** Whether an example value is a list. */
+function isExampleList(value: ExampleValue): value is readonly ExampleValue[] {
+  return Array.isArray(value);
+}
+
+/** An example value as a call writes it. */
+function written(value: ExampleValue): string {
+  if (typeof value === 'string') return `'${value}'`;
+  if (typeof value === 'number' || typeof value === 'boolean') {
+    return String(value);
+  }
+  if (isExampleList(value)) return `[${value.map(written).join(', ')}]`;
+  return argumentList(
+    Object.entries(value).map(([key, item]) => `${key}: ${written(item)}`),
+  );
+}
+
+/**
+ * The example of `name` for one caller: the hand table's first whose route
+ * — its value of each dispatch field the tool's schema lists values for —
+ * is among `values`, the values that caller's registered schema offers
+ * within the entry. `undefined` where none is (no example rather than a
+ * wrong one).
+ */
+function exampleOf(
+  name: string,
   tool: ViewTool,
   values: ReadonlyMap<string, readonly string[]>,
-): string {
-  const named: string[] = [];
-  const seen = new Set<string>();
-  for (const [field, offered] of values) {
-    const first = offered[0];
-    if (first === undefined) continue;
-    named.push(`${field}: '${first}'`);
-    seen.add(field);
+): string | undefined {
+  const routed = (example: Example) =>
+    DISPATCH_FIELDS.every((field) => {
+      if (enumOf(tool.inputSchema, field).length === 0) return true;
+      const value = example[field];
+      if (value === undefined) return true;
+      return (
+        typeof value === 'string' && (values.get(field) ?? []).includes(value)
+      );
+    });
+  const example = (COMPACT_EXAMPLES[name] ?? []).find(routed);
+  if (example === undefined) return undefined;
+  return argumentList(
+    Object.entries(example).map(([key, value]) => `${key}: ${written(value)}`),
+  );
+}
+
+/**
+ * The first example of `name` whose route `tool`'s registered schema
+ * offers, as a call writes its arguments; `undefined` where none is.
+ */
+export function toolExample(name: string, tool: ViewTool): string | undefined {
+  const values = new Map<string, readonly string[]>();
+  for (const field of DISPATCH_FIELDS) {
+    values.set(field, enumOf(tool.inputSchema, field));
   }
-  for (const field of requiredOf(tool.inputSchema)) {
-    if (seen.has(field)) continue;
-    named.push(`${field}: ${placeholderOf(tool.inputSchema, field)}`);
-  }
-  return argumentList(named);
+  return exampleOf(name, tool, values);
 }
 
 /** A tool as a compact guide lists it: its heading, line, values and example. */
 export function compactEntry(name: string, left: EntryValues): string {
+  // No description sentence: on compact it lists every type or action the
+  // tool serves, which the values line already says within this guide.
   const lines: string[] = [`### ${name}`];
-  const tool = left.model ?? left.script;
-  if (tool !== undefined) lines.push(firstSentence(tool.description));
   if (left.model !== undefined) {
     for (const [field, values] of left.modelValues) {
       lines.push(
@@ -217,9 +243,10 @@ export function compactEntry(name: string, left: EntryValues): string {
     if (scriptOnly.length > 0) {
       lines.push(`- From a script only: ${scriptOnly.join('; ')}`);
     }
-    lines.push(
-      `- Example: \`${name}(${exampleArguments(left.model, left.modelValues)})\``,
-    );
+    const example = exampleOf(name, left.model, left.modelValues);
+    if (example !== undefined) {
+      lines.push(`- Example: \`${name}(${example})\``);
+    }
   } else if (left.script !== undefined) {
     const scriptValues = [...left.scriptValues].map(([field, values]) =>
       valueList(field, values),
@@ -227,8 +254,11 @@ export function compactEntry(name: string, left: EntryValues): string {
     if (scriptValues.length > 0) {
       lines.push(`- From a script only: ${scriptValues.join('; ')}`);
     }
+    const example = exampleOf(name, left.script, left.scriptValues);
     lines.push(
-      `- Only from a script: \`mcp.call('${name}', ${exampleArguments(left.script, left.scriptValues)})\``,
+      example === undefined
+        ? '- Only from a script.'
+        : `- Only from a script: \`mcp.call('${name}', ${example})\``,
     );
   }
   return lines.join('\n');

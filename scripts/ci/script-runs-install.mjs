@@ -179,7 +179,8 @@ const PROVIDED = ['mcp-abap://guide/index', 'mcp-abap://library/analytics'];
  * Starts `bin` over stdio in `work` and reads each of `PROVIDED` with
  * `resources/read`; answers, per URI, the length of the text it read (0 for
  * none) and the error the server answered, if any. The child is killed once
- * every answer came; no timer — CI's job cap bounds a hang.
+ * every answer came, or at once on a stdout line that is not JSON-RPC (the
+ * promise then rejects after the exit); no timer — CI's job cap bounds a hang.
  */
 function readProvided(bin, work) {
   return new Promise((resolve, reject) => {
@@ -189,6 +190,9 @@ function readProvided(bin, work) {
       stdio: ['pipe', 'pipe', 'pipe'],
     });
     const read = {};
+    // A line on stdout that is not JSON-RPC: the probe's failure, raised
+    // once the child is gone, so main's cleanup still runs.
+    let malformed;
     let pending = '';
     let stderr = '';
     const send = (message) =>
@@ -199,12 +203,21 @@ function readProvided(bin, work) {
     child.stdout.on('data', (chunk) => {
       pending += chunk;
       let end = pending.indexOf('\n');
-      while (end >= 0) {
+      while (end >= 0 && malformed === undefined) {
         const line = pending.slice(0, end).trim();
         pending = pending.slice(end + 1);
         end = pending.indexOf('\n');
         if (line === '') continue;
-        const message = JSON.parse(line);
+        let message;
+        try {
+          message = JSON.parse(line);
+        } catch {
+          malformed = new Error(
+            'mcp-abap-adt from the install wrote a line to stdout that is not JSON-RPC',
+          );
+          child.kill();
+          return;
+        }
         if (message.id === 0) {
           send({ method: 'notifications/initialized' });
           for (const [index, uri] of PROVIDED.entries()) {
@@ -222,7 +235,10 @@ function readProvided(bin, work) {
       }
     });
     child.on('error', reject);
-    child.on('exit', () => resolve({ read, stderr }));
+    child.on('exit', () => {
+      if (malformed !== undefined) reject(malformed);
+      else resolve({ read, stderr });
+    });
     send({
       id: 0,
       method: 'initialize',

@@ -720,6 +720,20 @@ registered for the model and for scripts, after allow, deny, script-only and the
 The guides add no check of their own. A pair the schema still offers but the lists deny (a value
 the schema cannot drop) is refused at the call, as for any caller.
 
+## Script library
+
+The script library (`mcp-abap://library/…`, [its README](../../script-library/README.md)) follows the
+same decision, by tool. A library script declares in its header (`@calls`) the tools it calls:
+
+- it is shown in its group's catalog only where every one of those tools is among the tools scripts
+  may call on this server, and where it can be run by its URI — by the model, or by a script;
+- a hidden script is named nowhere in its catalog, and `ReadResource` or a run of its URI answers
+  `resource_not_available`, from the model and from a script; a catalog with no script left is
+  neither listed nor read.
+
+The library checks tools, not values: a call of an object type or an action the lists deny is
+refused at the call, and the script ends with that error.
+
 ## Embedding
 
 `BaseMcpServer` / `EmbeddableMcpServer` and `HandlerExporter` take an optional `accessChecks`

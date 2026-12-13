@@ -9,7 +9,7 @@ How a release of this repository is made. Two things happen, and only one of the
   (`provenance` finds the merged PR's CI run on the tagged tree), then creates a GitHub Release
   with generated notes. It attaches no files.
 
-## The twenty-four packages
+## The twenty-five packages
 
 In publish order, which is dependency order: the order of `tools/release-dirs.json`, the one list
 `scripts/publish-all.sh`, `scripts/verify-registry.mjs` and the install tests read. "Peers" are
@@ -21,6 +21,7 @@ In publish order, which is dependency order: the order of `tools/release-dirs.js
 | `background-runs-memory/` | `@mcp-abap-adt/background-runs-memory` | — | `lib` |
 | `script-runs/` | `@mcp-abap-adt/script-runs` (`engines` `>=22.0.0`; scripts run on 22.13 or later) | — (`quickjs-wasi`, exactly `3.7.1`) | `lib` |
 | `guides/` | `@mcp-abap-adt/guides` | — | `lib` |
+| `script-library/` | `@mcp-abap-adt/script-library` | — | `lib` |
 | `responsible-rules/` | `@mcp-abap-adt/responsible-rules` | — | `lib` |
 | `compact-readonly-entries/` | `@mcp-abap-adt/compact-readonly-entries` | — | `lib` |
 | `compact-modify/` | `@mcp-abap-adt/compact-modify` | — | `lib` |
@@ -61,7 +62,7 @@ so that no package goes out on top of a dependency that is missing.
 The version bump goes into the pull request that carries the change — there are no release
 branches.
 
-1. **Bump every manifest** — the twenty-four listed — and in each, the ranges on sibling packages
+1. **Bump every manifest** — the twenty-five listed — and in each, the ranges on sibling packages
    (`@mcp-abap-adt/lib`, `background-runs-memory`, `script-runs`, `responsible-rules`, `server-runtime`,
    `compact-readonly-entries`, `compact-modify`), in `dependencies`, `peerDependencies` and
    `devDependencies` alike, so they accept the new versions. A manifest left at an old version is silently skipped by the
@@ -95,10 +96,10 @@ branches.
    npm ci --ignore-scripts   # as the workflows do: no dependency's install script runs
    npm run prepare           # only to install this checkout's git hook (husky): it runs
                              # `biome check --staged` on the staged files, then the build
-   npm run build          # all twenty-four packages
+   npm run build          # all twenty-five packages
    npm run test:check
    npm test               # every package's suites, once
-   npm run test:install   # binSmoke (packs all twenty-four, installs them, runs the sixteen bins)
+   npm run test:install   # binSmoke (packs all twenty-five, installs them, runs the sixteen bins)
                           # and the install matrix (one lib per process in every layout)
    npm --prefix server-runtime run test:check
    npm --prefix server run test:check
@@ -168,10 +169,10 @@ branches.
    npm run release:verify               # the root package.json's version
    npm run release:verify -- <version>  # another one
    ```
-   `scripts/verify-registry.mjs` takes the twenty-four packages from `tools/release-dirs.json` and
+   `scripts/verify-registry.mjs` takes the twenty-five packages from `tools/release-dirs.json` and
    checks each `<name>@<version>` with `npm view`. While any is not visible yet it says
    `not visible yet` with the count and exits `2`: the registry can lag a few minutes behind a
-   publish, so run it again (it does not wait itself). Then it installs all twenty-four together
+   publish, so run it again (it does not wait itself). Then it installs all twenty-five together
    into a fresh temporary directory outside the repository (`npm install --ignore-scripts`),
    fails on any `"link": true` in the lockfile and on any package not resolved from
    `https://registry.npmjs.org/`, reports the installed `adt-clients`, `adt-strategies` and
@@ -251,7 +252,7 @@ branches.
   (Ubuntu / Node 22), Biome lint (root and each package's `lint:check`) and the type-checks (root
   and each package's `test:check`); once, in `release-checks` (Ubuntu / Node 22),
   `npm audit --audit-level=moderate` (the whole tree, dev dependencies included), the script
-  runner from a packed install (`scripts/ci/script-runs-install.mjs`), `npm pack` of all twenty-four
+  runner from a packed install (`scripts/ci/script-runs-install.mjs`), `npm pack` of all twenty-five
   packages and the sixteen Docker images built from those tarballs and checked
   (`scripts/ci/check-images.mjs`) — that the release packs, installs and its sixteen bins answer
   `--version` and `--help` is the install tests' in the Ubuntu / Node 22 cell (`installMatrix`,

@@ -4,7 +4,7 @@ Technical documentation about the system architecture, design decisions, and int
 
 ## Packages
 
-The repository holds twenty-four npm packages (not npm workspaces; each is built and published by path):
+The repository holds twenty-five npm packages (not npm workspaces; each is built and published by path):
 
 | Directory | Package | Role |
 |---|---|---|
@@ -14,6 +14,7 @@ The repository holds twenty-four npm packages (not npm workspaces; each is built
 | `background-runs-memory/` | `@mcp-abap-adt/background-runs-memory` | The in-memory store of background runs (`IBackgroundRuns` of lib); every server package depends on it, and server-runtime's launchers create it |
 | `script-runs/` | `@mcp-abap-adt/script-runs` | Script runs (26.2.0): the runner — a model's JavaScript program over QuickJS in a child process under Node's permission model —, its launch, the in-memory store (`IScriptRuns` of lib) and `scriptRunOwner`; every server package depends on it, and server-runtime's launchers create the owner (Node 22.13 or later) |
 | `guides/` | `@mcp-abap-adt/guides` | The guides (`mcp-abap://guide/…`): one `ResourceProvider` of lib serving an index, the script hint, the tool-search index and one guide per object class (core, tiny) or operation (compact), computed from the server's provider view |
+| `script-library/` | `@mcp-abap-adt/script-library` | The script library (`mcp-abap://library/…`): one `ResourceProvider` of lib serving ready scripts (core and compact versions, from `scripts/`, shipped as the generated `src/shipped.ts`) and one catalog per group, filtered by the server's provider view |
 | `responsible-rules/` | `@mcp-abap-adt/responsible-rules` | The rules that make a connection's responsible, user and system from its `systeminformation` (`SystemContextRules` of lib), and the system type the binaries require; every server package depends on it, and server-runtime's launchers pass them; lib applies none |
 | `compact-readonly-entries/`, `compact-modify/` | `@mcp-abap-adt/compact-readonly-entries`, `@mcp-abap-adt/compact-modify` | The two halves of the compact tool set |
 | `http/`, `sse/` | `@mcp-abap-adt/http`, `@mcp-abap-adt/sse` | The `mcp-abap-adt-http` and `mcp-abap-adt-sse` commands: their bins and versions; their exports re-export server-runtime's http and sse paths |

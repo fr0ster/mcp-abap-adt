@@ -107,7 +107,9 @@ function insideScript(view: ProviderView): string {
   const wait = debuggerWaitOf(view);
   if (wait !== undefined) {
     lines.push(
-      `   - The debugger works in a script too: ${wait} holds its session, so start the code under debug on another session, without awaiting it first.`,
+      view.sessionKeys !== undefined && view.sessionKeys >= 2
+        ? `   - The debugger works in a script too: ${wait} holds its session, so start the code under debug on another session, without awaiting it first.`
+        : `   - The debugger works in a script too, but ${wait} holds the script's one session: start the code under debug by a separate call or run.`,
     );
   }
   return lines.join('\n');

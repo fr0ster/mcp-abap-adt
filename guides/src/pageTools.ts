@@ -111,6 +111,7 @@ export const PUBLISH_SRVB = tool(
 export const TABLE_READ: ToolNames = {
   core: 'GetTableContents',
   compact: 'HandlerGetData',
+  compactProperty: 'object_name',
 };
 /** An ABAP SQL SELECT: on compact, `HandlerGetData` with `sql_query`. */
 export const SQL_READ: ToolNames = {

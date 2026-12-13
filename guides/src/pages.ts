@@ -47,6 +47,8 @@ export type Link =
   | { readonly scriptsGuide: true }
   /** Served where any one of them is; never named. */
   | { readonly anyOf: readonly Link[] }
+  /** Served where a script run has at least this many session keys; never named. */
+  | { readonly sessionKeys: number }
   /** On the set `on`, served where `link` is; on the other, always; never named. */
   | { readonly on: ProviderSetKind; readonly link: Link };
 
@@ -159,6 +161,10 @@ function named(links: Links, link: Link): string | undefined {
     return link.anyOf.some((each) => named(links, each) !== undefined)
       ? ''
       : undefined;
+  }
+  if ('sessionKeys' in link) {
+    const keys = links.view.sessionKeys;
+    return keys !== undefined && keys >= link.sessionKeys ? '' : undefined;
   }
   if ('on' in link) {
     return link.on !== links.view.setKind ||

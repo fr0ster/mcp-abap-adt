@@ -46,6 +46,8 @@ export interface UseCase extends Page {
 }
 
 const CORPUS = { script: 'analytics/corpus' } as const;
+/** Two session keys per script run: a script can listen on one and run the code on the other. */
+const TWO_KEYS = { sessionKeys: 2 } as const;
 const CALL_GRAPH = { script: 'analytics/call-graph' } as const;
 const DEPENDENCY_GRAPH = { script: 'analytics/dependency-graph' } as const;
 
@@ -272,14 +274,26 @@ export const USE_CASES: readonly UseCase[] = [
       {
         only: 'core',
         text: 'In one script: start listening and wait on one session, and start the code on another, without awaiting it first; when it stops, read the stack and the variables that matter, step, then stop the debugger.',
-        needs: [LISTEN, DEBUG_WAIT],
+        needs: [LISTEN, DEBUG_WAIT, TWO_KEYS],
         see: [{ scriptsGuide: true }],
+      },
+      {
+        only: 'core',
+        text: 'Start listening and wait in one call or script, and start the code by a separate call or run, without awaiting it from the waiting one: a script with one session key cannot run it beside the wait. When it stops, read the stack and the variables that matter, step, then stop the debugger.',
+        needs: [LISTEN, DEBUG_WAIT],
+        unless: [TWO_KEYS],
       },
       {
         only: 'compact',
         text: 'In one script: listen on one session and start the code on another, without awaiting it first. The listen answers a `debuggee_id`: attach to it, then read the stack and the variables that matter and step; end the debug state at the end.',
-        needs: [LISTEN, ATTACH],
+        needs: [LISTEN, ATTACH, TWO_KEYS],
         see: [{ scriptsGuide: true }],
+      },
+      {
+        only: 'compact',
+        text: 'Listen in one call or script, and start the code by a separate call or run, without awaiting it from the listening one: a script with one session key cannot run it beside the listen. The listen answers a `debuggee_id`: attach to it, then read the stack and the variables that matter and step; end the debug state at the end.',
+        needs: [LISTEN, ATTACH],
+        unless: [TWO_KEYS],
       },
       {
         text: 'Start the code with the run tools, or with a helper class when there is no tool to start it.',

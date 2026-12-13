@@ -35,7 +35,10 @@ export const COMPACT_EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
     { object_type: 'PROGRAM', object_name: 'ZDEMO' },
     { object_type: 'INTERFACE', object_name: 'ZIF_DEMO' },
   ],
-  HandlerGetData: [{ object_name: 'ZDEMO_TAB', max_rows: 100 }],
+  HandlerGetData: [
+    { object_name: 'ZDEMO_TAB', max_rows: 100 },
+    { sql_query: 'SELECT * FROM zdemo_tab', max_rows: 100 },
+  ],
   HandlerSystem: [
     { action: 'search_object', object_name: 'ZCL_DEMO*' },
     { action: 'search_source', query: 'demo', packages: ['ZDEMO'] },

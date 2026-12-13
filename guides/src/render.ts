@@ -238,8 +238,12 @@ function exampleOf(
         typeof value === 'string' && (values.get(field) ?? []).includes(value)
       );
     });
+  // Every argument must be one the registered schema has: a schema that
+  // lost a route's arguments (the SQL read alone) takes none of its examples.
+  const fits = (example: Example) =>
+    Object.keys(example).every((key) => hasProperty(tool.inputSchema, key));
   const example = (COMPACT_EXAMPLES[name] ?? []).find(
-    (each) => routed(each) && (byUri || !runsByUri(each)),
+    (each) => routed(each) && fits(each) && (byUri || !runsByUri(each)),
   );
   if (example === undefined) return undefined;
   return argumentList(

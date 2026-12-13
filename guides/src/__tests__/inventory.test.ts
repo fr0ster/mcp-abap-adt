@@ -327,3 +327,44 @@ describe('prerequisites', () => {
     }
   });
 });
+
+describe('fix round 2', () => {
+  it('compact with only the SQL read: the data hints show the SQL read, no table read and no object_name example', async () => {
+    const view = await compact({
+      allowed: [
+        'HandlerGetData.sql',
+        'HandlerScriptRun',
+        'ReadResource',
+        'ListResources',
+      ],
+    });
+    for (const hint of ['tools/ddic', 'tools/cds']) {
+      const text = textOf(view, hint);
+      assert.ok(text.includes('ABAP SQL SELECT'), text);
+      assert.equal(text.includes('Data: the table read'), false, text);
+      assert.equal(text.includes('object_name'), false, text);
+      assert.ok(
+        text.includes("- Example: `HandlerGetData({ sql_query: '"),
+        text,
+      );
+    }
+  });
+
+  it('with one session key, the debugger is not a one-script recipe', async () => {
+    for (const view of [
+      await core({ parallelCalls: 1 }),
+      await compact({ parallelCalls: 1 }),
+    ]) {
+      const text = textOf(view, 'usecase/support/debug');
+      assert.equal(text.includes('In one script'), false, text);
+      assert.ok(text.includes('separate call or run'), text);
+      const scripts = textOf(view, 'scripts');
+      assert.equal(scripts.includes('on another session'), false, scripts);
+    }
+    const two = textOf(
+      await core({ parallelCalls: 2 }),
+      'usecase/support/debug',
+    );
+    assert.ok(two.includes('In one script'), two);
+  });
+});

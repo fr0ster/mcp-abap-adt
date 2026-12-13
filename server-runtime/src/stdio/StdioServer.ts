@@ -31,9 +31,10 @@ import {
   type StartedConnection,
   sapAnswerOf,
 } from '@mcp-abap-adt/lib/embeddable';
-import type {
-  IHandlersRegistry,
-  SapEnvironment,
+import {
+  type IHandlersRegistry,
+  type SapEnvironment,
+  toolSetKindOf,
 } from '@mcp-abap-adt/lib/handlers';
 import { noopLogger } from '@mcp-abap-adt/lib/logger';
 import { defaultSystemContextResolver } from '@mcp-abap-adt/lib/request-context';
@@ -48,7 +49,6 @@ import type { Logger } from '@mcp-abap-adt/logger';
 import { responsibleRules } from '@mcp-abap-adt/responsible-rules';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
 import { RUNTIME_VERSION } from '../runtimeVersion.js';
-import { toolSetKindOf } from '../toolSetKind.js';
 import { destinationFailureOf } from './auth/destinationFailure';
 import type { IDestinations } from './auth/IAuthBrokerFactory.js';
 import {
@@ -275,8 +275,11 @@ export class StdioServer extends BaseMcpServer {
       ...(opts?.resourceProviders !== undefined && {
         resourceProviders: opts.resourceProviders,
       }),
-      // The family the instructions name: the registry's declared one.
+      // The family the instructions and the view name: the registry's.
       toolSetKind: toolSetKindOf(handlersRegistry),
+      // The process is one session: the native resources answer what
+      // ListResources answers in it, the store's included (spec §5).
+      nativeResources: 'stdio',
       ...(opts?.batch !== undefined && { batch: opts.batch }),
       ...(opts?.envelopes !== undefined && { envelopes: opts.envelopes }),
       // --deferred-logon --restore-session: the first call's birth takes up

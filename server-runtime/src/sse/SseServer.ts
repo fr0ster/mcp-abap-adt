@@ -37,6 +37,7 @@ import {
   type IHandlersRegistry,
   type SapEnvironment,
   statedEnvironment,
+  toolSetKindOf,
 } from '@mcp-abap-adt/lib/handlers';
 import {
   createServerListener,
@@ -70,7 +71,6 @@ import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
 import express, { type Request, type Response } from 'express';
 import { RUNTIME_VERSION } from '../runtimeVersion.js';
 import { SdkTransport } from '../sdkTransport.js';
-import { toolSetKindOf } from '../toolSetKind.js';
 
 export interface SseServerOptions {
   /**

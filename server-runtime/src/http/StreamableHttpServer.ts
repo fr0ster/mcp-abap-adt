@@ -33,9 +33,10 @@ import {
   sessionKeepAliveMsOf,
   sessionStoresOf,
 } from '@mcp-abap-adt/lib/embeddable';
-import type {
-  IHandlersRegistry,
-  SapEnvironment,
+import {
+  type IHandlersRegistry,
+  type SapEnvironment,
+  toolSetKindOf,
 } from '@mcp-abap-adt/lib/handlers';
 import {
   createServerListener,
@@ -69,7 +70,6 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import express, { type Request, type Response } from 'express';
 import { RUNTIME_VERSION } from '../runtimeVersion.js';
 import { SdkTransport } from '../sdkTransport.js';
-import { toolSetKindOf } from '../toolSetKind.js';
 import {
   BATCH_WITH_HANDLE_WORDS,
   BatchWithHandleError,

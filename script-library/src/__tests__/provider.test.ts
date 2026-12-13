@@ -390,6 +390,16 @@ describe('the script library: a fenced heading in USE.md', () => {
     }
   });
 
+  it('a fence is not closed by a run followed by a no-break space', () => {
+    const use = parseUse(
+      ['## a', '~~~', '~~~\u00a0', '## not b', '~~~ \t', '## b'].join('\n'),
+    );
+    assert.deepEqual(
+      use.sections.map((section) => section.scripts),
+      [['a'], ['b']],
+    );
+  });
+
   it('a backtick fence closes on a run as long, and a fence indented four spaces is none', () => {
     const use = parseUse(
       ['## a', '```', '## not a', '````', '## b', '    ```', '## c'].join('\n'),

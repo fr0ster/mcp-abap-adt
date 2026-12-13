@@ -86,12 +86,17 @@ function opensFence(line: string): Fence | undefined {
   return undefined;
 }
 
-/** Whether `line` closes `fence`: the same character, at least as many, nothing after but white space. */
+/** Whether `line` closes `fence`: the same character, at least as many, nothing after but spaces and tabs. */
 function closes(line: string, fence: Fence): boolean {
   const text = unindented(line);
   if (text === undefined) return false;
   const length = runOf(text, fence.character);
-  return length >= fence.length && text.slice(length).trim() === '';
+  if (length < fence.length) return false;
+  // Only spaces and tabs may follow the run (CommonMark), not every white space.
+  for (const character of text.slice(length)) {
+    if (character !== ' ' && character !== '\t') return false;
+  }
+  return true;
 }
 
 /**

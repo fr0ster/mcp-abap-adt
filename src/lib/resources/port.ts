@@ -63,17 +63,17 @@ type ResourceToolsStore =
       readonly store: IResourceStore;
       /** The host's registry of live keys: the one port to the store. */
       readonly keys: LiveSessionKeys;
-      /**
-       * `all` (the default): the store and the providers;
-       * `providers-only`: the providers alone, the store neither listed nor
-       * read.
-       */
-      readonly mode?: 'all' | 'providers-only' | undefined;
+      /** `all` (the default): the store and the providers. */
+      readonly mode?: 'all' | undefined;
     }
   | {
       readonly store?: undefined;
-      readonly keys?: LiveSessionKeys | undefined;
-      /** No store: the providers alone. */
+      readonly keys?: undefined;
+      /**
+       * No store: the providers alone, listed and read; a write is
+       * `resource_store_unavailable`. A store is never given with this
+       * mode.
+       */
       readonly mode: 'providers-only';
     };
 
@@ -131,9 +131,7 @@ export function resourceTools(options: ResourceToolsOptions): ResourceTools {
   const providers = own.providers ?? [];
   const view = own.view;
   const store =
-    own.store !== undefined && own.mode !== 'providers-only'
-      ? { store: own.store, keys: own.keys }
-      : undefined;
+    own.store === undefined ? undefined : { store: own.store, keys: own.keys };
 
   function operation<T>(
     run: (key: SessionKey | undefined) => Promise<T>,

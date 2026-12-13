@@ -26,6 +26,9 @@
       ],
       "@mcp-abap-adt/responsible-rules": ["../responsible-rules/src/index.ts"],
       "@mcp-abap-adt/script-runs": ["../script-runs/src/index.ts"],
+      "@mcp-abap-adt/compact-readonly-entries": [
+        "../compact-readonly-entries/src/index.ts"
+      ],
       "@mcp-abap-adt/guides": ["../guides/src/index.ts"],
       "@mcp-abap-adt/script-library": ["../script-library/src/index.ts"],
       "@mcp-abap-adt/lib": ["../src/index.ts"],

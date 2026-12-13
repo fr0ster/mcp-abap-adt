@@ -329,6 +329,7 @@ for (const unit of units) {
     part: unit.part,
     uri: unit.uri,
     in_corpus: true,
+    boundary: false,
     complete: unit.complete,
   });
   if (unit.level === 'method') {
@@ -338,6 +339,39 @@ for (const unit of units) {
   } else if (unit.level === 'function') {
     functions.set(unit.name, unit.unit);
   }
+}
+
+/** The objects one step outside the development: their units are not read, their names are. */
+const boundaryIds = new Set(
+  index.objects.filter((object) => object.boundary).map((object) => objectId(object.object_type, object.object_name)),
+);
+/** A boundary function group's function modules, by name → the group's id. */
+const boundaryFunctions = new Map();
+index.objects.forEach((object, at) => {
+  if (!object.boundary || object.object_type !== 'FUGR/F') return;
+  for (const element of objectData[at].elements ?? []) {
+    if (element.type.endsWith('/FF')) {
+      boundaryFunctions.set(element.name.toUpperCase(), objectId(object.object_type, object.object_name));
+    }
+  }
+});
+
+/** A node on the development's boundary: what the edge reaches, its own calls not followed. */
+function boundaryNode(owner, level, part) {
+  const id = `${owner} / ${level} ${part}`;
+  if (!nodes.has(id)) {
+    nodes.set(id, {
+      id,
+      object_type: null,
+      object_name: owner.slice(owner.indexOf(' ') + 1),
+      level,
+      part,
+      uri: null,
+      in_corpus: false,
+      boundary: true,
+    });
+  }
+  return id;
 }
 
 /** A node outside the corpus, made once. */
@@ -357,9 +391,12 @@ function programObject(name) {
 
 /** The node `CLASS=>METHOD` reaches from the object `owner`: a local class first, then a global one. */
 function staticMethod(owner, className, method) {
+  const known = methods.get(`${owner}|${className}|${method}`) ?? methods.get(`CLAS ${className}|${className}|${method}`);
+  if (known !== undefined) return known;
+  for (const kind of ['CLAS', 'INTF']) {
+    if (boundaryIds.has(`${kind} ${className}`)) return boundaryNode(`${kind} ${className}`, 'method', method);
+  }
   return (
-    methods.get(`${owner}|${className}|${method}`) ??
-    methods.get(`CLAS ${className}|${className}|${method}`) ??
     outside(`${className} / method ${method}`, {
       object_type: null,
       object_name: className,
@@ -395,8 +432,10 @@ for (const { unit, text } of texts) {
     const callsFunction = first === 'CALL' && second === 'FUNCTION';
     if (callsFunction && tokens[2]?.literal) {
       const name = tokens[2].v.toUpperCase();
+      const group = boundaryFunctions.get(name);
       const to =
         functions.get(name) ??
+        (group === undefined ? undefined : boundaryNode(group, 'function', name)) ??
         outside(`function ${name}`, { object_type: null, object_name: null, level: 'function', part: name });
       edge(from, to, 'function', tokens[2].line);
     }
@@ -418,6 +457,7 @@ for (const { unit, text } of texts) {
         const target = program === undefined ? owner : programObject(program);
         const to =
           (target === undefined ? undefined : forms.get(`${target}|${second}`)) ??
+          (target !== undefined && boundaryIds.has(target) ? boundaryNode(target, 'form', second) : undefined) ??
           outside(`${program ?? unit.object_name} / form ${second}`, {
             object_type: null,
             object_name: program ?? unit.object_name,
@@ -479,6 +519,7 @@ for (const unit of units) {
   const form = `PUT_${node}`;
   const to =
     forms.get(`PROG ${program}|${form}`) ??
+    (boundaryIds.has(`PROG ${program}`) ? boundaryNode(`PROG ${program}`, 'form', form) : undefined) ??
     outside(`${program} / form ${form}`, { object_type: null, object_name: program, level: 'form', part: form });
   edge(unit.unit, to, 'logical-database', 1);
 }

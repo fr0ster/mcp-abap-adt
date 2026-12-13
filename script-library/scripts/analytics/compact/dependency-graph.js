@@ -379,7 +379,14 @@ const CLASS_OR_INTERFACE = ['CLAS', 'INTF'];
 const nodes = new Map();
 for (const object of index.objects) {
   const id = objectId(object.object_type, object.object_name);
-  nodes.set(id, { id, type: object.object_type.slice(0, 4), name: object.object_name, in_corpus: true });
+  nodes.set(id, {
+    id,
+    type: object.object_type.slice(0, 4),
+    name: object.object_name,
+    in_corpus: true,
+    in_development: object.in_development !== false,
+    boundary: object.boundary === true,
+  });
 }
 /** A function module of the corpus → its function group's node. */
 const functionOwners = new Map();
@@ -447,6 +454,8 @@ function addUses(fromId, site, text, segments) {
 }
 
 for (const { object, outline } of outlines) {
+  // An object outside the development is an edge's end: its own uses are not followed.
+  if (object.boundary) continue;
   const id = objectId(object.object_type, object.object_name);
   for (const declaration of outline.declarations) {
     addUses(id, `${id} / declarations`, declaration.text, [

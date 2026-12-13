@@ -72,6 +72,8 @@ export interface FixtureObject {
   readonly declarations: readonly string[];
   /** A program's logical database, named in its metadata. */
   readonly logicalDatabase?: string;
+  /** Its package; absent, the fixture package. */
+  readonly package?: string;
   /** Includes the outline lists (not units): a TOP include's declarations among them. */
   readonly includes?: readonly {
     readonly name: string;
@@ -313,6 +315,11 @@ function only(
   };
 }
 
+/** `object` in `name`. */
+function inPackage(name: string, object: FixtureObject): FixtureObject {
+  return { ...object, package: name };
+}
+
 /** `object` with one more unit. */
 function withUnit(object: FixtureObject, unit: FixtureUnit): FixtureObject {
   return { ...object, units: [...object.units, unit] };
@@ -396,6 +403,7 @@ export const WALK: readonly FixtureObject[] = [
         ['FUNCTION z_fm.', "  WRITE 'fm'.", 'ENDFUNCTION.'].join('\n'),
       ),
     ),
+    package: 'ZFIX_SUB',
     includes: [
       {
         name: 'LZFGTOP',
@@ -405,19 +413,17 @@ export const WALK: readonly FixtureObject[] = [
       },
     ],
   },
-  walked(
-    'PROG/P',
-    'ZOTHER',
-    only(
-      'PROG/PU',
-      'F',
-      [],
-      [
-        'FORM f.',
-        '  SUBMIT zsub AND RETURN.',
-        '  SUBMIT zmissing AND RETURN.',
-        'ENDFORM.',
-      ].join('\n'),
+  inPackage(
+    'ZOTHER_PKG',
+    walked(
+      'PROG/P',
+      'ZOTHER',
+      only(
+        'PROG/PU',
+        'F',
+        [],
+        ['FORM f.', '  SUBMIT zsub AND RETURN.', 'ENDFORM.'].join('\n'),
+      ),
     ),
   ),
   walked(
@@ -431,25 +437,29 @@ export const WALK: readonly FixtureObject[] = [
         'START-OF-SELECTION.',
         '  zcl_x=>run( ).',
         '  PERFORM back IN PROGRAM zroot.',
+        '  SUBMIT zmissing AND RETURN.',
       ].join('\n'),
     ),
   ),
-  withUnit(
-    walked(
-      'PROG/P',
-      'SAPDBZLDB',
-      only(
-        'PROG/PE',
-        'START-OF-SELECTION',
-        [],
-        ['START-OF-SELECTION.', "  WRITE 'ldb'."].join('\n'),
+  inPackage(
+    'SAP_LDB',
+    withUnit(
+      walked(
+        'PROG/P',
+        'SAPDBZLDB',
+        only(
+          'PROG/PE',
+          'START-OF-SELECTION',
+          [],
+          ['START-OF-SELECTION.', "  WRITE 'ldb'."].join('\n'),
+        ),
       ),
-    ),
-    only(
-      'PROG/PU',
-      'PUT_PERNR',
-      [],
-      ['FORM put_pernr.', '  PUT pernr.', 'ENDFORM.'].join('\n'),
+      only(
+        'PROG/PU',
+        'PUT_PERNR',
+        [],
+        ['FORM put_pernr.', '  PUT pernr.', 'ENDFORM.'].join('\n'),
+      ),
     ),
   ),
   walked(
@@ -459,17 +469,51 @@ export const WALK: readonly FixtureObject[] = [
       'CLAS/OM',
       'RUN',
       ['ZCL_X'],
-      ['  METHOD run.', '    zcl_deep=>go( ).', '  ENDMETHOD.'].join('\n'),
+      [
+        '  METHOD run.',
+        '    zcl_deep=>go( ).',
+        '    cl_std_x=>go( ).',
+        '  ENDMETHOD.',
+      ].join('\n'),
     ),
   ),
-  walked(
-    'CLAS/OC',
-    'ZCL_DEEP',
-    only(
-      'CLAS/OM',
-      'GO',
-      ['ZCL_DEEP'],
-      ['  METHOD go.', "    WRITE 'deep'.", '  ENDMETHOD.'].join('\n'),
+  inPackage(
+    'ZOTHER_PKG',
+    walked(
+      'CLAS/OC',
+      'ZCL_DEEP',
+      only(
+        'CLAS/OM',
+        'GO',
+        ['ZCL_DEEP'],
+        ['  METHOD go.', '    zcl_deeper=>go( ).', '  ENDMETHOD.'].join('\n'),
+      ),
+    ),
+  ),
+  inPackage(
+    'ZOTHER_PKG',
+    walked(
+      'CLAS/OC',
+      'ZCL_DEEPER',
+      only(
+        'CLAS/OM',
+        'GO',
+        ['ZCL_DEEPER'],
+        ['  METHOD go.', "    WRITE 'deeper'.", '  ENDMETHOD.'].join('\n'),
+      ),
+    ),
+  ),
+  inPackage(
+    'SAP_STD',
+    walked(
+      'CLAS/OC',
+      'CL_STD_X',
+      only(
+        'CLAS/OM',
+        'GO',
+        ['CL_STD_X'],
+        ['  METHOD go.', '    cl_std_y=>go( ).', '  ENDMETHOD.'].join('\n'),
+      ),
     ),
   ),
 ];
@@ -732,6 +776,12 @@ export class FixtureServer {
             this.connection !== undefined,
           );
         }
+        if (
+          text(args, 'object_type') === 'PACKAGE' &&
+          text(args, 'part') === 'metadata'
+        ) {
+          return packageOf(text(args, 'package_name'), true);
+        }
         if (text(args, 'object_type') === 'INCLUDE') {
           return includeOf(text(args, 'include_name'), true);
         }
@@ -751,6 +801,10 @@ export class FixtureServer {
               this.connection !== undefined,
             )
           : refused('GetProgram: the fixture serves the metadata only');
+      case 'GetPackage':
+        return packageOf(text(args, 'package_name'), false);
+      case 'GetObjectVersions':
+        return versionsOf(text(args, 'object_name'));
       case 'GetInclude':
         return includeOf(text(args, 'include_name'), false);
       case 'ReadTransportObjects':
@@ -915,7 +969,7 @@ function searched(args: JsonValue): McpResult {
       items.push({
         object_type: object.type,
         object_name: object.name,
-        package: PACKAGE,
+        package: object.package ?? PACKAGE,
         parent: null,
         role: 'result',
         description: object.name,
@@ -926,7 +980,7 @@ function searched(args: JsonValue): McpResult {
         items.push({
           object_type: 'FUGR/FF',
           object_name: unit.name,
-          package: PACKAGE,
+          package: object.package ?? PACKAGE,
           parent: null,
           uri: `/sap/bc/adt/functions/groups/${object.name.toLowerCase()}/fmodules/${unit.name.toLowerCase()}`,
           role: 'result',
@@ -944,17 +998,26 @@ function searched(args: JsonValue): McpResult {
 }
 
 /** The hits of `name`, as the search finds them: objects of that name, and function modules. */
-function hitsOf(name: string): { type: string; name: string; uri: string }[] {
-  const hits: { type: string; name: string; uri: string }[] = [];
+function hitsOf(
+  name: string,
+): { type: string; name: string; uri: string; package: string }[] {
+  const hits: { type: string; name: string; uri: string; package: string }[] =
+    [];
   for (const object of [...OBJECTS, ...LISTED, ...WALK]) {
     if (object.name === name) {
-      hits.push({ type: object.type, name: object.name, uri: object.include });
+      hits.push({
+        type: object.type,
+        name: object.name,
+        uri: object.include,
+        package: object.package ?? PACKAGE,
+      });
     }
     for (const unit of object.units) {
       if (unit.type === 'FUGR/FF' && unit.name === name) {
         hits.push({
           type: 'FUGR/FF',
           name: unit.name,
+          package: object.package ?? PACKAGE,
           uri: `/sap/bc/adt/functions/groups/${object.name.toLowerCase()}/fmodules/${unit.name.toLowerCase()}`,
         });
       }
@@ -979,7 +1042,7 @@ function described(args: JsonValue): McpResult {
           'adtcore:uri': hit.uri,
           'adtcore:type': hit.type,
           'adtcore:name': hit.name,
-          'adtcore:packageName': PACKAGE,
+          'adtcore:packageName': hit.package,
         },
       }));
       const document =
@@ -1050,6 +1113,21 @@ export const TRANSPORT = 'ZFXK900001';
 
 /** Its entries, as ReadTransportObjects answers them at detail medium. */
 function transportOf(number: string | undefined, compact: boolean): McpResult {
+  if (number === DEVELOPMENT_TRANSPORT) {
+    return textAnswer(
+      {
+        success: true,
+        transport_number: number,
+        count: 2,
+        objects: [
+          { pgmid: 'R3TR', type: 'CLAS', name: 'ZCL_DEEP', position: null },
+          { pgmid: 'R3TR', type: 'CLAS', name: 'CL_STD_X', position: null },
+        ],
+      },
+      compact,
+      'TRANSPORT.source',
+    );
+  }
   if (number !== TRANSPORT) return refused('no such transport');
   const entry = (pgmid: string, type: string, name: string): JsonValue => ({
     pgmid,
@@ -1084,6 +1162,8 @@ interface FixtureUse {
     readonly object_name: string;
     readonly parent_name?: string;
   };
+  /** The user's package; absent, the fixture package. */
+  readonly package?: string;
   readonly sites: readonly {
     readonly include: string;
     readonly line: number;
@@ -1110,6 +1190,7 @@ export const USES: Readonly<Record<string, readonly FixtureUse[]>> = {
   'CLAS/OC ZCL_FIX_A': [
     {
       user: { object_type: 'PROG/P', object_name: 'ZUSE_A' },
+      package: 'ZEXT_PKG',
       sites: [{ include: USE_A, line: 4, code: 'zcl_fix_a=>run( ).' }],
     },
   ],
@@ -1141,7 +1222,7 @@ function useRecord(
   return {
     object_type: use.user.object_type,
     object_name: use.user.object_name,
-    package: PACKAGE,
+    package: use.package ?? PACKAGE,
     parent: null,
     role: 'result',
     usage_information: 'gradeDirect,includeProductive',
@@ -1207,4 +1288,78 @@ function whereUsed(args: JsonValue): McpResult {
     };
   });
   return answered({ queries, errors: [] });
+}
+
+/**
+ * The packages: the structure package ZFIX_STRUCT above the main package
+ * ZFIX_MAIN, which holds ZFIX_PKG and ZFIX_SUB — the development's
+ * hierarchy. ZOTHER_PKG, ZEXT_PKG and the standard SAP_* packages are
+ * outside it.
+ */
+const PACKAGES: Readonly<
+  Record<string, { type: string; super?: string; subs: readonly string[] }>
+> = {
+  ZFIX_STRUCT: { type: 'structure', subs: ['ZFIX_MAIN'] },
+  ZFIX_MAIN: {
+    type: 'main',
+    super: 'ZFIX_STRUCT',
+    subs: ['ZFIX_PKG', 'ZFIX_SUB'],
+  },
+  ZFIX_PKG: { type: 'development', super: 'ZFIX_MAIN', subs: [] },
+  ZFIX_SUB: { type: 'development', super: 'ZFIX_MAIN', subs: [] },
+  ZOTHER_PKG: { type: 'development', subs: [] },
+  ZEXT_PKG: { type: 'development', subs: [] },
+  SAP_LDB: { type: 'development', subs: [] },
+  SAP_STD: { type: 'development', subs: [] },
+};
+
+/** A package's metadata, as GetPackage answers it at detail medium. */
+function packageOf(name: string | undefined, compact: boolean): McpResult {
+  const facts = PACKAGES[name ?? ''];
+  if (facts === undefined) return refused('no such package');
+  return textAnswer(
+    {
+      success: true,
+      metadata: {
+        name: name ?? '',
+        package_type: facts.type,
+        ...(facts.super === undefined ? {} : { super_package: facts.super }),
+        sub_packages: facts.subs.map((sub) => ({
+          name: sub,
+          description: sub,
+        })),
+      },
+    },
+    compact,
+    'PACKAGE.metadata',
+  );
+}
+
+/** The request the development's root was changed in: it also holds ZCL_DEEP and, locked with it, the standard CL_STD_X. */
+export const DEVELOPMENT_TRANSPORT = 'ZFXK900003';
+
+/** The root's version history (GetObjectVersions, detail medium): its request. */
+function versionsOf(name: string | undefined): McpResult {
+  if (name !== 'ZROOT') {
+    return textAnswer(
+      { object_type: 'program', object_name: name ?? '', versions: [] },
+      false,
+      '',
+    );
+  }
+  return textAnswer(
+    {
+      object_type: 'program',
+      object_name: 'ZROOT',
+      versions: [
+        {
+          versionId: '00001',
+          author: 'DEVELOPER',
+          transportRequest: DEVELOPMENT_TRANSPORT,
+        },
+      ],
+    },
+    false,
+    '',
+  );
 }

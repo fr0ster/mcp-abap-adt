@@ -8,8 +8,9 @@
  * @arg package string The package whose objects are read; give this, objects or root.
  * @arg [objects] array Instead of package, the objects to read, each { type, name }: type CLAS, INTF, PROG or FUGR (or CLAS/OC, INTF/OI, PROG/P, FUGR/F).
  * @arg [transport] string Instead of package, a transport request (or task): its objects are the corpus — one development. An entry for a part of a class reads the class; one for a function module, its function group.
- * @arg [root] object Instead of package, the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it, then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces, a report's logical database), hop by hop.
- * @arg [depth] number With root: at most this many hops of references (0 reads the root alone); absent, the walk goes on until it finds no new object.
+ * @arg [root] object Instead of package, the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it, then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces, a report's logical database), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed.
+ * @arg [development] object With root: the development the walk stays in, { packages, transports, namespace }, each optional: its packages (each with its subpackages; default the root's main package), its transport requests (default those in the root's version history, where the set reads one) and its namespace (default the root's: /NS/, Z or Y; none for standard). An object is inside when its package is in the hierarchy, or when it is in one of the requests and in the namespace.
+ * @arg [depth] number With root: at most this many hops of references (0 reads the root alone); absent, the walk goes on inside the development until it finds no new object.
  * @arg [subpackages] boolean With package: read its subpackages' objects too (default false).
  * @arg [name] string The corpus's name, which starts the description of its index, candidates and graphs (default DEVC <package>, or the first object).
  * @arg [parallel] number How many session keys the script uses, keys 0 to parallel - 1 (default 1).
@@ -21,6 +22,8 @@
  * @calls GetInclude
  * @calls ReadTransportObjects
  * @calls DescribeByList
+ * @calls GetPackage
+ * @calls GetObjectVersions
  * @calls WriteResource
  * @set core
  * @group analytics
@@ -813,6 +816,57 @@ async function readObject(object, key, follow = false) {
   };
 }
 
+/**
+ * Reads an object one step outside the development: its outline alone —
+ * its elements and the declarations its outline answers (a method's, a
+ * FORM's, a function module's signature) —, no unit; nothing it uses is
+ * followed.
+ */
+async function readBoundary(object, key) {
+  const main = object.type.slice(0, 4);
+  const outline = await call(
+    'GetObjectOutline',
+    { object_type: object.type, object_name: object.name, view: 'parts' },
+    key,
+  );
+  const description = `${main} ${object.name} / object ${object.name}: outline, outside the development`;
+  const uri = await write(
+    JSON.stringify({
+      object_type: object.type,
+      object_name: object.name,
+      version: outline.version,
+      boundary: true,
+      elements: outline.elements.map((element) => ({
+        type: element.type,
+        name: element.name,
+        scope: element.scope,
+        include: element.include,
+        first_line: element.first_line ?? null,
+        last_line: element.last_line ?? null,
+        readable: element.readable,
+      })),
+      declarations: outline.interfaces
+        .filter((declaration) => typeof declaration.text === 'string')
+        .map((declaration) => ({
+          include: declaration.include,
+          first_line: declaration.first_line ?? null,
+          text: declaration.text,
+        })),
+      units: [],
+    }),
+    description,
+    'application/json',
+    key,
+  );
+  return {
+    object: { object_type: object.type, object_name: object.name, uri, description, units: 0 },
+    units: [],
+    gaps: [],
+    candidates: [],
+    refs: [],
+  };
+}
+
 // ---- the walk from a root ------------------------------------------------------
 
 const objectKey = (object) => `${object.type} ${object.name}`;
@@ -963,7 +1017,188 @@ async function resolveAll(searches) {
   }));
 }
 
+// ---- the development: what is inside, and where the walk stops ----------------
+
+/**
+ * A package's facts, read once: { type, super, subpackages }. A package
+ * nobody can read is taken as having no super package and no subpackages.
+ */
+const packageFacts = new Map();
+/** What the development could not read: a package, a request. */
+const developmentGaps = [];
+async function packageOf(name, key) {
+  if (packageFacts.has(name)) return packageFacts.get(name);
+  let facts;
+  try {
+    const read = await call(
+    'GetPackage',
+      { package_name: name, detail: 'medium' },
+      key,
+    );
+    const metadata = read.metadata ?? read;
+    facts = {
+      type: String(metadata.package_type ?? '').toLowerCase(),
+      super: metadata.super_package ? String(metadata.super_package).toUpperCase() : undefined,
+      subpackages: (metadata.sub_packages ?? [])
+        .map((sub) => String(sub.name ?? '').toUpperCase())
+        .filter((sub) => sub !== ''),
+    };
+  } catch (error) {
+    facts = { type: '', super: undefined, subpackages: [] };
+    developmentGaps.push({ package: name, code: 'package_unread', message: String(error?.message ?? error) });
+  }
+  packageFacts.set(name, facts);
+  return facts;
+}
+
+/**
+ * The main package above `name`: climbing super packages while the super
+ * package is not a structure package; a main package stops the climb.
+ */
+async function mainPackageOf(name) {
+  let current = name;
+  for (;;) {
+    const facts = await packageOf(current, 0);
+    if (facts.type === 'main' || facts.super === undefined) return current;
+    const above = await packageOf(facts.super, 0);
+    if (above.type === 'structure') return current;
+    current = facts.super;
+  }
+}
+
+/** `roots` with all their subpackages, each package read once, the reads of one level in parallel. */
+async function hierarchyOf(roots) {
+  const all = new Set();
+  let level = roots.filter((name) => !all.has(name));
+  for (const name of level) all.add(name);
+  while (level.length > 0) {
+    const facts = await inLanes(level, (name, key) => packageOf(name, key));
+    const next = [];
+    for (const each of facts) {
+      for (const sub of each.subpackages) {
+        if (!all.has(sub)) {
+          all.add(sub);
+          next.push(sub);
+        }
+      }
+    }
+    level = next;
+  }
+  return all;
+}
+
+/** An object name's namespace: `/NS/` for a name in one, `Z` or `Y` for a customer name, else none (standard). */
+function namespaceOf(name) {
+  if (name.startsWith('/')) {
+    const end = name.indexOf('/', 1);
+    return end === -1 ? undefined : name.slice(0, end + 1);
+  }
+  if (name.startsWith('Z') || name.startsWith('Y')) return name[0];
+  return undefined;
+}
+
+/** The objects of a transport, as the corpus reads them: { type, name }; a function module's group found by a search. */
+async function transportObjects(number, key) {
+  const read = await call(
+    'ReadTransportObjects',
+    { transport_number: number, detail: 'medium' },
+    key,
+  );
+  const objects = [];
+  for (const entry of read.objects ?? []) {
+    const pgmid = String(entry.pgmid ?? 'R3TR').toUpperCase();
+    const type = String(entry.type ?? '').toUpperCase();
+    const name = String(entry.name ?? '').toUpperCase();
+    if (pgmid === 'R3TR' && READ_TYPES[type] !== undefined) objects.push({ type: READ_TYPES[type], name });
+    else if (pgmid === 'LIMU' && CLASS_PARTS.has(type)) objects.push({ type: 'CLAS/OC', name: name.slice(0, 30).trim() });
+    else if (pgmid === 'LIMU' && type === 'FUNC') objects.push({ type: 'FUNC', name });
+  }
+  const functions = objects.filter((object) => object.type === 'FUNC');
+  for (const answer of await resolveAll(functions.map((object) => ({ how: 'function', name: object.name })))) {
+    if (answer.target !== undefined) objects.push({ type: answer.target.type, name: answer.target.name });
+  }
+  return objects.filter((object) => object.type !== 'FUNC');
+}
+
+/**
+ * The development around `root` ({ type, name, package }), each part the
+ * caller's where given (`given`: { packages, transports, namespace }):
+ * the package hierarchy (the root's main package with its subpackages),
+ * the namespace (the root's), and the objects of its transport requests
+ * (the requests in the root's version history, where the set reads one).
+ */
+async function developmentOf(root, given) {
+  const namespace = given?.namespace !== undefined ? String(given.namespace).toUpperCase() : namespaceOf(root.name);
+  let packages;
+  if (Array.isArray(given?.packages)) {
+    packages = await hierarchyOf(given.packages.map((name) => String(name).toUpperCase()));
+  } else if (root.package !== undefined) {
+    packages = await hierarchyOf([await mainPackageOf(root.package)]);
+  } else {
+    packages = new Set();
+  }
+  const transports = Array.isArray(given?.transports)
+    ? given.transports.map((number) => String(number).toUpperCase())
+    : await transportsOf(root);
+  const requested = new Set();
+  const lists = await inLanes(transports, async (number, key) => {
+    try {
+      return await transportObjects(number, key);
+    } catch (error) {
+      developmentGaps.push({ transport: number, code: 'transport_unread', message: String(error?.message ?? error) });
+      return [];
+    }
+  });
+  for (const list of lists) {
+    for (const object of list) requested.add(`${object.type} ${object.name}`);
+  }
+  return { packages, namespace, transports, requested };
+}
+
+/**
+ * Whether an object ({ type, name, package }) is inside `development`: in
+ * its package hierarchy, or in one of its requests and in its namespace —
+ * an object merely locked in a request with the development's is not.
+ */
+function inside(development, object) {
+  if (object.package !== undefined && object.package !== null && development.packages.has(String(object.package).toUpperCase())) {
+    return true;
+  }
+  if (development.namespace === undefined || !object.name.startsWith(development.namespace)) return false;
+  return development.requested.has(`${object.type} ${object.name}`);
+}
+
+/** The development as the index keeps it. */
+const developmentEntry = (development) => ({
+  packages: [...development.packages].sort(),
+  namespace: development.namespace ?? null,
+  transports: development.transports,
+  requested: [...development.requested].sort(),
+});
+
+/** The requests in the root's version history (GetObjectVersions): none for a type without one. */
+async function transportsOf(root) {
+  const kinds = { 'CLAS/OC': 'class', 'INTF/OI': 'interface', 'PROG/P': 'program' };
+  const kind = kinds[root.type];
+  if (kind === undefined) return [];
+  try {
+    const read = await call('GetObjectVersions', { object_type: kind, object_name: root.name, detail: 'medium' }, 0);
+    return [
+      ...new Set(
+        (read.versions ?? [])
+          .map((version) => String(version.transportRequest ?? '').toUpperCase())
+          .filter((number) => number !== ''),
+      ),
+    ];
+  } catch (error) {
+    developmentGaps.push({ object: `${root.type} ${root.name}`, code: 'versions_unread', message: String(error?.message ?? error) });
+    return [];
+  }
+}
+
+
 const results = [];
+let development;
 const byDepth = [];
 const unresolved = [];
 const walkGaps = [];
@@ -984,15 +1219,33 @@ if (args.root !== undefined) {
     }
     root = { type: code, name };
   }
+  if (root.package === undefined) {
+    const found = await packagesOf([root]);
+    const known = found.get(objectKey(root));
+    if (known !== undefined) root = { ...root, package: known };
+  }
+  development = await developmentOf(root, args.development);
   const visited = new Set();
   const resolutions = new Map();
   let level = [{ ...root, via: null }];
   for (let depth = 0; level.length > 0; depth += 1) {
     for (const object of level) visited.add(objectKey(object));
+    // The packages of this hop's objects not yet known, in one batch; then
+    // each object inside the development or one step outside it.
+    const missing = level.filter((object) => object.package === undefined);
+    if (missing.length > 0) {
+      const found = await packagesOf(missing);
+      level = level.map((object) =>
+        object.package === undefined ? { ...object, package: found.get(objectKey(object)) ?? null } : object,
+      );
+    }
     const follow = depthLimit === undefined || depth < depthLimit;
     const read = await inLanes(level, async (object, key) => {
+      const within = depth === 0 || inside(development, object);
       try {
-        return { item: object, depth, ...(await readObject(object, key, follow)) };
+        return within
+          ? { item: object, depth, boundary: false, ...(await readObject(object, key, follow)) }
+          : { item: object, depth, boundary: true, ...(await readBoundary(object, key)) };
       } catch (error) {
         return { item: object, depth, failed: String(error?.message ?? error) };
       }
@@ -1012,6 +1265,7 @@ if (args.root !== undefined) {
       depth,
       objects: done.length,
       units: done.reduce((sum, each) => sum + each.units.length, 0),
+      boundary: done.filter((each) => each.boundary).length,
     });
     if (!follow) break;
     const next = new Map();
@@ -1065,7 +1319,7 @@ const missing = results.filter((each) => each.item.package === undefined).map((e
 const looked = missing.length === 0 ? new Map() : await packagesOf(missing);
 
 const units = results.flatMap((each) => each.units);
-const gaps = [...results.flatMap((each) => each.gaps), ...walkGaps];
+const gaps = [...results.flatMap((each) => each.gaps), ...walkGaps, ...developmentGaps];
 const candidates = results.flatMap((each) => each.candidates);
 
 const candidatesUri = await write(
@@ -1091,9 +1345,13 @@ const indexUri = await write(
       ...each.object,
       depth: each.depth,
       package: each.item.package ?? looked.get(objectKey(each.item)) ?? null,
+      in_development: each.boundary !== true,
+      boundary: each.boundary === true,
       ...(args.root !== undefined ? { via: each.item.via } : {}),
     })),
-    ...(args.root !== undefined ? { by_depth: byDepth, not_followed: unresolved } : {}),
+    ...(args.root !== undefined
+      ? { development: developmentEntry(development), by_depth: byDepth, not_followed: unresolved }
+      : {}),
     candidates_uri: candidatesUri,
     not_read: notRead,
     gaps,

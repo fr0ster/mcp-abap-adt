@@ -25,6 +25,7 @@ import {
 import { parseHeader, scriptLibraryProvider, shippedLibrary } from '../index';
 import {
   CODE_UNITS,
+  DEVELOPMENT_TRANSPORT,
   DYNAMIC_LINE,
   FixtureServer,
   type FixtureUnit,
@@ -598,12 +599,30 @@ function outlinesRead(server: FixtureServer): string[] {
     .sort();
 }
 
+/** The development of the root walk's tests: its request given, as compact reads no version history. */
+const DEVELOPMENT = { transports: [DEVELOPMENT_TRANSPORT] };
+
+/** The index entry of `name` in the corpus `answer` wrote on `server`. */
+function entryOf(
+  server: FixtureServer,
+  answer: JsonObject,
+  name: string,
+): JsonObject {
+  const index = resourceJson(server, stringOf(answer.index_uri));
+  const entry = listOf(index.objects)
+    .map(objectOf)
+    .find((each) => each.object_name === name);
+  assert.ok(entry !== undefined, `${name} is in the index`);
+  return entry;
+}
+
 for (const set of SETS) {
   describe(`analytics/${set}/corpus.js from a root`, () => {
     it('depth 1 reads the root and its direct targets only: the FM’s group, the PERFORM’s and the SUBMIT’s programs, the logical database', async () => {
       const server = new FixtureServer();
       const answer = await corpusOf(set, server, {
         root: { type: 'PROG', name: 'ZROOT' },
+        development: DEVELOPMENT,
         depth: 1,
       });
       assert.deepEqual(outlinesRead(server), [
@@ -614,28 +633,26 @@ for (const set of SETS) {
         'ZSUB',
       ]);
       assert.deepEqual(answer.by_depth, [
-        { depth: 0, objects: 1, units: 2 },
-        { depth: 1, objects: 4, units: 6 },
+        { depth: 0, objects: 1, units: 2, boundary: 0 },
+        { depth: 1, objects: 4, units: 3, boundary: 2 },
       ]);
       assert.equal(answer.objects, 5);
-      const index = resourceJson(server, stringOf(answer.index_uri));
-      const fg = listOf(index.objects)
-        .map(objectOf)
-        .find((each) => each.object_name === 'ZFG');
-      assert.ok(fg !== undefined);
+      const fg = entryOf(server, answer, 'ZFG');
       assert.equal(fg.depth, 1);
       assert.deepEqual(fg.via, {
         from: 'PROG/P ZROOT',
         kind: 'function',
         name: 'Z_FM',
       });
-      // The names of one hop, then the packages still unknown: one batch
-      // call each on core, one search per name on compact.
+      // The root's package, then the names of one hop, then the packages of
+      // the hop still unknown: one batch call each on core, one search per
+      // name on compact.
       const named = server.calls.filter(
         (call) =>
           call.name === 'DescribeByList' ||
           call.name === 'SearchObject' ||
-          call.name === 'HandlerSystem',
+          (call.name === 'HandlerSystem' &&
+            objectOf(call.args).action === 'search_object'),
       );
       const namesOf = (args: JsonValue): string[] =>
         listOf(objectOf(args).objects)
@@ -643,18 +660,9 @@ for (const set of SETS) {
           .sort();
       if (set === 'core') {
         assert.deepEqual(
-          named.map((call) => call.name),
-          ['DescribeByList', 'DescribeByList'],
+          named.map((call) => namesOf(call.args)),
+          [['ZROOT'], ['ZCL_NOWHERE', 'Z_FM'], ['SAPDBZLDB', 'ZOTHER', 'ZSUB']],
         );
-        const [hop, packages] = named;
-        assert.ok(hop !== undefined && packages !== undefined);
-        assert.deepEqual(namesOf(hop.args), ['ZCL_NOWHERE', 'Z_FM']);
-        assert.deepEqual(namesOf(packages.args), [
-          'SAPDBZLDB',
-          'ZOTHER',
-          'ZROOT',
-          'ZSUB',
-        ]);
       } else {
         const searched = named.map((call) =>
           stringOf(objectOf(call.args).object_name),
@@ -668,29 +676,92 @@ for (const set of SETS) {
           'Z_FM',
         ]);
       }
+      const index = resourceJson(server, stringOf(answer.index_uri));
       assert.ok(JSON.stringify(index.not_followed).includes('ZCL_NOWHERE'));
     });
 
-    it('without depth follows every hop until no new object: the full closure, ZCL_DEEP three hops away included', async () => {
+    it('marks the edge of the development in the index: inside, or one step outside', async () => {
       const server = new FixtureServer();
       const answer = await corpusOf(set, server, {
         root: { type: 'PROG', name: 'ZROOT' },
+        development: DEVELOPMENT,
+        depth: 1,
+      });
+      const flags = (name: string) => {
+        const entry = entryOf(server, answer, name);
+        return [entry.in_development, entry.boundary];
+      };
+      assert.deepEqual(flags('ZROOT'), [true, false]);
+      assert.deepEqual(flags('ZFG'), [true, false]);
+      assert.deepEqual(flags('ZSUB'), [true, false]);
+      // Another package, in the namespace but in none of the requests.
+      assert.deepEqual(flags('ZOTHER'), [false, true]);
+      // A standard package.
+      assert.deepEqual(flags('SAPDBZLDB'), [false, true]);
+      const index = resourceJson(server, stringOf(answer.index_uri));
+      assert.deepEqual(objectOf(index.development).packages, [
+        'ZFIX_MAIN',
+        'ZFIX_PKG',
+        'ZFIX_SUB',
+      ]);
+      // One step outside: the outline alone, no unit.
+      assert.ok(
+        server.described(
+          'PROG ZOTHER / object ZOTHER: outline, outside the development',
+        ) !== undefined,
+      );
+      assert.equal(
+        [...server.resources.values()].some((each) =>
+          each.description?.startsWith('PROG ZOTHER / form'),
+        ),
+        false,
+      );
+    });
+
+    it('walks the development to its closure, and one step outside it: a request’s object in the namespace is inside, a standard one locked with it is not', async () => {
+      const server = new FixtureServer();
+      const answer = await corpusOf(set, server, {
+        root: { type: 'PROG', name: 'ZROOT' },
+        development: DEVELOPMENT,
       });
       const read = outlinesRead(server);
       assert.deepEqual(read, [...new Set(read)], 'each object read once');
-      assert.ok(read.includes('ZCL_DEEP'), JSON.stringify(read));
-      assert.deepEqual(answer.by_depth, [
-        { depth: 0, objects: 1, units: 2 },
-        { depth: 1, objects: 4, units: 6 },
-        { depth: 2, objects: 1, units: 1 },
-        { depth: 3, objects: 1, units: 1 },
+      assert.deepEqual(read, [
+        'CL_STD_X',
+        'SAPDBZLDB',
+        'ZCL_DEEP',
+        'ZCL_DEEPER',
+        'ZCL_X',
+        'ZFG',
+        'ZMISSING',
+        'ZOTHER',
+        'ZROOT',
+        'ZSUB',
       ]);
+      assert.deepEqual(answer.by_depth, [
+        { depth: 0, objects: 1, units: 2, boundary: 0 },
+        { depth: 1, objects: 4, units: 3, boundary: 2 },
+        { depth: 2, objects: 1, units: 1, boundary: 0 },
+        { depth: 3, objects: 2, units: 1, boundary: 1 },
+        { depth: 4, objects: 1, units: 0, boundary: 1 },
+      ]);
+      // In a request of the development and in its namespace: inside.
+      const deep = entryOf(server, answer, 'ZCL_DEEP');
+      assert.deepEqual([deep.in_development, deep.boundary], [true, false]);
+      // In the same request, but standard: one step outside, not followed.
+      const standard = entryOf(server, answer, 'CL_STD_X');
+      assert.deepEqual(
+        [standard.in_development, standard.boundary],
+        [false, true],
+      );
+      assert.equal(read.includes('CL_STD_Y'), false);
     });
 
     it('depth 2 also reaches ZCL_X, not ZCL_DEEP; reads nothing twice; a missing object is a gap, and the walk goes on', async () => {
       const server = new FixtureServer();
       const answer = await corpusOf(set, server, {
         root: { type: 'PROG', name: 'ZROOT' },
+        development: DEVELOPMENT,
         depth: 2,
       });
       const read = outlinesRead(server);
@@ -704,11 +775,10 @@ for (const set of SETS) {
         'ZROOT',
         'ZSUB',
       ]);
-      assert.equal(read.includes('ZCL_DEEP'), false);
       assert.deepEqual(answer.by_depth, [
-        { depth: 0, objects: 1, units: 2 },
-        { depth: 1, objects: 4, units: 6 },
-        { depth: 2, objects: 1, units: 1 },
+        { depth: 0, objects: 1, units: 2, boundary: 0 },
+        { depth: 1, objects: 4, units: 3, boundary: 2 },
+        { depth: 2, objects: 1, units: 1, boundary: 0 },
       ]);
       assert.equal(answer.gaps, 1);
       const index = resourceJson(server, stringOf(answer.index_uri));
@@ -716,10 +786,15 @@ for (const set of SETS) {
       assert.ok(gap !== undefined);
       assert.equal(gap.object_name, 'ZMISSING');
       assert.equal(gap.code, 'read_failed');
-      // The graphs built from the index cover the whole walk.
-      const calls = edgesOf(
-        await graphOf(set, 'call-graph', server, stringOf(answer.index_uri)),
+      // The graphs built from the index cover the whole walk; what lies one
+      // step outside the development is a boundary node.
+      const graph = await graphOf(
+        set,
+        'call-graph',
+        server,
+        stringOf(answer.index_uri),
       );
+      const calls = edgesOf(graph);
       for (const edge of [
         // The report's GET event, fed by its logical database's PUT form.
         'PROG ZROOT / event GET PERNR → PROG SAPDBZLDB / form PUT_PERNR',
@@ -729,12 +804,59 @@ for (const set of SETS) {
       ]) {
         assert.ok(calls.includes(edge), JSON.stringify(calls));
       }
+      const boundary = listOf(graph.nodes)
+        .map(objectOf)
+        .filter((node) => node.boundary === true)
+        .map((node) => stringOf(node.id))
+        .sort();
+      assert.deepEqual(boundary, [
+        'PROG SAPDBZLDB / form PUT_PERNR',
+        'PROG ZOTHER / form F',
+      ]);
+      const uses = listOf(
+        (
+          await graphOf(
+            set,
+            'dependency-graph',
+            server,
+            stringOf(answer.index_uri),
+          )
+        ).nodes,
+      )
+        .map(objectOf)
+        .find((node) => node.id === 'PROG ZOTHER');
+      assert.ok(uses !== undefined);
+      assert.deepEqual([uses.in_development, uses.boundary], [false, true]);
     });
+
+    it(
+      set === 'core'
+        ? 'derives the development from the root: its main package, its namespace, the requests of its version history'
+        : 'derives the development from the root: its main package and its namespace; compact reads no version history',
+      async () => {
+        const server = new FixtureServer();
+        const answer = await corpusOf(set, server, {
+          root: { type: 'PROG', name: 'ZROOT' },
+        });
+        const deep = entryOf(server, answer, 'ZCL_DEEP');
+        const index = resourceJson(server, stringOf(answer.index_uri));
+        const development = objectOf(index.development);
+        assert.equal(development.namespace, 'Z');
+        if (set === 'core') {
+          assert.deepEqual(development.transports, [DEVELOPMENT_TRANSPORT]);
+          assert.deepEqual([deep.in_development, deep.boundary], [true, false]);
+        } else {
+          assert.deepEqual(development.transports, []);
+          assert.deepEqual([deep.in_development, deep.boundary], [false, true]);
+        }
+      },
+    );
 
     it('follows no dynamic call: they stay candidates', async () => {
       const server = new FixtureServer();
       const answer = await corpusOf(set, server, {
         root: { type: 'PROG', name: 'ZROOT' },
+        development: DEVELOPMENT,
       });
       // What was read or searched: the writes carry the code, its variables among it.
       const asked = JSON.stringify(
@@ -773,13 +895,18 @@ for (const set of SETS) {
         { transport: TRANSPORT },
         { objects: [{ type: 'CLAS', name: 'ZCL_FIX_A' }] },
         { package: PACKAGE },
-        { root: { type: 'PROG', name: 'ZROOT' }, depth: 1 },
+        {
+          root: { type: 'PROG', name: 'ZROOT' },
+          development: DEVELOPMENT,
+          depth: 1,
+        },
       ]) {
         const server = new FixtureServer();
         const answer = await corpusOf(set, server, args);
         const index = resourceJson(server, stringOf(answer.index_uri));
         for (const entry of listOf(index.objects).map(objectOf)) {
-          assert.equal(entry.package, PACKAGE, JSON.stringify(entry));
+          assert.equal(typeof entry.package, 'string', JSON.stringify(entry));
+          assert.notEqual(entry.package, '', JSON.stringify(entry));
           assert.equal(typeof entry.depth, 'number', JSON.stringify(entry));
         }
       }
@@ -915,7 +1042,7 @@ for (const set of SETS) {
         .map((call) => objectOf(call.args));
     }
 
-    it('follows the users to the full closure; each use on its include, line and statement', async () => {
+    it('follows the users inside the development to the closure; a user outside it is shown with its call site, its own users not searched', async () => {
       const server = new FixtureServer();
       const { graph, answer, description } = await impactOf(server, {
         targets: [{ type: 'CLAS', name: 'ZCL_FIX_B' }],
@@ -924,17 +1051,33 @@ for (const set of SETS) {
       assert.deepEqual(usesOf(graph), [
         'CLAS/OC ZCL_FIX_B ← CLAS/OC ZCL_FIX_A /sap/bc/adt/oo/classes/zcl_fix_a/source/main:10 zcl_fix_b=>run( ).',
         'CLAS/OC ZCL_FIX_A ← PROG/P ZUSE_A /sap/bc/adt/programs/programs/zuse_a/source/main:4 zcl_fix_a=>run( ).',
-        'PROG/P ZUSE_A ← PROG/P ZUSE_TOP /sap/bc/adt/programs/programs/zuse_top/source/main:7 SUBMIT zuse_a AND RETURN.',
       ]);
-      for (const edge of listOf(graph.edges).map(objectOf)) {
-        assert.equal(edge.package, PACKAGE);
-      }
+      assert.deepEqual(
+        listOf(graph.edges).map((edge) => objectOf(edge).package),
+        [PACKAGE, 'ZEXT_PKG'],
+      );
+      assert.deepEqual(
+        listOf(graph.nodes)
+          .map(objectOf)
+          .map((node) => [node.id, node.in_development, node.boundary]),
+        [
+          ['CLAS/OC ZCL_FIX_B', true, false],
+          ['CLAS/OC ZCL_FIX_A', true, false],
+          ['PROG/P ZUSE_A', false, true],
+        ],
+      );
+      // ZUSE_A's own users are never asked for.
+      assert.equal(
+        JSON.stringify(server.calls.map((call) => call.args)).includes(
+          'ZUSE_TOP',
+        ),
+        false,
+      );
       assert.deepEqual(answer.by_depth, [
         { depth: 1, targets: 1, users: 1 },
         { depth: 2, targets: 1, users: 1 },
-        { depth: 3, targets: 1, users: 1 },
-        { depth: 4, targets: 1, users: 0 },
       ]);
+      assert.equal(answer.boundary, 1);
     });
 
     it('stops at depth', async () => {
@@ -995,14 +1138,9 @@ for (const set of SETS) {
         ['ZCL_FIX_A', 'ZCL_FIX_B', 'ZFIX_P'],
       );
       assert.equal(listOf(graph.edges).length, 2);
-      assert.deepEqual(
-        toolsCalled(server).sort(),
-        [
-          ...declared(set, 'impact').filter(
-            (tool) => tool !== 'DescribeByList',
-          ),
-        ].sort(),
-      );
+      for (const tool of toolsCalled(server)) {
+        assert.ok(declared(set, 'impact').includes(tool), tool);
+      }
     });
   });
 }

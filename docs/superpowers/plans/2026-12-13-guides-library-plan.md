@@ -416,7 +416,7 @@ Both are served through a read-only resource-provider contract in lib, and found
       - a nested `RunScript` of `a` answers `resource_not_available` (Review Focus 3);
     - `ListResources` lists `mcp-abap://library/ga` and no script URI;
     - with both fixtures hidden, `ga` is absent;
-    - a section `## a, b` is not rendered when `a` is hidden, and `## b` still is;
+    - a section `## composition: a, b` is not rendered when `a` is hidden, and `## b` still is;
     - with `sessionKeys: 4`, the example carries `parallel: 4`;
     - with `ReadResource` absent from both views, the model example is gone, and the script is hidden when the nested
       example is gone too;

@@ -1,0 +1,80 @@
+/**
+ * Resource providers (spec §1): read-only resources a server serves beside
+ * its store — guides, a library of scripts — each under a URI prefix of its
+ * own. `ListResources` lists the store's resources, then every provider's
+ * entries; `ReadResource` reads a provider's URI from its provider; a
+ * provider's URI is never written or discarded. A provider decides what it
+ * shows from the `ProviderView` it is given: the tools this server serves
+ * to the model and to scripts, and the access decision. It reads no
+ * environment.
+ */
+import type { ProviderKind } from './index.js';
+import type { ProviderSetKind, ProviderView } from './providerView.js';
+
+export type { ProviderKind } from './index.js';
+
+/** One resource a provider serves. */
+export interface ProviderEntry {
+  /** Under the provider's `prefix`. */
+  readonly uri: string;
+  readonly kind: ProviderKind;
+  /** What the resource holds, on one line: shown in the listing. */
+  readonly description: string;
+  /** The text's size in UTF-8 bytes. */
+  readonly bytes: number;
+  readonly mime_type: string;
+}
+
+/** A read-only source of resources under one URI prefix. */
+export interface ResourceProvider {
+  /** Every URI this provider serves starts with it; no other provider's does. */
+  readonly prefix: string;
+  /** The entries `view` may see, in listing order. */
+  list(view: ProviderView): readonly ProviderEntry[];
+  /** The entry at `uri` and its text, when `view` may see it; else `undefined`. */
+  read(
+    uri: string,
+    view: ProviderView,
+  ): { readonly entry: ProviderEntry; readonly text: string } | undefined;
+  /** Lines this provider adds to the server's instructions for `setKind`. */
+  instructionLines?(setKind: ProviderSetKind): readonly string[];
+}
+
+/** Whether `character` is white space (`String.prototype.trim`'s set). */
+function isSpace(character: string): boolean {
+  return character.trim() === '';
+}
+
+/** The words of `query`: the runs of characters between white space. */
+function wordsOf(query: string): string[] {
+  const words: string[] = [];
+  let word = '';
+  for (const character of query) {
+    if (isSpace(character)) {
+      if (word !== '') words.push(word);
+      word = '';
+    } else {
+      word += character;
+    }
+  }
+  if (word !== '') words.push(word);
+  return words;
+}
+
+/**
+ * Whether `entry` matches `query` (`ListResources`' `query`): every word of
+ * the query — split on white space — occurs, case-insensitively, in the
+ * entry's URI or its description. An absent, empty or blank query matches
+ * every entry. Plain code, no pattern.
+ */
+export function matchesQuery(
+  entry: { readonly uri: string; readonly description?: string | undefined },
+  query: string | undefined,
+): boolean {
+  if (query === undefined) return true;
+  const uri = entry.uri.toLowerCase();
+  const description = (entry.description ?? '').toLowerCase();
+  return wordsOf(query.toLowerCase()).every(
+    (word) => uri.includes(word) || description.includes(word),
+  );
+}

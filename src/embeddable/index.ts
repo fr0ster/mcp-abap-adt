@@ -131,6 +131,8 @@ export {
   mimeTypeOf,
   OPERATOR_SCRIPT_URI_PREFIX,
   offeredResourceScopes,
+  PROVIDER_KINDS,
+  type ProviderKind,
   RESOURCE_DESCRIPTION_WORDS,
   RESOURCE_INPUT_OUTSIDE_DOMAIN_WORDS,
   RESOURCE_KINDS,
@@ -153,6 +155,27 @@ export {
   resourceMaxBytes,
   resourceMaxMbRefusal,
 } from '../lib/resources/index.js';
+export {
+  matchesQuery,
+  type ProviderEntry,
+  type ResourceProvider,
+} from '../lib/resources/providers.js';
+/**
+ * Resource providers (spec §1): read-only resources a server serves beside
+ * its store under a URI prefix of their own (`resourceProviders` of
+ * `BaseMcpServer` and `HandlerExporter`), each asked with the server's
+ * `ProviderView` — the tools the model and a script may call, and the
+ * access decision. `matchesQuery` is `ListResources`' `query`;
+ * `uriRunnable` the host's conditions of a run by `script_uri`.
+ */
+export {
+  type ProviderSetKind,
+  type ProviderView,
+  type ProviderViewInput,
+  providerViewOf,
+  uriRunnable,
+  type ViewTool,
+} from '../lib/resources/providerView.js';
 /**
  * Script runs of `RunScript`: the strategy's contract (`IScriptRuns`) — where
  * runs and their answers are kept, by the key of the long session that

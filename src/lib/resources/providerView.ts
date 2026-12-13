@@ -1,0 +1,188 @@
+/**
+ * What a resource provider sees of the server it is registered on (spec
+ * §1): the tools the model and a script may call, after every skip and
+ * rewrite of the registration and after the access decision, and the
+ * host's conditions of a script run. Built once the tools are registered,
+ * on every path that serves calls (`BaseMcpServer`, `HandlerExporter`'s
+ * `registerOnServer()` and `getHandlerEntries()`).
+ */
+import * as z from 'zod';
+import type { Caller } from '../access/toolAccess.js';
+import type { SearchMeta } from '../listedTool.js';
+import { TOOL_SEARCH_META_KEY } from '../toolSearch/index.js';
+import { READ_RESOURCE } from './group.js';
+
+/** One tool as a path registers and dispatches it. */
+export interface ViewTool {
+  readonly name: string;
+  /** The description the tool is listed with. */
+  readonly description: string;
+  /**
+   * The JSON schema the server lists for the tool's input: a value from
+   * outside the type system, read with checks.
+   */
+  readonly inputSchema: unknown;
+  /**
+   * The search texts the registered tool carries in its `_meta`
+   * (`listedTool`): only the members its variant and the access decision
+   * leave, never the raw `toolSearchTexts()`. Absent for a tool the search
+   * table does not name.
+   */
+  readonly search?:
+    | { readonly keywords: readonly string[]; readonly semantic: string }
+    | undefined;
+}
+
+/**
+ * A tool as a path registers it: `name`, the `description` it is listed
+ * with, its input schema as the SDK lists it (JSON schema, draft 7, input
+ * side — converted when first read, so a view nobody reads costs nothing)
+ * and the search texts of its `_meta`.
+ */
+export function viewToolOf(
+  name: string,
+  description: string,
+  inputSchema: z.ZodType,
+  search: { readonly _meta?: SearchMeta },
+): ViewTool {
+  const texts = search._meta?.[TOOL_SEARCH_META_KEY];
+  let listed: { readonly schema: unknown } | undefined;
+  return {
+    name,
+    description,
+    get inputSchema(): unknown {
+      listed ??= {
+        schema: z.toJSONSchema(inputSchema, {
+          target: 'draft-7',
+          io: 'input',
+        }),
+      };
+      return listed.schema;
+    },
+    ...(texts === undefined
+      ? {}
+      : {
+          search: {
+            keywords: Object.freeze([...texts.keywords]),
+            semantic: texts.semantic,
+          },
+        }),
+  };
+}
+
+/** A tool set's family: the core names (`RunScript`) or the compact ones (`HandlerScriptRun`). */
+export type ProviderSetKind = 'core' | 'compact';
+
+export interface ProviderView {
+  readonly setKind: ProviderSetKind;
+  /** The model's effective tools, after access. */
+  readonly modelTools: ReadonlyMap<string, ViewTool>;
+  /**
+   * A script's effective tools, after access and `scriptEligible`: a tool
+   * the model does not see but a script may call (tiny, script-only) is
+   * here with its schema.
+   */
+  readonly scriptTools: ReadonlyMap<string, ViewTool>;
+  /**
+   * The access decision (`toolAccess(…).may`), restricted to the tools in
+   * the caller's map; per value for a compact `object_type` / `action`.
+   */
+  readonly may: (caller: Caller, tool: string, value?: string) => boolean;
+  /** A fixed model ceiling holds (tiny): the model's tools do not follow the lists. */
+  readonly ceiling: boolean;
+  /**
+   * How many session keys one script run has (`ScriptRunOwner.parallelCalls`),
+   * where script runs are served; else `undefined`.
+   */
+  readonly sessionKeys: number | undefined;
+  /**
+   * How many levels of scripts a script may start below itself
+   * (`ScriptRunOwner.scriptNestingDepth`), where script runs are served;
+   * else `undefined`.
+   */
+  readonly nestingDepth: number | undefined;
+}
+
+/** What `providerViewOf` builds a view from. */
+export interface ProviderViewInput {
+  readonly setKind: ProviderSetKind;
+  /**
+   * The final tools as registered and dispatched, per caller: names and
+   * schemas after every skip and rewrite; the script's after
+   * `scriptEligible`.
+   */
+  readonly registered: {
+    readonly model: readonly ViewTool[];
+    readonly script: readonly ViewTool[];
+  };
+  /** The original access predicate, `toolAccess(…).may`. */
+  readonly may: (caller: Caller, tool: string, value?: string) => boolean;
+  readonly ceiling: boolean;
+  readonly sessionKeys: number | undefined;
+  readonly nestingDepth: number | undefined;
+}
+
+/** The view of `input`: each caller's tools by name, `may` restricted to them. */
+export function providerViewOf(input: ProviderViewInput): ProviderView {
+  const modelTools: ReadonlyMap<string, ViewTool> = new Map(
+    input.registered.model.map((tool) => [tool.name, tool]),
+  );
+  const scriptTools: ReadonlyMap<string, ViewTool> = new Map(
+    input.registered.script.map((tool) => [tool.name, tool]),
+  );
+  const decide = input.may;
+  return Object.freeze({
+    setKind: input.setKind,
+    modelTools,
+    scriptTools,
+    may: (caller: Caller, tool: string, value?: string) =>
+      (caller === 'model' ? modelTools : scriptTools).has(tool) &&
+      decide(caller, tool, value),
+    ceiling: input.ceiling,
+    sessionKeys: input.sessionKeys,
+    nestingDepth: input.nestingDepth,
+  });
+}
+
+/** The tool that runs one script in `setKind`: `RunScript`, compact's `HandlerScriptRun`. */
+export function runToolOf(setKind: ProviderSetKind): string {
+  return setKind === 'compact' ? 'HandlerScriptRun' : 'RunScript';
+}
+
+/**
+ * The family of a set from the names it serves: compact when one of them
+ * is a compact tool (every compact tool is named `Handler…`), else core.
+ */
+export function setKindOf(names: Iterable<string>): ProviderSetKind {
+  for (const name of names) {
+    if (name.startsWith('Handler')) return 'compact';
+  }
+  return 'core';
+}
+
+/**
+ * Whether `caller` can run a script by its URI (`script_uri`) on this
+ * server: the host's own conditions.
+ *
+ * - The model: the run tool is in its tools, and `ReadResource` is in its
+ *   or the script view (a stored script is read where either view keeps
+ *   it).
+ * - A script: the run tool and `ReadResource` are in the script view, and
+ *   a script may start scripts below itself (`nestingDepth` ≥ 1).
+ */
+export function uriRunnable(view: ProviderView, caller: Caller): boolean {
+  const run = runToolOf(view.setKind);
+  if (caller === 'model') {
+    return (
+      view.modelTools.has(run) &&
+      (view.modelTools.has(READ_RESOURCE) ||
+        view.scriptTools.has(READ_RESOURCE))
+    );
+  }
+  return (
+    view.scriptTools.has(run) &&
+    view.scriptTools.has(READ_RESOURCE) &&
+    view.nestingDepth !== undefined &&
+    view.nestingDepth >= 1
+  );
+}

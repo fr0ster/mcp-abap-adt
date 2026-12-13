@@ -16,6 +16,15 @@ export const RESOURCE_KINDS = ['transfer', 'script', 'checkpoint'] as const;
 export type ResourceKind = (typeof RESOURCE_KINDS)[number];
 
 /**
+ * The kinds a resource provider's entry may carry (`ResourceProvider`): the
+ * writable kinds and `catalog`, a read-only description of a group of
+ * entries. `RESOURCE_KINDS` stays the writable set, so `catalog` is never
+ * writable.
+ */
+export const PROVIDER_KINDS = [...RESOURCE_KINDS, 'catalog'] as const;
+export type ProviderKind = (typeof PROVIDER_KINDS)[number];
+
+/**
  * The scope names this project's servers use (`standaloneResourceStore`):
  * `session`, `global` and `operator`.
  *

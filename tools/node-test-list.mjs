@@ -25,6 +25,7 @@ export const TEST_ROOTS = [
   'src',
   'background-runs-memory/src',
   'script-runs/src',
+  'guides/src',
   'responsible-rules/src',
   'server-runtime/src',
   'server/src',

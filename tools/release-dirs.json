@@ -2,6 +2,7 @@
   ".",
   "background-runs-memory",
   "script-runs",
+  "guides",
   "responsible-rules",
   "compact-readonly-entries",
   "compact-modify",

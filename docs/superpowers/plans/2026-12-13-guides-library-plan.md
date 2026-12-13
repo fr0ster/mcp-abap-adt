@@ -286,9 +286,10 @@ Both are served through a read-only resource-provider contract in lib, and found
   - on tiny (`ceiling`), the script tools;
   - on compact, a tool with the values of its dispatch fields (`object_type`, `action`, `operation`, `target_type`,
     whichever its registered schema has), taken from the **registered** schema only (so a value the set does not
-    serve, such as one absent on cloud, is never offered), and the `TYPE.action` pairs, each checked
-    by `view.may` **per caller**. A value open only to scripts is marked so, and each example uses a full pair that
-    `may` allows for its caller.
+    serve, such as one absent on cloud, is never offered). The registered schema and description already lack a
+    denied value (owner, 2026-12-13), so the guide adds no access check of its own: the model's values come from the
+    tool in `modelTools`, a script's from the tool in `scriptTools`. A denied pair that a schema still offers is
+    refused at the call, as for any caller.
   - A guide with nothing left is neither listed nor read.
 - **A guide's text** is its handwritten text, then the generated list. Each tool entry has:
   - the tool's name;
@@ -303,8 +304,8 @@ Both are served through a read-only resource-provider contract in lib, and found
     `HandlerScriptRuns`), and omits a run tool absent from the view;
   - its `{ session: n }` line names `n` from 0 to `view.sessionKeys − 1`, and is omitted when `sessionKeys` is
     `undefined`;
-  - on compact, its example is `mcp.call('HandlerGet', { object_type, … })` with a type `may('script', …)` allows.
-    It is omitted when none is allowed;
+  - on compact, its example is `mcp.call('HandlerGet', { object_type, … })` with the first type the script view's
+    `HandlerGet` schema offers. It is omitted when `HandlerGet` is not in `scriptTools`;
   - it adds one line on `RunScript` sub-runs from a script and one on the debugger in a script, each only when
     `scriptTools` has the tool.
 - **`tool-search`** lists, for each allowed tool, its name, keywords and semantic text.
@@ -322,9 +323,7 @@ Both are served through a read-only resource-provider contract in lib, and found
       with `PROGRAM`;
     - a deny of every tool of the `debugger` operation → the `debugger` guide is absent;
     - `change` carries its particulars table;
-    - with a type and an action each allowed but their `TYPE.action` pair denied, the guide does not offer that
-      pair, and its example uses an allowed pair;
-    - a value open to scripts only is marked as script-only.
+    - a value only the script view's schema offers is listed under scripts and not under the model.
   - **Tiny:** `class-interface` lists `mcp.call('GetClass', …)`.
   - **`scripts` guide:**
     - without `WriteScript` it has no `WriteScript`;
@@ -377,10 +376,10 @@ Both are served through a read-only resource-provider contract in lib, and found
     scripts.
 - **Behaviour:**
   - only scripts of `view.setKind` are served;
-  - `@calls` names a tool, or on compact `Tool TYPE[.action]` for each dispatch value the script uses (the
-    header's `@calls` line takes an optional second word);
-  - a script is visible when, for every `@calls` entry, the tool is in `view.scriptTools` and
-    `view.may('script', tool, value)` holds; a hidden script's `read` is `undefined`;
+  - `@calls` names a tool only. A script is visible when every `@calls` tool is in `view.scriptTools`; a hidden
+    script's `read` is `undefined`. A call of a value the access decision denies (a type, an action) is refused at
+    the call, and the script ends with that error: the owner's rule (2026-12-13), with no value-level check in the
+    catalog;
   - a catalog with no visible script is not listed or read;
   - `list` holds catalogs only.
 - **A catalog** holds:
@@ -408,8 +407,6 @@ Both are served through a read-only resource-provider contract in lib, and found
       - a nested `RunScript` of `a` answers `resource_not_available` (Review Focus 3);
     - `ListResources` lists `mcp-abap://library/ga` and no script URI;
     - with both fixtures hidden, `ga` is absent;
-    - a compact fixture with `@calls HandlerGet CLASS`, under a deny of `HandlerGet` `CLASS` with `PROGRAM` allowed,
-      is hidden;
     - a section `## a, b` is not rendered when `a` is hidden, and `## b` still is;
     - with `sessionKeys: 4`, the example carries `parallel: 4`;
     - with `ReadResource` absent from both views, the model example is gone, and the script is hidden when the nested
@@ -454,7 +451,7 @@ Both are served through a read-only resource-provider contract in lib, and found
   - is self-contained, with the resource helper inlined;
   - throws on an `isError` answer.
 - **The compact versions** call `HandlerGet`, `HandlerGetPartial`, `HandlerSystem` (actions `search_object`,
-  `search_source`, `where_used`; their `@calls` name the action) and the
+  `search_source`, `where_used`; `@calls` names `HandlerSystem`) and the
   resource tools. If a core call has no compact equivalent, stop and report it (spec §4).
 - **The starting point** is the earlier experimental scripts the controller hands over in the brief, from outside the
   repository. Analyse and improve them; do not copy them.

@@ -4656,33 +4656,36 @@ export abstract class BaseMcpServer extends McpServer {
           // Its search texts are attached whatever the batch owner, in
           // either form (`registerTool` or `tool`), once it is registered.
           const registerTracked: RegisteredToolCallback = (...registerArgs) => {
-            const named = registerArgs[0];
-            if (typeof named === 'string') this.registryToolNames.add(named);
             // Read once: the SDK's forms take strings and objects (a config,
             // a schema, annotations, the callback); a call holding anything
             // else is passed on as it came.
             const registration = registrationOf(registerArgs);
-            if (registration === undefined) {
-              return withSearchMeta(
-                registerArgs[0],
-                Reflect.apply(register, target, registerArgs),
-              );
-            }
-            return this.recordedRegistryTool(
-              registration[0],
-              withSearchMeta(
-                registration[0],
-                withReadOnlyHint(
-                  registration[0],
-                  Reflect.apply(
-                    register,
-                    target,
-                    wrapLast(described(registration)),
-                  ),
-                  this.readOnlyHint,
-                ),
-              ),
-            );
+            const registered =
+              registration === undefined
+                ? withSearchMeta(
+                    registerArgs[0],
+                    Reflect.apply(register, target, registerArgs),
+                  )
+                : this.recordedRegistryTool(
+                    registration[0],
+                    withSearchMeta(
+                      registration[0],
+                      withReadOnlyHint(
+                        registration[0],
+                        Reflect.apply(
+                          register,
+                          target,
+                          wrapLast(described(registration)),
+                        ),
+                        this.readOnlyHint,
+                      ),
+                    ),
+                  );
+            // Taken only once the SDK registered it: a registration that
+            // threw leaves the name to the server's own tool.
+            const named = registerArgs[0];
+            if (typeof named === 'string') this.registryToolNames.add(named);
+            return registered;
           };
           return registerTracked;
         }

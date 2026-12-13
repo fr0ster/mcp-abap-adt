@@ -434,6 +434,40 @@ describe('a provider on a server instance', () => {
     }
   });
 
+  it("serves its own ReadResource where the registry's registration of that name threw and was caught", async () => {
+    const provider = fakeProvider();
+    const registry: IHandlersRegistry = {
+      registerAllTools(server) {
+        try {
+          server.registerTool(
+            'ReadResource',
+            {
+              get description(): string {
+                throw new Error('the registry refused its own tool');
+              },
+            },
+            async () => ({ content: [{ type: 'text', text: 'never' }] }),
+          );
+        } catch {
+          // The registry goes on without it.
+        }
+      },
+      registerTool() {},
+      getRegisteredTools: () => [],
+    };
+    const client = await clientOf(
+      new ProviderServer({ registry, providers: [provider] }),
+    );
+    try {
+      const names = (await client.list()).tools.map((tool) => tool.name);
+      assert.ok(names.includes('ReadResource'));
+      const read = await client.call('ReadResource', { uri: GUIDE_INDEX_URI });
+      assert.equal(read.payload.text, GUIDE_INDEX_TEXT);
+    } finally {
+      await client.close();
+    }
+  });
+
   it('serves the providers alone without a store: listing and reading, no writing', async () => {
     const provider = fakeProvider();
     const client = await clientOf(

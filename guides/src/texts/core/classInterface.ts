@@ -1,0 +1,16 @@
+/** The handwritten text of a guide: its order of steps and its pitfalls. */
+export const classInterfaceText = `Read before you change. A class is large: read its outline first, then only the methods you need,
+by their source parts. Its local definitions, local types, local macros and local test class are
+read and written as parts of their own.
+
+To change a class: write the new source (whole, or one part), check it, then activate. A write of a
+class takes its lock and releases it itself. Activate the class once, after its last write; an
+interface whose method signatures changed is activated together with the classes that implement
+it.
+
+Tests: the class's ABAP Unit tests live in its local test class; run them after the activation and
+read the result. ATC checks run on the activated version.
+
+Pitfalls: a write replaces the whole source it is given; an inactive version is what you just wrote,
+not what runs; read the inactive objects list when an activation fails on a dependency.
+`;

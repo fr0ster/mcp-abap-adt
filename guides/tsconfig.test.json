@@ -1,0 +1,14 @@
+{
+  // The checker of this package's sources and tests (`npm run test:check`):
+  // never emits. The tests reach lib's sources, the tool sets and the compact
+  // halves by package name through the one package-name table
+  // (`tsconfig.paths.json`), and lib's test stand by relative path, so
+  // `rootDir` is the repository.
+  "extends": ["./tsconfig.json", "../tsconfig.paths.json"],
+  "compilerOptions": {
+    "rootDir": "..",
+    "noEmit": true
+  },
+  "include": ["src/**/*"],
+  "exclude": []
+}

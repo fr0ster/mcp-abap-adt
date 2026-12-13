@@ -1,0 +1,107 @@
+/**
+ * The views the guides suites read: each the view a real server instance
+ * (`BaseMcpServer`, lib's provider stand) builds through `providerViewOf`
+ * once it has registered a set lib's tool-set exports build, under an
+ * access configuration (`deny`, script-only) and with an owner of script
+ * runs whose runner is a fake and a resource store in memory. Nothing
+ * leaves the process.
+ */
+import { compactModifyEntries } from '@mcp-abap-adt/compact-modify';
+import {
+  compactDataEntries,
+  compactReadOnlyEntries,
+} from '@mcp-abap-adt/compact-readonly-entries';
+import type { ProviderView } from '@mcp-abap-adt/lib/embeddable';
+import {
+  compactReadOnlyToolSetOf,
+  compactToolSetOf,
+  fullReadOnlyToolSet,
+  fullToolSet,
+  registryOf,
+  type ToolSet,
+  tinyHttpReadOnlyToolSet,
+  tinyHttpToolSet,
+  tinyReadOnlyToolSet,
+  tinyToolSet,
+} from '@mcp-abap-adt/lib/tool-set';
+import { InMemoryScriptRuns } from '../../../script-runs/src/InMemoryScriptRuns';
+import { MemoryResourceStore } from '../../../server-runtime/src/resourceStore';
+import { ProviderServer } from '../../../src/__tests__/unit/resources/providerStand';
+import { fakeRunner } from '../../../src/__tests__/unit/scriptRuns/runHarness';
+import {
+  parseDeniedEntry,
+  parseScriptOnlyEntry,
+} from '../../../src/lib/access/deniedActions';
+import { ScriptRunOwner } from '../../../src/lib/scriptRuns/owner';
+
+export const compactSet: ToolSet = compactToolSetOf({
+  readOnly: compactReadOnlyEntries,
+  data: compactDataEntries,
+  modify: compactModifyEntries,
+});
+
+export const compactReadOnlySet: ToolSet = compactReadOnlyToolSetOf({
+  readOnly: compactReadOnlyEntries,
+  data: compactDataEntries,
+});
+
+/** Every tool set lib exports, by its binary kind. */
+export const TOOL_SETS: Readonly<Record<string, ToolSet>> = {
+  core: fullToolSet,
+  'core-ro': fullReadOnlyToolSet,
+  compact: compactSet,
+  'compact-ro': compactReadOnlySet,
+  tiny: tinyToolSet,
+  'tiny-ro': tinyReadOnlyToolSet,
+  'tiny-http': tinyHttpToolSet,
+  'tiny-http-ro': tinyHttpReadOnlyToolSet,
+};
+
+export interface Served {
+  readonly denied?: readonly string[];
+  readonly scriptOnly?: readonly string[];
+  /** The owner's calls in flight per run; absent, its default. */
+  readonly parallelCalls?: number;
+  readonly transport?: 'stdio' | 'http';
+}
+
+/** A provider stand that hands out the view its instance built. */
+class ViewServer extends ProviderServer {
+  view(): ProviderView {
+    return this.providerView();
+  }
+}
+
+/** The view a server instance serving `set` under `served` builds. */
+export async function viewOf(
+  set: ToolSet,
+  served: Served = {},
+): Promise<ProviderView> {
+  const registry = registryOf(
+    set,
+    served.transport ?? 'stdio',
+    { dataTools: true },
+    (served.denied ?? []).map((entry) => parseDeniedEntry(entry, 'test')),
+    served.scriptOnly === undefined
+      ? undefined
+      : {
+          scriptOnlyActions: served.scriptOnly.map((entry) =>
+            parseScriptOnlyEntry(entry, 'test'),
+          ),
+        },
+  );
+  // An owner with a resource store: the instance serves the four resource
+  // tools and WriteScript, as a launcher's does.
+  const owner = new ScriptRunOwner({
+    store: new InMemoryScriptRuns(),
+    runner: fakeRunner([]),
+    resources: new MemoryResourceStore(),
+    parallelCalls: served.parallelCalls,
+  });
+  const server = new ViewServer({ registry, owner });
+  try {
+    return server.view();
+  } finally {
+    await server.close();
+  }
+}

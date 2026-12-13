@@ -1,0 +1,57 @@
+{
+  "name": "@mcp-abap-adt/guides",
+  "version": "26.5.14",
+  "description": "Guides of the MCP ABAP ADT server: the read-only resources under mcp-abap://guide/ — an index, the script hint, the tool-search index and one guide per object class (core, tiny) or per operation (compact), each a short text plus the list of tools this server allows. A ResourceProvider of @mcp-abap-adt/lib.",
+  "license": "Apache-2.0",
+  "publishConfig": {
+    "access": "public"
+  },
+  "author": "Oleksii Kyslytsia <oleksij.kyslytsja@gmail.com>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fr0ster/mcp-abap-adt.git"
+  },
+  "keywords": [
+    "abap",
+    "sap",
+    "adt",
+    "mcp",
+    "guides"
+  ],
+  "type": "commonjs",
+  "engines": {
+    "node": ">=22.0.0",
+    "npm": ">=9.0.0"
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist/",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "scripts": {
+    "prebuild": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
+    "build": "tsc -p tsconfig.json",
+    "test": "npm --prefix .. test -- --root guides/src",
+    "test:check": "tsc --noEmit -p tsconfig.test.json",
+    "lint:check": "biome check src",
+    "prepublishOnly": "npm run build"
+  },
+  "peerDependencies": {
+    "@mcp-abap-adt/lib": "^26.5.14"
+  },
+  "devDependencies": {
+    "@mcp-abap-adt/lib": "^26.5.14",
+    "@types/node": "*",
+    "typescript": "*"
+  }
+}

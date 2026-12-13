@@ -397,7 +397,7 @@ describe('the instruction lines', () => {
   it('name the index, its layers and the scripts guide', () => {
     for (const setKind of ['core', 'compact'] as const) {
       const lines = provider.instructionLines?.(setKind) ?? [];
-      assert.equal(lines.length, 3);
+      assert.equal(lines.length, 5);
       assert.ok(lines[0]?.includes('mcp-abap://guide/index'));
       assert.ok(lines[0]?.includes('use cases'));
       assert.ok(lines[1]?.includes('mcp-abap://guide/scripts'));

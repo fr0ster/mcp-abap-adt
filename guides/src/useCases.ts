@@ -6,7 +6,7 @@
  * hints and workarounds it builds on instead of repeating them. Nothing
  * here is about any one task or object.
  */
-import type { Page } from './pages.js';
+import type { Page, Step } from './pages.js';
 import {
   ACTIVATE_GROUP,
   ATTACH,
@@ -50,6 +50,28 @@ const CORPUS = { script: 'analytics/corpus' } as const;
 const TWO_KEYS = { sessionKeys: 2 } as const;
 const CALL_GRAPH = { script: 'analytics/call-graph' } as const;
 const DEPENDENCY_GRAPH = { script: 'analytics/dependency-graph' } as const;
+const EXCERPT = { script: 'analytics/excerpt' } as const;
+const IMPACT = { script: 'analytics/impact' } as const;
+/** A script may run library scripts below itself. */
+const NESTED = { nestedRuns: true } as const;
+
+/**
+ * How a chain of library scripts runs: as one script of the model's own
+ * where a script may run scripts (the scripts guide shows how), else one
+ * direct run per script.
+ */
+const CHAIN: readonly Step[] = [
+  {
+    text: 'Run the chain as one script of your own: it runs the library scripts in order, passes each one’s URI to the next, and returns only a short summary and the URIs.',
+    needs: [CORPUS, NESTED],
+    see: [{ scriptsGuide: true }],
+  },
+  {
+    text: 'Run the library scripts one by one, each with the URI the previous one answered.',
+    needs: [CORPUS],
+    unless: [NESTED],
+  },
+];
 
 export const USE_CASES: readonly UseCase[] = [
   {
@@ -61,14 +83,19 @@ export const USE_CASES: readonly UseCase[] = [
     requires: [{ hint: 'program-include' }],
     steps: [
       {
-        text: 'Start with the corpus script over the program (an objects scope) or over its package: it reads every unit of code once into resources and answers the index URI.',
+        text: 'Start with the corpus script from the program as its `root`: it reads the program and every object it reaches statically, to the full closure, once into resources; bound it with `depth` only when the closure is too large.',
         needs: [CORPUS],
       },
       {
-        text: 'Build the call graph from that index, and the dependency graph when the program uses other objects; run the two together, each on its own session.',
+        text: 'Then the call graph and, when the program uses other objects, the dependency graph, from the corpus index.',
         needs: [CORPUS, CALL_GRAPH],
         see: [DEPENDENCY_GRAPH],
       },
+      {
+        text: 'Take the lines that prove each claim with the excerpt script, from the corpus.',
+        needs: [CORPUS, EXCERPT],
+      },
+      ...CHAIN,
       {
         text: "Read the program's structure, then its units in parts: the events first, then what they call.",
         unless: [CORPUS],
@@ -91,7 +118,7 @@ export const USE_CASES: readonly UseCase[] = [
       },
     ],
     answer:
-      'What the program is for, in one paragraph; its inputs (the selection screen); its main flow as numbered steps in call order, each naming its unit; the data it reads and writes; its output; and what stays open (dynamic calls, units not read). Name the unit behind each claim so the reader can check it.',
+      'What the program is for, in one paragraph; its inputs (the selection screen); its main flow as numbered steps in call order, each naming its unit; the data it reads and writes; its output; and what stays open (dynamic calls, units not read). Name the unit and line behind each claim so the reader can check it.',
   },
   {
     group: 'analytics',
@@ -106,9 +133,19 @@ export const USE_CASES: readonly UseCase[] = [
         needs: [WHERE_USED],
       },
       {
-        text: 'Run the corpus script over the object and its users (an objects scope), then the call graph and the dependency graph from its index: they show which units reach the part that changes.',
-        needs: [CORPUS, CALL_GRAPH, DEPENDENCY_GRAPH],
+        text: 'Run the corpus script from the object as its `root`, then the impact script on its index: the reverse dependency graph, every object that reaches the change.',
+        needs: [CORPUS, IMPACT],
       },
+      {
+        text: 'Run the corpus script from the object as its `root`, then the call graph and the dependency graph from its index: they show which units reach the part that changes.',
+        needs: [CORPUS, CALL_GRAPH, DEPENDENCY_GRAPH],
+        unless: [IMPACT],
+      },
+      {
+        text: 'Take the lines that prove each impact with the excerpt script, from the corpus.',
+        needs: [CORPUS, EXCERPT],
+      },
+      ...CHAIN,
       {
         text: 'Search the source for the name where it may be used dynamically: where-used does not see a name held in a variable.',
         needs: [SEARCH_SOURCE],
@@ -123,7 +160,7 @@ export const USE_CASES: readonly UseCase[] = [
       },
     ],
     answer:
-      'The affected objects grouped by how they are affected (calls the changed part, uses its type, inherits or implements it, uses it dynamically), each with what breaks (syntax or behavior); the unit tests to run; the objects to activate together; the open transports that touch them.',
+      'The affected objects grouped by how they are affected (calls the changed part, uses its type, inherits or implements it, uses it dynamically), each with what breaks (syntax or behavior) and the line that shows it; the unit tests to run; the objects to activate together; the open transports that touch them.',
   },
   {
     group: 'analytics',
@@ -148,6 +185,44 @@ export const USE_CASES: readonly UseCase[] = [
     ],
     answer:
       'The users grouped by package and object type, with counts; for a part, the calling units; the dynamic-use candidates apart, marked as unconfirmed.',
+  },
+  {
+    group: 'analytics',
+    name: 'document-development',
+    title: 'Document a development',
+    summary:
+      'Document a development, a transport or a package: what each object does, how they call and use each other, with the lines that show it.',
+    requires: [{ hint: 'package' }],
+    steps: [
+      {
+        text: "Name the development: a transport's objects, or a package's.",
+        see: [{ hint: 'transport' }, { hint: 'package' }],
+      },
+      {
+        text: "Run the corpus script over it: the package scope, or the transport's scope where the corpus catalog lists one (else its objects as an objects scope).",
+        needs: [CORPUS],
+      },
+      {
+        text: 'Then both graphs from the corpus index: the call graph for the flow, the dependency graph for what the development uses and what uses it.',
+        needs: [CORPUS, CALL_GRAPH, DEPENDENCY_GRAPH],
+      },
+      {
+        text: 'Take the lines that prove each statement with the excerpt script, from the corpus.',
+        needs: [CORPUS, EXCERPT],
+      },
+      ...CHAIN,
+      {
+        text: "Read each object's structure, then only the parts that say what it does.",
+        unless: [CORPUS],
+        see: [
+          { hint: 'class-interface' },
+          { hint: 'program-include' },
+          { hint: 'function' },
+        ],
+      },
+    ],
+    answer:
+      'Per object: what it is for, its main units and how they call each other, what it uses and what uses it, the tables it reads and writes; one excerpt with include and line per statement; what stays open (dynamic calls, objects not read).',
   },
   {
     group: 'development',

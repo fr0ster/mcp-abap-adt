@@ -9,10 +9,11 @@
  * value counts as served where the caller's map has the tool and its
  * registered schema offers the value.
  */
-import type {
-  ProviderSetKind,
-  ProviderView,
-  ResourceProvider,
+import {
+  type ProviderSetKind,
+  type ProviderView,
+  type ResourceProvider,
+  uriRunnable,
 } from '@mcp-abap-adt/lib/embeddable';
 import type { ToolGroup } from './groups.js';
 import { DISPATCH_FIELDS, enumOf, hasProperty } from './render.js';
@@ -47,6 +48,8 @@ export type Link =
   | { readonly scriptsGuide: true }
   /** Served where any one of them is; never named. */
   | { readonly anyOf: readonly Link[] }
+  /** Served where a script may run a script by its URI, a level below itself; never named. */
+  | { readonly nestedRuns: true }
   /** Served where a script run has at least this many session keys; never named. */
   | { readonly sessionKeys: number }
   /** On the set `on`, served where `link` is; on the other, always; never named. */
@@ -159,6 +162,14 @@ function named(links: Links, link: Link): string | undefined {
   if ('anyOf' in link) {
     // Served where one is; a requirement, never named.
     return link.anyOf.some((each) => named(links, each) !== undefined)
+      ? ''
+      : undefined;
+  }
+  if ('nestedRuns' in link) {
+    const { view } = links;
+    return uriRunnable(view, 'script') &&
+      view.nestingDepth !== undefined &&
+      view.nestingDepth >= 1
       ? ''
       : undefined;
   }

@@ -1,0 +1,240 @@
+/**
+ * The guidance the comparison runs asked for (2026-12-13): the analytics use
+ * cases start from the corpus `root`, take evidence with the excerpt script
+ * and the impact from the impact script, each named only where the library
+ * serves it; a use case documents a development; the scripts hint says how
+ * to read an `mcp.call` answer and not to re-read what the corpus read; the
+ * where-used hints name a function module `GROUP|MODULE`; the instructions
+ * name the two analytics use cases to read first.
+ *
+ * Runs in the unit suite: nothing leaves the process.
+ */
+import assert from 'node:assert/strict';
+import { afterEach, describe, it } from 'node:test';
+import type {
+  ProviderEntry,
+  ProviderView,
+  ResourceProvider,
+} from '@mcp-abap-adt/lib/embeddable';
+import { fullToolSet, tinyToolSet } from '@mcp-abap-adt/lib/tool-set';
+import { scriptLibraryProvider } from '../../../script-library/src/provider';
+import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
+import { GUIDE_PREFIX, guidesProvider, TOOL_GROUPS } from '../index';
+import { compactSet, viewOf } from './views';
+
+afterEach(() => {
+  resetProcessLatchForTests();
+});
+
+const LIBRARY = 'mcp-abap://library/analytics';
+
+/** A library serving the analytics catalog and the scripts named, nothing else. */
+function stubLibrary(names: readonly string[]): ResourceProvider {
+  const entryOf = (uri: string, kind: 'catalog' | 'script'): ProviderEntry => ({
+    uri,
+    kind,
+    description: uri,
+    bytes: 1,
+    mime_type: 'text/plain',
+  });
+  const uris = names.map((name) => `${LIBRARY}/${name}.js`);
+  return {
+    prefix: 'mcp-abap://library/',
+    list: () => [entryOf(LIBRARY, 'catalog')],
+    read: (uri) => {
+      if (uri === LIBRARY) return { entry: entryOf(uri, 'catalog'), text: '#' };
+      return uris.includes(uri)
+        ? { entry: entryOf(uri, 'script'), text: '//' }
+        : undefined;
+    },
+  };
+}
+
+const FULL = stubLibrary([
+  'corpus',
+  'call-graph',
+  'dependency-graph',
+  'excerpt',
+  'impact',
+]);
+
+function textOf(
+  provider: ResourceProvider,
+  view: ProviderView,
+  name: string,
+): string {
+  const read = provider.read(`${GUIDE_PREFIX}${name}`, view);
+  assert.ok(read !== undefined, `${name} is served`);
+  return read.text;
+}
+
+describe('the analytics use cases', () => {
+  it('start the corpus from a root, not an objects scope', async () => {
+    const view = await viewOf(fullToolSet);
+    const provider = guidesProvider({ library: scriptLibraryProvider() });
+    for (const name of ['explain-report', 'change-impact']) {
+      const text = textOf(provider, view, `usecase/analytics/${name}`);
+      assert.equal(text.includes('objects scope'), false, text);
+      assert.ok(text.includes('`root`'), text);
+    }
+  });
+
+  it('take evidence with the excerpt script and the impact with the impact script, where the library serves them', async () => {
+    const view = await viewOf(fullToolSet);
+    const served = guidesProvider({ library: FULL });
+    const explain = textOf(served, view, 'usecase/analytics/explain-report');
+    assert.ok(explain.includes(`\`${LIBRARY}/excerpt.js\``), explain);
+    const impact = textOf(served, view, 'usecase/analytics/change-impact');
+    assert.ok(impact.includes(`\`${LIBRARY}/impact.js\``), impact);
+    assert.ok(impact.includes(`\`${LIBRARY}/excerpt.js\``), impact);
+    const without = guidesProvider({
+      library: stubLibrary(['corpus', 'call-graph', 'dependency-graph']),
+    });
+    for (const name of ['explain-report', 'change-impact']) {
+      const text = textOf(without, view, `usecase/analytics/${name}`);
+      assert.equal(text.includes('excerpt'), false, text);
+      assert.equal(text.includes('impact.js'), false, text);
+    }
+  });
+
+  it('document a development with both graphs and excerpts', async () => {
+    const view = await viewOf(fullToolSet);
+    const text = textOf(
+      guidesProvider({ library: FULL }),
+      view,
+      'usecase/analytics/document-development',
+    );
+    for (const name of [
+      'corpus',
+      'call-graph',
+      'dependency-graph',
+      'excerpt',
+    ]) {
+      assert.ok(text.includes(`\`${LIBRARY}/${name}.js\``), `${name}\n${text}`);
+    }
+    assert.ok(text.includes('transport'), text);
+    assert.ok(text.includes('package'), text);
+  });
+});
+
+describe('the scripts hint', () => {
+  it('says in one line that mcp.call answers the tool’s MCP result', async () => {
+    for (const view of [await viewOf(fullToolSet), await viewOf(compactSet)]) {
+      const text = textOf(guidesProvider(), view, 'scripts');
+      const line = text.split('\n').find((each) => each.includes('MCP result'));
+      assert.ok(line !== undefined, text);
+      for (const field of ['`content`', '`structuredContent`', '`isError`']) {
+        assert.ok(line.includes(field), `${field}\n${line}`);
+      }
+    }
+  });
+
+  it('takes evidence from the corpus, never re-reading what it read', async () => {
+    const view = await viewOf(fullToolSet);
+    const text = textOf(guidesProvider({ library: FULL }), view, 'scripts');
+    assert.ok(text.includes(`\`${LIBRARY}/excerpt.js\``), text);
+    assert.ok(text.includes('Never re-read from SAP'), text);
+    assert.ok(text.includes('never return raw source'), text);
+    const plain = textOf(
+      guidesProvider({ library: scriptLibraryProvider() }),
+      view,
+      'scripts',
+    );
+    assert.equal(plain.includes('excerpt.js'), false, plain);
+  });
+});
+
+describe('result shapes', () => {
+  it('appear on no core or compact tool hint', async () => {
+    for (const view of [await viewOf(fullToolSet), await viewOf(compactSet)]) {
+      for (const group of TOOL_GROUPS) {
+        const text = guidesProvider().read(
+          `${GUIDE_PREFIX}tools/${group}`,
+          view,
+        )?.text;
+        if (text === undefined) continue;
+        assert.equal(text.includes('Result:'), false, `${group}\n${text}`);
+      }
+    }
+  });
+
+  it('follow each mcp.call on tiny, from the output schema where one is registered', async () => {
+    const view = await viewOf(tinyToolSet);
+    let lines = 0;
+    for (const group of TOOL_GROUPS) {
+      const text = guidesProvider().read(
+        `${GUIDE_PREFIX}tools/${group}`,
+        view,
+      )?.text;
+      if (text === undefined) continue;
+      for (const line of text.split('\n')) {
+        if (!line.includes("`mcp.call('")) continue;
+        lines += 1;
+        assert.ok(line.includes('Result:'), line);
+      }
+    }
+    assert.ok(lines > 0);
+    const search =
+      guidesProvider().read(`${GUIDE_PREFIX}tools/search`, view)?.text ?? '';
+    const whereUsed = search
+      .split('\n')
+      .find((line) => line.startsWith('- **GetWhereUsed**'));
+    assert.ok(whereUsed?.includes('Result: `{'), whereUsed);
+  });
+});
+
+describe('the where-used hints', () => {
+  it('name a function module GROUP|MODULE', async () => {
+    for (const view of [await viewOf(fullToolSet), await viewOf(compactSet)]) {
+      const text = textOf(guidesProvider(), view, 'tools/search');
+      assert.ok(text.includes('`GROUP|MODULE`'), text);
+    }
+  });
+});
+
+describe('the instructions', () => {
+  it('name the two analytics use cases to read first', () => {
+    for (const setKind of ['core', 'compact'] as const) {
+      const lines = guidesProvider().instructionLines?.(setKind) ?? [];
+      const line = lines.find((each) => each.includes('usecase/'));
+      assert.ok(line !== undefined);
+      assert.ok(
+        line.includes(`${GUIDE_PREFIX}usecase/analytics/explain-report`),
+      );
+      assert.ok(
+        line.includes(`${GUIDE_PREFIX}usecase/analytics/change-impact`),
+      );
+      assert.ok(line.includes('ReadResource'), line);
+    }
+  });
+});
+
+describe('a chain of library scripts in one script', () => {
+  it('is the scripts hint’s recipe, with the set’s run tool, where a script may run a URI', async () => {
+    for (const [view, run] of [
+      [await viewOf(fullToolSet), 'RunScript'],
+      [await viewOf(compactSet), 'HandlerScriptRun'],
+    ] as const) {
+      const text = textOf(guidesProvider({ library: FULL }), view, 'scripts');
+      assert.ok(text.includes('**Run a library chain in one script.**'), text);
+      assert.ok(text.includes(`mcp.call('${run}', { script_uri`), text);
+    }
+  });
+
+  it('is not offered where a script may not run scripts: the use case keeps one direct run per script', async () => {
+    const view = await viewOf(fullToolSet, { nestingDepth: 0 });
+    const provider = guidesProvider({ library: FULL });
+    const text = textOf(provider, view, 'scripts');
+    assert.equal(text.includes('library chain'), false, text);
+    const explain = textOf(provider, view, 'usecase/analytics/explain-report');
+    assert.equal(explain.includes('one script of your own'), false, explain);
+    assert.ok(explain.includes('one by one'), explain);
+    const open = textOf(
+      provider,
+      await viewOf(fullToolSet),
+      'usecase/analytics/explain-report',
+    );
+    assert.ok(open.includes('one script of your own'), open);
+    assert.ok(open.includes(`\`${GUIDE_PREFIX}scripts\``), open);
+  });
+});

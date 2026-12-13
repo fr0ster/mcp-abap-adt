@@ -112,7 +112,7 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
     text: 'Goes into subpackages unless told not to; narrow it by packages and an object filter to keep the answer small.',
   },
   GetWhereUsed: {
-    text: 'Static uses only: a name a program holds in a variable is not found; search the source for it (`SearchSource`).',
+    text: 'Static uses only: a name a program holds in a variable is not found; search the source for it (`SearchSource`). A function module is named `GROUP|MODULE`.',
     names: ['SearchSource'],
   },
   GetTypeInfo: {
@@ -201,7 +201,7 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
     text: 'Records many small calls to send together: fewer round trips than one call each.',
   },
   'search:HandlerSystem': {
-    text: '`where_used` lists static uses only: a name a program holds in a variable is found by `search_source`.',
+    text: '`where_used` lists static uses only: a name a program holds in a variable is found by `search_source`. A function module is named `GROUP|MODULE`.',
     values: ['where_used', 'search_source'],
   },
   'transport:HandlerSystem': {

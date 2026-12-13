@@ -155,14 +155,6 @@ function toolSearchGuide(view: ProviderView): string | undefined {
   ].join('\n');
 }
 
-/** Whether `library` lists a catalog in `view`. */
-function libraryShown(
-  library: ResourceProvider | undefined,
-  view: ProviderView,
-): boolean {
-  return (library?.list(view) ?? []).some((entry) => entry.kind === 'catalog');
-}
-
 /** Where the pages of `view` look up what they link to. */
 function linksOf(
   view: ProviderView,
@@ -193,8 +185,7 @@ function linksOf(
       workarounds.set(name, served);
       return served;
     },
-    scriptsGuide: () =>
-      scriptsGuide(view, libraryShown(library, view)) !== undefined,
+    scriptsGuide: () => scriptsGuide(view, library) !== undefined,
     library,
   };
   return links;
@@ -212,7 +203,7 @@ function contentGuides(library: ResourceProvider | undefined): Guide[] {
       layer: 'start',
       description:
         'Guide: how to work here, scripts first, one per step, data through resources.',
-      render: (view) => scriptsGuide(view, libraryShown(library, view)),
+      render: (view) => scriptsGuide(view, library),
     },
     {
       name: 'tool-search',
@@ -452,12 +443,26 @@ export function guidesProvider(options: GuidesOptions = {}): ResourceProvider {
         ? undefined
         : renderedOf(guide.name, guide.description, text);
     },
+    entryUri: `${GUIDE_PREFIX}index`,
     instructionLines: (setKind) => {
       const run = setKind === 'compact' ? 'HandlerScriptRun' : 'RunScript';
+      // Fixed at construction, before any access view: generic where a
+      // tool may be denied ("where served"), naming pages that always
+      // exist beside the guides.
       return [
         `Guides: ${GUIDE_PREFIX}index lists them by layer — use cases for typical tasks, tool hints by object class, workarounds for what no tool does.`,
         `Read ${GUIDE_PREFIX}scripts first: it names the way to work here, scripts (${run}) before direct tool calls.`,
-        `For an analysis or any other multi-step task, read the matching use case first (${GUIDE_PREFIX}usecase/…, listed in ${GUIDE_PREFIX}index), even where you can call every tool yourself: it names the ready library script to start with, where the library is served, and the tools and hints for the rest.`,
+        `For an analysis or any other multi-step task, first read its use case with ReadResource — ${GUIDE_PREFIX}usecase/analytics/explain-report (what a program does) or ${GUIDE_PREFIX}usecase/analytics/change-impact (the impact of a change) —, even where you can call every tool yourself; the others are in ${GUIDE_PREFIX}index.`,
+        `To find guidance: start from the use case nearest the task (ListResources with query words from the task finds it, where served); open only the tool hints that use case names; pick a tool with ${GUIDE_PREFIX}tool-search${
+          library === undefined
+            ? ''
+            : '; the ready scripts are in the library catalogs, mcp-abap://library/<group>'
+        }.`,
+        ...(library === undefined
+          ? []
+          : [
+              'Run a chain of library scripts as one script of your own, where scripts may run scripts: it runs them in order by their URI, passes each URI on, and returns only a short summary and the URIs.',
+            ]),
       ];
     },
   };

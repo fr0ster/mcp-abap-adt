@@ -67,6 +67,8 @@ export interface Served {
   readonly scriptOnly?: readonly string[];
   /** The owner's calls in flight per run; absent, its default. */
   readonly parallelCalls?: number;
+  /** How deep a script may run scripts below itself; absent, the owner's default. */
+  readonly nestingDepth?: number;
   readonly transport?: 'stdio' | 'http';
 }
 
@@ -113,6 +115,7 @@ export async function viewOf(
     runner: fakeRunner([]),
     resources: new MemoryResourceStore(),
     parallelCalls: served.parallelCalls,
+    scriptNestingDepth: served.nestingDepth,
   });
   const server = new ViewServer({ registry, owner });
   try {

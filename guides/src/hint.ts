@@ -7,7 +7,11 @@
  * script view has the tool and, for a dispatch value, its registered schema
  * offers it.
  */
-import { type ProviderView, uriRunnable } from '@mcp-abap-adt/lib/embeddable';
+import {
+  type ProviderView,
+  type ResourceProvider,
+  uriRunnable,
+} from '@mcp-abap-adt/lib/embeddable';
 import { enumOf, toolExample } from './render.js';
 
 const TITLE = '# Working with scripts';
@@ -79,12 +83,16 @@ function mainTool(
 }
 
 function insideScript(view: ProviderView): string {
+  // The runner's call answer (`script-runs` wire: `McpResult`).
+  const answer =
+    '   - `mcp.call` answers the tool’s MCP result: `content` (its text parts), `structuredContent` where the tool sends one, and `isError` on a failure.';
   const sessions =
     view.sessionKeys === undefined
       ? 'run independent calls together with `Promise.all`.'
       : `run independent calls together with \`Promise.all\` and \`{ session: n }\` (n from 0 to ${view.sessionKeys - 1}); keep dependent calls on one session, in order.`;
   const lines = [
     `**Inside a script:** call tools with \`mcp.call(tool, args)\`; ${sessions}`,
+    answer,
   ];
   const get = view.scriptTools.get('HandlerGet');
   const example =
@@ -121,17 +129,70 @@ function answersWhenEnded(runTools: readonly string[]): string {
     : `**${joined(runTools)} answer when the runs have ended,** with their results. Call them and wait.`;
 }
 
+const ANALYTICS = 'mcp-abap://library/analytics';
+
+/**
+ * The chain recipe (owner, 2026-12-13): one script of the model's own runs
+ * the library scripts in order. Only where the library serves the corpus
+ * and the call graph and a script may run a script by its URI a level
+ * below itself. A sub-run answers `{ state, result }`, `result` the
+ * sub-script's return value.
+ */
+function chainItem(
+  view: ProviderView,
+  served: (uri: string) => boolean,
+): string[] {
+  if (
+    !served(`${ANALYTICS}/corpus.js`) ||
+    !served(`${ANALYTICS}/call-graph.js`) ||
+    !uriRunnable(view, 'script') ||
+    view.nestingDepth === undefined ||
+    view.nestingDepth < 1
+  ) {
+    return [];
+  }
+  const run = runToolsOf(view).one;
+  return [
+    [
+      '**Run a library chain in one script.** Write one script that runs the library scripts in order, passes each one’s URI to the next, and returns only a short summary and the URIs:',
+      '   ```js',
+      `   const run = async (uri, args) => JSON.parse((await mcp.call('${run}', { script_uri: uri, args })).content[0].text).result;`,
+      `   const corpus = await run('${ANALYTICS}/corpus.js', { root: { type: 'PROG', name: 'ZMY_REPORT' } });`,
+      `   const graph = await run('${ANALYTICS}/call-graph.js', { index: corpus.index_uri });`,
+      '   return { index: corpus.index_uri, call_graph: graph.graph_uri };',
+      '   ```',
+    ].join('\n'),
+  ];
+}
+
+/** The evidence rule, where a corpus script is served; the excerpt script named where it is. */
+function evidenceItem(served: (uri: string) => boolean): string[] {
+  if (!served(`${ANALYTICS}/corpus.js`)) return [];
+  const excerpt = `${ANALYTICS}/excerpt.js`;
+  return [
+    `**Evidence from the corpus.** Never re-read from SAP an object the corpus already read, and never return raw source to the model${
+      served(excerpt) ? `; take evidence lines with \`${excerpt}\`` : ''
+    }.`,
+  ];
+}
+
 /**
  * The `scripts` guide of `view`; `undefined` where the model has no run
- * tool. `library`: whether a script library is served beside the guides
- * (a catalog listed in this view); without one, no library is named.
+ * tool. `library`: the script library served beside the guides; a library
+ * script is named only where it serves it, and the library at all only
+ * where it lists a catalog in this view.
  */
 export function scriptsGuide(
   view: ProviderView,
-  library: boolean,
+  libraryProvider: ResourceProvider | undefined,
 ): string | undefined {
   const runTools = modelRunTools(view);
   if (runTools.length === 0) return undefined;
+  const library = (libraryProvider?.list(view) ?? []).some(
+    (entry) => entry.kind === 'catalog',
+  );
+  const served = (uri: string) =>
+    library && libraryProvider?.read(uri, view) !== undefined;
   const items = [
     mainTool(view, runTools, library),
     '**One script per step.** Write one script that gathers everything the step needs (every read, every excerpt) and returns it in one answer. Do not run a script for a single read. A discovery or traversal is one script that follows the references itself, not a script per hop.',
@@ -140,6 +201,8 @@ export function scriptsGuide(
           '**Library script first.** When a listed script fits, run it by its URI.',
         ]
       : []),
+    ...chainItem(view, served),
+    ...evidenceItem(served),
     insideScript(view),
     answersWhenEnded(runTools),
   ];

@@ -165,7 +165,6 @@ describe('the instructions', () => {
       );
       assert.ok(line !== undefined, lines.join('\n'));
       assert.ok(line.includes('mcp-abap://guide/index'), line);
-      assert.ok(line.includes('library'), line);
     }
   });
 });

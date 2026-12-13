@@ -53,6 +53,7 @@ const USE_CASES = [
   'usecase/analytics/explain-report',
   'usecase/analytics/change-impact',
   'usecase/analytics/where-used',
+  'usecase/analytics/document-development',
   'usecase/development/change-activate',
   'usecase/development/create-rap',
   'usecase/development/run-class-or-fm',
@@ -82,6 +83,7 @@ const READ_ONLY_PAGES = [
   'usecase/analytics/explain-report',
   'usecase/analytics/change-impact',
   'usecase/analytics/where-used',
+  'usecase/analytics/document-development',
   'usecase/support/dump-analysis',
 ];
 
@@ -270,7 +272,7 @@ describe('a step whose tool is gone is removed whole', () => {
 
   it('the explain-report fallback where the corpus script is hidden', async () => {
     const open = textOf(await core(), 'usecase/analytics/explain-report');
-    assert.ok(open.includes('Build the call graph from that index'));
+    assert.ok(open.includes('Then the call graph'), open);
     const text = textOf(
       await core({ denied: ['GetObjectOutline'] }),
       'usecase/analytics/explain-report',

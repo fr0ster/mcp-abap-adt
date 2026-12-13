@@ -26,6 +26,7 @@ import {
   type InstanceReadBuffer,
   type LineMatchStrategy,
   type ReadBufferSettings,
+  type ResourceProvider,
   readBufferMaker,
   type SapAnswerStrategy,
   type ScriptRunOwner,
@@ -68,6 +69,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import express, { type Request, type Response } from 'express';
 import { RUNTIME_VERSION } from '../runtimeVersion.js';
 import { SdkTransport } from '../sdkTransport.js';
+import { toolSetKindOf } from '../toolSetKind.js';
 import {
   BATCH_WITH_HANDLE_WORDS,
   BatchWithHandleError,
@@ -238,6 +240,14 @@ export interface StreamableHttpServerOptions {
    * passed, and adt-clients sends CRLF.
    */
   sqlLineBreak?: SqlLineBreak | undefined;
+  /**
+   * Read-only resources served beside the store (`resourceProviders` of
+   * `BaseMcpServer`, spec §1), handed to every instance: listed and read by
+   * `ListResources` / `ReadResource`, and by the native MCP resources —
+   * which serve the providers' entries alone here (`nativeResources`
+   * `http`). Absent: none.
+   */
+  resourceProviders?: readonly ResourceProvider[] | undefined;
 }
 
 /** What the pool keeps of a per-request server, and what the request handler drives on it. */
@@ -347,6 +357,10 @@ export class StreamableHttpServer extends BaseMcpServer {
   private readonly partsPerEnvelope: number | undefined;
   private readonly requestsInFlight: number | undefined;
   private readonly sqlLineBreak: SqlLineBreak | undefined;
+  /** The resource providers every instance serves (`resourceProviders`). */
+  private readonly instanceResourceProviders:
+    | readonly ResourceProvider[]
+    | undefined;
   private readonly batchSettings:
     | { keepRawParts: boolean; openEnvelopes?: number | undefined }
     | undefined;
@@ -407,6 +421,7 @@ export class StreamableHttpServer extends BaseMcpServer {
     this.partsPerEnvelope = opts?.partsPerEnvelope;
     this.requestsInFlight = opts?.requestsInFlight;
     this.sqlLineBreak = opts?.sqlLineBreak;
+    this.instanceResourceProviders = opts?.resourceProviders;
     this.batchSettings =
       opts?.batch === undefined
         ? undefined
@@ -778,6 +793,8 @@ export class StreamableHttpServer extends BaseMcpServer {
           structuredContent: boolean;
           toolAnnotations?: ToolAnnotationsOption;
           adtHeaderPairs?: AdtHeaderPairs;
+          resourceProviders?: readonly ResourceProvider[];
+          toolSetKind?: 'core' | 'compact';
         },
       ) {
         // A transport per request: the client's disconnect closes that
@@ -792,6 +809,9 @@ export class StreamableHttpServer extends BaseMcpServer {
           // The pool routes a call by its `state_handle` argument: every
           // tool declares it, so a client that sets no header can send it.
           stateHandleArgument: true,
+          // A native resource request carries no state_handle: the
+          // providers' entries alone (spec §5).
+          nativeResources: 'http',
           // The buffer serves a kept instance only: a one-request call
           // could never use what it keeps, so it reads whole.
           readBufferOnlyWhileHolding: true,
@@ -828,6 +848,8 @@ export class StreamableHttpServer extends BaseMcpServer {
         return closeInstance(this);
       }
     }
+    // The family the instructions name: the registry's declared one.
+    const toolSetKind = toolSetKindOf(this.handlersRegistry);
     return new PerRequestServer(
       this.handlersRegistry,
       this.version,
@@ -906,6 +928,10 @@ export class StreamableHttpServer extends BaseMcpServer {
         // The corrected header pairs: the process's, shared by every
         // instance.
         adtHeaderPairs: this.adtHeaderPairs,
+        ...(this.instanceResourceProviders !== undefined && {
+          resourceProviders: this.instanceResourceProviders,
+        }),
+        ...(toolSetKind !== undefined && { toolSetKind }),
       },
     );
   }

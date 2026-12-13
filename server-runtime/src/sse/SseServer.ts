@@ -17,6 +17,7 @@ import type {
   InstanceReadBuffer,
   LineMatchStrategy,
   ReadBufferSettings,
+  ResourceProvider,
   RouteRegistrationOptions,
   SapAnswerStrategy,
   ScriptRunOwner,
@@ -69,6 +70,7 @@ import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
 import express, { type Request, type Response } from 'express';
 import { RUNTIME_VERSION } from '../runtimeVersion.js';
 import { SdkTransport } from '../sdkTransport.js';
+import { toolSetKindOf } from '../toolSetKind.js';
 
 export interface SseServerOptions {
   /**
@@ -225,6 +227,14 @@ export interface SseServerOptions {
    * passed, and adt-clients sends CRLF.
    */
   sqlLineBreak?: SqlLineBreak | undefined;
+  /**
+   * Read-only resources served beside the store (`resourceProviders` of
+   * `BaseMcpServer`, spec §1), handed to every stream's instance: listed
+   * and read by `ListResources` / `ReadResource`, and by the native MCP
+   * resources — which serve the providers' entries alone here
+   * (`nativeResources` `sse`). Absent: none.
+   */
+  resourceProviders?: readonly ResourceProvider[] | undefined;
 }
 
 type SessionEntry = {
@@ -294,6 +304,10 @@ export class SseServer {
   private readonly partsPerEnvelope: number | undefined;
   private readonly requestsInFlight: number | undefined;
   private readonly sqlLineBreak: SqlLineBreak | undefined;
+  /** The resource providers every stream's instance serves (`resourceProviders`). */
+  private readonly instanceResourceProviders:
+    | readonly ResourceProvider[]
+    | undefined;
   /** The SAP system type every stream's instance builds for. */
   private readonly systemType: SapEnvironment | undefined;
   /** The running background runs' owner: this server's, shared by every stream's instance. */
@@ -362,6 +376,7 @@ export class SseServer {
     this.partsPerEnvelope = opts?.partsPerEnvelope;
     this.requestsInFlight = opts?.requestsInFlight;
     this.sqlLineBreak = opts?.sqlLineBreak;
+    this.instanceResourceProviders = opts?.resourceProviders;
     this.batchSettings =
       opts?.batch === undefined
         ? undefined
@@ -571,6 +586,8 @@ export class SseServer {
           structuredContent: boolean;
           toolAnnotations?: ToolAnnotationsOption;
           adtHeaderPairs?: AdtHeaderPairs;
+          resourceProviders?: readonly ResourceProvider[];
+          toolSetKind?: 'core' | 'compact';
         },
       ) {
         super({
@@ -578,6 +595,9 @@ export class SseServer {
           version: ver,
           logger: loggerImpl,
           ...state,
+          // A native resource request names no session: the providers'
+          // entries alone (spec §5).
+          nativeResources: 'sse',
           // The responsible rules, once per stream, when its connection is
           // created.
           systemContextResolver: defaultSystemContextResolver,
@@ -591,6 +611,8 @@ export class SseServer {
       }
     }
 
+    // The family the instructions name: the registry's declared one.
+    const toolSetKind = toolSetKindOf(this.handlersRegistry);
     return new SessionServer(this.handlersRegistry, this.logger, this.version, {
       // Every stream's instance builds for the server's kind.
       systemType: this.systemType,
@@ -653,6 +675,10 @@ export class SseServer {
         toolAnnotations: this.toolAnnotations,
       }),
       adtHeaderPairs: this.adtHeaderPairs,
+      ...(this.instanceResourceProviders !== undefined && {
+        resourceProviders: this.instanceResourceProviders,
+      }),
+      ...(toolSetKind !== undefined && { toolSetKind }),
     });
   }
 

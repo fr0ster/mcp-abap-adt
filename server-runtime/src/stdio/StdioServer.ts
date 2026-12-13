@@ -24,6 +24,7 @@ import {
   type LineMatchStrategy,
   type ReadBufferSettings,
   type ResolvedConnection,
+  type ResourceProvider,
   readBufferMaker,
   type SapAnswerStrategy,
   type ScriptRunOwner,
@@ -47,6 +48,7 @@ import type { Logger } from '@mcp-abap-adt/logger';
 import { responsibleRules } from '@mcp-abap-adt/responsible-rules';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
 import { RUNTIME_VERSION } from '../runtimeVersion.js';
+import { toolSetKindOf } from '../toolSetKind.js';
 import { destinationFailureOf } from './auth/destinationFailure';
 import type { IDestinations } from './auth/IAuthBrokerFactory.js';
 import {
@@ -133,6 +135,13 @@ export interface StdioServerOptions {
    * passed, and adt-clients sends CRLF.
    */
   sqlLineBreak?: SqlLineBreak | undefined;
+  /**
+   * Read-only resources served beside the store (`resourceProviders` of
+   * `BaseMcpServer`, spec §1), handed to every instance: listed and read by
+   * `ListResources` / `ReadResource` and the native MCP resources. Absent:
+   * none.
+   */
+  resourceProviders?: readonly ResourceProvider[] | undefined;
   /**
    * The owner of this instance's batch state (the launcher's, one for the
    * process's one instance). Absent: the batch tools answer
@@ -263,6 +272,11 @@ export class StdioServer extends BaseMcpServer {
       ...(opts?.sqlLineBreak !== undefined && {
         sqlLineBreak: opts.sqlLineBreak,
       }),
+      ...(opts?.resourceProviders !== undefined && {
+        resourceProviders: opts.resourceProviders,
+      }),
+      // The family the instructions name: the registry's declared one.
+      toolSetKind: toolSetKindOf(handlersRegistry),
       ...(opts?.batch !== undefined && { batch: opts.batch }),
       ...(opts?.envelopes !== undefined && { envelopes: opts.envelopes }),
       // --deferred-logon --restore-session: the first call's birth takes up

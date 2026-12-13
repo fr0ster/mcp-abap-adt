@@ -268,6 +268,16 @@ describe('the scripts guide', () => {
     assert.ok(text.includes('`{ session: n }` (n from 0 to 3)'), text);
   });
 
+  it('makes a discovery one script that follows the references itself', async () => {
+    for (const view of [await core(), await compact()]) {
+      assert.ok(
+        textOf(view, 'scripts').includes(
+          'A discovery or traversal is one script that follows the references itself, not a script per hop.',
+        ),
+      );
+    }
+  });
+
   it('starts with the owner-approved title and goal', async () => {
     const text = textOf(await core(), 'scripts');
     assert.ok(

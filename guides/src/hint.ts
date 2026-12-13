@@ -134,7 +134,7 @@ export function scriptsGuide(
   if (runTools.length === 0) return undefined;
   const items = [
     mainTool(view, runTools, library),
-    '**One script per step.** Write one script that gathers everything the step needs (every read, every excerpt) and returns it in one answer. Do not run a script for a single read.',
+    '**One script per step.** Write one script that gathers everything the step needs (every read, every excerpt) and returns it in one answer. Do not run a script for a single read. A discovery or traversal is one script that follows the references itself, not a script per hop.',
     ...(library && uriRunnable(view, 'model')
       ? [
           '**Library script first.** When a listed script fits, run it by its URI.',

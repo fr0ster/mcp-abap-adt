@@ -38,7 +38,7 @@ sets. Call them from an MCP client or through `mcp.call` in a script.
 | `WriteResource` | `text`, optional `kind`, `mime_type`, `scope` and `description` | `uri`, `kind`, `scope` and `bytes` |
 | `WriteScript` (new in 26.5.8) | `script`, optional `description` | The same fields as `WriteResource`, `kind` `script`: a QuickJS script saved for `RunScript` (`HandlerScriptRun`) to run by its `uri` as `script_uri` |
 | `ReadResource` | `uri` | `uri`, `description` (when the resource has one), `kind`, `scope`, `mime_type`, `bytes` and the original `text` |
-| `ListResources` (new in 26.5.1) | — | `{ resources: [...] }`: `uri`, `description`, `kind`, `scope` and `bytes` of every resource you can reach (`description` when it has one) |
+| `ListResources` (new in 26.5.1) | optional `query` (since 26.6.0) | `{ resources: [...] }`: `uri`, `description`, `kind`, `scope` and `bytes` of every resource you can reach (`description` when it has one), those matching `query` when given |
 | `DiscardResource` (new in 26.5.1) | `uri` | `{ discarded: uri }` |
 
 `kind` defaults to `transfer`. Set it to `script` for JavaScript source or `checkpoint` for
@@ -84,6 +84,27 @@ stored resource always returns its URI; read the description back from the listi
   its file.
 - **`operator`** — a file of `MCP_SCRIPT_DIR` (below): read by `ReadResource`, never listed by
   `ListResources` and never discarded.
+- **`provider`** (since 26.6.0) — a resource a resource provider serves (below): listed, read and
+  run, never written or discarded.
+
+**Provider resources** (since 26.6.0). A server can serve read-only resources beside its store,
+each from a *resource provider* under a URI prefix of its own (`mcp-abap://guide/…`, say). They are
+not stored anywhere you can change: `ListResources` lists them after the store's resources, with
+`scope` `provider`; `ReadResource` reads them; `WriteResource` and `WriteScript` cannot make one
+(`kind` is still `transfer`, `script` or `checkpoint`), and `DiscardResource` of one answers
+`resource_not_available`, from the model as from a script. Besides the three kinds above, a provider
+resource may be of kind `catalog`: a read-only description of a group of resources, read like any
+other. A provider resource of kind `script` runs by its `uri` as `script_uri`, as a saved script
+does, under the same conditions (below). A provider shows each caller only what this server lets
+it call; what it does not show, it does not serve: a URI it hides answers `resource_not_available`.
+A server whose store is off but which has resource providers serves `ListResources` and
+`ReadResource` for them alone, and no tool that writes or discards.
+
+**Finding a resource** (since 26.6.0). `ListResources` takes an optional `query`: words separated
+by white space, every one of which must occur — case does not matter — in a resource's URI or its
+description. `{ query: "clas zcl_a" }` lists the resources described `CLAS ZCL_A / …`;
+`{ query: "guide/debugger" }` matches a URI. An empty or blank `query`, or none, lists everything.
+The words are matched as plain text, never as a pattern.
 
 **Choosing the scope.** `WriteResource` takes an optional `scope`: `session`, and `global` where
 the operator set `MCP_RESOURCE_DIR` (the tool's schema lists the ones this server offers). Without

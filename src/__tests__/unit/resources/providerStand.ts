@@ -85,6 +85,10 @@ export class ProviderServer extends BaseMcpServer {
     readonly owner?: ScriptRunOwner | undefined;
     readonly providers?: readonly ResourceProvider[] | undefined;
     readonly connection?: IAbapConnection | undefined;
+    /** The script-run tools the host adds beside a registry carrying none. */
+    readonly scriptRunTools?:
+      | { readonly tools: 'full' | 'compact'; readonly scope: 'all' | 'reads' }
+      | undefined;
   }) {
     super({
       name: 'resource-providers',
@@ -93,6 +97,9 @@ export class ProviderServer extends BaseMcpServer {
       ...(options.owner !== undefined ? { scriptRunOwner: options.owner } : {}),
       ...(options.providers !== undefined
         ? { resourceProviders: options.providers }
+        : {}),
+      ...(options.scriptRunTools !== undefined
+        ? { scriptRunTools: options.scriptRunTools }
         : {}),
     });
     const connection =

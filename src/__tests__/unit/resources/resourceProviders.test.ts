@@ -16,13 +16,18 @@ import { afterEach, describe, it, mock } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import * as z from 'zod';
 import { MemoryResourceStore } from '../../../../server-runtime/src/resourceStore';
 import { parseDeniedEntry } from '../../../lib/access/deniedActions';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { ServerRefusal } from '../../../lib/auth/serverRefusal';
 import { noopLogger } from '../../../lib/handlerLogger';
 import { HandlerExporter } from '../../../lib/handlers/HandlerExporter';
-import type { ToolArgs } from '../../../lib/handlers/interfaces';
+import type {
+  IHandlersRegistry,
+  ToolArgs,
+} from '../../../lib/handlers/interfaces';
+import { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
 import { uriRunnable } from '../../../lib/resources/providerView';
 import type { ScriptToolAnswer } from '../../../lib/scriptRuns/scriptTools';
 import { fullToolSet, registryOf, tinyToolSet } from '../../../lib/toolSet';
@@ -353,6 +358,77 @@ describe('a provider on a server instance', () => {
       assert.equal(nested.isError, true);
       assert.equal(nested.payload.error, 'script_nesting_depth');
       top.done('outer');
+    } finally {
+      await client.close();
+    }
+  });
+
+  it('a plain registry with compact script-run tools stated: the view is compact, HandlerScriptRun runs by URI', async () => {
+    const s = standWithStore();
+    const provider = fakeProvider();
+    const client = await clientOf(
+      new ProviderServer({
+        registry: new CompositeHandlersRegistry([]),
+        owner: s.owner,
+        providers: [provider],
+        scriptRunTools: { tools: 'compact', scope: 'all' },
+      }),
+    );
+    try {
+      await client.call('ListResources', {});
+      const view = provider.views.at(-1);
+      assert.ok(view !== undefined);
+      assert.equal(view.setKind, 'compact');
+      assert.ok(view.modelTools.has('HandlerScriptRun'));
+      assert.equal(uriRunnable(view, 'model'), true);
+      const start = client.call('HandlerScriptRun', {
+        script_uri: GUIDE_SCRIPT_URI,
+        wait: false,
+      });
+      const top = await running(s, 0);
+      assert.equal((await start).payload.state, 'running');
+      assert.equal(programOf(top), GUIDE_SCRIPT_TEXT);
+      top.done('outer');
+    } finally {
+      await client.close();
+    }
+  });
+
+  it('leaves a resource tool a registry of its own registered to that registry', async () => {
+    const provider = fakeProvider();
+    const registry: IHandlersRegistry = {
+      registerAllTools(server) {
+        server.registerTool(
+          'ReadResource',
+          {
+            description: "The embedder's own read",
+            inputSchema: { uri: z.string() },
+          },
+          async () => ({
+            content: [{ type: 'text', text: 'the embedder read' }],
+          }),
+        );
+      },
+      registerTool() {},
+      getRegisteredTools: () => ['ReadResource'],
+    };
+    const client = await clientOf(
+      new ProviderServer({ registry, providers: [provider] }),
+    );
+    try {
+      const names = (await client.list()).tools.map((tool) => tool.name);
+      assert.equal(names.filter((name) => name === 'ReadResource').length, 1);
+      assert.ok(names.includes('ListResources'));
+      const read = await client.call('ReadResource', { uri: GUIDE_INDEX_URI });
+      assert.equal(read.payload.text, 'the embedder read');
+      const listing = await client.call('ListResources', {});
+      assert.equal(listing.isError, false);
+      const view = provider.views.at(-1);
+      assert.ok(view !== undefined);
+      assert.equal(
+        view.modelTools.get('ReadResource')?.description,
+        "The embedder's own read",
+      );
     } finally {
       await client.close();
     }

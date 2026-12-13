@@ -213,7 +213,7 @@ restrictions:
 - Scripts reach: `GetClass`, `UpdateClass`, `GetProgram`, `GetTable`, `RunScript`
 
 Script-only with deny. Script-only wins, so the model keeps the script-run tools and scripts get
-the two tools:
+the two tools (the deny pattern closes `RunScript` for scripts too):
 
 ```yaml
 restrictions:
@@ -222,7 +222,7 @@ restrictions:
 ```
 
 - Model sees: `RunScript`, `RunScripts`, `StopScript`, `GetScriptRun`
-- Scripts reach: `GetClass`, `UpdateClass` (`deny-actions: ['*']` closes `RunScript` for scripts too)
+- Scripts reach: `GetClass`, `UpdateClass`
 
 An exact deny of a script-run tool still closes it; `RunScripts` follows `RunScript`, so `deny-actions: [RunScript]` hides both:
 

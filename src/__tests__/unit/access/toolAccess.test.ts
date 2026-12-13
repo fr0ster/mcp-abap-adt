@@ -738,8 +738,11 @@ describe('the examples of ACCESS_RESTRICTIONS.md', () => {
   const docs = readAccessDocExamples();
   const groups = () => [new Fixture(EXAMPLE_TOOLS.map(plain))];
   const sorted = (names: readonly string[]) => [...names].sort();
+  /** The script tools a script calls: `RunScript` alone, in wait mode. */
+  const scriptsSee = (name: string) =>
+    !isScriptRunTool(name) || name === 'RunScript';
 
-  /** The views of `config` as the docs read it, scripts without the script tools. */
+  /** The views of `config` as the docs read it, scripts with `RunScript` and no other script tool. */
   function viewsOf(
     config: (typeof docs.examples)[number]['config'],
     options: { modelCeiling?: ReadonlySet<string> } = {},
@@ -748,11 +751,7 @@ describe('the examples of ACCESS_RESTRICTIONS.md', () => {
     const access = toolAccess(read.deniedActions, read, options);
     return {
       model: sorted(namesOf(access.forModel(groups()))),
-      scripts: sorted(
-        namesOf(access.forScripts(groups())).filter(
-          (name) => !isScriptRunTool(name),
-        ),
-      ),
+      scripts: sorted(namesOf(access.forScripts(groups())).filter(scriptsSee)),
       access,
     };
   }
@@ -779,7 +778,7 @@ describe('the examples of ACCESS_RESTRICTIONS.md', () => {
           wrong.push(`${example.yaml}\nmay model ${tool}`);
         }
         if (
-          !isScriptRunTool(tool) &&
+          scriptsSee(tool) &&
           seen.access.may('script', tool) !== example.scripts.includes(tool)
         ) {
           wrong.push(`${example.yaml}\nmay script ${tool}`);
@@ -813,11 +812,7 @@ describe('the examples of ACCESS_RESTRICTIONS.md', () => {
       'StopScript',
     ]);
     assert.deepEqual(
-      sorted(
-        namesOf(access.forScripts(groups())).filter(
-          (name) => !isScriptRunTool(name),
-        ),
-      ),
+      sorted(namesOf(access.forScripts(groups())).filter(scriptsSee)),
       sorted(first.scripts),
     );
     // The same through the YAML example's own lists.

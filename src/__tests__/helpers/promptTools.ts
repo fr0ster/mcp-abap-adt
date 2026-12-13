@@ -53,11 +53,6 @@ export function listedPromptTools(
     const byName = new Map<string, readonly string[]>();
     byListing.set(listing, byName);
     if (listing.prompts.length === 0) continue;
-    // A tiny binary's prompts are written for scripts: no step calls a tool.
-    if (listing.toolSet.modelCeiling !== undefined) {
-      for (const listed of listing.prompts) byName.set(listed.prompt.name, []);
-      continue;
-    }
     const built = builtPrompts(listing);
     for (const listed of listing.prompts) {
       const prompt = built.get(listed.prompt.name);

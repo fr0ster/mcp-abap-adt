@@ -22,12 +22,6 @@ export type PromptName =
   | 'where_used'
   | 'transport';
 
-/** The tiny binaries' prompts, written for scripts (`tinyPrompts.ts`). */
-export type TinyPromptName =
-  | 'analyse-object'
-  | 'where-used-impact'
-  | 'change-object';
-
 /** The six prompts that work on one object named by its type and name. */
 export type ObjectOperation =
   | 'create'

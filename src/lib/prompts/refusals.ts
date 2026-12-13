@@ -4,7 +4,7 @@
  */
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
 import { jsonLiteral } from './instruction.js';
-import type { PromptName, TinyPromptName } from './types.js';
+import type { PromptName } from './types.js';
 
 /** The error a prompt throws for an argument it refuses. */
 export function promptRefusal(words: string): McpError {
@@ -21,10 +21,7 @@ export function notServedWords(
 }
 
 /** A required argument is absent or blank. */
-export function requiredWords(
-  prompt: PromptName | TinyPromptName,
-  argument: string,
-): string {
+export function requiredWords(prompt: PromptName, argument: string): string {
   return `${prompt}: ${argument} is required.`;
 }
 

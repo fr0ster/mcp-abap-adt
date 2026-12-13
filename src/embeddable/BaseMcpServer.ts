@@ -206,11 +206,6 @@ import {
 import { abapPrompts } from '../lib/prompts/prompts.js';
 import { registerPrompts } from '../lib/prompts/register.js';
 import { promptKindOf, promptSourceOf } from '../lib/prompts/source.js';
-import {
-  registerTinyPrompts,
-  tinyPromptContextOf,
-  tinyPrompts,
-} from '../lib/prompts/tinyPrompts.js';
 import type {
   AbapPrompt,
   ListedPromptTool,
@@ -806,9 +801,6 @@ export abstract class BaseMcpServer extends McpServer {
 
   /** The SDK's handles of {@link listedPrompts}, removed when a registration rebuilds them. */
   private registeredPrompts: readonly RegisteredPrompt[] = [];
-
-  /** The SDK's handles of the tiny prompts (`registerTinyPrompts`), removed when a registration rebuilds them. */
-  private registeredTinyPrompts: readonly RegisteredPrompt[] = [];
 
   /**
    * The corrected request header pairs of the systems this instance talks
@@ -2789,7 +2781,6 @@ export abstract class BaseMcpServer extends McpServer {
                 inferred),
             ];
       this.registerSiteGroups(groups, scriptGroups, true);
-      this.registerTinyPrompts();
     } else {
       // A registry that registers its own tools: no connection is injected,
       // but every tool it registers goes through the same call tracking —
@@ -3312,30 +3303,6 @@ export abstract class BaseMcpServer extends McpServer {
     );
     this.listedPrompts = abapPrompts(this.promptSource);
     this.registeredPrompts = registerPrompts(this, this.listedPrompts);
-  }
-
-  /**
-   * Registers the tiny prompts (spec §6) where this instance is tiny — a
-   * model ceiling and the run tool for the model —, built from its view
-   * and its providers once the tools are registered; an earlier
-   * registration's are removed first. Nothing with `prompts: false`, or on
-   * `legacy`, as for the other prompts.
-   */
-  private registerTinyPrompts(): void {
-    for (const registered of this.registeredTinyPrompts) registered.remove();
-    this.registeredTinyPrompts = [];
-    if (!this.promptsServed) return;
-    if (promptKindOf(statedEnvironment(this.statedSystemType())) === undefined)
-      return;
-    const context = tinyPromptContextOf(
-      this.providerView(),
-      this.resourceProviders,
-    );
-    if (context === undefined) return;
-    this.registeredTinyPrompts = registerTinyPrompts(
-      this,
-      tinyPrompts(context),
-    );
   }
 
   /**

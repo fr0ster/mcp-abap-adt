@@ -414,15 +414,11 @@ export interface PromptListing {
 
 /** The prompts `client`'s server lists, each argument's completion beside it; none without the capability. */
 export async function promptsOf(client: Client): Promise<ListedPrompt[]> {
-  const capabilities = client.getServerCapabilities();
-  if (capabilities?.prompts === undefined) return [];
-  // A server with no completing argument (a tiny binary's prompts) offers no
-  // completion: a client asks none.
-  const completes = capabilities.completions !== undefined;
+  if (client.getServerCapabilities()?.prompts === undefined) return [];
   const listed: ListedPrompt[] = [];
   for (const prompt of (await client.listPrompts()).prompts) {
     const completions: Record<string, readonly string[]> = {};
-    for (const argument of completes ? (prompt.arguments ?? []) : []) {
+    for (const argument of prompt.arguments ?? []) {
       const { completion } = await client.complete({
         ref: { type: 'ref/prompt', name: prompt.name },
         argument: { name: argument.name, value: '' },

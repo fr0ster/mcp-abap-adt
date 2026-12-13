@@ -100,6 +100,7 @@ package.json
 !/background-runs-memory/package.json
 !/script-runs/package.json
 !/guides/package.json
+!/script-library/package.json
 !/responsible-rules/package.json
 !/compact-readonly-entries/package.json
 !/compact-modify/package.json

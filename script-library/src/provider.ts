@@ -1,0 +1,140 @@
+/**
+ * The script library's provider (spec §4): `mcp-abap://library/<group>`,
+ * a group's catalog (kind `catalog`), and `mcp-abap://library/<group>/<name>.js`,
+ * a script of the server's set (kind `script`), which the model runs by its
+ * URI. Only catalogs are listed. Everything is decided from the view when
+ * it is asked: a script is visible where every tool it calls is a
+ * script's and where it can be run by its URI; a hidden script is neither
+ * read nor named in its catalog, and a catalog with no visible script is
+ * neither listed nor read.
+ */
+import type {
+  ProviderEntry,
+  ProviderView,
+  ResourceProvider,
+} from '@mcp-abap-adt/lib/embeddable';
+import {
+  catalogUri,
+  LIBRARY_PREFIX,
+  type LibraryScript,
+  parseUse,
+  renderCatalog,
+  scriptUri,
+  type UseText,
+  visible,
+} from './catalog.js';
+import { parseHeader } from './header.js';
+import { SHIPPED_SCRIPTS, SHIPPED_USE_TEXTS } from './shipped.js';
+
+/** What `scriptLibraryProvider` serves: its scripts and each group's use text. */
+export interface LibraryOptions {
+  readonly scripts?: readonly LibraryScript[];
+  readonly useTexts?: Readonly<Record<string, UseText>>;
+}
+
+/**
+ * The shipped library (`shipped.ts`, generated from `scripts/`): each
+ * script with its parsed header, each group's use text parsed. A shipped
+ * header that is not complete throws: the shipped suite holds every one
+ * complete.
+ */
+export function shippedLibrary(): {
+  readonly scripts: readonly LibraryScript[];
+  readonly useTexts: Readonly<Record<string, UseText>>;
+} {
+  const scripts = SHIPPED_SCRIPTS.map((source): LibraryScript => {
+    const header = parseHeader(source.code);
+    if ('missing' in header) {
+      throw new Error(
+        `The shipped script ${source.group}/${source.set}/${source.name}.js misses ${header.missing.join(', ')}`,
+      );
+    }
+    return { ...source, header };
+  });
+  const useTexts: Record<string, UseText> = {};
+  for (const use of SHIPPED_USE_TEXTS) useTexts[use.group] = parseUse(use.text);
+  return { scripts, useTexts };
+}
+
+const CATALOG_MIME = 'text/markdown';
+const SCRIPT_MIME = 'text/javascript';
+
+interface Served {
+  readonly entry: ProviderEntry;
+  readonly text: string;
+}
+
+function servedOf(
+  uri: string,
+  kind: ProviderEntry['kind'],
+  description: string,
+  text: string,
+  mime_type: string,
+): Served {
+  return {
+    entry: {
+      uri,
+      kind,
+      description,
+      bytes: Buffer.byteLength(text, 'utf8'),
+      mime_type,
+    },
+    text,
+  };
+}
+
+/** The script library: a `ResourceProvider` of `@mcp-abap-adt/lib`. Its defaults are the shipped scripts and use texts. */
+export function scriptLibraryProvider(
+  options: LibraryOptions = {},
+): ResourceProvider {
+  const shipped =
+    options.scripts === undefined || options.useTexts === undefined
+      ? shippedLibrary()
+      : undefined;
+  const scripts = options.scripts ?? shipped?.scripts ?? [];
+  const useTexts = options.useTexts ?? shipped?.useTexts ?? {};
+  const groups = [...new Set(scripts.map((script) => script.group))];
+
+  /** The scripts of `group` that `view` may see, in order. */
+  const visibleIn = (group: string, view: ProviderView): LibraryScript[] =>
+    scripts.filter((script) => script.group === group && visible(script, view));
+
+  /** The catalog of `group` under `view`; `undefined` with no visible script. */
+  const catalog = (group: string, view: ProviderView): Served | undefined => {
+    const shown = visibleIn(group, view);
+    if (shown.length === 0) return undefined;
+    return servedOf(
+      catalogUri(group),
+      'catalog',
+      `Script library ${group}: ${shown.map((script) => script.name).join(', ')} — what each answers, its args and how to run it.`,
+      renderCatalog(group, shown, useTexts[group], view),
+      CATALOG_MIME,
+    );
+  };
+
+  return {
+    prefix: LIBRARY_PREFIX,
+    list: (view) =>
+      groups.flatMap((group) => catalog(group, view)?.entry ?? []),
+    read: (uri, view) => {
+      if (!uri.startsWith(LIBRARY_PREFIX)) return undefined;
+      const group = groups.find((each) => uri === catalogUri(each));
+      if (group !== undefined) return catalog(group, view);
+      const script = scripts.find(
+        (each) => scriptUri(each) === uri && visible(each, view),
+      );
+      return script === undefined
+        ? undefined
+        : servedOf(
+            uri,
+            'script',
+            script.header.summary,
+            script.code,
+            SCRIPT_MIME,
+          );
+    },
+    instructionLines: () => [
+      '`ListResources` with query `library` lists the script library groups this server offers.',
+    ],
+  };
+}

@@ -114,12 +114,12 @@ The rules:
 - Script-only opens only what it names. It does not re-open a route a deny closed: under
   `deny-actions: [HandlerGet]` and `script-only-actions: [HandlerGet]`, scripts get `HandlerGet`
   and not `HandlerGetPartial`; name `HandlerGetPartial` too to open it.
-- A tool no script may call (the session, batch, envelope, debugger batch, background-run and the
-  other script tools) is
-  closed for everyone by a script-only entry: the model does not see it, and a script's call is
-  refused as before. An exact allow of it opens it to the model alone. The start line counts
-  these tools. An exact entry for such a tool does not stop the start, so one configuration fits
-  every binary.
+- A tool no script may call (the session, batch, envelope, debugger batch and background-run
+  tools) is closed for everyone by a script-only entry: the model does not see it, and a script's
+  call is refused as before. An exact allow of it opens it to the model alone. The start line
+  counts these tools. An exact entry for such a tool does not stop the start, so one configuration
+  fits every binary. The script-run tools are the exception: a script-only entry never hides them,
+  and one that names one exactly stops the start ([below](#the-script-run-tools)).
 
 | X in allow | X in script-only | X in deny | Model | Script |
 |---|---|---|---|---|
@@ -191,7 +191,7 @@ restrictions:
 ```
 
 - Model sees: `GetProgram`, `GetTable`, `RunScript`, `RunScripts`, `StopScript`, `GetScriptRun`
-- Scripts reach: `GetClass`, `UpdateClass`, `GetProgram`, `GetTable`
+- Scripts reach: `GetClass`, `UpdateClass`, `GetProgram`, `GetTable`, `RunScript`
 
 The same list on the command line, and in the environment:
 
@@ -210,7 +210,7 @@ restrictions:
 ```
 
 - Model sees: `GetProgram`, `RunScript`, `RunScripts`, `StopScript`, `GetScriptRun`
-- Scripts reach: `GetClass`, `UpdateClass`, `GetProgram`, `GetTable`
+- Scripts reach: `GetClass`, `UpdateClass`, `GetProgram`, `GetTable`, `RunScript`
 
 Script-only with deny. Script-only wins, so the model keeps the script-run tools and scripts get
 the two tools:
@@ -222,7 +222,7 @@ restrictions:
 ```
 
 - Model sees: `RunScript`, `RunScripts`, `StopScript`, `GetScriptRun`
-- Scripts reach: `GetClass`, `UpdateClass`
+- Scripts reach: `GetClass`, `UpdateClass` (`deny-actions: ['*']` closes `RunScript` for scripts too)
 
 An exact deny of a script-run tool still closes it; `RunScripts` follows `RunScript`, so `deny-actions: [RunScript]` hides both:
 
@@ -246,7 +246,7 @@ restrictions:
 ```
 
 - Model sees: `RunScript`, `RunScripts`, `StopScript`, `GetScriptRun`
-- Scripts reach: `GetClass`
+- Scripts reach: `GetClass`, `RunScript`
 
 Without the three allow entries the model would see nothing.
 

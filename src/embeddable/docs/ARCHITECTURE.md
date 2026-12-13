@@ -646,8 +646,9 @@ which an embedder installs only to offer scripts (it installs on Node 22; script
   cannot be read refuses the start (`script_owner_unknown`). Without `freshConnection` a run fails
   `fresh_connection_unavailable`.
 - **What a script may call** is the session's tools as the instance registered them from its
-  registry's entries, less the exclusions (session-bound, batch, envelope, debugger,
-  background-run and script tools; `state_handle` and `background` refused). **A registry's own
+  registry's entries, less the exclusions (session-bound, batch, envelope, debugger-batch,
+  background-run and script tools, but for the wait-mode `RunScript`; `background` refused, and
+  `state_handle` too except on a debugger tool, where it must be the run's own). **A registry's own
   tools** — ones it registers itself in `registerAllTools`, with no `HandlerEntry` — are not in
   that map, so no script reaches them, unless the embedder's strategy lists and runs them
   ([`embedderTools`](#script-runs-the-exporters-channels-and-the-strategy-2630), 26.3.0).
@@ -704,7 +705,8 @@ which an embedder installs only to offer scripts (it installs on Node 22; script
 - **compact-modify 26.6.0** registers the release that the run's cleanup uses, and holds a PACKAGE lock over HTTP as the caller's session's (`packageLockSession`, a new export of `@mcp-abap-adt/lib/handlers/write`; over RFC it lives in a session of its own). With an older compact-modify, a left lock ends only with the logoff and is recorded in `cleanup_failures`.
 - **An embedder tool's call** now takes its session's turn as a library call's does: two calls on one session reach your `call` one after another, in the script's order.
 
-### Script runs: nesting and the debugger (26.6.0)
+<a id="script-runs-nesting-and-the-debugger-2660"></a>
+**Added — script runs: nesting and the debugger (26.6.0)**
 
 What a script may call grows by two things; the user's view is
 [Script runs](../../../docs/user-guide/SCRIPT_RUNS.md#a-script-runs-scripts).

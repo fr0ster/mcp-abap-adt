@@ -186,11 +186,12 @@ the call answers once the run ended, with the document
 is kept, and `GetScriptRun` reads it again by its handle until it is discarded or its long session
 ends; the answer of the waiting call does not depend on either. The wait ends only by the run's own
 end — its script's, a `StopScript` from another call, its long session's end, the server's
-shutdown — never by a timer of the server's. A client that stops waiting for its call first by its
-own request timeout stops nothing: the run goes on, and `GetScriptRun` reads it by the
-handle `GetScriptRun` without a handle lists. A client's **cancellation** of the waiting call
-(`notifications/cancelled`) stops the run, and its sub-runs, on stdio and SSE; the protocol sends no
-answer to a cancelled request. On Streamable HTTP the cancellation queues behind the call, as
+shutdown — never by a timer of the server's. A client that stops waiting for its call first stops nothing
+by that alone: the run goes on, and `GetScriptRun` reads it by the handle `GetScriptRun` without a
+handle lists. What matters is whether the client sends a **cancellation** of the waiting call
+(`notifications/cancelled`): then, on stdio and SSE, the run and its sub-runs stop; the protocol
+sends no answer to a cancelled request. Some clients send it when their own request timeout
+expires (the MCP SDK's does), others do not. On Streamable HTTP the cancellation queues behind the call, as
 [for `RunScripts`](#cancelling). A start that fails or is stopped while starting
 answers its ended document at once.
 
@@ -359,13 +360,14 @@ With a handle, the run as it is now:
 | Member | Present |
 |---|---|
 | `state` | always: `starting`, `running`, `finished`, `failed` or `stopped` |
-| `stopped_by` | only when `stopped`: `stop` (a `StopScript`), `session_closed`, `host_shutdown` |
+| `stopped_by` | only when `stopped`: `stop` (a `StopScript`, or a client's cancellation of the waiting `RunScript` on stdio and SSE), `session_closed`, `host_shutdown` |
 | `started_at`, `ended_at` | `ended_at` once the run ended |
 | `result` | what the script returned, when it returned a value — kept also when a stop overtook a script that had already returned |
 | `error` | `{ message, stack }` when the script threw, its result could not be converted, its process ended without an answer (a crash, a kill from outside, memory exhausted: fixed words naming the exit code or signal), or a message between the server and the process was malformed |
 | `calls` | the number of tool calls the script made |
 | `log` | the script's `console.log` lines received so far |
 | `cleanup_failures` | only when a step of the run's cleanup failed: fixed words per step (a lock the script left that could not be released — `a lock the script left held could not be released; its session's logoff follows` —; a process not confirmed ended — the server keeps it and kills it at its shutdown —; a connection not logged off completely — a logoff that failed is recorded here; the run's SAP session then ends by SAP's own timeout, and its locks with it; the server does not send it again) |
+| `cleanup_notes` | only when the run's cleanup has something to tell that is no failure: what SAP answered to the end of the run's debugger and keeps on the system (a final refusal of the listener's stop, the breakpoints that stay) |
 | `store_failure` | only when the store refused the run's final record: the server keeps the run until it is discarded |
 
 When the script runner itself fails outside the script, `error.message` is one of these fixed
@@ -504,9 +506,10 @@ binaries](#the-tiny-binaries)) the views differ by the ceiling instead: the mode
 ceiling's tools, a script reaches the set's script-eligible tools under the lists, and a script-only
 list is refused. A script never calls the script tools that stay the model's, whatever the lists say.
 
-Such a call is refused to the script, nothing sent. On a callable tool the arguments
-**`state_handle`** and **`background`** are refused too: a script's call runs in the script's own
-run, in the call. The long reads (`GetWhereUsed`, `SearchSource`, package walks, …), which answer
+Such a call is refused to the script, nothing sent. On a callable tool the argument
+**`background`** is refused too, and so is **`state_handle`**, except on a debugger tool, where it
+must be the run's own ([Debugging from a script](#debugging-from-a-script)): a script's call runs
+in the script's own run, in the call. The long reads (`GetWhereUsed`, `SearchSource`, package walks, …), which answer
 a `run_handle` to a model only with `background: true`, always run in the call for a script and
 answer their result directly.
 
@@ -689,9 +692,11 @@ answers reach the script as they are. The debugger batch tools are not callable
 
 ### Example: a trace of a program under debug
 
-Key 1 listens with a breakpoint, key 2 runs the program, key 1 waits for the catch, steps, reads
-the stack and a variable into a trace resource; the script lets the program go, awaits the run and
-returns the resource's URI. Whatever it leaves is removed by the run's cleanup.
+On premise only: `RuntimeRunProgram` is not served for ABAP Cloud (on a system with a console class,
+the start's `run` option or another tool starts the program). Key 1 listens with a breakpoint, key 2
+runs the program, key 1 waits for the catch, steps, reads the stack and a variable into a trace
+resource; the script lets the program go, awaits the run and returns the resource's URI. Whatever it
+leaves is removed by the run's cleanup.
 
 ```js
 const doc = (answer) => {
@@ -708,16 +713,24 @@ const { state_handle } = doc(await mcp.call('DebugStartListener', {
 // Key 2: the program, started now and awaited at the end.
 const run = mcp.call('RuntimeRunProgram', { program_name: args.program }, on(2));
 
-// Key 1: the catch, a step, what the program holds there.
-const caught = doc(await mcp.call('DebugWait', { state_handle, hold_seconds: 30 }, on(1)));
+// Key 1: wait for the catch; `listening` means nothing yet, so ask again, a bounded number of times.
+let caught;
+for (let i = 0; i < (args.waits ?? 2); i += 1) {
+  caught = doc(await mcp.call('DebugWait', { state_handle, hold_seconds: 30 }, on(1)));
+  if (caught.state !== 'listening') break;
+}
 const trace = { caught };
 if (caught.state === 'stopped') {
   trace.stepped = doc(await mcp.call('DebugStep', { state_handle, action: 'over' }, on(1)));
   trace.stack = doc(await mcp.call('DebugGetStack', { state_handle }, on(1)));
   trace.variables = doc(await mcp.call('DebugGetVariables', { state_handle, names: args.names }, on(1)));
-  await mcp.call('DebugStep', { state_handle, action: 'release_debugger' }, on(1));
+  // Let the program go before awaiting it; a refusal ends the script here and the cleanup takes over.
+  doc(await mcp.call('DebugStep', { state_handle, action: 'release_debugger' }, on(1)));
+} else if (caught.state === 'listening') {
+  // Nothing was caught: stop listening so the program is not caught after this point.
+  doc(await mcp.call('DebugStop', { state_handle }, on(1)));
 }
-await run;
+doc(await run);
 
 const written = doc(await mcp.call('WriteResource', {
   text: JSON.stringify(trace, null, 2),

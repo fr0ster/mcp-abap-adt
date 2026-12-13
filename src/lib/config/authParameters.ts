@@ -1450,7 +1450,7 @@ export const SCRIPT_NESTING_DEPTH_ROW: Parameter = {
   valueHint: '=<levels>',
   default: DEFAULT_SCRIPT_NESTING_DEPTH,
   section: 'OPTIONS',
-  help: `How many levels of scripts a script may start below itself (RunScript and RunScripts called from a script): 0, no script runs a script. A whole number of at least 0. Default (not given or blank): ${DEFAULT_SCRIPT_NESTING_DEPTH}.`,
+  help: `How many levels of scripts a script may start below itself (RunScript, or HandlerScriptRun, called from a script in wait mode): 0, no script runs a script. A whole number of at least 0. Default (not given or blank): ${DEFAULT_SCRIPT_NESTING_DEPTH}.`,
 };
 
 export const ENABLE_DATA_TOOLS_CLI = '--enable-data-tools';

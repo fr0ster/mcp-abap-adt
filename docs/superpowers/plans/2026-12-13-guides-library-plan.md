@@ -590,3 +590,36 @@ Both are served through a read-only resource-provider contract in lib, and found
 - [ ] **Step 4: Commit.**
 - [ ] **Step 5 (controller): hand the owner the build for his own LLM check, outside the repository.** Merge only
   on his word.
+
+### Task 8: remove `EmbeddableMcpServer` (owner, 2026-12-13)
+
+No production server uses it: `StdioServer`, `StreamableHttpServer` and `SseServer` extend `BaseMcpServer`. Only tests
+use it, as a harness that builds a server with an injected connection, plus docs and the public re-export.
+
+**Files:**
+- Create: `src/__tests__/helpers/TestMcpServer.ts`, the class moved as `TestMcpServer extends BaseMcpServer`, with
+  the same options (renamed `TestMcpServerOptions`), for tests only.
+- Delete:
+  - `src/embeddable/EmbeddableMcpServer.ts`;
+  - its re-export in `src/embeddable/index.ts`;
+  - `src/__typechecks__/embeddable*.ts`;
+  - the type-check cases that exist only for it.
+- Modify:
+  - every test that imports it (about 88 files): the import only, with no change to test logic;
+  - code comments naming it;
+  - the current docs: `docs/architecture/*`, `docs/user-guide/*`, the READMEs.
+  - Do not touch `docs/MIGRATION-*.md` or earlier CHANGELOG entries: history is not rewritten.
+
+**Interfaces:**
+- Produces: no public `EmbeddableMcpServer` / `EmbeddableMcpServerOptions` / `EmbedderScriptRuns` export. Embedders
+  use `HandlerExporter`.
+
+- [ ] **Step 1: Move the class to the test helper and switch every test import.** Run the full `npm test` once. It
+  passes with the same count as before, minus the deleted Embeddable-only type checks.
+- [ ] **Step 2: Delete the class and its re-export.** `npm run test:check`, `npm run lint:check` and
+  `npm run check:sources` pass. A search for `EmbeddableMcpServer` in `src` (comments included) and in the current
+  docs finds nothing, apart from the CHANGELOG and the `MIGRATION-*` files.
+- [ ] **Step 3: CHANGELOG.** Under Removed, dated: `EmbeddableMcpServer` is removed (no server of ours used it);
+  embedders use `HandlerExporter`, with a pointer to `docs/architecture/HANDLER_EXPORTER.md`. Mark it as breaking
+  for an embedder that imported it.
+- [ ] **Step 4: Commit,** in small commits: the move, the deletion, the docs.

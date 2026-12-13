@@ -876,3 +876,133 @@ for (const set of SETS) {
     });
   });
 }
+
+for (const set of SETS) {
+  describe(`analytics/${set}/impact.js`, () => {
+    /** The reverse graph of `args` on `server`, and the answer. */
+    async function impactOf(
+      server: FixtureServer,
+      args: JsonObject,
+    ): Promise<{ graph: JsonObject; answer: JsonObject; description: string }> {
+      const answer = objectOf(
+        await runScript(codeOf(set, 'impact'), args, server),
+      );
+      const uri = stringOf(answer.graph_uri);
+      return {
+        graph: resourceJson(server, uri),
+        answer,
+        description: server.resources.get(uri)?.description ?? '',
+      };
+    }
+
+    /** A graph's edges as `target ← user include:line statement`. */
+    function usesOf(graph: JsonObject): string[] {
+      return listOf(graph.edges).map((edge) => {
+        const each = objectOf(edge);
+        return `${stringOf(each.target)} ← ${stringOf(each.user)} ${String(each.include)}:${String(each.line)} ${String(each.statement)}`;
+      });
+    }
+
+    /** The where-used calls of `server` without `in_object`: one per hop. */
+    function batchCalls(server: FixtureServer): JsonObject[] {
+      return server.calls
+        .filter(
+          (call) =>
+            (call.name === 'GetWhereUsed' || call.name === 'HandlerSystem') &&
+            objectOf(call.args).in_object === undefined &&
+            objectOf(call.args).action !== 'search_object',
+        )
+        .map((call) => objectOf(call.args));
+    }
+
+    it('follows the users to the full closure; each use on its include, line and statement', async () => {
+      const server = new FixtureServer();
+      const { graph, answer, description } = await impactOf(server, {
+        targets: [{ type: 'CLAS', name: 'ZCL_FIX_B' }],
+      });
+      assert.equal(description, 'CLAS ZCL_FIX_B / reverse dependency graph');
+      assert.deepEqual(usesOf(graph), [
+        'CLAS/OC ZCL_FIX_B ← CLAS/OC ZCL_FIX_A /sap/bc/adt/oo/classes/zcl_fix_a/source/main:10 zcl_fix_b=>run( ).',
+        'CLAS/OC ZCL_FIX_A ← PROG/P ZUSE_A /sap/bc/adt/programs/programs/zuse_a/source/main:4 zcl_fix_a=>run( ).',
+        'PROG/P ZUSE_A ← PROG/P ZUSE_TOP /sap/bc/adt/programs/programs/zuse_top/source/main:7 SUBMIT zuse_a AND RETURN.',
+      ]);
+      for (const edge of listOf(graph.edges).map(objectOf)) {
+        assert.equal(edge.package, PACKAGE);
+      }
+      assert.deepEqual(answer.by_depth, [
+        { depth: 1, targets: 1, users: 1 },
+        { depth: 2, targets: 1, users: 1 },
+        { depth: 3, targets: 1, users: 1 },
+        { depth: 4, targets: 1, users: 0 },
+      ]);
+    });
+
+    it('stops at depth', async () => {
+      const server = new FixtureServer();
+      const { graph } = await impactOf(server, {
+        targets: [{ type: 'CLAS', name: 'ZCL_FIX_B' }],
+        depth: 1,
+      });
+      assert.equal(listOf(graph.edges).length, 1);
+    });
+
+    it('asks for a function module as GROUP|FM at once, never by its plain name', async () => {
+      const server = new FixtureServer();
+      const { graph } = await impactOf(server, {
+        targets: [{ type: 'FUNC', name: 'Z_FM' }],
+        depth: 1,
+      });
+      const [first] = batchCalls(server);
+      assert.ok(first !== undefined);
+      assert.deepEqual(
+        listOf(first.objects).map((each) =>
+          stringOf(objectOf(each).object_name),
+        ),
+        ['ZFG|Z_FM'],
+      );
+      assert.equal(
+        JSON.stringify(server.calls.map((call) => call.args)).includes(
+          '"object_name":"Z_FM"',
+        ) &&
+          server.calls.some(
+            (call) =>
+              (call.name === 'GetWhereUsed' ||
+                (call.name === 'HandlerSystem' &&
+                  objectOf(call.args).action === 'where_used')) &&
+              JSON.stringify(call.args).includes('"object_name":"Z_FM"'),
+          ),
+        false,
+      );
+      assert.deepEqual(usesOf(graph), [
+        "FUGR/FF ZFG|Z_FM ← PROG/P ZROOT /sap/bc/adt/zroot/source/main:4 CALL FUNCTION 'Z_FM'.",
+      ]);
+    });
+
+    it('takes a corpus’s objects as the targets, one where-used call per hop for them all', async () => {
+      const server = new FixtureServer();
+      const index = await indexOn(set, server);
+      const { graph, description } = await impactOf(server, {
+        index,
+        depth: 1,
+      });
+      assert.equal(description, `${CORPUS} / reverse dependency graph`);
+      const batches = batchCalls(server);
+      assert.equal(batches.length, 1);
+      assert.deepEqual(
+        listOf(batches[0]?.objects)
+          .map((each) => stringOf(objectOf(each).object_name))
+          .sort(),
+        ['ZCL_FIX_A', 'ZCL_FIX_B', 'ZFIX_P'],
+      );
+      assert.equal(listOf(graph.edges).length, 2);
+      assert.deepEqual(
+        toolsCalled(server).sort(),
+        [
+          ...declared(set, 'impact').filter(
+            (tool) => tool !== 'DescribeByList',
+          ),
+        ].sort(),
+      );
+    });
+  });
+}

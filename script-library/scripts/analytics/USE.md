@@ -146,6 +146,37 @@ It returns `{ excerpts_uri, excerpts, lines }`: the URI of the excerpts and thei
 It writes `<corpus> / excerpts`: JSON `{ corpus, index_uri, excerpts }`, each excerpt
 `{ take, unit, lines }` and each line `{ unit_line, include, include_line, text }`.
 
+## impact
+
+Answers: the impact of a development — what uses its objects, what uses those, and so on: the
+reverse dependency graph. Use it before a change, to see what it may touch. It reports the uses;
+the judgement of the impact stays with the reader.
+
+- **Targets**, one of two:
+  - `index` — a corpus index: its classes, interfaces and programs, and its function groups'
+    function modules, are the targets;
+  - `targets` — a list of `{ type, name }`, `type` one of `CLAS`, `INTF`, `PROG`, or `FUNC` for a
+    function module (named `GROUP|FM`, or with `group`, or its group found by a search).
+- **`depth`** (optional) stops after that many hops of users; absent, the walk follows the users
+  until it finds no new one: the full closure.
+- Example: `{ targets: [{ type: 'CLAS', name: 'ZCL_MY_CLASS' }], parallel: 4 }`, or
+  `{ index: '<index_uri>', depth: 1, parallel: 4 }`.
+
+Each hop asks where-used once for all its targets — a function module in its `GROUP|FM` form,
+never by its plain name first —, then, for each target and user, where-used inside that one user:
+the lines it uses the target on, each with its include and line, read by SAP's own snippet read
+(no whole source is read). The users that can themselves be used — classes, interfaces, programs,
+includes, function modules, structures, tables, table types, data elements, CDS views — are the
+next hop's targets; each is asked once.
+
+It returns `{ graph_uri, targets, users, edges, gaps, by_depth }`: the URI of the graph and its
+counts, the targets and users of each hop.
+
+It writes `<targets> / reverse dependency graph`, `<targets>` the corpus's name or the first target:
+JSON `{ targets, nodes, edges, gaps }`. A node is `{ id, type, name, package, depth }`; an edge is
+`{ target, user, package, include, line, statement }`, one per line a user uses a target on (a use
+not in code has no include, line or statement); a gap is a where-used SAP refused.
+
 ## composition: corpus, dependency-graph
 
 Run `corpus` on the scope first — `root` to start from one report or object and take in what it
@@ -163,3 +194,20 @@ reaches —, then `call-graph` with the `index_uri` it answered. The corpus inde
 between them: the graph reads the units its objects' resources list, so it covers the whole walk. The chain leaves in
 resources the corpus (each unit's full code, each object's outline and units, the dynamic-call candidates,
 the index) and `<corpus> / call graph`. The candidates are the calls the graph cannot follow.
+
+## composition: corpus, dependency-graph, call-graph, excerpt
+
+Documenting a development: run `corpus` with `root` (from its report or main object) or with
+`transport` (its request), then `dependency-graph` and `call-graph` on the `index_uri` it answered,
+then `excerpt` on the same index for the evidence — the lines each point of the documentation rests
+on, with their includes and lines. The index is all that passes between them; the graphs and the
+excerpts read only the corpus's resources. The chain leaves in resources the corpus, the two graphs
+and `<corpus> / excerpts`.
+
+## composition: corpus, impact, excerpt
+
+The impact of a development: run `corpus` (`transport`, `root` or `objects`) on it, then `impact`
+with the `index_uri` it answered — the reverse dependency graph of its objects —, then `excerpt` on
+the same index for the lines of the development that the users depend on. The chain leaves in
+resources the corpus, `<corpus> / reverse dependency graph` and `<corpus> / excerpts`; the uses in
+the reverse graph name their own includes and lines.

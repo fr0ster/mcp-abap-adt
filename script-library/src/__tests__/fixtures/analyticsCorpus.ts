@@ -757,12 +757,17 @@ export class FixtureServer {
         return transportOf(text(args, 'transport_number'), false);
       case 'SearchObject':
         return searched(args);
+      case 'GetWhereUsed':
+        return whereUsed(args);
       case 'DescribeByList':
         return described(args);
       case 'HandlerSystem':
+        if (text(args, 'action') === 'where_used') return whereUsed(args);
         return text(args, 'action') === 'search_object'
           ? searched(args)
-          : refused('HandlerSystem: the fixture serves search_object only');
+          : refused(
+              'HandlerSystem: the fixture serves search_object and where_used only',
+            );
       case 'GetObjectOutline':
       case 'HandlerGetPartial':
       case 'GetSourcePart': {
@@ -1070,4 +1075,136 @@ function transportOf(number: string | undefined, compact: boolean): McpResult {
     compact,
     'TRANSPORT.source',
   );
+}
+
+/** One use of a target, as where-used answers it: the using object and the lines it is on. */
+interface FixtureUse {
+  readonly user: {
+    readonly object_type: string;
+    readonly object_name: string;
+    readonly parent_name?: string;
+  };
+  readonly sites: readonly {
+    readonly include: string;
+    readonly line: number;
+    readonly code: string;
+  }[];
+}
+
+const A_INCLUDE = '/sap/bc/adt/oo/classes/zcl_fix_a/source/main';
+const USE_A = '/sap/bc/adt/programs/programs/zuse_a/source/main';
+const USE_TOP = '/sap/bc/adt/programs/programs/zuse_top/source/main';
+
+/**
+ * Who uses what, by `TYPE NAME` of the target (a function module as
+ * GROUP|FM): `ZCL_FIX_A` uses `ZCL_FIX_B`; the program `ZUSE_A` uses
+ * `ZCL_FIX_A`; `ZUSE_TOP` submits `ZUSE_A`; `ZROOT` calls `Z_FM`.
+ */
+export const USES: Readonly<Record<string, readonly FixtureUse[]>> = {
+  'CLAS/OC ZCL_FIX_B': [
+    {
+      user: { object_type: 'CLAS/OC', object_name: 'ZCL_FIX_A' },
+      sites: [{ include: A_INCLUDE, line: 10, code: 'zcl_fix_b=>run( ).' }],
+    },
+  ],
+  'CLAS/OC ZCL_FIX_A': [
+    {
+      user: { object_type: 'PROG/P', object_name: 'ZUSE_A' },
+      sites: [{ include: USE_A, line: 4, code: 'zcl_fix_a=>run( ).' }],
+    },
+  ],
+  'PROG/P ZUSE_A': [
+    {
+      user: { object_type: 'PROG/P', object_name: 'ZUSE_TOP' },
+      sites: [{ include: USE_TOP, line: 7, code: 'SUBMIT zuse_a AND RETURN.' }],
+    },
+  ],
+  'FUGR/FF ZFG|Z_FM': [
+    {
+      user: { object_type: 'PROG/P', object_name: 'ZROOT' },
+      sites: [
+        {
+          include: '/sap/bc/adt/zroot/source/main',
+          line: 4,
+          code: "CALL FUNCTION 'Z_FM'.",
+        },
+      ],
+    },
+  ],
+};
+
+/** A use's record, as where-used answers it. */
+function useRecord(
+  use: FixtureUse,
+  site?: FixtureUse['sites'][number],
+): JsonValue {
+  return {
+    object_type: use.user.object_type,
+    object_name: use.user.object_name,
+    package: PACKAGE,
+    parent: null,
+    role: 'result',
+    usage_information: 'gradeDirect,includeProductive',
+    ...(site === undefined
+      ? {}
+      : {
+          code: site.code,
+          snippet: {
+            uri: `${site.include}#start=${site.line},5;end=${site.line},20`,
+            content: `  ${site.code}`,
+            matches: '5-20,gradeDirect',
+          },
+        }),
+  };
+}
+
+/**
+ * Where-used, as GetWhereUsed (and compact HandlerSystem where_used)
+ * answers it: `objects` read together, each a query of its users; with
+ * `in_object`, the one target's uses inside that object, each on its line.
+ * A function module is named GROUP|FM; its plain name is refused.
+ */
+function whereUsed(args: JsonValue): McpResult {
+  const objects = member(args, 'objects');
+  const targets: { type: string; name: string }[] = Array.isArray(objects)
+    ? objects.map((each) => ({
+        type: text(each, 'object_type') ?? '',
+        name: text(each, 'object_name') ?? '',
+      }))
+    : [
+        {
+          type: text(args, 'object_type') ?? '',
+          name: text(args, 'object_name') ?? '',
+        },
+      ];
+  for (const target of targets) {
+    if (target.type === 'FUGR/FF' && !target.name.includes('|')) {
+      return refused(
+        'For function modules the name MUST be in the form GROUP|FM_NAME',
+      );
+    }
+  }
+  const inside = member(args, 'in_object');
+  const queries: JsonValue[] = targets.map((target) => {
+    const uses = USES[`${target.type} ${target.name}`] ?? [];
+    const items =
+      inside === undefined
+        ? uses.map((use) => useRecord(use))
+        : uses
+            .filter(
+              (use) => use.user.object_name === text(inside, 'object_name'),
+            )
+            .flatMap((use) => use.sites.map((site) => useRecord(use, site)));
+    return {
+      target: {
+        object_type: target.type,
+        object_name: target.name,
+        package: null,
+      },
+      items,
+      totals: { objects: items.length },
+      errors: [],
+    };
+  });
+  return answered({ queries, errors: [] });
 }

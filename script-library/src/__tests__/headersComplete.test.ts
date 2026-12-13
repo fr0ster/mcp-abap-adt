@@ -14,7 +14,7 @@ import { SHIPPED_SCRIPTS } from '../shipped';
 import { compactSet, viewOf } from './stand';
 
 describe('the shipped scripts’ headers', () => {
-  it('ships the three analytics scripts', () => {
+  it('ships the analytics scripts', () => {
     const analytics = SHIPPED_SCRIPTS.filter(
       (script) => script.group === 'analytics',
     );
@@ -24,7 +24,7 @@ describe('the shipped scripts’ headers', () => {
           .filter((script) => script.set === set)
           .map((script) => script.name)
           .sort(),
-        ['call-graph', 'corpus', 'dependency-graph'],
+        ['call-graph', 'corpus', 'dependency-graph', 'excerpt', 'impact'],
         set,
       );
     }

@@ -136,8 +136,10 @@ The rules:
 | `default-action: deny`, no allowlist | yes | no | no | yes |
 
 "In allow" means an exact entry names X. "In script-only" and "in deny" mean an entry of that list
-names X, exactly or by a pattern. A script never calls the script-run tools, whatever the lists
-say.
+names X, exactly or by a pattern. A script never calls the script tools that stay the model's
+(`RunScripts`, `StopScript`, `GetScriptRun` and their compact forms), whatever the lists say;
+`RunScript` / `HandlerScriptRun` follows the script view like any other tool — see
+[A script's own calls](#the-script-run-tools) below.
 
 ### The script-run tools
 

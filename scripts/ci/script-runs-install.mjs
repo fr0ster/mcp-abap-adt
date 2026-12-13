@@ -8,7 +8,8 @@
 // 1. Packs, from this checkout's builds, lib, script-runs and one launcher
 //    (@mcp-abap-adt/core) with the packages of this repository it depends on
 //    or takes as peers (server-runtime, background-runs-memory,
-//    responsible-rules), so nothing of the release comes from the registry.
+//    responsible-rules, guides, script-library), so nothing of the release
+//    comes from the registry.
 // 2. Installs the tarballs together into a fresh directory outside the
 //    repository (`npm install --ignore-scripts`), as a consumer's tree looks.
 // 3. Checks the install: every package of ours at the top level (none nested:
@@ -23,11 +24,15 @@
 //    runner starts, loads its WASM in its worker, sends both calls with their
 //    sessions, and ends `done` with each answer where it belongs. The
 //    launcher's own binary answers `--version`.
+// 5. Starts that binary from the install over stdio (no destination) and
+//    reads `mcp-abap://guide/index` and `mcp-abap://library/analytics` with
+//    the protocol's own `resources/read`: the guides and the script library
+//    the runtime registers came with the install and answer.
 //
 // No timer: every wait ends by the child's message or exit; CI's job cap
 // bounds a hang. Exit 0 with one summary line, 1 naming what failed. The
 // directory is removed at the end.
-import { execFile, spawnSync } from 'node:child_process';
+import { execFile, spawn, spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import { createRequire } from 'node:module';
 import * as os from 'node:os';
@@ -46,11 +51,16 @@ const run = promisify(execFile);
 
 const REGISTRY = 'https://registry.npmjs.org/';
 const SCOPE = '@mcp-abap-adt/';
-/** What is packed: lib, script-runs, one launcher and what it takes of ours. */
+/**
+ * What is packed: lib, script-runs, one launcher and what it takes of ours
+ * (the runtime registers the guides and the script library).
+ */
 const PACKED = [
   '.',
   'background-runs-memory',
   'script-runs',
+  'guides',
+  'script-library',
   'responsible-rules',
   'server-runtime',
   'server',
@@ -162,6 +172,69 @@ child.on('exit', (code, signal) => {
 });
 `;
 
+/** The URIs the launcher from the install must read, natively. */
+const PROVIDED = ['mcp-abap://guide/index', 'mcp-abap://library/analytics'];
+
+/**
+ * Starts `bin` over stdio in `work` and reads each of `PROVIDED` with
+ * `resources/read`; answers, per URI, the length of the text it read (0 for
+ * none) and the error the server answered, if any. The child is killed once
+ * every answer came; no timer — CI's job cap bounds a hang.
+ */
+function readProvided(bin, work) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [bin], {
+      cwd: work,
+      env: { ...env, SAP_SYSTEM_TYPE: 'onprem' },
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    const read = {};
+    let pending = '';
+    let stderr = '';
+    const send = (message) =>
+      child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`);
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk;
+    });
+    child.stdout.on('data', (chunk) => {
+      pending += chunk;
+      let end = pending.indexOf('\n');
+      while (end >= 0) {
+        const line = pending.slice(0, end).trim();
+        pending = pending.slice(end + 1);
+        end = pending.indexOf('\n');
+        if (line === '') continue;
+        const message = JSON.parse(line);
+        if (message.id === 0) {
+          send({ method: 'notifications/initialized' });
+          for (const [index, uri] of PROVIDED.entries()) {
+            send({ id: index + 1, method: 'resources/read', params: { uri } });
+          }
+        } else if (typeof message.id === 'number') {
+          const uri = PROVIDED[message.id - 1];
+          const text = message.result?.contents?.[0]?.text;
+          read[uri] = {
+            length: typeof text === 'string' ? text.length : 0,
+            error: message.error?.message,
+          };
+          if (Object.keys(read).length === PROVIDED.length) child.kill();
+        }
+      }
+    });
+    child.on('error', reject);
+    child.on('exit', () => resolve({ read, stderr }));
+    send({
+      id: 0,
+      method: 'initialize',
+      params: {
+        protocolVersion: '2025-06-18',
+        capabilities: {},
+        clientInfo: { name: 'script-runs-install', version: '1' },
+      },
+    });
+  });
+}
+
 async function main() {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'script-runs-install-'));
   try {
@@ -268,8 +341,22 @@ async function main() {
         `mcp-abap-adt --version answered ${version.status}: ${version.stdout}${version.stderr}`,
       ]);
     }
+    const provided = await readProvided(bin, work);
+    const unread = PROVIDED.filter(
+      (uri) =>
+        provided.read[uri] === undefined || provided.read[uri].length === 0,
+    );
+    if (unread.length > 0) {
+      return fail([
+        ...unread.map(
+          (uri) =>
+            `mcp-abap-adt from the install did not read ${uri}: ${provided.read[uri]?.error ?? 'no answer'}`,
+        ),
+        provided.stderr,
+      ]);
+    }
     console.log(
-      `OK: ${report.node} ${process.platform}-${process.arch}: ${ours.length} packed packages installed clean; the runner ran a script of two parallel calls under ${report.execArgv.length} flags (${grants.length} read grants) and ended done; mcp-abap-adt ${coreVersion} answers`,
+      `OK: ${report.node} ${process.platform}-${process.arch}: ${ours.length} packed packages installed clean; the runner ran a script of two parallel calls under ${report.execArgv.length} flags (${grants.length} read grants) and ended done; mcp-abap-adt ${coreVersion} answers and reads ${PROVIDED.join(' and ')}`,
     );
   } finally {
     fs.rmSync(work, { recursive: true, force: true });

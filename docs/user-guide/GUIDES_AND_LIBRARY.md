@@ -227,8 +227,11 @@ binaries, which call tools directly, are not listed there. Tiny lists three prom
 scripts instead: `analyse-object`, `where-used-impact` and `change-object` (tiny-ro the first two:
 its scripts change nothing). Each tells the model to read `mcp-abap://guide/scripts` and the
 library's catalog, to run a fitting library script by its URI or to write one with `WriteScript`,
-and to pass data through resources — never to call a tool directly; `change-object` has the script
-activate the object. With the library hidden, the texts name no catalog and say to write a script.
+and to pass data through resources — never to call a tool directly. Each follows the tools scripts
+may call under the access lists: a prompt whose calls a script cannot make is not listed, and
+without `WriteResource` for scripts no text asks a script to write a resource. `change-object` has
+the script check every call's answer and stop at the first error, activating the object only after
+a write that succeeded. With the library hidden, the texts name no catalog and say to write a script.
 See [MCP Prompts](PROMPTS.md#tiny-binaries-prompts-for-scripts).
 
 ## Native resources

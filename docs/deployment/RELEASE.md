@@ -25,7 +25,7 @@ In publish order, which is dependency order: the order of `tools/release-dirs.js
 | `responsible-rules/` | `@mcp-abap-adt/responsible-rules` | — | `lib` |
 | `compact-readonly-entries/` | `@mcp-abap-adt/compact-readonly-entries` | — | `lib` |
 | `compact-modify/` | `@mcp-abap-adt/compact-modify` | — | `lib` |
-| `server-runtime/` | `@mcp-abap-adt/server-runtime` (no bin) | — (the auth chain, `connection`, `logger`, `@modelcontextprotocol/sdk`, `express`, `dotenv`) | `lib`, `background-runs-memory`, `script-runs`, `responsible-rules` |
+| `server-runtime/` | `@mcp-abap-adt/server-runtime` (no bin) | `guides`, `script-library` (and the auth chain, `connection`, `logger`, `@modelcontextprotocol/sdk`, `express`, `dotenv`) | `lib`, `background-runs-memory`, `script-runs`, `responsible-rules` |
 | `server/` | `@mcp-abap-adt/core` (bin `mcp-abap-adt`) | `server-runtime`, `lib`, `background-runs-memory`, `script-runs`, `responsible-rules` | — |
 | `http/` | `@mcp-abap-adt/http` (bin `mcp-abap-adt-http`) | `server-runtime`, `lib`, `background-runs-memory`, `script-runs`, `responsible-rules` | — |
 | `sse/` | `@mcp-abap-adt/sse` (bin `mcp-abap-adt-sse`) | `server-runtime`, `lib`, `background-runs-memory`, `script-runs`, `responsible-rules` | — |
@@ -63,8 +63,8 @@ The version bump goes into the pull request that carries the change — there ar
 branches.
 
 1. **Bump every manifest** — the twenty-five listed — and in each, the ranges on sibling packages
-   (`@mcp-abap-adt/lib`, `background-runs-memory`, `script-runs`, `responsible-rules`, `server-runtime`,
-   `compact-readonly-entries`, `compact-modify`), in `dependencies`, `peerDependencies` and
+   (`@mcp-abap-adt/lib`, `background-runs-memory`, `script-runs`, `guides`, `script-library`,
+   `responsible-rules`, `server-runtime`, `compact-readonly-entries`, `compact-modify`), in `dependencies`, `peerDependencies` and
    `devDependencies` alike, so they accept the new versions. A manifest left at an old version is silently skipped by the
    publish script ("already on npm"). Then refresh the lockfile:
    ```bash

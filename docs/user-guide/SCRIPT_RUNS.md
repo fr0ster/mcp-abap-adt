@@ -621,8 +621,10 @@ the set's script-eligible tools (not the background-run tools; the debugger tool
   ([The `readOnlyHint` setting](#the-readonlyhint-setting)).
 - **Over Streamable HTTP**, open a long session first (`SessionOpen`), give its `state_handle` to every run tool
   call, and close it with `SessionClose`; a script's calls then run under that session's credentials.
-- **No prompts.** The MCP prompts ask the model to call ADT tools directly, which it cannot do here, so these
-  binaries list none.
+- **Prompts for scripts.** The nine MCP prompts ask the model to call ADT tools directly, which it cannot do
+  here, so these binaries list three written for scripts instead: `analyse-object`, `where-used-impact` and
+  `change-object` (not on `-ro`). Each is listed only where a script may make its calls under the access
+  lists ([MCP Prompts](PROMPTS.md#tiny-binaries-prompts-for-scripts)).
 - **No SSE binary.**
 
 ## Channels an embedder serves

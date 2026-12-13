@@ -21,7 +21,8 @@ HTTP and SSE, each `-ro` binary a package of its own:
 | tiny-ro | `mcp-abap-adt-tiny-ro` (`@mcp-abap-adt/tiny-ro`) | `mcp-abap-adt-tiny-http-ro` (`@mcp-abap-adt/tiny-http-ro`) | the same | the script-eligible tools of the core-ro set: a script cannot write to SAP |
 
 The model's list is a fixed model ceiling: no allow or deny list adds a tool to it or removes one, and
-`--script-only-actions` stops the start; no prompts are listed. See
+`--script-only-actions` stops the start; the nine prompts are not listed, three written for scripts are
+([MCP Prompts](PROMPTS.md#tiny-binaries-prompts-for-scripts)). See
 [Access restrictions](ACCESS_RESTRICTIONS.md#the-tiny-binaries) and
 [Script runs](SCRIPT_RUNS.md#the-tiny-binaries).
 

@@ -15,11 +15,15 @@ export interface LauncherProviderSettings {
   readonly scriptLibrary?: boolean | undefined;
 }
 
-/** The providers a launcher registers: the guides, then the library unless switched off. */
+/**
+ * The providers a launcher registers: the guides, then the library unless
+ * switched off. The guides are given the same library, so a use case names
+ * a library script only where it is served.
+ */
 export function launcherResourceProviders(
   settings: LauncherProviderSettings,
 ): readonly ResourceProvider[] {
-  return settings.scriptLibrary === false
-    ? [guidesProvider()]
-    : [guidesProvider(), scriptLibraryProvider()];
+  if (settings.scriptLibrary === false) return [guidesProvider()];
+  const library = scriptLibraryProvider();
+  return [guidesProvider({ library }), library];
 }

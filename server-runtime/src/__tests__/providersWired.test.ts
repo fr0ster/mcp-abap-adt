@@ -13,6 +13,8 @@
  *   the script ends with its own error about them: a run, not a refusal.
  *   On tiny-http each call goes in a long session (`SessionOpen`), its
  *   handle passed with the parent run.
+ * - The guides name a library script (the explain-report use case names
+ *   the corpus script) only where the launcher registers the library.
  * - Switched off, the library is not listed, and the same URI answers
  *   `resource_not_available` to `ReadResource`, to the run tool and to a run
  *   from a script.
@@ -58,6 +60,7 @@ import { launch as launchStdio } from '../stdio/launcher';
 const GUIDE_INDEX = 'mcp-abap://guide/index';
 const CATALOG = 'mcp-abap://library/analytics';
 const CORPUS = 'mcp-abap://library/analytics/corpus.js';
+const EXPLAIN = 'mcp-abap://guide/usecase/analytics/explain-report';
 /** The corpus script's own error when it is given no args. */
 const ARGS_ERROR = 'give package or objects, one of them';
 
@@ -347,6 +350,11 @@ for (const binary of BINARIES) {
         assert.equal(read.isError, false, read.text);
         assert.ok(read.text.includes('@summary'), read.text);
 
+        // The guides name the library the launcher registers beside them.
+        const useCase = await served.call('ReadResource', { uri: EXPLAIN });
+        assert.equal(useCase.isError, false, useCase.text);
+        assert.ok(useCase.text.includes(CORPUS), useCase.text);
+
         const direct = await runDirect(served, binary.run);
         assert.equal(direct.isError, false, direct.text);
         const document: { state?: string } = JSON.parse(direct.text);
@@ -382,6 +390,14 @@ for (const binary of BINARIES) {
           uris.some((uri) => uri.startsWith('mcp-abap://library')),
           false,
           uris.join(' '),
+        );
+
+        const useCase = await served.call('ReadResource', { uri: EXPLAIN });
+        assert.equal(useCase.isError, false, useCase.text);
+        assert.equal(
+          useCase.text.includes('mcp-abap://library'),
+          false,
+          useCase.text,
         );
 
         const read = await served.call('ReadResource', { uri: CORPUS });

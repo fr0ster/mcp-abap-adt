@@ -20,14 +20,23 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { McpServer as SdkMcpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
+import * as z from 'zod';
 import {
   MemoryResourceStore,
   standaloneResourceStore,
 } from '../../../../server-runtime/src/resourceStore';
 import { parseDeniedEntry } from '../../../lib/access/deniedActions';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
+import { BaseHandlerGroup } from '../../../lib/handlers/base/BaseHandlerGroup';
 import { HandlerExporter } from '../../../lib/handlers/HandlerExporter';
-import type { IHandlersRegistry } from '../../../lib/handlers/interfaces';
+import {
+  defineTool,
+  type HandlerEntry,
+  type IHandlersRegistry,
+} from '../../../lib/handlers/interfaces';
+import { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
+import { noConnectionContext } from '../../../lib/handlers/registry/expositionRegistry';
+import { ResourceHandlersGroup } from '../../../lib/resources/group';
 import type { ResourceProvider } from '../../../lib/resources/providers';
 import { fullToolSet, registryOf } from '../../../lib/toolSet';
 import { sapConnection, stand } from '../scriptRuns/runHarness';
@@ -394,6 +403,67 @@ describe("a custom registry's own resource tools", () => {
       );
       const read = await session.client.readResource({ uri: GUIDE_INDEX_URI });
       assert.equal(read.contents[0]?.uri, GUIDE_INDEX_URI);
+    } finally {
+      await session.close();
+    }
+  });
+});
+
+/** A handler group of its own serving ListResources and ReadResource, not through the server's port. */
+class OwnResourceTools extends BaseHandlerGroup {
+  protected groupName = 'OwnResourceTools';
+  getHandlers(): HandlerEntry[] {
+    return [
+      defineTool(
+        {
+          name: 'ListResources',
+          description: "The embedder's own listing",
+          inputSchema: z.object({}),
+        },
+        async () => ({ content: [{ type: 'json', json: { resources: [] } }] }),
+      ),
+      defineTool(
+        {
+          name: 'ReadResource',
+          description: "The embedder's own read",
+          inputSchema: z.object({ uri: z.string() }),
+        },
+        async () => ({ content: [{ type: 'json', json: { text: 'own' } }] }),
+      ),
+    ];
+  }
+}
+
+describe("a handler group's own resource tools", () => {
+  it('leave both native methods unserved where a group of the registry serves its own ListResources and ReadResource', async () => {
+    const session = await connected(
+      new ProviderServer({
+        // Its own resource tools in place of the server's: the registry's
+        // policy leaves out the server's resource group.
+        registry: new CompositeHandlersRegistry(
+          [new OwnResourceTools(noConnectionContext())],
+          true,
+          (groups) =>
+            groups.filter((group) => !(group instanceof ResourceHandlersGroup)),
+        ),
+        owner: ownerWithStore(),
+        providers: [fakeProvider()],
+        nativeResources: 'stdio',
+      }),
+    );
+    try {
+      const own = await session.call('ListResources', {});
+      assert.deepEqual(own.payload, { resources: [] });
+      assert.equal(
+        await errorCodeOf(session.client.listResources()),
+        ErrorCode.MethodNotFound,
+      );
+      assert.equal(
+        await errorCodeOf(
+          session.client.readResource({ uri: GUIDE_INDEX_URI }),
+        ),
+        ErrorCode.MethodNotFound,
+      );
     } finally {
       await session.close();
     }

@@ -302,10 +302,28 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
             list,
             discard,
           ];
+    for (const entry of served) PORT_CALLS.add(entry.call);
     return served.map((entry) => ({
       ...entry,
       connectionless: true,
       scriptResource: true,
     }));
   }
+}
+
+/**
+ * The calls of the resource tools `ResourceHandlersGroup` makes: each
+ * answers through the port of its call's context (`context.resources`),
+ * the one a server's native resources use.
+ */
+const PORT_CALLS = new WeakSet<HandlerEntry['call']>();
+
+/**
+ * Whether `entry` is a resource tool of `ResourceHandlersGroup` — a call
+ * that answers through the server's resource port —, and not a tool of
+ * the same name a registry serves itself (spec §5: a native method is
+ * served only where the server's own tool of that name is).
+ */
+export function answersThroughPort(entry: HandlerEntry): boolean {
+  return PORT_CALLS.has(entry.call);
 }

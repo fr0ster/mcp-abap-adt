@@ -232,6 +232,8 @@ import {
   withKnownSystemContext,
 } from '../lib/requestSystemResolution.js';
 import {
+  answersThroughPort,
+  LIST_RESOURCES,
   READ_RESOURCE,
   ResourceHandlersGroup,
 } from '../lib/resources/group.js';
@@ -2818,11 +2820,19 @@ export abstract class BaseMcpServer extends McpServer {
     const mode = this.nativeResourcesMode;
     if (mode === false || !this.servesResources()) return;
     const view = this.providerView();
-    // Only a tool of the server's own answers through the port the native
-    // methods use: a name a custom registry registered itself answers as
-    // that registry decides, so its native method is not served.
+    // A native method is served only where the model's tool of that name
+    // is the server's own — a `ResourceHandlersGroup` tool answering
+    // through the port the native methods use —, each decided alone. A
+    // tool of that name a registry serves itself (a handler group of its
+    // own, or `registerAllTools`) answers as the registry decides, so its
+    // native method is not served.
     const modelTools = new Map(view.modelTools);
-    for (const name of this.registryToolNames) modelTools.delete(name);
+    for (const name of [LIST_RESOURCES, READ_RESOURCE]) {
+      const site = this.siteTools.get(name);
+      if (site === undefined || !answersThroughPort(site.entry)) {
+        modelTools.delete(name);
+      }
+    }
     registerNativeResources(
       this,
       () => this.nativeResourcePort(mode),

@@ -52,19 +52,66 @@ function scriptsOf(heading: string): string[] {
     .filter((name) => name !== '');
 }
 
+/** An open code fence: its character (`` ` `` or `~`) and its length. */
+interface Fence {
+  readonly character: string;
+  readonly length: number;
+}
+
+/** `line` without up to three leading spaces, or `undefined` past that (indented code). */
+function unindented(line: string): string | undefined {
+  let at = 0;
+  while (at < line.length && line.charAt(at) === ' ') at += 1;
+  return at > 3 ? undefined : line.slice(at);
+}
+
+/** The length of the run of `character` that starts `text`. */
+function runOf(text: string, character: string): number {
+  let length = 0;
+  while (text.charAt(length) === character) length += 1;
+  return length;
+}
+
+/** The fence `line` opens: three or more `` ` `` or `~` (CommonMark); else `undefined`. */
+function opensFence(line: string): Fence | undefined {
+  const text = unindented(line);
+  if (text === undefined) return undefined;
+  for (const character of ['`', '~']) {
+    const length = runOf(text, character);
+    if (length < 3) continue;
+    // A backtick fence's info string holds no backtick.
+    if (character === '`' && text.slice(length).includes('`')) return undefined;
+    return { character, length };
+  }
+  return undefined;
+}
+
+/** Whether `line` closes `fence`: the same character, at least as many, nothing after but white space. */
+function closes(line: string, fence: Fence): boolean {
+  const text = unindented(line);
+  if (text === undefined) return false;
+  const length = runOf(text, fence.character);
+  return length >= fence.length && text.slice(length).trim() === '';
+}
+
 /**
  * The use text of a `USE.md`: everything before the first `## ` heading is
- * the intro; each `## ` heading outside a fenced block starts a section,
+ * the intro; each `## ` heading outside a fenced code block (`` ``` `` or
+ * `~~~`, closed by a run of the same character at least as long) starts a section,
  * which runs to the next. A composition section is one whose heading
  * starts `composition:`.
  */
 export function parseUse(markdown: string): UseText {
   const intro: string[] = [];
   const sections: { scripts: string[]; lines: string[] }[] = [];
-  let fenced = false;
+  let fence: Fence | undefined;
   for (const line of markdown.split('\n')) {
-    if (line.trimStart().startsWith('```')) fenced = !fenced;
-    if (!fenced && line.startsWith('## ')) {
+    if (fence !== undefined) {
+      if (closes(line, fence)) fence = undefined;
+    } else {
+      fence = opensFence(line);
+    }
+    if (fence === undefined && line.startsWith('## ')) {
       sections.push({ scripts: scriptsOf(line.slice(3).trim()), lines: [] });
       continue;
     }

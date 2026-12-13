@@ -16,7 +16,9 @@ On Streamable HTTP a script keeps its instance in a long session: `SessionOpen` 
 
 **No script-only list.** `--script-only-actions`, `MCP_SCRIPT_ONLY_ACTIONS` and a config file's `restrictions.script-only-actions` (an empty one included) stop the start: the model sees only the script and resource tools here.
 
-**No prompts.** The MCP prompts call ADT tools the model does not see, so none is listed.
+**Prompts for scripts.** The nine MCP prompts of the other binaries call ADT tools the model does not see, so none of them is listed. Instead `analyse-object`, `where-used-impact` and `change-object` tell the model to read the script guide (`mcp-abap://guide/scripts`) and the library's catalog, to run a fitting library script by its URI or write one, and to pass data through resources — never to call a tool directly ([MCP Prompts](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/PROMPTS.md#tiny-binaries-prompts-for-scripts)).
+
+**Guides and the script library.** `ListResources` lists the guides (`mcp-abap://guide/…`) and the script library's catalogs (`mcp-abap://library/…`); a library script runs by its URI. `--script-library=off` (`MCP_SCRIPT_LIBRARY=false`, YAML `script-library.enabled: false`) hides the library ([Guides and the script library](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/GUIDES_AND_LIBRARY.md#on-our-binaries)).
 
 ## Running it
 

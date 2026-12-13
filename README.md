@@ -47,7 +47,8 @@ set, onprem an ECC or S/4HANA system, cloud SAP BTP ABAP Cloud. What is **new in
 - **SAP authorization stays the boundary**: every call runs as the connected SAP user, and the restrictions only take away — [Security](SECURITY.md).
 
 **Work with agents**
-- **MCP prompts**: nine ready-made requests — `create`, `get`, `update`, `delete`, `activate`, `check`, `unit_test`, `where_used`, `transport` — that a client shows as slash commands, each answering the tools to call in order; every binary on onprem and cloud (the `-ro` ones `get`, `check`, `where_used`, `transport`) — [MCP Prompts](docs/user-guide/PROMPTS.md).
+- **MCP prompts**: nine ready-made requests — `create`, `get`, `update`, `delete`, `activate`, `check`, `unit_test`, `where_used`, `transport` — that a client shows as slash commands, each answering the tools to call in order; every binary on onprem and cloud (the `-ro` ones `get`, `check`, `where_used`, `transport`); the tiny binaries list three prompts written for scripts instead (`analyse-object`, `where-used-impact`, `change-object`) — [MCP Prompts](docs/user-guide/PROMPTS.md).
+- **Guides and the script library** (new in 26.6.0): every binary serves guides on what to call and how (`mcp-abap://guide/…`) and a library of ready scripts the model runs by their URI (`mcp-abap://library/…`), found through `ListResources` and the server's instructions; `--script-library=off` hides the library — [Guides and the script library](docs/user-guide/GUIDES_AND_LIBRARY.md).
 - **Terse answers**: every tool answers what the next call needs — TSV for a list, every row answered — and `detail` (`terse`, `medium`, `full`, `raw`) chooses the reading before the call — [Answers](#answers).
 - **Batch mode**: record independent calls and send them to SAP together in one ADT batch request (compact binaries, `-ro` included) — [Batch Mode](docs/user-guide/BATCH_MODE.md).
 - **Read envelopes** (**new in 25.0.0**): collect independent read calls under an `envelope_handle` and send them to SAP together (core binaries, `-ro` included) — [Envelopes in the core binaries](docs/user-guide/BATCH_MODE.md#envelopes-in-the-core-binaries).
@@ -486,6 +487,12 @@ its tools serve on the system kind: the read-only binaries list `get`, `where_us
 `transport` (and, compact, `check`); a denied tool or value removes its `object_type` values,
 and a prompt with none left is not listed. [PROMPTS.md](docs/user-guide/PROMPTS.md) lists the
 prompts and values per binary and kind.
+
+The tiny binaries' model sees the script runs and the resources only, so they list none of the
+nine. They list three prompts written for scripts instead — `analyse-object`, `where-used-impact`
+and `change-object` (not on `-ro`) —, each telling the model to read the script guide and the
+library's catalog, run a fitting library script by its URI or write one, and pass data through
+resources ([PROMPTS.md](docs/user-guide/PROMPTS.md#tiny-binaries-prompts-for-scripts)).
 
 One example per family. `/get class ZCL_DEMO` on a full binary answers:
 

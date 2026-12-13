@@ -201,6 +201,36 @@ index is all that passes between them: the graph reads the units it lists. The c
 resources the corpus (each unit's full code, each object's outline, the dynamic-call candidates,
 the index) and `<corpus> / call graph`. The candidates are the calls the graph cannot follow.
 
+## On our binaries
+
+Every binary of this repository — stdio, Streamable HTTP and SSE; core, compact and tiny, their
+`-ro` ones included — registers the guides, and the script library unless the operator hides it:
+
+| CLI | Environment | YAML | Values |
+|---|---|---|---|
+| `--script-library=off` | `MCP_SCRIPT_LIBRARY=false` | `script-library: { enabled: false }` | `on`, `off`, `true`, `false`, in any case; default `on` |
+
+Hidden, nothing of the library is listed, read or run: its catalogs leave `ListResources` and
+`resources/list`, and a library URI answers `resource_not_available` to `ReadResource`, to the run
+tool by `script_uri` and to a script's sub-run (natively, "resource not found"). The guides stay;
+the server's instructions lose the library's line. Any other value stops the start in fixed words,
+`Invalid --script-library: must be on, off, true or false`, without repeating it
+([CLI options](CLI_OPTIONS.md), [YAML config](../configuration/YAML_CONFIG.md)).
+
+An embedder has no option for it: it registers `scriptLibraryProvider()` with its server, or does
+not.
+
+### The tiny binaries' prompts
+
+The tiny binaries' model sees the script runs and the resources only, so the prompts of the other
+binaries, which call tools directly, are not listed there. Tiny lists three prompts written for
+scripts instead: `analyse-object`, `where-used-impact` and `change-object` (tiny-ro the first two:
+its scripts change nothing). Each tells the model to read `mcp-abap://guide/scripts` and the
+library's catalog, to run a fitting library script by its URI or to write one with `WriteScript`,
+and to pass data through resources — never to call a tool directly; `change-object` has the script
+activate the object. With the library hidden, the texts name no catalog and say to write a script.
+See [MCP Prompts](PROMPTS.md#tiny-binaries-prompts-for-scripts).
+
 ## Native resources
 
 `resources/list` answers one entry per resource: its `uri`, `name` (the URI again — resources carry

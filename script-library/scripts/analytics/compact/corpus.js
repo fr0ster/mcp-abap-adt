@@ -7,12 +7,13 @@
  * the objects.
  * @arg package string The package whose objects are read; give this, objects or root.
  * @arg [objects] array Instead of package, the objects to read, each { type, name }: type CLAS, INTF, PROG or FUGR (or CLAS/OC, INTF/OI, PROG/P, FUGR/F).
+ * @arg [transport] string Instead of package, a transport request (or task): its objects are the corpus — one development. An entry for a part of a class reads the class; one for a function module, its function group.
  * @arg [root] object Instead of package, the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it, then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces, a report's logical database), hop by hop.
  * @arg [depth] number With root: at most this many hops of references (0 reads the root alone); absent, the walk goes on until it finds no new object.
  * @arg [subpackages] boolean With package: read its subpackages' objects too (default false).
  * @arg [name] string The corpus's name, which starts the description of its index, candidates and graphs (default DEVC <package>, or the first object).
  * @arg [parallel] number How many session keys the script uses, keys 0 to parallel - 1 (default 1).
- * @returns { index_uri, candidates_uri, objects, units, resources, candidates, gaps, not_read }, with root also by_depth (objects and units read at each hop): the URI of the corpus index and of the dynamic-call candidates, and counts. The code is in resources; read the index with ReadResource.
+ * @returns { index_uri, candidates_uri, objects, units, resources, candidates, gaps, not_read }, with root also by_depth (objects and units read at each hop): the URI of the corpus index and of the dynamic-call candidates, and counts. Each object in the index carries its hop from the root (0 outside root) and its package. The code is in resources; read the index with ReadResource.
  * @calls HandlerGet
  * @calls HandlerGetPartial
  * @calls HandlerSystem
@@ -25,9 +26,9 @@ const parallel = args.parallel ?? 1;
 if (!Number.isInteger(parallel) || parallel < 1) {
   throw new Error('parallel must be a whole number of at least 1');
 }
-const scopes = [args.package, args.objects, args.root].filter((given) => given !== undefined);
+const scopes = [args.package, args.objects, args.root, args.transport].filter((given) => given !== undefined);
 if (scopes.length !== 1) {
-  throw new Error('give package, objects or root, one of them');
+  throw new Error('give package, objects, root or transport, one of them');
 }
 /** With root: the hops to follow; undefined, every hop until no new object is found. */
 const depthLimit = args.depth;
@@ -43,6 +44,14 @@ const READ_TYPES = {
   FUGR: 'FUGR/F',
 };
 const READ_CODES = new Set(Object.values(READ_TYPES));
+/** A transport's LIMU entries that are parts of a class: the class is read. */
+const CLASS_PARTS = new Set(['METH', 'CPUB', 'CPRO', 'CPRI', 'CLSD', 'CINC', 'CDEF', 'CLAS']);
+
+/** A function group's TOP include: L<group>TOP, its namespace kept. */
+function topOfGroup(group) {
+  const cut = group.lastIndexOf('/') + 1;
+  return `${group.slice(0, cut)}L${group.slice(cut)}TOP`;
+}
 /** Each type read, as HandlerGetPartial's object_type names it. */
 const PARTIAL_TYPES = {
   'CLAS/OC': 'CLASS',
@@ -426,6 +435,41 @@ let corpus;
 if (args.root !== undefined) {
   const type = String(args.root.type).toUpperCase();
   corpus = args.name ?? `${type.slice(0, 4)} ${String(args.root.name).toUpperCase()} and what it reaches`;
+} else if (args.transport !== undefined) {
+  const transport = String(args.transport).toUpperCase();
+  corpus = args.name ?? `TRANSPORT ${transport}`;
+  const read = await call(
+    'HandlerGet',
+    { object_type: 'TRANSPORT', transport_number: transport, detail: 'medium' },
+    0,
+  );
+  const seen = new Set();
+  const add = (type, name) => {
+    const key = `${type} ${name}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    objects.push({ type, name });
+  };
+  const functionNames = [];
+  for (const entry of read.objects ?? []) {
+    const pgmid = String(entry.pgmid ?? 'R3TR').toUpperCase();
+    const type = String(entry.type ?? '').toUpperCase();
+    const name = String(entry.name ?? '').toUpperCase();
+    if (pgmid === 'R3TR' && READ_TYPES[type] !== undefined) {
+      add(READ_TYPES[type], name);
+    } else if (pgmid === 'LIMU' && CLASS_PARTS.has(type)) {
+      // A part of a class: its name is the class's, padded to 30, then the part's.
+      add('CLAS/OC', name.slice(0, 30).trim());
+    } else if (pgmid === 'LIMU' && type === 'FUNC') {
+      functionNames.push(name);
+    } else {
+      notRead.push({ type: `${pgmid} ${type}`, name, reason: 'no units of code read for this entry' });
+    }
+  }
+  for (const answer of await resolveAll(functionNames.map((name) => ({ how: 'function', name })))) {
+    if (answer.target !== undefined) add(answer.target.type, answer.target.name);
+    else notRead.push({ type: 'LIMU FUNC', name: answer.wanted.name, reason: answer.failed ?? 'its function group was not found' });
+  }
 } else if (args.package !== undefined) {
   const pkg = String(args.package).toUpperCase();
   corpus = args.name ?? `DEVC ${pkg}`;
@@ -447,7 +491,11 @@ if (args.root !== undefined) {
       if (seen.has(key)) continue;
       seen.add(key);
       if (READ_CODES.has(item.object_type)) {
-        objects.push({ type: item.object_type, name: item.object_name });
+        objects.push({
+          type: item.object_type,
+          name: item.object_name,
+          ...(typeof item.package === 'string' ? { package: item.package } : {}),
+        });
       } else {
         notRead.push({
           type: item.object_type,
@@ -627,6 +675,39 @@ async function readObject(object, key, follow = false) {
   const texts = outline.interfaces
     .filter((declaration) => typeof declaration.text === 'string')
     .map((declaration) => declaration.text);
+  // The object's declarations include: a function group's L<group>TOP, a
+  // program's include whose name ends TOP, as the outline lists them.
+  const topName = object.type === 'FUGR/F' ? topOfGroup(object.name) : undefined;
+  const top = outline.elements.find(
+    (element) =>
+      element.type.endsWith('/I') &&
+      (topName === undefined ? element.name.toUpperCase().endsWith('TOP') : element.name.toUpperCase() === topName),
+  );
+  if (top !== undefined) {
+    const read = await call(
+      'HandlerGet',
+      { object_type: 'INCLUDE', include_name: top.name },
+      key,
+    );
+    const text = String(read.source ?? read.source_part?.text ?? '');
+    const lines = text === '' ? 0 : text.split('\n').length;
+    const unit = `${main} ${object.name} / declarations ${top.name.toUpperCase()}`;
+    const description = `${unit}: full code`;
+    const uri = await write(text, description, 'text/plain', key);
+    texts.push(text);
+    units.push({
+      uri,
+      description,
+      unit,
+      object_type: object.type,
+      object_name: object.name,
+      level: 'declarations',
+      part: top.name.toUpperCase(),
+      name: top.name.toUpperCase(),
+      complete: true,
+      segments: [{ include: top.include ?? top.name, first_line: 1, last_line: lines, unit_line: 1 }],
+    });
+  }
   if (elements.length > 0) {
     const read = await call(
       'HandlerGetPartial',
@@ -695,6 +776,17 @@ async function readObject(object, key, follow = false) {
     }
   }
   const refs = [];
+  // A program's logical database, from its metadata: an edge of the call
+  // graph (GET <node> → PUT_<node>) and, from a root, a reference followed.
+  let database;
+  if (object.type === 'PROG/P') {
+    const metadata = await call(
+        'HandlerGet',
+        { object_type: 'PROGRAM', program_name: object.name, part: 'metadata' },
+      key,
+    );
+    database = logicalDatabaseOf(String(metadata.metadata ?? ''));
+  }
   if (follow) {
     const localNames = new Set();
     for (const element of outline.elements) {
@@ -702,15 +794,7 @@ async function readObject(object, key, follow = false) {
     }
     localNames.delete(object.name);
     refs.push(...referencesOf(texts, localNames));
-    if (object.type === 'PROG/P') {
-      const metadata = await call(
-        'HandlerGet',
-        { object_type: 'PROGRAM', program_name: object.name, part: 'metadata' },
-        key,
-      );
-      const database = logicalDatabaseOf(String(metadata.metadata ?? ''));
-      if (database !== undefined) refs.push({ kind: 'logical-database', name: database });
-    }
+    if (database !== undefined) refs.push({ kind: 'logical-database', name: database });
   }
   // The object's resource: its outline and its units (each unit's URI and
   // description among them), written after them; the index names it.
@@ -722,7 +806,14 @@ async function readObject(object, key, follow = false) {
     key,
   );
   return {
-    object: { object_type: object.type, object_name: object.name, uri, description, units: units.length },
+    object: {
+      object_type: object.type,
+      object_name: object.name,
+      uri,
+      description,
+      units: units.length,
+      ...(database === undefined ? {} : { logical_database: database, logical_database_program: databaseProgram(database).name }),
+    },
     units,
     gaps,
     candidates,
@@ -786,14 +877,41 @@ function groupOf(item) {
 }
 
 /** What a hit names for a wanted name: a function module's group, or a class or an interface; undefined for none. */
-function targetOfHit(how, hits) {
-  if (how === 'function') {
+function targetOfHit(search, hits) {
+  const packageOf = (hit) => (typeof hit.package === 'string' && hit.package !== '' ? { package: hit.package } : {});
+  if (search.how === 'function') {
     const hit = hits.find((each) => each.object_type === 'FUGR/FF');
     const group = hit === undefined ? undefined : groupOf(hit);
-    return group === undefined ? undefined : { type: 'FUGR/F', name: group };
+    return group === undefined ? undefined : { type: 'FUGR/F', name: group, ...packageOf(hit) };
+  }
+  if (search.how === 'object') {
+    const hit = hits.find((each) => each.object_type === search.type);
+    return hit === undefined ? undefined : { type: search.type, name: search.name, ...packageOf(hit) };
   }
   const hit = hits.find((each) => each.object_type === 'CLAS/OC' || each.object_type === 'INTF/OI');
-  return hit === undefined ? undefined : { type: hit.object_type, name: hit.object_name };
+  return hit === undefined ? undefined : { type: hit.object_type, name: hit.object_name, ...packageOf(hit) };
+}
+
+/** The type a search of `search` asks for: a function module's, an object's own, none for a class or an interface. */
+function typeOfSearch(search) {
+  if (search.how === 'function') return 'FUGR/FF';
+  if (search.how === 'object') return search.type;
+  return undefined;
+}
+
+/**
+ * The packages of `objects` (each { type, name }) not yet known, found by
+ * the set's search (core: one DescribeByList): a map `TYPE NAME` → package.
+ */
+async function packagesOf(objects) {
+  const found = new Map();
+  const answers = await resolveAll(objects.map((object) => ({ how: 'object', type: object.type, name: object.name })));
+  for (const answer of answers) {
+    if (answer.target?.package !== undefined) {
+      found.set(`${answer.wanted.type} ${answer.wanted.name}`, answer.target.package);
+    }
+  }
+  return found;
 }
 
 /**
@@ -810,12 +928,12 @@ async function resolveAll(searches) {
         {
           action: 'search_object',
           object_name: search.name,
-          ...(search.how === 'function' ? { object_type: 'FUGR/FF' } : {}),
+          ...(typeOfSearch(search) === undefined ? {} : { object_type: typeOfSearch(search) }),
         },
         key,
       );
       const hits = found.items.filter((item) => String(item.object_name ?? '').toUpperCase() === search.name);
-      return { wanted: search, target: targetOfHit(search.how, hits) };
+      return { wanted: search, target: targetOfHit(search, hits) };
     } catch (error) {
       return { wanted: search, failed: String(error?.message ?? error) };
     }
@@ -913,8 +1031,15 @@ if (args.root !== undefined) {
     level = [...next.values()];
   }
 } else {
-  results.push(...(await inLanes(objects, readObject)));
+  results.push(
+    ...(await inLanes(objects, async (object, key) => ({ item: object, depth: 0, ...(await readObject(object, key)) }))),
+  );
 }
+
+// Every object's package: the package listing's, a search hit's, else one
+// search for the rest (core: one DescribeByList).
+const missing = results.filter((each) => each.item.package === undefined).map((each) => each.item);
+const looked = missing.length === 0 ? new Map() : await packagesOf(missing);
 
 const units = results.flatMap((each) => each.units);
 const gaps = [...results.flatMap((each) => each.gaps), ...walkGaps];
@@ -934,14 +1059,17 @@ const indexUri = await write(
     scope:
       args.root !== undefined
         ? { root: { type: String(args.root.type).toUpperCase(), name: String(args.root.name).toUpperCase() }, depth: depthLimit ?? null }
-        : args.package !== undefined
+        : args.transport !== undefined
+          ? { transport: String(args.transport).toUpperCase() }
+          : args.package !== undefined
           ? { package: String(args.package).toUpperCase(), subpackages: args.subpackages === true }
           : { objects: objects.map((object) => ({ type: object.type, name: object.name })) },
-    objects: results.map((each) =>
-      args.root !== undefined
-        ? { ...each.object, depth: each.depth, via: each.item.via }
-        : each.object,
-    ),
+    objects: results.map((each) => ({
+      ...each.object,
+      depth: each.depth,
+      package: each.item.package ?? looked.get(objectKey(each.item)) ?? null,
+      ...(args.root !== undefined ? { via: each.item.via } : {}),
+    })),
     ...(args.root !== undefined ? { by_depth: byDepth, not_followed: unresolved } : {}),
     candidates_uri: candidatesUri,
     not_read: notRead,

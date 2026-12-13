@@ -32,6 +32,8 @@ import {
   Q_STATIC_LINE,
   R_MAIN,
   R_TOP,
+  TOP_TEXT,
+  TRANSPORT,
 } from './fixtures/analyticsCorpus';
 import { overlapOnDistinctKeys, runScript } from './quickjsRun';
 import { compactSet, viewOf } from './stand';
@@ -218,7 +220,7 @@ for (const set of SETS) {
       assert.ok(stringOf(answer.index_uri).startsWith('mcp-abap://resource/'));
     });
 
-    it('calls the tools its header names, over its three scope modes', async () => {
+    it('calls the tools its header names, over its four scope modes', async () => {
       const byPackage = new FixtureServer();
       await corpusOf(set, byPackage);
       const byRoot = new FixtureServer();
@@ -226,6 +228,8 @@ for (const set of SETS) {
         root: { type: 'PROG', name: 'ZROOT' },
         depth: 1,
       });
+      const byTransport = new FixtureServer();
+      await corpusOf(set, byTransport, { transport: TRANSPORT });
       const byObjects = new FixtureServer();
       const answer = await corpusOf(set, byObjects, {
         objects: [
@@ -239,15 +243,19 @@ for (const set of SETS) {
           undefined,
       );
       const calls = declared(set, 'corpus');
-      const modes = [byPackage, byObjects, byRoot].map(toolsCalled);
+      const modes = [byPackage, byObjects, byRoot, byTransport].map(
+        toolsCalled,
+      );
       for (const used of modes) {
         for (const tool of used) assert.ok(calls.includes(tool), tool);
       }
       assert.deepEqual([...new Set(modes.flat())].sort(), calls);
-      // The object list reads no package.
+      // The object list reads no package's contents.
       assert.equal(
-        toolsCalled(byObjects).length < toolsCalled(byPackage).length,
-        true,
+        JSON.stringify(
+          byObjects.calls.map((call) => [call.name, call.args]),
+        ).includes('contents'),
+        false,
       );
     });
   });
@@ -607,7 +615,7 @@ for (const set of SETS) {
       ]);
       assert.deepEqual(answer.by_depth, [
         { depth: 0, objects: 1, units: 1 },
-        { depth: 1, objects: 4, units: 4 },
+        { depth: 1, objects: 4, units: 5 },
       ]);
       assert.equal(answer.objects, 5);
       const index = resourceJson(server, stringOf(answer.index_uri));
@@ -621,28 +629,44 @@ for (const set of SETS) {
         kind: 'function',
         name: 'Z_FM',
       });
-      // The names one hop must resolve: one batch call on core, a search each on compact.
+      // The names of one hop, then the packages still unknown: one batch
+      // call each on core, one search per name on compact.
       const named = server.calls.filter(
         (call) =>
           call.name === 'DescribeByList' ||
           call.name === 'SearchObject' ||
           call.name === 'HandlerSystem',
       );
+      const namesOf = (args: JsonValue): string[] =>
+        listOf(objectOf(args).objects)
+          .map((each) => stringOf(objectOf(each).name))
+          .sort();
       if (set === 'core') {
         assert.deepEqual(
           named.map((call) => call.name),
-          ['DescribeByList'],
+          ['DescribeByList', 'DescribeByList'],
         );
-        const [batch] = named;
-        assert.ok(batch !== undefined);
-        assert.deepEqual(
-          listOf(objectOf(batch.args).objects)
-            .map((each) => stringOf(objectOf(each).name))
-            .sort(),
-          ['ZCL_NOWHERE', 'Z_FM'],
-        );
+        const [hop, packages] = named;
+        assert.ok(hop !== undefined && packages !== undefined);
+        assert.deepEqual(namesOf(hop.args), ['ZCL_NOWHERE', 'Z_FM']);
+        assert.deepEqual(namesOf(packages.args), [
+          'SAPDBZLDB',
+          'ZOTHER',
+          'ZROOT',
+          'ZSUB',
+        ]);
       } else {
-        assert.equal(named.length, 2);
+        const searched = named.map((call) =>
+          stringOf(objectOf(call.args).object_name),
+        );
+        assert.deepEqual(searched.sort(), [
+          'SAPDBZLDB',
+          'ZCL_NOWHERE',
+          'ZOTHER',
+          'ZROOT',
+          'ZSUB',
+          'Z_FM',
+        ]);
       }
       assert.ok(JSON.stringify(index.not_followed).includes('ZCL_NOWHERE'));
     });
@@ -657,7 +681,7 @@ for (const set of SETS) {
       assert.ok(read.includes('ZCL_DEEP'), JSON.stringify(read));
       assert.deepEqual(answer.by_depth, [
         { depth: 0, objects: 1, units: 1 },
-        { depth: 1, objects: 4, units: 4 },
+        { depth: 1, objects: 4, units: 5 },
         { depth: 2, objects: 1, units: 1 },
         { depth: 3, objects: 1, units: 1 },
       ]);
@@ -683,7 +707,7 @@ for (const set of SETS) {
       assert.equal(read.includes('ZCL_DEEP'), false);
       assert.deepEqual(answer.by_depth, [
         { depth: 0, objects: 1, units: 1 },
-        { depth: 1, objects: 4, units: 4 },
+        { depth: 1, objects: 4, units: 5 },
         { depth: 2, objects: 1, units: 1 },
       ]);
       assert.equal(answer.gaps, 1);
@@ -722,6 +746,51 @@ for (const set of SETS) {
         'CALL FUNCTION <var>: CALL FUNCTION lv_dynamic',
         'SUBMIT (…): SUBMIT (lv_report)',
       ]);
+    });
+  });
+}
+
+for (const set of SETS) {
+  describe(`analytics/${set}/corpus.js: a transport, packages and hops, declarations`, () => {
+    it('reads a transport’s objects as the corpus: a class for a method, a group for a function module', async () => {
+      const server = new FixtureServer();
+      const answer = await corpusOf(set, server, { transport: TRANSPORT });
+      assert.deepEqual(outlinesRead(server), ['ZCL_FIX_A', 'ZFG', 'ZFIX_P']);
+      const index = resourceJson(server, stringOf(answer.index_uri));
+      assert.equal(
+        server.resources.get(stringOf(answer.index_uri))?.description,
+        `TRANSPORT ${TRANSPORT} / corpus index`,
+      );
+      const notRead = JSON.stringify(index.not_read);
+      assert.ok(notRead.includes('ZFIX_T'), notRead);
+      assert.ok(notRead.includes('ZFIX_P_TOP'), notRead);
+    });
+
+    it('gives every object of the index its hop and its package', async () => {
+      for (const args of [
+        { transport: TRANSPORT },
+        { objects: [{ type: 'CLAS', name: 'ZCL_FIX_A' }] },
+        { package: PACKAGE },
+        { root: { type: 'PROG', name: 'ZROOT' }, depth: 1 },
+      ]) {
+        const server = new FixtureServer();
+        const answer = await corpusOf(set, server, args);
+        const index = resourceJson(server, stringOf(answer.index_uri));
+        for (const entry of listOf(index.objects).map(objectOf)) {
+          assert.equal(entry.package, PACKAGE, JSON.stringify(entry));
+          assert.equal(typeof entry.depth, 'number', JSON.stringify(entry));
+        }
+      }
+    });
+
+    it('writes a function group’s TOP include as its declarations unit', async () => {
+      const server = new FixtureServer();
+      await corpusOf(set, server, { objects: [{ type: 'FUGR', name: 'ZFG' }] });
+      const declarations = server.described(
+        'FUGR ZFG / declarations LZFGTOP: full code',
+      );
+      assert.ok(declarations !== undefined);
+      assert.equal(declarations.text, TOP_TEXT);
     });
   });
 }

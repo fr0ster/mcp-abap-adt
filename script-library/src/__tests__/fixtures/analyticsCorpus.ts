@@ -72,6 +72,12 @@ export interface FixtureObject {
   readonly declarations: readonly string[];
   /** A program's logical database, named in its metadata. */
   readonly logicalDatabase?: string;
+  /** Includes the outline lists (not units): a TOP include's declarations among them. */
+  readonly includes?: readonly {
+    readonly name: string;
+    readonly include: string;
+    readonly text: string;
+  }[];
 }
 
 const A_RUN = ['  METHOD run.', '    zcl_fix_b=>run( ).', '  ENDMETHOD.'].join(
@@ -331,6 +337,13 @@ function walked(
   };
 }
 
+/** The TOP include of `ZFG`: its types and constants. */
+export const TOP_TEXT = [
+  'FUNCTION-POOL zfg.',
+  'TYPES ty_totals TYPE p LENGTH 15 DECIMALS 2.',
+  "CONSTANTS con_leaf TYPE c VALUE 'L'.",
+].join('\n');
+
 /**
  * The walk from the report `ZROOT`: it calls the function module `Z_FM`
  * (group `ZFG`), `PERFORM f IN PROGRAM zother` and `SUBMIT zsub`, and two
@@ -359,16 +372,26 @@ export const WALK: readonly FixtureObject[] = [
     ),
     'ZLDB',
   ),
-  walked(
-    'FUGR/F',
-    'ZFG',
-    only(
-      'FUGR/FF',
-      'Z_FM',
-      [],
-      ['FUNCTION z_fm.', "  WRITE 'fm'.", 'ENDFUNCTION.'].join('\n'),
+  {
+    ...walked(
+      'FUGR/F',
+      'ZFG',
+      only(
+        'FUGR/FF',
+        'Z_FM',
+        [],
+        ['FUNCTION z_fm.', "  WRITE 'fm'.", 'ENDFUNCTION.'].join('\n'),
+      ),
     ),
-  ),
+    includes: [
+      {
+        name: 'LZFGTOP',
+        include:
+          '/sap/bc/adt/functions/groups/zfg/includes/lzfgtop/source/main',
+        text: TOP_TEXT,
+      },
+    ],
+  },
   walked(
     'PROG/P',
     'ZOTHER',
@@ -575,7 +598,14 @@ function expanded(
 }
 
 function outline(object: FixtureObject): McpResult {
-  const elements: JsonValue[] = object.units.map((unit) => ({
+  const includes: JsonValue[] = (object.includes ?? []).map((include) => ({
+    type: `${object.type.slice(0, 4)}/I`,
+    name: include.name,
+    scope: [],
+    include: include.include,
+    readable: false,
+  }));
+  const units: JsonValue[] = object.units.map((unit) => ({
     type: unit.type,
     name: unit.name,
     scope: [...unit.scope],
@@ -593,6 +623,7 @@ function outline(object: FixtureObject): McpResult {
     },
     ref: unit.ref,
   }));
+  const elements = [...includes, ...units];
   return answered({
     object: { object_type: object.type, object_name: object.name },
     version: 'active',
@@ -674,7 +705,17 @@ export class FixtureServer {
           text(args, 'object_type') === 'PROGRAM' &&
           text(args, 'part') === 'metadata'
         ) {
-          return metadataOf(text(args, 'program_name'), true);
+          return metadataOf(
+            text(args, 'program_name'),
+            true,
+            this.connection !== undefined,
+          );
+        }
+        if (text(args, 'object_type') === 'INCLUDE') {
+          return includeOf(text(args, 'include_name'), true);
+        }
+        if (text(args, 'object_type') === 'TRANSPORT') {
+          return transportOf(text(args, 'transport_number'), true);
         }
         return text(args, 'object_type') === 'PACKAGE' &&
           text(args, 'part') === 'contents' &&
@@ -683,8 +724,16 @@ export class FixtureServer {
           : refused('HandlerGet: not served by the fixture');
       case 'GetProgram':
         return text(args, 'part') === 'metadata'
-          ? metadataOf(text(args, 'program_name'), false)
+          ? metadataOf(
+              text(args, 'program_name'),
+              false,
+              this.connection !== undefined,
+            )
           : refused('GetProgram: the fixture serves the metadata only');
+      case 'GetInclude':
+        return includeOf(text(args, 'include_name'), false);
+      case 'ReadTransportObjects':
+        return transportOf(text(args, 'transport_number'), false);
       case 'SearchObject':
         return searched(args);
       case 'DescribeByList':
@@ -794,8 +843,17 @@ async function handled(
 }
 
 /** A program's metadata document, its logical database named where it has one. */
-function metadataOf(name: string | undefined, compact: boolean): McpResult {
-  const object = objectNamed(name);
+function metadataOf(
+  name: string | undefined,
+  compact: boolean,
+  anyProgram = false,
+): McpResult {
+  const found = objectNamed(name);
+  const object: FixtureObject | undefined =
+    found ??
+    (anyProgram && name !== undefined
+      ? walked('PROG/P', name.toUpperCase(), only('PROG/PE', 'X', [], ''))
+      : undefined);
   if (object === undefined || object.type !== 'PROG/P') {
     return refused('no such program');
   }
@@ -919,4 +977,76 @@ function described(args: JsonValue): McpResult {
       };
     }),
   };
+}
+
+/** A JSON text answer, marked unstructured on compact as the compact routes mark one. */
+function textAnswer(
+  body: { [key: string]: JsonValue },
+  compact: boolean,
+  operation: string,
+): McpResult {
+  return {
+    content: [{ type: 'text', text: JSON.stringify(body) }],
+    ...(compact
+      ? {
+          structuredContent: {
+            answer: { kind: 'unstructured', operation },
+          },
+        }
+      : {}),
+  };
+}
+
+/** An include's source, found among the objects' includes. */
+function includeOf(name: string | undefined, compact: boolean): McpResult {
+  for (const object of [...OBJECTS, ...LISTED, ...WALK]) {
+    for (const include of object.includes ?? []) {
+      if (include.name === name?.toUpperCase()) {
+        return textAnswer(
+          {
+            success: true,
+            include_name: include.name,
+            version: 'active',
+            part: 'source',
+            source: include.text,
+          },
+          compact,
+          'INCLUDE.source',
+        );
+      }
+    }
+  }
+  return refused('no such include');
+}
+
+/** The transport request of the fixture: a development across the corpus. */
+export const TRANSPORT = 'ZFXK900001';
+
+/** Its entries, as ReadTransportObjects answers them at detail medium. */
+function transportOf(number: string | undefined, compact: boolean): McpResult {
+  if (number !== TRANSPORT) return refused('no such transport');
+  const entry = (pgmid: string, type: string, name: string): JsonValue => ({
+    pgmid,
+    type,
+    name,
+    position: null,
+    task: 'ZFXK900002',
+  });
+  const objects: JsonValue[] = [
+    entry('R3TR', 'PROG', 'ZFIX_P'),
+    entry('LIMU', 'METH', `${'ZCL_FIX_A'.padEnd(30, ' ')}RUN`),
+    entry('LIMU', 'FUNC', 'Z_FM'),
+    entry('R3TR', 'TABL', 'ZFIX_T'),
+    entry('LIMU', 'REPS', 'ZFIX_P_TOP'),
+  ];
+  return textAnswer(
+    {
+      success: true,
+      transport_number: TRANSPORT,
+      count: objects.length,
+      objects,
+    },
+    compact,
+    'TRANSPORT.source',
+  );
 }

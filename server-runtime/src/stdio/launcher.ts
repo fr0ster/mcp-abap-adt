@@ -54,6 +54,7 @@ import {
   thrownAs,
 } from '@mcp-abap-adt/lib/utils';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
+import { launcherResourceProviders } from '../resourceProviders.js';
 import { launcherScriptRuns } from '../scriptRuns.js';
 import { secondCopyLine } from '../secondCopy.js';
 import {
@@ -1064,6 +1065,9 @@ async function launchStdio(
         backgroundRuns: new InMemoryBackgroundRuns(),
       }),
       ...(scriptRuns !== undefined && { scriptRunOwner: scriptRuns }),
+      // The guides, and the script library unless --script-library=off:
+      // every instance serves them, each from its own view.
+      resourceProviders: launcherResourceProviders(config),
       // SearchSource's strategies: the shipped ones (DO22, DO24).
       sapAnswerStrategy: skipSapAnswers,
       lineMatchStrategy: substringLineMatch,

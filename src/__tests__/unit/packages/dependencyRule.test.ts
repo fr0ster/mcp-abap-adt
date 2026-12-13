@@ -19,7 +19,8 @@
  *   core, compact, core-ro, compact-ro, tiny and tiny-ro reach them only
  *   through server-runtime, declaring none;
  * - server-runtime reaches no binary package and neither half; it takes lib,
- *   background-runs-memory, script-runs and responsible-rules as peers;
+ *   background-runs-memory, script-runs and responsible-rules as peers, and
+ *   depends on guides and script-library, which it registers;
  * - background-runs-memory, script-runs, guides, script-library and
  *   responsible-rules take lib as a peer (the binary package owns it: spec
  *   §2a); a peer counts as declared;
@@ -264,7 +265,12 @@ const PACKAGES: Row[] = [
     name: RUNTIME,
     dir: 'server-runtime',
     forbidden: [...TRANSPORTS, ...HALVES],
-    required: ['@mcp-abap-adt/auth-broker', '@mcp-abap-adt/auth-stores'],
+    required: [
+      '@mcp-abap-adt/auth-broker',
+      '@mcp-abap-adt/auth-stores',
+      '@mcp-abap-adt/guides',
+      '@mcp-abap-adt/script-library',
+    ],
     peers: [
       '@mcp-abap-adt/lib',
       '@mcp-abap-adt/background-runs-memory',

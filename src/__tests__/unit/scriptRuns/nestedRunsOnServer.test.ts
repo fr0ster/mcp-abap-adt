@@ -4,8 +4,10 @@
  * script-run tools only where its own view — the script view — keeps them,
  * whatever the model's view or a set's model ceiling (tiny) holds; its
  * sub-run sees that same script view; and a client's cancellation of a
- * waiting `RunScript` / `HandlerScriptRun` stops its run and so its tree,
- * where the cancellation is the client's (stdio, SSE), as for `RunScripts`.
+ * waiting `RunScript` / `HandlerScriptRun` stops its run and so its tree.
+ * The cancellation cases cover the shared server's handling of the SDK's
+ * request signal over the in-memory transport — no stdio or SSE transport
+ * runs here.
  *
  * Runs in the unit suite: a real `McpServer` over the SDK's in-memory
  * transport, injected recording connections, the runner's children fakes
@@ -339,7 +341,7 @@ for (const [kind, set, tool] of [
       return { cancel: () => controller.abort(), done };
     }
 
-    it(`stdio and SSE: a cancelled ${tool} stops its run and the tree below it, and the instance serves the next call`, async () => {
+    it(`the shared server, over an in-memory transport: a cancelled ${tool} stops its run and the tree below it, and the instance serves the next call`, async () => {
       const s = await stand(set, { scriptNestingDepth: 2 });
       const before = activeTools().length;
       try {

@@ -114,7 +114,8 @@ The rules:
 - Script-only opens only what it names. It does not re-open a route a deny closed: under
   `deny-actions: [HandlerGet]` and `script-only-actions: [HandlerGet]`, scripts get `HandlerGet`
   and not `HandlerGetPartial`; name `HandlerGetPartial` too to open it.
-- A tool no script may call (the session, batch, envelope, debugger and background-run tools) is
+- A tool no script may call (the session, batch, envelope, debugger batch, background-run and the
+  other script tools) is
   closed for everyone by a script-only entry: the model does not see it, and a script's call is
   refused as before. An exact allow of it opens it to the model alone. The start line counts
   these tools. An exact entry for such a tool does not stop the start, so one configuration fits
@@ -167,6 +168,14 @@ ceiling no list reaches a ceiling tool, so there the plural is never closed by a
 
 So a configuration that closes `RunScript` closes `RunScripts` with no new entry. To keep single runs out and
 allow the parallel call: `deny: RunScript` and `allow: RunScripts`. See [`RunScripts`](SCRIPT_RUNS.md#runscripts).
+
+**A script's own calls.** From a script only `RunScript` / `HandlerScriptRun` in wait mode is callable
+among these tools ([A script runs scripts](SCRIPT_RUNS.md#a-script-runs-scripts)); `RunScripts`,
+`StopScript`, `GetScriptRun` and the compact forms of the three are refused to it. For the script
+the tool follows the script view like any other (deny, allow, script-only patterns), and a model
+ceiling does not limit it: under the tiny binaries `deny: RunScript` closes the script's nested
+start and leaves the model's. The nesting depth (`--script-nesting-depth`, default 1) bounds how
+deep scripts start scripts and is not an access list.
 
 ### Examples
 
@@ -607,9 +616,13 @@ calls go through **the same admission** as a model's call — one function on bo
 session's effective tool set (with the tool policy already applied), the
 raw abapGit refusals, the schema, the allowed packages, requests and tables, the abapGit
 admission — and a refusal reaches the script as the same answer the model would get. The script
-side only adds refusals: the session-bound, batch, envelope, debugger, background-run and script
-tools are not callable from a script, and `state_handle` and `background` are refused on every
-call.
+side only adds refusals: the session-bound, batch, envelope, debugger batch, background-run and
+script tools (but for `RunScript` / `HandlerScriptRun` in wait mode,
+[below](#the-script-run-tools)) are not callable from a script, and `background` is refused on
+every call, as is `state_handle` on every tool but a debugger tool, where it must be the run's own
+([Script runs](SCRIPT_RUNS.md#debugging-from-a-script)). The debugger's tools are callable from a
+script under the usual allow and deny lists, with the powers the model has; `HandlerExporter`'s
+scripts reach none.
 
 **A strategy only narrows** (26.3.0). An application embedding the library may give the exporter a
 strategy that decides which library tools a script may call. It is asked only for a tool the

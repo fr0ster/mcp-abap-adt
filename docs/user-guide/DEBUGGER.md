@@ -27,7 +27,7 @@ mcp-abap-adt-ro         # no debugger (nor -http-ro, -sse-ro, -compact-ro, -comp
 Where a breakpoint must not be possible, install a `-ro` binary. An embedder adds
 `DebugHandlersGroup` from `@mcp-abap-adt/lib/handlers` to the registry of a server instance
 (`EmbeddableMcpServer`), which keeps the debugger and its state. `HandlerExporter` serves no
-debugger tool, and its options have no `includeDebug`.
+debugger tool, to the model or to its scripts, and its options have no `includeDebug`.
 
 ## Scope: what it debugs
 
@@ -840,6 +840,27 @@ system; most of the time is the system's answer, not the server's.
 The ABAP steps were measured through the server (stdio and Streamable HTTP) as
 well as directly, and the server adds no measurable time; the AMDP, memory and
 baseline rows were measured directly.
+
+## Debugging from a script
+
+A script run ([Script runs](SCRIPT_RUNS.md#debugging-from-a-script)) calls the debugger's tools with
+`mcp.call`, with the model's powers: every tool and parameter above (another user, take-over,
+terminal mode, AMDP), under the same allow and deny lists, SAP's answers as they are. Apart from the
+model's debugging:
+
+- the debugger batch tools are not callable, and `HandlerExporter`'s scripts reach no debugger;
+- the debug session belongs to the run, not to the server instance: the run's own `state_handle`
+  alone works in its calls;
+- at the run's end — finished, failed, stopped, cancelled, its long session's end — its cleanup is
+  the stop described under [What ends a session](#what-ends-a-session), before its connections are
+  logged off, plus the release of a catch no call attached and the deletion of AMDP debuggees left
+  at a break; SAP's final notes are the run's `cleanup_notes`. A script's compact AMDP `end` deletes
+  the debuggees it knows at a break before logging off; the model's `end` only logs off. The host's
+  shutdown sends nothing extra;
+- **one debugging slot per SAP user**: breakpoints belong to the SAP user (with the request user, in
+  user mode) and a `stopListener` is the user's, so a script, the model and an IDE of one SAP user
+  may end each other's listener and delete each other's breakpoints. To keep them apart, use another
+  SAP user.
 
 ## Before you debug
 

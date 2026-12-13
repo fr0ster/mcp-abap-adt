@@ -84,12 +84,13 @@ export const sourcePartUpdate: Note = new Note(
 
 /**
  * RunScript: how the program calls a tool, and which tools of the session
- * it cannot call (spec §8, §6.2): the session-bound ones, the background-run
- * tools and the script tools.
+ * it cannot call (spec §8, §6.2): the session-bound ones, the debugger
+ * batch, the background-run tools and the script tools but the wait-mode
+ * run of one script, which a script may start down to the nesting depth.
  */
 export const scriptCallableTools: Note = new Note(
   minted,
-  'In the program, mcp.call(name, args) calls a tool and resolves to its result; every tool of the session is callable but the session-bound ones (long and leftover sessions, batch mode, recorded reads, the debugger), the background-run tools and the script tools.',
+  "In the program, mcp.call(name, args) calls a tool and resolves to its result; every tool of the session is callable but the session-bound ones (long and leftover sessions, batch mode, recorded reads, the debugger batch), the background-run tools and the script tools, except that the program may start a script and wait for it, down to the server's nesting depth.",
 );
 
 /**

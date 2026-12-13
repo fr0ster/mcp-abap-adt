@@ -186,9 +186,12 @@ the call answers once the run ended, with the document
 is kept, and `GetScriptRun` reads it again by its handle until it is discarded or its long session
 ends; the answer of the waiting call does not depend on either. The wait ends only by the run's own
 end — its script's, a `StopScript` from another call, its long session's end, the server's
-shutdown — never by a timer of the server's. A client that stops waiting for its call first (its
-own request timeout, a cancel) stops nothing: the run goes on, and `GetScriptRun` reads it by the
-handle `GetScriptRun` without a handle lists. A start that fails or is stopped while starting
+shutdown — never by a timer of the server's. A client that stops waiting for its call first by its
+own request timeout stops nothing: the run goes on, and `GetScriptRun` reads it by the
+handle `GetScriptRun` without a handle lists. A client's **cancellation** of the waiting call
+(`notifications/cancelled`) stops the run, and its sub-runs, on stdio and SSE; the protocol sends no
+answer to a cancelled request. On Streamable HTTP the cancellation queues behind the call, as
+[for `RunScripts`](#cancelling). A start that fails or is stopped while starting
 answers its ended document at once.
 
 Refused, with nothing kept:
@@ -292,7 +295,8 @@ scripts write live in the session.
 independent scripts: one call replaces several `RunScript` calls and the model reads one answer. Prefer
 `RunScript` for a single script, for `wait: false`, or when the model must read or stop a run by its handle
 while it goes on; those runs count against the session's limit and live in the host's store. A script cannot
-call `RunScripts`, as it cannot call `RunScript`. Who may use it: [Access restrictions](ACCESS_RESTRICTIONS.md#the-script-run-tools).
+call `RunScripts`; it runs scripts side by side itself, with `RunScript` on several session keys
+([A script runs scripts](#a-script-runs-scripts)). Who may use it: [Access restrictions](ACCESS_RESTRICTIONS.md#the-script-run-tools).
 
 #### Parallel calls by client
 
@@ -480,10 +484,17 @@ Every tool this session offers, by the names and arguments its schema states, **
 
 - the tools bound to a session of their own: the long session (`SessionOpen`, `SessionClose`,
   `HandlerSession`) and the leftover-session tools;
-- batch mode (`HandlerBatch`) and the read envelopes;
-- the debugger and the debugger batch;
+- batch mode (`HandlerBatch`), the read envelopes and the debugger batch (`DebugBatchBegin`,
+  `DebugBatchEnd`, `DebugBatchAnswers`, `HandlerDebugBatch`): a script has no batch owner and calls
+  the steps directly;
 - the background-run tools;
-- the script tools themselves — a script does not start another script.
+- the script tools, but for `RunScript` (compact `HandlerScriptRun`) in wait mode: `RunScripts` /
+  `HandlerScriptRuns`, `GetScriptRun` / `HandlerScriptGet` and `StopScript` / `HandlerScriptStop`
+  stay the model's ([A script runs scripts](#a-script-runs-scripts)).
+
+The **debugger** is callable: every debugger tool, with every parameter, as the model has it
+([Debugging from a script](#debugging-from-a-script)). On `HandlerExporter`'s own paths a script
+reaches no debugger, as the exporter serves none to the model.
 
 **The script's view of the tool policy.** A script reaches what the tool policy leaves the
 script, which differs from the model's view by the [script-only
@@ -491,7 +502,7 @@ actions](ACCESS_RESTRICTIONS.md#script-only-actions): a tool in that list is hid
 model and callable by a script, even under a deny. Under a model ceiling ([the tiny
 binaries](#the-tiny-binaries)) the views differ by the ceiling instead: the model sees only the
 ceiling's tools, a script reaches the set's script-eligible tools under the lists, and a script-only
-list is refused. A script never calls the script tools, whatever the lists say.
+list is refused. A script never calls the script tools that stay the model's, whatever the lists say.
 
 Such a call is refused to the script, nothing sent. On a callable tool the arguments
 **`state_handle`** and **`background`** are refused too: a script's call runs in the script's own
@@ -563,7 +574,7 @@ what the engine requires of its host (see [Requirements and limits](#requirement
 
 `mcp-abap-adt-tiny`, `-tiny-ro` (stdio), `-tiny-http` and `-tiny-http-ro` (Streamable HTTP) are built for
 working **through scripts**. The model is given only the script runs and the resources, and a script reaches
-the set's script-eligible tools (not the debugger or the background-run tools).
+the set's script-eligible tools (not the background-run tools; the debugger tools are in the core set, the `-ro` sets serve none).
 
 - **The model's list is fixed.** On stdio: `DiscardResource`, `GetScriptRun`, `ListResources`, `ReadResource`,
   `RunScript`, `RunScripts`, `StopScript`, `WriteResource`, `WriteScript`. Streamable HTTP adds `SessionOpen` and
@@ -611,6 +622,112 @@ list alone, and end when the server closes or the application calls `endSession`
 before, any channel of the same owner read them). **A SAP session ending does not end a run**: its
 connection is replaced on the next call, locks held in the ended session are gone, and SAP's
 answer reaches the script as it reaches a model.
+
+## A script runs scripts
+
+A script may start another script with `mcp.call('RunScript', …)` (compact `HandlerScriptRun`), in
+wait mode: the call answers the sub-run's ended document, as the model's does. Nothing else of the
+script tools is callable from a script.
+
+- **`wait: false` is refused** in a script: a sub-run never outlives its parent
+  (`wait: false cannot be given in a script's call: …; nothing was started`).
+- **`RunScripts` / `HandlerScriptRuns`, `GetScriptRun` and `StopScript` stay out.** To run several
+  sub-scripts at once, call `RunScript` on several session keys and await them together
+  (`Promise.all`): one session key runs its calls one at a time, so each sub-run takes a key of its
+  own (`{ session: n }`, [Sessions by key](#whose-run-and-how-long-it-lives)). A nested `RunScript`
+  holds its session key's turn while it runs.
+- **A sub-run is a full run**: its own SAP connections, its own bound of parallel calls, its own
+  cleanup and logoff. It sees what its parent sees: the same script view of the tool policy, the
+  same long session and resources. It is outside the session's runs: no handle, no place of the
+  session's limit of 16, no record in the host's store; the parent's answer carries what it
+  returned.
+- **The nesting depth** says how many levels of scripts a script may start below the run the model
+  started: `--script-nesting-depth` / `MCP_SCRIPT_NESTING_DEPTH` / YAML `script-runs.nesting-depth`
+  / an embedder's `ScriptRunOwner` option `scriptNestingDepth` ([CLI options](CLI_OPTIONS.md)). A
+  whole number of at least 0, **default 1**: a script may run scripts, those may not. `0` lets no
+  script start one. A call beyond the depth is refused `script_nesting_depth`, naming the depth in
+  effect, nothing started.
+- **Stopping reaches the whole tree.** A run stopped — `StopScript`, the client's cancel of its
+  waiting `RunScript` (stdio and SSE), its long session's end, the server's shutdown — stops its
+  sub-runs, deepest first, and its cleanup waits for theirs.
+
+## Debugging from a script
+
+A script has the powers of the model's debugger: every debugger tool of the set — the core
+`Debug*`, `AmdpDebug*` and `MemorySnapshot*` tools, the compact `HandlerDebugBreakpoints`,
+`HandlerDebugSession`, `HandlerDebugStep` and `HandlerDebugMaintain` — with every parameter
+(another request user, take-over, terminal mode, AMDP), under the same allow and deny lists; SAP's
+answers reach the script as they are. The debugger batch tools are not callable
+([above](#which-tools-a-script-may-call)). What the debugger is and does:
+[Debugger](DEBUGGER.md); the section on scripts there lists what differs.
+
+- **The run's own debug session.** A start (`DebugStartListener`, `AmdpDebugStart`, the compact
+  `setBreakpoints`) answers a `state_handle`; the script passes it to the later calls, and only
+  that run's own handle works there: another run's, the model's or an unknown one is refused alike
+  (`state is not available: …; nothing was sent`).
+- **Several keys at once.** A call that waits (`DebugWait`, a compact `listen`) holds its session
+  key's turn, so the program under debug runs on another key, started without awaiting it first.
+- **At the run's end** — finished, failed, stopped, cancelled, its long session's end — the run
+  cleans up before its connections are logged off: the model's `DebugStop` for the state the run
+  holds, plus what a call left unattached: a debuggee a listen caught and no call attached is
+  released, and AMDP debuggees left at a break are deleted. A script's compact AMDP `end` also
+  deletes the debuggees it knows at a break before logging off (the model's `end` only logs off).
+  What SAP answers that is no failure, and what it keeps (a final refusal of the listener's stop,
+  the breakpoints that stay), is in `cleanup_notes` of the run's answer; a failed step is in
+  `cleanup_failures`.
+- **On the host's shutdown nothing extra is sent**: the process logs everything off at once and
+  SAP frees the listener, as for the model's debugger and for locks; the run tree is still stopped
+  and joined.
+- **One debugging slot per SAP user.** Breakpoints belong to the SAP user (with the request user,
+  in user mode) and a `stopListener` is the user's: a script, the model and an IDE of one SAP user
+  share them, so one's stop or take-over can end another's listener and delete its breakpoints, in
+  either direction. To keep them apart, run the script's server as another SAP user.
+- **Known limit.** In a script's compact AMDP session, a break reported late — after a restart
+  that failed, or racing a delete — may stay until SAP ends it.
+- An embedder states the breakpoint-conflict policy of its runs in `debuggerOptions()`
+  ([Embedder's guide](../../src/embeddable/docs/ARCHITECTURE.md#script-runs-nesting-and-the-debugger-2660)).
+
+### Example: a trace of a program under debug
+
+Key 1 listens with a breakpoint, key 2 runs the program, key 1 waits for the catch, steps, reads
+the stack and a variable into a trace resource; the script lets the program go, awaits the run and
+returns the resource's URI. Whatever it leaves is removed by the run's cleanup.
+
+```js
+const doc = (answer) => {
+  if (answer.isError) throw new Error(answer.content.map((c) => c.text).join('\n'));
+  return JSON.parse(answer.content[0].text);
+};
+const on = (session) => ({ session });
+
+// Key 1: listen, with one breakpoint.
+const { state_handle } = doc(await mcp.call('DebugStartListener', {
+  breakpoints: [{ object_type: 'PROG', object_name: args.program, line: args.line }],
+}, on(1)));
+
+// Key 2: the program, started now and awaited at the end.
+const run = mcp.call('RuntimeRunProgram', { program_name: args.program }, on(2));
+
+// Key 1: the catch, a step, what the program holds there.
+const caught = doc(await mcp.call('DebugWait', { state_handle, hold_seconds: 30 }, on(1)));
+const trace = { caught };
+if (caught.state === 'stopped') {
+  trace.stepped = doc(await mcp.call('DebugStep', { state_handle, action: 'over' }, on(1)));
+  trace.stack = doc(await mcp.call('DebugGetStack', { state_handle }, on(1)));
+  trace.variables = doc(await mcp.call('DebugGetVariables', { state_handle, names: args.names }, on(1)));
+  await mcp.call('DebugStep', { state_handle, action: 'release_debugger' }, on(1));
+}
+await run;
+
+const written = doc(await mcp.call('WriteResource', {
+  text: JSON.stringify(trace, null, 2),
+  description: `Trace of ${args.program} at line ${args.line}`,
+}, on(0)));
+return written.uri;
+```
+
+The run's end stops the listener and deletes the breakpoint with it, even when the script threw
+before reaching the end.
 
 ## Whose run, and how long it lives
 

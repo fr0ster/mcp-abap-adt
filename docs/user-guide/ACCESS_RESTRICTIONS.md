@@ -659,11 +659,14 @@ The same action lists apply to `WriteResource`, `WriteScript` (26.5.8), `ReadRes
 an allow list — exact names only — by its name). All five are `read-only` in the policy: they change no SAP object and open
 no SAP connection. The lists apply alike to an MCP call, to `mcp.call` inside a script and to a
 call stating `background: true`: the three reach the same verdict, except for script-only
-actions, which a script reaches and the model does not. `RunScript` takes `script_uri` while
-either view keeps `ReadResource`, the model's or a script's: a deny of `ReadResource` prevents
-starting a script by `script_uri` only when no script-only entry and no model ceiling keeps
-`ReadResource` in one of them. Writing or discarding a resource affects the MCP
-host's store only.
+actions, which a script reaches and the model does not. A `RunScript` **the model calls** takes
+`script_uri` while either view keeps `ReadResource`, the model's or a script's: a deny of
+`ReadResource` prevents the model from starting a script by `script_uri` only when no script-only
+entry and no model ceiling keeps `ReadResource` in one of them. A `RunScript` **a script calls**
+(a nested start) takes `script_uri` only while the script view keeps `ReadResource`: on a tiny
+binary with `ReadResource` denied the model still starts a saved script, and that script's own
+`RunScript` with `script_uri` answers `resource_not_available`. Writing or discarding a resource
+affects the MCP host's store only.
 
 ## The tiny binaries
 

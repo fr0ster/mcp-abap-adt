@@ -226,6 +226,13 @@ export class AmdpSession<O = HandlerContext> {
 
   /** A script run's session (`AmdpSessionOptions.runOwned`). */
   private readonly runOwned: boolean;
+  /**
+   * A run's session: the one-request sessions a restart retired with a
+   * debuggee still at a break. Their connections stay open (`retiredOnce`),
+   * and the cleanup — or an end, before its logoffs — deletes each debuggee
+   * on its own session's commands connection.
+   */
+  private readonly retiredSuspended = new Set<OnceAmdp>();
 
   constructor(
     private readonly ports: AmdpSessionPorts<O>,
@@ -959,6 +966,8 @@ export class AmdpSession<O = HandlerContext> {
       const origin = this.requireOrigin();
       const user = (await this.ports.requestUser(origin)).toUpperCase();
       if (this.once) {
+        if (this.runOwned && this.once.suspended.size > 0)
+          this.retiredSuspended.add(this.once);
         this.retiredOnce.add(this.once.events);
         this.retiredOnce.add(this.once.commands);
         this.once = undefined;
@@ -1197,6 +1206,7 @@ export class AmdpSession<O = HandlerContext> {
 
   /** Inside stop: the one-request session stopped where it runs, its connections closed. */
   private async finishOnce(failures: DebugFailure[]): Promise<void> {
+    await this.deleteRetiredSuspended(failures);
     const once = this.once;
     if (once) {
       const refused = new Set<string>();
@@ -1256,6 +1266,20 @@ export class AmdpSession<O = HandlerContext> {
     }
   }
 
+  /**
+   * A run's session: the debuggees at a break of the sessions a restart
+   * retired, each deleted on its own session; a delete that fails is
+   * answered. Asked once: their connections close next.
+   */
+  private async deleteRetiredSuspended(
+    failures: DebugFailure[],
+  ): Promise<void> {
+    for (const retired of [...this.retiredSuspended]) {
+      this.retiredSuspended.delete(retired);
+      await this.deleteSuspended(retired, failures, new Set());
+    }
+  }
+
   /** The one-request sessions' retired connections, each closed; a close that throws is kept. */
   private async closeRetiredOnce(failures: DebugFailure[]): Promise<void> {
     for (const c of [...this.retiredOnce]) {
@@ -1268,7 +1292,8 @@ export class AmdpSession<O = HandlerContext> {
   /**
    * The end of the one-request path: one logoff per connection the AMDP
    * session opened — the events and the commands connection, the retired ones
-   * — and nothing else: no stop, no breakpoint sync. The logoff of both ends
+   * — and nothing else: no stop, no breakpoint sync (a run's session first
+   * deletes the debuggees it knows at a break). The logoff of both ends
    * the AMDP debug session (measured 2026-10-17). A close that throws keeps
    * its connection for a later end or stop, and is answered.
    */
@@ -1278,6 +1303,14 @@ export class AmdpSession<O = HandlerContext> {
       let logoffs = 0;
       const once = this.once;
       this.once = undefined;
+      // A run's session: a debuggee known at a break is deleted while its
+      // session's connections still stand — the logoffs below end the AMDP
+      // session, and no later cleanup could reach it. A delete that fails
+      // is answered.
+      if (this.runOwned) {
+        await this.deleteRetiredSuspended(failures);
+        if (once) await this.deleteSuspended(once, failures, new Set());
+      }
       const connections = [
         ...(once ? [once.events, once.commands] : []),
         ...this.retiredOnce,

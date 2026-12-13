@@ -615,7 +615,8 @@ export class DebugSession<O = HandlerContext> {
   private readonly listenAnswers = new Set<Promise<unknown>>();
   /**
    * A run's session: the debuggees its one-request listens caught and no
-   * call attached, each with the identity it was caught under. No state of
+   * call attached — and one its listener caught whose attach was never
+   * answered —, each with the identity it was caught under. No state of
    * the session; the cleanup releases each.
    */
   private readonly caught = new Map<
@@ -1272,6 +1273,10 @@ export class DebugSession<O = HandlerContext> {
     let connection: IAbapConnection | undefined;
     try {
       const identity = this.requireIdentity();
+      // A run's session: on record until SAP answers the attach, so a stop
+      // that comes while its connection opens still releases the debuggee.
+      if (this.runOwned)
+        this.caught.set(debuggee.debuggeeId, { debuggee, identity });
       connection = await this.open();
       const dbg = this.ports.abapDebugger(connection, this.mode);
       const attached = await dbg.attach(
@@ -1279,6 +1284,7 @@ export class DebugSession<O = HandlerContext> {
         debuggee.debuggeeId,
         debuggee.instance ? { server: debuggee.instance } : {},
       );
+      this.caught.delete(debuggee.debuggeeId);
       if (!attached.ok) {
         this.notices.push({
           state: 'ended',

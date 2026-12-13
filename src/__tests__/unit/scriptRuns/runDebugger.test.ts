@@ -1608,6 +1608,122 @@ describe("no target is launched for the run's debugger from its latch on", () =>
   });
 });
 
+describe('what the run knew held when a call that would have worked it never did', () => {
+  it("a core listener's catch whose attach connection is still opening when the run stops is attached and released by the cleanup", async () => {
+    const hold = { next: false };
+    let pending = 0;
+    const d = debugStand({
+      ports: ({ world, events, amdp }) => {
+        const abap = abapPorts(world, events);
+        return {
+          abap: {
+            ...abap,
+            openConnection: async (origin, session) => {
+              if (hold.next) {
+                // This open alone never answers: the automatic attach's.
+                hold.next = false;
+                pending += 1;
+                await deferred().promise;
+              }
+              return abap.openConnection(origin, session);
+            },
+          },
+          amdp: amdp.ports,
+        };
+      },
+    });
+    const run = await running(d);
+    await listening(d, run.child);
+    hold.next = true;
+    d.world.polls[1]?.resolve(LISTEN_CATCH());
+    await until(() => pending === 1);
+    void d.s.owner.stop(run.started.handle, d.s.runs, 'stop');
+    const answer = await ended(run.started);
+    assert.equal(answer.cleanup_failures, undefined);
+    const stopAt = d.world.calls.indexOf('stopListener');
+    const attachAt = d.world.calls.findIndex((c) => c.startsWith('attach:'));
+    assert.ok(stopAt >= 0 && attachAt > stopAt, d.world.calls.join(', '));
+    assert.ok(
+      d.world.calls.some((c) => c.startsWith('step:stepContinue')),
+      d.world.calls.join(', '),
+    );
+    before(d.s.events, 'debugger step', 'logoff main1');
+  });
+
+  /** A compact AMDP session with D1 at a break, stopped by the script itself. */
+  async function stoppedAtBreak(d: DebugStand) {
+    const run = await running(d);
+    run.child.call(1, 'HandlerDebugSession', {
+      kind: 'amdp',
+      operation: 'start',
+    });
+    const handle = handleOf(await answered(run.child, 1));
+    run.child.call(2, 'HandlerDebugSession', {
+      kind: 'amdp',
+      operation: 'getEvents',
+      state_handle: handle,
+    });
+    await until(() => d.amdp.reads.length === 1);
+    d.amdp.reads[0]?.resolve(AMDP_BREAK);
+    assert.notEqual((await answered(run.child, 2)).isError, true);
+    run.child.call(3, 'HandlerDebugSession', {
+      kind: 'amdp',
+      operation: 'stop',
+      state_handle: handle,
+    });
+    assert.notEqual((await answered(run.child, 3)).isError, true);
+    assert.equal(d.amdp.calls.includes('delete:D1'), false);
+    return { run, handle };
+  }
+
+  it("a compact AMDP end after the script's own stop: the debuggee left at a break is deleted before the end's logoffs", async () => {
+    const d = debugStand();
+    const { run, handle } = await stoppedAtBreak(d);
+    run.child.call(4, 'HandlerDebugSession', {
+      kind: 'amdp',
+      operation: 'end',
+      state_handle: handle,
+    });
+    const ended_ = await answered(run.child, 4);
+    assert.notEqual(ended_.isError, true, textOf(ended_));
+    run.child.done(0);
+    const answer = await ended(run.started);
+    assert.equal(answer.cleanup_failures, undefined);
+    assert.equal(count(d.amdp.calls, 'delete:D1'), 1, d.amdp.calls.join(', '));
+    before(d.s.events, 'amdp delete:D1', 'amdp close');
+  });
+
+  it('a compact AMDP restart whose connection cannot be opened: the debuggee the stopped session left at a break is still deleted by the cleanup', async () => {
+    const fail = { opens: false };
+    const d = debugStand({
+      ports: ({ world, events, amdp }) => ({
+        abap: abapPorts(world, events),
+        amdp: {
+          ...amdp.ports,
+          openConnection: async (origin, session) => {
+            if (fail.opens) throw new Error('no connection');
+            return amdp.ports.openConnection(origin, session);
+          },
+        },
+      }),
+    });
+    const { run, handle } = await stoppedAtBreak(d);
+    fail.opens = true;
+    run.child.call(4, 'HandlerDebugSession', {
+      kind: 'amdp',
+      operation: 'start',
+      state_handle: handle,
+    });
+    assert.equal((await answered(run.child, 4)).isError, true);
+    fail.opens = false;
+    run.child.done(0);
+    const answer = await ended(run.started);
+    assert.equal(answer.cleanup_failures, undefined);
+    assert.equal(count(d.amdp.calls, 'delete:D1'), 1, d.amdp.calls.join(', '));
+    before(d.s.events, 'amdp delete:D1', 'logoff main1');
+  });
+});
+
 describe("what a run's listens answered, read once", () => {
   const CHECK = { kind: 'abap', operation: 'checkListener' };
   const LISTEN = { kind: 'abap', operation: 'listen', hold_seconds: 60 };

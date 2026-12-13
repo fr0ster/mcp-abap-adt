@@ -58,6 +58,7 @@ import {
 import { siblingRecordOf } from '../connectionFactory.js';
 import { requestsInFlightOf } from '../connectionKind.js';
 import { noopLogger } from '../handlerLogger.js';
+import { instructionsFor } from '../instructions.js';
 import { listedTool, statedEnvironment } from '../listedTool.js';
 import { isLongTool } from '../longTools.js';
 import {
@@ -76,6 +77,10 @@ import {
   type IResourceStore,
   offeredResourceScopes,
 } from '../resources/index.js';
+import {
+  type NativeResourcesTransport,
+  registerNativeResources,
+} from '../resources/native.js';
 import { type ResourceTools, resourceTools } from '../resources/port.js';
 import type { ResourceProvider } from '../resources/providers.js';
 import {
@@ -1127,6 +1132,64 @@ export class HandlerExporter {
   private readonly sessions = new WeakMap<object, SessionKey>();
 
   /**
+   * What `registerOnServer(server)` registered resource tools on, by
+   * server: its session's key and its provider view — the latest
+   * registration's.
+   */
+  private readonly registrations = new WeakMap<
+    McpServer,
+    { readonly key: SessionKey | undefined; readonly viewOf: ViewOf }
+  >();
+
+  /**
+   * The instructions of a server this exporter's tools are registered on
+   * (spec §5): `instructionsFor` the core family — the exporter builds core
+   * groups only — and its `resourceProviders`. An embedder passes them as
+   * `instructions` to its own `McpServer`'s constructor.
+   */
+  instructions(): string {
+    return instructionsFor('core', this.resourceProviders);
+  }
+
+  /**
+   * Registers the native `resources/list` and `resources/read` on `server`
+   * (spec §5), after `registerOnServer(server)` and before the server
+   * connects: each where its tool is in that registration's model view,
+   * answered as `ListResources` and `ReadResource` answer them there —
+   * on `stdio` the store's resources of the server's session (its key kept
+   * here, never handed out) and the providers' entries; on `http` and
+   * `sse` the providers' entries alone. Nothing where `registerOnServer`
+   * registered no resource tool on `server`.
+   */
+  registerNativeResources(
+    server: McpServer,
+    transport: NativeResourcesTransport,
+  ): void {
+    const registration = this.registrations.get(server);
+    const resources = this.resources;
+    if (registration === undefined || resources === undefined) return;
+    const { key, viewOf } = registration;
+    registerNativeResources(
+      server,
+      () => {
+        const signal = currentRequestSignal() ?? new AbortController().signal;
+        return transport === 'stdio'
+          ? this.resourcePort(resources, key, signal, viewOf)
+          : resourceTools({
+              mode: 'providers-only',
+              key: undefined,
+              signal,
+              ...(this.resourceProviders.length === 0
+                ? {}
+                : { providers: this.resourceProviders, view: viewOf() }),
+            });
+      },
+      viewOf(),
+      transport,
+    );
+  }
+
+  /**
    * The entries `getHandlerEntries()` hands out in `view`, before the
    * wrapping: the model's are handed out, the script's are the script runs'
    * map on that path (spec §4.0); the run tools' port bound to `key`, and
@@ -1863,6 +1926,9 @@ export class HandlerExporter {
       }
     }
     registeredHere = served;
+    if (resources.length > 0) {
+      this.registrations.set(server, { key: sessionKey, viewOf });
+    }
     if (existing !== undefined || sessionKey === undefined) return;
     this.sessions.set(server, sessionKey);
     // The server's close ends its session; an `onclose` set before is

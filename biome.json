@@ -178,7 +178,8 @@
         "!**/__tests__/**",
         "!**/__fixtures__/**",
         "!src/lib/utils.ts",
-        "!src/lib/prompts/refusals.ts"
+        "!src/lib/prompts/refusals.ts",
+        "!src/lib/resources/native.ts"
       ],
       "plugins": ["./tools/biome/mcpError.grit"]
     },

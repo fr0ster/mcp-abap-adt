@@ -1,0 +1,37 @@
+/**
+ * The server's `instructions` (spec §5): the text an MCP server sends at
+ * initialize, fixed when the server is constructed. It is built from what
+ * a constructor knows — the tool set's family and the resource providers
+ * registered —, never from the access view, which exists only once the
+ * tools are registered: what a server actually offers, the model reads in
+ * the guides. No tool list.
+ */
+import type { ResourceProvider } from './resources/providers.js';
+import { type ProviderSetKind, runToolOf } from './resources/providerView.js';
+
+/**
+ * The fixed opening line on `setKind`: where resources are found and read,
+ * and that a script runs by its URI.
+ */
+function openingLine(setKind: ProviderSetKind): string {
+  return `Resources: ListResources lists them (its query keeps those whose URI or description holds every word), ReadResource reads one; ${runToolOf(setKind)} runs a script by its URI (script_uri) without its code being read.`;
+}
+
+/**
+ * The instructions of a server whose tools are of `setKind` and that
+ * serves `providers`: the fixed opening line, then each provider's
+ * `instructionLines(setKind)` in the providers' order, one per line. A
+ * `BaseMcpServer` sends it itself; an embedder with its own `McpServer`
+ * passes it as `instructions` to that server's constructor.
+ */
+export function instructionsFor(
+  setKind: ProviderSetKind,
+  providers: readonly ResourceProvider[],
+): string {
+  return [
+    openingLine(setKind),
+    ...providers.flatMap(
+      (provider) => provider.instructionLines?.(setKind) ?? [],
+    ),
+  ].join('\n');
+}

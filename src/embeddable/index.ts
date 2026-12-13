@@ -91,6 +91,17 @@ export {
  */
 export { type ClosableInstance, closeInstance } from '../lib/instanceClose.js';
 /**
+ * The server's `instructions` and the native MCP resources (spec §5), for
+ * an embedder with its own `McpServer`: `instructionsFor(setKind,
+ * providers)` is the text passed as its `instructions`;
+ * `registerNativeResources(server, port, view, transport)` adds
+ * `resources/list` and `resources/read` over a port (`resourceTools`) —
+ * `providers-only` on `http` and `sse`. `BaseMcpServer` does both itself;
+ * `HandlerExporter` has `instructions()` and `registerNativeResources(server,
+ * transport)`.
+ */
+export { instructionsFor } from '../lib/instructions.js';
+/**
  * The owner of the process's runtime session files (leftover sessions of a
  * killed process, listed, resumed or logged off by the user): created by the
  * host, handed to its instances (`leftoverSessions`). Without one an
@@ -155,6 +166,19 @@ export {
   resourceMaxBytes,
   resourceMaxMbRefusal,
 } from '../lib/resources/index.js';
+export {
+  type NativeResourcesTransport,
+  RESOURCE_NOT_FOUND,
+  registerNativeResources,
+} from '../lib/resources/native.js';
+export {
+  type ListedResource,
+  PROVIDER_SCOPE,
+  type ReadResourceRecord,
+  type ResourceTools,
+  type ResourceToolsOptions,
+  resourceTools,
+} from '../lib/resources/port.js';
 export {
   matchesQuery,
   type ProviderEntry,

@@ -89,6 +89,10 @@ export class ProviderServer extends BaseMcpServer {
     readonly scriptRunTools?:
       | { readonly tools: 'full' | 'compact'; readonly scope: 'all' | 'reads' }
       | undefined;
+    /** The family the instructions name. */
+    readonly toolSetKind?: 'core' | 'compact' | undefined;
+    /** Where native resources are served from; absent, stdio. */
+    readonly nativeResources?: 'stdio' | 'http' | 'sse' | undefined;
   }) {
     super({
       name: 'resource-providers',
@@ -100,6 +104,12 @@ export class ProviderServer extends BaseMcpServer {
         : {}),
       ...(options.scriptRunTools !== undefined
         ? { scriptRunTools: options.scriptRunTools }
+        : {}),
+      ...(options.toolSetKind !== undefined
+        ? { toolSetKind: options.toolSetKind }
+        : {}),
+      ...(options.nativeResources !== undefined
+        ? { nativeResources: options.nativeResources }
         : {}),
     });
     const connection =

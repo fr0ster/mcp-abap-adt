@@ -579,6 +579,29 @@ describe('a parent’s stop stops its tree and joins it', () => {
     await started?.ended();
   });
 
+  it('a parent that failed while its process is alive kills it at once, not after its sub-run ended', async () => {
+    const s = nesting();
+    const { started, child } = await top(s);
+    child.call(1, 'RunScript', { script: 'a' });
+    const a = await running(s, 1);
+    // The sub-run's process outlives its kill until the case ends it.
+    a.kill = (signal) => {
+      a.kills.push(signal);
+      return true;
+    };
+    // The parent's runner says something it may not: the run failed, its
+    // process still running the script.
+    child.say({ type: 'no such message' });
+    assert.deepEqual(child.kills, ['SIGKILL']);
+    await turns();
+    assert.equal(s.events.includes('logoff main1'), false);
+    a.exit(null, 'SIGKILL');
+    const answer = await started.ended();
+    assert.equal(answer.state, 'failed');
+    assert.equal(answer.cleanup_failures, undefined);
+    assert.deepEqual(child.kills, ['SIGKILL']);
+  });
+
   it('a parent that failed stops its sub-runs (stopped_by stop) and joins them', async () => {
     const s = nesting({ parallelCalls: 4 });
     const { started, child } = await top(s);

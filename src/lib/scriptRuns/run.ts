@@ -864,6 +864,11 @@ export class ScriptRun {
     // them its sub-runs: a nested call's abort stops its scope
     // (`stopped_by` `stop`). A finished run has neither.
     for (const controller of this.inFlight.values()) controller.abort();
+    // A failed run's process is killed at once, as a stop kills it: it may
+    // still be running the script, and the cleanup first joins the sub-runs
+    // and ends the debugger. Its exit is confirmed where it was
+    // (`childEnded`). A finished run's process exits by itself.
+    if (decided.state === 'failed') this.killChild();
     this.onReady?.('gone');
     void this.cleanup();
   }

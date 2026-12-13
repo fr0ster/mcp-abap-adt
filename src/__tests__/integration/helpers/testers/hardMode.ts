@@ -334,11 +334,11 @@ export class McpSession {
     return waiting;
   }
 
-  /** Sends `method` and resolves with its result. */
-  async request(
+  /** Sends `method`; its id, and its result once answered. */
+  private async sent(
     method: string,
     params: Record<string, unknown>,
-  ): Promise<unknown> {
+  ): Promise<{ id: number; answered: Promise<unknown> }> {
     if (this.closed) throw this.closed;
     const id = this.next++;
     const answered = new Promise<unknown>((resolve, reject) => {
@@ -352,7 +352,15 @@ export class McpSession {
       this.pending.delete(id);
       throw error;
     }
-    return answered;
+    return { id, answered };
+  }
+
+  /** Sends `method` and resolves with its result. */
+  async request(
+    method: string,
+    params: Record<string, unknown>,
+  ): Promise<unknown> {
+    return (await this.sent(method, params)).answered;
   }
 
   /** Starts the transport and completes the MCP handshake. */
@@ -389,25 +397,74 @@ export class McpSession {
     name: string,
     args: Readonly<Record<string, unknown>>,
   ): Promise<McpResult> {
-    const result = CallToolResultSchema.parse(
+    return toolResult(
       await this.request('tools/call', { name, arguments: { ...args } }),
     );
+  }
+
+  /**
+   * A tool call the client may cancel. Resolves once the call is sent:
+   * `answered` is its answer, and `cancel` sends the client's
+   * `notifications/cancelled` for it. The protocol answers a cancelled
+   * request with nothing, so `answered` then settles `undefined`; a call
+   * answered before its cancel keeps its answer, and nothing is sent.
+   */
+  async callToolCancellable(
+    name: string,
+    args: Readonly<Record<string, unknown>>,
+  ): Promise<CancellableCall> {
+    const { id, answered } = await this.sent('tools/call', {
+      name,
+      arguments: { ...args },
+    });
     return {
-      isError: result.isError === true,
-      ...(isStrictJsonObject(result.structuredContent)
-        ? { structuredContent: result.structuredContent }
-        : {}),
-      content: result.content.flatMap((item) =>
-        item.type === 'text'
-          ? [{ type: 'text' as const, text: item.text }]
-          : [],
+      answered: answered.then((result) =>
+        result === CANCELLED ? undefined : toolResult(result),
       ),
+      cancel: async () => {
+        const waiting = this.take(id);
+        if (waiting === undefined) return;
+        try {
+          await this.transport.send({
+            jsonrpc: '2.0',
+            method: 'notifications/cancelled',
+            params: { requestId: id },
+          });
+        } finally {
+          waiting.resolve(CANCELLED);
+        }
+      },
     };
   }
 
   close(): Promise<void> {
     return this.transport.close();
   }
+}
+
+/** What a cancelled call's wait settles with, inside the session. */
+const CANCELLED = Symbol('cancelled');
+
+/** A tool call sent and not yet answered, which its client may cancel. */
+export interface CancellableCall {
+  /** The call's answer; `undefined` once the client cancelled it. */
+  readonly answered: Promise<McpResult | undefined>;
+  /** Sends `notifications/cancelled` for the call, unless it was answered. */
+  cancel(): Promise<void>;
+}
+
+/** A `tools/call` result as the tests read it: its text blocks. */
+function toolResult(value: unknown): McpResult {
+  const result = CallToolResultSchema.parse(value);
+  return {
+    isError: result.isError === true,
+    ...(isStrictJsonObject(result.structuredContent)
+      ? { structuredContent: result.structuredContent }
+      : {}),
+    content: result.content.flatMap((item) =>
+      item.type === 'text' ? [{ type: 'text' as const, text: item.text }] : [],
+    ),
+  };
 }
 
 // ---------------------------------------------------------------------------

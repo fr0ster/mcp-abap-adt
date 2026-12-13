@@ -170,6 +170,13 @@ async function deniedClient(
 
 const LISTED_TYPES: readonly DeclaredType[] = ['onprem', 'cloud', 'none'];
 
+/** The prompts a tiny binary lists, written for scripts. */
+const TINY_PROMPTS: readonly string[] = [
+  'analyse-object',
+  'where-used-impact',
+  'change-object',
+];
+
 describe('a closed prompt argument lists its completion values in its description', () => {
   let standIn: AdtStandIn;
   let listings: PromptListing[] = [];
@@ -195,9 +202,17 @@ describe('a closed prompt argument lists its completion values in its descriptio
   it('on every binary and declared system type', () => {
     let checked = 0;
     for (const { systemType, bin, prompts, toolSet } of listings) {
-      // A tiny binary lists none: its model sees no tool a prompt calls.
+      // A tiny binary lists its prompts written for scripts
+      // (tinyPrompts.test.ts) — none on legacy: no argument is closed, so
+      // none completes.
       if (toolSet.modelCeiling !== undefined) {
-        assert.deepEqual(prompts, [], `${systemType} ${bin}`);
+        for (const { prompt, completions } of prompts) {
+          assert.ok(
+            TINY_PROMPTS.includes(prompt.name),
+            `${systemType} ${bin} ${prompt.name}`,
+          );
+          assert.deepEqual(completions, {}, `${systemType} ${bin}`);
+        }
         continue;
       }
       assert.ok(prompts.length > 0, `${systemType} ${bin} lists prompts`);

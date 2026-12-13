@@ -30,6 +30,10 @@ Every other refusal is the protocol's invalid-params error, with no instruction.
 
 A prompt lists only the `object_type` values supported by tools available under the [tool policy](ACCESS_RESTRICTIONS.md). A prompt with no supported values is omitted.
 
+## Tiny binaries: prompts for scripts
+
+A tiny binary's model is served the script runs and the resources only, so the nine prompts above, whose steps call tools directly, are not listed there. A tiny binary lists three prompts written for scripts instead: `analyse-object`, `where-used-impact` and `change-object` (not on `-ro`, whose scripts change nothing). Each takes `object_type` and `name` (`change-object` also `change`, what to change, in words); none completes. Each text tells the model to read the script guide `mcp-abap://guide/scripts` and the library's catalog (`mcp-abap://library/analytics`), to run a fitting library script by its URI (`RunScript` with `script_uri`) or to write one (`WriteScript`), and to pass data through resources; none asks for a direct tool call. `change-object` has the script activate the object. With the library switched off (`--script-library=off`, [CLI options](CLI_OPTIONS.md)) the text names no catalog and says to write a script. On Streamable HTTP the text opens a long session first (`SessionOpen`). A blank argument is refused: `<prompt>: <argument> is required.`
+
 `prompts: false` on `BaseMcpServer` or `EmbeddableMcpServer` lists none; `registerAbapPrompts(server, registry)` adds them to a plain registration ([HANDLER_EXPORTER.md](../architecture/HANDLER_EXPORTER.md)).
 
 ## On-premise system (`onprem`)
@@ -72,9 +76,16 @@ A prompt lists only the `object_type` values supported by tools available under 
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `list`, `get`, `objects`
 
-### `mcp-abap-adt-tiny`, `mcp-abap-adt-tiny-http`, `mcp-abap-adt-tiny-ro`, `mcp-abap-adt-tiny-http-ro`
+### `mcp-abap-adt-tiny`, `mcp-abap-adt-tiny-http`
 
-No prompt is listed.
+- `analyse-object`
+- `where-used-impact`
+- `change-object`
+
+### `mcp-abap-adt-tiny-ro`, `mcp-abap-adt-tiny-http-ro`
+
+- `analyse-object`
+- `where-used-impact`
 
 ## Cloud system (`cloud`)
 
@@ -116,9 +127,16 @@ No prompt is listed.
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `list`, `get`, `objects`
 
-### `mcp-abap-adt-tiny`, `mcp-abap-adt-tiny-http`, `mcp-abap-adt-tiny-ro`, `mcp-abap-adt-tiny-http-ro`
+### `mcp-abap-adt-tiny`, `mcp-abap-adt-tiny-http`
 
-No prompt is listed.
+- `analyse-object`
+- `where-used-impact`
+- `change-object`
+
+### `mcp-abap-adt-tiny-ro`, `mcp-abap-adt-tiny-http-ro`
+
+- `analyse-object`
+- `where-used-impact`
 
 ## No system kind stated (stdio inspection mode, an embedder that states none)
 
@@ -160,9 +178,16 @@ No prompt is listed.
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `list`, `get`, `objects`
 
-### `mcp-abap-adt-tiny`, `mcp-abap-adt-tiny-http`, `mcp-abap-adt-tiny-ro`, `mcp-abap-adt-tiny-http-ro`
+### `mcp-abap-adt-tiny`, `mcp-abap-adt-tiny-http`
 
-No prompt is listed.
+- `analyse-object`
+- `where-used-impact`
+- `change-object`
+
+### `mcp-abap-adt-tiny-ro`, `mcp-abap-adt-tiny-http-ro`
+
+- `analyse-object`
+- `where-used-impact`
 
 ## Legacy system (`legacy`)
 

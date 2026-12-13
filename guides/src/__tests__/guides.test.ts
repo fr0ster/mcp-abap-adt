@@ -20,6 +20,7 @@ import {
   guidesProvider,
   TOOL_GROUPS,
 } from '../index';
+import { firstSentence } from '../render';
 import { compactSet, type Served, TOOL_SETS, viewOf } from './views';
 
 afterEach(() => {
@@ -315,14 +316,17 @@ describe('fixed words name a tool only where the caller has it', () => {
     assert.equal(text.includes('ReadResource'), false);
   });
 
-  it('a compact tool with dispatch values carries no description sentence', async () => {
+  it('a compact tool with dispatch values carries its advice and values, no description sentence', async () => {
     const view = await compact({
       denied: ['HandlerSystem.search_source', 'HandlerSystem.where_used'],
     });
+    const tool = view.modelTools.get('HandlerSystem');
+    assert.ok(tool !== undefined);
     const block = blockOf(textOf(view, hintOf('search')), 'HandlerSystem');
     const lines = block.split('\n').filter((line) => line !== '');
     assert.equal(lines[0], '### HandlerSystem');
     for (const line of lines.slice(1)) assert.ok(line.startsWith('- '), line);
+    assert.equal(block.includes(firstSentence(tool.description)), false);
     assert.equal(block.includes('package'), false, block);
   });
 
@@ -381,18 +385,11 @@ describe('fixed words name a tool only where the caller has it', () => {
     assert.ok(one.includes('`DebugWait`'), one);
   });
 
-  it('a compact tool without dispatch values keeps its first description sentence', async () => {
-    const view = await compact();
-    const tool = view.modelTools.get('HandlerUnitTestRun');
-    assert.ok(tool !== undefined);
-    const block = blockOf(
-      textOf(view, hintOf('class-interface')),
-      'HandlerUnitTestRun',
-    );
-    const lines = block.split('\n').filter((line) => line !== '');
-    assert.equal(lines[0], '### HandlerUnitTestRun');
-    assert.ok(lines[1] !== undefined && !lines[1].startsWith('- '), block);
-    assert.ok(tool.description.startsWith(lines[1] ?? '-'), block);
+  it('a compact tool with nothing to say is named in the closing line only', async () => {
+    const text = textOf(await compact(), hintOf('rap'));
+    assert.equal(text.includes('### HandlerServiceBindingValidate'), false);
+    const also = lineOf(text, 'Also in this group:');
+    assert.ok(also?.includes('`HandlerServiceBindingValidate`'), text);
   });
 });
 
@@ -400,7 +397,7 @@ describe('the instruction lines', () => {
   it('name the index, its layers and the scripts guide', () => {
     for (const setKind of ['core', 'compact'] as const) {
       const lines = provider.instructionLines?.(setKind) ?? [];
-      assert.equal(lines.length, 2);
+      assert.equal(lines.length, 3);
       assert.ok(lines[0]?.includes('mcp-abap://guide/index'));
       assert.ok(lines[0]?.includes('use cases'));
       assert.ok(lines[1]?.includes('mcp-abap://guide/scripts'));

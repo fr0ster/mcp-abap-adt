@@ -12,6 +12,7 @@ import {
   uriRunnable,
   type ViewTool,
 } from '@mcp-abap-adt/lib/embeddable';
+import { TOOL_ADVICE } from './advice.js';
 import {
   COMPACT_EXAMPLES,
   type Example,
@@ -113,18 +114,82 @@ export function scriptCall(tool: ViewTool): string {
 }
 
 /** A tool as a core guide lists it: one line, and a script's call where only a script reaches it. */
+/** Whether `view` serves `name` to the model or to a script. */
+function served(view: ProviderView, name: string): boolean {
+  return view.modelTools.has(name) || view.scriptTools.has(name);
+}
+
+/**
+ * The advice line of `tool` in `group` (`TOOL_ADVICE`): the group's own
+ * where there is one; `undefined` where there is none, where a tool it
+ * names is not served, or where the tool's schema lacks the argument it
+ * speaks of.
+ */
+export function adviceOf(
+  view: ProviderView,
+  group: string,
+  tool: string,
+): string | undefined {
+  const advice = TOOL_ADVICE[`${group}:${tool}`] ?? TOOL_ADVICE[tool];
+  if (advice === undefined) return undefined;
+  if (!(advice.names ?? []).every((name) => served(view, name))) {
+    return undefined;
+  }
+  const { property, values } = advice;
+  const schemas = [view.modelTools.get(tool), view.scriptTools.get(tool)];
+  if (
+    values !== undefined &&
+    !values.every((value) =>
+      schemas.some(
+        (each) =>
+          each !== undefined &&
+          DISPATCH_FIELDS.some((field) =>
+            enumOf(each.inputSchema, field).includes(value),
+          ),
+      ),
+    )
+  ) {
+    return undefined;
+  }
+  if (property !== undefined) {
+    if (
+      !schemas.some(
+        (each) => each !== undefined && hasProperty(each.inputSchema, property),
+      )
+    ) {
+      return undefined;
+    }
+  }
+  return advice.text;
+}
+
+/** How a core hint lists one tool: an advice or call line, or its name alone. */
+export type CoreEntry = { readonly line: string } | { readonly name: string };
+
+/**
+ * A tool as a core or tiny hint lists it: its advice line where there is
+ * one; a tool only a script reaches also with its call from a script; a
+ * tool the model has with nothing to say, by name alone (the closing
+ * line). `undefined` where the view serves it to no caller.
+ */
 export function coreEntry(
   view: ProviderView,
+  group: string,
   name: string,
-): string | undefined {
+): CoreEntry | undefined {
   const model = view.modelTools.get(name);
   const script = view.scriptTools.get(name);
-  const tool = model ?? script;
-  if (tool === undefined) return undefined;
-  const line = `- **${name}** — ${firstSentence(tool.description)}`;
-  return model === undefined && script !== undefined
-    ? `${line} Only from a script: \`${scriptCall(script)}\`.`
-    : line;
+  if (model === undefined && script === undefined) return undefined;
+  const advice = adviceOf(view, group, name);
+  if (model === undefined && script !== undefined) {
+    const call = `From a script: \`${scriptCall(script)}\`.`;
+    return {
+      line: `- **${name}** — ${advice === undefined ? call : `${advice} ${call}`}`,
+    };
+  }
+  return advice === undefined
+    ? { name }
+    : { line: `- **${name}** — ${advice}` };
 }
 
 /**
@@ -270,21 +335,16 @@ export function toolExample(
 /** A tool as a compact guide lists it: its heading, line, values and example. */
 export function compactEntry(
   view: ProviderView,
+  group: string,
   name: string,
   left: EntryValues,
-): string {
-  // The description sentence only for a tool with no dispatch values: for
-  // one with them it lists every type or action the tool serves, which the
-  // values line already says within this guide.
+): string | undefined {
+  // No description sentence: the model has it from the tool's listing. A
+  // tool the model has with no advice, no values and no example is named
+  // in the closing line alone (`undefined`).
   const lines: string[] = [`### ${name}`];
-  const tool = left.model ?? left.script;
-  if (
-    tool !== undefined &&
-    left.modelValues.size === 0 &&
-    left.scriptValues.size === 0
-  ) {
-    lines.push(firstSentence(tool.description));
-  }
+  const advice = adviceOf(view, group, name);
+  if (advice !== undefined) lines.push(advice);
   if (left.model !== undefined) {
     for (const [field, values] of left.modelValues) {
       lines.push(
@@ -330,5 +390,5 @@ export function compactEntry(
         : `- Only from a script: \`mcp.call('${name}', ${example})\``,
     );
   }
-  return lines.join('\n');
+  return lines.length === 1 ? undefined : lines.join('\n');
 }

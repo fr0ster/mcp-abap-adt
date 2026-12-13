@@ -57,23 +57,51 @@ interface Guide {
   readonly render: (view: ProviderView) => string | undefined;
 }
 
+/** The closing line of a hint: the tools with nothing to say, by name. */
+function alsoLine(names: readonly string[]): string[] {
+  return names.length === 0
+    ? []
+    : [
+        '',
+        `Also in this group: ${names.map((name) => `\`${name}\``).join(', ')}.`,
+      ];
+}
+
 /** The tool hint of `group` on core and tiny; `undefined` where none of its tools is left. */
 function coreHint(view: ProviderView, group: ToolGroup): string | undefined {
-  const entries = CORE_GROUP_TOOLS[group].flatMap(
-    (tool) => coreEntry(view, tool) ?? [],
-  );
-  if (entries.length === 0) return undefined;
-  return ['## Tools', '', ...entries].join('\n');
+  const lines: string[] = [];
+  const names: string[] = [];
+  for (const tool of CORE_GROUP_TOOLS[group]) {
+    const entry = coreEntry(view, group, tool);
+    if (entry === undefined) continue;
+    if ('line' in entry) lines.push(entry.line);
+    else names.push(entry.name);
+  }
+  if (lines.length === 0 && names.length === 0) return undefined;
+  return [
+    '## Tools',
+    ...(lines.length === 0 ? [] : ['', ...lines]),
+    ...alsoLine(names),
+  ].join('\n');
 }
 
 /** The tool hint of `group` on compact; `undefined` where none of its entries is left. */
 function compactHint(view: ProviderView, group: ToolGroup): string | undefined {
-  const blocks = COMPACT_GROUP_TOOLS[group].flatMap((entry) => {
+  const blocks: string[] = [];
+  const names: string[] = [];
+  for (const entry of COMPACT_GROUP_TOOLS[group]) {
     const left = entryValues(view, entry);
-    return left === undefined ? [] : [compactEntry(view, entry.tool, left)];
-  });
-  if (blocks.length === 0) return undefined;
-  return ['## Tools', '', blocks.join('\n\n')].join('\n');
+    if (left === undefined) continue;
+    const block = compactEntry(view, group, entry.tool, left);
+    if (block !== undefined) blocks.push(block);
+    else if (!names.includes(entry.tool)) names.push(entry.tool);
+  }
+  if (blocks.length === 0 && names.length === 0) return undefined;
+  return [
+    '## Tools',
+    ...(blocks.length === 0 ? [] : ['', blocks.join('\n\n')]),
+    ...alsoLine(names),
+  ].join('\n');
 }
 
 /** The tool hint of `group` under `view`. */
@@ -368,6 +396,7 @@ export function guidesProvider(options: GuidesOptions = {}): ResourceProvider {
       return [
         `Guides: ${GUIDE_PREFIX}index lists them by layer — use cases for typical tasks, tool hints by object class, workarounds for what no tool does.`,
         `Read ${GUIDE_PREFIX}scripts first: it names the way to work here, scripts (${run}) before direct tool calls.`,
+        `For an analysis or any other multi-step task, read the matching use case first (${GUIDE_PREFIX}usecase/…, listed in ${GUIDE_PREFIX}index), even where you can call every tool yourself: it names the ready library script to start with, where the library is served, and the tools and hints for the rest.`,
       ];
     },
   };

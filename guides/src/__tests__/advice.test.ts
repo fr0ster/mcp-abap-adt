@@ -1,0 +1,171 @@
+/**
+ * The tool hints' content (owner, 2026-12-13): a hint says what the tool
+ * schema does not — what a tool is for, when another serves better, how to
+ * save tokens, its pitfalls —, one advice line per tool where there is
+ * something to say, never a tool's own description; a tool with nothing to
+ * say is named once, in a closing line; on tiny, where the model does not
+ * see the tools, every listed tool carries its call from a script. An
+ * advice line names only tools this server serves. The instructions send
+ * the model to the use cases for a multi-step task.
+ *
+ * Runs in the unit suite: nothing leaves the process.
+ */
+import assert from 'node:assert/strict';
+import { afterEach, describe, it } from 'node:test';
+import type { ProviderView } from '@mcp-abap-adt/lib/embeddable';
+import { fullToolSet, tinyToolSet } from '@mcp-abap-adt/lib/tool-set';
+import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
+import { GUIDE_PREFIX, guidesProvider, TOOL_GROUPS } from '../index';
+import { firstSentence } from '../render';
+import { compactSet, type Served, TOOL_SETS, viewOf } from './views';
+
+afterEach(() => {
+  resetProcessLatchForTests();
+});
+
+const provider = guidesProvider();
+
+function hintOf(view: ProviderView, group: string): string | undefined {
+  return provider.read(`${GUIDE_PREFIX}tools/${group}`, view)?.text;
+}
+
+/** Every tool name any set serves, model or script. */
+async function everyToolName(): Promise<Set<string>> {
+  const names = new Set<string>();
+  for (const set of Object.values(TOOL_SETS)) {
+    const view = await viewOf(set);
+    for (const name of view.modelTools.keys()) names.add(name);
+    for (const name of view.scriptTools.keys()) names.add(name);
+  }
+  return names;
+}
+
+/** The pieces of `text` between backticks. */
+function backticked(text: string): string[] {
+  return text.split('`').filter((_, at) => at % 2 === 1);
+}
+
+const VIEWS: readonly (readonly [string, () => Promise<ProviderView>])[] = [
+  ['core', () => viewOf(fullToolSet)],
+  ['compact', () => viewOf(compactSet)],
+  ['tiny', () => viewOf(tinyToolSet)],
+];
+
+describe('the tool hints’ content', () => {
+  it('holds no tool’s description sentence', async () => {
+    for (const [label, make] of VIEWS) {
+      const view = await make();
+      for (const group of TOOL_GROUPS) {
+        const text = hintOf(view, group);
+        if (text === undefined) continue;
+        for (const tools of [view.modelTools, view.scriptTools]) {
+          for (const [name, tool] of tools) {
+            const sentence = firstSentence(tool.description);
+            assert.equal(
+              text.includes(sentence),
+              false,
+              `${label} ${group}: ${name}'s description "${sentence}"`,
+            );
+          }
+        }
+      }
+    }
+  });
+
+  it('carries the owner’s example: an include read whole, its outline and parts to save tokens', async () => {
+    const text = hintOf(await viewOf(fullToolSet), 'program-include') ?? '';
+    const line = text
+      .split('\n')
+      .find((each) => each.startsWith('- **GetInclude**'));
+    assert.ok(line !== undefined, text);
+    assert.ok(line.includes('`GetObjectOutline`'), line);
+    assert.ok(line.includes('`GetSourcePart`'), line);
+  });
+
+  it('names a tool with nothing to say once, in the closing line', async () => {
+    const text = hintOf(await viewOf(fullToolSet), 'class-interface') ?? '';
+    const also = text
+      .split('\n')
+      .find((each) => each.startsWith('Also in this group:'));
+    assert.ok(also !== undefined, text);
+    assert.ok(also.includes('`GetLocalMacros`'), also);
+  });
+
+  it('names only served tools in an advice line', async () => {
+    const known = await everyToolName();
+    const configs: readonly (readonly [string, Served, boolean])[] = [
+      ['core', {}, false],
+      [
+        'core',
+        {
+          denied: [
+            'GetObjectOutline',
+            'GetSourcePart',
+            'UpdateSourcePart',
+            'GetSqlQuery',
+          ],
+        },
+        false,
+      ],
+      ['compact', {}, true],
+      [
+        'compact',
+        { denied: ['HandlerGetPartial', 'HandlerUpdatePartial'] },
+        true,
+      ],
+    ];
+    let checked = 0;
+    for (const [label, served, isCompact] of configs) {
+      const view = await viewOf(isCompact ? compactSet : fullToolSet, served);
+      for (const group of TOOL_GROUPS) {
+        const text = hintOf(view, group);
+        if (text === undefined) continue;
+        for (const name of backticked(text)) {
+          if (!known.has(name)) continue;
+          checked += 1;
+          assert.ok(
+            view.modelTools.has(name) || view.scriptTools.has(name),
+            `${label} ${JSON.stringify(served)} ${group} names ${name}`,
+          );
+        }
+      }
+    }
+    assert.ok(checked > 0);
+  });
+
+  it('shows on tiny every listed tool with its call from a script', async () => {
+    const view = await viewOf(tinyToolSet);
+    for (const group of TOOL_GROUPS) {
+      const text = hintOf(view, group);
+      if (text === undefined) continue;
+      // Only a tool the model sees itself (a run or resource tool) may be
+      // named alone.
+      const also = text
+        .split('\n')
+        .find((line) => line.startsWith('Also in this group:'));
+      for (const name of also === undefined ? [] : backticked(also)) {
+        assert.ok(view.modelTools.has(name), `${group}: ${name}`);
+      }
+      for (const line of text.split('\n')) {
+        if (!line.startsWith('- **')) continue;
+        const name = line.slice(4, line.indexOf('**', 4));
+        if (view.modelTools.has(name)) continue;
+        assert.ok(line.includes(`\`mcp.call('${name}', `), line);
+      }
+    }
+  });
+});
+
+describe('the instructions', () => {
+  it('send the model to the use cases for a multi-step task', () => {
+    for (const setKind of ['core', 'compact'] as const) {
+      const lines = provider.instructionLines?.(setKind) ?? [];
+      const line = lines.find((each) =>
+        each.includes('mcp-abap://guide/usecase/'),
+      );
+      assert.ok(line !== undefined, lines.join('\n'));
+      assert.ok(line.includes('mcp-abap://guide/index'), line);
+      assert.ok(line.includes('library'), line);
+    }
+  });
+});

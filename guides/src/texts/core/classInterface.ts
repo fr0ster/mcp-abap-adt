@@ -1,4 +1,4 @@
-/** The handwritten text of a guide: its order of steps and its pitfalls. */
+/** The handwritten text of a tool hint: what is particular to its group. */
 export const classInterfaceText = `Read before you change. A class is large: read its outline first, then only the methods you need,
 by their source parts. Its local definitions, local types, local macros and local test class are
 read and written as parts of their own.

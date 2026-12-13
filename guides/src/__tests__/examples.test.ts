@@ -117,7 +117,7 @@ describe('a compact guide’s example', () => {
     const view = await viewOf(compactSet, {
       denied: ['HandlerSystem.search_object'],
     });
-    const line = exampleOf(textOf(view, 'search'), 'HandlerSystem');
+    const line = exampleOf(textOf(view, 'tools/search'), 'HandlerSystem');
     assert.equal(
       line,
       "- Example: `HandlerSystem({ action: 'search_source', query: 'demo', packages: ['ZDEMO'] })`",
@@ -125,16 +125,8 @@ describe('a compact guide’s example', () => {
   });
 
   it('reads a package’s contents, never its source', async () => {
-    const view = await viewOf(compactSet, {
-      denied: [
-        'HandlerGet.CLASS',
-        'HandlerGet.PROGRAM',
-        'HandlerGet.INTERFACE',
-        'HandlerGet.DDL',
-        'HandlerGet.TABLE',
-      ],
-    });
-    const line = exampleOf(textOf(view, 'read'), 'HandlerGet');
+    const view = await viewOf(compactSet);
+    const line = exampleOf(textOf(view, 'tools/package'), 'HandlerGet');
     assert.equal(
       line,
       "- Example: `HandlerGet({ object_type: 'PACKAGE', package_name: 'ZDEMO', part: 'contents' })`",
@@ -142,7 +134,7 @@ describe('a compact guide’s example', () => {
   });
 
   it('is absent where no verified example exists', async () => {
-    const text = textOf(await viewOf(compactSet), 'change');
+    const text = textOf(await viewOf(compactSet), 'tools/class-interface');
     assert.equal(exampleOf(text, 'HandlerUpdatePartial'), undefined);
   });
 
@@ -150,7 +142,7 @@ describe('a compact guide’s example', () => {
     const view = await viewOf(compactSet, {
       scriptOnly: ['HandlerGetPartial'],
     });
-    const text = textOf(view, 'read');
+    const text = textOf(view, 'tools/class-interface');
     assert.ok(
       text.includes(
         "- Only from a script: `mcp.call('HandlerGetPartial', { object_type: 'CLASS', object_name: 'ZCL_DEMO' })`",

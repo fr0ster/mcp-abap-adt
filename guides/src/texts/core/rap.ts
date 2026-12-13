@@ -1,4 +1,4 @@
-/** The handwritten text of a guide: its order of steps and its pitfalls. */
+/** The handwritten text of a tool hint: what is particular to its group. */
 export const rapText = `A RAP business object is a chain: the CDS views, the behavior definition on the root view, its
 behavior implementation class, a service definition that exposes the views, and a service binding
 that publishes the service.

@@ -1,4 +1,4 @@
-/** The handwritten text of a guide: its order of steps and its pitfalls. */
+/** The handwritten text of a tool hint: what is particular to its group. */
 export const cdsText = `A CDS view is a DDL source. Read it, and its structure for the fields and associations. A metadata
 extension adds annotations to a view and is read and written as its own object.
 

@@ -1,4 +1,4 @@
-/** The handwritten text of a guide: its order of steps and its pitfalls. */
+/** The handwritten text of a tool hint: what is particular to its group. */
 export const scriptsResourcesText = `A script runs JavaScript that calls the tools of this session; it is the way to do many reads in one
 turn. The scripts guide says how to work with scripts.
 

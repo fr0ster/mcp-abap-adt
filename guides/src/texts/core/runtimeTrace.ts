@@ -1,4 +1,4 @@
-/** The handwritten text of a guide: its order of steps and its pitfalls. */
+/** The handwritten text of a tool hint: what is particular to its group. */
 export const runtimeTraceText = `Run a class (its console output) or a program. To profile: create the trace parameters, run under
 the profiler, list the trace files, then read or analyze the trace (hit list, statements, database
 accesses).

@@ -1,26 +1,36 @@
 /**
- * `@mcp-abap-adt/guides` — the guides of the MCP ABAP ADT server (spec §3):
+ * `@mcp-abap-adt/guides` — the guides of the MCP ABAP ADT server (spec §7):
  * read-only resources under `mcp-abap://guide/`, served by
  * `guidesProvider()`, a `ResourceProvider` of `@mcp-abap-adt/lib`. A host
- * registers it with its server (`resourceProviders`); every guide is
- * computed from the server's `ProviderView` when it is read.
+ * registers it with its server (`resourceProviders`), and passes it the
+ * script library it registers beside it; every guide is computed from the
+ * server's `ProviderView` when it is read. The layers: tool hints by object
+ * class, use cases grouped like the library, and workaround guides.
  */
 export {
   COMPACT_EXAMPLES,
   type Example,
   type ExampleValue,
 } from './compactExamples.js';
+export { COMPACT_GROUP_TOOLS, type GroupTool } from './compactGroups.js';
+export { CORE_GROUP_TOOLS } from './coreGroups.js';
 export {
-  COMPACT_OPERATION_TEXTS,
-  COMPACT_OPERATIONS,
-  COMPACT_PARTICULARS,
-  type OperationTool,
-  type Particular,
-} from './compactOperations.js';
-export {
-  CORE_CLASS_TEXTS,
-  CORE_CLASSES,
-  type GuideText,
-} from './coreClasses.js';
+  type HintText,
+  TOOL_GROUPS,
+  TOOL_HINTS,
+  type ToolGroup,
+} from './groups.js';
 export { scriptsGuide } from './hint.js';
-export { GUIDE_PREFIX, guidesProvider } from './provider.js';
+export type { Link, Page, SetText, Step, ToolNames } from './pages.js';
+export {
+  GUIDE_PREFIX,
+  type GuidesOptions,
+  guidesProvider,
+} from './provider.js';
+export {
+  USE_CASE_GROUPS,
+  USE_CASES,
+  type UseCase,
+  type UseCaseGroup,
+} from './useCases.js';
+export { WORKAROUNDS } from './workarounds.js';

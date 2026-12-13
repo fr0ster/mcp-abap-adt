@@ -1,4 +1,4 @@
-/** The handwritten text of a guide: its order of steps and its pitfalls. */
+/** The handwritten text of a tool hint: what is particular to its group. */
 export const searchText = `Find an object by name (wildcards allowed) or by text in the source of packages. Then read its
 information and its structure before you read the source.
 

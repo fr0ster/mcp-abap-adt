@@ -1,10 +1,11 @@
 /**
- * The guides' tables against every tool set lib exports (spec §3): core,
- * core-ro, compact, compact-ro, tiny, tiny-ro and the tiny HTTP sets, each
- * on stdio and on Streamable HTTP, whose session tools differ, with the
- * data tools served. A tool a table names exists in at least one set of its
- * kind; every tool of every set is named in some class or operation, the
- * resource, run and session tools included, so none goes unguided.
+ * The tool hints' tables against every tool set lib exports (spec §7):
+ * core, core-ro, compact, compact-ro, tiny, tiny-ro and the tiny HTTP
+ * sets, each on stdio and on Streamable HTTP, whose session tools differ,
+ * with the data tools served. A tool a table names exists in at least one
+ * set of its kind; every tool of every set is in some group, the resource,
+ * run and session tools included; on compact, every value of a model
+ * tool's dispatch fields is in some group, so none goes unguided.
  *
  * Runs in the unit suite: nothing leaves the process.
  */
@@ -14,10 +15,12 @@ import type { ProviderView } from '@mcp-abap-adt/lib/embeddable';
 import { registryOf, type ToolSet } from '@mcp-abap-adt/lib/tool-set';
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
 import {
-  COMPACT_OPERATIONS,
-  COMPACT_PARTICULARS,
-  CORE_CLASSES,
+  COMPACT_GROUP_TOOLS,
+  CORE_GROUP_TOOLS,
+  type GroupTool,
+  TOOL_GROUPS,
 } from '../index';
+import { DISPATCH_FIELDS } from '../render';
 import { TOOL_SETS, viewOf } from './views';
 
 afterEach(() => {
@@ -84,7 +87,15 @@ function enumOf(schema: unknown, field: string): string[] {
     : [];
 }
 
-describe('the guides cover every tool set', () => {
+const compactEntries: readonly GroupTool[] =
+  Object.values(COMPACT_GROUP_TOOLS).flat();
+
+describe('the tool hints cover every tool set', () => {
+  it('have one table entry per group on each set kind', () => {
+    assert.deepEqual(Object.keys(CORE_GROUP_TOOLS), [...TOOL_GROUPS]);
+    assert.deepEqual(Object.keys(COMPACT_GROUP_TOOLS), [...TOOL_GROUPS]);
+  });
+
   it('name only tools a set of their kind serves', async () => {
     const sets = await everySet();
     const coreNames = new Set(
@@ -97,60 +108,43 @@ describe('the guides cover every tool set', () => {
         .filter((each) => isCompact(each.kind))
         .flatMap((each) => [...each.names]),
     );
-    for (const [guide, tools] of Object.entries(CORE_CLASSES)) {
+    for (const [group, tools] of Object.entries(CORE_GROUP_TOOLS)) {
       for (const tool of tools)
-        assert.ok(coreNames.has(tool), `${guide}: ${tool}`);
+        assert.ok(coreNames.has(tool), `${group}: ${tool}`);
     }
-    for (const [guide, entries] of Object.entries(COMPACT_OPERATIONS)) {
+    for (const [group, entries] of Object.entries(COMPACT_GROUP_TOOLS)) {
       for (const entry of entries) {
-        assert.ok(compactNames.has(entry.tool), `${guide}: ${entry.tool}`);
+        assert.ok(compactNames.has(entry.tool), `${group}: ${entry.tool}`);
       }
     }
   });
 
-  it('name only values a compact schema offers', async () => {
+  it('name on compact only values some schema of the tool offers', async () => {
     const sets = (await everySet()).filter((each) => isCompact(each.kind));
-    const offered = (tool: string): Set<string> =>
+    const offered = (tool: string, field: string): Set<string> =>
       new Set(
-        sets.flatMap((each) =>
-          ['object_type', 'action', 'operation', 'target_type'].flatMap(
-            (field) => [
-              ...enumOf(each.view.modelTools.get(tool)?.inputSchema, field),
-              ...enumOf(each.view.scriptTools.get(tool)?.inputSchema, field),
-            ],
-          ),
-        ),
+        sets.flatMap((each) => [
+          ...enumOf(each.view.modelTools.get(tool)?.inputSchema, field),
+          ...enumOf(each.view.scriptTools.get(tool)?.inputSchema, field),
+        ]),
       );
-    for (const [guide, entries] of Object.entries(COMPACT_OPERATIONS)) {
+    for (const [group, entries] of Object.entries(COMPACT_GROUP_TOOLS)) {
       for (const entry of entries) {
-        const values = offered(entry.tool);
-        for (const value of entry.values ?? []) {
-          assert.ok(values.has(value), `${guide}: ${entry.tool}.${value}`);
-        }
-      }
-    }
-    for (const [guide, rows] of Object.entries(COMPACT_PARTICULARS)) {
-      const operation = COMPACT_OPERATIONS[guide];
-      assert.ok(
-        operation !== undefined,
-        `particulars of an operation: ${guide}`,
-      );
-      const types = new Set(
-        operation.flatMap((entry) => [...offered(entry.tool)]),
-      );
-      for (const row of rows) {
-        assert.ok(types.has(row.objectClass), `${guide}: ${row.objectClass}`);
+        if (!('field' in entry)) continue;
+        const values = offered(entry.tool, entry.field);
+        // An object-type tool restricted to a group's types need not serve
+        // every one of them (an update has no TRANSPORT): at least one.
+        assert.ok(
+          entry.values.some((value) => values.has(value)),
+          `${group}: ${entry.tool}.${entry.field}`,
+        );
       }
     }
   });
 
   it('leave no tool of any set unguided', async () => {
-    const coreGuided = new Set(Object.values(CORE_CLASSES).flat());
-    const compactGuided = new Set(
-      Object.values(COMPACT_OPERATIONS)
-        .flat()
-        .map((entry) => entry.tool),
-    );
+    const coreGuided = new Set(Object.values(CORE_GROUP_TOOLS).flat());
+    const compactGuided = new Set(compactEntries.map((entry) => entry.tool));
     for (const each of await everySet()) {
       const guided = isCompact(each.kind) ? compactGuided : coreGuided;
       const unguided = [...each.names].filter((name) => !guided.has(name));
@@ -162,21 +156,22 @@ describe('the guides cover every tool set', () => {
     const sets = (await everySet()).filter((each) => isCompact(each.kind));
     for (const each of sets) {
       for (const [tool, viewTool] of each.view.modelTools) {
-        const entries = Object.values(COMPACT_OPERATIONS)
-          .flat()
-          .filter((entry) => entry.tool === tool);
-        if (entries.some((entry) => entry.values === undefined)) continue;
-        const restricted = new Set(
-          entries.flatMap((entry) => entry.values ?? []),
-        );
-        for (const field of [
-          'object_type',
-          'action',
-          'operation',
-          'target_type',
-        ]) {
+        const entries = compactEntries.filter((entry) => entry.tool === tool);
+        for (const field of DISPATCH_FIELDS) {
+          // A field no entry restricts is guided whole.
+          if (
+            entries.some(
+              (entry) => !('field' in entry) || entry.field !== field,
+            )
+          )
+            continue;
+          const guided = new Set(
+            entries.flatMap((entry) =>
+              'field' in entry && entry.field === field ? entry.values : [],
+            ),
+          );
           for (const value of enumOf(viewTool.inputSchema, field)) {
-            assert.ok(restricted.has(value), `${each.kind}: ${tool}.${value}`);
+            assert.ok(guided.has(value), `${each.kind}: ${tool}.${value}`);
           }
         }
       }

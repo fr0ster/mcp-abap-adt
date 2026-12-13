@@ -1,0 +1,314 @@
+/**
+ * The use cases (spec §7): ready advice for a typical task, grouped like
+ * the script library — `mcp-abap://guide/usecase/<group>/<name>`. Each says
+ * which library script to start with, how to compose scripts, what to read
+ * next with which tools and how to shape the answer; it links to the tool
+ * hints and workarounds it builds on instead of repeating them. Nothing
+ * here is about any one task or object.
+ */
+import type { Page } from './pages.js';
+import {
+  ACTIVATE_GROUP,
+  BINDING_TYPES,
+  BREAKPOINTS,
+  DUMP,
+  DUMPS,
+  LISTEN,
+  LOCK,
+  PROFILE_SCHEDULE,
+  RUN_CLASS,
+  RUN_PROGRAM,
+  SEARCH_SOURCE,
+  TRACE_VIEW,
+  TRACES,
+  TRANSPORTS,
+  UNIT_TEST,
+  WHERE_USED,
+} from './pageTools.js';
+
+/** The use cases' groups: the script library's. */
+export const USE_CASE_GROUPS = ['analytics', 'development', 'support'] as const;
+
+/** One group of the use cases. */
+export type UseCaseGroup = (typeof USE_CASE_GROUPS)[number];
+
+/** One use case: a page in its group. */
+export interface UseCase extends Page {
+  readonly group: UseCaseGroup;
+}
+
+const CORPUS = { script: 'analytics/corpus' } as const;
+const CALL_GRAPH = { script: 'analytics/call-graph' } as const;
+const DEPENDENCY_GRAPH = { script: 'analytics/dependency-graph' } as const;
+
+export const USE_CASES: readonly UseCase[] = [
+  {
+    group: 'analytics',
+    name: 'explain-report',
+    title: 'Explain what a program does',
+    summary:
+      'Explain a program, or a set of objects: its purpose, inputs, flow, data and output.',
+    requires: [{ hint: 'program-include' }],
+    steps: [
+      {
+        text: 'Start with the corpus script over the program (an objects scope) or over its package: it reads every unit of code once into resources and answers the index URI.',
+        needs: [CORPUS],
+      },
+      {
+        text: 'Build the call graph from that index, and the dependency graph when the program uses other objects; run the two together, each on its own session.',
+        needs: [CALL_GRAPH],
+        see: [DEPENDENCY_GRAPH],
+      },
+      {
+        text: "Read the program's structure, then its units in parts: the events first, then what they call.",
+        unless: [CORPUS],
+        see: [{ hint: 'program-include' }],
+      },
+      {
+        text: 'Follow the flow from the events (START-OF-SELECTION first) down the calls; read only the units the question needs.',
+      },
+      {
+        text: "Read the program's selection texts and text symbols: they say what each parameter and message means.",
+        see: [{ hint: 'program-include' }],
+      },
+      {
+        text: 'Check each dynamic-call candidate the corpus lists: its target is known only at run time and is in no graph; say what it may call.',
+        needs: [CORPUS],
+      },
+      {
+        text: 'For the tables the code reads and writes, read their structure for the fields the flow uses.',
+        see: [{ hint: 'ddic' }],
+      },
+    ],
+    answer:
+      'What the program is for, in one paragraph; its inputs (the selection screen); its main flow as numbered steps in call order, each naming its unit; the data it reads and writes; its output; and what stays open (dynamic calls, units not read). Name the unit behind each claim so the reader can check it.',
+  },
+  {
+    group: 'analytics',
+    name: 'change-impact',
+    title: 'The impact of a change',
+    summary:
+      'What a change to an object would touch: its users, what breaks, what to test and activate together.',
+    requires: [{ hint: 'search' }],
+    steps: [
+      {
+        text: 'List where the object is used.',
+        needs: [WHERE_USED],
+      },
+      {
+        text: 'Run the corpus script over the object and its users (an objects scope), then the call graph and the dependency graph from its index: they show which units reach the part that changes.',
+        needs: [CORPUS, CALL_GRAPH, DEPENDENCY_GRAPH],
+      },
+      {
+        text: 'Search the source for the name where it may be used dynamically: where-used does not see a name held in a variable.',
+        needs: [SEARCH_SOURCE],
+      },
+      {
+        text: 'For a dictionary object, follow its users up the chain: a domain reaches data elements, they reach structures, tables and views.',
+        see: [{ hint: 'ddic' }],
+      },
+      {
+        text: "Check the open transports for the object and its users: someone else's change may meet yours.",
+        needs: [TRANSPORTS],
+      },
+    ],
+    answer:
+      'The affected objects grouped by how they are affected (calls the changed part, uses its type, inherits or implements it, uses it dynamically), each with what breaks (syntax or behavior); the unit tests to run; the objects to activate together; the open transports that touch them.',
+  },
+  {
+    group: 'analytics',
+    name: 'where-used',
+    title: 'Where an object is used',
+    summary:
+      'Where an object, or one part of it, is used, grouped so a long list stays readable.',
+    requires: [{ hint: 'search' }],
+    steps: [
+      {
+        text: 'List where the object is used. For many objects, run the lists in one script and write the result to a resource.',
+        needs: [WHERE_USED],
+      },
+      {
+        text: 'For one method or one routine, narrow the users down: run the corpus script over them and the call graph from its index, and keep the units that call that part.',
+        needs: [CORPUS, CALL_GRAPH],
+      },
+      {
+        text: 'Search the source for the name to find dynamic uses, which where-used does not list.',
+        needs: [SEARCH_SOURCE],
+      },
+    ],
+    answer:
+      'The users grouped by package and object type, with counts; for a part, the calling units; the dynamic-use candidates apart, marked as unconfirmed.',
+  },
+  {
+    group: 'development',
+    name: 'change-activate',
+    title: 'Change an object and activate it',
+    summary:
+      'Change an object safely: read what changes, write it, check, activate, test.',
+    requires: [],
+    steps: [
+      {
+        text: "Read only the part that changes, through its group's tool hint; the hint says what to read in parts and what to activate together.",
+        see: [
+          { hint: 'class-interface' },
+          { hint: 'program-include' },
+          { hint: 'function' },
+          { hint: 'cds' },
+          { hint: 'ddic' },
+        ],
+      },
+      {
+        text: 'Find an open transport request of the task, or create one; a local object needs none.',
+        see: [{ hint: 'transport' }],
+      },
+      {
+        text: {
+          core: 'In one script: write the change, check it, then activate it together with its related objects. Stop at the first failed step: no activation after a failed write.',
+          compact:
+            'In one script: lock, write the change with the lock handle, check, activate it together with its related objects, unlock. Stop at the first failed step, with no activation after a failed write, and unlock also after a failure.',
+        },
+        see: [LOCK, ACTIVATE_GROUP],
+      },
+      {
+        text: 'Run the unit tests of what you changed and of its users.',
+        needs: [UNIT_TEST],
+      },
+    ],
+    answer:
+      'What changed (object and part), the transport request, the check and activation results, the test results; on a failure, the failed step and its message as returned.',
+  },
+  {
+    group: 'development',
+    name: 'create-rap',
+    title: 'Create a RAP business object and its service',
+    summary:
+      'Create a RAP business object end to end: table, CDS views, behavior, service definition and binding.',
+    requires: [{ hint: 'rap' }],
+    steps: [
+      {
+        text: 'Create in this order: the table, the CDS views over it, the behavior definition and its implementation class, the service definition, the service binding. Validate each name before you create it, and use one transport request for all.',
+        see: [{ hint: 'ddic' }, { hint: 'cds' }, { hint: 'rap' }],
+      },
+      {
+        text: 'Activate the views, the behavior definition and its class together, in one activation.',
+        needs: [ACTIVATE_GROUP],
+      },
+      {
+        text: 'Before the binding: list the binding types and validate the binding; then create and activate it.',
+        needs: [BINDING_TYPES],
+      },
+      {
+        text: 'Write each object in one script per stage, stopping at the first failure; read the activation messages when an activation fails.',
+      },
+    ],
+    answer:
+      'The objects created, in order, with their activation result; the service binding and its URL; on a failure, the stage, the object and the message as returned.',
+  },
+  {
+    group: 'development',
+    name: 'run-class-or-fm',
+    title: 'Run a class, a report or a function module',
+    summary:
+      'Run code on the system and read its result: a class, a report, a function module.',
+    requires: [{ hint: 'runtime-trace' }],
+    steps: [
+      {
+        text: 'A class that implements if_oo_adt_classrun: run it and read its console output.',
+        needs: [RUN_CLASS],
+      },
+      {
+        text: 'A report without selection values: run it and read its list output.',
+        needs: [RUN_PROGRAM],
+      },
+      {
+        text: 'A function module, or a report that needs selection values: there is no tool to run it; run it through a helper class.',
+        needs: [{ workaround: 'helper-class' }],
+      },
+      {
+        text: 'Several in a row, above all when they must share one session or one commit: run them in sequence.',
+        needs: [{ workaround: 'run-sequence' }],
+      },
+      {
+        text: 'When the run fails with a short dump: list the dumps and read it.',
+        needs: [DUMPS],
+      },
+    ],
+    answer:
+      'What ran, with which inputs; its output as returned, not reinterpreted; on a failure, the message or the dump.',
+  },
+  {
+    group: 'support',
+    name: 'debug',
+    title: 'Debug running code',
+    summary:
+      'Stop in running code and inspect it: breakpoints, listen, run, stack, variables.',
+    requires: [{ hint: 'debugger' }, BREAKPOINTS, LISTEN],
+    steps: [
+      {
+        text: 'Find the lines to stop at by reading the code in parts; set the breakpoints there.',
+        needs: [BREAKPOINTS],
+      },
+      {
+        text: 'In one script: listen on one session and start the code on another, without awaiting it first; when it stops, read the stack and the variables that matter, step, then stop the debugger. The scripts guide says how the debugger works in a script.',
+        needs: [LISTEN],
+      },
+      {
+        text: 'Start the code with the run tools, or with a helper class when there is no tool to start it.',
+        see: [RUN_CLASS, RUN_PROGRAM, { workaround: 'helper-class' }],
+      },
+    ],
+    answer:
+      'Where the code stopped (unit and line), the call stack, the values that explain the behavior, and what they mean for the question.',
+  },
+  {
+    group: 'support',
+    name: 'dump-analysis',
+    title: 'Find why a short dump happened',
+    summary:
+      'Analyse a short dump: the exception, the failing line, the values, the cause and a fix.',
+    requires: [DUMPS, DUMP],
+    steps: [
+      {
+        text: 'List the short dumps by user, time or program, then read the one that matters by its id.',
+        needs: [DUMPS, DUMP],
+      },
+      {
+        text: "From the dump take the exception, the program, include and line, and the call stack; read that part of the source and the stack's units.",
+      },
+      {
+        text: "When the cause is upstream, follow the callers: run the corpus script over the stack's objects and the call graph from its index.",
+        needs: [CORPUS, CALL_GRAPH],
+      },
+      {
+        text: 'Reproduce it with the values the dump shows, in the debugger when the values alone do not explain it.',
+        see: [{ hint: 'debugger' }],
+      },
+    ],
+    answer:
+      'What failed (exception, program and line), why (the values at the failure and where they came from), a proposed fix, and how to verify it.',
+  },
+  {
+    group: 'support',
+    name: 'trace-profile',
+    title: 'Find where a run spends its time',
+    summary:
+      'Profile a run: trace it, read the hit list, find the hot spots and their database accesses.',
+    requires: [TRACES, TRACE_VIEW],
+    steps: [
+      {
+        text: 'Schedule the trace parameters, then run the class or the report under the profiler.',
+        needs: [PROFILE_SCHEDULE],
+        see: [RUN_CLASS, RUN_PROGRAM],
+      },
+      {
+        text: 'List the traces and take the newest of the object and your user; read its hit list first, then the statements and the database accesses of the top entries.',
+        needs: [TRACES, TRACE_VIEW],
+      },
+      {
+        text: 'Read the source parts of the top units to see why they are slow.',
+      },
+    ],
+    answer:
+      'The top units by time with their share of the run; the database accesses (tables, counts, time); one proposed fix per hot spot, and the measurement that would confirm it.',
+  },
+];

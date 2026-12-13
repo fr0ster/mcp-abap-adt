@@ -1,4 +1,4 @@
-/** The handwritten text of a guide: its order of steps and its pitfalls. */
+/** The handwritten text of a tool hint: what is particular to its group. */
 export const debuggerText = `Order: set the breakpoints, start listening, run the code that should stop (from another session),
 wait for the debuggee, then read the stack and variables and step. Stop the debugger at the end.
 

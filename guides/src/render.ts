@@ -17,7 +17,7 @@ import {
   type Example,
   type ExampleValue,
 } from './compactExamples.js';
-import type { OperationTool, Particular } from './compactOperations.js';
+import type { GroupTool } from './compactGroups.js';
 
 /** The fields a compact tool dispatches on, as its schemas name them. */
 export const DISPATCH_FIELDS = [
@@ -26,6 +26,9 @@ export const DISPATCH_FIELDS = [
   'operation',
   'target_type',
 ] as const;
+
+/** One field a compact tool dispatches on. */
+export type DispatchField = (typeof DISPATCH_FIELDS)[number];
 
 /** `value`'s member `key`, when `value` is an object. */
 function memberOf(value: unknown, key: string): unknown {
@@ -112,16 +115,22 @@ export function coreEntry(
     : line;
 }
 
-/** The values one view's tool offers for each dispatch field, within `allowed`. */
+/**
+ * The values one view's tool offers for each dispatch field; for the field
+ * `entry` restricts, only those within its values.
+ */
 function valuesOf(
   tool: ViewTool | undefined,
-  allowed: readonly string[] | undefined,
+  entry: GroupTool,
 ): Map<string, string[]> {
   const values = new Map<string, string[]>();
   if (tool === undefined) return values;
   for (const field of DISPATCH_FIELDS) {
     const offered = enumOf(tool.inputSchema, field).filter(
-      (value) => allowed === undefined || allowed.includes(value),
+      (value) =>
+        !('field' in entry) ||
+        entry.field !== field ||
+        entry.values.includes(value),
     );
     if (offered.length > 0) values.set(field, offered);
   }
@@ -139,16 +148,16 @@ export interface EntryValues {
 /**
  * What `entry` leaves in `view`: the tool in each caller's map and the
  * values its registered schema offers there. A caller whose tool offers
- * none of an entry's restricted values is left out; `undefined` when no
- * caller is left.
+ * none of the values of the field the entry restricts is left out;
+ * `undefined` when no caller is left.
  */
 export function entryValues(
   view: ProviderView,
-  entry: OperationTool,
+  entry: GroupTool,
 ): EntryValues | undefined {
   const keep = (tool: ViewTool | undefined) => {
-    const values = valuesOf(tool, entry.values);
-    return entry.values !== undefined && values.size === 0
+    const values = valuesOf(tool, entry);
+    return 'field' in entry && !values.has(entry.field)
       ? { tool: undefined, values }
       : { tool, values };
   };
@@ -306,22 +315,4 @@ export function compactEntry(
     );
   }
   return lines.join('\n');
-}
-
-/** The rows of `particulars` whose object type a listed tool still offers. */
-export function particularsTable(
-  particulars: readonly Particular[],
-  offered: ReadonlySet<string>,
-): string | undefined {
-  const rows = particulars.filter((row) => offered.has(row.objectClass));
-  if (rows.length === 0) return undefined;
-  return [
-    '| Object type | What is particular |',
-    '|---|---|',
-    // A `|` in a note would end its cell: escaped, as GitHub's tables read it.
-    ...rows.map(
-      (row) =>
-        `| \`${row.objectClass}\` | ${row.note.split('|').join('\\|')} |`,
-    ),
-  ].join('\n');
 }

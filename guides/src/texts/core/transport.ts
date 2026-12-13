@@ -1,4 +1,4 @@
-/** The handwritten text of a guide: its order of steps and its pitfalls. */
+/** The handwritten text of a tool hint: what is particular to its group. */
 export const transportText = `Changes are recorded in a transport request, inside a task of the user. List the user's transports
 before you create one: reuse an open request of the task at hand.
 

@@ -1,4 +1,4 @@
-/** The handwritten text of a guide: its order of steps and its pitfalls. */
+/** The handwritten text of a tool hint: what is particular to its group. */
 export const ddicText = `Dictionary objects build on each other: domains, data elements, structures, tables and table types.
 Create the ones an object uses before it; a table's technical settings are their own object.
 

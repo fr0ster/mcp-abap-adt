@@ -1,4 +1,4 @@
-/** The handwritten text of a guide: its order of steps and its pitfalls. */
+/** The handwritten text of a tool hint: what is particular to its group. */
 export const functionText = `A function module lives in a function group. Read the group first: its modules, its includes, then
 the module you need. The module's source carries its signature.
 

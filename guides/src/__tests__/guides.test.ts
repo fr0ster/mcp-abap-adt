@@ -1,10 +1,10 @@
 /**
- * The guides (spec §3) as a server serves them: each case reads the guides
- * through the provider with the view a real server instance builds for one
- * of lib's tool sets under an access configuration. A guide follows the
- * same access decision the dispatcher enforces: a denied tool is neither
- * listed nor described, and a guide with nothing left is neither listed
- * nor read.
+ * The tool hints and the fixed guides (spec §7) as a server serves them:
+ * each case reads the guides through the provider with the view a real
+ * server instance builds for one of lib's tool sets under an access
+ * configuration. A guide follows the same access decision the dispatcher
+ * enforces: a denied tool is neither listed nor described, and a guide
+ * with nothing left is neither listed nor read.
  *
  * Runs in the unit suite: nothing leaves the process.
  */
@@ -14,12 +14,12 @@ import type { ProviderView } from '@mcp-abap-adt/lib/embeddable';
 import { fullToolSet, tinyToolSet } from '@mcp-abap-adt/lib/tool-set';
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
 import {
-  COMPACT_OPERATIONS,
-  CORE_CLASSES,
+  CORE_GROUP_TOOLS,
   GUIDE_PREFIX,
   guidesProvider,
+  TOOL_GROUPS,
 } from '../index';
-import { compactSet, type Served, viewOf } from './views';
+import { compactSet, type Served, TOOL_SETS, viewOf } from './views';
 
 afterEach(() => {
   resetProcessLatchForTests();
@@ -27,6 +27,7 @@ afterEach(() => {
 
 const provider = guidesProvider();
 const uriOf = (name: string): string => `${GUIDE_PREFIX}${name}`;
+const hintOf = (group: string): string => `tools/${group}`;
 
 function listed(view: ProviderView): string[] {
   return provider.list(view).map((entry) => entry.uri);
@@ -41,13 +42,13 @@ function textOf(view: ProviderView, name: string): string {
   return read.text;
 }
 
-/** The block of a compact guide's tool `name`: from its heading to the next. */
+/** The block of a compact tool `name`: from its heading to the next. */
 function blockOf(text: string, name: string): string {
   const start = text.indexOf(`\n### ${name}\n`);
   assert.ok(start !== -1, `${name} is listed`);
   const next = text.indexOf('\n### ', start + 1);
-  const tableStart = text.indexOf('\n## ', start + 1);
-  const ends = [next, tableStart].filter((at) => at !== -1);
+  const section = text.indexOf('\n## ', start + 1);
+  const ends = [next, section].filter((at) => at !== -1);
   return text.slice(start, ends.length === 0 ? undefined : Math.min(...ends));
 }
 
@@ -64,60 +65,48 @@ async function compact(served: Served = {}): Promise<ProviderView> {
   return viewOf(compactSet, served);
 }
 
-describe('the guides on core', () => {
-  it('serve one guide per object class, the index, scripts and tool-search', async () => {
-    const view = await core();
-    const uris = listed(view);
-    for (const name of [
-      'index',
-      'scripts',
-      'tool-search',
-      ...Object.keys(CORE_CLASSES),
-    ]) {
-      assert.ok(uris.includes(uriOf(name)), name);
+describe('the tool hints', () => {
+  it('are the same object-class groups on core and compact, under guide/tools/', async () => {
+    for (const view of [await core(), await compact()]) {
+      const uris = listed(view);
+      for (const group of TOOL_GROUPS) {
+        assert.ok(uris.includes(uriOf(hintOf(group))), group);
+      }
     }
     assert.equal(provider.prefix, 'mcp-abap://guide/');
   });
 
-  it('leave a denied tool out of its class guide', async () => {
-    const open = textOf(await core(), 'class-interface');
-    assert.ok(open.includes('CreateClass'));
-    const text = textOf(
-      await core({ denied: ['CreateClass'] }),
-      'class-interface',
-    );
-    assert.equal(text.includes('CreateClass'), false);
-    assert.ok(text.includes('GetClass'));
+  it('resolve every group on every server kind and transport, but a set without the group’s tools', async () => {
+    const missing: string[] = [];
+    for (const [kind, set] of Object.entries(TOOL_SETS)) {
+      for (const transport of ['stdio', 'http'] as const) {
+        const view = await viewOf(set, { transport });
+        for (const group of TOOL_GROUPS) {
+          if (provider.read(uriOf(hintOf(group)), view) === undefined) {
+            missing.push(`${kind} ${transport} ${group}`);
+          }
+        }
+      }
+    }
+    // The read-only compact set serves no debugger tool at all.
+    assert.deepEqual(missing, [
+      'compact-ro stdio debugger',
+      'compact-ro http debugger',
+    ]);
   });
 
-  it('neither list nor read a class guide whose every tool is denied', async () => {
-    const rap = CORE_CLASSES.rap;
-    assert.ok(rap !== undefined);
-    const view = await core({ denied: rap });
-    assert.equal(listed(view).includes(uriOf('rap')), false);
-    assert.equal(provider.read(uriOf('rap'), view), undefined);
-    assert.equal(textOf(view, 'index').includes(uriOf('rap')), false);
-  });
-
-  it('list in the index exactly the guides served', async () => {
-    for (const view of [
-      await core(),
-      await core({ denied: [...(CORE_CLASSES.rap ?? [])] }),
-      await compact(),
-    ]) {
-      const index = textOf(view, 'index');
-      const inIndex = index
-        .split('\n')
-        .filter((line) => line.startsWith('- `'))
-        .map((line) => line.slice(3, line.indexOf('`', 3)));
-      const served = listed(view).filter((uri) => uri !== uriOf('index'));
-      assert.deepEqual(inIndex, served);
+  it('serve no guide at the old class or operation URIs', async () => {
+    for (const view of [await core(), await compact()]) {
+      for (const name of ['class-interface', 'read', 'change', 'search']) {
+        assert.equal(provider.read(uriOf(name), view), undefined, name);
+        assert.equal(listed(view).includes(uriOf(name)), false, name);
+      }
     }
   });
 
   it('answer nothing for a URI outside the guides', async () => {
     const view = await core();
-    assert.equal(provider.read(uriOf('no-such-guide'), view), undefined);
+    assert.equal(provider.read(uriOf('tools/no-such-group'), view), undefined);
     assert.equal(
       provider.read('mcp-abap://library/analytics', view),
       undefined,
@@ -125,91 +114,128 @@ describe('the guides on core', () => {
   });
 });
 
-describe('the guides on compact', () => {
-  it('serve one guide per operation', async () => {
-    const uris = listed(await compact());
-    for (const name of Object.keys(COMPACT_OPERATIONS)) {
-      assert.ok(uris.includes(uriOf(name)), name);
-    }
-    assert.equal(uris.includes(uriOf('class-interface')), false);
+describe('a tool hint on core', () => {
+  it('leaves a denied tool out', async () => {
+    const open = textOf(await core(), hintOf('class-interface'));
+    assert.ok(open.includes('CreateClass'));
+    const text = textOf(
+      await core({ denied: ['CreateClass'] }),
+      hintOf('class-interface'),
+    );
+    assert.equal(text.includes('CreateClass'), false);
+    assert.ok(text.includes('GetClass'));
   });
 
-  it('show a tool only with the values its registered schema still offers', async () => {
-    const open = blockOf(textOf(await compact(), 'read'), 'HandlerGet');
-    assert.ok(open.includes('`CLASS`'));
+  it('is neither listed, read nor indexed when its every tool is denied', async () => {
+    const view = await core({ denied: CORE_GROUP_TOOLS.rap });
+    assert.equal(listed(view).includes(uriOf(hintOf('rap'))), false);
+    assert.equal(provider.read(uriOf(hintOf('rap')), view), undefined);
+    assert.equal(textOf(view, 'index').includes(uriOf(hintOf('rap'))), false);
+  });
+});
+
+describe('a tool hint on compact', () => {
+  it('lists an object-type tool with the group’s object types only', async () => {
     const block = blockOf(
-      textOf(await compact({ denied: ['HandlerGet.CLASS'] }), 'read'),
+      textOf(await compact(), hintOf('program-include')),
+      'HandlerGet',
+    );
+    assert.ok(block.includes('`PROGRAM`'), block);
+    assert.ok(block.includes('`INCLUDE`'), block);
+    assert.equal(block.includes('`CLASS`'), false, block);
+  });
+
+  it('keeps a tool’s other dispatch field whole', async () => {
+    const block = blockOf(
+      textOf(await compact(), hintOf('class-interface')),
+      'HandlerLock',
+    );
+    const actions = lineOf(block, '- action:');
+    assert.ok(actions?.includes('`lock`') && actions.includes('`unlock`'));
+    assert.ok(lineOf(block, '- object_type:')?.includes('`CLASS`'), block);
+  });
+
+  it('shows a tool only with the values its registered schema still offers', async () => {
+    const block = blockOf(
+      textOf(
+        await compact({ denied: ['HandlerGet.CLASS'] }),
+        hintOf('class-interface'),
+      ),
       'HandlerGet',
     );
     assert.equal(block.includes('`CLASS`'), false);
-    assert.ok(block.includes('`PROGRAM`'));
+    assert.ok(block.includes('`INTERFACE`'));
   });
 
-  it('neither list nor read an operation guide whose every tool is denied', async () => {
-    const tools = (COMPACT_OPERATIONS.debugger ?? []).map(
-      (entry) => entry.tool,
-    );
-    assert.ok(tools.length > 0);
-    const view = await compact({ denied: tools });
-    assert.equal(listed(view).includes(uriOf('debugger')), false);
-    assert.equal(provider.read(uriOf('debugger'), view), undefined);
+  it('is neither listed nor read when its every tool is denied', async () => {
+    const view = await compact({
+      denied: [
+        'HandlerDebugBreakpoints',
+        'HandlerDebugSession',
+        'HandlerDebugStep',
+        'HandlerDebugMaintain',
+        'HandlerDebugBatch',
+      ],
+    });
+    assert.equal(listed(view).includes(uriOf(hintOf('debugger'))), false);
+    assert.equal(provider.read(uriOf(hintOf('debugger')), view), undefined);
   });
 
-  it('count a restricted entry with none of its values left as absent', async () => {
+  it('counts a restricted entry with none of its values left as absent', async () => {
     const view = await compact({
       denied: [
         'HandlerSystem.search_object',
         'HandlerSystem.search_source',
         'HandlerSystem.where_used',
+        'HandlerSystem.keyword_documentation',
       ],
     });
     assert.ok(view.modelTools.has('HandlerSystem'));
-    assert.equal(listed(view).includes(uriOf('search')), false);
-    assert.equal(provider.read(uriOf('search'), view), undefined);
+    assert.equal(listed(view).includes(uriOf(hintOf('search'))), false);
   });
 
-  it('list only the restricted values of a restricted entry', async () => {
-    const block = blockOf(textOf(await compact(), 'search'), 'HandlerSystem');
+  it('lists only the group’s values of a restricted entry', async () => {
+    const block = blockOf(
+      textOf(await compact(), hintOf('search')),
+      'HandlerSystem',
+    );
     for (const value of ['search_object', 'search_source', 'where_used']) {
       assert.ok(block.includes(`\`${value}\``), value);
     }
     assert.equal(block.includes('`package_tree`'), false);
   });
 
-  it('carry the particulars table of change', async () => {
-    const text = textOf(await compact(), 'change');
-    assert.ok(text.includes('| Object type | What is particular |'));
-    assert.ok(text.includes('| `CLASS` |'));
-    // A pipe inside a note is escaped, so every row keeps its two cells.
-    assert.ok(text.includes('`GROUP\\|MODULE`'), text);
-  });
-
-  it('list a value only a script may use under scripts, not under the model', async () => {
+  it('lists a value only a script may use under scripts, not under the model', async () => {
     const view = await compact({ scriptOnly: ['HandlerGet.CLASS'] });
-    const block = blockOf(textOf(view, 'read'), 'HandlerGet');
+    const block = blockOf(
+      textOf(view, hintOf('class-interface')),
+      'HandlerGet',
+    );
     const model = lineOf(block, '- object_type:');
     const script = lineOf(block, '- From a script only:');
     assert.ok(model !== undefined && script !== undefined, block);
     assert.equal(model.includes('`CLASS`'), false);
-    assert.ok(model.includes('`PROGRAM`'));
+    assert.ok(model.includes('`INTERFACE`'));
     assert.ok(script.includes('`CLASS`'));
   });
 
-  it('give an example of each tool’s arguments', async () => {
-    const block = blockOf(textOf(await compact(), 'read'), 'HandlerGetPartial');
-    assert.ok(
-      lineOf(block, '- Example: `HandlerGetPartial({ object_type:') !==
-        undefined,
-      block,
+  it('gives an example of a tool’s arguments within the group', async () => {
+    const block = blockOf(
+      textOf(await compact(), hintOf('program-include')),
+      'HandlerGetPartial',
+    );
+    assert.equal(
+      lineOf(block, '- Example:'),
+      "- Example: `HandlerGetPartial({ object_type: 'PROGRAM', object_name: 'ZDEMO' })`",
     );
   });
 });
 
-describe('the guides on tiny', () => {
-  it('show a script-only tool with its call from a script', async () => {
+describe('a tool hint on tiny', () => {
+  it('shows a script-only tool with its call from a script', async () => {
     const view = await viewOf(tinyToolSet);
     assert.equal(view.modelTools.has('GetClass'), false);
-    const text = textOf(view, 'class-interface');
+    const text = textOf(view, hintOf('class-interface'));
     assert.ok(text.includes("mcp.call('GetClass', {"), text.slice(0, 2000));
   });
 });
@@ -277,11 +303,11 @@ describe('fixed words name a tool only where the caller has it', () => {
     assert.equal(text.includes('ReadResource'), false);
   });
 
-  it('a compact tool carries no description sentence, only its values and example', async () => {
+  it('a compact tool with dispatch values carries no description sentence', async () => {
     const view = await compact({
       denied: ['HandlerSystem.search_source', 'HandlerSystem.where_used'],
     });
-    const block = blockOf(textOf(view, 'search'), 'HandlerSystem');
+    const block = blockOf(textOf(view, hintOf('search')), 'HandlerSystem');
     const lines = block.split('\n').filter((line) => line !== '');
     assert.equal(lines[0], '### HandlerSystem');
     for (const line of lines.slice(1)) assert.ok(line.startsWith('- '), line);
@@ -309,14 +335,12 @@ describe('fixed words name a tool only where the caller has it', () => {
     const coreText = textOf(await core({ denied: ['DebugWait'] }), 'scripts');
     assert.equal(coreText.includes('DebugWait'), false, coreText);
   });
-});
 
-describe('the re-review', () => {
   it('a compact run example takes script_uri only where the caller may run by URI', async () => {
-    const open = textOf(await compact(), 'scripts-resources');
+    const open = textOf(await compact(), hintOf('scripts-resources'));
     assert.ok(blockOf(open, 'HandlerScriptRun').includes('script_uri'));
     const view = await compact({ denied: ['ReadResource'] });
-    const text = textOf(view, 'scripts-resources');
+    const text = textOf(view, hintOf('scripts-resources'));
     for (const tool of ['HandlerScriptRun', 'HandlerScriptRuns']) {
       const block = blockOf(text, tool);
       assert.equal(block.includes('script_uri'), false, block);
@@ -341,7 +365,10 @@ describe('the re-review', () => {
     const view = await compact();
     const tool = view.modelTools.get('HandlerUnitTestRun');
     assert.ok(tool !== undefined);
-    const block = blockOf(textOf(view, 'check-test'), 'HandlerUnitTestRun');
+    const block = blockOf(
+      textOf(view, hintOf('class-interface')),
+      'HandlerUnitTestRun',
+    );
     const lines = block.split('\n').filter((line) => line !== '');
     assert.equal(lines[0], '### HandlerUnitTestRun');
     assert.ok(lines[1] !== undefined && !lines[1].startsWith('- '), block);
@@ -350,11 +377,12 @@ describe('the re-review', () => {
 });
 
 describe('the instruction lines', () => {
-  it('name the index and the scripts guide', () => {
+  it('name the index, its layers and the scripts guide', () => {
     for (const setKind of ['core', 'compact'] as const) {
       const lines = provider.instructionLines?.(setKind) ?? [];
       assert.equal(lines.length, 2);
       assert.ok(lines[0]?.includes('mcp-abap://guide/index'));
+      assert.ok(lines[0]?.includes('use cases'));
       assert.ok(lines[1]?.includes('mcp-abap://guide/scripts'));
     }
   });

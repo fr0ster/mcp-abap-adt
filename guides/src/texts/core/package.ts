@@ -1,4 +1,4 @@
-/** The handwritten text of a guide: its order of steps and its pitfalls. */
+/** The handwritten text of a tool hint: what is particular to its group. */
 export const packageText = `A package holds objects and subpackages. Read its contents for one level, the package tree for the
 whole hierarchy.
 

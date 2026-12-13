@@ -61,12 +61,21 @@ export async function runScript(
     };
     server.calls.push(recorded);
     setImmediate(() => {
-      const result = server.answer(call.name, call.args);
-      clock += 1;
-      recorded.end = clock;
-      busy.delete(session);
-      pump?.answer(call.id, JSON.stringify(result));
-      turn(session);
+      server.answer(call.name, call.args).then(
+        (result) => {
+          clock += 1;
+          recorded.end = clock;
+          busy.delete(session);
+          pump?.answer(call.id, JSON.stringify(result));
+          turn(session);
+        },
+        (thrown: unknown) =>
+          resolveEnd({
+            type: 'failed',
+            error: { message: `the fake server threw: ${String(thrown)}` },
+            log: [],
+          }),
+      );
     });
   };
 

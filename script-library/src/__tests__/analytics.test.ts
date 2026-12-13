@@ -16,6 +16,12 @@ import type {
   JsonObject,
   JsonValue,
 } from '../../../script-runs/src/runner/wire';
+import {
+  CLASS_IMPLEMENTATIONS,
+  fixture,
+  PROGRAM,
+  world,
+} from '../../../src/__tests__/helpers/sourcePartsWorld';
 import { parseHeader, scriptLibraryProvider, shippedLibrary } from '../index';
 import {
   CODE_UNITS,
@@ -23,6 +29,8 @@ import {
   FixtureServer,
   type FixtureUnit,
   PACKAGE,
+  R_MAIN,
+  R_TOP,
 } from './fixtures/analyticsCorpus';
 import { overlapOnDistinctKeys, runScript } from './quickjsRun';
 import { compactSet, viewOf } from './stand';
@@ -354,3 +362,174 @@ describe('the analytics catalog', () => {
     }
   });
 });
+
+/** The candidates a corpus listed, as `kind: statement`. */
+function candidatesOf(server: FixtureServer, answer: JsonObject): string[] {
+  const uri = stringOf(answer.candidates_uri);
+  return listOf(resourceJson(server, uri).candidates)
+    .map((candidate) => {
+      const each = objectOf(candidate);
+      return `${stringOf(each.kind)}: ${stringOf(each.statement)}`;
+    })
+    .sort();
+}
+
+/** The graph `name` writes for the corpus `index` on `server`. */
+async function graphOf(
+  set: SetName,
+  name: string,
+  server: FixtureServer,
+  index: string,
+): Promise<JsonObject> {
+  const answer = objectOf(
+    await runScript(codeOf(set, name), { index }, server),
+  );
+  return resourceJson(server, stringOf(answer.graph_uri));
+}
+
+for (const set of SETS) {
+  describe(`analytics/${set}: dynamic calls, chains, templates, types`, () => {
+    it('lists each dynamic call as a candidate and makes none an edge; reads chain members, template expressions, and a SUBMIT as a program', async () => {
+      const server = new FixtureServer();
+      const answer = await corpusOf(set, server, {
+        objects: [
+          { type: 'PROG', name: 'ZFIX_Q' },
+          { type: 'CLAS', name: 'ZDEST' },
+        ],
+      });
+      assert.deepEqual(candidatesOf(server, answer), [
+        'CALL FUNCTION <var>: CALL FUNCTION lv_func',
+        'CALL METHOD (…): CALL METHOD zcl_target=>(lv_method)',
+        'PERFORM (…) IN PROGRAM: PERFORM f1 IN PROGRAM (lv_program) IF FOUND',
+      ]);
+      const index = stringOf(answer.index_uri);
+      const calls = edgesOf(await graphOf(set, 'call-graph', server, index));
+      const start = 'PROG ZFIX_Q / event START-OF-SELECTION';
+      assert.deepEqual(
+        calls.sort(),
+        [`${start} → ZCL_HIDDEN / method RUN`, `${start} → function Z_STATIC`],
+        JSON.stringify(calls),
+      );
+      const uses = edgesOf(
+        await graphOf(set, 'dependency-graph', server, index),
+      );
+      assert.deepEqual(
+        uses.sort(),
+        [
+          'PROG ZFIX_Q → FUNC Z_STATIC',
+          'PROG ZFIX_Q → PROG ZDEST',
+          'PROG ZFIX_Q → ZCL_HIDDEN',
+        ],
+        JSON.stringify(uses),
+      );
+    });
+  });
+
+  describe(`analytics/${set}: event blocks read across INCLUDEs`, () => {
+    it('keeps each segment’s include and lines, and calls a part with a gap incomplete code, its gap and SAP’s error counted', async () => {
+      const server = new FixtureServer();
+      const answer = await corpusOf(set, server, {
+        objects: [{ type: 'PROG', name: 'ZFIX_R' }],
+      });
+      const whole = server.described(
+        'PROG ZFIX_R / event START-OF-SELECTION: full code',
+      );
+      assert.ok(whole !== undefined);
+      assert.equal(
+        whole.text,
+        "START-OF-SELECTION.\n  INCLUDE zfix_r_top.\n  WRITE 'top'.\n  SUBMIT (lv_report).",
+      );
+      assert.ok(
+        server.described(
+          'PROG ZFIX_R / event END-OF-SELECTION: incomplete code',
+        ) !== undefined,
+      );
+      assert.equal(
+        server.described('PROG ZFIX_R / event END-OF-SELECTION: full code'),
+        undefined,
+      );
+      assert.equal(answer.gaps, 1);
+      const index = resourceJson(server, stringOf(answer.index_uri));
+      const units = listOf(index.units).map(objectOf);
+      const [start, end] = units;
+      assert.ok(start !== undefined && end !== undefined);
+      assert.deepEqual(start.segments, [
+        { include: R_MAIN, first_line: 4, last_line: 5, unit_line: 1 },
+        { include: R_TOP, first_line: 1, last_line: 2, unit_line: 3 },
+      ]);
+      assert.equal(start.complete, true);
+      assert.equal(end.complete, false);
+      const [gap] = listOf(index.gaps).map(objectOf);
+      assert.ok(gap !== undefined);
+      assert.equal(gap.code, 'ExceptionResourceNotFound');
+      assert.equal(gap.include, R_MAIN);
+      assert.equal(gap.line, 9);
+      const [candidate] = listOf(
+        resourceJson(server, stringOf(answer.candidates_uri)).candidates,
+      ).map(objectOf);
+      assert.ok(candidate !== undefined);
+      assert.equal(candidate.statement, 'SUBMIT (lv_report)');
+      assert.equal(candidate.line, 4);
+      assert.equal(candidate.include, R_TOP);
+      assert.equal(candidate.include_line, 2);
+      for (const name of ['dependency-graph', 'call-graph']) {
+        const graph = await graphOf(
+          set,
+          name,
+          server,
+          stringOf(answer.index_uri),
+        );
+        assert.deepEqual(graph.incomplete_units, [
+          'PROG ZFIX_R / event END-OF-SELECTION',
+        ]);
+      }
+    });
+  });
+
+  describe(`analytics/${set}: over the served outline and parts reads`, () => {
+    it('reads the local methods GO (program) and HELP (class) as units, with their calls', async () => {
+      const program = fixture('zprog.abap.txt').replace(
+        "    WRITE 'go'.",
+        '    PERFORM calc.',
+      );
+      const helper = fixture('zcl_implementations.abap.txt').replace(
+        '    RETURN.',
+        '    zcl_target=>run( ).',
+      );
+      const server = new FixtureServer(
+        world({
+          texts: { [PROGRAM]: program, [CLASS_IMPLEMENTATIONS]: helper },
+        }),
+      );
+      const answer = await corpusOf(set, server, {
+        objects: [
+          { type: 'PROG', name: 'ZPROG' },
+          { type: 'CLAS', name: 'ZMCP_D1_276D_CL' },
+        ],
+      });
+      const go = server.described('PROG ZPROG / method LCL=>GO: full code');
+      assert.ok(go !== undefined, 'GO is a unit');
+      assert.ok(go.text.includes('PERFORM calc.'), go.text);
+      const help = server.described(
+        'CLAS ZMCP_D1_276D_CL / method LCL_HELPER=>HELP: full code',
+      );
+      assert.ok(help !== undefined, 'HELP is a unit');
+      assert.equal(answer.gaps, 0);
+      const index = stringOf(answer.index_uri);
+      const calls = edgesOf(await graphOf(set, 'call-graph', server, index));
+      for (const edge of [
+        'PROG ZPROG / method LCL=>GO → PROG ZPROG / form CALC',
+        'CLAS ZMCP_D1_276D_CL / method LCL_HELPER=>HELP → ZCL_TARGET / method RUN',
+      ]) {
+        assert.ok(calls.includes(edge), JSON.stringify(calls));
+      }
+      const uses = edgesOf(
+        await graphOf(set, 'dependency-graph', server, index),
+      );
+      assert.ok(
+        uses.includes('CLAS ZMCP_D1_276D_CL → ZCL_TARGET'),
+        JSON.stringify(uses),
+      );
+    });
+  });
+}

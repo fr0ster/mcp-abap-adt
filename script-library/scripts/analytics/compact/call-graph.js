@@ -1,12 +1,12 @@
 /**
  * @summary Builds the call graph of a corpus: which unit calls which —
  * PERFORM, CALL FUNCTION with a literal name, static method calls and the
- * calls of a class's own methods — read from the code of its units. A call
- * by a name held in a variable is no edge; a call through an instance
+ * calls of a class's own methods — read from the code of its units. A
+ * dynamic call the corpus listed is no edge; a call through an instance
  * reference is listed as unresolved.
  * @arg index string The URI of the corpus index the corpus script answered (index_uri).
- * @arg parallel number How many session keys the script uses, keys 0 to parallel - 1 (default 1).
- * @returns { graph_uri, nodes, edges, unresolved }: the URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, unresolved }; read it with ReadResource.
+ * @arg [parallel] number How many session keys the script uses, keys 0 to parallel - 1 (default 1).
+ * @returns { graph_uri, nodes, edges, unresolved }: the URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units }; read it with ReadResource.
  * @calls ReadResource
  * @calls WriteResource
  * @set compact
@@ -104,33 +104,60 @@ function templateEnd(code, start) {
   return code.length;
 }
 
+/** The ranges of the expressions a string template embeds (`{ … }`), from `start` to `end`. */
+function embeddedRanges(code, start, end) {
+  const ranges = [];
+  let at = start + 1;
+  while (at < end - 1) {
+    const c = code[at];
+    if (c === '\\') {
+      at += 2;
+    } else if (c === '{') {
+      let depth = 1;
+      let to = at + 1;
+      while (to < end && depth > 0) {
+        const d = code[to];
+        if (d === '{') depth += 1;
+        else if (d === '}') depth -= 1;
+        else if (d === '|') {
+          to = templateEnd(code, to);
+          continue;
+        } else if (d === "'" || d === '`') {
+          to += 1;
+          while (to < end && code[to] !== d) to += 1;
+        }
+        if (depth > 0) to += 1;
+      }
+      ranges.push([at + 1, to]);
+      at = to + 1;
+    } else {
+      at += 1;
+    }
+  }
+  return ranges;
+}
+
 /**
- * The statements of `code`: each its tokens ({ v: upper-case value, raw,
- * line, glued: no space before it, word, literal }), its first line and its
- * text, the tokens as written. Comments are dropped.
+ * The tokens of `code`, whose first line is `firstLine`: each { v (the
+ * upper-case value), raw, line, glued (no space before it), word?,
+ * literal? }; a period is a token `.`. Comments are dropped; a string
+ * template is one literal, followed by the tokens of the expressions it
+ * embeds.
  */
-function statementsOf(code) {
-  const statements = [];
-  let tokens = [];
+function tokensOf(code, firstLine) {
+  const out = [];
   let at = 0;
-  let line = 1;
+  let line = firstLine;
   let lineStart = 0;
   let spaced = true;
   const push = (token) => {
-    tokens.push({ ...token, glued: !spaced && tokens.length > 0 });
+    out.push({ ...token, glued: !spaced });
     spaced = false;
   };
-  const end = () => {
-    if (tokens.length > 0) {
-      const text = tokens
-        .map((token, i) => (i === 0 || token.glued ? '' : ' ') + token.raw)
-        .join('');
-      statements.push({ tokens, line: tokens[0].line, text });
-    }
-    tokens = [];
-  };
   const linesIn = (from, to) => {
-    for (let i = from; i < to; i += 1) if (code[i] === '\n') line += 1;
+    let count = 0;
+    for (let i = from; i < to; i += 1) if (code[i] === '\n') count += 1;
+    return count;
   };
   while (at < code.length) {
     const c = code[at];
@@ -146,7 +173,6 @@ function statementsOf(code) {
       while (at < code.length && code[at] !== '\n') at += 1;
       spaced = true;
     } else if (c === "'" || c === '`') {
-      const first = line;
       let to = at + 1;
       let value = '';
       while (to < code.length) {
@@ -157,15 +183,20 @@ function statementsOf(code) {
         value += code[to];
         to += 1;
       }
-      linesIn(at, to);
-      push({ v: value, raw: code.slice(at, to + 1), line: first, literal: true });
+      push({ v: value, raw: code.slice(at, to + 1), line, literal: true });
+      line += linesIn(at, to);
       at = to + 1;
     } else if (c === '|') {
-      const first = line;
       const to = templateEnd(code, at);
-      linesIn(at, to);
-      push({ v: '', raw: code.slice(at, to), line: first, literal: true });
+      push({ v: '', raw: code.slice(at, to), line, literal: true });
+      for (const [from, end] of embeddedRanges(code, at, to)) {
+        for (const token of tokensOf(code.slice(from, end), line + linesIn(at, from))) {
+          out.push(token);
+        }
+      }
+      line += linesIn(at, to);
       at = to;
+      spaced = true;
     } else if (isWordChar(c) || (c === '/' && isWordChar(code[at + 1] ?? ''))) {
       let to = at + 1;
       while (to < code.length) {
@@ -180,37 +211,112 @@ function statementsOf(code) {
     } else if ((c === '=' || c === '-') && code[at + 1] === '>') {
       push({ v: `${c}>`, raw: `${c}>`, line });
       at += 2;
-    } else if (c === '.') {
-      at += 1;
-      end();
-      spaced = true;
     } else {
       push({ v: c, raw: c, line });
       at += 1;
     }
   }
+  return out;
+}
+
+/** A statement of `tokens`: its tokens, the line of its first token and its text as written. */
+function statementOf(tokens) {
+  const text = tokens
+    .map((token, i) => (i === 0 || token.glued ? '' : ' ') + token.raw)
+    .join('');
+  return { tokens, line: tokens[0].line, text };
+}
+
+/**
+ * The statements of `code`, one per period; a chain (`A: b, c.`) gives one
+ * statement per member, each the prefix and the member (`A b`, `A c`), on
+ * the member's line.
+ */
+function statementsOf(code) {
+  const statements = [];
+  let tokens = [];
+  const end = () => {
+    if (tokens.length === 0) return;
+    const colon = tokens.findIndex((token) => !token.literal && token.v === ':');
+    if (colon === -1) {
+      statements.push(statementOf(tokens));
+    } else {
+      const prefix = tokens.slice(0, colon);
+      let member = [];
+      let depth = 0;
+      const close = () => {
+        if (member.length > 0) {
+          const [first, ...rest] = member;
+          statements.push({
+            ...statementOf([...prefix, { ...first, glued: false }, ...rest]),
+            line: first.line,
+          });
+        }
+        member = [];
+      };
+      for (const token of tokens.slice(colon + 1)) {
+        if (!token.literal && token.v === '(') depth += 1;
+        if (!token.literal && token.v === ')') depth -= 1;
+        if (depth === 0 && !token.literal && token.v === ',') close();
+        else member.push(token);
+      }
+      close();
+    }
+    tokens = [];
+  };
+  for (const token of tokensOf(code, 1)) {
+    if (!token.literal && !token.word && token.v === '.') end();
+    else tokens.push(token);
+  }
   end();
   return statements;
 }
 
+// ---- the corpus ---------------------------------------------------------------
+
 /** The upper-case word at `at`, or undefined for anything else. */
 const word = (tokens, at) => (tokens[at]?.word ? tokens[at].v : undefined);
 
-// ---- the graph ----------------------------------------------------------------
+/** An object's node id: its main type and name. */
+const objectId = (type, name) => `${type.slice(0, 4)} ${name}`;
+
+/** Where line `line` of a unit stands: its include and the line there. */
+function placeOf(segments, line) {
+  for (const segment of segments) {
+    const offset = line - segment.unit_line;
+    if (offset >= 0 && segment.first_line !== null && segment.first_line + offset <= segment.last_line) {
+      return { include: segment.include, include_line: segment.first_line + offset };
+    }
+  }
+  return {};
+}
 
 const index = JSON.parse(await readText(args.index, 0));
+const candidateList = JSON.parse(await readText(index.candidates_uri, 0)).candidates;
+/** The dynamic calls the corpus listed: never an edge. */
+const dynamicStatements = new Set(
+  candidateList.map((candidate) => `${candidate.unit}\n${candidate.line}\n${candidate.statement}`),
+);
+const isDynamic = (unit, statement) =>
+  dynamicStatements.has(`${unit}\n${statement.line}\n${statement.text}`);
+/** The units the corpus could not read whole: analysed as read, and listed. */
+const incompleteUnits = index.units.filter((unit) => !unit.complete).map((unit) => unit.unit);
+
+// ---- the graph ----------------------------------------------------------------
+
 const texts = await inLanes(index.units, async (unit, key) => ({
   unit,
   text: await readText(unit.uri, key),
 }));
 
 const nodes = new Map();
-/** Methods by `OBJECT|CLASS|METHOD`, forms by `OBJECT|FORM`, function modules by name. */
+/** Methods by `OBJECT ID|CLASS|METHOD`, forms by `OBJECT ID|FORM`, function modules by name. */
 const methods = new Map();
 const forms = new Map();
 const functions = new Map();
-const objectTypes = new Map();
+const objectIds = new Set(index.objects.map((object) => objectId(object.object_type, object.object_name)));
 for (const unit of index.units) {
+  const owner = objectId(unit.object_type, unit.object_name);
   nodes.set(unit.unit, {
     id: unit.unit,
     object_type: unit.object_type,
@@ -219,16 +325,16 @@ for (const unit of index.units) {
     part: unit.part,
     uri: unit.uri,
     in_corpus: true,
+    complete: unit.complete,
   });
   if (unit.level === 'method') {
-    methods.set(`${unit.object_name}|${unit.class}|${unit.name}`, unit.unit);
+    methods.set(`${owner}|${unit.class}|${unit.name}`, unit.unit);
   } else if (unit.level === 'form') {
-    forms.set(`${unit.object_name}|${unit.name}`, unit.unit);
+    forms.set(`${owner}|${unit.name}`, unit.unit);
   } else if (unit.level === 'function') {
     functions.set(unit.name, unit.unit);
   }
 }
-for (const object of index.objects) objectTypes.set(object.object_name, object.object_type);
 
 /** A node outside the corpus, made once. */
 function outside(id, fields) {
@@ -236,23 +342,23 @@ function outside(id, fields) {
   return id;
 }
 
-/** The object a program name means: a program of the corpus, or a function group's SAPL… program. */
+/** The object id a program name means: a program of the corpus, or a function group's SAPL… program. */
 function programObject(name) {
-  if (objectTypes.has(name)) return name;
-  if (name.startsWith('SAPL') && objectTypes.get(name.slice(4)) === 'FUGR/F') {
-    return name.slice(4);
+  if (objectIds.has(`PROG ${name}`)) return `PROG ${name}`;
+  if (name.startsWith('SAPL') && objectIds.has(`FUGR ${name.slice(4)}`)) {
+    return `FUGR ${name.slice(4)}`;
   }
   return undefined;
 }
 
-/** The node `CLASS=>METHOD` reaches from `object`: a local class first, then a global one. */
-function staticMethod(object, owner, method) {
+/** The node `CLASS=>METHOD` reaches from the object `owner`: a local class first, then a global one. */
+function staticMethod(owner, className, method) {
   return (
-    methods.get(`${object}|${owner}|${method}`) ??
-    methods.get(`${owner}|${owner}|${method}`) ??
-    outside(`${owner} / method ${method}`, {
+    methods.get(`${owner}|${className}|${method}`) ??
+    methods.get(`CLAS ${className}|${className}|${method}`) ??
+    outside(`${className} / method ${method}`, {
       object_type: null,
-      object_name: owner,
+      object_name: className,
       level: 'method',
       part: method,
     })
@@ -276,37 +382,47 @@ function edge(from, to, kind, line) {
 
 for (const { unit, text } of texts) {
   const from = unit.unit;
-  const object = unit.object_name;
+  const owner = objectId(unit.object_type, unit.object_name);
   const ownClass = unit.class;
-  const lineOf = (token) => token.line;
   for (const statement of statementsOf(text)) {
+    if (isDynamic(from, statement)) continue;
     const tokens = statement.tokens;
     const first = word(tokens, 0);
     const second = word(tokens, 1);
-    if (first === 'CALL' && second === 'FUNCTION' && tokens[2]?.literal) {
+    if (first === 'CALL' && second === 'FUNCTION') {
+      if (!tokens[2]?.literal) continue;
       const name = tokens[2].v.toUpperCase();
       const to =
         functions.get(name) ??
         outside(`function ${name}`, { object_type: null, object_name: null, level: 'function', part: name });
-      edge(from, to, 'function', lineOf(tokens[0]));
+      edge(from, to, 'function', tokens[0].line);
       continue;
     }
-    if (first === 'PERFORM' && second !== undefined) {
+    if (first === 'PERFORM') {
+      if (second === undefined) continue;
       let program;
-      if (tokens[2]?.v === '(' && tokens[2].glued && tokens[4]?.v === ')') program = word(tokens, 3);
-      for (let at = 2; at < tokens.length; at += 1) {
-        if (word(tokens, at) === 'IN' && word(tokens, at + 1) === 'PROGRAM') program = word(tokens, at + 2);
+      let named = true;
+      if (tokens[2]?.v === '(' && tokens[2].glued) {
+        program = word(tokens, 3);
+        named = program !== undefined;
       }
-      const owner = program === undefined ? object : programObject(program);
+      for (let at = 2; at < tokens.length; at += 1) {
+        if (word(tokens, at) === 'IN' && word(tokens, at + 1) === 'PROGRAM') {
+          program = word(tokens, at + 2);
+          named = program !== undefined;
+        }
+      }
+      if (!named) continue;
+      const target = program === undefined ? owner : programObject(program);
       const to =
-        (owner === undefined ? undefined : forms.get(`${owner}|${second}`)) ??
-        outside(`${program ?? object} / form ${second}`, {
+        (target === undefined ? undefined : forms.get(`${target}|${second}`)) ??
+        outside(`${program ?? unit.object_name} / form ${second}`, {
           object_type: null,
-          object_name: program ?? object,
+          object_name: program ?? unit.object_name,
           level: 'form',
           part: second,
         });
-      edge(from, to, 'perform', lineOf(tokens[0]));
+      edge(from, to, 'perform', tokens[0].line);
       continue;
     }
     const explicit = first === 'CALL' && second === 'METHOD';
@@ -320,14 +436,15 @@ for (const { unit, text } of texts) {
         if (method === undefined) continue;
         const called = (explicit && at === 2) || (tokens[at + 3]?.v === '(' && tokens[at + 3].glued);
         if (!called) continue;
+        const line = tokens[at].line;
         if (arrow === '=>') {
-          edge(from, staticMethod(object, name, method), 'method', lineOf(tokens[at]));
+          edge(from, staticMethod(owner, name, method), 'method', line);
         } else if (name === 'ME' && ownClass !== undefined) {
-          const to = methods.get(`${object}|${ownClass}|${method}`);
-          if (to !== undefined) edge(from, to, 'method', lineOf(tokens[at]));
-          else unresolved.push({ from, call: `me->${method}`, line: lineOf(tokens[at]), reason: 'not a method of the class in the corpus' });
+          const to = methods.get(`${owner}|${ownClass}|${method}`);
+          if (to !== undefined) edge(from, to, 'method', line);
+          else unresolved.push({ from, call: `me->${method.toLowerCase()}`, line, reason: 'not a method of the class in the corpus' });
         } else {
-          unresolved.push({ from, call: `${name.toLowerCase()}->${method}`, line: lineOf(tokens[at]), reason: 'an instance reference: its class is known at run time' });
+          unresolved.push({ from, call: `${name.toLowerCase()}->${method.toLowerCase()}`, line, reason: 'an instance reference: its class is known at run time' });
         }
         at += 2;
         continue;
@@ -337,8 +454,8 @@ for (const { unit, text } of texts) {
       if (CONSTRUCTORS.has(before ?? '')) continue;
       const bare = (explicit && at === 2) || (tokens[at + 1]?.v === '(' && tokens[at + 1].glued);
       if (!bare) continue;
-      const to = methods.get(`${object}|${ownClass}|${name}`);
-      if (to !== undefined) edge(from, to, 'method', lineOf(tokens[at]));
+      const to = methods.get(`${owner}|${ownClass}|${name}`);
+      if (to !== undefined) edge(from, to, 'method', tokens[at].line);
     }
   }
 }
@@ -349,6 +466,7 @@ const graph = {
   nodes: [...nodes.values()],
   edges: [...edges.values()],
   unresolved,
+  incomplete_units: incompleteUnits,
 };
 const saved = await call(
   'WriteResource',

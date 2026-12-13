@@ -9,17 +9,50 @@
  * - `ZFIX_P`'s `START-OF-SELECTION` calls its FORM `F1` by `PERFORM f1`
  *   and a function module by a name in a variable (`CALL FUNCTION lv_name`).
  *
+ * Beside the package, read by an object list:
+ * - `ZFIX_Q`, whose `START-OF-SELECTION` holds dynamic calls (a PERFORM in
+ *   a program held in a variable, a method name held in a variable, a
+ *   chain of a dynamic and a literal function call), a call inside a string
+ *   template and a `SUBMIT` of a program that shares its name with the
+ *   class `ZDEST`;
+ * - `ZFIX_R`, whose two event blocks cross INCLUDEs: one read whole, one
+ *   with an INCLUDE SAP did not answer (`complete: false`).
+ *
  * The answers carry what the scripts read of the real tools' structured
- * answers (`structuredContent.answer`, `kind: 'answer'`, its `data`).
+ * answers (`structuredContent.answer`, `kind: 'answer'`, its `data`), the
+ * expanded parts as `handleGetSourcePart` shapes them.
  * Made-up names only.
+ *
+ * Given a connection, the fake answers the outline and parts reads with the
+ * served tool entries over it instead (`servedEntries`).
  */
-import type {
-  JsonValue,
-  McpResult,
+import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
+import {
+  type JsonValue,
+  type McpResult,
+  readParentMessage,
 } from '../../../../script-runs/src/runner/wire';
+import { servedEntries } from '../../../../src/__tests__/helpers/servedEntries';
+
+/** A piece of an expanded part: lines of an include, or an INCLUDE not read. */
+export type FixtureSegment =
+  | {
+      readonly kind: 'source';
+      readonly include: string;
+      readonly firstLine: number;
+      readonly text: string;
+    }
+  | {
+      readonly kind: 'gap';
+      readonly include: string;
+      readonly line: number;
+      readonly name: string;
+    };
 
 /** One unit of code: what its outline element and its part answer. */
 export interface FixtureUnit {
+  /** An expanded part's pieces, in reading order; its `text` is their source joined. */
+  readonly segments?: readonly FixtureSegment[];
   readonly type: string;
   readonly name: string;
   readonly scope: readonly string[];
@@ -127,6 +160,126 @@ export const OBJECTS: readonly FixtureObject[] = [
   },
 ];
 
+const Q_INCLUDE = '/sap/bc/adt/programs/programs/zfix_q/source/main';
+const Q_START = [
+  'START-OF-SELECTION.',
+  '  PERFORM f1 IN PROGRAM (lv_program) IF FOUND.',
+  '  CALL METHOD zcl_target=>(lv_method).',
+  "  CALL FUNCTION: lv_func, 'Z_STATIC'.",
+  '  lv_text = |{ zcl_hidden=>run( ) }|.',
+  '  SUBMIT zdest AND RETURN.',
+].join('\n');
+
+const R_MAIN = '/sap/bc/adt/programs/programs/zfix_r/source/main';
+const R_TOP = '/sap/bc/adt/programs/includes/zfix_r_top/source/main';
+const R_SUB = '/sap/bc/adt/programs/includes/zfix_r_sub/source/main';
+const R_START: readonly FixtureSegment[] = [
+  {
+    kind: 'source',
+    include: R_MAIN,
+    firstLine: 4,
+    text: 'START-OF-SELECTION.\n  INCLUDE zfix_r_top.',
+  },
+  {
+    kind: 'source',
+    include: R_TOP,
+    firstLine: 1,
+    text: "  WRITE 'top'.\n  SUBMIT (lv_report).",
+  },
+];
+const R_END: readonly FixtureSegment[] = [
+  {
+    kind: 'source',
+    include: R_MAIN,
+    firstLine: 8,
+    text: 'END-OF-SELECTION.\n  INCLUDE zfix_r_sub.',
+  },
+  { kind: 'gap', include: R_MAIN, line: 9, name: 'ZFIX_R_SUB' },
+];
+const joined = (segments: readonly FixtureSegment[]): string =>
+  segments
+    .flatMap((each) => (each.kind === 'source' ? [each.text] : []))
+    .join('\n');
+
+/** The objects read by an object list only: the dynamic calls, the type clash, the INCLUDEs. */
+export const LISTED: readonly FixtureObject[] = [
+  {
+    type: 'PROG/P',
+    compact: 'PROGRAM',
+    name: 'ZFIX_Q',
+    include: Q_INCLUDE,
+    declarations: ['FORM f1.'],
+    units: [
+      {
+        type: 'PROG/PE',
+        name: 'START-OF-SELECTION',
+        scope: [],
+        occurrence: 1,
+        ref: 'ref-q-start',
+        firstLine: 3,
+        text: Q_START,
+      },
+      {
+        type: 'PROG/PU',
+        name: 'F1',
+        scope: [],
+        ref: 'ref-q-f1',
+        firstLine: 12,
+        text: P_F1,
+      },
+    ],
+  },
+  {
+    type: 'CLAS/OC',
+    compact: 'CLASS',
+    name: 'ZDEST',
+    include: '/sap/bc/adt/oo/classes/zdest/source/main',
+    declarations: ['METHODS run.'],
+    units: [
+      {
+        type: 'CLAS/OM',
+        name: 'RUN',
+        scope: ['ZDEST'],
+        side: 'implementation',
+        ref: 'ref-dest-run',
+        firstLine: 9,
+        text: B_RUN,
+      },
+    ],
+  },
+  {
+    type: 'PROG/P',
+    compact: 'PROGRAM',
+    name: 'ZFIX_R',
+    include: R_MAIN,
+    declarations: [],
+    units: [
+      {
+        type: 'PROG/PE',
+        name: 'START-OF-SELECTION',
+        scope: [],
+        occurrence: 1,
+        ref: 'ref-r-start',
+        firstLine: 4,
+        text: joined(R_START),
+        segments: R_START,
+      },
+      {
+        type: 'PROG/PE',
+        name: 'END-OF-SELECTION',
+        scope: [],
+        occurrence: 1,
+        ref: 'ref-r-end',
+        firstLine: 8,
+        text: joined(R_END),
+        segments: R_END,
+      },
+    ],
+  },
+];
+
+export { R_MAIN, R_SUB, R_TOP };
+
 /** The units the corpus reads: every one but a method's definition. */
 export const CODE_UNITS: readonly {
   readonly object: FixtureObject;
@@ -220,7 +373,53 @@ function packageContents(): McpResult {
 }
 
 function objectNamed(name: string | undefined): FixtureObject | undefined {
-  return OBJECTS.find((object) => object.name === name);
+  return [...OBJECTS, ...LISTED].find((object) => object.name === name);
+}
+
+/** An expanded part as `handleGetSourcePart` shapes it: a gap SAP refused carries its error. */
+function expanded(
+  object: FixtureObject,
+  unit: FixtureUnit,
+  segments: readonly FixtureSegment[],
+  index: number,
+): JsonValue {
+  return {
+    kind: 'expanded',
+    target_index: index,
+    address: {
+      type: unit.type,
+      name: unit.name,
+      include: object.include,
+      scope: [...unit.scope],
+      side: 'implementation',
+    },
+    header: unit.name,
+    complete: segments.every((each) => each.kind === 'source'),
+    segments: segments.map((each) =>
+      each.kind === 'source'
+        ? {
+            kind: 'source',
+            include: each.include,
+            first_line: each.firstLine,
+            last_line: each.firstLine + each.text.split('\n').length - 1,
+            text: each.text,
+          }
+        : {
+            kind: 'gap',
+            include: each.include,
+            line: each.line,
+            name: each.name,
+            reason: 'sap',
+            error: {
+              object_type: 'PROG/I',
+              object_name: each.name,
+              code: 'ExceptionResourceNotFound',
+              message: 'the include does not exist',
+              target_index: index,
+            },
+          },
+    ),
+  };
 }
 
 function outline(object: FixtureObject): McpResult {
@@ -266,6 +465,10 @@ function sourceParts(object: FixtureObject, targets: JsonValue): McpResult {
   targets.forEach((target, index) => {
     const unit = object.units.find((each) => each.ref === text(target, 'ref'));
     if (unit === undefined) return;
+    if (unit.segments !== undefined) {
+      parts.push(expanded(object, unit, unit.segments, index));
+      return;
+    }
     parts.push({
       kind: 'part',
       target_index: index,
@@ -302,7 +505,13 @@ export class FixtureServer {
   readonly resources = new Map<string, StoredResource>();
   private next = 1;
 
-  answer(name: string, args: JsonValue): McpResult {
+  /** With `connection`, the outline and parts reads are the served entries' over it. */
+  constructor(private readonly connection?: IAbapConnection) {}
+
+  async answer(name: string, args: JsonValue): Promise<McpResult> {
+    if (this.connection !== undefined && HANDLED.has(name)) {
+      return handled(name, args, this.connection);
+    }
     switch (name) {
       case 'GetPackageContents':
         return text(args, 'package_name') === PACKAGE
@@ -379,4 +588,37 @@ export class FixtureServer {
       (resource) => resource.description === description,
     );
   }
+}
+
+/** The reads the served entries answer when the fake is given a connection. */
+const HANDLED: ReadonlySet<string> = new Set([
+  'GetObjectOutline',
+  'GetSourcePart',
+  'HandlerGetPartial',
+]);
+
+/** The served entry `name`'s answer to `args` over `connection`, as a script receives it. */
+async function handled(
+  name: string,
+  args: JsonValue,
+  connection: IAbapConnection,
+): Promise<McpResult> {
+  const entry = servedEntries('onprem').get(name);
+  if (
+    entry === undefined ||
+    args === null ||
+    typeof args !== 'object' ||
+    Array.isArray(args)
+  ) {
+    return refused(`${name}: not served`);
+  }
+  const result = await entry.call({ connection }, args);
+  const plain: unknown = JSON.parse(JSON.stringify(result));
+  const message = readParentMessage({ type: 'answer', id: 1, result: plain });
+  if (message?.type !== 'answer') {
+    throw new Error(
+      `${name} answered no MCP result: ${JSON.stringify(result)}`,
+    );
+  }
+  return message.result;
 }

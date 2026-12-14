@@ -94,7 +94,7 @@ export const TOOL_DEFINITION = {
     description: toolDescription({
       tag: 'read-only',
       purpose: purpose(
-        'Reads the version history of an ABAP class, program, interface, function module, table, structure, CDS view, transformation, access control, service definition, enhancement (source code plugin) or other versioned object.',
+        'Reads the version history of an ABAP class, program, function module, table, CDS view, enhancement or other versioned object.',
       ),
     }),
     inputSchema: objectVersionsSchema(variant),

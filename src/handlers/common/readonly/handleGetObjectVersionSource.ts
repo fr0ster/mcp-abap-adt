@@ -33,7 +33,7 @@ export const TOOL_DEFINITION = {
   ...byVariant((variant) => ({
     description: toolDescription(
       versionSourceReader(
-        'an ABAP class, program, function module, table, CDS view, transformation, access control, service definition, enhancement (source code plugin) or other versioned object',
+        'an ABAP class, program, function module, CDS view, enhancement or other versioned object',
       ),
     ),
     inputSchema: objectVersionSourceSchema(variant),

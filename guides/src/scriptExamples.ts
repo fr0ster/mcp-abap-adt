@@ -25,6 +25,16 @@ export const SCRIPT_EXAMPLES: Readonly<Record<string, Example>> = {
     parent_tech_name: 'ZDEMO',
     parent_type: 'program',
   },
+  // The units to read, each by its outline address (type and name, as
+  // GetObjectOutline lists them) or by the ref the outline gave.
+  GetSourcePart: {
+    object_type: 'PROG/P',
+    object_name: 'ZDEMO_REPORT',
+    targets: [
+      { address: { type: 'PROG/PE', name: 'START-OF-SELECTION' } },
+      { address: { type: 'PROG/PU', name: 'GET_DATA' } },
+    ],
+  },
   // A word or a topic: exactly one.
   GetAbapKeywordDocumentation: { query: 'SELECT' },
   // A script by its URI or as text: exactly one.

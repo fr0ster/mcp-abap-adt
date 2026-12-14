@@ -14,7 +14,7 @@
  * `NUMBER_RANGE_INTERVAL_LIST`, `DATE_CONVERT_TO_FACTORYDATE`,
  * `CONVERT_TO_LOCAL_CURRENCY`; `SVRS_GET_VERSION_DIRECTORY_46`,
  * `SVRS_GET_REPS_FROM_OBJECT`, `SVRS_GET_VERSION_REPS_40`,
- * `SVRS_GET_VERSION_ENHO_40` (remote-enabled), `CL_ENH_FACTORY=>GET_ENHANCEMENT`
+ * `SVRS_GET_VERSION_ENHO_40`, `CL_ENH_FACTORY=>GET_ENHANCEMENT`
  * with `versno` and `get_eimp_include` (on premise, 2026-12-14).
  */
 import type { Page } from './pages.js';
@@ -174,7 +174,7 @@ export const WORKAROUNDS: readonly Page[] = [
         see: [VERSIONS],
       },
       {
-        text: 'Run the version function modules (remote-enabled) directly where a tool runs a function module; where none does, from a helper class. SVRS_GET_VERSION_DIRECTORY_46 (objname, objtype; tables lversno_list of type VRSN, then version_list of type VRSD) lists the versions, 00000 the active one; SVRS_GET_REPS_FROM_OBJECT (object_name, object_type REPS, versno, 0 the active) or SVRS_GET_VERSION_REPS_40 reads one version of a program include into its table repos_tab.',
+        text: 'No tool runs a function module: call the version function modules inside a temporary helper class, run it and delete it. SVRS_GET_VERSION_DIRECTORY_46 (objname, objtype; tables lversno_list of type VRSN, then version_list of type VRSD) lists the versions, 00000 the active one; SVRS_GET_REPS_FROM_OBJECT (object_name, object_type REPS, versno, 0 the active) or SVRS_GET_VERSION_REPS_40 reads one version of a program include into its table repos_tab.',
         needs: [HELPER_CLASS],
       },
       {
@@ -183,7 +183,7 @@ export const WORKAROUNDS: readonly Page[] = [
         see: [READ_CLASS_ENHANCEMENT],
       },
       {
-        text: 'All of this in one script, which runs the function modules directly where a tool runs one and through a helper class where none does, and lists a deleted object as no versions:',
+        text: 'All of this in one script, which runs the function modules inside a temporary helper class in $TMP, deletes it at the end, and lists a deleted object as no versions:',
         needs: [READ_VERSION_HISTORY],
       },
     ],

@@ -113,7 +113,7 @@ export const USE_CASES: readonly UseCase[] = [
         needs: [CORPUS],
       },
       {
-        text: 'For the tables the code reads and writes, read their structure for the fields the flow uses.',
+        text: 'For the tables the code reads and writes, read their full field list for the fields the flow uses.',
         see: [{ hint: 'ddic' }],
       },
     ],

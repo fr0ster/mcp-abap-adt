@@ -4,8 +4,8 @@ Generated from the tool definitions the server builds (not from docs).
 
 ## Summary
 
-- Total tools: 379
-- Read-only tools: 138
+- Total tools: 380
+- Read-only tools: 139
 - High-level tools: 206
 - Debug tools: 33
 - Session tools: 2
@@ -170,6 +170,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
     - [GetSourcePart](#getsourcepart-read-only-source)
   - [Structure](#read-only-structure)
     - [CheckStructure](#checkstructure-read-only-structure)
+    - [GetDdicFields](#getddicfields-read-only-structure)
     - [GetStructure](#getstructure-read-only-structure)
     - [GetStructuresList](#getstructureslist-read-only-structure)
   - [System](#read-only-system)
@@ -1985,6 +1986,18 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `ddl_code` (string, optional) - Optional: DDL source code to validate instead of the saved version.
 - `structure_name` (string, required) - Structure name.
 - `version` (string, optional, one of: `active`, `inactive`) - Version to check: 'active' or 'inactive'. Without `version` the active version is checked.
+
+---
+
+<a id="getddicfields-read-only-structure"></a>
+#### GetDdicFields (Read-Only / Structure)
+**Description:** [read-only] Reads every component of an ABAP database table (TABL), structure (TABL) or database view in one call, those of its includes (PROG) and append structures resolved. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+
+**Source:** `src/handlers/structure/readonly/handleGetDdicFields.ts`
+
+**Parameters:**
+- `envelope_handle` (string, optional) - Open read envelope handle.
+- `object_name` (string, required) - Name of the database table, structure or database view.
 
 ---
 

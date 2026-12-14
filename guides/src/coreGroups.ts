@@ -172,6 +172,7 @@ export const CORE_GROUP_TOOLS: Readonly<Record<ToolGroup, readonly string[]>> =
       'GetTable',
       'GetStructure',
       'GetStructuresList',
+      'GetDdicFields',
       'GetTableType',
       'GetDataElement',
       'GetDomain',

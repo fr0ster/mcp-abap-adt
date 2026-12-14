@@ -625,7 +625,7 @@ one envelope cannot hold a request built from another's answer. Each is refused
 
 <!-- batch-handlers:start -->
 
-95 entries, rendered from `tools/batch-handlers.json`. A tool that is not listed is refused in batch mode. A `-ro` binary serves an entry when it serves the tool.
+96 entries, rendered from `tools/batch-handlers.json`. A tool that is not listed is refused in batch mode. A `-ro` binary serves an entry when it serves the tool.
 
 ### Compact sets (`mcp-abap-adt-compact`, `-compact-http`, `-compact-sse`, and their `-ro` binaries for the reads)
 
@@ -692,6 +692,7 @@ one envelope cannot hold a request built from another's answer. Each is refused
 | `GetBehaviorImplementation` | every call | one request: GET the behavior pool's source, or with part metadata its metadata document, at the version asked |
 | `GetClass` | every call | one request: GET the class source, or with part metadata its metadata document, at the version asked |
 | `GetDataElement` | every call | one request: GET the data element's metadata document at the version asked |
+| `GetDdicFields` | every call | one request: GET the object's element info |
 | `GetDdl` | every call | one request: GET the DDL source's source, or with part metadata its metadata document, at the version asked |
 | `GetDomain` | every call | one request: GET the domain's metadata document at the version asked |
 | `GetFunctionGroup` | every call | one request: GET the function group's metadata document at the version asked |

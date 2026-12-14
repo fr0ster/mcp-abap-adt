@@ -5,7 +5,7 @@ Generated from the tool definitions the server builds (not from docs).
 Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there — taken from `fullReadOnlyToolSet`, the set the read-only binaries use. `mcp-abap-adt-sse-ro` serves them without `ListLeftoverSessions`, which is stdio's only, and `mcp-abap-adt-http-ro` the same, with what its [Streamable HTTP section](#streamable-http-binaries) adds. Nothing here changes the system: no high, run, debugger, leftover-session logoff or resume tool; the background-run tools serve the long reads called with `background: true`; without it a long read answers its result in the call. The read envelopes are served here (`CreateReadEnvelope`, `ExecuteReadEnvelope`, `DiscardReadEnvelope`, `ListReadEnvelopes`, [BATCH_MODE.md](BATCH_MODE.md#envelopes-in-the-core-binaries)); compact batch mode (`HandlerBatch`) is the compact binaries'. `mcp-abap-adt` serves these and more: [all tools](AVAILABLE_TOOLS.md).
 
 - Level: Read-Only
-- Total tools: 147
+- Total tools: 148
 
 ## Structured answers
 
@@ -165,6 +165,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
     - [GetSourcePart](#getsourcepart-read-only-source)
   - [Structure](#read-only-structure)
     - [GetStructuresList](#getstructureslist-read-only-structure)
+    - [GetDdicFields](#getddicfields-read-only-structure)
     - [GetStructure](#getstructure-read-only-structure)
     - [CheckStructure](#checkstructure-read-only-structure)
   - [System](#read-only-system)
@@ -1816,6 +1817,18 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `structure_name` (string, optional) - Structure name (or give structure_names).
 - `structure_names` (array, optional) - Several structure names, read together (give this or structure_name).
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
+
+---
+
+<a id="getddicfields-read-only-structure"></a>
+#### GetDdicFields (Read-Only / Structure)
+**Description:** [read-only] Reads every component of an ABAP database table (TABL), structure (TABL) or database view in one call, those of its includes (PROG) and append structures resolved. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+
+**Source:** `src/handlers/structure/readonly/handleGetDdicFields.ts`
+
+**Parameters:**
+- `envelope_handle` (string, optional) - Open read envelope handle.
+- `object_name` (string, required) - Name of the database table, structure or database view.
 
 ---
 

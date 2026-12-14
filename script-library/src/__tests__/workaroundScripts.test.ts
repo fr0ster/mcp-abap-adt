@@ -1384,3 +1384,209 @@ for (const set of SETS) {
     });
   });
 }
+
+for (const set of SETS) {
+  describe(`workaround/${set}/read-field-catalog.js`, () => {
+    const code = () => codeOf(set, 'read-field-catalog');
+    const step = STEP[set];
+    const LIST = {
+      success: true,
+      name: 'T1',
+      object_type: 'TABL/DT',
+      description: 'Table',
+      field_count: 2,
+      fields: [
+        {
+          name: 'K',
+          key: true,
+          data_element: 'DE_K',
+          type: 'char',
+          length: 4,
+          text: 'Key',
+        },
+        {
+          name: 'V',
+          data_element: 'DE_V',
+          type: 'char',
+          length: 1,
+          text: 'Value',
+        },
+      ],
+      includes: [],
+    };
+    const OUTPUT = [
+      'RFD:O0',
+      'RFD:C0',
+      'RFD:FK;0001;000000;DOM_K;TCHECK;C;000008;000004;CHAR;000004;000000;;;ALPHA;;X;DE_K',
+      'RFD:SKey',
+      'RFD:MKey m',
+      'RFD:LKey long',
+      'RFD:HKey h',
+      'RFD:TKey',
+      'RFD:FV;0002;000008;DOM_V;;C;000002;000001;CHAR;000001;000000;;;;X;;DE_V',
+      'RFD:SVal',
+      'RFD:M',
+      'RFD:L',
+      'RFD:H',
+      'RFD:TValue',
+      'RFD:VA;;EQ;Active &amp; on',
+      'RFD:VB;C;BT;Range',
+      'RFD:O1',
+      'RFD:C0',
+      'RFD:FX;0001;000000;;;C;000002;000001;CHAR;000001;000000;;;;;X;DE_X',
+      'RFD:S',
+      'RFD:M',
+      'RFD:L',
+      'RFD:H',
+      'RFD:TX text',
+      'RFD:O2',
+      'RFD:C1',
+      'RFD:END',
+    ].join('\n');
+
+    it("each object's field list, read side by side with the helper class, gets the catalog's facts: offsets, domains, labels, fixed values", async () => {
+      const server = new WorkaroundServer(set, undefined, OUTPUT, undefined, {
+        T1: LIST,
+      });
+      const answer = answerObject(
+        await runScript(
+          code(),
+          { objects: ['t1', 'S2', 'ZNONE'], language: 'e' },
+          server,
+        ),
+      );
+      const className = String(answer.class_name);
+      assert.ok(
+        className.startsWith('ZCL_TMP_RFD_') && className.length === 20,
+        className,
+      );
+      assert.deepEqual(listOf(answer, 'objects'), [
+        {
+          name: 'T1',
+          object_type: 'TABL/DT',
+          description: 'Table',
+          fields: [
+            {
+              name: 'K',
+              key: true,
+              data_element: 'DE_K',
+              type: 'char',
+              length: 4,
+              text: 'Key',
+              position: 1,
+              offset: 0,
+              domain: 'DOM_K',
+              check_table: 'TCHECK',
+              internal_type: 'C',
+              internal_length: 8,
+              output_length: 4,
+              conversion_exit: 'ALPHA',
+              labels: {
+                short: 'Key',
+                medium: 'Key m',
+                long: 'Key long',
+                heading: 'Key h',
+              },
+            },
+            {
+              name: 'V',
+              data_element: 'DE_V',
+              type: 'char',
+              length: 1,
+              text: 'Value',
+              position: 2,
+              offset: 8,
+              domain: 'DOM_V',
+              internal_type: 'C',
+              internal_length: 2,
+              output_length: 1,
+              lowercase: true,
+              labels: { short: 'Val' },
+              fixed_values: [
+                { low: 'A', text: 'Active & on' },
+                { low: 'B', high: 'C', text: 'Range' },
+              ],
+            },
+          ],
+        },
+        {
+          name: 'S2',
+          fields: [
+            {
+              name: 'X',
+              key: true,
+              data_element: 'DE_X',
+              type: 'CHAR',
+              length: 1,
+              text: 'X text',
+              position: 1,
+              offset: 0,
+              internal_type: 'C',
+              internal_length: 2,
+              output_length: 1,
+            },
+          ],
+        },
+        {
+          name: 'ZNONE',
+          missing: 'no such table, structure or view, or it is not active',
+        },
+      ]);
+      // The lists on keys of their own, the class on key 0.
+      const reads = server.calls.filter(
+        (call) => call.name === FIELDS_TOOL[set],
+      );
+      assert.equal(reads.length, 3);
+      assert.ok(reads.every((call) => call.session >= 1));
+      const classCalls = server.calls.filter(
+        (call) => call.name !== FIELDS_TOOL[set],
+      );
+      assert.ok(classCalls.every((call) => call.session === 0));
+      assert.ok(
+        overlapOnDistinctKeys(server.calls),
+        'the lists are read while the class runs',
+      );
+      if (set === 'compact') {
+        assert.equal(field(reads[0]?.args ?? null, 'part'), 'fields');
+      }
+      const source = server.sources[0] ?? '';
+      assert.equal(source.split("do_not_write = 'X'").length - 1, 2);
+      for (const fragment of [
+        "CALL FUNCTION 'DDIF_FIELDINFO_GET'",
+        "catalog_of( object = 'T1' out = out ).",
+        "DATA language TYPE sy-langu VALUE 'E'.",
+        'lfieldname = field-lfieldname',
+      ]) {
+        assert.ok(source.includes(fragment), fragment);
+      }
+      shortLines(server);
+      assert.deepEqual(classSteps(server), [
+        step.create,
+        step.update,
+        step.activate,
+        step.run,
+        step.delete,
+      ]);
+    });
+
+    it('a failed step deletes the class and says so; what it cannot take is refused before any call', async () => {
+      const failing = new WorkaroundServer(set, 'activate', OUTPUT, undefined, {
+        T1: LIST,
+      });
+      await assert.rejects(
+        runScript(code(), { objects: ['T1'] }, failing),
+        /syntax error.*the helper class ZCL_TMP_RFD_[0-9A-F]{8} was deleted/,
+      );
+      const refusals: Array<[JsonObject, RegExp]> = [
+        [{ objects: [] }, /at least one/],
+        [{ objects: ['A-B'] }, /must be a table, structure or view name/],
+        [{ objects: ['T1'], language: 'EN' }, /language must be/],
+      ];
+      for (const [args, words] of refusals) {
+        const server = new WorkaroundServer(set, undefined, '', undefined);
+        await assert.rejects(runScript(code(), args, server), words);
+        assert.deepEqual(server.calls, []);
+      }
+    });
+  });
+}

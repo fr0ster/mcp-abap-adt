@@ -157,3 +157,27 @@ message whose text the BAPI leaves empty is built from its class, number and var
 It returns `{ logs, route, class_name?, deleted? }`: each log `{ number, object, subobject,
 external_id, time, user, transaction, program, message_count }` with its `messages` in order, each
 `{ type, message, text }`.
+
+## read-field-catalog
+
+Answers: what the resolved field list of a table, a structure or a database view does not state —
+each field's offset, domain, check table, internal type and lengths, conversion exit, labels and
+fixed values — added to that list.
+
+The field list comes from `GetDdicFields` (compact: `HandlerGet` part `fields`) where it is served,
+one read per object side by side with the helper class. The rest comes from `DDIF_FIELDINFO_GET`
+with `DO_NOT_WRITE = 'X'` (so it writes nothing), a field's fixed values from a second call for that
+field, inside a temporary class (`ZCL_TMP_RFD_<8 hex digits>`, in `$TMP` by default), deleted at the
+end, also when a step failed. An object whose list is not read gets the catalog's own facts.
+
+- **`objects`**: the tables, structures or database views.
+- **`language`** (optional): the one-letter SAP language key of the labels and fixed value texts.
+- **`package`**, **`transport`** (optional): where the helper class is created.
+- Example: `{ objects: ['ZMY_TABLE', 'ZMY_STRUCTURE'] }`.
+
+It returns `{ objects, class_name, deleted }`: each object `{ name, object_type?, description?,
+fields, includes? }`, a field with the list's facts (`key`, `data_element`, `type`, `length`,
+`decimals`, `include`, `level`, `text`) and the catalog's (`position`, `offset`, `domain`,
+`check_table`, `internal_type`, `internal_length`, `output_length`, `reference`, `conversion_exit`,
+`lowercase`, `labels` short, medium, long and heading, `fixed_values` each `{ low, high?, text }`);
+or `{ name, missing }`.

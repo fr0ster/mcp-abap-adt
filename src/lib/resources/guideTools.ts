@@ -202,7 +202,7 @@ function findGuide(pages: readonly GuidePage[]): HandlerEntry {
       description: toolDescription({
         tag: 'read-only',
         purpose: purpose(
-          'Start here before a multi-step task (analysis, impact of a change, debugging, development): finds the use case, tool hints, workarounds and ready library scripts this server offers, each answered with its uri, kind, group, title and description.',
+          'Finds the guidance for a multi-step task — use cases, tool hints, workarounds and ready library scripts this server offers — from words of the task.',
         ),
       }),
       inputSchema,
@@ -337,7 +337,7 @@ function findTool(cards: readonly ToolCard[]): HandlerEntry | undefined {
       description: toolDescription({
         tag: 'read-only',
         purpose: purpose(
-          'Finds the tools this server serves for an action, an object, a use case or a few words, each answered with its name, group, actions, objects, purpose and hint_uri, and for a tool only scripts call its call and schema_uri.',
+          "Finds the tools this server serves by action, object, use case or a few words, with each tool's purpose and tool hint, and a script-only tool's call.",
         ),
       }),
       inputSchema,

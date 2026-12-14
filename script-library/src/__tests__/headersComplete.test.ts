@@ -26,6 +26,7 @@ describe('the shipped scripts’ headers', () => {
           .sort(),
         [
           'call-graph',
+          'classes',
           'corpus',
           'dependency-graph',
           'development',

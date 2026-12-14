@@ -340,6 +340,52 @@ in_development, boundary }`; an edge is
 `{ target, user, package, include, line, statement }`, one per line a user uses a target on (a use
 not in code has no include, line or statement); a gap is a where-used SAP refused.
 
+## classes
+
+Answers: what a few classes are — each one, structured, in resources of this session, so a class is
+analysed from what was stored instead of read again from SAP. Use it to understand or compare
+classes by name (a handful that work together, say); for a whole package, a development or
+everything one object reaches, use `corpus`.
+
+- **`classes`**: the class names, e.g. `["ZCL_ORDER", "ZCL_STORE"]`.
+- **`name`** (optional) names the set in its index's description; by default `CLAS <first class>
+  and N more`.
+- Example: `{ classes: ['ZCL_MY_ORDER', 'ZCL_MY_STORE', 'ZCL_MY_FACTORY'] }`.
+
+For each class it reads its metadata, its outline (SAP's parts view: each element with its include
+and lines) and its includes — the main source, the local definitions and implementations, the local
+macros and the test classes —, once each; then each interface the classes implement, once. It writes:
+
+- `CLAS <class> / overview: …` — plain text, the class at a glance: its description, package,
+  dates, statement, superclass, friends; then its interfaces, aliases (with what each names in its
+  interface), attributes, constants, types and events, each with its visibility, level, declaration
+  and its line in the definition; its methods, each with its declaration (an interface method's
+  from its interface) and the URI of its implementation; its local classes, local interfaces and
+  test classes, each with its statement, its components and the URI of its code; and which of the
+  other given classes it uses and is used by — the units that name a class, or an interface of the
+  class's namespace that only it implements (comments left out) —, and its gaps;
+- `CLAS <class> / definition <class>: full code` — the class definition, all its sections;
+- `CLAS <class> / method <METHOD>: full code` — each method implementation (`<INTF>~<METHOD>` for
+  an interface method not aliased);
+- `CLAS <class> / local class <NAME>`, `/ local interface <NAME>`, `/ test class <NAME>: full code`
+  — each local class with its definition and implementation joined (they may sit in two includes),
+  a class of the test classes include being a test class;
+- `CLAS <class> / other code of the <include>: full code` — what no local class covers in a local
+  include (a deferred definition, local friends, local types), when it holds more than comments;
+- `CLAS <class> / object <class>: units` — the units as JSON, each with its include lines;
+- `INTF <interface> / definition: full code` — each interface the classes implement;
+- `<name> / corpus index` — the classes, each with the URI of its overview and of its units, for
+  `excerpt`.
+
+Its declarations are cut by plain code from the statement SAP's outline places each element on: a
+chain's member, a structure from its `BEGIN OF` to its `END OF`. A class SAP does not answer is named
+in `not_read` with SAP's words; an include a class lacks (SAP's 404) is no gap, another refusal is
+one in its overview.
+
+It returns `{ resources, next, not_read? }`: every resource it wrote with a line saying what it
+holds — each class's overview first, then its other resources —, then the interfaces and the index;
+`next` reads each overview and runs `excerpt` on the index.
+
 ## composition: corpus, dependency-graph
 
 Run `corpus` on the scope first — `root` to start from one report or object and take in what it
@@ -381,3 +427,10 @@ with the `index_uri` it answered — the reverse dependency graph of its objects
 the same index for the lines of the development that the users depend on. The chain leaves in
 resources the corpus, `<corpus> / reverse dependency graph` and `<corpus> / excerpts`; the uses in
 the reverse graph name their own includes and lines.
+
+## composition: classes, excerpt
+
+Explaining a few classes: run `classes` with their names, read each class's overview, then the
+resource of the one method or test class a point rests on; to find where a name or a text is used
+across the classes, run `excerpt` on the index `classes` answered (`take: [{ pattern: … }]`) instead
+of reading the code whole. Nothing is read from SAP again.

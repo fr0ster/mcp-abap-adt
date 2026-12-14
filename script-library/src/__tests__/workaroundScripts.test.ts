@@ -116,6 +116,8 @@ const OUTPUT = [
   'RCE:BEGIN',
   'RCE:LENHANCEMENT 1 zenh_x.',
   'RCE:L  me->x = 1.',
+  // A line with & and && as the class run answers it: as written.
+  "RCE:L  me->t = |a| && |b & c| && '&amp;'.",
   'RCE:L',
   'RCE:LENDENHANCEMENT.',
   'RCE:END',
@@ -146,6 +148,7 @@ for (const set of SETS) {
           lines: [
             'ENHANCEMENT 1 zenh_x.',
             '  me->x = 1.',
+            "  me->t = |a| && |b & c| && '&amp;'.",
             '',
             'ENDENHANCEMENT.',
           ],
@@ -280,6 +283,8 @@ const CLASS_ENHANCEMENT_OUTPUT = [
   'RVH:LENDENHANCEMENT.',
   `RVH:I${EIMP}`,
   'RVH:LMETHOD x.',
+  // A line with & and && as the class run answers it: as written.
+  "RVH:L  r = |a| && |b & c| && '&amp;'.",
   'RVH:LENDMETHOD.',
   'RVH:Cclass;CL_X',
   'RVH:Cattribute;%_ZENH_X',
@@ -335,7 +340,11 @@ for (const set of SETS) {
             {
               include: EIMP,
               version: 2,
-              lines: ['METHOD x.', 'ENDMETHOD.'],
+              lines: [
+                'METHOD x.',
+                "  r = |a| && |b & c| && '&amp;'.",
+                'ENDMETHOD.',
+              ],
             },
           ],
           enhancement: {

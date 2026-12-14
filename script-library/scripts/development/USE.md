@@ -24,3 +24,36 @@ The class runs as your user.
 
 It returns `{ enhancement, include, lines, class_name, deleted }`: the include's lines as
 `READ REPORT` read them.
+
+## read-version-history
+
+Answers: the version history ADT does not serve — a data element, a domain, a package, a view, a
+table, a message class, a class enhancement — as the version directory lists it, and, for a program
+include or a class enhancement, one version's code. Use it when the version tools refuse the object
+type or list versions whose content SAP refuses.
+
+It runs the version function modules: `SVRS_GET_VERSION_DIRECTORY_46` lists the versions (0 the
+active one), `SVRS_GET_REPS_FROM_OBJECT` reads one version of an include as source lines. Where a
+tool of this server runs a function module, it calls them directly; where none does (the server
+answers that the tool is not found or not available), it creates a temporary class
+(`ZCL_TMP_RVH_<8 hex digits>`, in `$TMP` by default) implementing `if_oo_adt_classrun` whose
+`main` calls them and writes the result; activates it, runs it, takes the result from its console
+output, and deletes the class at the end, also when a step failed — an error then says whether the
+class was deleted, and names it when it was not. The class runs as your user.
+
+- **`name`**: the object's name as the version directory keeps it; a class enhancement by its own
+  name (its code is in two includes: the name padded with `=` to 30 characters, then `E` and
+  `EIMP`).
+- **`type`**: the version object type: `DTED` data element, `DOMD` domain, `DEVC` package, `VIED`
+  view, `TABD` table, `MSAD` message class, `MESS` message, `ENHO` enhancement implementation,
+  `REPS` program or include source. `DTEL`, `DOMA`, `VIEW`, `TABL` and `MSAG` are taken for theirs.
+- **`version`** (optional): read that version's code too (`0` or `'active'`: the active one); only
+  for `REPS` and `ENHO`.
+- **`package`**, **`transport`** (optional): where the helper class is created, as for
+  `read-class-enhancement`.
+- Example: `{ name: 'ZMY_CLASS_ENHANCEMENT', type: 'ENHO', version: 'active' }`.
+
+It returns `{ name, type, versions, note?, code?, route, class_name?, deleted? }`: each version's
+number, request, author, date and time; an object with no version (one deleted with its history) is
+an empty list and a `note`, not an error; `code` holds each include's lines, or `missing` when the
+include has no such version.

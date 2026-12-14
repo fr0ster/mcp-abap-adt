@@ -260,10 +260,11 @@ For `LOCAL_*` and `UNIT_TEST` (a `DELETE` on an include answers `405`), `Handler
 activation of its own. `CDS_UNIT_TEST` deletes its test class.
 
 Compact `HandlerGet` is one request per part, in batch mode and outside it alike: `part: source`
-(the default) the source alone, `part: metadata` the metadata document alone, each answered
+the source alone, `part: metadata` the metadata document alone, each answered
 `{ part: 'source', source }` or `{ part: 'metadata', metadata }` beside the object's name. PACKAGE,
-DOMAIN, DATA_ELEMENT, FUNCTION_GROUP and TABLE_TYPE have a metadata document and no source: `source` (and an
-absent `part`) is refused before anything is sent, naming the parts the type has. A function module
+DOMAIN, DATA_ELEMENT, FUNCTION_GROUP and TABLE_TYPE have a metadata document and no source: an
+absent `part` reads their metadata, and `source` is refused before anything is sent, naming the
+parts the type has. Every other type reads its source when `part` is absent. A function module
 is read at the group its arguments name — `function_module_name` as `GROUP|MODULE`, or with
 `function_group_name` — or, named alone, at the group SAP's repository search names (one search
 first). `node_structure` of a package (`DEVC/K`) is one request: SAP answers an
@@ -648,7 +649,7 @@ one envelope cannot hold a request built from another's answer. Each is refused
 | `HandlerDumpList` | every call | GET /sap/bc/adt/runtime/dumps (feed_type system_messages: /sap/bc/adt/runtime/systemmessages; gateway_errors: /sap/bc/adt/gw/errorlog) with $top (1 to 100), to, from and the dump filters: one page, SAP's next link answered as next_to |
 | `HandlerDumpView` | every call | GET /sap/bc/adt/runtime/dump/{id} (the view asked) |
 | `HandlerGet` | when part is source (absent reads as source) and object_type is one of TRANSPORT, TABLE, STRUCTURE, DDL, SERVICE_DEFINITION, SERVICE_BINDING, CLASS, LOCAL_TEST_CLASS, LOCAL_TYPES, LOCAL_DEFINITIONS, LOCAL_MACROS, PROGRAM, INCLUDE, TYPE_GROUP, INTERFACE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, CLASS_TEXT_ELEMENTS | one request: GET the type's source (as the full set's Get<Type>, part source) |
-| `HandlerGet` | when part is metadata and object_type is one of PACKAGE, DOMAIN, DATA_ELEMENT, FUNCTION_GROUP, TABLE, STRUCTURE, DDL, SERVICE_DEFINITION, SERVICE_BINDING, CLASS, PROGRAM, INCLUDE, TYPE_GROUP, INTERFACE, FUNCTION_MODULE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, TABLE_TYPE | one request: GET the type's metadata document (as the full set's Get<Type>, part metadata); FUNCTION_MODULE at the group its arguments name |
+| `HandlerGet` | when part is metadata (absent reads as metadata for PACKAGE, DOMAIN, DATA_ELEMENT, FUNCTION_GROUP, TABLE_TYPE) and object_type is one of PACKAGE, DOMAIN, DATA_ELEMENT, FUNCTION_GROUP, TABLE, STRUCTURE, DDL, SERVICE_DEFINITION, SERVICE_BINDING, CLASS, PROGRAM, INCLUDE, TYPE_GROUP, INTERFACE, FUNCTION_MODULE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, TABLE_TYPE | one request: GET the type's metadata document (as the full set's Get<Type>, part metadata); FUNCTION_MODULE at the group its arguments name |
 | `HandlerGet` | when part is object_structure | GET /sap/bc/adt/repository/objectstructure?objecttype=…&objectname=… |
 | `HandlerGet` | when part is node_structure and object_adt_type is given | POST /sap/bc/adt/repository/nodestructure for the one node asked |
 | `HandlerGet` | when part is virtual_folders | POST /sap/bc/adt/repository/informationsystem/virtualfolders/contents |

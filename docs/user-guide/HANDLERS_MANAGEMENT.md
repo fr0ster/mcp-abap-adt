@@ -117,8 +117,10 @@ in the compact ones — and declares an optional `state_handle` argument on ever
    - `HandlerDelete`
    - Contract:
      - CRUD via `HandlerCreate|Get|Update|Delete` + required `object_type`
-     - `HandlerGet` also takes `part` — `source` (the default), `metadata`,
-       `urls`, or `contents`. `metadata` routes to the reader that returns the object's metadata
+     - `HandlerGet` also takes `part` — `source`, `metadata`,
+       `urls`, or `contents`; without it, the object itself: its source, or its
+       metadata for a type with no source (PACKAGE, DOMAIN, DATA_ELEMENT,
+       FUNCTION_GROUP, TABLE_TYPE). `metadata` routes to the reader that returns the object's metadata
        document, which sixteen object types have; `urls` answers the service,
        `$metadata` and browser preview URLs and exists for a service binding
        alone; `contents` lists a package's members, one line each (`package_names`: several packages, one entry each, read together in ADT batch envelopes). A part an object type does not offer is refused by name and the

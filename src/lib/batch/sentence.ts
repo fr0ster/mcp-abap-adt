@@ -9,6 +9,7 @@
  * `connection`, rendered into words), or a tool that runs outside batch
  * mode. The words name no batch tool, so every set uses the same ones.
  */
+import { SOURCELESS } from '../compact/sourceless.js';
 import {
   absentReadsAs,
   type BatchEntry,
@@ -39,6 +40,27 @@ export const OUTSIDE_BATCH_SENTENCE = 'Runs outside batch mode.';
 const listed = (values: string[]): string =>
   values.length === 1 ? values[0] : values.join(', ');
 
+/**
+ * The words saying that an absent argument reads as one of `values`:
+ * `HandlerGet`'s absent `part` reads as `metadata` for a type with no source
+ * (`defaultReadPart`) and as `source` for every other type.
+ */
+function absentWords(
+  tool: string,
+  name: string,
+  values: readonly string[],
+): string {
+  const named = (value: string): boolean =>
+    values.some((v) => v.toUpperCase() === value.toUpperCase());
+  if (tool === 'HandlerGet' && name === 'part' && named('metadata')) {
+    return ` (absent reads as metadata for ${listed([...SOURCELESS])})`;
+  }
+  const absent = absentReadsAs(tool, name);
+  return absent !== undefined && named(absent)
+    ? ` (absent reads as ${absent})`
+    : '';
+}
+
 /** One rule of an entry, in words. */
 function ruleWords(tool: string, rule: WhenRule[number]): string[] {
   const words: string[] = [];
@@ -49,12 +71,7 @@ function ruleWords(tool: string, rule: WhenRule[number]): string[] {
   if (rule.present === true) words.push(`${name} is given`);
   if (rule.present === false) words.push(`${name} is absent`);
   if (rule.equals !== undefined) {
-    const absent = absentReadsAs(tool, name);
-    const fallback =
-      absent !== undefined &&
-      rule.equals.some((v) => v.toUpperCase() === absent.toUpperCase())
-        ? ` (absent reads as ${absent})`
-        : '';
+    const fallback = absentWords(tool, name, rule.equals);
     words.push(
       rule.equals.length === 1
         ? `${name} is ${rule.equals[0]}${fallback}`

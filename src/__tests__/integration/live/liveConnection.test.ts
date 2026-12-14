@@ -219,6 +219,8 @@ if (ENV_PATHS.length === 0) {
         '.',
         'background-runs-memory',
         'script-runs',
+        'guides',
+        'script-library',
         'responsible-rules',
         'server-runtime',
         'http',

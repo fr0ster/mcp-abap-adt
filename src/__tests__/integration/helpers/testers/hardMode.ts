@@ -225,6 +225,8 @@ const PACKAGE_DIRS = [
   '.',
   'background-runs-memory',
   'script-runs',
+  'guides',
+  'script-library',
   'responsible-rules',
   'compact-readonly-entries',
   'compact-modify',

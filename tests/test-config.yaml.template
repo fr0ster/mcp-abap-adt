@@ -1354,8 +1354,11 @@ type_group_read:
 # The version tools' kinds added on 2026-12-14, read only
 # (coverage/objectVersionKinds.live.test.ts): an existing object of each
 # kind with a version history, a source code plugin enhancement (ENHO/XHH)
-# and a class enhancement (ENHO/XH, its listing answers the includes that hold
-# its code). An empty name skips its case, naming the parameter.
+# and a class enhancement (ENHO/XH: on premise its listing answers the version
+# lists of the two includes that hold its code; on ABAP cloud an error naming
+# them). include_name, function_group_name and service_binding_name are read
+# on premise only (their versions are listed there alone). An empty name
+# skips its case, naming the parameter.
 object_versions_read:
   test_cases:
     - name: "read_version_kinds"
@@ -1368,6 +1371,9 @@ object_versions_read:
         service_definition_name: ""
         enhancement_name: ""
         class_enhancement_name: ""
+        include_name: ""
+        function_group_name: ""
+        service_binding_name: ""
 
 # A delivered program's outline on ABAP cloud, read only (GetObjectOutline
 # PROG/P): the cloud holds no program of the customer's. Empty program_name:

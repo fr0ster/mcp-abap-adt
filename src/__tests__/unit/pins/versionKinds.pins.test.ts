@@ -2,11 +2,14 @@
  * The version tools' kinds added on 2026-12-14 — the transformation, the
  * access control, the service definition and the enhancement (a source code
  * plugin, `ENHO/XHH`) — pinned on `recordingConnection` with real adt-clients
- * code, on each variant (both tables list their versions). The addresses are
- * the ones measured on premise (2026-12-14): the access control's feed hangs
- * off the object, the others' off its source; a version's content is read by
- * the URI its entry carries, as text. SAP's answers are a version feed of two
- * entries and a minimal source per kind.
+ * code, on each variant (both tables list their versions); the include, the
+ * function group and the service binding on premise only (the on-premise
+ * table alone lists theirs), and a class enhancement (`ENHO/XH`) read through
+ * its two includes. The addresses are the ones measured on premise
+ * (2026-12-14): the access control's and the service binding's feed hang
+ * off the object, the others' off its source; a version's content is read
+ * by the URI its entry carries, as text — a service binding's as JSON. SAP's
+ * answers are a version feed of two entries and a minimal source per kind.
  */
 import assert from 'node:assert/strict';
 import type { McpResult } from '../../../lib/answer';
@@ -95,6 +98,45 @@ const ENHANCEMENT_SOURCE_NEW = {
   status: 200,
   data: 'ENHANCEMENT 1 ZPIN.\nENDENHANCEMENT.\n* ZPIN_NEW',
 };
+
+const INCLUDE_FEED = '/sap/bc/adt/programs/includes/zpin/source/main/versions';
+const INCLUDE_SOURCE = { status: 200, data: '* include ZPIN' };
+const INCLUDE_SOURCE_NEW = {
+  status: 200,
+  data: '* include ZPIN\n* ZPIN_NEW',
+};
+
+const FUNCTION_GROUP_FEED =
+  '/sap/bc/adt/functions/groups/zpin/source/main/versions';
+const FUNCTION_GROUP_SOURCE = { status: 200, data: 'FUNCTION-POOL zpin.' };
+const FUNCTION_GROUP_SOURCE_NEW = {
+  status: 200,
+  data: 'FUNCTION-POOL zpin.\n* ZPIN_NEW',
+};
+
+const SERVICE_BINDING_FEED =
+  '/sap/bc/adt/businessservices/bindings/zpin/versions';
+const SERVICE_BINDING_SOURCE = {
+  status: 200,
+  data: '{"formatVersion":"1","header":{"description":"ZPIN"}}',
+};
+const SERVICE_BINDING_SOURCE_NEW = {
+  status: 200,
+  data: '{"formatVersion":"1","header":{"description":"ZPIN_NEW"}}',
+};
+
+/** A class enhancement's two includes, as the version tool reads them. */
+const XH_E_FEED =
+  '/sap/bc/adt/programs/includes/zpin%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3De/source/main/versions';
+const XH_EIMP_FEED =
+  '/sap/bc/adt/programs/includes/zpin%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3Deimp/source/main/versions';
+/** The repository search naming ZPIN a class enhancement. */
+const XH_SEARCH = {
+  status: 200,
+  data: '<?xml version="1.0" encoding="utf-8"?><adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core"><adtcore:objectReference adtcore:uri="/sap/bc/adt/enhancements/enhoxh/zpin" adtcore:type="ENHO/XH" adtcore:name="ZPIN" adtcore:packageName="ZPINPKG"/></adtcore:objectReferences>',
+};
+/** The source code plugin's feed refused: ZPIN is no source code plugin. */
+const NO_PLUGIN = { status: 404, data: 'Resource not found' };
 
 pinCases([
   {
@@ -605,6 +647,237 @@ pinCases([
         method: 'GET',
         url: '/sap/bc/adt/enhancements/enhoxhh/zpin/source/main/versions/20260102000000/00002/content',
         headers: { Accept: 'text/plain' },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'GetObjectVersions',
+    variant: 'onprem',
+    stand: 'recording',
+    args: { object_type: 'include', object_name: 'ZPIN' },
+    answers: [feedOf(INCLUDE_FEED)],
+    ran: listsBoth(INCLUDE_FEED),
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/programs/includes/zpin/source/main/versions',
+        headers: { Accept: 'application/atom+xml;type=feed' },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'GetObjectVersionSource',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      object_type: 'include',
+      content_uri:
+        '/sap/bc/adt/programs/includes/zpin/source/main/versions/20260101000000/00001/content',
+    },
+    answers: [INCLUDE_SOURCE],
+    ran: answersSource(INCLUDE_SOURCE.data),
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/programs/includes/zpin/source/main/versions/20260101000000/00001/content',
+        headers: { Accept: 'text/plain' },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'GetObjectVersionDiff',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      object_type: 'include',
+      content_uri_from:
+        '/sap/bc/adt/programs/includes/zpin/source/main/versions/20260101000000/00001/content',
+      content_uri_to:
+        '/sap/bc/adt/programs/includes/zpin/source/main/versions/20260102000000/00002/content',
+    },
+    answers: [INCLUDE_SOURCE, INCLUDE_SOURCE_NEW],
+    ran: answersDiff,
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/programs/includes/zpin/source/main/versions/20260101000000/00001/content',
+        headers: { Accept: 'text/plain' },
+        body: undefined,
+      },
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/programs/includes/zpin/source/main/versions/20260102000000/00002/content',
+        headers: { Accept: 'text/plain' },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'GetObjectVersions',
+    variant: 'onprem',
+    stand: 'recording',
+    args: { object_type: 'function_group', object_name: 'ZPIN' },
+    answers: [feedOf(FUNCTION_GROUP_FEED)],
+    ran: listsBoth(FUNCTION_GROUP_FEED),
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/functions/groups/zpin/source/main/versions',
+        headers: { Accept: 'application/atom+xml;type=feed' },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'GetObjectVersionSource',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      object_type: 'function_group',
+      content_uri:
+        '/sap/bc/adt/functions/groups/zpin/source/main/versions/20260101000000/00001/content',
+    },
+    answers: [FUNCTION_GROUP_SOURCE],
+    ran: answersSource(FUNCTION_GROUP_SOURCE.data),
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/functions/groups/zpin/source/main/versions/20260101000000/00001/content',
+        headers: { Accept: 'text/plain' },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'GetObjectVersionDiff',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      object_type: 'function_group',
+      content_uri_from:
+        '/sap/bc/adt/functions/groups/zpin/source/main/versions/20260101000000/00001/content',
+      content_uri_to:
+        '/sap/bc/adt/functions/groups/zpin/source/main/versions/20260102000000/00002/content',
+    },
+    answers: [FUNCTION_GROUP_SOURCE, FUNCTION_GROUP_SOURCE_NEW],
+    ran: answersDiff,
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/functions/groups/zpin/source/main/versions/20260101000000/00001/content',
+        headers: { Accept: 'text/plain' },
+        body: undefined,
+      },
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/functions/groups/zpin/source/main/versions/20260102000000/00002/content',
+        headers: { Accept: 'text/plain' },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'GetObjectVersions',
+    variant: 'onprem',
+    stand: 'recording',
+    args: { object_type: 'service_binding', object_name: 'ZPIN' },
+    answers: [feedOf(SERVICE_BINDING_FEED)],
+    ran: listsBoth(SERVICE_BINDING_FEED),
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/businessservices/bindings/zpin/versions',
+        headers: { Accept: 'application/atom+xml;type=feed' },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'GetObjectVersionSource',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      object_type: 'service_binding',
+      content_uri:
+        '/sap/bc/adt/businessservices/bindings/zpin/versions/20260101000000/00001/content',
+    },
+    answers: [SERVICE_BINDING_SOURCE],
+    ran: answersSource(SERVICE_BINDING_SOURCE.data),
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/businessservices/bindings/zpin/versions/20260101000000/00001/content',
+        headers: { Accept: 'application/json' },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'GetObjectVersionDiff',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      object_type: 'service_binding',
+      content_uri_from:
+        '/sap/bc/adt/businessservices/bindings/zpin/versions/20260101000000/00001/content',
+      content_uri_to:
+        '/sap/bc/adt/businessservices/bindings/zpin/versions/20260102000000/00002/content',
+    },
+    answers: [SERVICE_BINDING_SOURCE, SERVICE_BINDING_SOURCE_NEW],
+    ran: answersDiff,
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/businessservices/bindings/zpin/versions/20260101000000/00001/content',
+        headers: { Accept: 'application/json' },
+        body: undefined,
+      },
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/businessservices/bindings/zpin/versions/20260102000000/00002/content',
+        headers: { Accept: 'application/json' },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    // A class enhancement: the source code plugin's feed refused, one search
+    // names the subtype, then each include's feed — declarations first.
+    tool: 'GetObjectVersions',
+    variant: 'onprem',
+    stand: 'recording',
+    args: { object_type: 'enhancement', object_name: 'ZPIN' },
+    answers: [NO_PLUGIN, XH_SEARCH, feedOf(XH_E_FEED), feedOf(XH_EIMP_FEED)],
+    ran: (answer: McpResult): void => {
+      listsBoth(XH_E_FEED)(answer);
+      listsBoth(XH_EIMP_FEED)(answer);
+    },
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/enhancements/enhoxhh/zpin/source/main/versions',
+        headers: { Accept: 'application/atom+xml;type=feed' },
+        body: undefined,
+      },
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=ZPIN&objectType=ENHO',
+        headers: { Accept: 'application/xml' },
+        body: undefined,
+      },
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/programs/includes/zpin%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3De/source/main/versions',
+        headers: { Accept: 'application/atom+xml;type=feed' },
+        body: undefined,
+      },
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/programs/includes/zpin%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3D%3Deimp/source/main/versions',
+        headers: { Accept: 'application/atom+xml;type=feed' },
         body: undefined,
       },
     ],

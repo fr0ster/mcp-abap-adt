@@ -1,15 +1,18 @@
 /**
  * The version tools' kinds added on 2026-12-14, live, read only: the
  * transformation, the access control, the service definition and the
- * enhancement (a source code plugin, `ENHO/XHH`) — on both systems, each on
- * an object the configuration names (`object_versions_read`, case
- * `read_version_kinds`); a kind whose name is not set is skipped, naming the
- * parameter. Each lists its versions, reads the newest and compares the
- * oldest with it.
+ * enhancement (a source code plugin, `ENHO/XHH`) on both systems; the
+ * include, the function group and the service binding on premise (the
+ * on-premise table alone lists their versions) — each on an object the
+ * configuration names (`object_versions_read`, case `read_version_kinds`);
+ * a kind whose name is not set is skipped, naming the parameter. Each lists
+ * its versions, reads the newest and compares the oldest with it.
  *
- * A class enhancement (`ENHO/XH`) has no version history the tools read: the
- * listing answers an error that names the subtype and the two includes that
- * hold its code (`class_enhancement_name`).
+ * A class enhancement (`ENHO/XH`, `class_enhancement_name`) has no feed of
+ * its own: on premise the listing answers the version lists of its two
+ * includes (`…E`, `…EIMP`), each labelled, and a version of each is read
+ * as an include; on ABAP cloud it answers an error naming the subtype and
+ * the two includes.
  */
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
@@ -165,26 +168,177 @@ liveSuite(['onprem', 'cloud'], 'The version kinds added on 2026-12-14', () => {
     });
     succeeded('GetObjectVersionDiff enhancement', diff);
   });
+});
 
-  it('a class enhancement is named, with the includes that hold its code', async () => {
-    const name = nameOf('class_enhancement_name');
-    if (name === undefined) {
+/** The configured class enhancement and its two includes; `undefined` when not set. */
+function classEnhancement():
+  | { upper: string; declarations: string; implementations: string }
+  | undefined {
+  const name = nameOf('class_enhancement_name');
+  if (name === undefined) return undefined;
+  const upper = name.toUpperCase();
+  return {
+    upper,
+    declarations: `${upper.padEnd(30, '=')}E`,
+    implementations: `${upper.padEnd(30, '=')}EIMP`,
+  };
+}
+
+liveSuite(
+  ['onprem'],
+  'The version kinds of the on-premise table, added on 2026-12-14',
+  () => {
+    it('an include: its versions, one version, two compared', async () => {
+      const name = nameOf('include_name');
+      if (name === undefined) {
+        skipRunningTest(notSet('include_name'));
+        return;
+      }
+      const listed = await liveCall('GetObjectVersions', {
+        object_type: 'include',
+        object_name: name,
+        detail: 'full',
+      });
+      const { to, from } = newestAndOldest(
+        succeeded('GetObjectVersions include', listed),
+      );
+      const read = await liveCall('GetObjectVersionSource', {
+        object_type: 'include',
+        content_uri: to,
+      });
+      readSome('GetObjectVersionSource include', read);
+      const diff = await liveCall('GetObjectVersionDiff', {
+        object_type: 'include',
+        content_uri_from: from,
+        content_uri_to: to,
+      });
+      succeeded('GetObjectVersionDiff include', diff);
+    });
+
+    it('a function group: its versions, one version, two compared', async () => {
+      const name = nameOf('function_group_name');
+      if (name === undefined) {
+        skipRunningTest(notSet('function_group_name'));
+        return;
+      }
+      const listed = await liveCall('GetObjectVersions', {
+        object_type: 'function_group',
+        object_name: name,
+        detail: 'full',
+      });
+      const { to, from } = newestAndOldest(
+        succeeded('GetObjectVersions function_group', listed),
+      );
+      const read = await liveCall('GetObjectVersionSource', {
+        object_type: 'function_group',
+        content_uri: to,
+      });
+      readSome('GetObjectVersionSource function_group', read);
+      const diff = await liveCall('GetObjectVersionDiff', {
+        object_type: 'function_group',
+        content_uri_from: from,
+        content_uri_to: to,
+      });
+      succeeded('GetObjectVersionDiff function_group', diff);
+    });
+
+    it('a service binding: its versions, one version, two compared', async () => {
+      const name = nameOf('service_binding_name');
+      if (name === undefined) {
+        skipRunningTest(notSet('service_binding_name'));
+        return;
+      }
+      const listed = await liveCall('GetObjectVersions', {
+        object_type: 'service_binding',
+        object_name: name,
+        detail: 'full',
+      });
+      const { to, from } = newestAndOldest(
+        succeeded('GetObjectVersions service_binding', listed),
+      );
+      const read = await liveCall('GetObjectVersionSource', {
+        object_type: 'service_binding',
+        content_uri: to,
+      });
+      readSome('GetObjectVersionSource service_binding', read);
+      const diff = await liveCall('GetObjectVersionDiff', {
+        object_type: 'service_binding',
+        content_uri_from: from,
+        content_uri_to: to,
+      });
+      succeeded('GetObjectVersionDiff service_binding', diff);
+    });
+
+    it('a class enhancement: the version lists of its two includes, a version of each read as an include', async () => {
+      const enhancement = classEnhancement();
+      if (enhancement === undefined) {
+        skipRunningTest(notSet('class_enhancement_name'));
+        return;
+      }
+      const { upper, declarations, implementations } = enhancement;
+      const listed = await liveCall('GetObjectVersions', {
+        object_type: 'enhancement',
+        object_name: upper,
+        detail: 'full',
+      });
+      assert.equal(listed.isError, false, listed.text);
+      const parts: unknown = JSON.parse(listed.text);
+      assert.ok(Array.isArray(parts) && parts.length === 2, listed.text);
+      assert.deepStrictEqual(
+        parts.map((part) => [
+          member(part, 'object_type'),
+          member(part, 'object_name'),
+        ]),
+        [
+          ['include', declarations],
+          ['include', implementations],
+        ],
+      );
+      // Each part labelled, and the newest version of each read as an include.
+      const uris = parts.map((part) => {
+        const label = member(part, 'part');
+        assert.ok(
+          typeof label === 'string' &&
+            label.includes(`class enhancement ${upper} (ENHO/XH)`),
+          listed.text,
+        );
+        const versions = member(part, 'versions');
+        assert.ok(Array.isArray(versions) && versions.length > 0, listed.text);
+        const uri = member(versions[0], 'contentUri');
+        assert.ok(typeof uri === 'string' && uri !== '', listed.text);
+        return uri;
+      });
+      const readDeclarations = await liveCall('GetObjectVersionSource', {
+        object_type: 'include',
+        content_uri: uris[0] ?? '',
+      });
+      readSome('GetObjectVersionSource declarations include', readDeclarations);
+      const readBodies = await liveCall('GetObjectVersionSource', {
+        object_type: 'include',
+        content_uri: uris[1] ?? '',
+      });
+      readSome('GetObjectVersionSource method bodies include', readBodies);
+    });
+  },
+);
+
+liveSuite(['cloud'], 'A class enhancement on ABAP cloud', () => {
+  it('is named, with the includes that hold its code', async () => {
+    const enhancement = classEnhancement();
+    if (enhancement === undefined) {
       skipRunningTest(notSet('class_enhancement_name'));
       return;
     }
+    const { upper, implementations } = enhancement;
     const refused = await liveCall('GetObjectVersions', {
       object_type: 'enhancement',
-      object_name: name,
+      object_name: upper,
     });
     assert.equal(refused.isError, true, refused.text);
-    const upper = name.toUpperCase();
     assert.ok(
       refused.text.includes(`${upper} is a class enhancement (ENHO/XH)`),
       refused.text,
     );
-    assert.ok(
-      refused.text.includes(`${upper.padEnd(30, '=')}EIMP`),
-      refused.text,
-    );
+    assert.ok(refused.text.includes(implementations), refused.text);
   });
 });

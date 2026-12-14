@@ -11,16 +11,21 @@
  * classes, flags and filter values, an interface enhancement's methods,
  * attributes and events, a function group enhancement's parameters per
  * function module, a Web Dynpro enhancement's controllers, new code and
- * views. No tool runs a function module, so
+ * views; a data element (DTED) or a domain (DOMD), any version, with
+ * SVRS_GET_VERSION_DTED_40 / SVRS_GET_VERSION_DOMD_40, rendered as text: a
+ * data element's domain, type, length, decimals and texts by language
+ * (description, short, medium, long and heading labels), a domain's type,
+ * length, decimals, conversion exit, value table, descriptions and fixed
+ * values with their texts. No tool runs a function module, so
  * all of it runs inside a temporary helper class it creates in $TMP, runs
  * and deletes at the end, also when a step failed. The executable form of
  * the version-history workaround.
  * @arg name string The object's name as the version directory (VRSD) keeps it: a program include padded with = as SAP pads it, a class enhancement by its own name.
  * @arg type string The version object type (VRSD-OBJTYPE): DTED data element, DOMD domain, DEVC package, VIED view, TABD table, MSAD message class, MESS message, ENHO enhancement implementation, REPS program or include source; DTEL, DOMA, VIEW, TABL and MSAG are taken for theirs.
- * @arg [version] number A version to read the code of (0 or 'active': the active one): only for REPS and ENHO.
+ * @arg [version] number A version to read (0 or 'active': the active one): its code for REPS and ENHO, its definition as text for DTED and DOMD.
  * @arg [package] string The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, class_name, deleted }: the versions as the directory lists them (0 the active one), with a plain note when there is none; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; class_name is the helper class, deleted.
+ * @returns { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted }: the versions as the directory lists them (0 the active one), with a plain note when there is none; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; class_name is the helper class, deleted.
  * @calls CreateClass
  * @calls UpdateClass
  * @calls ActivateClass
@@ -70,8 +75,10 @@ function versionOf(value) {
   return Number(text);
 }
 const version = versionOf(args.version);
-if (version !== undefined && type !== 'REPS' && type !== 'ENHO') {
-  throw new Error(`version: the script reads code only for REPS and ENHO, not for ${type}; the versions are listed without it`);
+/** The types whose version the script reads: the code of REPS and ENHO, the definition of DTED and DOMD. */
+const READABLE = ['REPS', 'ENHO', 'DTED', 'DOMD'];
+if (version !== undefined && !READABLE.includes(type)) {
+  throw new Error(`version: the script reads a version only for REPS, ENHO, DTED and DOMD, not for ${type}; the versions are listed without it`);
 }
 if (type === 'ENHO' && name.length > 30) {
   throw new Error('an enhancement implementation name has at most 30 characters');
@@ -130,13 +137,14 @@ function versionEntry(versno, request, author, date, time) {
 }
 
 /** The answer, once the versions and the code are known. */
-function answerOf(versions, code, enhancement) {
+function answerOf(versions, code, enhancement, definition) {
   const answer = { name, type, versions };
   if (versions.length === 0) {
     answer.note = `The version directory lists no version of ${type} ${name}: the object has none, or it was deleted with its history.`;
   }
-  if (version !== undefined && versions.length > 0) answer.code = code;
+  if (version !== undefined && versions.length > 0 && DDIC_READ[type] === undefined) answer.code = code;
   if (enhancement !== undefined && version !== undefined && versions.length > 0) answer.enhancement = enhancement;
+  if (definition !== undefined && version !== undefined && versions.length > 0) answer.definition = definition;
   return { ...answer, class_name: className, deleted: true };
 }
 
@@ -344,8 +352,48 @@ function enhancementRead() {
     '    ENDTRY.',
   ];
 }
+/** The version function module of each dictionary type and the tables it fills, each written row by row. */
+const DDIC_READ = {
+  DTED: { function: 'SVRS_GET_VERSION_DTED_40', tables: ['dd04v', 'dd04tv'] },
+  DOMD: { function: 'SVRS_GET_VERSION_DOMD_40', tables: ['dd01v', 'dd01tv', 'dd07v', 'dd07tv'] },
+};
+
 /**
- * The helper class's own method: one row of an enhancement's data, each
+ * The ABAP that reads one version of a data element or a domain with its
+ * SVRS version function module (version 0 reads the active one), writes
+ * `Y<sy-subrc>` and then each row of the tables it filled, field by field.
+ */
+function ddicRead() {
+  const { function: module, tables } = DDIC_READ[type];
+  return [
+    ...tables.flatMap((table) => [
+      `    DATA ${table}_tab TYPE STANDARD TABLE OF ${table} WITH DEFAULT KEY.`,
+      `    DATA ${table}_row TYPE ${table}.`,
+    ]),
+    `    CALL FUNCTION '${module}'`,
+    '      EXPORTING object_name = objname versno = versno',
+    `      TABLES ${tables.map((table) => `${table}_tab = ${table}_tab`).join(' ')}`,
+    '      EXCEPTIONS no_version = 1 system_failure = 2 communication_failure = 3 OTHERS = 4.',
+    `    out->write( |${MARK}Y{ sy-subrc }| ).`,
+    ...tables.flatMap((table) => [
+      `    LOOP AT ${table}_tab INTO ${table}_row.`,
+      `      write_row( kind = \`${table}\` row = ${table}_row out = out ).`,
+      '    ENDLOOP.',
+    ]),
+  ];
+}
+
+/** The ABAP that reads the asked version's content, by type. */
+function contentRead() {
+  if (version === undefined) return [];
+  if (type === 'ENHO') return enhancementRead();
+  if (DDIC_READ[type] !== undefined) return ddicRead();
+  return includes.flatMap(includeRead);
+}
+
+/**
+ * The helper class's own method: one row of an enhancement's or a
+ * dictionary version's data, each
  * elementary component that is not initial as a `D<name>=<value>` line (a
  * text holding line breaks as one `D<name>+=<line>` per line), each table as
  * its row count (`D<name>#=<n>`); structures, references and binary values
@@ -432,7 +480,7 @@ const source = [
   `      out->write( |${MARK}END| ).`,
   '      RETURN.',
   '    ENDIF.',
-  ...(type === 'ENHO' && version !== undefined ? enhancementRead() : includes.flatMap(includeRead)),
+  ...contentRead(),
   `    out->write( |${MARK}END| ).`,
   '  ENDMETHOD.',
   ...WRITE_ROW,
@@ -485,12 +533,13 @@ function fieldInto(target, text) {
   }
 }
 
-/** The versions, the code and the enhancement the class wrote; a FAILED mark or no END mark is an error. */
+/** The versions, the code, the enhancement and the dictionary rows the class wrote; a FAILED mark or no END mark is an error. */
 function readOutput(output) {
   const versions = [];
   const code = [];
   let current;
   let enhancement;
+  let dictionary;
   let row;
   let ended = false;
   for (const raw of String(output).split('\n')) {
@@ -516,6 +565,13 @@ function readOutput(output) {
       if (enhancement.tool !== 'CLASENH') enhancement[kind] = value;
       else if (kind === 'class') enhancement.class = value;
       else if (SUMMARY_LIST[kind] !== undefined) enhancement[SUMMARY_LIST[kind]].push(value);
+    } else if (rest.startsWith('Y')) {
+      dictionary = { subrc: Number(rest.slice(1).trim()), rows: {} };
+    } else if (rest.startsWith('W') && dictionary !== undefined) {
+      row = {};
+      const table = rest.slice(1).trim();
+      dictionary.rows[table] = dictionary.rows[table] ?? [];
+      dictionary.rows[table].push(row);
     } else if (rest.startsWith('W') && enhancement !== undefined) {
       row = {};
       const kind = rest.slice(1).trim();
@@ -575,7 +631,141 @@ function readOutput(output) {
       implementation.is_default = implementation.is_default === 'X';
     }
   }
-  return { versions, code, enhancement };
+  return { versions, code, enhancement, definition: dictionary === undefined ? undefined : definitionOf(dictionary) };
+}
+
+// ---------------------------------------------------------------------------
+// A data element's or a domain's version, as lines of text.
+
+/** A dictionary number as the row holds it (`000010`, or absent when initial). */
+function numberOf(text) {
+  return Number(text ?? '0');
+}
+
+/** A text in quotes. */
+function quoted(text) {
+  return `'${text ?? ''}'`;
+}
+
+/** The type line of a data element or a domain. */
+function typeLine(row) {
+  const decimals = numberOf(row.decimals);
+  return `Type: ${row.datatype ?? '(none)'}, length ${numberOf(row.leng)}${decimals === 0 ? '' : `, decimals ${decimals}`}, output length ${numberOf(row.outputlen)}`;
+}
+
+/** A line for each field of `row` that is set, by its label. */
+function setFields(row, labels) {
+  const lines = [];
+  for (const [field, label] of labels) {
+    const value = row[field];
+    if (value === undefined || value === '') continue;
+    lines.push(value === 'X' ? `${label}: yes` : `${label}: ${value}`);
+  }
+  return lines;
+}
+
+/** Who changed the version last, and when. */
+function changedLine(row) {
+  if (row.as4user === undefined && row.as4date === undefined) return [];
+  return [`Last changed: ${row.as4user ?? '?'}, ${dateOf(row.as4date)} ${timeOf(row.as4time)}`.trim()];
+}
+
+/** The rows of `rows` in their language order: the original language first, then as SAP wrote them. */
+function byLanguage(rows, original) {
+  return [...rows.filter((each) => each.ddlanguage === original), ...rows.filter((each) => each.ddlanguage !== original)];
+}
+
+/** A data element's version: its domain, type and flags, then its texts and labels per language. */
+function dataElementLines(rows) {
+  const main = (rows.dd04v ?? [])[0];
+  if (main === undefined) return undefined;
+  const lines = [`Data element ${name}`];
+  if (main.domname !== undefined) lines.push(`Domain: ${main.domname}`);
+  lines.push(typeLine(main));
+  lines.push(
+    ...setFields(main, [
+      ['convexit', 'Conversion exit'],
+      ['entitytab', 'Value table'],
+      ['memoryid', 'Parameter ID'],
+      ['shlpname', 'Search help'],
+      ['shlpfield', 'Search help parameter'],
+      ['lowercase', 'Lowercase'],
+      ['signflag', 'Sign'],
+      ['logflag', 'Change document'],
+      ['dtelmaster', 'Original language'],
+    ]),
+  );
+  lines.push(...changedLine(main));
+  const texts = (rows.dd04tv ?? []).length > 0 ? rows.dd04tv : [main];
+  for (const text of byLanguage(texts, main.dtelmaster)) {
+    const parts = [];
+    if (text.ddtext !== undefined) parts.push(`description ${quoted(text.ddtext)}`);
+    for (const [field, label, length] of [
+      ['scrtext_s', 'short', 'scrlen1'],
+      ['scrtext_m', 'medium', 'scrlen2'],
+      ['scrtext_l', 'long', 'scrlen3'],
+      ['reptext', 'heading', 'headlen'],
+    ]) {
+      if (text[field] === undefined) continue;
+      const room = main[length];
+      parts.push(`${label} ${quoted(text[field])}${room === undefined ? '' : ` (${numberOf(room)})`}`);
+    }
+    lines.push(`Texts (${text.ddlanguage ?? '?'}): ${parts.length === 0 ? 'none' : parts.join('; ')}`);
+  }
+  return lines;
+}
+
+/** A domain's version: its type and flags, its descriptions per language, then its fixed values with their texts. */
+function domainLines(rows) {
+  const main = (rows.dd01v ?? [])[0];
+  if (main === undefined) return undefined;
+  const lines = [`Domain ${name}`, typeLine(main)];
+  lines.push(
+    ...setFields(main, [
+      ['convexit', 'Conversion exit'],
+      ['entitytab', 'Value table'],
+      ['lowercase', 'Lowercase'],
+      ['signflag', 'Sign'],
+      ['dommaster', 'Original language'],
+    ]),
+  );
+  lines.push(...changedLine(main));
+  const descriptions = (rows.dd01tv ?? []).length > 0 ? rows.dd01tv : [main];
+  for (const text of byLanguage(descriptions, main.dommaster)) {
+    lines.push(`Description (${text.ddlanguage ?? '?'}): ${quoted(text.ddtext)}`);
+  }
+  // One fixed value per position: its value or interval from DD07V, its texts per language from DD07TV.
+  const positions = [];
+  for (const value of rows.dd07v ?? []) {
+    if (!positions.some((each) => each.valpos === value.valpos)) positions.push(value);
+  }
+  if (positions.length === 0) {
+    lines.push('Fixed values: none');
+    return lines;
+  }
+  lines.push(`Fixed values (${positions.length}):`);
+  for (const value of positions) {
+    const texts = (rows.dd07tv ?? []).filter((each) => each.valpos === value.valpos);
+    const named = byLanguage(texts.length > 0 ? texts : (rows.dd07v ?? []).filter((each) => each.valpos === value.valpos), main.dommaster)
+      .filter((each) => each.ddtext !== undefined)
+      .map((each) => `${quoted(each.ddtext)} (${each.ddlanguage ?? '?'})`);
+    const shown = value.domvalue_h === undefined ? quoted(value.domvalue_l ?? ' ') : `${quoted(value.domvalue_l ?? ' ')} … ${quoted(value.domvalue_h)}`;
+    lines.push(`  ${shown}: ${named.length === 0 ? '(no text)' : named.join(', ')}`);
+  }
+  return lines;
+}
+
+/** The asked version of a data element or a domain: its lines, or why it is missing. */
+function definitionOf(dictionary) {
+  const asked = version ?? 0;
+  if (dictionary.subrc !== 0) {
+    const which = asked === 0 ? 'no active version' : 'no such version';
+    const why = asked === 0 ? ': the dictionary holds no active form of the object' : '';
+    return { version: asked, missing: `${which} (sy-subrc ${dictionary.subrc})${why}` };
+  }
+  const lines = type === 'DTED' ? dataElementLines(dictionary.rows) : domainLines(dictionary.rows);
+  if (lines === undefined) return { version: asked, missing: 'the version holds no definition' };
+  return { version: asked, lines };
 }
 
 let created = false;
@@ -614,4 +804,4 @@ if (failure !== undefined) {
 if (deleteFailure !== undefined) {
   throw new Error(`the helper class ${className} could not be deleted: ${deleteFailure?.message ?? deleteFailure}`);
 }
-return answerOf(read.versions, read.code, read.enhancement);
+return answerOf(read.versions, read.code, read.enhancement, read.definition);

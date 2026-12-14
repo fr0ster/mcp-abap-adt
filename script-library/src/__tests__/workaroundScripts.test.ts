@@ -719,6 +719,211 @@ for (const set of SETS) {
       assert.equal(source.includes('cl_enh_factory'), false);
     });
 
+    it('a data element, any version: SVRS_GET_VERSION_DTED_40 in the helper class, rendered as its domain, type, flags and texts per language', async () => {
+      const server = new ClassRunServer(
+        set,
+        undefined,
+        [
+          ...DIRECTORY,
+          'RVH:Y0',
+          'RVH:Wdd04v',
+          'RVH:DROLLNAME=ZDE_X',
+          'RVH:DDDLANGUAGE=E',
+          'RVH:DDOMNAME=ZDOM_X',
+          'RVH:DMEMORYID=ZXM',
+          'RVH:DLOGFLAG=X',
+          'RVH:DHEADLEN=18',
+          'RVH:DSCRLEN1=10',
+          'RVH:DSCRLEN2=15',
+          'RVH:DSCRLEN3=20',
+          'RVH:DDDTEXT=Material',
+          'RVH:DAS4USER=DEVELOPER',
+          'RVH:DAS4DATE=20250625',
+          'RVH:DAS4TIME=152910',
+          'RVH:DDTELMASTER=D',
+          'RVH:DDATATYPE=CHAR',
+          'RVH:DLENG=000040',
+          'RVH:DOUTPUTLEN=000040',
+          'RVH:DCONVEXIT=MATN1',
+          'RVH:Wdd04tv',
+          'RVH:DROLLNAME=ZDE_X',
+          'RVH:DDDLANGUAGE=E',
+          'RVH:DDDTEXT=Material number',
+          'RVH:DREPTEXT=Material',
+          'RVH:DSCRTEXT_S=Mat.',
+          'RVH:Wdd04tv',
+          'RVH:DROLLNAME=ZDE_X',
+          'RVH:DDDLANGUAGE=D',
+          'RVH:DDDTEXT=Materialnummer',
+          'RVH:DSCRTEXT_L=Material',
+          'RVH:END',
+        ].join('\n'),
+      );
+      const answer = answerObject(
+        await runScript(
+          code(),
+          { name: 'ZDE_X', type: 'DTEL', version: 2 },
+          server,
+        ),
+      );
+      assert.equal(answer.type, 'DTED');
+      assert.deepEqual(answer.definition, {
+        version: 2,
+        lines: [
+          'Data element ZDE_X',
+          'Domain: ZDOM_X',
+          'Type: CHAR, length 40, output length 40',
+          'Conversion exit: MATN1',
+          'Parameter ID: ZXM',
+          'Change document: yes',
+          'Original language: D',
+          'Last changed: DEVELOPER, 2025-06-25 15:29:10',
+          "Texts (D): description 'Materialnummer'; long 'Material' (20)",
+          "Texts (E): description 'Material number'; short 'Mat.' (10); heading 'Material' (18)",
+        ],
+      });
+      assert.equal(answer.code, undefined);
+      assert.equal(answer.enhancement, undefined);
+      assert.equal(answer.deleted, true);
+      const source = server.sources[0] ?? '';
+      assert.ok(source.includes("CALL FUNCTION 'SVRS_GET_VERSION_DTED_40'"));
+      assert.ok(source.includes("VALUE '00002'."));
+      assert.ok(
+        source.includes('TABLES dd04v_tab = dd04v_tab dd04tv_tab = dd04tv_tab'),
+      );
+      assert.ok(source.includes('write_row( kind = `dd04tv`'));
+      assert.equal(source.includes('SVRS_GET_REPS_FROM_OBJECT'), false);
+      assert.equal(source.includes('cl_enh_factory'), false);
+      assert.deepEqual(
+        server.calls
+          .map((call) => call.name)
+          .filter((name) => name !== 'HandlerLock'),
+        [step.create, step.update, step.activate, step.run, step.delete],
+      );
+    });
+
+    it('a domain, the active version: SVRS_GET_VERSION_DOMD_40 with version 0, rendered as its type, flags, descriptions and fixed values with their texts', async () => {
+      const server = new ClassRunServer(
+        set,
+        undefined,
+        [
+          ...DIRECTORY,
+          'RVH:Y0',
+          'RVH:Wdd01v',
+          'RVH:DDOMNAME=ZDOM_X',
+          'RVH:DDDLANGUAGE=E',
+          'RVH:DDATATYPE=NUMC',
+          'RVH:DLENG=000006',
+          'RVH:DOUTPUTLEN=000006',
+          'RVH:DDECIMALS=000002',
+          'RVH:DENTITYTAB=ZTAB_X',
+          'RVH:DDDTEXT=Employee',
+          'RVH:DDOMMASTER=E',
+          'RVH:Wdd01tv',
+          'RVH:DDOMNAME=ZDOM_X',
+          'RVH:DDDLANGUAGE=E',
+          'RVH:DDDTEXT=Employee',
+          'RVH:Wdd07v',
+          'RVH:DVALPOS=0001',
+          'RVH:DDDLANGUAGE=E',
+          'RVH:DDOMVALUE_L=X',
+          'RVH:DDDTEXT=True',
+          'RVH:Wdd07v',
+          'RVH:DVALPOS=0002',
+          'RVH:DDDLANGUAGE=E',
+          'RVH:DDDTEXT=False',
+          'RVH:Wdd07v',
+          'RVH:DVALPOS=0003',
+          'RVH:DDDLANGUAGE=E',
+          'RVH:DDOMVALUE_L=100',
+          'RVH:DDOMVALUE_H=199',
+          'RVH:Wdd07tv',
+          'RVH:DVALPOS=0001',
+          'RVH:DDDLANGUAGE=D',
+          'RVH:DDDTEXT=wahr',
+          'RVH:Wdd07tv',
+          'RVH:DVALPOS=0001',
+          'RVH:DDDLANGUAGE=E',
+          'RVH:DDDTEXT=True',
+          'RVH:Wdd07tv',
+          'RVH:DVALPOS=0002',
+          'RVH:DDDLANGUAGE=E',
+          'RVH:DDDTEXT=False',
+          'RVH:END',
+        ].join('\n'),
+      );
+      const answer = answerObject(
+        await runScript(
+          code(),
+          { name: 'ZDOM_X', type: 'DOMA', version: 'active' },
+          server,
+        ),
+      );
+      assert.equal(answer.type, 'DOMD');
+      assert.deepEqual(answer.definition, {
+        version: 0,
+        lines: [
+          'Domain ZDOM_X',
+          'Type: NUMC, length 6, decimals 2, output length 6',
+          'Value table: ZTAB_X',
+          'Original language: E',
+          "Description (E): 'Employee'",
+          'Fixed values (3):',
+          "  'X': 'True' (E), 'wahr' (D)",
+          "  ' ': 'False' (E)",
+          "  '100' … '199': (no text)",
+        ],
+      });
+      const source = server.sources[0] ?? '';
+      assert.ok(source.includes("CALL FUNCTION 'SVRS_GET_VERSION_DOMD_40'"));
+      assert.ok(source.includes("VALUE '00000'."));
+      assert.ok(
+        source.includes(
+          'TABLES dd01v_tab = dd01v_tab dd01tv_tab = dd01tv_tab dd07v_tab = dd07v_tab dd07tv_tab = dd07tv_tab',
+        ),
+      );
+      assert.equal(source.includes('SVRS_GET_VERSION_DTED_40'), false);
+    });
+
+    it('a dictionary version SAP does not have, or one it stored empty, is missing with the reason; without a version nothing is read', async () => {
+      for (const [output, asked, missing] of [
+        [
+          'RVH:Y1',
+          0,
+          'no active version (sy-subrc 1): the dictionary holds no active form of the object',
+        ],
+        ['RVH:Y1', 9, 'no such version (sy-subrc 1)'],
+        ['RVH:Y0', 7, 'the version holds no definition'],
+      ] as const) {
+        const server = new ClassRunServer(
+          set,
+          undefined,
+          [...DIRECTORY, output, 'RVH:END'].join('\n'),
+        );
+        const answer = answerObject(
+          await runScript(
+            code(),
+            { name: 'ZDE_X', type: 'DTED', version: asked },
+            server,
+          ),
+        );
+        assert.deepEqual(answer.definition, { version: asked, missing });
+      }
+      const server = new ClassRunServer(
+        set,
+        undefined,
+        [...DIRECTORY, 'RVH:END'].join('\n'),
+      );
+      const answer = answerObject(
+        await runScript(code(), { name: 'ZDOM_X', type: 'DOMD' }, server),
+      );
+      assert.equal(answer.definition, undefined);
+      assert.equal(
+        (server.sources[0] ?? '').includes('SVRS_GET_VERSION_DOMD_40'),
+        false,
+      );
+    });
+
     it('an object the directory has no version of is an empty list with a plain note, not an error', async () => {
       const server = new ClassRunServer(set, undefined, 'RVH:END');
       const answer = answerObject(
@@ -767,7 +972,10 @@ for (const set of SETS) {
       for (const [args, words] of [
         [{ name: "ZX' INTO x.", type: 'DTED' }, /name must be/],
         [{ name: 'ZX', type: 'DT ED' }, /type must be/],
-        [{ name: 'ZX', type: 'DTED', version: 1 }, /only for REPS and ENHO/],
+        [
+          { name: 'ZX', type: 'DEVC', version: 1 },
+          /only for REPS, ENHO, DTED and DOMD/,
+        ],
         [{ name: 'ZX', type: 'REPS', version: 'last' }, /version must be/],
         [{ name: 'Z'.repeat(31), type: 'ENHO' }, /at most 30/],
       ] as const) {

@@ -32,8 +32,9 @@ It returns `{ enhancement, include, lines, class_name, deleted }`: the include's
 
 Answers: the version history ADT does not serve — a package, a view, a table, a message class,
 an enhancement implementation, a data element or a domain where the version tools list none — as the version directory lists it, and,
-for a program include or an enhancement implementation, one version's code. Use it when the
-version tools refuse the object type or list versions whose content SAP refuses.
+for a program include or an enhancement implementation, one version's code, and for a data element
+or a domain, one version's definition as text. Use it when the version tools refuse the object type
+or list versions whose content SAP refuses (a data element's or a domain's).
 
 No tool runs a function module, so all of it runs inside a temporary class
 (`ZCL_TMP_RVH_<8 hex digits>`, in `$TMP` by default) implementing `if_oo_adt_classrun`: it creates
@@ -56,20 +57,25 @@ it when it was not. The class runs as your user. Its `main`:
   with their new code (`code_body`, line by line) and its views. These rows are read field by field
   (RTTI): every component that is set, a table as its row count (`<name>_count`). Any other tool (a
   Web Dynpro configuration enhancement) is named, with a plain statement that the script does not
-  read its content yet.
+  read its content yet;
+- reads one version of a data element (`DTED`) with `SVRS_GET_VERSION_DTED_40` and of a domain
+  (`DOMD`) with `SVRS_GET_VERSION_DOMD_40` — version `0` the active one, read from the dictionary —
+  and writes each row of the tables they fill (`DD04V`, `DD04TV`; `DD01V`, `DD01TV`, `DD07V`,
+  `DD07TV`) field by field. Neither writes anything.
 
 - **`name`**: the object's name as the version directory keeps it; an enhancement implementation by
   its own name.
 - **`type`**: the version object type: `DTED` data element, `DOMD` domain, `DEVC` package, `VIED`
   view, `TABD` table, `MSAD` message class, `MESS` message, `ENHO` enhancement implementation,
   `REPS` program or include source. `DTEL`, `DOMA`, `VIEW`, `TABL` and `MSAG` are taken for theirs.
-- **`version`** (optional): read that version's code too (`0` or `'active'`: the active one); only
-  for `REPS` and `ENHO`.
+- **`version`** (optional): read that version too (`0` or `'active'`: the active one): its code for
+  `REPS` and `ENHO`, its definition for `DTED` and `DOMD`; refused for any other type.
 - **`package`**, **`transport`** (optional): where the helper class is created, as for
   `read-class-enhancement`.
-- Example: `{ name: 'ZMY_CLASS_ENHANCEMENT', type: 'ENHO', version: 1 }`.
+- Example: `{ name: 'ZMY_CLASS_ENHANCEMENT', type: 'ENHO', version: 1 }`, or
+  `{ name: 'ZMY_DOMAIN', type: 'DOMA', version: 'active' }`.
 
-It returns `{ name, type, versions, note?, code?, enhancement?, class_name, deleted }`:
+It returns `{ name, type, versions, note?, code?, enhancement?, definition?, class_name, deleted }`:
 
 - `versions`: each version's number, request, author, date and time. An object with no version (one
   deleted with its history) is an empty list and a `note`, not an error.
@@ -84,6 +90,16 @@ It returns `{ name, type, versions, note?, code?, enhancement?, class_name, dele
   for a function group enhancement `function_group` and `functions` (each with its parameters by
   kind); for a Web Dynpro enhancement `component`, `controllers` (each with `code`) and `views`;
   `missing` with SAP's words when the version cannot be read.
+- `definition`: a data element's or a domain's version as lines of text (`{ version, lines }`). A
+  data element: its domain, type, length, decimals and output length, the flags that are set
+  (conversion exit, value table, parameter ID, search help, change document, original language),
+  who changed it last, then its texts per language (description and the short, medium, long and
+  heading labels, each with its length). A domain: its type, length, decimals and output length,
+  conversion exit, value table and other set flags, who changed it last, its description per
+  language, then its fixed values (a value or an interval, each with its texts per language).
+  `{ version, missing }` says why there is none: SAP keeps no such version (`no such version`), the
+  object has no active form (`no active version`, a deleted object), or SAP stored the version
+  empty.
 
 ## read-documentation
 

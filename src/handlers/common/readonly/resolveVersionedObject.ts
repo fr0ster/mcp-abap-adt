@@ -3,17 +3,19 @@
  * handlers (GetObjectVersions / GetObjectVersionSource).
  *
  * Uses the SAME client.getX() accessors and config name keys as handleLockObject,
- * but only for the object types that actually support version history
- * (IAdtSourceObject). Callers use the returned handler to call
- * .getVersions(config) / .getVersionSource(contentUri). Non-versioned lockable
- * types (domain, data_element, package) are deliberately absent.
+ * but only for the object types whose version history ADT serves. Callers use
+ * the returned handler to call .getVersions(config) / .getVersionSource(contentUri);
+ * a domain and a data element answer their version list alone (on premise),
+ * since SAP refuses their versions' content. A package is absent.
  */
 
 import {
   accessControlDocuments,
   behaviorDefinitionDocuments,
   classDocuments,
+  dataElementDocuments,
   ddlDocuments,
+  domainDocuments,
   enhancementDocuments,
   functionGroupDocuments,
   functionModuleDocuments,
@@ -38,12 +40,14 @@ import type {
   IAdtError,
   IAdtResponse,
   IAdtVersionable,
+  IAdtVersionListable,
   IAnalyse,
 } from '@mcp-abap-adt/interfaces-adt';
 import type { IServerAdtClient } from '../../../lib/adtClientContract';
 import {
   VERSIONED_KINDS,
   type VersionedKind,
+  type VersionListKind,
 } from '../../../lib/adtProjections';
 import { ServerRefusal } from '../../../lib/auth/serverRefusal';
 import type { ServerAdtClient } from '../../../lib/clients';
@@ -54,25 +58,29 @@ import {
 } from '../../../lib/strategies/resultSets';
 import { carryingFailure } from '../../../lib/strategies/step';
 
-/** object_type values supported for version history (same set as LockObject). */
-// Only object types whose adt-clients handler actually implements version
-// history (IAdtSourceObject) belong here. function_group, domain, data_element
-// and package are IAdtNonVersionedObject — their getVersions/getVersionSource
-// throw "not supported", so exposing them here advertised a capability that
-// never worked. The lock switch (handleLockObject) is intentionally wider:
-// those types ARE lockable, just not versioned.
+/**
+ * object_type values supported for version history on premise: the kinds the
+ * on-premise table lists `versions` or `versionList` for (`VERSIONED_KINDS`).
+ */
 export const VERSIONED_OBJECT_TYPES = VERSIONED_KINDS.onprem;
 
 /**
- * The version members of one object, its identity bound: the history read
- * names the object the resolver was given, and a version's source is read by
- * the content URI the history answered. The values are what the version
- * result set makes of them (`resultsFor`: `objectVersions`, `asItCame`).
+ * The version list of one object, its identity bound: the history read names
+ * the object the resolver was given. The values are what the version result
+ * set makes of them (`resultsFor`: `objectVersions`).
  */
-export interface ResolvedVersionedObject {
+export interface ResolvedVersionList {
   getVersions(options: {
     analyse: IAnalyse;
   }): Promise<IAdtResponse<VersionFeed>>;
+}
+
+/**
+ * The version members of one object whose versions' content SAP serves: its
+ * list, and a version's source read by the content URI the history answered
+ * (`asItCame`).
+ */
+export interface ResolvedVersionedObject extends ResolvedVersionList {
   getVersionSource(
     contentUri: string,
     options: { analyse: IAnalyse },
@@ -89,6 +97,14 @@ function bound<C, K extends keyof C>(
     getVersionSource: (contentUri, options) =>
       obj.getVersionSource(contentUri, options),
   };
+}
+
+/** `obj`'s version list with `config` bound to it. */
+function listBound<C, K extends keyof C>(
+  obj: IAdtVersionListable<C, VersionFeed, K>,
+  config: AdtObjectIdentity<C, K>,
+): ResolvedVersionList {
+  return { getVersions: (options) => obj.getVersions(config, options) };
 }
 
 /**
@@ -114,10 +130,22 @@ function onPremise(served: ServerAdtClient): IServerAdtClient<'onprem'> {
  */
 export function resolveVersionedObject(
   served: ServerAdtClient,
+  objectType: Exclude<VersionedKind, VersionListKind>,
+  objectName: string,
+  functionGroupName?: string,
+): ResolvedVersionedObject;
+export function resolveVersionedObject(
+  served: ServerAdtClient,
   objectType: VersionedKind,
   objectName: string,
   functionGroupName?: string,
-): ResolvedVersionedObject {
+): ResolvedVersionList;
+export function resolveVersionedObject(
+  served: ServerAdtClient,
+  objectType: VersionedKind,
+  objectName: string,
+  functionGroupName?: string,
+): ResolvedVersionList | ResolvedVersionedObject {
   const client: IServerAdtClient = served.client;
   const name = objectName.toUpperCase();
   switch (objectType) {
@@ -235,7 +263,35 @@ export function resolveVersionedObject(
         onPremise(served).getServiceBinding(resultsFor(serviceDocuments)),
         { bindingName: name },
       );
+    case 'domain':
+      // The list alone: SAP refuses a version's content (interfaces-adt
+      // 34.7.0 lists `versionList`, on premise only).
+      return listBound(
+        onPremise(served).getDomain(resultsFor(domainDocuments)),
+        { domainName: name },
+      );
+    case 'data_element':
+      return listBound(
+        onPremise(served).getDataElement(resultsFor(dataElementDocuments)),
+        { dataElementName: name },
+      );
   }
+}
+
+/** The object a list-only kind names, with its article. */
+const LIST_ONLY_OBJECT: Readonly<Record<VersionListKind, string>> = {
+  domain: 'a domain',
+  data_element: 'a data element',
+};
+
+/**
+ * What GetObjectVersionSource and GetObjectVersionDiff answer for a kind
+ * whose version list alone ADT serves: SAP refuses a version's content
+ * (403 `ExceptionActionNotSupported`, measured on premise 2026-12-14), so
+ * nothing is sent; the guide reads what the version function modules give.
+ */
+export function versionContentRefused(kind: VersionListKind): string {
+  return `SAP serves the version list of ${LIST_ONLY_OBJECT[kind]} (GetObjectVersions) and refuses its versions' content through ADT: there is no version source to read or compare. What SAP's version function modules read beyond the list: guide workaround/version-history (script workaround/read-version-history).`;
 }
 
 /**
@@ -261,7 +317,7 @@ function thrown(error: IAdtError, step: string): Error {
  * operation the tools report (in adt-clients 22 the member threw it itself).
  */
 export async function readVersions(
-  resolved: ResolvedVersionedObject,
+  resolved: ResolvedVersionList,
 ): Promise<VersionFeed> {
   const answered = await resolved.getVersions({
     analyse: analyseUnsupportedStatus([404, 406], 'version history'),

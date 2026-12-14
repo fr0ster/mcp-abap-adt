@@ -113,8 +113,13 @@ export const checkKindsCrossed = {
 // --- The version tools' kinds ----------------------------------------------
 
 export const classVersioned: VersionedKind = 'class';
-// @ts-expect-error a domain has no version history: no table lists `versions`.
+// A domain's version list is served on premise (`versionList`); its
+// content is not (403 `ExceptionActionNotSupported`).
 export const domainVersioned: VersionedKind = 'domain';
+// @ts-expect-error no version source is offered for a domain.
+export const domainVersionSource: VersionSourceKind = 'domain';
+// @ts-expect-error a package has no version history through ADT.
+export const packageVersioned: VersionedKind = 'package';
 
 // A table type's version list is served; its version source is not (SAP
 // answers 403 "Request version for TTYP is not supported", measured on

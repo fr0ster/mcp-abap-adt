@@ -95,8 +95,8 @@ import {
   SINGLE_ACTIVATION_ROUTES,
   TYPE_NAMES,
   type VariantValues,
+  VERSION_LIST_KINDS,
   VERSION_SOURCE_KINDS,
-  VERSION_SOURCE_ROUTES,
   VERSIONED_KINDS,
   VERSIONED_ROUTES,
   WHERE_USED_CODES,
@@ -320,6 +320,12 @@ interface Step {
   readonly value: string;
   readonly send: (context: HandlerContext) => Promise<unknown>;
   readonly route: Route;
+  /**
+   * A value the tool takes only to answer, sending nothing, that SAP
+   * refuses what it would read: a domain's or a data element's version
+   * content (`VERSION_LIST_KINDS`).
+   */
+  readonly unsent: boolean;
 }
 
 /** How the walk sends each value of one projected argument. */
@@ -340,6 +346,8 @@ function walk<M extends string>(spec: {
     variant: ProjectionVariant,
   ) => Promise<unknown>;
   readonly routes: ReadonlyMap<string, Route>;
+  /** The values answered without a request ({@link Step.unsent}). */
+  readonly unsent?: VariantValues<M, M>;
 }): Walk {
   return {
     values: (variant) => spec.values[variant],
@@ -351,6 +359,7 @@ function walk<M extends string>(spec: {
           value,
           send: (context) => spec.send(context, value, variant),
           route,
+          unsent: spec.unsent?.[variant].includes(value) ?? false,
         };
       }),
   };
@@ -591,23 +600,31 @@ const WALKS: Readonly<Record<string, Walk>> = {
     routes: routesOf(VERSIONED_ROUTES),
   }),
   'GetObjectVersionSource.object_type': walk({
-    values: VERSION_SOURCE_KINDS,
+    values: {
+      onprem: [...VERSION_SOURCE_KINDS.onprem, ...VERSION_LIST_KINDS.onprem],
+      cloud: [...VERSION_SOURCE_KINDS.cloud, ...VERSION_LIST_KINDS.cloud],
+    },
     send: (context, value, variant) =>
       handleGetObjectVersionSource(context, {
         object_type: value,
         content_uri: versionContent(value, variant),
       }),
-    routes: routesOf(VERSION_SOURCE_ROUTES),
+    routes: routesOf(VERSIONED_ROUTES),
+    unsent: VERSION_LIST_KINDS,
   }),
   'GetObjectVersionDiff.object_type': walk({
-    values: VERSION_SOURCE_KINDS,
+    values: {
+      onprem: [...VERSION_SOURCE_KINDS.onprem, ...VERSION_LIST_KINDS.onprem],
+      cloud: [...VERSION_SOURCE_KINDS.cloud, ...VERSION_LIST_KINDS.cloud],
+    },
     send: (context, value, variant) =>
       handleGetObjectVersionDiff(context, {
         object_type: value,
         content_uri_from: versionContent(value, variant),
         content_uri_to: versionContent(value, variant),
       }),
-    routes: routesOf(VERSION_SOURCE_ROUTES),
+    routes: routesOf(VERSIONED_ROUTES),
+    unsent: VERSION_LIST_KINDS,
   }),
 };
 
@@ -710,6 +727,15 @@ describe('every projected value reaches a served path', () => {
         .send(context)
         .catch((thrown: unknown) => ({ thrown: String(thrown) }));
       const sent = connection.requests;
+      if (step.unsent) {
+        // Answered without a request: SAP refuses what it would read.
+        assert.deepEqual(sent, [], `${key} ${value} on ${variant} sent`);
+        assert.ok(
+          textOf(answered).includes('refuses its versions'),
+          textOf(answered),
+        );
+        return;
+      }
       if (sent.length === 0) {
         throw new Error(
           `${key} ${value} on ${variant} sent nothing: ${textOf(answered)}`,

@@ -10,6 +10,9 @@
  * off the object, the others' off its source; a version's content is read
  * by the URI its entry carries, as text — a service binding's as JSON. SAP's
  * answers are a version feed of two entries and a minimal source per kind.
+ * The domain and the data element (adt-clients 49.3.0): their list alone, on
+ * premise; the source and diff tools answer that SAP refuses the content and
+ * send nothing.
  */
 import assert from 'node:assert/strict';
 import type { McpResult } from '../../../lib/answer';
@@ -135,10 +138,81 @@ const XH_SEARCH = {
   status: 200,
   data: '<?xml version="1.0" encoding="utf-8"?><adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core"><adtcore:objectReference adtcore:uri="/sap/bc/adt/enhancements/enhoxh/zpin" adtcore:type="ENHO/XH" adtcore:name="ZPIN" adtcore:packageName="ZPINPKG"/></adtcore:objectReferences>',
 };
+/** A domain's and a data element's feeds: their list alone (on premise). */
+const DOMAIN_FEED = '/sap/bc/adt/ddic/domains/zpin/versions';
+const DATA_ELEMENT_FEED = '/sap/bc/adt/ddic/dataelements/zpin/versions';
+
+/** The answer that SAP refuses a list-only kind's version content. */
+const refusesContent =
+  (object: string) =>
+  (answer: McpResult): void => {
+    const text = textOf(answer);
+    assert.ok(text.includes(`SAP serves the version list of ${object}`), text);
+    assert.ok(text.includes('guide workaround/version-history'), text);
+  };
+
 /** The source code plugin's feed refused: ZPIN is no source code plugin. */
 const NO_PLUGIN = { status: 404, data: 'Resource not found' };
 
 pinCases([
+  {
+    tool: 'GetObjectVersions',
+    variant: 'onprem',
+    stand: 'recording',
+    args: { object_type: 'domain', object_name: 'ZPIN' },
+    answers: [feedOf(DOMAIN_FEED)],
+    ran: listsBoth(DOMAIN_FEED),
+    expected: [
+      {
+        method: 'GET',
+        url: DOMAIN_FEED,
+        headers: { Accept: 'application/atom+xml;type=feed' },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'GetObjectVersions',
+    variant: 'onprem',
+    stand: 'recording',
+    args: { object_type: 'data_element', object_name: 'ZPIN' },
+    answers: [feedOf(DATA_ELEMENT_FEED)],
+    ran: listsBoth(DATA_ELEMENT_FEED),
+    expected: [
+      {
+        method: 'GET',
+        url: DATA_ELEMENT_FEED,
+        headers: { Accept: 'application/atom+xml;type=feed' },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    // SAP refuses a domain's version content: nothing is sent.
+    tool: 'GetObjectVersionSource',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      object_type: 'domain',
+      content_uri: `${DOMAIN_FEED}/20260101000000/00001/content`,
+    },
+    refusal: 'answer',
+    expected: 'none',
+    ran: refusesContent('a domain'),
+  },
+  {
+    tool: 'GetObjectVersionDiff',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      object_type: 'data_element',
+      content_uri_from: `${DATA_ELEMENT_FEED}/20260101000000/00001/content`,
+      content_uri_to: `${DATA_ELEMENT_FEED}/20260102000000/00002/content`,
+    },
+    refusal: 'answer',
+    expected: 'none',
+    ran: refusesContent('a data element'),
+  },
   {
     tool: 'GetObjectVersions',
     variant: 'onprem',

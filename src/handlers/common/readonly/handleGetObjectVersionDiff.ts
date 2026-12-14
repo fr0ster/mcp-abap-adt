@@ -13,6 +13,7 @@ import type { IAdtError, IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import { createTwoFilesPatch } from 'diff';
 import {
   type ProjectionVariant,
+  VERSION_LIST_KINDS,
   VERSION_SOURCE_KINDS,
 } from '../../../lib/adtProjections';
 import { acceptedOf } from '../../../lib/adtTypeCode';
@@ -31,6 +32,7 @@ import { byVariant } from '../../../lib/variantDefinition';
 import {
   type ResolvedVersionedObject,
   resolveVersionedObject,
+  versionContentRefused,
 } from './resolveVersionedObject';
 
 export interface VersionDiffResult {
@@ -158,9 +160,11 @@ export const TOOL_DEFINITION = {
 function objectVersionDiffSchema(variant: ProjectionVariant) {
   return z.object({
     object_type: z
-      .enum(VERSION_SOURCE_KINDS[variant])
+      .enum([...VERSION_SOURCE_KINDS[variant], ...VERSION_LIST_KINDS[variant]])
       .describe(
-        'Object type (the same value the version history was read with).',
+        variant === 'onprem'
+          ? "Object type (the same value the version history was read with). A domain or a data element: SAP refuses its versions' content, and the answer says where to read more."
+          : 'Object type (the same value the version history was read with).',
       ),
     content_uri_from: z
       .string()
@@ -192,6 +196,10 @@ export async function handleGetObjectVersionDiff(
       );
     }
     const variant = variantOf(connection);
+    const listOnly = acceptedOf(args.object_type, VERSION_LIST_KINDS[variant]);
+    if (listOnly !== undefined) {
+      return return_error(new Error(versionContentRefused(listOnly)));
+    }
     const object_type = acceptedOf(
       args.object_type,
       VERSION_SOURCE_KINDS[variant],

@@ -990,15 +990,29 @@ export const VERSION_SOURCE_ROUTES = {
 } as const satisfies Readonly<Record<string, AdtNeed>>;
 
 /**
+ * The kinds whose version list alone ADT serves, each with its API: the
+ * domain and the data element, listed for `versionList` on premise only
+ * (interfaces-adt 34.7.0, adt-clients 49.3.0). SAP refuses a version's
+ * content (403 `ExceptionActionNotSupported`, measured on premise
+ * 2026-12-14), so the version source and diff tools take them only to say
+ * so and name the guide that reads beyond the list.
+ */
+export const VERSION_LIST_ROUTES = {
+  domain: { api: 'domain', operation: 'versionList' },
+  data_element: { api: 'dataElement', operation: 'versionList' },
+} as const satisfies Readonly<Record<string, AdtNeed>>;
+
+/**
  * The kinds whose version list the version tools read, each with its API:
- * every kind with a version source, and the table type, whose list SAP
- * serves and whose version source it refuses (403 "Request version for TTYP
- * is not supported": measured on premise 2026-11-01, on ABAP cloud
- * 2026-11-02).
+ * every kind with a version source, the table type, whose list SAP serves
+ * and whose version source it refuses (403 "Request version for TTYP is not
+ * supported": measured on premise 2026-11-01, on ABAP cloud 2026-11-02), and
+ * the kinds whose list alone ADT serves ({@link VERSION_LIST_ROUTES}).
  */
 export const VERSIONED_ROUTES = {
   ...VERSION_SOURCE_ROUTES,
   table_type: { api: 'tableType', operation: 'versions' },
+  ...VERSION_LIST_ROUTES,
 } as const satisfies Readonly<Record<string, AdtNeed>>;
 
 /** A kind whose version list the version tools read. */
@@ -1031,6 +1045,8 @@ export const VERSIONED_KINDS = projected<
     'function_group',
     'service_binding',
     'table_type',
+    'domain',
+    'data_element',
   ],
   cloud: [
     'class',
@@ -1050,6 +1066,18 @@ export const VERSIONED_KINDS = projected<
     'table_type',
   ],
 });
+
+/**
+ * The kinds GetObjectVersionSource and GetObjectVersionDiff take only to
+ * answer that SAP refuses their versions' content ({@link VERSION_LIST_ROUTES}).
+ */
+export const VERSION_LIST_KINDS = projected<
+  ServedName<'onprem', typeof VERSION_LIST_ROUTES>,
+  ServedName<'cloud', typeof VERSION_LIST_ROUTES>
+>()({ onprem: ['domain', 'data_element'], cloud: [] });
+
+/** A kind whose version list alone ADT serves. */
+export type VersionListKind = keyof typeof VERSION_LIST_ROUTES;
 
 /** GetObjectVersionSource's and GetObjectVersionDiff's `object_type`. */
 export const VERSION_SOURCE_KINDS = projected<

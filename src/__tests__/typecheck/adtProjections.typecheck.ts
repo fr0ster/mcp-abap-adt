@@ -34,6 +34,7 @@ import {
   type TYPE_NAMES,
   type TypeName,
   type TypeNameFor,
+  type VERSION_LIST_ROUTES,
   type VERSIONED_ROUTES,
   type WhereUsedCode,
 } from '../../lib/adtProjections';
@@ -65,9 +66,23 @@ export const programActivatedOnCloud: AcceptedKind<'cloud', 'activate'> =
 /** Compiles only for `true`. */
 type Holds<T extends true> = T;
 
-/** The version tools' kinds are kinds the table lists `versions` for. */
+/**
+ * The version tools' kinds are kinds the table lists `versions` for, or —
+ * their list alone — `versionList`.
+ */
 export type VersionedKindsAreServed = Holds<
-  [keyof typeof VERSIONED_ROUTES] extends [AcceptedKind<'onprem', 'versions'>]
+  [keyof typeof VERSIONED_ROUTES] extends [
+    AcceptedKind<'onprem', 'versions'> | AcceptedKind<'onprem', 'versionList'>,
+  ]
+    ? true
+    : false
+>;
+
+/** The list-only kinds are exactly the kinds the table lists `versionList` for. */
+export type VersionListKindsAreListed = Holds<
+  [keyof typeof VERSION_LIST_ROUTES] extends [
+    AcceptedKind<'onprem', 'versionList'>,
+  ]
     ? true
     : false
 >;

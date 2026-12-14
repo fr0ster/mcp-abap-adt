@@ -9,6 +9,7 @@ import * as z from 'zod';
 
 import {
   type ProjectionVariant,
+  VERSION_LIST_KINDS,
   VERSION_SOURCE_KINDS,
 } from '../../../lib/adtProjections';
 import { acceptedOf } from '../../../lib/adtTypeCode';
@@ -25,6 +26,7 @@ import { byVariant } from '../../../lib/variantDefinition';
 import {
   readVersionSource,
   resolveVersionedObject,
+  versionContentRefused,
 } from './resolveVersionedObject';
 
 export const TOOL_DEFINITION = {
@@ -44,9 +46,11 @@ export const TOOL_DEFINITION = {
 function objectVersionSourceSchema(variant: ProjectionVariant) {
   return z.object({
     object_type: z
-      .enum(VERSION_SOURCE_KINDS[variant])
+      .enum([...VERSION_SOURCE_KINDS[variant], ...VERSION_LIST_KINDS[variant]])
       .describe(
-        'Object type (the same value the version history was read with).',
+        variant === 'onprem'
+          ? "Object type (the same value the version history was read with). A domain or a data element: SAP refuses its versions' content, and the answer says where to read more."
+          : 'Object type (the same value the version history was read with).',
       ),
     content_uri: z
       .string()
@@ -71,6 +75,10 @@ export async function handleGetObjectVersionSource(
       );
     }
     const variant = variantOf(connection);
+    const listOnly = acceptedOf(args.object_type, VERSION_LIST_KINDS[variant]);
+    if (listOnly !== undefined) {
+      return return_error(new Error(versionContentRefused(listOnly)));
+    }
     const object_type = acceptedOf(
       args.object_type,
       VERSION_SOURCE_KINDS[variant],

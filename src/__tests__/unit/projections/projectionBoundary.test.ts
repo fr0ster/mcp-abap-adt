@@ -293,7 +293,7 @@ const CASES: readonly Case[] = VARIANTS.flatMap((variant) => [
     {
       valid: 'class',
       name: ['CLAS/OC', schemaRefused('GetObjectVersions')],
-      wrong: ['domain', schemaRefused('GetObjectVersions')],
+      wrong: ['package', schemaRefused('GetObjectVersions')],
     },
   ),
   ...family(
@@ -311,7 +311,7 @@ const CASES: readonly Case[] = VARIANTS.flatMap((variant) => [
     {
       valid: 'class',
       name: ['CLAS/OC', schemaRefused('GetObjectVersionSource')],
-      wrong: ['domain', schemaRefused('GetObjectVersionSource')],
+      wrong: ['package', schemaRefused('GetObjectVersionSource')],
     },
   ),
   ...family(
@@ -331,7 +331,7 @@ const CASES: readonly Case[] = VARIANTS.flatMap((variant) => [
     {
       valid: 'class',
       name: ['CLAS/OC', schemaRefused('GetObjectVersionDiff')],
-      wrong: ['domain', schemaRefused('GetObjectVersionDiff')],
+      wrong: ['package', schemaRefused('GetObjectVersionDiff')],
     },
   ),
   // The low object tools' kinds, through each tool's entry: its schema

@@ -70,6 +70,7 @@ import type {
   IAdtUpdatable,
   IAdtValidatable,
   IAdtVersionable,
+  IAdtVersionListable,
   IAdtVirtualFolders,
   IAdtWhereUsed,
   IAnalyse,
@@ -600,7 +601,17 @@ export type DomainApi<
   IAdtValidatable<IDomainConfig, ReturnType<R['validation']>, 'domainName'> &
   IAdtCheckable<IDomainConfig, ReturnType<R['check']>, 'domainName'> &
   IAdtActivatable<IDomainConfig, ReturnType<R['activation']>, 'domainName'> &
-  IAdtLockable<IDomainConfig, 'domainName'>;
+  IAdtLockable<IDomainConfig, 'domainName'> &
+  PerformedOn<
+    V,
+    'domain',
+    'versionList',
+    IAdtVersionListable<
+      IDomainConfig,
+      ReturnType<NonNullable<R['versions']>>,
+      'domainName'
+    >
+  >;
 
 /** What the server calls on `getDataElement()`'s answer. */
 export type DataElementApi<
@@ -635,7 +646,17 @@ export type DataElementApi<
     ReturnType<R['activation']>,
     'dataElementName'
   > &
-  IAdtLockable<IDataElementConfig, 'dataElementName'>;
+  IAdtLockable<IDataElementConfig, 'dataElementName'> &
+  PerformedOn<
+    V,
+    'dataElement',
+    'versionList',
+    IAdtVersionListable<
+      IDataElementConfig,
+      ReturnType<NonNullable<R['versions']>>,
+      'dataElementName'
+    >
+  >;
 
 /** What the server calls on `getStructure()`'s answer. */
 export type StructureApi<

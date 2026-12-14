@@ -9923,15 +9923,6 @@ function wanted(log) {
 const MARK = 'RAL:';
 
 /**
- * A line of the class's console output as the class wrote it: the run's
- * output carries each & as &amp; (measured on premise), and nothing else
- * escaped.
- */
-function plainOutput(line) {
-  return line.split('&amp;').join('&');
-}
-
-/**
  * The helper class: the logs \`listed\` (or, with none, those its own SELECT
  * of BALHDR finds, each written as an H line), all their messages read
  * with one call of BAPI_APPLICATIONLOG_GETDETAIL and written as M lines; a
@@ -10006,7 +9997,7 @@ function readOutput(output, listed) {
   for (const raw of output.split('\\n')) {
     const at = raw.indexOf(MARK);
     if (at === -1) continue;
-    const rest = plainOutput(raw.slice(at + MARK.length));
+    const rest = raw.slice(at + MARK.length);
     if (rest.startsWith('H')) {
       const fields = rest.slice(1).split(';');
       const log = logOf(fields[0], fields[5], fields[6], fields.slice(9).join(';'), fields[1], fields[2], fields[4], fields[7], fields[8], fields[3]);
@@ -10448,15 +10439,6 @@ async function bySql() {
   });
 }
 
-/**
- * A line of the class's console output as the class wrote it: the run's
- * output carries each & as &amp; (measured on premise), and nothing else
- * escaped.
- */
-function plainOutput(line) {
-  return line.split('&amp;').join('&');
-}
-
 /** The marker before each line the class writes: lines are told from the run's own text by it. */
 const MARK = 'RDO:';
 
@@ -10520,7 +10502,7 @@ function readOutput(output) {
   for (const raw of output.split('\\n')) {
     const at = raw.indexOf(MARK);
     if (at === -1) continue;
-    const rest = plainOutput(raw.slice(at + MARK.length));
+    const rest = raw.slice(at + MARK.length);
     if (rest.startsWith('D')) {
       const [index, subrc, state, version, type] = rest.slice(1).split(';');
       const document = asked[Number(index)];
@@ -10747,15 +10729,6 @@ async function readFields(name, key) {
 /** The marker before each line the class writes: lines are told from the run's own text by it. */
 const MARK = 'RFD:';
 
-/**
- * A line of the class's console output as the class wrote it: the run's
- * output carries each & as &amp; (measured on premise), and nothing else
- * escaped.
- */
-function plainOutput(line) {
-  return line.split('&amp;').join('&');
-}
-
 /** The DFIES facts a field line carries, in order, before its texts. */
 const FACTS = ['position', 'offset', 'domname', 'checktable', 'inttype', 'intlen', 'outputlen', 'datatype', 'leng', 'decimals', 'reftable', 'reffield', 'convexit', 'lowercase', 'keyflag', 'rollname'];
 
@@ -10862,7 +10835,7 @@ function readOutput(output) {
   for (const raw of output.split('\\n')) {
     const at = raw.indexOf(MARK);
     if (at === -1) continue;
-    const rest = plainOutput(raw.slice(at + MARK.length));
+    const rest = raw.slice(at + MARK.length);
     const kind = rest.slice(0, 1);
     const text = rest.slice(1);
     if (rest.startsWith('END')) {
@@ -11202,15 +11175,6 @@ function jobOf(name, count, status, startDate, startTime, endDate, endTime, sche
   return job;
 }
 
-/**
- * A line of the class's console output as the class wrote it: the run's
- * output carries each & as &amp; (measured on premise), and nothing else
- * escaped.
- */
-function plainOutput(line) {
-  return line.split('&amp;').join('&');
-}
-
 /** The marker before each line the class writes: lines are told from the run's own text by it. */
 const MARK = 'RJL:';
 
@@ -11286,7 +11250,7 @@ function readOutput(output, listed) {
   for (const raw of output.split('\\n')) {
     const at = raw.indexOf(MARK);
     if (at === -1) continue;
-    const rest = plainOutput(raw.slice(at + MARK.length));
+    const rest = raw.slice(at + MARK.length);
     if (rest.startsWith('H')) {
       const fields = rest.slice(1).split(';');
       const name = fields.slice(8).join(';');
@@ -11549,15 +11513,6 @@ function dayOf(date) {
 const MARK = 'RST:';
 
 /**
- * A line of the class's console output as the class wrote it: the run's
- * output carries each & as &amp; (measured on premise), and nothing else
- * escaped.
- */
-function plainOutput(line) {
-  return line.split('&amp;').join('&');
-}
-
-/**
  * The helper class: the texts \`listed\` (or, with none, those its own SELECT
  * of STXH finds), each read with READ_TEXT and written as
  * \`X<subrc>;<object>;<id>;<language>;<changed on>;<changed by>;<name>\`, its
@@ -11623,7 +11578,7 @@ function readOutput(output) {
   for (const raw of output.split('\\n')) {
     const at = raw.indexOf(MARK);
     if (at === -1) continue;
-    const rest = plainOutput(raw.slice(at + MARK.length));
+    const rest = raw.slice(at + MARK.length);
     if (rest.startsWith('END')) {
       ended = true;
     } else if (rest.startsWith('X')) {
@@ -11895,15 +11850,6 @@ async function bySql() {
 /** The marker before each line the class writes: lines are told from the run's own text by it. */
 const MARK = 'RTK:';
 
-/**
- * A line of the class's console output as the class wrote it: the run's
- * output carries each & as &amp; (measured on premise), and nothing else
- * escaped.
- */
-function plainOutput(line) {
-  return line.split('&amp;').join('&');
-}
-
 /** The key fields a K line carries, in order, the table key last. */
 const KEY_FIELDS = ['TRKORR', 'STRKORR', 'AS4POS', 'PGMID', 'OBJECT', 'OBJNAME', 'MASTERTYPE', 'MASTERNAME', 'VIEWNAME', 'OBJFUNC', 'LANG', 'TABKEY'];
 
@@ -11959,7 +11905,7 @@ function readOutput(output) {
   for (const raw of output.split('\\n')) {
     const at = raw.indexOf(MARK);
     if (at === -1) continue;
-    const rest = plainOutput(raw.slice(at + MARK.length));
+    const rest = raw.slice(at + MARK.length);
     if (rest.startsWith('END')) {
       ended = true;
     } else if (rest.startsWith('H')) {
@@ -12892,15 +12838,6 @@ function wanted(log) {
 const MARK = 'RAL:';
 
 /**
- * A line of the class's console output as the class wrote it: the run's
- * output carries each & as &amp; (measured on premise), and nothing else
- * escaped.
- */
-function plainOutput(line) {
-  return line.split('&amp;').join('&');
-}
-
-/**
  * The helper class: the logs \`listed\` (or, with none, those its own SELECT
  * of BALHDR finds, each written as an H line), all their messages read
  * with one call of BAPI_APPLICATIONLOG_GETDETAIL and written as M lines; a
@@ -12975,7 +12912,7 @@ function readOutput(output, listed) {
   for (const raw of output.split('\\n')) {
     const at = raw.indexOf(MARK);
     if (at === -1) continue;
-    const rest = plainOutput(raw.slice(at + MARK.length));
+    const rest = raw.slice(at + MARK.length);
     if (rest.startsWith('H')) {
       const fields = rest.slice(1).split(';');
       const log = logOf(fields[0], fields[5], fields[6], fields.slice(9).join(';'), fields[1], fields[2], fields[4], fields[7], fields[8], fields[3]);
@@ -13452,15 +13389,6 @@ async function bySql() {
   });
 }
 
-/**
- * A line of the class's console output as the class wrote it: the run's
- * output carries each & as &amp; (measured on premise), and nothing else
- * escaped.
- */
-function plainOutput(line) {
-  return line.split('&amp;').join('&');
-}
-
 /** The marker before each line the class writes: lines are told from the run's own text by it. */
 const MARK = 'RDO:';
 
@@ -13524,7 +13452,7 @@ function readOutput(output) {
   for (const raw of output.split('\\n')) {
     const at = raw.indexOf(MARK);
     if (at === -1) continue;
-    const rest = plainOutput(raw.slice(at + MARK.length));
+    const rest = raw.slice(at + MARK.length);
     if (rest.startsWith('D')) {
       const [index, subrc, state, version, type] = rest.slice(1).split(';');
       const document = asked[Number(index)];
@@ -13766,15 +13694,6 @@ async function readFields(name, key) {
 /** The marker before each line the class writes: lines are told from the run's own text by it. */
 const MARK = 'RFD:';
 
-/**
- * A line of the class's console output as the class wrote it: the run's
- * output carries each & as &amp; (measured on premise), and nothing else
- * escaped.
- */
-function plainOutput(line) {
-  return line.split('&amp;').join('&');
-}
-
 /** The DFIES facts a field line carries, in order, before its texts. */
 const FACTS = ['position', 'offset', 'domname', 'checktable', 'inttype', 'intlen', 'outputlen', 'datatype', 'leng', 'decimals', 'reftable', 'reffield', 'convexit', 'lowercase', 'keyflag', 'rollname'];
 
@@ -13881,7 +13800,7 @@ function readOutput(output) {
   for (const raw of output.split('\\n')) {
     const at = raw.indexOf(MARK);
     if (at === -1) continue;
-    const rest = plainOutput(raw.slice(at + MARK.length));
+    const rest = raw.slice(at + MARK.length);
     const kind = rest.slice(0, 1);
     const text = rest.slice(1);
     if (rest.startsWith('END')) {
@@ -14236,15 +14155,6 @@ function jobOf(name, count, status, startDate, startTime, endDate, endTime, sche
   return job;
 }
 
-/**
- * A line of the class's console output as the class wrote it: the run's
- * output carries each & as &amp; (measured on premise), and nothing else
- * escaped.
- */
-function plainOutput(line) {
-  return line.split('&amp;').join('&');
-}
-
 /** The marker before each line the class writes: lines are told from the run's own text by it. */
 const MARK = 'RJL:';
 
@@ -14320,7 +14230,7 @@ function readOutput(output, listed) {
   for (const raw of output.split('\\n')) {
     const at = raw.indexOf(MARK);
     if (at === -1) continue;
-    const rest = plainOutput(raw.slice(at + MARK.length));
+    const rest = raw.slice(at + MARK.length);
     if (rest.startsWith('H')) {
       const fields = rest.slice(1).split(';');
       const name = fields.slice(8).join(';');
@@ -14598,15 +14508,6 @@ function dayOf(date) {
 const MARK = 'RST:';
 
 /**
- * A line of the class's console output as the class wrote it: the run's
- * output carries each & as &amp; (measured on premise), and nothing else
- * escaped.
- */
-function plainOutput(line) {
-  return line.split('&amp;').join('&');
-}
-
-/**
  * The helper class: the texts \`listed\` (or, with none, those its own SELECT
  * of STXH finds), each read with READ_TEXT and written as
  * \`X<subrc>;<object>;<id>;<language>;<changed on>;<changed by>;<name>\`, its
@@ -14672,7 +14573,7 @@ function readOutput(output) {
   for (const raw of output.split('\\n')) {
     const at = raw.indexOf(MARK);
     if (at === -1) continue;
-    const rest = plainOutput(raw.slice(at + MARK.length));
+    const rest = raw.slice(at + MARK.length);
     if (rest.startsWith('END')) {
       ended = true;
     } else if (rest.startsWith('X')) {
@@ -14959,15 +14860,6 @@ async function bySql() {
 /** The marker before each line the class writes: lines are told from the run's own text by it. */
 const MARK = 'RTK:';
 
-/**
- * A line of the class's console output as the class wrote it: the run's
- * output carries each & as &amp; (measured on premise), and nothing else
- * escaped.
- */
-function plainOutput(line) {
-  return line.split('&amp;').join('&');
-}
-
 /** The key fields a K line carries, in order, the table key last. */
 const KEY_FIELDS = ['TRKORR', 'STRKORR', 'AS4POS', 'PGMID', 'OBJECT', 'OBJNAME', 'MASTERTYPE', 'MASTERNAME', 'VIEWNAME', 'OBJFUNC', 'LANG', 'TABKEY'];
 
@@ -15023,7 +14915,7 @@ function readOutput(output) {
   for (const raw of output.split('\\n')) {
     const at = raw.indexOf(MARK);
     if (at === -1) continue;
-    const rest = plainOutput(raw.slice(at + MARK.length));
+    const rest = raw.slice(at + MARK.length);
     if (rest.startsWith('END')) {
       ended = true;
     } else if (rest.startsWith('H')) {

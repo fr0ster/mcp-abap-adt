@@ -263,15 +263,6 @@ function wanted(log) {
 const MARK = 'RAL:';
 
 /**
- * A line of the class's console output as the class wrote it: the run's
- * output carries each & as &amp; (measured on premise), and nothing else
- * escaped.
- */
-function plainOutput(line) {
-  return line.split('&amp;').join('&');
-}
-
-/**
  * The helper class: the logs `listed` (or, with none, those its own SELECT
  * of BALHDR finds, each written as an H line), all their messages read
  * with one call of BAPI_APPLICATIONLOG_GETDETAIL and written as M lines; a
@@ -346,7 +337,7 @@ function readOutput(output, listed) {
   for (const raw of output.split('\n')) {
     const at = raw.indexOf(MARK);
     if (at === -1) continue;
-    const rest = plainOutput(raw.slice(at + MARK.length));
+    const rest = raw.slice(at + MARK.length);
     if (rest.startsWith('H')) {
       const fields = rest.slice(1).split(';');
       const log = logOf(fields[0], fields[5], fields[6], fields.slice(9).join(';'), fields[1], fields[2], fields[4], fields[7], fields[8], fields[3]);

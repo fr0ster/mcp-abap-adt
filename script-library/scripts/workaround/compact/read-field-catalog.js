@@ -208,15 +208,6 @@ async function readFields(name, key) {
 /** The marker before each line the class writes: lines are told from the run's own text by it. */
 const MARK = 'RFD:';
 
-/**
- * A line of the class's console output as the class wrote it: the run's
- * output carries each & as &amp; (measured on premise), and nothing else
- * escaped.
- */
-function plainOutput(line) {
-  return line.split('&amp;').join('&');
-}
-
 /** The DFIES facts a field line carries, in order, before its texts. */
 const FACTS = ['position', 'offset', 'domname', 'checktable', 'inttype', 'intlen', 'outputlen', 'datatype', 'leng', 'decimals', 'reftable', 'reffield', 'convexit', 'lowercase', 'keyflag', 'rollname'];
 
@@ -323,7 +314,7 @@ function readOutput(output) {
   for (const raw of output.split('\n')) {
     const at = raw.indexOf(MARK);
     if (at === -1) continue;
-    const rest = plainOutput(raw.slice(at + MARK.length));
+    const rest = raw.slice(at + MARK.length);
     const kind = rest.slice(0, 1);
     const text = rest.slice(1);
     if (rest.startsWith('END')) {

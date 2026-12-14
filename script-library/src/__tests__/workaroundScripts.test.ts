@@ -1000,7 +1000,7 @@ for (const set of SETS) {
         undefined,
         [
           'RDO:D0;0;A;00007;E',
-          'RDO:LU1&amp;DEFINITION&amp;',
+          'RDO:LU1&DEFINITION&',
           'RDO:L* text',
           'RDO:D1;4;;00000;',
           'RDO:D2;4;;00000;',
@@ -1125,7 +1125,7 @@ for (const set of SETS) {
         undefined,
         [
           'RJL:J0;0',
-          'RJL:L20261214;101010;S;00;516;Job Z_JOB started &amp; ok',
+          'RJL:L20261214;101010;S;00;516;Job Z_JOB started & ok',
           'RJL:END',
         ].join('\n'),
         () => [JOB, { ...JOB, JOBNAME: 'ZXJOB' }],
@@ -1273,7 +1273,7 @@ for (const set of SETS) {
         undefined,
         [
           'RAL:M00000000000000000042;000002;W;ZMSG;002;second',
-          'RAL:M00000000000000000042;000001;E;ZMSG;001;first; with &amp;',
+          'RAL:M00000000000000000042;000001;E;ZMSG;001;first; with &',
           'RAL:END',
         ].join('\n'),
         () => [HEADER],
@@ -1429,7 +1429,7 @@ for (const set of SETS) {
       'RFD:L',
       'RFD:H',
       'RFD:TValue',
-      'RFD:VA;;EQ;Active &amp; on',
+      'RFD:VA;;EQ;Active & on',
       'RFD:VB;C;BT;Range',
       'RFD:O1',
       'RFD:C0',
@@ -1770,7 +1770,7 @@ for (const set of SETS) {
         [
           'RST:X0;TEXT;ST;E;20230103;SAP*;ZNAME',
           'RST:HA title',
-          'RST:L* line &amp; one',
+          'RST:L* line & one',
           'RST:L/ ',
           'RST:END',
         ].join('\n'),

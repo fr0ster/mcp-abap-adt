@@ -223,15 +223,6 @@ function dayOf(date) {
 const MARK = 'RST:';
 
 /**
- * A line of the class's console output as the class wrote it: the run's
- * output carries each & as &amp; (measured on premise), and nothing else
- * escaped.
- */
-function plainOutput(line) {
-  return line.split('&amp;').join('&');
-}
-
-/**
  * The helper class: the texts `listed` (or, with none, those its own SELECT
  * of STXH finds), each read with READ_TEXT and written as
  * `X<subrc>;<object>;<id>;<language>;<changed on>;<changed by>;<name>`, its
@@ -297,7 +288,7 @@ function readOutput(output) {
   for (const raw of output.split('\n')) {
     const at = raw.indexOf(MARK);
     if (at === -1) continue;
-    const rest = plainOutput(raw.slice(at + MARK.length));
+    const rest = raw.slice(at + MARK.length);
     if (rest.startsWith('END')) {
       ended = true;
     } else if (rest.startsWith('X')) {

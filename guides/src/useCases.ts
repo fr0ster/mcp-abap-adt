@@ -105,7 +105,7 @@ export const USE_CASES: readonly UseCase[] = [
         text: 'Follow the flow from the events (START-OF-SELECTION first) down the calls; read only the units the question needs.',
       },
       {
-        text: "Read the program's selection texts and text symbols: they say what each parameter and message means.",
+        text: "Only when the question asks what a parameter or a message means: read the program's selection texts and text symbols. The flow and the selection screen in the code answer the rest.",
         see: [{ hint: 'program-include' }],
       },
       {
@@ -113,7 +113,7 @@ export const USE_CASES: readonly UseCase[] = [
         needs: [CORPUS],
       },
       {
-        text: 'For the tables the code reads and writes, read their full field list for the fields the flow uses.',
+        text: "Only when the question asks for a table's fields: read the full field list of the tables the code reads and writes. The statements in the code name the fields the flow uses.",
         see: [{ hint: 'ddic' }],
       },
     ],
@@ -131,9 +131,10 @@ export const USE_CASES: readonly UseCase[] = [
       {
         text: 'List where the object is used.',
         needs: [WHERE_USED],
+        unless: [IMPACT],
       },
       {
-        text: 'Run the corpus script from the object as its `root`, then the impact script on its index: the reverse dependency graph, every object that reaches the change.',
+        text: 'Run the corpus script from the object as its `root`, then the impact script on its index: the reverse dependency graph, every object that reaches the change, each use with its line — the where-used lists it reads are not read again by hand.',
         needs: [CORPUS, IMPACT],
       },
       {
@@ -147,8 +148,13 @@ export const USE_CASES: readonly UseCase[] = [
       },
       ...CHAIN,
       {
-        text: 'Search the source for the name where it may be used dynamically: where-used does not see a name held in a variable.',
+        text: 'Check the dynamic call candidates the corpus lists: where-used does not see a name held in a variable, and these are the calls whose target is known only at run time.',
+        needs: [CORPUS],
+      },
+      {
+        text: "Search the source for the name where it may be used dynamically — where-used does not see a name held in a variable — in the object's own packages only, never a whole application area: a search over a large package runs for minutes.",
         needs: [SEARCH_SOURCE],
+        unless: [CORPUS],
       },
       {
         text: 'For a dictionary object, follow its users up the chain: a domain reaches data elements, they reach structures, tables and views.',

@@ -97,6 +97,47 @@ describe('the analytics use cases', () => {
     }
   });
 
+  it('change-impact reads no where-used list and searches no source by hand where the library covers them', async () => {
+    const view = await viewOf(fullToolSet);
+    const steps = (provider: ResourceProvider) =>
+      textOf(provider, view, 'usecase/analytics/change-impact');
+    // The impact script reads the where-used lists, the corpus lists the
+    // dynamic call candidates: no direct where-used step, no source search.
+    const full = steps(guidesProvider({ library: FULL }));
+    assert.equal(full.includes('List where the object is used.'), false, full);
+    assert.equal(full.includes('SearchSource'), false, full);
+    assert.ok(full.includes('dynamic call candidates the corpus lists'), full);
+    // Without the impact script, where-used is listed directly.
+    const noImpact = steps(
+      guidesProvider({
+        library: stubLibrary(['corpus', 'call-graph', 'dependency-graph']),
+      }),
+    );
+    assert.ok(noImpact.includes('List where the object is used.'), noImpact);
+    assert.equal(noImpact.includes('SearchSource'), false, noImpact);
+    // Without the library, the source search is scoped to the object's own packages.
+    const bare = steps(guidesProvider());
+    const search = bare
+      .split('\n')
+      .find((line) => line.includes('SearchSource'));
+    assert.ok(search !== undefined, bare);
+    assert.ok(search.includes("the object's own packages only"), search);
+  });
+
+  it('explain-report reads text elements and field lists only when the question asks for them', async () => {
+    const view = await viewOf(fullToolSet);
+    const text = textOf(
+      guidesProvider({ library: FULL }),
+      view,
+      'usecase/analytics/explain-report',
+    );
+    const lines = text.split('\n');
+    const texts = lines.find((line) => line.includes('selection texts'));
+    assert.ok(texts?.includes('Only when the question asks'), text);
+    const fields = lines.find((line) => line.includes('full field list'));
+    assert.ok(fields?.includes('Only when the question asks'), text);
+  });
+
   it('document a development with both graphs and excerpts', async () => {
     const view = await viewOf(fullToolSet);
     const text = textOf(

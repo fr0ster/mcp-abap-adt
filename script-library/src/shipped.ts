@@ -9815,17 +9815,16 @@ return { enhancement, include, lines, class_name: className, deleted: true };
  * code (a program include, REPS; for a class enhancement, ENHO, its two
  * includes). An older version of a class enhancement is read with
  * SVRS_GET_VERSION_ENHO_40 (whether it differs from the active one) and the
- * enhancement API (its method bodies). It runs the function modules directly
- * where a tool runs a function module; where none does — and for an older
- * class enhancement version, whose stored data only ABAP reads — through a
- * temporary helper class it creates, runs and deletes at the end, also when
- * a step failed. The executable form of the version-history workaround.
+ * enhancement API (its method bodies). No tool runs a function module, so
+ * they run inside a temporary helper class it creates in $TMP, runs and
+ * deletes at the end, also when a step failed. The executable form of the
+ * version-history workaround.
  * @arg name string The object's name as the version directory (VRSD) keeps it: a program include padded with = as SAP pads it, a class enhancement by its own name.
  * @arg type string The version object type (VRSD-OBJTYPE): DTED data element, DOMD domain, DEVC package, VIED view, TABD table, MSAD message class, MESS message, ENHO enhancement implementation, REPS program or include source; DTEL, DOMA, VIEW, TABL and MSAG are taken for theirs.
  * @arg [version] number A version to read the code of (0 or 'active': the active one): only for REPS and ENHO, the types whose code SVRS answers as source lines.
  * @arg [package] string The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], same_as_active?, route, class_name?, deleted? }: the versions as the directory lists them (0 the active one), with a plain note when there is none; same_as_active, for an older class enhancement version, says whether its stored data equals the active one's; route says how they were read (function-module or helper-class).
+ * @returns { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], same_as_active?, class_name, deleted }: the versions as the directory lists them (0 the active one), with a plain note when there is none; same_as_active, for an older class enhancement version, says whether its stored data equals the active one's; class_name is the helper class, deleted.
  * @calls CreateClass
  * @calls UpdateClass
  * @calls ActivateClass
@@ -9834,9 +9833,6 @@ return { enhancement, include, lines, class_name: className, deleted: true };
  * @set core
  * @group development
  */
-
-/** The tool that runs a function module directly, where the server has it. */
-const FUNCTION_TOOL = 'RuntimeRunFunctionModule';
 
 /** The TADIR types taken for their version object type. */
 const VERSION_TYPE_OF = { DTEL: 'DTED', DOMA: 'DOMD', VIEW: 'VIED', TABL: 'TABD', MSAG: 'MSAD' };
@@ -9891,8 +9887,7 @@ const versionText = String(version ?? 0).padStart(5, '0');
 /**
  * An older version of a class enhancement: SVRS keeps only the active form of
  * its includes, and SVRS_GET_VERSION_ENHO_40 answers the version as an ABAP
- * data cluster (measured), so its code is read by the enhancement API in the
- * helper class.
+ * data cluster (measured), so its code is read by the enhancement API.
  */
 const olderEnhancement = type === 'ENHO' && version !== undefined && version !== 0;
 const [declarations, implementations] = includes;
@@ -9942,90 +9937,18 @@ function versionEntry(versno, request, author, date, time) {
 }
 
 /** The answer, once the versions and the code are known. */
-function answerOf(versions, code, sameAsActive, route, extra) {
+function answerOf(versions, code, sameAsActive) {
   const answer = { name, type, versions };
   if (versions.length === 0) {
     answer.note = \`The version directory lists no version of \${type} \${name}: the object has none, or it was deleted with its history.\`;
   }
   if (version !== undefined && versions.length > 0) answer.code = code;
   if (sameAsActive !== undefined && versions.length > 0) answer.same_as_active = sameAsActive;
-  return { ...answer, route, ...extra };
+  return { ...answer, class_name: className, deleted: true };
 }
 
 // ---------------------------------------------------------------------------
-// The direct route: the function modules run by the server's own tool.
-// Small on purpose; an answer that the tool is not served (or not available
-// on this destination) sends the read to the helper class below.
-
-/** A field of an RFC answer, its name in either case. */
-function fieldOf(record, field) {
-  if (record === null || typeof record !== 'object') return undefined;
-  return record[field.toUpperCase()] ?? record[field.toLowerCase()];
-}
-
-/** Whether a refused call says the tool is not there: then the helper class reads. */
-function notServed(text) {
-  return text.includes(\`Tool \${FUNCTION_TOOL} not found\`) || text.includes('not available') || text.includes('not RFC');
-}
-
-/** The function module run directly: its parameters, \`unserved\`, or SAP's refusal \`{ refused }\`. */
-async function runFunction(functionName, importing, tables, session) {
-  const answer = await mcp.call(FUNCTION_TOOL, { function_name: functionName, importing, tables }, { session });
-  if (answer.isError) {
-    const text = textOf(answer);
-    return notServed(text) ? 'unserved' : { refused: text };
-  }
-  const text = textOf(answer);
-  const data = answer.structuredContent?.answer?.data ?? (text.startsWith('{') ? JSON.parse(text) : {});
-  return { result: fieldOf(data, 'result') ?? data };
-}
-
-/** The versions and code read directly; \`undefined\` when no tool runs a function module. */
-async function direct() {
-  const listed = await runFunction(
-    'SVRS_GET_VERSION_DIRECTORY_46',
-    { OBJNAME: name, OBJTYPE: type },
-    { LVERSNO_LIST: [], VERSION_LIST: [] },
-    0,
-  );
-  if (listed === 'unserved') return undefined;
-  let rows = [];
-  if (listed.refused !== undefined) {
-    if (!listed.refused.includes('NO_ENTRY')) throw new Error(\`SVRS_GET_VERSION_DIRECTORY_46: \${listed.refused}\`);
-  } else {
-    rows = fieldOf(listed.result, 'version_list') ?? [];
-  }
-  const versions = rows.map((row) =>
-    versionEntry(fieldOf(row, 'versno'), fieldOf(row, 'korrnum'), fieldOf(row, 'author'), fieldOf(row, 'datum'), fieldOf(row, 'zeit')),
-  );
-  const reads = versions.length === 0 ? [] : includes;
-  // The includes are read side by side, one session each within the run's bound.
-  const code = await Promise.all(
-    reads.map(async (include, at) => {
-      const read = await runFunction(
-        'SVRS_GET_REPS_FROM_OBJECT',
-        { OBJECT_NAME: include, OBJECT_TYPE: 'REPS', VERSNO: versionText },
-        { REPOS_TAB: [], TRDIR_TAB: [], VSMODISRC: [], VSMODILOG: [] },
-        at % mcp.parallelCalls,
-      );
-      if (read === 'unserved' || read.refused !== undefined) {
-        const why = read === 'unserved' ? 'not served' : read.refused;
-        if (why.includes('NO_VERSION')) return { include, version: version ?? 0, missing: 'no such version' };
-        throw new Error(\`SVRS_GET_REPS_FROM_OBJECT \${include}: \${why}\`);
-      }
-      const lines = (fieldOf(read.result, 'repos_tab') ?? []).map((row) => String(fieldOf(row, 'line') ?? '').trimEnd());
-      return { include, version: version ?? 0, lines };
-    }),
-  );
-  return answerOf(versions, code, undefined, 'function-module', {});
-}
-
-// An older class enhancement version needs ABAP to read: no direct route for it.
-const directly = olderEnhancement ? undefined : await direct();
-if (directly !== undefined) return directly;
-
-// ---------------------------------------------------------------------------
-// The helper class: the same function modules, called from its main method.
+// The helper class: the function modules, called from its main method.
 
 // A name that says what it is, unlikely to meet another's: 8 hex digits.
 let suffix = '';
@@ -10243,7 +10166,7 @@ if (failure !== undefined) {
 if (deleteFailure !== undefined) {
   throw new Error(\`the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`);
 }
-return answerOf(read.versions, read.code, read.sameAsActive, 'helper-class', { class_name: className, deleted: true });
+return answerOf(read.versions, read.code, read.sameAsActive);
 `,
   },
   {
@@ -10427,17 +10350,16 @@ return { enhancement, include, lines, class_name: className, deleted: true };
  * code (a program include, REPS; for a class enhancement, ENHO, its two
  * includes). An older version of a class enhancement is read with
  * SVRS_GET_VERSION_ENHO_40 (whether it differs from the active one) and the
- * enhancement API (its method bodies). It runs the function modules directly
- * where a tool runs a function module; where none does — and for an older
- * class enhancement version, whose stored data only ABAP reads — through a
- * temporary helper class it creates, runs and deletes at the end, also when
- * a step failed. The executable form of the version-history workaround.
+ * enhancement API (its method bodies). No tool runs a function module, so
+ * they run inside a temporary helper class it creates in $TMP, runs and
+ * deletes at the end, also when a step failed. The executable form of the
+ * version-history workaround.
  * @arg name string The object's name as the version directory (VRSD) keeps it: a program include padded with = as SAP pads it, a class enhancement by its own name.
  * @arg type string The version object type (VRSD-OBJTYPE): DTED data element, DOMD domain, DEVC package, VIED view, TABD table, MSAD message class, MESS message, ENHO enhancement implementation, REPS program or include source; DTEL, DOMA, VIEW, TABL and MSAG are taken for theirs.
  * @arg [version] number A version to read the code of (0 or 'active': the active one): only for REPS and ENHO, the types whose code SVRS answers as source lines.
  * @arg [package] string The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], same_as_active?, route, class_name?, deleted? }: the versions as the directory lists them (0 the active one), with a plain note when there is none; same_as_active, for an older class enhancement version, says whether its stored data equals the active one's; route says how they were read (function-module or helper-class).
+ * @returns { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], same_as_active?, class_name, deleted }: the versions as the directory lists them (0 the active one), with a plain note when there is none; same_as_active, for an older class enhancement version, says whether its stored data equals the active one's; class_name is the helper class, deleted.
  * @calls HandlerCreate
  * @calls HandlerLock
  * @calls HandlerUpdate
@@ -10447,9 +10369,6 @@ return { enhancement, include, lines, class_name: className, deleted: true };
  * @set compact
  * @group development
  */
-
-/** The tool that runs a function module directly, where the server has it. */
-const FUNCTION_TOOL = 'HandlerFunctionRun';
 
 /** The TADIR types taken for their version object type. */
 const VERSION_TYPE_OF = { DTEL: 'DTED', DOMA: 'DOMD', VIEW: 'VIED', TABL: 'TABD', MSAG: 'MSAD' };
@@ -10504,8 +10423,7 @@ const versionText = String(version ?? 0).padStart(5, '0');
 /**
  * An older version of a class enhancement: SVRS keeps only the active form of
  * its includes, and SVRS_GET_VERSION_ENHO_40 answers the version as an ABAP
- * data cluster (measured), so its code is read by the enhancement API in the
- * helper class.
+ * data cluster (measured), so its code is read by the enhancement API.
  */
 const olderEnhancement = type === 'ENHO' && version !== undefined && version !== 0;
 const [declarations, implementations] = includes;
@@ -10555,90 +10473,18 @@ function versionEntry(versno, request, author, date, time) {
 }
 
 /** The answer, once the versions and the code are known. */
-function answerOf(versions, code, sameAsActive, route, extra) {
+function answerOf(versions, code, sameAsActive) {
   const answer = { name, type, versions };
   if (versions.length === 0) {
     answer.note = \`The version directory lists no version of \${type} \${name}: the object has none, or it was deleted with its history.\`;
   }
   if (version !== undefined && versions.length > 0) answer.code = code;
   if (sameAsActive !== undefined && versions.length > 0) answer.same_as_active = sameAsActive;
-  return { ...answer, route, ...extra };
+  return { ...answer, class_name: className, deleted: true };
 }
 
 // ---------------------------------------------------------------------------
-// The direct route: the function modules run by the server's own tool.
-// Small on purpose; an answer that the tool is not served (or not available
-// on this destination) sends the read to the helper class below.
-
-/** A field of an RFC answer, its name in either case. */
-function fieldOf(record, field) {
-  if (record === null || typeof record !== 'object') return undefined;
-  return record[field.toUpperCase()] ?? record[field.toLowerCase()];
-}
-
-/** Whether a refused call says the tool is not there: then the helper class reads. */
-function notServed(text) {
-  return text.includes(\`Tool \${FUNCTION_TOOL} not found\`) || text.includes('not available') || text.includes('not RFC');
-}
-
-/** The function module run directly: its parameters, \`unserved\`, or SAP's refusal \`{ refused }\`. */
-async function runFunction(functionName, importing, tables, session) {
-  const answer = await mcp.call(FUNCTION_TOOL, { function_name: functionName, importing, tables }, { session });
-  if (answer.isError) {
-    const text = textOf(answer);
-    return notServed(text) ? 'unserved' : { refused: text };
-  }
-  const text = textOf(answer);
-  const data = answer.structuredContent?.answer?.data ?? (text.startsWith('{') ? JSON.parse(text) : {});
-  return { result: fieldOf(data, 'result') ?? data };
-}
-
-/** The versions and code read directly; \`undefined\` when no tool runs a function module. */
-async function direct() {
-  const listed = await runFunction(
-    'SVRS_GET_VERSION_DIRECTORY_46',
-    { OBJNAME: name, OBJTYPE: type },
-    { LVERSNO_LIST: [], VERSION_LIST: [] },
-    0,
-  );
-  if (listed === 'unserved') return undefined;
-  let rows = [];
-  if (listed.refused !== undefined) {
-    if (!listed.refused.includes('NO_ENTRY')) throw new Error(\`SVRS_GET_VERSION_DIRECTORY_46: \${listed.refused}\`);
-  } else {
-    rows = fieldOf(listed.result, 'version_list') ?? [];
-  }
-  const versions = rows.map((row) =>
-    versionEntry(fieldOf(row, 'versno'), fieldOf(row, 'korrnum'), fieldOf(row, 'author'), fieldOf(row, 'datum'), fieldOf(row, 'zeit')),
-  );
-  const reads = versions.length === 0 ? [] : includes;
-  // The includes are read side by side, one session each within the run's bound.
-  const code = await Promise.all(
-    reads.map(async (include, at) => {
-      const read = await runFunction(
-        'SVRS_GET_REPS_FROM_OBJECT',
-        { OBJECT_NAME: include, OBJECT_TYPE: 'REPS', VERSNO: versionText },
-        { REPOS_TAB: [], TRDIR_TAB: [], VSMODISRC: [], VSMODILOG: [] },
-        at % mcp.parallelCalls,
-      );
-      if (read === 'unserved' || read.refused !== undefined) {
-        const why = read === 'unserved' ? 'not served' : read.refused;
-        if (why.includes('NO_VERSION')) return { include, version: version ?? 0, missing: 'no such version' };
-        throw new Error(\`SVRS_GET_REPS_FROM_OBJECT \${include}: \${why}\`);
-      }
-      const lines = (fieldOf(read.result, 'repos_tab') ?? []).map((row) => String(fieldOf(row, 'line') ?? '').trimEnd());
-      return { include, version: version ?? 0, lines };
-    }),
-  );
-  return answerOf(versions, code, undefined, 'function-module', {});
-}
-
-// An older class enhancement version needs ABAP to read: no direct route for it.
-const directly = olderEnhancement ? undefined : await direct();
-if (directly !== undefined) return directly;
-
-// ---------------------------------------------------------------------------
-// The helper class: the same function modules, called from its main method.
+// The helper class: the function modules, called from its main method.
 
 // A name that says what it is, unlikely to meet another's: 8 hex digits.
 let suffix = '';
@@ -10876,7 +10722,7 @@ if (failure !== undefined) {
 if (deleteFailure !== undefined) {
   throw new Error(\`the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`);
 }
-return answerOf(read.versions, read.code, read.sameAsActive, 'helper-class', { class_name: className, deleted: true });
+return answerOf(read.versions, read.code, read.sameAsActive);
 `,
   },
 ];
@@ -11239,9 +11085,8 @@ include or a class enhancement, one version's code. Use it when the version tool
 type or list versions whose content SAP refuses.
 
 It runs the version function modules: \`SVRS_GET_VERSION_DIRECTORY_46\` lists the versions (0 the
-active one), \`SVRS_GET_REPS_FROM_OBJECT\` reads one version of an include as source lines. Where a
-tool of this server runs a function module, it calls them directly; where none does (the server
-answers that the tool is not found or not available), it creates a temporary class
+active one), \`SVRS_GET_REPS_FROM_OBJECT\` reads one version of an include as source lines. No tool
+runs a function module, so it calls them inside a temporary class
 (\`ZCL_TMP_RVH_<8 hex digits>\`, in \`$TMP\` by default) implementing \`if_oo_adt_classrun\` whose
 \`main\` calls them and writes the result; activates it, runs it, takes the result from its console
 output, and deletes the class at the end, also when a step failed — an error then says whether the
@@ -11254,8 +11099,8 @@ class was deleted, and names it when it was not. The class runs as your user.
   view, \`TABD\` table, \`MSAD\` message class, \`MESS\` message, \`ENHO\` enhancement implementation,
   \`REPS\` program or include source. \`DTEL\`, \`DOMA\`, \`VIEW\`, \`TABL\` and \`MSAG\` are taken for theirs.
 - **\`version\`** (optional): read that version's code too (\`0\` or \`'active'\`: the active one); only
-  for \`REPS\` and \`ENHO\`. An older version of a class enhancement is always read through the helper
-  class: SAP keeps only the active form of its includes, and \`SVRS_GET_VERSION_ENHO_40\` answers the
+  for \`REPS\` and \`ENHO\`. For an older version of a class enhancement: SAP keeps only the active
+  form of its includes, and \`SVRS_GET_VERSION_ENHO_40\` answers the
   version as an ABAP data cluster. The class compares that version's stored data with the active
   one's (\`same_as_active\`), reads its method bodies (the \`EIMP\` include) from the enhancement API of
   that version (\`CL_ENH_FACTORY=>GET_ENHANCEMENT\` with \`versno\`), and answers the \`E\` include as
@@ -11264,7 +11109,7 @@ class was deleted, and names it when it was not. The class runs as your user.
   \`read-class-enhancement\`.
 - Example: \`{ name: 'ZMY_CLASS_ENHANCEMENT', type: 'ENHO', version: 'active' }\`.
 
-It returns \`{ name, type, versions, note?, code?, same_as_active?, route, class_name?, deleted? }\`:
+It returns \`{ name, type, versions, note?, code?, same_as_active?, class_name, deleted }\`:
 each version's number, request, author, date and time; an object with no version (one deleted with
 its history) is an empty list and a \`note\`, not an error; \`code\` holds each include's lines, or
 \`missing\` with the reason (no such version, or the include SAP does not keep for that version);

@@ -33,9 +33,8 @@ include or a class enhancement, one version's code. Use it when the version tool
 type or list versions whose content SAP refuses.
 
 It runs the version function modules: `SVRS_GET_VERSION_DIRECTORY_46` lists the versions (0 the
-active one), `SVRS_GET_REPS_FROM_OBJECT` reads one version of an include as source lines. Where a
-tool of this server runs a function module, it calls them directly; where none does (the server
-answers that the tool is not found or not available), it creates a temporary class
+active one), `SVRS_GET_REPS_FROM_OBJECT` reads one version of an include as source lines. No tool
+runs a function module, so it calls them inside a temporary class
 (`ZCL_TMP_RVH_<8 hex digits>`, in `$TMP` by default) implementing `if_oo_adt_classrun` whose
 `main` calls them and writes the result; activates it, runs it, takes the result from its console
 output, and deletes the class at the end, also when a step failed — an error then says whether the
@@ -48,8 +47,8 @@ class was deleted, and names it when it was not. The class runs as your user.
   view, `TABD` table, `MSAD` message class, `MESS` message, `ENHO` enhancement implementation,
   `REPS` program or include source. `DTEL`, `DOMA`, `VIEW`, `TABL` and `MSAG` are taken for theirs.
 - **`version`** (optional): read that version's code too (`0` or `'active'`: the active one); only
-  for `REPS` and `ENHO`. An older version of a class enhancement is always read through the helper
-  class: SAP keeps only the active form of its includes, and `SVRS_GET_VERSION_ENHO_40` answers the
+  for `REPS` and `ENHO`. For an older version of a class enhancement: SAP keeps only the active
+  form of its includes, and `SVRS_GET_VERSION_ENHO_40` answers the
   version as an ABAP data cluster. The class compares that version's stored data with the active
   one's (`same_as_active`), reads its method bodies (the `EIMP` include) from the enhancement API of
   that version (`CL_ENH_FACTORY=>GET_ENHANCEMENT` with `versno`), and answers the `E` include as
@@ -58,7 +57,7 @@ class was deleted, and names it when it was not. The class runs as your user.
   `read-class-enhancement`.
 - Example: `{ name: 'ZMY_CLASS_ENHANCEMENT', type: 'ENHO', version: 'active' }`.
 
-It returns `{ name, type, versions, note?, code?, same_as_active?, route, class_name?, deleted? }`:
+It returns `{ name, type, versions, note?, code?, same_as_active?, class_name, deleted }`:
 each version's number, request, author, date and time; an object with no version (one deleted with
 its history) is an empty list and a `note`, not an error; `code` holds each include's lines, or
 `missing` with the reason (no such version, or the include SAP does not keep for that version);

@@ -3,8 +3,7 @@
  * the tools they call: `read-class-enhancement` creates its helper class,
  * writes, activates and runs it, takes the lines it writes, and deletes it
  * at the end — also when a step failed; `read-version-history` runs the
- * version function modules directly where a tool runs a function module,
- * else through its helper class the same way.
+ * version function modules inside its helper class the same way.
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -15,7 +14,7 @@ import type {
 } from '../../../script-runs/src/runner/wire';
 import { shippedLibrary } from '../index';
 import { FixtureServer } from './fixtures/analyticsCorpus';
-import { overlapOnDistinctKeys, runScript } from './quickjsRun';
+import { runScript } from './quickjsRun';
 
 const SETS = ['core', 'compact'] as const;
 type SetName = (typeof SETS)[number];
@@ -242,21 +241,6 @@ for (const set of SETS) {
   });
 }
 
-/** The function-module tool of each set: not served yet on either. */
-const FUNCTION_TOOL = {
-  core: 'RuntimeRunFunctionModule',
-  compact: 'HandlerFunctionRun',
-} as const;
-
-/** A directory entry as SVRS answers it over RFC. */
-const ROW = (versno: string, korrnum: string, datum: string, zeit: string) => ({
-  VERSNO: versno,
-  KORRNUM: korrnum,
-  AUTHOR: 'DEVELOPER',
-  DATUM: datum,
-  ZEIT: zeit,
-});
-
 const VERSIONS = [
   {
     version: 0,
@@ -273,55 +257,6 @@ const VERSIONS = [
     time: '15:29:10',
   },
 ];
-
-/**
- * The helper class's tools, and the function-module tool: not a tool of the
- * server (the server's words), or served — then it answers the directory
- * and each include's lines, or SAP's NO_ENTRY.
- */
-class VersionServer extends ClassRunServer {
-  constructor(
-    private readonly runs: SetName,
-    private readonly direct: 'unserved' | 'served' | 'no-entry',
-    failAt: 'activate' | 'delete' | undefined,
-    output: string,
-  ) {
-    super(runs, failAt, output);
-  }
-
-  override async answer(name: string, args: JsonValue): Promise<McpResult> {
-    if (name !== FUNCTION_TOOL[this.runs]) return super.answer(name, args);
-    if (this.direct === 'unserved') return refused(`Tool ${name} not found`);
-    const fm = field(args, 'function_name');
-    if (fm === 'SVRS_GET_VERSION_DIRECTORY_46') {
-      if (this.direct === 'no-entry') {
-        return refused('RFC_ABAP_EXCEPTION: NO_ENTRY');
-      }
-      return ok({
-        function_name: fm,
-        result: {
-          LVERSNO_LIST: [{ VERSNO: '00000' }, { VERSNO: '00002' }],
-          VERSION_LIST: [
-            ROW('00000', '', '20250402', '175919'),
-            ROW('00002', 'K900002', '20250625', '152910'),
-          ],
-        },
-      });
-    }
-    if (fm === 'SVRS_GET_REPS_FROM_OBJECT') {
-      const importing =
-        args !== null && typeof args === 'object' && !Array.isArray(args)
-          ? args.importing
-          : undefined;
-      const include = field(importing ?? null, 'OBJECT_NAME') ?? '';
-      return ok({
-        function_name: fm,
-        result: { REPOS_TAB: [{ LINE: `* ${include}   ` }, { LINE: '' }] },
-      });
-    }
-    return refused(`FU_NOT_FOUND ${fm}`);
-  }
-}
 
 const ENH = 'ZENH_X';
 const E = `${ENH.padEnd(30, '=')}E`;
@@ -352,13 +287,8 @@ for (const set of SETS) {
     const code = () => codeOf(set, 'read-version-history');
     const step = STEP[set];
 
-    it('where no tool runs a function module: the helper class lists the versions and reads both includes of a class enhancement, and is deleted', async () => {
-      const server = new VersionServer(
-        set,
-        'unserved',
-        undefined,
-        HISTORY_OUTPUT,
-      );
+    it('the helper class lists the versions and reads both includes of a class enhancement, and is deleted', async () => {
+      const server = new ClassRunServer(set, undefined, HISTORY_OUTPUT);
       const answer = answerObject(
         await runScript(
           code(),
@@ -389,7 +319,6 @@ for (const set of SETS) {
               missing: 'no such version (sy-subrc 1)',
             },
           ],
-          route: 'helper-class',
           class_name: undefined,
           deleted: true,
         },
@@ -410,7 +339,6 @@ for (const set of SETS) {
         .map((call) => call.name)
         .filter((name) => name !== 'HandlerLock');
       assert.deepEqual(order, [
-        FUNCTION_TOOL[set],
         step.create,
         step.update,
         step.activate,
@@ -419,14 +347,13 @@ for (const set of SETS) {
       ]);
     });
 
-    it('an older class enhancement version: its stored data against the active one, its method bodies from the enhancement API, its declarations include missing — always through the helper class', async () => {
+    it('an older class enhancement version: its stored data against the active one, its method bodies from the enhancement API, its declarations include missing', async () => {
       for (const [hashes, same] of [
         ['0;AAA;AAA', true],
         ['0;AAA;BBB', false],
       ] as const) {
-        const server = new VersionServer(
+        const server = new ClassRunServer(
           set,
-          'served',
           undefined,
           [
             'RVH:V00000;;DEVELOPER;20250402;175919',
@@ -457,12 +384,7 @@ for (const set of SETS) {
           },
           { include: EIMP, version: 2, lines: ['METHOD x.', 'ENDMETHOD.'] },
         ]);
-        assert.equal(answer.route, 'helper-class');
-        // No direct call: the version's stored data is an ABAP data cluster.
-        assert.equal(
-          server.calls.some((call) => call.name === FUNCTION_TOOL[set]),
-          false,
-        );
+        assert.equal(answer.deleted, true);
         const source = server.sources[0] ?? '';
         for (const fragment of [
           "CALL FUNCTION 'SVRS_GET_VERSION_ENHO_40'",
@@ -478,9 +400,8 @@ for (const set of SETS) {
     });
 
     it('an older version SVRS does not have: no comparison, the method bodies missing', async () => {
-      const server = new VersionServer(
+      const server = new ClassRunServer(
         set,
-        'unserved',
         undefined,
         [
           'RVH:V00000;;DEVELOPER;20250402;175919',
@@ -507,9 +428,8 @@ for (const set of SETS) {
     });
 
     it('a type is taken for its version object type; without a version no include is read', async () => {
-      const server = new VersionServer(
+      const server = new ClassRunServer(
         set,
-        'unserved',
         undefined,
         'RVH:V00001;K900001;DEVELOPER;20250101;101010\nRVH:END',
       );
@@ -533,7 +453,7 @@ for (const set of SETS) {
     });
 
     it('an object the directory has no version of is an empty list with a plain note, not an error', async () => {
-      const server = new VersionServer(set, 'unserved', undefined, 'RVH:END');
+      const server = new ClassRunServer(set, undefined, 'RVH:END');
       const answer = answerObject(
         await runScript(
           code(),
@@ -550,62 +470,8 @@ for (const set of SETS) {
       assert.equal(answer.deleted, true);
     });
 
-    it('where a tool runs the function modules: they run directly, the includes side by side, and no class is created', async () => {
-      const server = new VersionServer(set, 'served', undefined, '');
-      const answer = answerObject(
-        await runScript(
-          code(),
-          { name: ENH, type: 'ENHO', version: 0 },
-          server,
-          3,
-        ),
-      );
-      assert.deepEqual(answer, {
-        name: ENH,
-        type: 'ENHO',
-        versions: VERSIONS,
-        code: [
-          { include: E, version: 0, lines: [`* ${E}`, ''] },
-          { include: EIMP, version: 0, lines: [`* ${EIMP}`, ''] },
-        ],
-        route: 'function-module',
-      });
-      assert.deepEqual(
-        server.calls.map((call) => call.name),
-        [FUNCTION_TOOL[set], FUNCTION_TOOL[set], FUNCTION_TOOL[set]],
-      );
-      assert.ok(overlapOnDistinctKeys(server.calls.slice(1)));
-      // Within a bound of one, on the one session.
-      const alone = new VersionServer(set, 'served', undefined, '');
-      await runScript(
-        code(),
-        { name: ENH, type: 'ENHO', version: 0 },
-        alone,
-        1,
-      );
-      assert.deepEqual(
-        alone.calls.map((call) => call.session),
-        [0, 0, 0],
-      );
-    });
-
-    it("directly, SAP's NO_ENTRY is an empty list with the note", async () => {
-      const server = new VersionServer(set, 'no-entry', undefined, '');
-      const answer = answerObject(
-        await runScript(code(), { name: 'ZDE_X', type: 'DTED' }, server),
-      );
-      assert.deepEqual(answer.versions, []);
-      assert.equal(answer.route, 'function-module');
-      assert.equal(typeof answer.note, 'string');
-    });
-
     it('a failed step still deletes the class, and says so', async () => {
-      const server = new VersionServer(
-        set,
-        'unserved',
-        'activate',
-        HISTORY_OUTPUT,
-      );
+      const server = new ClassRunServer(set, 'activate', HISTORY_OUTPUT);
       await assert.rejects(
         runScript(code(), { name: ENH, type: 'ENHO' }, server),
         /syntax error.*the helper class ZCL_TMP_RVH_[0-9A-F]{8} was deleted/,
@@ -618,9 +484,8 @@ for (const set of SETS) {
     });
 
     it('an output without its end mark is an error, the class deleted', async () => {
-      const server = new VersionServer(
+      const server = new ClassRunServer(
         set,
-        'unserved',
         undefined,
         'RVH:V00000;;DEVELOPER;20250402;175919',
       );
@@ -638,7 +503,7 @@ for (const set of SETS) {
         [{ name: 'ZX', type: 'REPS', version: 'last' }, /version must be/],
         [{ name: 'Z'.repeat(31), type: 'ENHO' }, /at most 30/],
       ] as const) {
-        const server = new VersionServer(set, 'unserved', undefined, '');
+        const server = new ClassRunServer(set, undefined, '');
         await assert.rejects(runScript(code(), args, server), words);
         assert.deepEqual(server.calls, []);
       }

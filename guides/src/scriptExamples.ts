@@ -14,16 +14,16 @@ import type { Example } from './compactExamples.js';
 
 export const SCRIPT_EXAMPLES: Readonly<Record<string, Example>> = {
   // One object, or several in a list: neither form is required alone.
-  GetIncludesList: { object_name: 'ZDEMO', object_type: 'PROG/P' },
+  GetIncludesList: { object_name: 'ZCL_DEMO', object_type: 'CLAS' },
   GetPackageContents: { package_name: 'ZDEMO' },
   GetPackageTree: { package_name: 'ZDEMO' },
   GetStructuresList: { structure_name: 'ZDEMO_STRUCTURE' },
   GetWhereUsed: { object_name: 'ZCL_DEMO', object_type: 'class' },
-  GetObjectInfo: { parent_type: 'DEVC/K', parent_name: 'ZDEMO' },
+  GetObjectInfo: { parent_type: 'package', parent_name: 'ZDEMO' },
   GetObjectsList: {
     parent_name: 'ZDEMO',
     parent_tech_name: 'ZDEMO',
-    parent_type: 'PROG/P',
+    parent_type: 'program',
   },
   // A word or a topic: exactly one.
   GetAbapKeywordDocumentation: { query: 'SELECT' },

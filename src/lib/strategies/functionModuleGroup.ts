@@ -42,6 +42,8 @@
 import { utilDocuments } from '@mcp-abap-adt/adt-clients';
 import { analyseException, utilSearchHits } from '@mcp-abap-adt/adt-strategies';
 import type {
+  AdtModernVariant,
+  AdtSearchTypeOf,
   IAdtError,
   IAdtFailure,
   IAdtResponse,
@@ -376,7 +378,7 @@ export async function searchedGroupOn(
  * The search name of a function module: `FUNC`, the alias of its code
  * `FUGR/FF` in the object types list of every variant.
  */
-const MODULE_SEARCH_TYPE = 'FUNC';
+const MODULE_SEARCH_TYPE: AdtSearchTypeOf<AdtModernVariant> = 'FUNC';
 
 /** The group search on the context's client (`searchedGroupOn`). */
 export function searchedGroup(

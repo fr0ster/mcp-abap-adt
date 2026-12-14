@@ -40,6 +40,10 @@ const SOURCE_DIRS: readonly string[] = [
 /** `<file>:<literal or word>` → why it is not a type code. */
 const ALLOWED: ReadonlyMap<string, string> = new Map([
   [
+    'guides/src/scriptExamples.ts:CLAS',
+    "A guide's example argument, written as the model writes it: the guides package depends on lib alone, not on the type tables, so the value cannot be typed by them; `scriptCalls.test.ts` runs the example through the tool's registered schema, whose enum lists it.",
+  ],
+  [
     'src/handlers/enhancement/readonly/enhancementAvailability.ts:ENHS/XS',
     'A plain enhancement spot as the repository search answers its type (`adtcore:type`): a type ADT does not expose (measured, the collection answers `500`), so no API serves it and no table holds it; the reader names it and stops. Keyed by what SAP answers, and named so in the comment.',
   ],

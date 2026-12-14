@@ -88,6 +88,7 @@ import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import {
   ACTIVATION_CODES,
   ACTIVATION_NAMES,
+  type AdtCodes,
   COMPACT_ACTIVATE,
   codesWithNames,
   MAIN_TYPE_SENTENCE,
@@ -645,11 +646,12 @@ function activateSingle(
  * `ActivateObjects` (`handleActivateObjects`).
  */
 /** The type of a function module as a reference names it: its code, or a name standing for it (`TYPE_NAMES`). */
+const MODULE_CODE: AdtCodes<'FUGR/FF'> = 'FUGR/FF';
 const MODULE_TYPES: ReadonlySet<string> = new Set(
   [
-    'FUGR/FF',
+    MODULE_CODE,
     ...Object.entries(TYPE_NAMES)
-      .filter(([, code]) => code === 'FUGR/FF')
+      .filter(([, code]) => code === MODULE_CODE)
       .map(([name]) => name),
   ].map((type) => type.toUpperCase()),
 );

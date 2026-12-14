@@ -122,7 +122,7 @@ describe('the script calls the guides show', () => {
         description: '',
         inputSchema: { type: 'object', properties: {} },
       }),
-      "mcp.call('GetIncludesList', { object_name: 'ZDEMO', object_type: 'PROG/P' })",
+      "mcp.call('GetIncludesList', { object_name: 'ZCL_DEMO', object_type: 'CLAS' })",
     );
   });
 

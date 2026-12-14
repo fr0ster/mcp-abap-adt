@@ -83,7 +83,7 @@ liveSuite(
       await expectAbsent({ tool: 'GetClass', args: { class_name: PROBE } });
     });
 
-    it('RuntimeRunClass and HandlerProfileRun answer &, <, >, " and \' as the class wrote them', async () => {
+    it('HandlerProfileRun answers &, <, >, " and \' as the class wrote them', async () => {
       await expectNameFree({ tool: 'GetClass', args: { class_name: PROBE } });
       recordCreated('DeleteClass', { class_name: PROBE, ...onRequest() });
       succeeded(

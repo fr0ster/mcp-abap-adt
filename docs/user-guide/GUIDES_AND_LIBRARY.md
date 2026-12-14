@@ -39,7 +39,7 @@ on instead of saying what they say.
 | `mcp-abap://guide/tool-search` | Each allowed tool's search keywords and semantic text. |
 | `mcp-abap://guide/tools/<group>` | A tool hint, one per object class, the same groups on every binary: `class-interface`, `program-include`, `function`, `cds`, `ddic`, `rap`, `package`, `transport`, `search`, `debugger`, `runtime-trace`, `scripts-resources`. |
 | `mcp-abap://guide/usecase/<group>/<name>` | A use case, grouped like the library: `analytics` (`explain-report`, `change-impact`, `where-used`), `development` (`change-activate`, `create-rap`, `run-class-or-fm`), `support` (`debug`, `dump-analysis`, `trace-profile`). |
-| `mcp-abap://guide/workaround/<name>` | A workaround for what no tool does but a script can: `helper-class`, `run-sequence`, `customizing`, `logs`. |
+| `mcp-abap://guide/workaround/<name>` | A workaround for what no tool does but a script can: `helper-class`, `run-sequence`, `customizing`, `logs`, `version-history`. |
 
 - **A tool hint** is a short handwritten text on how to work with that object class's tools — what
   to read in parts, what to activate together, the usual pitfalls — followed by the tools this
@@ -59,7 +59,9 @@ on instead of saying what they say.
 - **A workaround** covers what ADT offers no tool for: a helper class that calls standard function
   modules — code no tool runs (a function module, a report with selection values), a sequence of
   runs that must share state, customizing values standard logic computes, application log messages
-  and job logs. It needs a class to be created and run, so a read-only binary serves none. Where a
+  and job logs, and the version history ADT does not serve (`version-history`: data elements,
+  domains, packages, views, message classes, text elements and class enhancements, through
+  `SVRS_GET_VERSION_DIRECTORY_46`, `SVRS_GET_REPS_FROM_OBJECT` and `SVRS_GET_VERSION_REPS_40`). It needs a class to be created and run, so a read-only binary serves none. Where a
   tool already covers the work — a table read (the data hints name the SQL read, customizing kept
   in plain tables included), short dumps, text elements, system messages, the SAP Gateway error
   log — there is no workaround; the tool hint names it.

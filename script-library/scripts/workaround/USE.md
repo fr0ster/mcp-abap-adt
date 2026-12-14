@@ -200,3 +200,24 @@ It returns `{ requests, route, class_name?, deleted? }`: each request as asked, 
 each key `{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }`
 (`task` names the task it sits in, `key` is the table key, `*` a generic one), or
 `{ request, missing }`.
+
+## read-sapscript-texts
+
+Answers: SAPscript texts — standard texts (SO10) and the long texts of documents and master data —
+which no tool reads: their lines are stored compressed.
+
+Each text is read with `READ_TEXT`, its header too, inside a temporary class
+(`ZCL_TMP_RST_<8 hex digits>`, in `$TMP` by default), deleted at the end, also when a step failed. A
+text named with a `*` pattern, or without its language, is first looked up in the text headers
+(`STXH`) with the SQL read where it is served (no class is created when none matches), else by the
+helper class itself.
+
+- **`texts`**: each `{ object, name, id, language? }` — the text object (`TEXT` for a standard
+  text), the text name (a `*` pattern finds every matching one), the text ID (`ST` for a standard
+  text) and a one-letter SAP language key (absent: every language).
+- **`package`**, **`transport`** (optional): where the helper class is created.
+- Example: `{ texts: [{ object: 'TEXT', name: 'ZMY_TEXT*', id: 'ST', language: 'E' }] }`.
+
+It returns `{ texts, route, class_name?, deleted? }`: each text `{ object, name, id, language,
+title?, changed_by?, changed_on?, lines }`, each line its paragraph format (two characters) and its
+text; or, for a text asked for by its full key, `{ …, missing }`.

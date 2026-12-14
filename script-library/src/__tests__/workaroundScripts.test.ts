@@ -1758,3 +1758,166 @@ for (const set of SETS) {
     });
   });
 }
+
+for (const set of SETS) {
+  describe(`workaround/${set}/read-sapscript-texts.js`, () => {
+    const code = () => codeOf(set, 'read-sapscript-texts');
+
+    it('texts named by their full keys: READ_TEXT in the helper class alone, header and lines; no SQL read', async () => {
+      const server = new WorkaroundServer(
+        set,
+        undefined,
+        [
+          'RST:X0;TEXT;ST;E;20230103;SAP*;ZNAME',
+          'RST:HA title',
+          'RST:L* line &amp; one',
+          'RST:L/ ',
+          'RST:END',
+        ].join('\n'),
+        () => [],
+      );
+      const answer = answerObject(
+        await runScript(
+          code(),
+          {
+            texts: [{ object: 'text', name: 'ZNAME', id: 'st', language: 'e' }],
+          },
+          server,
+        ),
+      );
+      assert.deepEqual(
+        { ...answer, class_name: undefined },
+        {
+          texts: [
+            {
+              object: 'TEXT',
+              name: 'ZNAME',
+              id: 'ST',
+              language: 'E',
+              changed_on: '2023-01-03',
+              changed_by: 'SAP*',
+              title: 'A title',
+              lines: ['*  line & one', '/'],
+            },
+          ],
+          route: 'helper-class',
+          class_name: undefined,
+          deleted: true,
+        },
+      );
+      assert.deepEqual(server.statements, []);
+      const source = server.sources[0] ?? '';
+      assert.ok(
+        source.includes(
+          "APPEND VALUE #( tdobject = 'TEXT' tdid = 'ST' tdspras = 'E'",
+        ),
+      );
+      assert.ok(source.includes("tdname = 'ZNAME' ) TO texts."));
+      assert.ok(source.includes("CALL FUNCTION 'READ_TEXT'"));
+      shortLines(server);
+    });
+
+    it('a pattern: the headers by SQL, what LIKE matched beyond the pattern dropped, a full key not found missing', async () => {
+      const server = new WorkaroundServer(
+        set,
+        undefined,
+        [
+          'RST:X0;TEXT;ST;D;00000000;;Z_A1',
+          'RST:H',
+          'RST:L* hello',
+          'RST:END',
+        ].join('\n'),
+        () => [
+          { TDOBJECT: 'TEXT', TDNAME: 'Z_A1', TDID: 'ST', TDSPRAS: 'D' },
+          { TDOBJECT: 'TEXT', TDNAME: 'ZXA1', TDID: 'ST', TDSPRAS: 'D' },
+        ],
+      );
+      const texts = [
+        { object: 'TEXT', name: 'Z_*', id: 'ST' },
+        { object: 'TEXT', name: 'ZMISSING', id: 'ST', language: 'D' },
+      ];
+      const answer = answerObject(await runScript(code(), { texts }, server));
+      assert.deepEqual(answer.texts, [
+        {
+          object: 'TEXT',
+          name: 'Z_A1',
+          id: 'ST',
+          language: 'D',
+          lines: ['*  hello'],
+        },
+        {
+          object: 'TEXT',
+          name: 'ZMISSING',
+          id: 'ST',
+          language: 'D',
+          missing: 'no such text',
+        },
+      ]);
+      assert.equal(answer.route, 'sql+helper-class');
+      assert.ok(server.statements[0]?.includes("tdname LIKE 'Z_%'"));
+      const source = server.sources[0] ?? '';
+      assert.ok(source.includes("tdname = 'Z_A1'"));
+      assert.equal(source.includes('ZXA1'), false);
+
+      const withoutSql = new WorkaroundServer(
+        set,
+        undefined,
+        ['RST:X4;TEXT;ST;D;00000000;;Z_A1', 'RST:H', 'RST:END'].join('\n'),
+        undefined,
+      );
+      const read = answerObject(await runScript(code(), { texts }, withoutSql));
+      assert.deepEqual(read.texts, [
+        {
+          object: 'TEXT',
+          name: 'Z_A1',
+          id: 'ST',
+          language: 'D',
+          missing: 'no such text',
+        },
+        {
+          object: 'TEXT',
+          name: 'ZMISSING',
+          id: 'ST',
+          language: 'D',
+          missing: 'no such text',
+        },
+      ]);
+      assert.equal(read.route, 'helper-class');
+      assert.ok(
+        (withoutSql.sources[0] ?? '').includes(
+          'SELECT tdobject, tdname, tdid, tdspras FROM stxh',
+        ),
+      );
+
+      const none = new WorkaroundServer(set, undefined, '', () => []);
+      assert.deepEqual(
+        answerObject(
+          await runScript(
+            code(),
+            { texts: [{ object: 'TEXT', name: 'Z*', id: 'ST' }] },
+            none,
+          ),
+        ),
+        { texts: [], route: 'sql' },
+      );
+      assert.deepEqual(classSteps(none), []);
+    });
+
+    it('what it cannot take is refused before any call', async () => {
+      const refusals: Array<[JsonObject, RegExp]> = [
+        [{ texts: [] }, /at least one/],
+        [{ texts: [{ object: 'TEXT', name: "Z'", id: 'ST' }] }, /name must be/],
+        [{ texts: [{ object: 'TEXT', name: 'Z', id: 'STXYZ' }] }, /id must be/],
+        [
+          { texts: [{ object: 'TEXT', name: 'Z', id: 'ST', language: 'EN' }] },
+          /language must be/,
+        ],
+      ];
+      for (const [args, words] of refusals) {
+        const server = new WorkaroundServer(set, undefined, '', () => []);
+        await assert.rejects(runScript(code(), args, server), words);
+        assert.deepEqual(server.calls, []);
+      }
+    });
+  });
+}

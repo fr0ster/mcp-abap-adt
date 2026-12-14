@@ -4,7 +4,10 @@
  * enhancement (a source code plugin, `ENHO/XHH`) on both systems; the
  * include, the function group and the service binding on premise (the
  * on-premise table alone lists their versions) — each on an object the
- * configuration names (`object_versions_read`, case `read_version_kinds`);
+ * configuration names (`object_versions_read`, case `read_version_kinds`).
+ * A data element and a domain (adt-clients 49.3.0), on premise: their
+ * versions listed, and a version's source refused naming the guide (SAP
+ * refuses the content);
  * a kind whose name is not set is skipped, naming the parameter. Each lists
  * its versions, reads the newest and compares the oldest with it.
  *
@@ -268,6 +271,40 @@ liveSuite(
       });
       succeeded('GetObjectVersionDiff service_binding', diff);
     });
+
+    for (const [kind, param, object] of [
+      ['data_element', 'data_element_name', 'a data element'],
+      ['domain', 'domain_name', 'a domain'],
+    ] as const) {
+      it(`${object}: its versions; a version's source is refused, naming the guide`, async () => {
+        const name = nameOf(param);
+        if (name === undefined) {
+          skipRunningTest(notSet(param));
+          return;
+        }
+        const listed = await liveCall('GetObjectVersions', {
+          object_type: kind,
+          object_name: name,
+          detail: 'full',
+        });
+        const { to } = newestAndOldest(
+          succeeded(`GetObjectVersions ${kind}`, listed),
+        );
+        const read = await liveCall('GetObjectVersionSource', {
+          object_type: kind,
+          content_uri: to,
+        });
+        assert.equal(read.isError, true, read.text);
+        assert.ok(
+          read.text.includes(`SAP serves the version list of ${object}`),
+          read.text,
+        );
+        assert.ok(
+          read.text.includes('guide workaround/version-history'),
+          read.text,
+        );
+      });
+    }
 
     it('a class enhancement: the version lists of its two includes, a version of each read as an include', async () => {
       const enhancement = classEnhancement();

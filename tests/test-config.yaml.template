@@ -1357,8 +1357,10 @@ type_group_read:
 # and a class enhancement (ENHO/XH: on premise its listing answers the version
 # lists of the two includes that hold its code; on ABAP cloud an error naming
 # them). include_name, function_group_name and service_binding_name are read
-# on premise only (their versions are listed there alone). An empty name
-# skips its case, naming the parameter.
+# on premise only (their versions are listed there alone). data_element_name
+# and domain_name too, on premise: their version list alone (SAP refuses a
+# version's content; the source tool answers that). An empty name skips its
+# case, naming the parameter.
 object_versions_read:
   test_cases:
     - name: "read_version_kinds"
@@ -1374,6 +1376,8 @@ object_versions_read:
         include_name: ""
         function_group_name: ""
         service_binding_name: ""
+        data_element_name: ""
+        domain_name: ""
 
 # A delivered program's outline on ABAP cloud, read only (GetObjectOutline
 # PROG/P): the cloud holds no program of the customer's. Empty program_name:

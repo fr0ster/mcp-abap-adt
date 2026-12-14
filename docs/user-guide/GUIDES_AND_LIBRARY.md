@@ -514,15 +514,22 @@ class was deleted, and names it when it was not. The class runs as your user.
   view, `TABD` table, `MSAD` message class, `MESS` message, `ENHO` enhancement implementation,
   `REPS` program or include source. `DTEL`, `DOMA`, `VIEW`, `TABL` and `MSAG` are taken for theirs.
 - **`version`** (optional): read that version's code too (`0` or `'active'`: the active one); only
-  for `REPS` and `ENHO`.
+  for `REPS` and `ENHO`. An older version of a class enhancement is always read through the helper
+  class: SAP keeps only the active form of its includes, and `SVRS_GET_VERSION_ENHO_40` answers the
+  version as an ABAP data cluster. The class compares that version's stored data with the active
+  one's (`same_as_active`), reads its method bodies (the `EIMP` include) from the enhancement API of
+  that version (`CL_ENH_FACTORY=>GET_ENHANCEMENT` with `versno`), and answers the `E` include as
+  `missing`: SAP generates it from the enhancement's data.
 - **`package`**, **`transport`** (optional): where the helper class is created, as for
   `read-class-enhancement`.
 - Example: `{ name: 'ZMY_CLASS_ENHANCEMENT', type: 'ENHO', version: 'active' }`.
 
-It returns `{ name, type, versions, note?, code?, route, class_name?, deleted? }`: each version's
-number, request, author, date and time; an object with no version (one deleted with its history) is
-an empty list and a `note`, not an error; `code` holds each include's lines, or `missing` when the
-include has no such version.
+It returns `{ name, type, versions, note?, code?, same_as_active?, route, class_name?, deleted? }`:
+each version's number, request, author, date and time; an object with no version (one deleted with
+its history) is an empty list and a `note`, not an error; `code` holds each include's lines, or
+`missing` with the reason (no such version, or the include SAP does not keep for that version);
+`same_as_active`, for an older class enhancement version, whether its stored data equals the active
+one's.
 
 ## On our binaries
 

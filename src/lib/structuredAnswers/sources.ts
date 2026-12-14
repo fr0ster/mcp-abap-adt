@@ -1,7 +1,11 @@
 import type { AdtTypeCode } from '@mcp-abap-adt/interfaces-adt';
 import * as z from 'zod';
 import { READ_VERSIONS } from '../handlers/readVersion';
-import { lineCountOf, type SourceCut } from '../handlers/sourceRange';
+import {
+  lineCountOf,
+  type SourceCut,
+  withLfLineEnds,
+} from '../handlers/sourceRange';
 import type { sizeOf } from '../handlers/sourceSize';
 import type { AnswerObject } from '../json';
 import {
@@ -114,7 +118,8 @@ export function sourceReadProjection(
         line_count: count,
         source_part: {
           include,
-          text: cut?.text ?? raw,
+          // LF line ends answered; the hash is of SAP's text.
+          text: cut?.text ?? withLfLineEnds(raw),
           source_hash: sourceHash(raw),
           first_line: cut?.start_line ?? (count === 0 ? null : 1),
           last_line: cut?.end_line ?? (count === 0 ? null : count),

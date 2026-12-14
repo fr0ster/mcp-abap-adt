@@ -17,7 +17,7 @@
  *
  * **The lines answered are exactly the lines asked.** A line ends at a line
  * feed, and a carriage return before it belongs to the line end (SAP sends
- * CRLF). The lines are joined as the source joined them — the line ends
+ * CRLF; a read answers it as LF, `withLfLineEnds`). The lines are joined as the source joined them — the line ends
  * between them kept as they came — and the last one answered carries no
  * line end: neither its line feed nor its carriage return.
  */
@@ -146,11 +146,27 @@ export function cutSource(
 }
 
 /**
+ * `source` with each CRLF line end answered as LF. SAP sends source text
+ * with CRLF; inside a JSON answer each `\r\n` is escaped into four
+ * characters, about 5 % more text for the model to read than the source
+ * itself (a 5,713-line report: 220,253 characters against 208,947), for no
+ * information. A line count, a line number and a range are the same either
+ * way (a line ends at its line feed); a carriage return that ends no line
+ * stays. What a write sends is not changed: a source given back with LF is
+ * accepted as it always was.
+ */
+export function withLfLineEnds(source: string): string {
+  return source.split('\r\n').join('\n');
+}
+
+/**
  * A source read's answer: `call` sent once; on success its text, or the
  * lines `range` names (`answerOf` given the cut), or the refusal when the
  * range lies outside the text. The answer is read inside `answer()`'s
  * boundary on both paths, so a throw there is answered as any other; SAP's
- * refusal and a throw of the call as `answer()` gives them.
+ * refusal and a throw of the call as `answer()` gives them. `answerOf` and
+ * the cut get the text with LF line ends; `structure` gets SAP's text as it
+ * came (its hash is the include's) beside the cut.
  */
 export async function answerSourceRead<R>(
   ctx: AnswerContext,
@@ -162,11 +178,14 @@ export async function answerSourceRead<R>(
   let outside: Error | undefined;
   let structuredContent: JsonObject | undefined;
   const answered = await answer(ctx, call, (reading) => {
+    // The text answered with LF line ends (`withLfLineEnds`); `structure`
+    // is given SAP's text, whose hash a partial update checks.
+    const text = withLfLineEnds(reading.raw);
     if (range === undefined) {
       structuredContent = structure?.(reading.raw, undefined);
-      return answerOf(reading.raw, undefined);
+      return answerOf(text, undefined);
     }
-    const cut = cutSource(reading.raw, range);
+    const cut = cutSource(text, range);
     if (cut instanceof Error) {
       outside = cut;
       return cut.message;

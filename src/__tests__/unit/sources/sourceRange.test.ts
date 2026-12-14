@@ -10,8 +10,9 @@
  * - Refused with no request: a line that is not a positive integer (the
  *   schema), `end_line` before `start_line` and a range with `part`
  *   `metadata` (the handler, before sending).
- * - The lines answered are exactly the lines asked, joined as SAP joined
- *   them, with no line end after the last: on SAP's CRLF text too.
+ * - The lines answered are exactly the lines asked, joined by LF, with no
+ *   line end after the last: SAP's CRLF text is answered with LF line ends,
+ *   whole or cut, and its line count is the same.
  * - Refused after the one GET: a range outside the source, whose length is
  *   known only from the answer; the refusal names the source's line count.
  *
@@ -257,9 +258,16 @@ async function ranged(source: string, range: ToolArgs) {
 }
 
 describe('CRLF source, as SAP sends it', () => {
-  it('a middle range: its lines joined by CRLF, no line end after the last', async () => {
+  it('the whole source: its CRLF line ends answered as LF, nothing else changed', async () => {
+    const whole = await ranged(CRLF_SOURCE, {});
+    assert.ok(CRLF_SOURCE.includes('\r\n'));
+    assert.equal(whole.source, CRLF_SOURCE.split('\r\n').join('\n'));
+    assert.equal(whole.source.includes('\r'), false);
+  });
+
+  it('a middle range: its lines joined by LF, no line end after the last', async () => {
     const cut = await ranged(CRLF_SOURCE, { start_line: 1, end_line: 2 });
-    assert.equal(cut.source, 'CLASS zbp_mcp_shr_i_root DEFINITION\r\n  PUBLIC');
+    assert.equal(cut.source, 'CLASS zbp_mcp_shr_i_root DEFINITION\n  PUBLIC');
     assert.equal(cut.line_count, 13);
   });
 
@@ -272,7 +280,7 @@ describe('CRLF source, as SAP sends it', () => {
     const cut = await ranged(CRLF_SOURCE, { start_line: 12 });
     assert.equal(
       cut.source,
-      'CLASS ZBP_MCP_SHR_I_ROOT IMPLEMENTATION.\r\nENDCLASS.',
+      'CLASS ZBP_MCP_SHR_I_ROOT IMPLEMENTATION.\nENDCLASS.',
     );
   });
 

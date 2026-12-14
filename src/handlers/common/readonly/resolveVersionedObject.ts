@@ -51,6 +51,7 @@ import {
 } from '../../../lib/adtProjections';
 import { ServerRefusal } from '../../../lib/auth/serverRefusal';
 import type { ServerAdtClient } from '../../../lib/clients';
+import { withLfLineEnds } from '../../../lib/handlers/sourceRange';
 import { inCheckedGroupOn } from '../../../lib/strategies/functionModuleGroup';
 import {
   resultsFor,
@@ -326,7 +327,7 @@ export async function readVersions(
   return answered.getResult().value;
 }
 
-/** One version's source, as the text it came as. */
+/** One version's source, as the text it came as but for its CRLF line ends, answered as LF (`withLfLineEnds`). */
 export async function readVersionSource(
   resolved: ResolvedVersionedObject,
   contentUri: string,
@@ -335,5 +336,5 @@ export async function readVersionSource(
     analyse: analyseUnsupportedStatus([404, 406], 'version source'),
   });
   if (!answered.ok) throw thrown(answered.getError(), 'read version source');
-  return answered.getResult().value;
+  return withLfLineEnds(answered.getResult().value);
 }

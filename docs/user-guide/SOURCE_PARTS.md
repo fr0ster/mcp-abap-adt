@@ -48,8 +48,12 @@ and `object_name` in both steps.
 - With no targets, filters or page size, the tool returns the outline's
   `kinds` view with counts by element type and include.
 - A filter (`element_types`, `element_name` or `parent`) or a `limit`
-  selects the `index` view by default. The index lists element names,
-  types, and addresses or refs where available. It skips interface reads.
+  selects the `index` view by default. The index lists element names and
+  types, each include once (`includes`, an element naming its include by
+  index), and a `ref` only for an element another element shares its type
+  and name with; any other element is read by the short address
+  `{ "address": { "type", "name" } }`, as its `read_with` line says. It
+  skips interface reads.
   To page, set `limit` and pass the returned `next_offset` as `offset`
   with the same filters. Supply a limit on each page and omit the offset
   for the first page.
@@ -69,7 +73,10 @@ HandlerGetPartial { "object_type": "CLASS", "object_name": "ZCL_REPORT" }
 // Browse the first 20 matching elements.
 HandlerGetPartial { "object_type": "CLASS", "object_name": "ZCL_REPORT",
                     "element_name": "*FILTER*", "limit": 20 }
-// Read a method's implementation using a ref from the index.
+// Read a method's implementation by its short address from the index.
+HandlerGetPartial { "object_type": "CLASS", "object_name": "ZCL_REPORT",
+                    "targets": [{ "address": { "type": "CLAS/OM", "name": "RUN" } }] }
+// Or by the ref the index gave an element whose type and name are not unique.
 HandlerGetPartial { "object_type": "CLASS", "object_name": "ZCL_REPORT",
                     "targets": [{ "ref": "…" }] }
 ```
@@ -221,6 +228,12 @@ ABAP Cloud). The server keeps each untouched line's own line end and gives
 added lines the line end of the lines around them; SAP's read back is the
 text the answer's `source_hash` is of. So a change that only adds a final line
 end or trailing blanks is written, and SAP does not keep it.
+
+A read answers that text with LF line ends (the source reads, `GetSourcePart`,
+`HandlerGetPartial`, the version source): inside a JSON answer each CRLF is
+escaped into four characters, about 5 % more text for no information. The line
+numbers and the `source_hash` are those of SAP's text, so a diff of the LF text
+applies as before.
 
 ### After the write
 

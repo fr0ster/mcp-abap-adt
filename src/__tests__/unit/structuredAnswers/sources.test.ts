@@ -41,6 +41,7 @@ import { sourceHash } from '../../../lib/sourceParts/sourceHash';
 import type { CodeAnalyzer, LocatedPart } from '../../../lib/sourceParts/types';
 import { declareSystemKind } from '../../../lib/systemKind';
 import { corpusBody } from '../../helpers/adtCorpus';
+import { assertMatchObject } from '../../helpers/assertions';
 import { recordingConnection } from '../../helpers/recordingConnection';
 import { repositoryRoot } from '../../helpers/repoRoot';
 import { CLASS_MAIN, fixture, world } from '../../helpers/sourcePartsWorld';
@@ -117,7 +118,8 @@ it('table and class: whole, ranged, empty, metadata and size keep one read, orig
         include: ctx.connection.requests[0]?.url.split('?')[0],
         first_line: raw === '' ? null : 1,
         last_line: raw === '' ? null : 3,
-        text: raw,
+        // LF line ends answered; the hash is of SAP's CRLF text.
+        text: raw.split('\r\n').join('\n'),
         source_hash: sourceHash(raw),
       });
       assert.equal(ctx.connection.requests.length, 1);
@@ -128,7 +130,7 @@ it('table and class: whole, ranged, empty, metadata and size keep one read, orig
           [read.field]: 'OBJECT',
           version: 'active',
           part: 'source',
-          source: raw,
+          source: raw.split('\r\n').join('\n'),
         }),
       );
       const sizedContext = context(raw, { ETag: '"tag"' });
@@ -176,7 +178,7 @@ it('table and class: whole, ranged, empty, metadata and size keep one read, orig
     const { answer } = await checkedAnswer(read.schema, ranged);
     assert.equal(answer.kind, 'answer');
     assert.equal(answer.data.part, 'source');
-    assert.equal(answer.data.source_part.text, 'A.\r\nB.');
+    assert.equal(answer.data.source_part.text, 'A.\nB.');
     assert.equal(answer.data.line_count, 3);
     assert.equal(answer.data.start_line, 1);
     assert.equal(answer.data.end_line, 2);
@@ -190,7 +192,7 @@ it('table and class: whole, ranged, empty, metadata and size keep one read, orig
         [read.field]: 'OBJECT',
         version: 'active',
         part: 'source',
-        source: 'A.\r\nB.',
+        source: 'A.\nB.',
         start_line: 1,
         end_line: 2,
         line_count: 3,
@@ -350,7 +352,9 @@ it('parts outline hands exact ref and address to GetSourcePart; main hash matche
       end: part.last_line,
     });
     assert.ok(!(expected instanceof Error));
-    assert.equal(part.text, expected.text);
+    // The part's lines answered with LF line ends; its hash is of SAP's text.
+    const expectedText = expected.text.split('\r\n').join('\n');
+    assert.equal(part.text, expectedText);
     assert.equal(
       result.content[0]?.text,
       JSON.stringify({
@@ -363,7 +367,7 @@ it('parts outline hands exact ref and address to GetSourcePart; main hash matche
             kind: 'part',
             address: rawAddress,
             include: part.include,
-            text: expected.text,
+            text: expectedText,
             first_line: part.first_line,
             last_line: part.last_line,
             line_count: part.line_count,
@@ -402,7 +406,30 @@ it('kinds and compact index count the filtered elements; parts errors link to in
     { ...program, element_types: ['PROG/PE'] },
     { offset: 1, limit: 2 },
   );
-  expectLegacy('index', index);
+  // The index says each thing once: the includes listed once, an element
+  // naming its include by index; two elements of one type and name carry
+  // their ref (not the address it encodes), and the text says how to read.
+  const indexText = parseJson(index.content[0]?.text ?? '');
+  assert.deepEqual(jsonAt(indexText, 'includes'), [
+    '/sap/bc/adt/programs/programs/zprog/source/main',
+  ]);
+  assert.equal(
+    jsonAt(indexText, 'read_with'),
+    'Read an element by targets [{address:{type,name}}]; an element listed with a ref by [{ref}] verbatim.',
+  );
+  const listed = jsonAt(indexText, 'elements');
+  assert.ok(Array.isArray(listed));
+  assert.equal(listed.length, 2);
+  for (const element of listed) {
+    assertMatchObject(element, {
+      type: 'PROG/PE',
+      name: 'END-OF-SELECTION',
+      include: 0,
+    });
+    assert.equal(typeof jsonAt(element, 'ref'), 'string');
+    for (const left of ['address', 'scope', 'readable'])
+      assert.equal(Object.hasOwn(Object(element), left), false, left);
+  }
   const indexed = (await checkedAnswer(Outline.outputSchema, index)).answer;
   assert.equal(indexed.kind, 'answer');
   assert.equal(indexed.data.view, 'index');
@@ -410,7 +437,29 @@ it('kinds and compact index count the filtered elements; parts errors link to in
   assert.equal(indexed.data.elements.length, 2);
   assert.equal(indexed.data.offset, 1);
   assert.equal(indexed.data.next_offset, 3);
+  for (const element of indexed.data.elements) {
+    assert.equal(typeof element.ref, 'string');
+    assert.equal(element.address, undefined);
+  }
   assert.equal(indexConnection.lines().length, 1);
+  // An element no other element shares its type and name with is read by
+  // that short address: it carries no ref and no address.
+  const first = await handleGetObjectOutline(
+    { connection: world() },
+    { ...program, element_types: ['PROG/PE'] },
+    { offset: 0, limit: 1 },
+  );
+  const firstText = parseJson(first.content[0]?.text ?? '');
+  const only = jsonAt(firstText, 'elements');
+  assert.ok(Array.isArray(only) && only.length === 1);
+  assert.equal(Object.hasOwn(Object(only[0]), 'ref'), false);
+  assert.equal(Object.hasOwn(Object(only[0]), 'address'), false);
+  const firstIndexed = (await checkedAnswer(Outline.outputSchema, first))
+    .answer;
+  assert.equal(firstIndexed.kind, 'answer');
+  assert.equal(firstIndexed.data.view, 'index');
+  assert.equal(firstIndexed.data.elements[0]?.ref, undefined);
+  assert.equal(firstIndexed.data.elements[0]?.address, undefined);
   const parts = await handleGetObjectOutline(
     { connection: world({ navigation: ['CALC'] }) },
     { ...program, view: 'parts', element_types: ['PROG/PU'] },

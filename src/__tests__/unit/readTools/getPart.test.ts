@@ -443,6 +443,8 @@ describe('GetInclude: the source as text, the metadata as GetProgram answers it'
   };
   const tools = servedTools(context);
   const SOURCE = "REPORT zincl.\r\n  WRITE 'x'.\n";
+  /** SAP's text as the read answers it: CRLF line ends as LF. */
+  const ANSWERED = "REPORT zincl.\n  WRITE 'x'.\n";
 
   const run = (
     args: Record<string, unknown>,
@@ -474,7 +476,7 @@ describe('GetInclude: the source as text, the metadata as GetProgram answers it'
   ] satisfies [string, Record<string, unknown>][]) {
     it(
       format(
-        'part %s: one request for the active source, answered as the text SAP sent',
+        'part %s: one request for the active source, answered as the text SAP sent with LF line ends',
         _label,
       ),
       async () => {
@@ -486,7 +488,7 @@ describe('GetInclude: the source as text, the metadata as GetProgram answers it'
           if (mode === 'document') {
             assert.deepStrictEqual(ran.answer, {
               isError: false,
-              content: [{ type: 'text', text: SOURCE }],
+              content: [{ type: 'text', text: ANSWERED }],
             });
           }
           if (mode === 'not-found') assert.equal(ran.answer?.isError, true);
@@ -506,7 +508,7 @@ describe('GetInclude: the source as text, the metadata as GetProgram answers it'
         assert.deepStrictEqual(ran.sent, [
           `GET /sap/bc/adt/programs/includes/incl_a/source/main?version=${version}`,
         ]);
-        assert.equal(ran.answer?.content?.[0]?.text, SOURCE);
+        assert.equal(ran.answer?.content?.[0]?.text, ANSWERED);
       },
     );
   }

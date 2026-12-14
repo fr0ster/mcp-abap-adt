@@ -190,7 +190,79 @@ export interface OutlineIndexArgs extends OutlineViewArgs {
   readonly offset?: number | undefined;
 }
 
-/** The requested index window over the filtered outline, without reading interfaces. */
+/**
+ * An element of the `index` view's text: its type and name; its scope only
+ * when it has one; its include as the index into the answer's `includes`
+ * (one include is named once, not on each of its elements); its lines;
+ * `readable: false` when it cannot be read; `informational` with its reason
+ * when it is one. A readable element is read by its short address — its type
+ * and name — when no other element of the outline has both (`unique`), so it
+ * carries nothing more; the others carry their `ref` (or, without one, their
+ * address).
+ */
+function indexElementFields(
+  element: OutlineElement,
+  includeAt: (include: string) => number,
+  unique: (element: OutlineElement) => boolean,
+): AnswerObject {
+  return {
+    type: element.type,
+    name: element.name,
+    ...(element.scope.length === 0 ? {} : { scope: [...element.scope] }),
+    include: includeAt(element.include),
+    ...(element.lines === undefined
+      ? {}
+      : { first_line: element.lines.first, last_line: element.lines.last }),
+    ...(element.readable ? {} : { readable: false }),
+    ...(element.informational === undefined
+      ? {}
+      : { informational: element.informational.reason }),
+    ...(!element.readable || unique(element)
+      ? {}
+      : element.ref !== undefined
+        ? { ref: element.ref }
+        : element.address === undefined
+          ? {}
+          : { address: addressFields(element.address) }),
+  };
+}
+
+/** The key of an element's shortest address: its type and name. */
+function shortAddressKey(element: OutlineElement): string {
+  return JSON.stringify([element.type, element.name]);
+}
+
+/**
+ * Whether an element's type and name name it alone among `elements`
+ * (`GetSourcePart` resolves a short address only when it matches uniquely).
+ */
+function uniqueShortAddress(
+  elements: readonly OutlineElement[],
+): (element: OutlineElement) => boolean {
+  const counts = new Map<string, number>();
+  for (const element of elements) {
+    const key = shortAddressKey(element);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return (element) => counts.get(shortAddressKey(element)) === 1;
+}
+
+/** How an element of the index is read: the one line the index answers it with. */
+const INDEX_READ_WITH =
+  'Read an element by targets [{address:{type,name}}]; an element listed with a ref by [{ref}] verbatim.';
+
+/**
+ * The requested index window over the filtered outline, without reading
+ * interfaces. The index is a map to read from, so it says each thing once:
+ * the text lists the window's includes once (`includes`), each element as
+ * `indexElementFields` gives it, and how an element is read (`read_with`);
+ * the structured answer's elements carry no address or `ref` where the
+ * short address names them alone, and else their `ref` without the address
+ * it encodes. Measured on premise (2026-12-14): a 271-element report index
+ * answered 95 KB of text and 137 KB of structured content before, each
+ * element naming its include, its address and a `ref` of that address (an
+ * event's `ref` lists every event of the program).
+ */
 export function outlineIndexAnswer(
   object: SourceObject,
   version: AdtReadVersion,
@@ -203,24 +275,42 @@ export function outlineIndexAnswer(
   const end = Math.min(kept.length, offset + (args.limit ?? kept.length));
   const window = kept.slice(offset, end);
   const { elements, errors, totals } = outlineElements(object, outline, window);
+  const unique = uniqueShortAddress(outline.elements);
   const structured = outlineStructure({
     object: sourceObjectRecord(object),
     version,
     view: 'index',
-    elements,
+    elements: elements.map(({ address, ref, ...element }, at) => {
+      const kept = window[at];
+      if (kept === undefined || unique(kept)) return element;
+      if (ref !== undefined) return { ...element, ref };
+      return address === undefined ? element : { ...element, address };
+    }),
     errors,
     totals: { ...totals, elements: kept.length },
     offset,
     ...(end < kept.length ? { next_offset: end } : {}),
   });
+  const includes: string[] = [];
+  const includeAt = (include: string): number => {
+    const at = includes.indexOf(include);
+    if (at >= 0) return at;
+    includes.push(include);
+    return includes.length - 1;
+  };
+  const listed = window.map((element) =>
+    indexElementFields(element, includeAt, unique),
+  );
   return answered(
     {
       ...head,
       view: 'index',
       total: kept.length,
       offset,
-      elements: kept.slice(offset, end).map(elementFields),
       ...(end < kept.length ? { next_offset: end } : {}),
+      read_with: INDEX_READ_WITH,
+      includes,
+      elements: listed,
     },
     structured,
   );

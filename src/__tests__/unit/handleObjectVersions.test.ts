@@ -231,6 +231,21 @@ describe('GetObjectVersions / GetObjectVersionSource (#30)', () => {
     assert.equal(data.source, 'CLASS zcl_x DEFINITION.');
   });
 
+  it("answers a version's CRLF line ends as LF", async () => {
+    mockClassGetVersionSource.mock.mockImplementation(async () =>
+      okResponse('CLASS zcl_x DEFINITION.\r\n  PUBLIC.\r\nENDCLASS.'),
+    );
+    const result = await handleGetObjectVersionSource(ctx, {
+      object_type: 'class',
+      content_uri: '/sap/bc/adt/oo/classes/zcl_x/source/main?version=00001',
+    });
+    assert.equal(result.isError, false);
+    assert.equal(
+      payload(result).source,
+      'CLASS zcl_x DEFINITION.\n  PUBLIC.\nENDCLASS.',
+    );
+  });
+
   it('refuses an unknown object_type at the schema', async () => {
     const refused = assertRejects(
       defineTool(GET_OBJECT_VERSIONS, handleGetObjectVersions).call(ctx, {

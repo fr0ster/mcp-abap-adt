@@ -25,7 +25,7 @@ import {
   toolDescription,
 } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
-import { cutSource } from '../../../lib/handlers/sourceRange';
+import { cutSource, withLfLineEnds } from '../../../lib/handlers/sourceRange';
 import type { AnswerObject } from '../../../lib/json';
 import {
   addressFields,
@@ -122,7 +122,8 @@ function partEntry(
     kind: 'part',
     address: { ...part.address, scope: [...part.address.scope] },
     include: part.include,
-    text: cut.text,
+    // LF line ends answered; the hash is of the include as SAP holds it.
+    text: withLfLineEnds(cut.text),
     first_line: cut.start_line,
     last_line: cut.end_line,
     line_count: count,
@@ -154,7 +155,7 @@ function expandedEntry<E>(
           include: segment.include,
           first_line: segment.firstLine,
           last_line: segment.lastLine,
-          text: segment.text,
+          text: withLfLineEnds(segment.text),
           ...(segment.etag === undefined ? {} : { etag: segment.etag }),
         };
       }

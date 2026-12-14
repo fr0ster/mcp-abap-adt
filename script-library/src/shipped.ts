@@ -1828,7 +1828,7 @@ function plainName(text, extra) {
 async function sqlRows(sql, rows) {
   const answer = await mcp.call(
     'GetSqlQuery',
-    { sql_query: sql, row_number: rows },
+    { sql_query: sql, row_number: rows, detail: 'medium' },
     { session: 0 },
   );
   if (answer.isError) return undefined;
@@ -3396,7 +3396,7 @@ function plainName(text, extra) {
 async function sqlRows(sql, rows) {
   const answer = await mcp.call(
     'GetSqlQuery',
-    { sql_query: sql, row_number: rows },
+    { sql_query: sql, row_number: rows, detail: 'medium' },
     { session: 0 },
   );
   if (answer.isError) return undefined;
@@ -6373,7 +6373,7 @@ function plainName(text, extra) {
 async function sqlRows(sql, rows) {
   const answer = await mcp.call(
     'HandlerGetData',
-    { sql_query: sql, max_rows: rows },
+    { sql_query: sql, max_rows: rows, detail: 'medium' },
     { session: 0 },
   );
   if (answer.isError) return undefined;
@@ -7831,7 +7831,7 @@ function plainName(text, extra) {
 async function sqlRows(sql, rows) {
   const answer = await mcp.call(
     'HandlerGetData',
-    { sql_query: sql, max_rows: rows },
+    { sql_query: sql, max_rows: rows, detail: 'medium' },
     { session: 0 },
   );
   if (answer.isError) return undefined;

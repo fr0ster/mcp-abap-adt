@@ -878,9 +878,14 @@ export class FixtureServer {
       }
       case 'GetSqlQuery':
       case 'HandlerGetData':
-        return this.sql
+        if (!this.sql) {
+          return refused(`MCP error -32602: Tool ${name} not found`);
+        }
+        // At its default detail the read answers a table as text, not
+        // JSON (measured live): the scripts ask for medium.
+        return text(args, 'detail') === 'medium'
           ? sqlOf(text(args, 'sql_query'), name === 'HandlerGetData')
-          : refused(`MCP error -32602: Tool ${name} not found`);
+          : { content: [{ type: 'text', text: '# SQL\n| TRKORR |' }] };
       case 'ReadResource': {
         const stored = this.resources.get(text(args, 'uri') ?? '');
         if (stored === undefined) return refused('resource_not_available');

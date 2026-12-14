@@ -1590,3 +1590,171 @@ for (const set of SETS) {
     });
   });
 }
+
+for (const set of SETS) {
+  describe(`workaround/${set}/read-transport-keys.js`, () => {
+    const code = () => codeOf(set, 'read-transport-keys');
+    const KEY = {
+      PGMID: 'R3TR',
+      OBJECT: 'TABU',
+      OBJNAME: 'ZT',
+      MASTERTYPE: 'TABU',
+      MASTERNAME: 'ZT',
+      VIEWNAME: '',
+      OBJFUNC: '',
+      LANG: '',
+    };
+    const KEYS = [
+      {
+        name: 'ZT',
+        pgmid: 'R3TR',
+        object: 'TABU',
+        master_type: 'TABU',
+        master_name: 'ZT',
+        view: 'ZV',
+        function: 'K',
+        language: 'E',
+        key: '100A1',
+      },
+      {
+        pgmid: 'R3TR',
+        object: 'TABU',
+        name: 'ZT',
+        master_type: 'TABU',
+        master_name: 'ZT',
+        key: '100A2',
+      },
+      {
+        task: 'K900002',
+        pgmid: 'R3TR',
+        object: 'TABU',
+        name: 'ZT',
+        master_type: 'TABU',
+        master_name: 'ZT',
+        key: '100B;*',
+      },
+    ];
+
+    it('with the SQL read: the keys of each request and its tasks, in order, the task named; a request not in the system is missing; no class', async () => {
+      const server = new WorkaroundServer(set, undefined, '', (statement) =>
+        statement.startsWith('SELECT trkorr, strkorr FROM e070')
+          ? [
+              { TRKORR: 'K900001', STRKORR: '' },
+              { TRKORR: 'K900002', STRKORR: 'K900001' },
+            ]
+          : [
+              {
+                ...KEY,
+                TRKORR: 'K900002',
+                STRKORR: 'K900001',
+                AS4POS: '000001',
+                TABKEY: '100B;*',
+              },
+              {
+                ...KEY,
+                TRKORR: 'K900001',
+                STRKORR: '',
+                AS4POS: '000002',
+                TABKEY: '100A2',
+              },
+              {
+                ...KEY,
+                TRKORR: 'K900001',
+                STRKORR: '',
+                AS4POS: '000001',
+                TABKEY: '100A1',
+                VIEWNAME: 'ZV',
+                OBJFUNC: 'K',
+                LANG: 'E',
+              },
+            ],
+      );
+      const answer = answerObject(
+        await runScript(
+          code(),
+          { requests: ['k900001', 'K900002', 'K999999'] },
+          server,
+        ),
+      );
+      assert.deepEqual(answer, {
+        requests: [
+          { request: 'K900001', keys: KEYS },
+          {
+            request: 'K900002',
+            keys: [
+              {
+                pgmid: 'R3TR',
+                object: 'TABU',
+                name: 'ZT',
+                master_type: 'TABU',
+                master_name: 'ZT',
+                key: '100B;*',
+              },
+            ],
+          },
+          { request: 'K999999', missing: 'no such request or task' },
+        ],
+        route: 'sql',
+      });
+      assert.deepEqual(classSteps(server), []);
+      assert.ok(
+        overlapOnDistinctKeys(server.calls),
+        'the two reads run side by side',
+      );
+    });
+
+    it('without it: the same SELECTs inside the helper class, the class deleted', async () => {
+      const server = new WorkaroundServer(
+        set,
+        undefined,
+        [
+          'RTK:HK900001;',
+          'RTK:HK900002;K900001',
+          'RTK:KK900001;;000002;R3TR;TABU;ZT;TABU;ZT;;;;100A2',
+          'RTK:KK900001;;000001;R3TR;TABU;ZT;TABU;ZT;ZV;K;E;100A1',
+          'RTK:KK900002;K900001;000001;R3TR;TABU;ZT;TABU;ZT;;;;100B;*',
+          'RTK:END',
+        ].join('\n'),
+        undefined,
+      );
+      const answer = answerObject(
+        await runScript(code(), { requests: ['K900001'] }, server),
+      );
+      assert.deepEqual(
+        { ...answer, class_name: undefined },
+        {
+          requests: [{ request: 'K900001', keys: KEYS }],
+          route: 'helper-class',
+          class_name: undefined,
+          deleted: true,
+        },
+      );
+      const source = server.sources[0] ?? '';
+      assert.ok(
+        source.includes(
+          'FROM e071k AS k INNER JOIN e070 AS h ON h~trkorr = k~trkorr',
+        ),
+      );
+      assert.ok(source.includes("        'K900001'"));
+      shortLines(server);
+    });
+
+    it('what it cannot take is refused before any call; an output without its end mark is an error, the class deleted', async () => {
+      for (const args of [{ requests: [] }, { requests: ["K9'"] }]) {
+        const server = new WorkaroundServer(set, undefined, '', () => []);
+        await assert.rejects(runScript(code(), args, server), /requests/);
+        assert.deepEqual(server.calls, []);
+      }
+      const cut = new WorkaroundServer(
+        set,
+        undefined,
+        'RTK:HK900001;',
+        undefined,
+      );
+      await assert.rejects(
+        runScript(code(), { requests: ['K900001'] }, cut),
+        /wrote no end mark.*was deleted/,
+      );
+    });
+  });
+}

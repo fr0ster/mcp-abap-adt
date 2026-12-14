@@ -181,3 +181,22 @@ fields, includes? }`, a field with the list's facts (`key`, `data_element`, `typ
 `check_table`, `internal_type`, `internal_length`, `output_length`, `reference`, `conversion_exit`,
 `lowercase`, `labels` short, medium, long and heading, `fixed_values` each `{ low, high?, text }`);
 or `{ name, missing }`.
+
+## read-transport-keys
+
+Answers: the table keys of transport requests (`E071K`) — which entries of a table, a view or a
+customizing object a request carries — which no tool reads: the transport tools name such an entry,
+never its keys. A request is read with its tasks.
+
+With the SQL read served it reads the request tables (`E070`, `E071K`; both reads side by side) and
+creates nothing. Without it, the same two SELECTs run inside a temporary class
+(`ZCL_TMP_RTK_<8 hex digits>`, in `$TMP` by default), deleted at the end, also when a step failed.
+
+- **`requests`**: the transport requests or tasks.
+- **`package`**, **`transport`** (optional): where the helper class is created, when one is needed.
+- Example: `{ requests: ['<request>'] }`.
+
+It returns `{ requests, route, class_name?, deleted? }`: each request as asked, `{ request, keys }`,
+each key `{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }`
+(`task` names the task it sits in, `key` is the table key, `*` a generic one), or
+`{ request, missing }`.

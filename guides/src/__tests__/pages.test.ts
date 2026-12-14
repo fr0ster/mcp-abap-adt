@@ -186,6 +186,20 @@ describe('a page whose requirements are gone', () => {
     }
   });
 
+  it("the version-history workaround names the function modules that read a data element's and a domain's version", async () => {
+    for (const set of [fullToolSet, compactSet]) {
+      const view = await viewOf(set);
+      const text =
+        alone.read(workaroundUri('version-history'), view)?.text ?? '';
+      for (const module of [
+        'SVRS_GET_VERSION_DTED_40',
+        'SVRS_GET_VERSION_DOMD_40',
+      ]) {
+        assert.ok(text.includes(module), text);
+      }
+    }
+  });
+
   it('the logs, texts, field catalog and transport keys workarounds name their scripts, where the library serves them', async () => {
     const named = [
       ['logs', 'read-application-logs'],

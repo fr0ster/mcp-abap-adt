@@ -275,7 +275,11 @@ export const WORKAROUNDS: readonly Page[] = [
         see: [READ_CLASS_ENHANCEMENT],
       },
       {
-        text: 'All of this in one script, which runs the function modules inside a temporary helper class in $TMP, deletes it at the end, and lists a deleted object as no versions:',
+        text: "A data element or a domain: SVRS_GET_VERSION_DTED_40 (object_name, versno; tables dd04v_tab of type DD04V, dd04tv_tab of type DD04TV) and SVRS_GET_VERSION_DOMD_40 (tables dd01v_tab DD01V, dd01tv_tab DD01TV, dd07v_tab DD07V, dd07tv_tab DD07TV) read one version and write nothing; versno 00000 reads the active one from the dictionary, and NO_VERSION answers a version SAP does not keep or an object with no active form. DD04V holds the data element's domain, type, length, decimals, flags and its labels' lengths; DD04TV its description and short, medium, long and heading labels per language. DD01V holds the domain's type, length, decimals, conversion exit and value table; DD01TV its description per language; DD07V its fixed values and intervals by position; DD07TV their texts per language.",
+        needs: [HELPER_CLASS],
+      },
+      {
+        text: "All of this in one script, which runs the function modules inside a temporary helper class in $TMP, deletes it at the end, lists a deleted object as no versions, and renders a data element's or a domain's version as text:",
         needs: [READ_VERSION_HISTORY],
       },
     ],

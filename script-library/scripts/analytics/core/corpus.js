@@ -27,6 +27,7 @@
  * @calls GetPackage
  * @calls GetObjectVersions
  * @calls GetEnhancements
+ * @calls GetEnhancementImpl
  * @calls ReadResource
  * @calls WriteResource
  * @calls [GetSqlQuery]
@@ -1336,6 +1337,67 @@ async function checkRequests(development, numbers) {
   }
 }
 
+// ---- the enhancement implementations: what the SQL read says of them ------------
+
+/**
+ * What the SQL read says of the enhancement implementations `names`: a map
+ * name → { tool, objects, badis } — its tool (ENHHEADER), the objects it
+ * names with their usage (ENHOBJ), and the BAdIs it implements with their
+ * classes (BADI_IMPL); undefined where the set reads no SQL.
+ */
+async function enhancementFacts(names) {
+  const facts = new Map();
+  const named = names.filter((name) => plainName(name, '_/'));
+  if (named.length === 0) return facts;
+  const list = named.map((name) => `'${name}'`).join(', ');
+  const headers = await sqlRows(
+    `SELECT enhname, enhtooltype FROM enhheader WHERE version = 'A' AND enhname IN ( ${list} )`,
+    named.length,
+  );
+  if (headers === undefined) return undefined;
+  const objects = await sqlRows(
+    `SELECT enhname, obj_type, obj_name, elemusage FROM enhobj WHERE version = 'A' AND enhname IN ( ${list} )`,
+    named.length * 50,
+  );
+  const badis = await sqlRows(
+    `SELECT enhname, badi_name, class_name FROM badi_impl WHERE enhname IN ( ${list} )`,
+    named.length * 50,
+  );
+  if (objects === undefined || badis === undefined) return undefined;
+  for (const name of named) facts.set(name, { tool: null, objects: [], badis: [] });
+  const of = (row) => facts.get(String(row.ENHNAME ?? '').toUpperCase());
+  for (const row of headers) {
+    const each = of(row);
+    if (each !== undefined) each.tool = String(row.ENHTOOLTYPE ?? '');
+  }
+  for (const row of objects) {
+    of(row)?.objects.push({
+      object_type: String(row.OBJ_TYPE ?? ''),
+      object_name: String(row.OBJ_NAME ?? ''),
+      usage: String(row.ELEMUSAGE ?? ''),
+    });
+  }
+  for (const row of badis) {
+    of(row)?.badis.push({ badi: String(row.BADI_NAME ?? ''), class: String(row.CLASS_NAME ?? '').toUpperCase() });
+  }
+  return facts;
+}
+
+/**
+ * What an enhancement changes, by its facts: the object it hooks or
+ * redefines (a class, an interface, a program or a function group the
+ * corpus reads), else the enhancement spot it implements; null when
+ * neither is named.
+ */
+function changedBy(facts) {
+  const hooked = facts.objects.find(
+    (object) => (object.usage === 'REDO' || object.usage === 'RDEF') && READ_TYPES[object.object_type] !== undefined,
+  );
+  if (hooked !== undefined) return `${READ_TYPES[hooked.object_type]} ${hooked.object_name}`;
+  const spot = facts.objects.find((object) => object.usage === 'EXTO');
+  return spot === undefined ? null : `${spot.object_type} ${spot.object_name}`;
+}
+
 // ---- what the development changes in standard objects --------------------------
 
 /**
@@ -1380,31 +1442,49 @@ function markedBlocks(text) {
 }
 
 /**
+ * The requests whose standard objects carry no counted modification: one
+ * entry each — the request, how many of its objects were dropped and why,
+ * and whether all of them were. A patch (a note's corrections, say) is not
+ * the development: its objects are neither members nor gaps.
+ */
+const droppedRequests = [];
+
+/**
  * The standard sources the development's requests carry (outside its
  * namespace: an include or a program), each read once and its marked
  * blocks checked: { object, own, foreign }, `own` the blocks of a request
  * in the system that is the development's, `foreign` those of a request in
  * the system that is another's; a block of a request not in the system (a
- * trace of a patch) is dropped. A source with no block left is a gap: a
- * change not marked (a direct update under a modification key) is not read
- * by marks.
+ * trace of a patch) is dropped. A standard object of a request with no
+ * counted block is dropped too, counted in `droppedRequests` by why:
+ * `no_marks` (a source with no marked block), `patch_marks` (only marks of
+ * requests not in the system), `foreign_marks` (only another
+ * development's; it is also listed outside as a foreign modification),
+ * `marks_not_read` (any entry but an include or a program: its marks are
+ * not read), `read_failed`.
  */
 async function modifiedSources() {
+  /** Per request: its standard entries, each by `TYPE NAME`. */
+  const byRequest = new Map();
   const seen = new Set();
   const wanted = [];
   for (const entry of requestEntries) {
     if (development.namespace !== undefined && entry.name.startsWith(development.namespace)) continue;
     const type = entry.type === 'REPS' ? 'PROG/I' : entry.type === 'PROG' && entry.pgmid === 'R3TR' ? 'PROG/P' : undefined;
-    if (type === undefined) {
-      if (entry.type === 'FUNC' || entry.type === 'METH') {
-        modificationGaps.push({ object_type: `${entry.pgmid} ${entry.type}`, object_name: entry.name, code: 'modification_unread', message: 'its marks are not read for this kind of entry' });
-      }
-      continue;
-    }
-    const key = `${type} ${entry.name}`;
-    if (seen.has(key)) continue;
+    const key = `${type ?? `${entry.pgmid} ${entry.type}`} ${entry.name}`;
+    if (!byRequest.has(entry.request)) byRequest.set(entry.request, new Set());
+    byRequest.get(entry.request).add(key);
+    if (type === undefined || seen.has(key)) continue;
     seen.add(key);
-    wanted.push({ type, name: entry.name });
+    wanted.push({ type, name: entry.name, key });
+  }
+  /** Why each standard entry was dropped, by its key; an entry absent from it counted. */
+  const why = new Map();
+  for (const keys of byRequest.values()) {
+    for (const key of keys) {
+      if (key.startsWith('PROG/')) continue;
+      why.set(key, 'marks_not_read');
+    }
   }
   const read = await inLanes(wanted, async (object, key) => {
     try {
@@ -1414,8 +1494,8 @@ async function modifiedSources() {
         key,
       );
       return { object, text, blocks: markedBlocks(text) };
-    } catch (error) {
-      modificationGaps.push({ object_type: object.type, object_name: object.name, code: 'read_failed', message: String(error?.message ?? error) });
+    } catch {
+      why.set(object.key, 'read_failed');
       return undefined;
     }
   });
@@ -1432,18 +1512,22 @@ async function modifiedSources() {
     markers.counted += own.length;
     markers.dropped_foreign += foreign.length;
     markers.dropped_not_in_system += blocks.length - own.length - foreign.length;
-    if (own.length === 0 && foreign.length === 0) {
-      modificationGaps.push({
-        object_type: object.type,
-        object_name: object.name,
-        code: 'modification_unmarked',
-        message: blocks.length === 0
-          ? 'no marked block: a change not marked is not read'
-          : 'no marked block of a request in the system: its marks are traces of patches',
-      });
-      continue;
+    if (own.length === 0) {
+      why.set(object.key, blocks.length === 0 ? 'no_marks' : foreign.length === 0 ? 'patch_marks' : 'foreign_marks');
     }
-    found.push({ object, text, own, foreign });
+    if (own.length === 0 && foreign.length === 0) continue;
+    found.push({ object: { type: object.type, name: object.name }, text, own, foreign });
+  }
+  for (const [request, keys] of byRequest) {
+    const reasons = {};
+    let dropped = 0;
+    for (const key of keys) {
+      const reason = why.get(key);
+      if (reason === undefined) continue;
+      dropped += 1;
+      reasons[reason] = (reasons[reason] ?? 0) + 1;
+    }
+    if (dropped > 0) droppedRequests.push({ request, objects: keys.size, dropped, all_dropped: dropped === keys.size, reasons });
   }
   return found;
 }
@@ -1552,59 +1636,181 @@ async function readModifications() {
 }
 
 /**
- * The enhancement implementations in the development's package hierarchy
- * (one read of the packages' contents) and in its requests that no read
- * of the hooked objects answered: each in the index as an enhancement of
- * the development, its source unread, and a gap naming it.
+ * An enhancement implementation's index entry with its code as one unit:
+ * `ENHO <NAME> / enhancement <NAME>: full code`, linked to what it changes
+ * (`changes`, `TYPE NAME`, or null when it is not known).
  */
-async function unreadEnhancements(readNames) {
-  const names = new Set(requestEntries.filter((entry) => entry.type === 'ENHO').map((entry) => entry.name));
-  if (development.packages.size > 0) {
-    try {
-      const contents = await call(
+async function enhancementEntry(name, text, changes, pkg, key) {
+  const unit = `ENHO ${name} / enhancement ${name}`;
+  const description = `${unit}: full code`;
+  const uri = await write(text, description, 'text/plain', key);
+  const units = [
+    {
+      uri,
+      description,
+      unit,
+      object_type: 'ENHO/XHH',
+      object_name: name,
+      level: 'enhancement',
+      part: name,
+      name,
+      complete: true,
+      segments: [{ include: name, first_line: 1, last_line: text === '' ? 0 : text.split('\n').length, unit_line: 1 }],
+    },
+  ];
+  const resource =
+    changes === null
+      ? `ENHO ${name} / object ${name}: enhancement`
+      : `ENHO ${name} / object ${name}: enhancement of ${changes.slice(0, 4)} ${changes.slice(changes.indexOf(' ') + 1)}`;
+  const objectUri = await write(
+    JSON.stringify({ object_type: 'ENHO/XHH', object_name: name, changes, elements: [], declarations: [], units }),
+    resource,
+    'application/json',
+    key,
+  );
+  return {
+    item: { type: 'ENHO/XHH', name, ...(pkg ? { package: pkg } : {}) },
+    depth: null,
+    boundary: false,
+    kind: 'enhancement',
+    changes,
+    object: { object_type: 'ENHO/XHH', object_name: name, uri: objectUri, description: resource, units: 1 },
+    units,
+    gaps: [],
+    candidates: [],
+    refs: [],
+  };
+}
+
+/** An enhancement implementation's index entry with no code of its own: listed, `implementation` its classes where it has them. */
+async function enhancementListed(name, type, changes, pkg, implementation, key) {
+  const description =
+    implementation.length > 0
+      ? `ENHO ${name} / object ${name}: BAdI implementation, implemented by ${implementation.map((each) => each.slice(each.indexOf(' ') + 1)).join(', ')}`
+      : `ENHO ${name} / object ${name}: enhancement, its source unread`;
+  const uri = await write(
+    JSON.stringify({ object_type: type, object_name: name, changes, implementation, elements: [], declarations: [], units: [] }),
+    description,
+    'application/json',
+    key,
+  );
+  return {
+    item: { type, name, ...(pkg ? { package: pkg } : {}) },
+    depth: null,
+    boundary: false,
+    kind: 'enhancement',
+    changes,
+    ...(implementation.length > 0 ? { implementation } : {}),
+    object: { object_type: type, object_name: name, uri, description, units: 0 },
+    units: [],
+    gaps: [],
+    candidates: [],
+    refs: [],
+  };
+}
+
+/**
+ * The development's enhancement implementations no read of a hooked
+ * object answered — those of its requests and of its package hierarchy:
+ * - a source code plugin (HOOK_IMPL) read by its name, its code one unit,
+ *   linked to the object it hooks where the SQL read names it;
+ * - a BAdI implementation listed, linked to its spot, with its
+ *   implementing classes read as objects of the corpus;
+ * - a class enhancement, or one the set cannot read, listed unread, a gap.
+ * `known` holds the objects the corpus already read (`TYPE NAME`).
+ */
+async function listEnhancements(readNames, known) {
+  const types = new Map();
+  const packages = new Map();
+  let facts;
+  if (development.members !== undefined) {
+    // A development URI: its members say what they are.
+    facts = new Map();
+    for (const member of development.members) {
+      if (member.kind !== 'enhancement') continue;
+      types.set(member.object_name, member.object_type);
+      if (member.package) packages.set(member.object_name, member.package);
+      if (member.tool !== undefined) facts.set(member.object_name, member);
+    }
+    for (const entry of requestEntries) {
+      if (entry.type === 'ENHO' && !types.has(entry.name)) types.set(entry.name, 'ENHO');
+    }
+  } else {
+    for (const entry of requestEntries) {
+      if (entry.type === 'ENHO') types.set(entry.name, 'ENHO');
+    }
+    if (development.packages.size > 0) {
+      try {
+        const contents = await call(
         'GetPackageContents',
         { package_names: [...development.packages] },
-        0,
-      );
-      for (const listing of contents.packages ?? []) {
-        for (const item of listing.items ?? []) {
-          if (String(item.object_type ?? '').startsWith('ENHO')) names.add(String(item.object_name).toUpperCase());
+          0,
+        );
+        for (const listing of contents.packages ?? []) {
+          for (const item of listing.items ?? []) {
+            const type = String(item.object_type ?? '');
+            if (!type.startsWith('ENHO')) continue;
+            const name = String(item.object_name).toUpperCase();
+            types.set(name, type);
+            packages.set(name, typeof item.package === 'string' ? item.package : listing.package_name);
+          }
         }
+      } catch (error) {
+        modificationGaps.push({ code: 'contents_unread', message: String(error?.message ?? error) });
       }
-    } catch (error) {
-      modificationGaps.push({ code: 'contents_unread', message: String(error?.message ?? error) });
     }
   }
-  const entries = [];
-  for (const name of [...names].sort()) {
-    if (readNames.has(name)) continue;
-    modificationGaps.push({
-      object_type: 'ENHO',
-      object_name: name,
-      code: 'enhancement_unread',
-      message: 'an enhancement implementation of the development no read of the objects it hooks answered',
-    });
-    const description = `ENHO ${name} / object ${name}: enhancement, its source unread`;
-    const uri = await write(
-      JSON.stringify({ object_type: 'ENHO', object_name: name, changes: null, elements: [], declarations: [], units: [] }),
-      description,
-      'application/json',
-      0,
-    );
-    entries.push({
-      item: { type: 'ENHO', name },
-      depth: null,
-      boundary: false,
-      kind: 'enhancement',
-      changes: null,
-      object: { object_type: 'ENHO', object_name: name, uri, description, units: 0 },
-      units: [],
-      gaps: [],
-      candidates: [],
-      refs: [],
-    });
-  }
-  return entries;
+  const names = [...types.keys()].filter((name) => !readNames.has(name)).sort();
+  if (facts === undefined && names.length > 0) facts = await enhancementFacts(names);
+  const unread = (name, message, key) => {
+    modificationGaps.push({ object_type: 'ENHO', object_name: name, code: 'enhancement_unread', message });
+    return enhancementListed(name, types.get(name), null, packages.get(name), [], key);
+  };
+  const classes = new Set();
+  const entries = await inLanes(names, async (name, key) => {
+    const each = facts?.get(name);
+    const tool = each?.tool ?? null;
+    if (tool === 'CLASENH') return unread(name, 'a class enhancement: no tool reads its code', key);
+    if (tool === 'BADI_IMPL' || types.get(name) === 'ENHO/XHB') {
+      const implementing = [...new Set((each?.badis ?? []).map((badi) => badi.class).filter((className) => className !== ''))];
+      if (implementing.length === 0) {
+        return unread(name, 'a BAdI implementation: its implementing class is not known without the SQL read', key);
+      }
+      for (const className of implementing) classes.add(className);
+      return enhancementListed(
+        name,
+        types.get(name),
+        changedBy(each),
+        packages.get(name),
+        implementing.map((className) => `CLAS/OC ${className}`),
+        key,
+      );
+    }
+    let text;
+    try {
+      text = await readHook(name, key);
+    } catch (error) {
+      return unread(name, `its source could not be read: ${String(error?.message ?? error)}`, key);
+    }
+    if (text === undefined) {
+      return unread(name, 'an enhancement implementation of the development no read of the objects it hooks answered', key);
+    }
+    return enhancementEntry(name, text, each === undefined ? null : changedBy(each), packages.get(name), key);
+  });
+  // The BAdI implementations' classes, read whole where the corpus has not.
+  const wanted = [...classes]
+    .filter((className) => !known.has(`CLAS/OC ${className}`))
+    .map((className) => ({ type: 'CLAS/OC', name: className }));
+  const read = await inLanes(wanted, async (object, key) => {
+    try {
+      // The class implements the development's BAdI implementation: its code is the development's.
+      return { item: object, depth: null, boundary: false, ...(await readObject(object, key)) };
+    } catch (error) {
+      modificationGaps.push({ object_type: object.type, object_name: object.name, code: 'read_failed', message: String(error?.message ?? error) });
+      return undefined;
+    }
+  });
+  return [...entries, ...read.filter((each) => each !== undefined)];
 }
 
 /**
@@ -1635,49 +1841,21 @@ async function readEnhancements(boundaries) {
   const kept = all.filter(
     (each) => requested.has(each.name) || development.packages.has(String(packages.get(`ENHO ${each.name}`) ?? '').toUpperCase()),
   );
-  return inLanes(kept, async ({ object, enhancement, name }, key) => {
-    const text = String(enhancement.sourceCode ?? '');
-    const unit = `ENHO ${name} / enhancement ${name}`;
-    const description = `${unit}: full code`;
-    const uri = await write(text, description, 'text/plain', key);
-    const units = [
-      {
-        uri,
-        description,
-        unit,
-        object_type: 'ENHO/XHH',
-        object_name: name,
-        level: 'enhancement',
-        part: name,
-        name,
-        complete: true,
-        segments: [{ include: name, first_line: 1, last_line: text === '' ? 0 : text.split('\n').length, unit_line: 1 }],
-      },
-    ];
-    const resource = `ENHO ${name} / object ${name}: enhancement of ${object.type.slice(0, 4)} ${object.name}`;
-    const objectUri = await write(
-      JSON.stringify({ object_type: 'ENHO/XHH', object_name: name, changes: `${object.type} ${object.name}`, elements: [], declarations: [], units }),
-      resource,
-      'application/json',
+  return inLanes(kept, async ({ object, enhancement, name }, key) =>
+    enhancementEntry(
+      name,
+      String(enhancement.sourceCode ?? ''),
+      `${object.type} ${object.name}`,
+      packages.get(`ENHO ${name}`),
       key,
-    );
-    return {
-      item: {
-        type: 'ENHO/XHH',
-        name,
-        ...(packages.has(`ENHO ${name}`) ? { package: packages.get(`ENHO ${name}`) } : {}),
-      },
-      depth: null,
-      boundary: false,
-      kind: 'enhancement',
-      changes: `${object.type} ${object.name}`,
-      object: { object_type: 'ENHO/XHH', object_name: name, uri: objectUri, description: resource, units: 1 },
-      units,
-      gaps: [],
-      candidates: [],
-      refs: [],
-    };
-  });
+    ),
+  );
+}
+
+/** A source code plugin's code, read by its name alone (GetEnhancementImpl under `enhoxhh`). */
+async function readHook(name, key) {
+  const read = await call('GetEnhancementImpl', { enhancement_name: name, enhancement_spot: 'enhoxhh' }, key);
+  return typeof read.source_code === 'string' ? read.source_code : undefined;
 }
 
 
@@ -1797,7 +1975,12 @@ if (args.root !== undefined) {
   const boundaries = results.filter((each) => each.boundary && each.kind === undefined).map((each) => each.item);
   const enhancements = (await readEnhancements(boundaries)).filter((each) => each !== undefined);
   results.push(...enhancements);
-  results.push(...(await unreadEnhancements(new Set(enhancements.map((each) => each.item.name)))));
+  results.push(
+    ...(await listEnhancements(
+      new Set(enhancements.map((each) => each.item.name)),
+      new Set(results.map((each) => objectKey(each.item))),
+    )),
+  );
 } else if (args.development !== undefined) {
   // The development's own objects of code, then what it changes in
   // standard objects: its modifications and its enhancements, unread.
@@ -1822,7 +2005,7 @@ if (args.root !== undefined) {
     })).filter((each) => each !== undefined),
   );
   results.push(...(await readModifications()));
-  results.push(...(await unreadEnhancements(new Set())));
+  results.push(...(await listEnhancements(new Set(), new Set(results.map((each) => objectKey(each.item))))));
 } else {
   results.push(
     ...(await inLanes(objects, async (object, key) => ({ item: object, depth: 0, ...(await readObject(object, key)) }))),
@@ -1866,6 +2049,7 @@ const indexUri = await write(
       in_development: each.boundary !== true,
       boundary: each.boundary === true,
       ...(each.kind === undefined ? {} : { kind: each.kind, changes: each.changes }),
+      ...(each.implementation === undefined ? {} : { implementation: each.implementation }),
       ...(args.root !== undefined ? { via: each.item.via } : {}),
     })),
     ...(args.root !== undefined
@@ -1873,7 +2057,7 @@ const indexUri = await write(
       : args.development !== undefined
         ? { development: developmentEntry(development) }
         : {}),
-    ...(development !== undefined ? { markers } : {}),
+    ...(development !== undefined ? { markers, dropped_requests: droppedRequests } : {}),
     candidates_uri: candidatesUri,
     not_read: notRead,
     gaps,

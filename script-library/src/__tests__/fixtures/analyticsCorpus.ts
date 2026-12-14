@@ -876,6 +876,11 @@ export class FixtureServer {
           bytes: Buffer.byteLength(body, 'utf8'),
         });
       }
+      case 'GetEnhancementImpl':
+        return enhancementImplOf(
+          text(args, 'enhancement_name'),
+          text(args, 'enhancement_spot'),
+        );
       case 'GetSqlQuery':
       case 'HandlerGetData':
         if (!this.sql) {
@@ -1180,8 +1185,12 @@ export const MODIFIED_TEXT = [
   '*}   INSERT',
 ].join('\n');
 
+/** A request of a note's corrections: standard objects only, none marked. */
+export const NOTE_TRANSPORT = 'ZFXK900005';
+
 /** The requests E070 holds, each with its parent request ('' for a request). */
 const REQUESTS: Readonly<Record<string, string>> = {
+  ZFXK900005: '',
   ZFXK900001: '',
   ZFXK900002: 'ZFXK900001',
   ZFXK900003: '',
@@ -1191,9 +1200,31 @@ const REQUESTS: Readonly<Record<string, string>> = {
 
 /** The enhancement implementations' tools (ENHHEADER) and what each names (ENHOBJ). */
 const ENHANCEMENT_ROWS: Readonly<
-  Record<string, { tool: string; objects: readonly [string, string, string][] }>
+  Record<
+    string,
+    {
+      tool: string;
+      objects: readonly [string, string, string][];
+      badis?: readonly [string, string][];
+    }
+  >
 > = {
-  ZENH_LDB: { tool: 'HOOK_IMPL', objects: [['PROG', 'SAPDBZLDB', 'RDEF']] },
+  ZENH_LDB: { tool: 'HOOK_IMPL', objects: [['PROG', 'SAPDBZLDB', 'REDO']] },
+  ZENH_HOOK: {
+    tool: 'HOOK_IMPL',
+    objects: [
+      ['FUGR', 'ZFG', 'REDO'],
+      ['REPS', 'LZFGU01', 'REDI'],
+    ],
+  },
+  ZENH_BADI: {
+    tool: 'BADI_IMPL',
+    objects: [
+      ['CLAS', 'ZCL_FIX_B', 'USEO'],
+      ['ENHS', 'ZES_FIX', 'EXTO'],
+    ],
+    badis: [['ZBADI_FIX', 'ZCL_FIX_B']],
+  },
   ZENH_PKG: {
     tool: 'CLASENH',
     objects: [
@@ -1239,6 +1270,14 @@ function sqlOf(query: string | undefined, compact: boolean): McpResult {
         ELEMUSAGE: usage,
       })),
     );
+  } else if (lower.includes(' from badi_impl ')) {
+    rows = names.flatMap((name) =>
+      (ENHANCEMENT_ROWS[name]?.badis ?? []).map(([badi, owner]) => ({
+        ENHNAME: name,
+        BADI_NAME: badi,
+        CLASS_NAME: owner,
+      })),
+    );
   } else {
     return refused('not a table of the fixture');
   }
@@ -1263,8 +1302,20 @@ function includeOf(name: string | undefined, compact: boolean): McpResult {
 }
 
 /** An include's code, or undefined for none. */
+/** A note's correction of a standard include: no Modification Assistant marks. */
+export const NOTE_TEXT = ['* corrected by a note', "  WRITE 'corrected'."].join(
+  '\n',
+);
+
+/** The standard includes the requests carry, by name: their sources. */
+const STANDARD_SOURCES: Readonly<Record<string, string>> = {
+  RSTD_INC: MODIFIED_TEXT,
+  RSTD_NOTE: NOTE_TEXT,
+};
+
 function includeText(name: string | undefined): string | undefined {
-  if (name?.toUpperCase() === 'RSTD_INC') return MODIFIED_TEXT;
+  const standard = STANDARD_SOURCES[name?.toUpperCase() ?? ''];
+  if (standard !== undefined) return standard;
   for (const object of [...OBJECTS, ...LISTED, ...WALK]) {
     for (const include of object.includes ?? []) {
       if (include.name === name?.toUpperCase()) return include.text;
@@ -1275,14 +1326,15 @@ function includeText(name: string | undefined): string | undefined {
 
 /** An include's source as a JSON text. */
 function includeJson(name: string | undefined, compact: boolean): McpResult {
-  if (name?.toUpperCase() === 'RSTD_INC') {
+  const standard = STANDARD_SOURCES[name?.toUpperCase() ?? ''];
+  if (standard !== undefined) {
     return textAnswer(
       {
         success: true,
-        include_name: 'RSTD_INC',
+        include_name: name?.toUpperCase() ?? '',
         version: 'active',
         part: 'source',
-        source: MODIFIED_TEXT,
+        source: standard,
       },
       compact,
       'INCLUDE.source',
@@ -1324,6 +1376,27 @@ function transportOf(number: string | undefined, compact: boolean): McpResult {
           { pgmid: 'R3TR', type: 'CLAS', name: 'CL_STD_X', position: null },
           { pgmid: 'LIMU', type: 'REPS', name: 'RSTD_INC', position: null },
           { pgmid: 'R3TR', type: 'ENHO', name: 'ZENH_LDB', position: null },
+        ],
+      },
+      compact,
+      'TRANSPORT.source',
+    );
+  }
+  if (number === NOTE_TRANSPORT) {
+    return textAnswer(
+      {
+        success: true,
+        transport_number: number,
+        count: 3,
+        objects: [
+          { pgmid: 'LIMU', type: 'REPS', name: 'RSTD_NOTE', position: null },
+          {
+            pgmid: 'LIMU',
+            type: 'METH',
+            name: `${'CL_STD_X'.padEnd(30, ' ')}RUN`,
+            position: null,
+          },
+          { pgmid: 'LIMU', type: 'FUNC', name: 'STD_FM', position: null },
         ],
       },
       compact,
@@ -1619,6 +1692,38 @@ function enhancementsOf(name: string | undefined): McpResult {
  * development's hierarchy holds besides its code — ZFIX_SUB holds the
  * enhancement implementation ZENH_PKG.
  */
+const SUB_ENHANCEMENTS: readonly [string, string][] = [
+  ['ENHO/XHH', 'ZENH_PKG'],
+  ['ENHO/XHH', 'ZENH_HOOK'],
+  ['ENHO/XHB', 'ZENH_BADI'],
+];
+
+/**
+ * GetEnhancementImpl under `enhoxhh`: a source code plugin's code by its
+ * name; a class enhancement and a BAdI implementation have none to read
+ * (measured live).
+ */
+function enhancementImplOf(
+  name: string | undefined,
+  spot: string | undefined,
+): McpResult {
+  if (spot !== 'enhoxhh')
+    return refused(`${name ?? ''}: read it with enhancement_spot "enhoxhh"`);
+  const source = HOOK_SOURCES[name ?? ''];
+  if (source === undefined) return refused(`${name ?? ''}: no source to read`);
+  return plain({
+    enhancement_spot: 'enhoxhh',
+    enhancement_name: name ?? '',
+    source_code: source,
+  });
+}
+
+/** The source code plugins GetEnhancementImpl reads, by name. */
+const HOOK_SOURCES: Readonly<Record<string, string>> = {
+  ZENH_HOOK: '  zcl_fix_a=>run( ).',
+  ZENH_LDB: "  CALL FUNCTION 'Z_FM'.",
+};
+
 function hierarchyContents(names: JsonValue | undefined): McpResult {
   if (!Array.isArray(names)) return refused('package_names: a list');
   return answered({
@@ -1626,18 +1731,16 @@ function hierarchyContents(names: JsonValue | undefined): McpResult {
       package_name: String(name),
       items:
         name === 'ZFIX_SUB'
-          ? [
-              {
-                object_type: 'ENHO/XHH',
-                object_name: 'ZENH_PKG',
-                package: 'ZFIX_SUB',
-                parent: null,
-                role: 'result',
-                is_package: false,
-              },
-            ]
+          ? SUB_ENHANCEMENTS.map(([type, enhancement]) => ({
+              object_type: type,
+              object_name: enhancement,
+              package: 'ZFIX_SUB',
+              parent: null,
+              role: 'result',
+              is_package: false,
+            }))
           : [],
-      totals: { objects: name === 'ZFIX_SUB' ? 1 : 0 },
+      totals: { objects: name === 'ZFIX_SUB' ? SUB_ENHANCEMENTS.length : 0 },
       errors: [],
     })),
     errors: [],

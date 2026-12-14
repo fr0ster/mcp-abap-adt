@@ -6,6 +6,7 @@
  * PROGRAM, INCLUDE, INHERITING FROM and INTERFACES. A target held in a
  * variable (a dynamic call) is no edge.
  * @arg index string The URI of the corpus index the corpus script answered (index_uri).
+ * @arg [development] string The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark.
  * @returns { graph_uri, nodes, edges }: the URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units }; read it with ReadResource.
  * @calls ReadResource
  * @calls WriteResource
@@ -294,6 +295,27 @@ function placeOf(segments, line) {
 }
 
 const index = JSON.parse(await readText(args.index, 0));
+/** With development: the development the nodes are judged by, as its resource keeps it. */
+let graphDevelopment;
+if (args.development !== undefined) {
+  const read = JSON.parse(await readText(String(args.development), 0));
+  graphDevelopment = read.development;
+  if (graphDevelopment === undefined || graphDevelopment === null) {
+    throw new Error(`${args.development}: this resource names no development`);
+  }
+  const packages = new Set(graphDevelopment.packages);
+  const requested = new Set(graphDevelopment.requested);
+  const namespace = graphDevelopment.namespace ?? undefined;
+  for (const object of index.objects) {
+    // A modification or an enhancement is the development's change: its mark stays.
+    if (object.kind !== undefined) continue;
+    object.in_development =
+      (typeof object.package === 'string' && packages.has(object.package.toUpperCase())) ||
+      (namespace !== undefined &&
+        object.object_name.startsWith(namespace) &&
+        requested.has(`${object.object_type} ${object.object_name}`));
+  }
+}
 /** Each object's resource: its outline, its declarations and its units. */
 const objectData = await inLanes(index.objects, async (object, key) =>
   JSON.parse(await readText(object.uri, key)),
@@ -482,10 +504,24 @@ for (const object of index.objects) {
   const from = objectId(object.object_type, object.object_name);
   edges.set(`${from}\n${to}`, { from, to, kinds: ['enhancement'], sites: [] });
 }
+// A BAdI implementation is implemented by its classes: the edge to each.
+for (const object of index.objects) {
+  if (object.kind !== 'enhancement' || !Array.isArray(object.implementation)) continue;
+  const from = objectId(object.object_type, object.object_name);
+  for (const implementation of object.implementation) {
+    const cut = implementation.indexOf(' ');
+    const to = objectId(implementation.slice(0, cut), implementation.slice(cut + 1));
+    if (!nodes.has(to)) {
+      nodes.set(to, { id: to, type: to.slice(0, 4), name: implementation.slice(cut + 1), in_corpus: false, in_development: true, boundary: false });
+    }
+    edges.set(`${from}\n${to}`, { from, to, kinds: ['implementation'], sites: [] });
+  }
+}
 
 const graph = {
   corpus: index.corpus,
   index_uri: args.index,
+  ...(graphDevelopment === undefined ? {} : { development: graphDevelopment }),
   nodes: [...nodes.values()],
   edges: [...edges.values()],
   incomplete_units: incompleteUnits,

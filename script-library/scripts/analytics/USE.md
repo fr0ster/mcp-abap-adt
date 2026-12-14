@@ -23,9 +23,11 @@ development: `corpus` and `impact` take its URI as `development`.
   - `own` — an object of the package hierarchy (one read of the packages' contents), or one of the
     requests in the namespace (an object merely locked with the development's is not);
   - `enhancement` — an enhancement implementation among them. Where the server serves its SQL
-    read, each carries its tool (`HOOK_IMPL`, `CLASENH`, …, from ENHHEADER) and the objects it names
-    (ENHOBJ); a class enhancement is a gap `enhancement_unread`, as no tool reads its code. Without
-    the SQL read, which ones are class enhancements is a gap of its own;
+    read, each carries its tool (`HOOK_IMPL`, `BADI_IMPL`, `CLASENH`, …, from ENHHEADER), the
+    objects it names (ENHOBJ), its BAdIs with their implementing classes (BADI_IMPL) and what it
+    changes (`changes`: the object it hooks, else its enhancement spot); a class enhancement is a
+    gap `enhancement_unread`, as no tool reads its code. Without the SQL read, which ones are
+    class enhancements is a gap of its own;
   - `modification` — a standard include or program of its requests, with each block the
     Modification Assistant marked (`*{ INSERT|REPLACE|DELETE <request> <n>` … `*}`, read by plain
     code): its kind, lines and request.
@@ -36,12 +38,19 @@ development: `corpus` and `impact` take its URI as `development`.
   (`trkorr IN (…)`) where the server serves it, else one read of each request over the session
   keys (that way a task is not known as its request's). `markers` counts the marks found, counted,
   and dropped by each rule, and names the way they were checked.
+- **A patch is not the development.** A standard object of its requests (outside the namespace)
+  with no counted modification — a note's correction, say — is neither a member nor a gap. Each
+  request with such objects is one entry of `dropped_requests`: the request, how many of its
+  standard objects there are and were dropped, whether all were, and why (`no_marks`,
+  `patch_marks`, `foreign_marks`, `marks_not_read` for any entry but an include or a program,
+  `read_failed`).
 - **`name`** (optional) names the development; by default the root, else `DEVC <first package>`.
 - Example: `{ root: { type: 'PROG', name: 'ZMY_REPORT' } }`, or
   `{ packages: ['ZMY_PACKAGE'], transports: ['DEVK900123'] }`.
 
-The resource is JSON `{ name, development, members, boundary, markers, requests_checked,
-request_entries, gaps }`; the answer is its URI and its counts.
+The resource is JSON `{ name, development, members, boundary, markers, dropped_requests,
+requests_checked, request_entries, gaps }`; the answer is its URI and its counts. Give the URI as
+`development` to any script below that takes one.
 
 ## corpus
 
@@ -83,17 +92,22 @@ SAP once and kept in resources.
     reused) — is a development unit, `<TYPE> <OBJECT> / modification <line>: <KIND> <request>`; the
     rest of the object stays one step outside. A source marked only by another development's
     requests is listed outside as `foreign-modification`, no code read; a mark of a request not in
-    the system is dropped. A change not marked (a direct update under a modification key) is a gap,
-    as is a modified function module or method (its marks are not read).
-  - An **enhancement implementation** (core): the enhancements hooking the standard objects the
-    walk reached one step outside, kept when they are in the development's requests or package
-    hierarchy, each a development unit `ENHO <NAME> / enhancement <NAME>: full code`, linked to the
-    object it hooks. An enhancement implementation of the development's packages (one read of
-    their contents) or requests that no such read answered — a class enhancement among them,
-    which the enhancement read does not answer — is listed as the development's, its source
-    unread, a gap; compact reads no enhancement and lists each one so.
+    the system is dropped. A standard object with no counted block — a change not marked, a
+    note's correction, a function module or method (their marks are not read) — is not the
+    development: it is counted in `dropped_requests`, one entry per request, not a gap.
+  - An **enhancement implementation** of the development's requests or package hierarchy:
+    - a source code plugin (`HOOK_IMPL`), on core: read through the standard objects the walk
+      reached one step outside, else by its name (`GetEnhancementImpl`), each a development unit
+      `ENHO <NAME> / enhancement <NAME>: full code`, linked to the object it hooks where that is
+      known (the hooked object, or ENHOBJ through the SQL read); compact reads none and lists each
+      one unread, a gap;
+    - a BAdI implementation (`BADI_IMPL`, through the SQL read): listed, linked to its
+      enhancement spot, with `implementation`, its implementing classes, each read as an object of
+      the development; without the SQL read its class is not known, and it is a gap;
+    - a class enhancement: listed unread, a gap `enhancement_unread` — no tool reads its code.
   - The index marks them `kind: modification | foreign-modification | enhancement`, with
-    `changes`, the standard object they change, and keeps `markers`, the marks' counts.
+    `changes`, the standard object they change (or the spot), and keeps `markers`, the marks'
+    counts, and `dropped_requests`.
 - **`name`** (optional) names the corpus; by default `<TYPE> <root> and what it reaches`,
   `TRANSPORT <request>`, `DEVC <package>`, or the first object.
 - Example: `{ root: { type: 'PROG', name: 'ZMY_REPORT' } }`, or
@@ -145,7 +159,10 @@ Use it for impact and order: what a change of an object may touch, what to read 
 together.
 
 - **`index`**: the URI of a corpus index.
-- Example: `{ index: '<index_uri>' }`.
+- **`development`** (optional): a development URI; each node is then marked `in_development` by
+  that development rather than by the index (a modification or an enhancement keeps the corpus's
+  mark), and the graph keeps it.
+- Example: `{ index: '<index_uri>' }`, or `{ index: '<index_uri>', development: '<development_uri>' }`.
 
 The edges come from the code of the units and the outline's declarations: static method calls and
 attributes (`ZCL_X=>`), `NEW`, `CAST`, `CREATE OBJECT … TYPE`, `TYPE REF TO`, `CALL FUNCTION` with a
@@ -154,7 +171,9 @@ member of a chain (`CALL FUNCTION: a, b.`) and each expression inside a string t
 reaches only an object of a type its statement allows (`SUBMIT` a program, `INTERFACES` an
 interface, `ZCL_X=>` a class or an interface). A local class's name is no class edge, and hides no
 program or function of that name. The dynamic part of a call — a name held in a variable,
-`(lv_name)` — is no edge; the statement's other names are.
+`(lv_name)` — is no edge; the statement's other names are. An enhancement implementation has an edge
+`enhancement` to what it changes, and a BAdI implementation an edge `implementation` to each of
+its classes.
 
 It returns `{ graph_uri, nodes, edges }`: the URI of the graph and its counts.
 
@@ -171,7 +190,10 @@ Answers: which unit calls which — method, event block, FORM, function module. 
 flow through the code, or to find what reaches a unit.
 
 - **`index`**: the URI of a corpus index.
-- Example: `{ index: '<index_uri>' }`.
+- **`development`** (optional): a development URI; each node is then marked `in_development` by
+  that development rather than by the index (a modification or an enhancement keeps the corpus's
+  mark), and the graph keeps it.
+- Example: `{ index: '<index_uri>' }`, or `{ index: '<index_uri>', development: '<development_uri>' }`.
 
 The calls come from the code of the units: `PERFORM` (in the same program, or `IN PROGRAM`),
 `CALL FUNCTION` with a literal name, static method calls (`ZCL_X=>M( )`, `CALL METHOD`), and calls of

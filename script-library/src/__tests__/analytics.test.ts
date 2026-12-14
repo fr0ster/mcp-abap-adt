@@ -30,6 +30,7 @@ import {
   FixtureServer,
   type FixtureUnit,
   MODIFIED_TEXT,
+  NOTE_TRANSPORT,
   PACKAGE,
   Q_STATIC_LINE,
   R_MAIN,
@@ -676,7 +677,7 @@ for (const set of SETS) {
       // The walk's five, and what the development changes: the modified
       // include, and on core the enhancement it reads.
       // and the enhancements of its requests and packages (read on core).
-      assert.equal(answer.objects, 8);
+      assert.equal(answer.objects, 10);
       const fg = entryOf(server, answer, 'ZFG');
       assert.equal(fg.depth, 1);
       assert.deepEqual(fg.via, {
@@ -708,7 +709,7 @@ for (const set of SETS) {
             // The enhancements' packages not known from the requests,
             ['ZENH_FOREIGN'],
             // then every package still unknown, in one batch.
-            ['RSTD_INC', 'ZENH_LDB', 'ZENH_PKG'],
+            ['RSTD_INC', 'ZENH_LDB'],
           ],
         );
       } else {
@@ -720,7 +721,6 @@ for (const set of SETS) {
           'SAPDBZLDB',
           'ZCL_NOWHERE',
           'ZENH_LDB',
-          'ZENH_PKG',
           'ZOTHER',
           'ZROOT',
           'ZSUB',
@@ -833,7 +833,7 @@ for (const set of SETS) {
       ]);
       // Compact also names the enhancement it cannot read.
       // The development's enhancements no hook read answered are gaps too.
-      assert.equal(answer.gaps, set === 'core' ? 2 : 3);
+      assert.equal(answer.gaps, set === 'core' ? 3 : 5);
       const index = resourceJson(server, stringOf(answer.index_uri));
       const [gap] = listOf(index.gaps).map(objectOf);
       assert.ok(gap !== undefined);
@@ -1343,7 +1343,7 @@ for (const set of SETS) {
       const { answer, resource } = await developmentOn(set, server);
       assert.deepEqual(answer.members, {
         own: 1,
-        enhancement: 2,
+        enhancement: 4,
         modification: 1,
       });
       assert.equal(answer.boundary, 1);
@@ -1414,7 +1414,7 @@ for (const set of SETS) {
         [
           'enhancement',
           'HOOK_IMPL',
-          [{ object_type: 'PROG', object_name: 'SAPDBZLDB', usage: 'RDEF' }],
+          [{ object_type: 'PROG', object_name: 'SAPDBZLDB', usage: 'REDO' }],
         ],
       );
       const classEnhancement = memberOf(resource.members, 'ZENH_PKG');
@@ -1480,7 +1480,7 @@ for (const set of SETS) {
       const resource = resourceJson(server, stringOf(answer.development_uri));
       assert.deepEqual(answer.members, {
         own: 0,
-        enhancement: 1,
+        enhancement: 3,
         modification: 0,
       });
       assert.equal(resource.name, 'DEVC ZFIX_SUB');
@@ -1564,5 +1564,179 @@ for (const set of SETS) {
         DEVELOPMENT_TRANSPORT,
       ]);
     });
+  });
+}
+
+for (const set of SETS) {
+  describe(`analytics/${set}: the fix round — enhancements, patches, graphs of a development`, () => {
+    it(
+      set === 'core'
+        ? 'corpus of a development URI alone reads its source code plugins by name, each linked to the object it hooks'
+        : 'corpus of a development URI alone lists its source code plugins unread: the compact set reads none',
+      async () => {
+        const server = new FixtureServer();
+        server.sql = true;
+        const { answer: development } = await developmentOn(set, server);
+        const answer = await corpusOf(set, server, {
+          development: stringOf(development.development_uri),
+        });
+        const index = resourceJson(server, stringOf(answer.index_uri));
+        const unread = listOf(index.gaps)
+          .map(objectOf)
+          .filter((gap) => gap.code === 'enhancement_unread')
+          .map((gap) => gap.object_name)
+          .sort();
+        if (set === 'core') {
+          const hook = entryOf(server, answer, 'ZENH_HOOK');
+          assert.deepEqual(
+            [hook.kind, hook.changes, hook.units],
+            ['enhancement', 'FUGR/F ZFG', 1],
+          );
+          assert.equal(
+            server.described(
+              'ENHO ZENH_HOOK / enhancement ZENH_HOOK: full code',
+            )?.text,
+            '  zcl_fix_a=>run( ).',
+          );
+          const ldb = entryOf(server, answer, 'ZENH_LDB');
+          assert.deepEqual([ldb.changes, ldb.units], ['PROG/P SAPDBZLDB', 1]);
+          assert.deepEqual(unread, ['ZENH_PKG']);
+        } else {
+          assert.deepEqual(unread, ['ZENH_HOOK', 'ZENH_LDB', 'ZENH_PKG']);
+        }
+      },
+    );
+
+    it('a BAdI implementation: its implementing class read, the entry linked to its spot and its class, not a gap', async () => {
+      const server = new FixtureServer();
+      server.sql = true;
+      const { answer: development } = await developmentOn(set, server);
+      const answer = await corpusOf(set, server, {
+        development: stringOf(development.development_uri),
+      });
+      const badi = entryOf(server, answer, 'ZENH_BADI');
+      assert.deepEqual(
+        [badi.kind, badi.changes, badi.implementation, badi.units],
+        ['enhancement', 'ENHS ZES_FIX', ['CLAS/OC ZCL_FIX_B'], 0],
+      );
+      const implementing = entryOf(server, answer, 'ZCL_FIX_B');
+      assert.deepEqual(
+        [implementing.in_development, implementing.boundary],
+        [true, false],
+      );
+      const index = resourceJson(server, stringOf(answer.index_uri));
+      assert.equal(
+        JSON.stringify(index.gaps).includes('ZENH_BADI'),
+        false,
+        JSON.stringify(index.gaps),
+      );
+      const graph = await graphOf(
+        set,
+        'dependency-graph',
+        server,
+        stringOf(answer.index_uri),
+      );
+      const kinds = (from: string, to: string) =>
+        listOf(graph.edges)
+          .map(objectOf)
+          .find((each) => each.from === from && each.to === to)?.kinds;
+      assert.deepEqual(kinds('ENHO ZENH_BADI', 'ENHS ZES_FIX'), [
+        'enhancement',
+      ]);
+      assert.deepEqual(kinds('ENHO ZENH_BADI', 'CLAS ZCL_FIX_B'), [
+        'implementation',
+      ]);
+    });
+
+    it('a patch request: its standard objects with no counted modification are one summary entry, neither members nor gaps', async () => {
+      const server = new FixtureServer();
+      server.sql = true;
+      const answer = objectOf(
+        await runScript(
+          codeOf(set, 'development'),
+          {
+            root: { type: 'PROG', name: 'ZROOT' },
+            transports: [DEVELOPMENT_TRANSPORT, NOTE_TRANSPORT],
+          },
+          server,
+        ),
+      );
+      const resource = resourceJson(server, stringOf(answer.development_uri));
+      assert.equal(answer.dropped_requests, 2);
+      assert.deepEqual(resource.dropped_requests, [
+        {
+          request: DEVELOPMENT_TRANSPORT,
+          objects: 2,
+          dropped: 1,
+          all_dropped: false,
+          reasons: { marks_not_read: 1 },
+        },
+        {
+          request: NOTE_TRANSPORT,
+          objects: 3,
+          dropped: 3,
+          all_dropped: true,
+          reasons: { marks_not_read: 2, no_marks: 1 },
+        },
+      ]);
+      const codes = listOf(resource.gaps).map((gap) =>
+        stringOf(objectOf(gap).code),
+      );
+      assert.equal(
+        codes.some((code) => code.startsWith('modification_')),
+        false,
+        JSON.stringify(codes),
+      );
+      const names = listOf(resource.members).map(
+        (each) => objectOf(each).object_name,
+      );
+      assert.equal(names.includes('RSTD_NOTE'), false);
+      assert.equal(names.includes('RSTD_INC'), true);
+    });
+
+    for (const graphName of ['dependency-graph', 'call-graph']) {
+      it(`${graphName} judges its nodes by a development URI: a corpus object outside that development is not in it`, async () => {
+        const server = new FixtureServer();
+        const index = await indexOn(set, server);
+        // A development of ZFIX_SUB alone: the package corpus's classes are outside it.
+        const development = objectOf(
+          await runScript(
+            codeOf(set, 'development'),
+            { packages: ['ZFIX_SUB'] },
+            server,
+          ),
+        );
+        const answer = objectOf(
+          await runScript(
+            codeOf(set, graphName),
+            { index, development: stringOf(development.development_uri) },
+            server,
+          ),
+        );
+        const graph = resourceJson(server, stringOf(answer.graph_uri));
+        assert.deepEqual(objectOf(graph.development).packages, ['ZFIX_SUB']);
+        const nodes = listOf(graph.nodes).map(objectOf);
+        const fixA = nodes.filter((node) =>
+          JSON.stringify(node).includes('ZCL_FIX_A'),
+        );
+        assert.ok(fixA.length > 0);
+        assert.ok(
+          fixA.every((node) => node.in_development === false),
+          JSON.stringify(fixA),
+        );
+        const plain = objectOf(
+          await runScript(codeOf(set, graphName), { index }, server),
+        );
+        const plainNodes = listOf(
+          resourceJson(server, stringOf(plain.graph_uri)).nodes,
+        )
+          .map(objectOf)
+          .filter((node) => JSON.stringify(node).includes('ZCL_FIX_A'));
+        assert.ok(
+          plainNodes.every((node) => node.in_development !== false),
+          JSON.stringify(plainNodes),
+        );
+      });
+    }
   });
 }

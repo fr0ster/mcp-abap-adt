@@ -69,7 +69,11 @@ in session resources (`WriteResource`) and answers only
   `graph_uri`, …), the route a workaround took and its helper class; the corpus also its `read`
   list, each object it read with its units, so none is read again by hand.
 
-There is no size limit of ours: a result of any size goes to a resource. The library's unit tests
+There is no size limit of ours, but the store has one per resource (the server operator's
+`--resource-max-mb`): a result that can grow with what it reads is split by its natural unit (a
+job, a log, a document, an object, a request, a version) into resources of their own, listed in an
+index, so a broad read is not refused whole. A unit the store refuses alone is named in the answer
+with the store's words, and the rest is stored. The library's unit tests
 check every run of a shipped script against this contract (`answerContractRefusal`,
 `src/__tests__/quickjsRun.ts`).
 

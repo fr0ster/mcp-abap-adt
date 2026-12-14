@@ -67,6 +67,9 @@ const WORKAROUNDS = [
   'workaround/run-sequence',
   'workaround/customizing',
   'workaround/logs',
+  'workaround/texts',
+  'workaround/field-catalog',
+  'workaround/transport-keys',
   'workaround/version-history',
 ];
 

@@ -37,7 +37,7 @@ its layers, and that the `scripts` guide names the way to work.
 | `mcp-abap://guide/tool-search` | Each allowed tool's search keywords and semantic text. |
 | `mcp-abap://guide/tools/<group>` | A tool hint, one per object class, the same groups on every server kind: `class-interface`, `program-include`, `function`, `cds`, `ddic`, `rap`, `package`, `transport`, `search`, `debugger`, `runtime-trace`, `scripts-resources`. |
 | `mcp-abap://guide/usecase/<group>/<name>` | A use case, grouped like the library: `analytics` (`explain-report`, `change-impact`, `where-used`), `development` (`change-activate`, `create-rap`, `run-class-or-fm`), `support` (`debug`, `dump-analysis`, `trace-profile`). |
-| `mcp-abap://guide/workaround/<name>` | What no tool does but a script can: `helper-class`, `run-sequence`, `customizing`, `logs`. |
+| `mcp-abap://guide/workaround/<name>` | What no tool does but a script can: `helper-class`, `run-sequence`, `customizing`, `logs`, `texts`, `field-catalog`, `transport-keys`, `version-history`. |
 
 No layer repeats another. A **tool hint** is a short handwritten text (one for the core names, one
 for compact), then the tools this server allows for that object class. A **use case** says which

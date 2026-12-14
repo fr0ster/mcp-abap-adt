@@ -16,7 +16,14 @@
  * `SVRS_GET_REPS_FROM_OBJECT`, `SVRS_GET_VERSION_REPS_40`,
  * `CL_ENH_FACTORY=>GET_ENHANCEMENT` with `versno`, `IF_ENH_OBJECT~GET_DATA`,
  * `CL_ENH_TOOL_CLASS=>GET_ENHINCINX_AND_EINCLUDE`,
- * `CL_ENH_TOOL_HOOK_IMPL->GET_HOOK_IMPLS` (on premise, 2026-12-14).
+ * `CL_ENH_TOOL_HOOK_IMPL->GET_HOOK_IMPLS` (on premise, 2026-12-14);
+ * `DOCU_GET` (version_active_or_last other than L: the newest active
+ * version), `READ_TEXT`, `BAPI_APPLICATIONLOG_GETDETAIL` (a list of log
+ * numbers), `DDIF_FIELDINFO_GET` with `DO_NOT_WRITE`, the tables `DOKHL`,
+ * `DOKTL`, `STXH`, `TBTCO`, `BALHDR`, `E070` and `E071K` (on premise,
+ * 2026-12-14). Where a table holds the answer and the data tools may be
+ * off, a library script reads it with the SQL read where served and else
+ * selects it inside its helper class (owner, 2026-12-14).
  */
 import type { Page } from './pages.js';
 import {
@@ -39,6 +46,19 @@ const READ_CLASS_ENHANCEMENT = {
 /** The executable form of the version-history workaround: the library script. */
 const READ_VERSION_HISTORY = {
   script: 'workaround/read-version-history',
+} as const;
+/** The library scripts of the logs, texts, field catalog and transport keys workarounds. */
+const READ_APPLICATION_LOGS = {
+  script: 'workaround/read-application-logs',
+} as const;
+const READ_JOB_LOGS = { script: 'workaround/read-job-logs' } as const;
+const READ_DOCUMENTATION = { script: 'workaround/read-documentation' } as const;
+const READ_SAPSCRIPT_TEXTS = {
+  script: 'workaround/read-sapscript-texts',
+} as const;
+const READ_FIELD_CATALOG = { script: 'workaround/read-field-catalog' } as const;
+const READ_TRANSPORT_KEYS = {
+  script: 'workaround/read-transport-keys',
 } as const;
 
 export const WORKAROUNDS: readonly Page[] = [
@@ -146,12 +166,20 @@ export const WORKAROUNDS: readonly Page[] = [
     requires: [HELPER_CLASS],
     steps: [
       {
-        text: 'Application log messages (SLG1) are stored compressed in a cluster, so no table read shows them. A helper class finds the logs with BAL_DB_SEARCH (by object, subobject, date and user), loads them with BAL_DB_LOAD, reads each message with BAL_LOG_MSG_READ, and writes its text.',
+        text: 'Application log messages (SLG1) are stored compressed in a cluster, so no table read shows them. The log headers are rows of BALHDR (by object, subobject, external number, date and user); a helper class reads the messages of a list of log numbers with one call of BAPI_APPLICATIONLOG_GETDETAIL, or loads the logs with BAL_DB_LOAD (found with BAL_DB_SEARCH) and reads each message with BAL_LOG_MSG_READ, and writes its text.',
         needs: [HELPER_CLASS],
       },
       {
-        text: "Background jobs (SM37): a helper class selects the jobs with BP_JOB_SELECT and reads a job's log with BP_JOBLOG_READ (its name and count), and writes each line.",
+        text: "Background jobs (SM37): the jobs are rows of TBTCO (or BP_JOB_SELECT selects them); a helper class reads a job's log with BP_JOBLOG_READ (its name and count), and writes each line.",
         needs: [HELPER_CLASS],
+      },
+      {
+        text: "Each in one script, which reads the headers with the server's table read where it serves one, else inside its helper class, and deletes the class at the end:",
+        needs: [READ_APPLICATION_LOGS],
+      },
+      {
+        text: 'The same for job logs:',
+        needs: [READ_JOB_LOGS],
       },
       {
         text: {
@@ -160,6 +188,67 @@ export const WORKAROUNDS: readonly Page[] = [
             'Short dumps, system messages and SAP Gateway errors have tools of their own.',
         },
         see: [{ hint: 'runtime-trace' }],
+      },
+    ],
+  },
+  {
+    name: 'texts',
+    title: 'Read documentation, message long texts and SAPscript texts',
+    summary:
+      'Read the long texts no tool reads: object documentation and message long texts (SE61), and SAPscript texts (SO10 and the long texts of documents), through a helper class.',
+    requires: [HELPER_CLASS],
+    steps: [
+      {
+        text: "Documentation (a data element's, a function module's, a class's) and message long texts are SE61 documents: a document class (DE, FU, CL; NA for a message, its object the message class and number) and an object name. A helper class reads one with DOCU_GET; with version_active_or_last other than L it gives the newest active version, and nothing for a document that has none. Its rows are DOKHL (versions and state) and DOKTL (lines).",
+        needs: [HELPER_CLASS],
+      },
+      {
+        text: 'SAPscript texts (object, name, ID, language; TEXT and ST for a standard text) are stored compressed, so no table read shows their lines: a helper class reads each with READ_TEXT, its header too. Their headers are rows of STXH, which a name pattern is looked up in.',
+        needs: [HELPER_CLASS],
+      },
+      {
+        text: "Each in one script, which reads with the server's table read where it serves one and else inside its helper class, and deletes the class at the end:",
+        needs: [READ_DOCUMENTATION],
+      },
+      {
+        text: 'The same for SAPscript texts:',
+        needs: [READ_SAPSCRIPT_TEXTS],
+      },
+    ],
+  },
+  {
+    name: 'field-catalog',
+    title: "A table's field catalog: offsets, labels, fixed values",
+    summary:
+      'Read what the resolved field list of a table or structure does not state (offsets, domains, check tables, labels, fixed values) with DDIF_FIELDINFO_GET, through a helper class.',
+    requires: [HELPER_CLASS],
+    steps: [
+      {
+        text: "The field list of a table, a structure or a database view, its includes and appends resolved, is a tool of the dictionary hint. Each field's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed values come from DDIF_FIELDINFO_GET in a helper class: pass DO_NOT_WRITE = 'X', since without it the function module may write its text buffer; a field's fixed values with its name as LFIELDNAME.",
+        needs: [HELPER_CLASS],
+        see: [{ hint: 'ddic' }],
+      },
+      {
+        text: 'All of this in one script, which reads the field lists side by side with its helper class and deletes the class at the end:',
+        needs: [READ_FIELD_CATALOG],
+      },
+    ],
+  },
+  {
+    name: 'transport-keys',
+    title: 'The table keys a transport request carries',
+    summary:
+      'Read the table keys of a transport request and its tasks (which entries of a table or customizing object it carries), which the transport tools name but do not read.',
+    requires: [HELPER_CLASS],
+    steps: [
+      {
+        text: "The transport tools name a request's table entries (TABU, CDAT, …) but not their keys. The keys are rows of E071K, a request's tasks rows of E070 (its parent request STRKORR): the server's table read where the data tools are on; without them a helper class selects them.",
+        needs: [HELPER_CLASS],
+        see: [{ hint: 'transport' }],
+      },
+      {
+        text: 'All of this in one script, a request with its tasks, which creates the helper class only without the table read and deletes it at the end:',
+        needs: [READ_TRANSPORT_KEYS],
       },
     ],
   },

@@ -186,6 +186,27 @@ describe('a page whose requirements are gone', () => {
     }
   });
 
+  it('the logs, texts, field catalog and transport keys workarounds name their scripts, where the library serves them', async () => {
+    const named = [
+      ['logs', 'read-application-logs'],
+      ['logs', 'read-job-logs'],
+      ['texts', 'read-documentation'],
+      ['texts', 'read-sapscript-texts'],
+      ['field-catalog', 'read-field-catalog'],
+      ['transport-keys', 'read-transport-keys'],
+    ];
+    for (const set of [fullToolSet, compactSet]) {
+      const view = await viewOf(set);
+      for (const [page, name] of named) {
+        const uri = workaroundUri(page ?? '');
+        const script = `mcp-abap://library/workaround/${name}.js`;
+        const text = withLibrary.read(uri, view)?.text ?? '';
+        assert.ok(text.includes(`\`${script}\``), `${page}: ${text}`);
+        assert.equal(alone.read(uri, view)?.text.includes(script), false);
+      }
+    }
+  });
+
   it('is neither listed nor read: the helper class on a read-only server', async () => {
     const view = await viewOf(fullReadOnlyToolSet);
     const uri = workaroundUri('helper-class');

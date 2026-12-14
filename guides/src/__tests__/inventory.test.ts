@@ -67,6 +67,7 @@ const WORKAROUNDS = [
   'workaround/run-sequence',
   'workaround/customizing',
   'workaround/logs',
+  'workaround/version-history',
 ];
 
 const EVERYTHING = [

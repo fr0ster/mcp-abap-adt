@@ -12,7 +12,9 @@
  * `LIST_FROM_MEMORY`, `LIST_TO_ASCI`; `BAL_DB_SEARCH`, `BAL_DB_LOAD`,
  * `BAL_LOG_MSG_READ`; `BP_JOB_SELECT`, `BP_JOBLOG_READ`;
  * `NUMBER_RANGE_INTERVAL_LIST`, `DATE_CONVERT_TO_FACTORYDATE`,
- * `CONVERT_TO_LOCAL_CURRENCY`.
+ * `CONVERT_TO_LOCAL_CURRENCY`; `SVRS_GET_VERSION_DIRECTORY_46`,
+ * `SVRS_GET_REPS_FROM_OBJECT`, `SVRS_GET_VERSION_REPS_40` (remote-enabled,
+ * on premise, 2026-12-14).
  */
 import type { Page } from './pages.js';
 import {
@@ -24,6 +26,7 @@ import {
   RUN_CLASS,
   RUN_PROGRAM,
   UPDATE_CLASS,
+  VERSIONS,
 } from './pageTools.js';
 
 const HELPER_CLASS = { workaround: 'helper-class' } as const;
@@ -151,6 +154,28 @@ export const WORKAROUNDS: readonly Page[] = [
             'Short dumps, system messages and SAP Gateway errors have tools of their own.',
         },
         see: [{ hint: 'runtime-trace' }],
+      },
+    ],
+  },
+  {
+    name: 'version-history',
+    title: 'Read the version history ADT does not serve',
+    summary:
+      'Read the versions of an object whose history ADT does not serve (a data element, a domain, a package, a view, a message class, text elements, a class enhancement) with the version function modules, through a helper class.',
+    requires: [HELPER_CLASS],
+    steps: [
+      {
+        text: 'The version tools read the history ADT serves. For a data element, a domain or a package SAP lists the versions and refuses their content; a view, a message class and text elements have no version list there; a class enhancement has no history of its own there.',
+        see: [VERSIONS],
+      },
+      {
+        text: 'Run the version function modules (remote-enabled) directly where a tool runs a function module; where none does, from a helper class. SVRS_GET_VERSION_DIRECTORY_46 (objname, objtype; tables lversno_list of type VRSN, then version_list of type VRSD) lists the versions, 00000 the active one; SVRS_GET_REPS_FROM_OBJECT (object_name, object_type REPS, versno, 0 the active) or SVRS_GET_VERSION_REPS_40 reads one version of a program include into its table repos_tab.',
+        needs: [HELPER_CLASS],
+      },
+      {
+        text: 'A class enhancement: its version list is under object type ENHO and its name. Its code is in two program includes, read as REPS: the name padded with = to 30 characters, then E (the declarations and hooks) and EIMP (the method bodies).',
+        needs: [HELPER_CLASS],
+        see: [READ_CLASS_ENHANCEMENT],
       },
     ],
   },

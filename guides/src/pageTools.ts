@@ -28,6 +28,8 @@ export const RUN_PROGRAM = tool(
 );
 /** A run of a class or of a report. */
 export const RUN_ANY: Link = { anyOf: [RUN_CLASS, RUN_PROGRAM] };
+/** The version history of an object (core only: compact has no version tool). */
+export const VERSIONS = tool('GetObjectVersions', undefined);
 export const CREATE_CLASS = tool('CreateClass', 'HandlerCreate', 'CLASS');
 export const UPDATE_CLASS = tool('UpdateClass', 'HandlerUpdate', 'CLASS');
 export const LOCK_CLASS = tool(undefined, 'HandlerLock', 'CLASS');

@@ -427,7 +427,7 @@ readable and can be discarded again.
 
 ## The script
 
-The `script` argument is the body of an async function. Three names reach outside it:
+The `script` argument is the body of an async function. Three names reach outside it (`mcp` with two members):
 
 - **`args`** is the call's `args` argument (since 26.5.4): a JSON object, given with either
   `script` or `script_uri` — `RunScript({ script_uri: uri, args: { object_name: 'ZCL_X' } })` —,
@@ -468,6 +468,11 @@ The `script` argument is the body of an async function. Three names reach outsid
   their existing content and optional error flag. The MCP switch (`--structured-content`,
   off by default) does not affect scripts or direct handler calls. See the
   [structured answer contracts](AVAILABLE_TOOLS.md#structured-answers).
+- **`mcp.parallelCalls`** (since 26.6.0) is the run's bound of calls in flight, a read-only
+  number: the setting `--script-parallel-calls` (`MCP_SCRIPT_PARALLEL_CALLS`, YAML
+  `script-runs.parallel-calls`, an embedder's `ScriptRunOwner` `parallelCalls`), 16 by default. A
+  script that spreads independent calls over session keys uses `0` to `mcp.parallelCalls - 1`,
+  instead of guessing the bound or taking it as an argument.
 - **`console.log(...values)`** writes one line to the run's `log`: strings as they are, any other
   value as JSON (one JSON refuses, as `String(value)`), joined by spaces.
 

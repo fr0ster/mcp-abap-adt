@@ -233,3 +233,24 @@ describe("mcp.call's third argument names the session", () => {
     });
   }
 });
+
+describe('mcp.parallelCalls is the run’s bound of calls in flight', () => {
+  for (const bound of [1, 3, 16]) {
+    it(`bound ${bound}: a number the script reads, and cannot change`, async () => {
+      const run = await started(
+        [
+          'const seen = mcp.parallelCalls;',
+          'try { mcp.parallelCalls = 99; } catch {}',
+          'delete mcp.parallelCalls;',
+          'return [seen, mcp.parallelCalls, typeof mcp.parallelCalls];',
+        ].join('\n'),
+        bound,
+      );
+      assert.deepEqual(await run.end, {
+        type: 'done',
+        result: [bound, bound, 'number'],
+        log: [],
+      });
+    });
+  }
+});

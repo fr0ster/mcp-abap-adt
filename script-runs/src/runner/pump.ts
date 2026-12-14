@@ -164,7 +164,7 @@ export class ScriptPump {
     this.vm.dispose();
   }
 
-  /** `mcp.call` and `console.log`, the guest's only host API. */
+  /** `mcp.call`, `mcp.parallelCalls` and `console.log`, the guest's only host API. */
   private install(): void {
     const { vm } = this;
     const mcp = vm.newObject();
@@ -182,6 +182,11 @@ export class ScriptPump {
     if ('thrown' in call) this.realm.throwGuest(call.thrown);
     vm.setProp(mcp, 'call', call.value);
     call.value.dispose();
+    // The run's bound of calls in flight, read-only: a script spreads its
+    // calls over session keys 0 .. mcp.parallelCalls - 1.
+    const bound = vm.newNumber(this.parallelCalls);
+    vm.defineProp(mcp, 'parallelCalls', bound, { enumerable: true });
+    bound.dispose();
     vm.setProp(vm.global, 'mcp', mcp);
     mcp.dispose();
 

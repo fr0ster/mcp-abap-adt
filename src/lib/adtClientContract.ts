@@ -397,8 +397,8 @@ export type ProgramApi<
 
 /**
  * What the server calls on `getInclude()`'s answer. An include is created,
- * changed, activated, locked and deleted only where the variant's table lists
- * the operation (`ADT_TYPES_ONPREM`; ABAP cloud reads it only), so those
+ * changed, activated, locked and deleted, and its versions read, only where
+ * the variant's table lists the operation (`ADT_TYPES_ONPREM`; ABAP cloud reads it only), so those
  * members are gated here, per table.
  */
 export type IncludeApi<
@@ -421,6 +421,17 @@ export type IncludeApi<
     IIncludeConfig,
     ReturnType<R['metadata']>,
     'includeName'
+  > &
+  PerformedOn<
+    V,
+    'include',
+    'versions',
+    IAdtVersionable<
+      IIncludeConfig,
+      ReturnType<NonNullable<R['versions']>>,
+      ReturnType<NonNullable<R['versionSource']>>,
+      'includeName'
+    >
   > &
   PerformedOn<
     V,
@@ -998,6 +1009,17 @@ export type FunctionGroupApi<
   PerformedOn<
     V,
     'functionGroup',
+    'versions',
+    IAdtVersionable<
+      IFunctionGroupConfig,
+      ReturnType<NonNullable<R['versions']>>,
+      ReturnType<NonNullable<R['versionSource']>>,
+      'functionGroupName'
+    >
+  > &
+  PerformedOn<
+    V,
+    'functionGroup',
     'updateMetadata',
     Pick<
       IAdtMetadataUpdatable<
@@ -1403,6 +1425,17 @@ export type ServiceBindingApi<
     'bindingName'
   > &
   IAdtLockable<IServiceBindingConfig, 'bindingName'> &
+  PerformedOn<
+    V,
+    'serviceBinding',
+    'versions',
+    IAdtVersionable<
+      IServiceBindingConfig,
+      ReturnType<NonNullable<R['versions']>>,
+      ReturnType<NonNullable<R['versionSource']>>,
+      'bindingName'
+    >
+  > &
   IAdtServiceBindingTypes<ReturnType<R['bindingTypes']>> &
   IAdtServiceGroupReadable<ReturnType<R['odata']>>;
 

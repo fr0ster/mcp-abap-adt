@@ -22,7 +22,7 @@ import type {
   VersionSourceKind,
 } from '../../../lib/adtProjections';
 import type { McpResult } from '../../../lib/answer';
-import { createAdtClient } from '../../../lib/clients';
+import { adtClientOf } from '../../../lib/clients';
 import {
   toolDescription,
   versionHistoryReader,
@@ -225,7 +225,7 @@ function buildVersionsTool(
         return return_error(new Error('function_group_name is required'));
       }
 
-      const client = createAdtClient(connection, logger);
+      const client = adtClientOf(connection, logger);
       let resolved: ReturnType<typeof resolveVersionedObject>;
       try {
         resolved = resolveVersionedObject(
@@ -283,7 +283,7 @@ function buildVersionSourceTool(
         return return_error(new Error('content_uri is required'));
       }
 
-      const client = createAdtClient(connection, logger);
+      const client = adtClientOf(connection, logger);
       // content_uri carries the full object identity; a placeholder name is only
       // needed to obtain the right IAdtObject instance.
       const resolved = resolveVersionedObject(
@@ -341,7 +341,7 @@ function buildVersionDiffTool(
         );
       }
 
-      const client = createAdtClient(connection, logger);
+      const client = adtClientOf(connection, logger);
       // content_uri carries the full object identity; a placeholder name is only
       // needed to obtain the right IAdtObject instance.
       const resolved = resolveVersionedObject(

@@ -15,9 +15,14 @@ import {
   VERSIONED_KINDS,
 } from '../../../lib/adtProjections';
 import { acceptedOf } from '../../../lib/adtTypeCode';
-import { createAdtClient, variantOf } from '../../../lib/clients';
+import {
+  adtClientOf,
+  type ServerAdtClient,
+  variantOf,
+} from '../../../lib/clients';
 import {
   about,
+  type DetailLevel,
   declared,
   entries,
   headShape,
@@ -35,7 +40,12 @@ import { DETAIL_SHAPE, levelOf } from '../../../lib/strategies/detail';
 import { asError } from '../../../lib/thrownValue';
 import { return_error, return_response } from '../../../lib/utils';
 import { byVariant } from '../../../lib/variantDefinition';
-import { whyNoEnhancementVersions } from './enhancementVersions';
+import { isClassEnhancement } from '../../enhancement/readonly/enhancementAvailability';
+import {
+  classEnhancementIncludes,
+  failedEnhancementType,
+  whyNoEnhancementVersions,
+} from './enhancementVersions';
 import { readVersions, resolveVersionedObject } from './resolveVersionedObject';
 
 /** The lists the version listing writes: what its description states. */
@@ -75,9 +85,13 @@ export const VERSIONS_LISTS: RowSchemas<{ versions: IObjectVersion[] }> = {
   ),
 };
 
-/** The head the version listing opens with. */
+/** The heads the version listing opens with. */
 export const VERSIONS_HEADS = [
   headShape('object', "the object's type and name"),
+  headShape(
+    'part',
+    'for a class enhancement, which of its two includes the list is of',
+  ),
 ];
 
 /** What the listing writes besides the reading: its heads and its lists. */
@@ -104,7 +118,13 @@ export const TOOL_DEFINITION = {
 /** GetObjectVersions's input on `variant`. */
 function objectVersionsSchema(variant: ProjectionVariant) {
   return z.object({
-    object_type: z.enum(VERSIONED_KINDS[variant]).describe('Object type.'),
+    object_type: z
+      .enum(VERSIONED_KINDS[variant])
+      .describe(
+        variant === 'onprem'
+          ? "Object type. An enhancement is read as a source code plugin; for a class enhancement the version lists of its two includes are answered, each version's source read as an include."
+          : 'Object type. An enhancement is read as a source code plugin.',
+      ),
     object_name: z.string().describe('Object name.'),
     function_group_name: z
       .string()
@@ -120,6 +140,8 @@ function objectVersionsSchema(variant: ProjectionVariant) {
 interface VersionsRead {
   object_type: string;
   object_name: string;
+  /** A class enhancement's include: what of the enhancement it holds. */
+  part?: string;
   versions: IObjectVersion[];
   /** The feed as ADT sent it (`detail: 'raw'`). */
   document: string;
@@ -131,7 +153,10 @@ interface VersionsRead {
  * (`objectVersions`): terse a TSV row per version — versionId, author,
  * updatedAt, transport, content_uri (what GetObjectVersionSource reads) —
  * under the object; medium every field of each version; full the answer
- * before `detail`; raw the feed as ADT sent it.
+ * before `detail`; raw the feed as ADT sent it. A class enhancement's two
+ * includes are answered in order, each labelled with its part: the terse
+ * listings one after the other, the JSON answers as an array, the raw feeds
+ * separated by a blank line.
  */
 // Every version the feed held, written by the listing writer.
 const VERSION_ANSWERS: ListAnswerTable<VersionsRead, string> = {
@@ -140,13 +165,20 @@ const VERSION_ANSWERS: ListAnswerTable<VersionsRead, string> = {
       declaration: TOOL_DEFINITION.listing[declared],
       heads: [
         { head: 'object', value: `${read.object_type} ${read.object_name}` },
+        ...(read.part === undefined
+          ? []
+          : [{ head: 'part' as const, value: read.part }]),
       ],
       reading: read,
     }),
   medium: (read) =>
     jsonText(
       writeJson(
-        { object_type: read.object_type, object_name: read.object_name },
+        {
+          object_type: read.object_type,
+          object_name: read.object_name,
+          ...(read.part === undefined ? {} : { part: read.part }),
+        },
         read,
         { versions: entries('versions', (version: IObjectVersion) => version) },
       ),
@@ -157,6 +189,51 @@ const VERSION_ANSWERS: ListAnswerTable<VersionsRead, string> = {
 };
 
 type GetObjectVersionsArgs = z.output<typeof TOOL_DEFINITION.inputSchema>;
+
+/**
+ * A class enhancement's version history: the history of each include that
+ * holds its code (`…E` the declarations and the hooks, `…EIMP` the method
+ * bodies), read as an include on premise, each labelled with its part. A
+ * version's source is read with object_type `include`.
+ */
+async function classEnhancementVersions(
+  served: ServerAdtClient,
+  name: string,
+  type: string,
+): Promise<VersionsRead[]> {
+  const upper = name.toUpperCase();
+  const { declarations, implementations } = classEnhancementIncludes(upper);
+  const parts = [
+    { include: declarations, holds: 'declarations and hooks' },
+    { include: implementations, holds: 'method bodies' },
+  ];
+  const reads: VersionsRead[] = [];
+  for (const { include, holds } of parts) {
+    const { versions, document } = await readVersions(
+      resolveVersionedObject(served, 'include', include),
+    );
+    reads.push({
+      object_type: 'include',
+      object_name: include,
+      part: `${holds} of the class enhancement ${upper} (${type})`,
+      versions,
+      document,
+    });
+  }
+  return reads;
+}
+
+/** Several version lists answered at `level`, in order, each as one alone is. */
+function joined(
+  level: DetailLevel,
+  reads: readonly VersionsRead[],
+  shown: (read: VersionsRead) => string,
+): string {
+  const each = reads.map(shown);
+  if (level === 'terse') return each.join('\n');
+  if (level === 'raw') return each.join('\n\n');
+  return `[${each.join(',')}]`;
+}
 
 export async function handleGetObjectVersions(
   context: HandlerContext,
@@ -181,7 +258,7 @@ export async function handleGetObjectVersions(
       );
     }
 
-    const client = createAdtClient(connection, logger);
+    const client = adtClientOf(connection, logger);
     let resolved: ReturnType<typeof resolveVersionedObject>;
     try {
       resolved = resolveVersionedObject(
@@ -206,10 +283,25 @@ export async function handleGetObjectVersions(
       });
     } catch (error) {
       // An enhancement is read as a source code plugin; another subtype's
-      // read fails, and the tool names the subtype and where its history is.
+      // read fails. A class enhancement is then read through its two
+      // includes on premise; another subtype is named, with where its
+      // history is.
       if (object_type === 'enhancement') {
-        const why = await whyNoEnhancementVersions(connection, object_name);
-        if (why !== undefined) return return_error(new Error(why));
+        const type = await failedEnhancementType(connection, object_name);
+        if (type !== undefined) {
+          if (isClassEnhancement(type) && client.variant === 'onprem') {
+            return return_response({
+              data: joined(
+                levelOf(args),
+                await classEnhancementVersions(client, object_name, type),
+                shown,
+              ),
+            });
+          }
+          return return_error(
+            new Error(whyNoEnhancementVersions(object_name, type)),
+          );
+        }
       }
       return return_error(asError(error));
     }

@@ -26,7 +26,7 @@ import { enhancementTypeOf, notThroughAdt } from './enhancementAvailability';
  */
 const NO_SOURCE: Record<string, string> = {
   enhoxh:
-    'A class enhancement (ENHO/XH) is not available through ADT — Eclipse opens it in SAP GUI. How to read its code and version history: guide workaround/version-history.',
+    'A class enhancement (ENHO/XH) is not available through ADT — Eclipse opens it in SAP GUI. On premise its current code is in its two includes: GetObjectVersions with object_type enhancement lists their versions, GetObjectVersionSource with object_type include reads one. Its older versions: guide workaround/version-history.',
   enhoxhb:
     'A BAdI implementation (ENHO/XHB) has no source: only a source code plugin (enhancement_spot "enhoxhh") does.',
   enhsxsb:

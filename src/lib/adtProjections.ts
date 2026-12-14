@@ -963,9 +963,11 @@ export const INCLUDES_PARENT_MAIN_TYPES = projected<
  * The transformation, the access control and the service definition: feed
  * and content measured on premise (2026-12-14). An enhancement is read as a
  * source code plugin (`ENHO/XHH`), the one subtype whose feed and content
- * were measured. A class enhancement has no feed of its own: its
- * code is in two program includes, and the tables list no version history
- * for an include (`PROG/I`), nor for a function group or a service binding.
+ * were measured. A class enhancement has no feed of its own: its code is in
+ * two program includes, read as includes. The include (`PROG/I`), the
+ * function group (`FUGR/F`, the function pool's main source) and the service
+ * binding (`SRVB/SVB`, its content JSON text) are listed for versions on
+ * premise only (interfaces-adt 34.5.0, measured 2026-12-14).
  */
 export const VERSION_SOURCE_ROUTES = {
   class: { api: 'class', operation: 'versions' },
@@ -982,6 +984,9 @@ export const VERSION_SOURCE_ROUTES = {
   access_control: { api: 'accessControl', operation: 'versions' },
   service_definition: { api: 'serviceDefinition', operation: 'versions' },
   enhancement: { api: 'enhancement', operation: 'versions' },
+  include: { api: 'include', operation: 'versions' },
+  function_group: { api: 'functionGroup', operation: 'versions' },
+  service_binding: { api: 'serviceBinding', operation: 'versions' },
 } as const satisfies Readonly<Record<string, AdtNeed>>;
 
 /**
@@ -1022,6 +1027,9 @@ export const VERSIONED_KINDS = projected<
     'access_control',
     'service_definition',
     'enhancement',
+    'include',
+    'function_group',
+    'service_binding',
     'table_type',
   ],
   cloud: [
@@ -1063,6 +1071,9 @@ export const VERSION_SOURCE_KINDS = projected<
     'access_control',
     'service_definition',
     'enhancement',
+    'include',
+    'function_group',
+    'service_binding',
   ],
   cloud: [
     'class',

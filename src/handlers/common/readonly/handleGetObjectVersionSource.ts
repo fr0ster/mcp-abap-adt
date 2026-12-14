@@ -12,7 +12,7 @@ import {
   VERSION_SOURCE_KINDS,
 } from '../../../lib/adtProjections';
 import { acceptedOf } from '../../../lib/adtTypeCode';
-import { createAdtClient, variantOf } from '../../../lib/clients';
+import { adtClientOf, variantOf } from '../../../lib/clients';
 import { toolDescription, versionSourceReader } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { asError } from '../../../lib/thrownValue';
@@ -83,7 +83,7 @@ export async function handleGetObjectVersionSource(
       );
     }
 
-    const client = createAdtClient(connection, logger);
+    const client = adtClientOf(connection, logger);
     // content_uri carries the full object identity; a placeholder name is only
     // needed to obtain the right IAdtObject instance.
     const resolved = resolveVersionedObject(client, object_type, 'X', 'X');

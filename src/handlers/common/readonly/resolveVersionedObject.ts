@@ -6,7 +6,7 @@
  * but only for the object types that actually support version history
  * (IAdtSourceObject). Callers use the returned handler to call
  * .getVersions(config) / .getVersionSource(contentUri). Non-versioned lockable
- * types (function_group, domain, data_element, package) are deliberately absent.
+ * types (domain, data_element, package) are deliberately absent.
  */
 
 import {
@@ -15,11 +15,14 @@ import {
   classDocuments,
   ddlDocuments,
   enhancementDocuments,
+  functionGroupDocuments,
   functionModuleDocuments,
+  includeDocuments,
   interfaceDocuments,
   metadataExtensionDocuments,
   programDocuments,
   serviceDefinitionDocuments,
+  serviceDocuments,
   structureDocuments,
   tableDocuments,
   tableTypeDocuments,
@@ -42,6 +45,8 @@ import {
   VERSIONED_KINDS,
   type VersionedKind,
 } from '../../../lib/adtProjections';
+import { ServerRefusal } from '../../../lib/auth/serverRefusal';
+import type { ServerAdtClient } from '../../../lib/clients';
 import { inCheckedGroupOn } from '../../../lib/strategies/functionModuleGroup';
 import {
   resultsFor,
@@ -87,6 +92,20 @@ function bound<C, K extends keyof C>(
 }
 
 /**
+ * The on-premise client, for a kind only `ADT_TYPES_ONPREM` lists versions
+ * for (an include, a function group, a service binding). The kind is
+ * checked at the tool's boundary against the declared variant's projection,
+ * so a cloud connection never asks; were it to, it is refused before
+ * anything is sent.
+ */
+function onPremise(served: ServerAdtClient): IServerAdtClient<'onprem'> {
+  if (served.variant !== 'onprem') {
+    throw new ServerRefusal('variant_not_served');
+  }
+  return served.client;
+}
+
+/**
  * Resolve an object_type + name into an IAdtObject instance and its identity
  * config. The kind is checked at the tool's boundary against the declared
  * variant's projection (`VERSIONED_KINDS`), so every kind here is served.
@@ -94,11 +113,12 @@ function bound<C, K extends keyof C>(
  * @throws Error for a malformed function_module identity (missing group name).
  */
 export function resolveVersionedObject(
-  client: IServerAdtClient,
+  served: ServerAdtClient,
   objectType: VersionedKind,
   objectName: string,
   functionGroupName?: string,
 ): ResolvedVersionedObject {
+  const client: IServerAdtClient = served.client;
   const name = objectName.toUpperCase();
   switch (objectType) {
     case 'class':
@@ -198,6 +218,23 @@ export function resolveVersionedObject(
         enhancementName: name,
         enhancementType: 'enhoxhh',
       });
+    case 'include':
+      return bound(onPremise(served).getInclude(resultsFor(includeDocuments)), {
+        includeName: name,
+      });
+    case 'function_group':
+      // The function pool's main source: SAP serves the group's history at
+      // `…/source/main/versions` (adt-clients 49.2.0).
+      return bound(
+        onPremise(served).getFunctionGroup(resultsFor(functionGroupDocuments)),
+        { functionGroupName: name },
+      );
+    case 'service_binding':
+      // A version's content is the binding's JSON text, as it came.
+      return bound(
+        onPremise(served).getServiceBinding(resultsFor(serviceDocuments)),
+        { bindingName: name },
+      );
   }
 }
 

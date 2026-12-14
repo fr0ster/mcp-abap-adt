@@ -1,10 +1,12 @@
 /**
  * The version tools' kinds added on 2026-12-14: the transformation, the access
- * control, the service definition and the enhancement (a source code plugin).
+ * control, the service definition, the enhancement (a source code plugin),
+ * and on premise the include, the function group and the service binding.
  * Each is read through its own adt-clients object with its identity; an
- * enhancement whose read fails is named by its subtype, a class enhancement
- * with the two includes that hold its code. SAP-free: a mocked AdtClient and
- * a mocked repository search.
+ * enhancement whose read fails is named by its subtype, and a class
+ * enhancement is answered with the version lists of the two includes that
+ * hold its code (on premise; elsewhere named with them). SAP-free: a mocked
+ * AdtClient and a mocked repository search.
  */
 
 import assert from 'node:assert/strict';
@@ -28,13 +30,21 @@ const accessors = {
   getAccessControl: mock.fn(versionable),
   getServiceDefinition: mock.fn(versionable),
   getEnhancement: mock.fn(versionable),
+  getInclude: mock.fn(versionable),
+  getFunctionGroup: mock.fn(versionable),
+  getServiceBinding: mock.fn(versionable),
 };
+/** The variant of the client `adtClientOf` answers. */
+let clientVariant: 'onprem' | 'cloud' = 'onprem';
 const typeOf = mock.fn<(...args: unknown[]) => Promise<string | undefined>>(
   async () => undefined,
 );
 
 stateSystemKind('onprem');
-mock.method(clients, 'createAdtClient', () => accessors);
+mock.method(clients, 'adtClientOf', () => ({
+  variant: clientVariant,
+  client: accessors,
+}));
 mock.method(availability, 'enhancementTypeOf', typeOf);
 
 const ctx = { connection: {}, logger: undefined } as Parameters<
@@ -67,7 +77,9 @@ describe('the version tools read the kinds added on 2026-12-14', () => {
     typeOf.mock.resetCalls();
     typeOf.mock.mockImplementation(async () => undefined);
     for (const accessor of Object.values(accessors)) accessor.mock.resetCalls();
+    accessors.getInclude.mock.mockImplementation(versionable);
     getVersions.mock.mockImplementation(async () => okResponse(FEED));
+    clientVariant = 'onprem';
   });
 
   const cases = [
@@ -83,6 +95,9 @@ describe('the version tools read the kinds added on 2026-12-14', () => {
       'getEnhancement',
       { enhancementName: 'ZXSLT_A', enhancementType: 'enhoxhh' },
     ],
+    ['include', 'getInclude', { includeName: 'ZXSLT_A' }],
+    ['function_group', 'getFunctionGroup', { functionGroupName: 'ZXSLT_A' }],
+    ['service_binding', 'getServiceBinding', { bindingName: 'ZXSLT_A' }],
   ] as const;
 
   for (const [kind, accessor, identity] of cases) {
@@ -125,7 +140,121 @@ describe('the version tools read the kinds added on 2026-12-14', () => {
     });
   }
 
-  it('a class enhancement is named with the two includes that hold its code', async () => {
+  describe('a class enhancement on premise: the version lists of its two includes', () => {
+    const E = 'ZENH_CLS======================E';
+    const EIMP = 'ZENH_CLS======================EIMP';
+    const includeVersions = mock.fn<(...args: unknown[]) => Promise<unknown>>(
+      async (identity: unknown) =>
+        okResponse({
+          document: `<feed of ${JSON.stringify(identity)}/>`,
+          versions: [
+            {
+              versionId: '00001',
+              author: 'DEV',
+              contentUri: `/sap/bc/adt/programs/includes/${isDeepStrictEqual(identity, { includeName: E }) ? 'e' : 'eimp'}/source/main/versions/1/00001/content`,
+            },
+          ],
+        }),
+    );
+    beforeEach(() => {
+      includeVersions.mock.resetCalls();
+      getVersions.mock.mockImplementation(async () =>
+        refusedResponse('Not found'),
+      );
+      typeOf.mock.mockImplementation(async () => 'ENHO/XH');
+      accessors.getInclude.mock.mockImplementation(() => ({
+        getVersions: includeVersions,
+        getVersionSource,
+      }));
+    });
+
+    it('reads the includes …E then …EIMP, one search after the failed read', async () => {
+      const result = await handleGetObjectVersions(ctx, {
+        object_type: 'enhancement',
+        object_name: 'zenh_cls',
+        detail: 'full',
+      });
+      assert.equal(result.isError, false, text(result));
+      assert.deepStrictEqual(
+        includeVersions.mock.calls.map((c: Call) => c.arguments[0]),
+        [{ includeName: E }, { includeName: EIMP }],
+      );
+      assert.equal(typeOf.mock.callCount(), 1);
+      const data = JSON.parse(text(result));
+      assert.ok(Array.isArray(data));
+      assert.deepStrictEqual(
+        data.map((part: { object_type: string; object_name: string }) => [
+          part.object_type,
+          part.object_name,
+        ]),
+        [
+          ['include', E],
+          ['include', EIMP],
+        ],
+      );
+      assert.equal(
+        data[0].part,
+        'declarations and hooks of the class enhancement ZENH_CLS (ENHO/XH)',
+      );
+      assert.equal(
+        data[1].part,
+        'method bodies of the class enhancement ZENH_CLS (ENHO/XH)',
+      );
+      assert.equal(data[1].versions[0].versionId, '00001');
+    });
+
+    it('terse: each include its listing, labelled with its part', async () => {
+      const said = text(
+        await handleGetObjectVersions(ctx, {
+          object_type: 'enhancement',
+          object_name: 'zenh_cls',
+        }),
+      );
+      const objects = said
+        .split('\n')
+        .filter((line) => line.startsWith('# object '));
+      assert.deepStrictEqual(
+        objects,
+        [`# object include ${E}`, `# object include ${EIMP}`],
+        said,
+      );
+      assert.ok(
+        said.includes(
+          '# part method bodies of the class enhancement ZENH_CLS (ENHO/XH)',
+        ),
+        said,
+      );
+    });
+
+    it('raw: the two feeds as ADT sent them, a blank line between', async () => {
+      const said = text(
+        await handleGetObjectVersions(ctx, {
+          object_type: 'enhancement',
+          object_name: 'zenh_cls',
+          detail: 'raw',
+        }),
+      );
+      assert.equal(
+        said,
+        `<feed of ${JSON.stringify({ includeName: E })}/>\n\n<feed of ${JSON.stringify({ includeName: EIMP })}/>`,
+      );
+    });
+
+    it('a failed include read is the answer', async () => {
+      includeVersions.mock.mockImplementationOnce(async () =>
+        refusedResponse('Include not there'),
+      );
+      const result = await handleGetObjectVersions(ctx, {
+        object_type: 'enhancement',
+        object_name: 'zenh_cls',
+      });
+      assert.equal(result.isError, true);
+      assert.ok(text(result).includes('Include not there'), text(result));
+    });
+  });
+
+  it('a class enhancement where includes have no versions is named with them', async () => {
+    clientVariant = 'cloud';
     getVersions.mock.mockImplementation(async () =>
       refusedResponse('Not found'),
     );
@@ -140,6 +269,7 @@ describe('the version tools read the kinds added on 2026-12-14', () => {
     assert.ok(said.includes('ZENH_CLS======================E '), said);
     assert.ok(said.includes('ZENH_CLS======================EIMP '), said);
     assert.ok(said.includes('SVRS_GET_VERSION_DIRECTORY_46'), said);
+    assert.equal(accessors.getInclude.mock.callCount(), 0);
     assert.equal(typeOf.mock.callCount(), 1);
   });
 

@@ -17,7 +17,7 @@ import {
 } from '../../../lib/adtProjections';
 import { acceptedOf } from '../../../lib/adtTypeCode';
 import { answer } from '../../../lib/answer';
-import { createAdtClient, variantOf } from '../../../lib/clients';
+import { adtClientOf, variantOf } from '../../../lib/clients';
 import {
   type DescriptionParts,
   purpose,
@@ -204,7 +204,7 @@ export async function handleGetObjectVersionDiff(
       );
     }
 
-    const client = createAdtClient(connection, logger);
+    const client = adtClientOf(connection, logger);
     // object_type only selects the client; each content_uri carries the full
     // object identity (same placeholder pattern as GetObjectVersionSource).
     const resolved = resolveVersionedObject(client, object_type, 'X', 'X');

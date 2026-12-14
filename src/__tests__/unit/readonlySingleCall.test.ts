@@ -563,20 +563,42 @@ describe('resolveVersionedObject', () => {
     getDdl: versionable('getDdl'),
     getBehaviorDefinition: versionable('getBehaviorDefinition'),
     getMetadataExtension: versionable('getMetadataExtension'),
+    getInclude: versionable('getInclude'),
   } as any;
+  // The declared variant's client, tagged with it: an include's versions
+  // are read on premise only.
+  const served = { variant: 'onprem' as const, client };
   beforeEach(() => {
     calls.length = 0;
   });
 
+  it('resolves an include by includeName on premise', async () => {
+    const resolved = resolveVersionedObject(served, 'include', 'zinc');
+    await resolved.getVersions({ analyse: analyseException });
+    assert.deepStrictEqual(calls, [['getInclude', { includeName: 'ZINC' }]]);
+  });
+
+  it('refuses an include on a cloud client before anything is sent', () => {
+    assert.throws(
+      () =>
+        resolveVersionedObject({ variant: 'cloud', client }, 'include', 'zinc'),
+      (error: unknown) =>
+        typeof error === 'object' &&
+        error !== null &&
+        Reflect.get(error, 'serverRefusal') === 'variant_not_served',
+    );
+    assert.deepStrictEqual(calls, []);
+  });
+
   it('resolves a class by className', async () => {
-    const resolved = resolveVersionedObject(client, 'class', 'zcl_x');
+    const resolved = resolveVersionedObject(served, 'class', 'zcl_x');
     await resolved.getVersions({ analyse: analyseException });
     assert.deepStrictEqual(calls, [['getClass', { className: 'ZCL_X' }]]);
   });
 
   it('resolves a function_module, given its group', async () => {
     const resolved = resolveVersionedObject(
-      client,
+      served,
       'function_module',
       'zfm',
       'zfg',
@@ -596,7 +618,7 @@ describe('resolveVersionedObject', () => {
 
   it('resolves a function_module from GROUP|FM_NAME with no explicit group', async () => {
     const resolved = resolveVersionedObject(
-      client,
+      served,
       'function_module',
       'zfg|zfm',
     );
@@ -615,7 +637,7 @@ describe('resolveVersionedObject', () => {
 
   it('throws for a function_module with no group name reachable', () => {
     assertThrows(
-      () => resolveVersionedObject(client, 'function_module', 'zfm'),
+      () => resolveVersionedObject(served, 'function_module', 'zfm'),
       /function_group_name is required/,
     );
   });

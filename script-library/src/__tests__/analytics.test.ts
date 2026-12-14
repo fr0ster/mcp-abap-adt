@@ -59,7 +59,7 @@ function codeOf(set: SetName, name: string): string {
 function declared(set: SetName, name: string): string[] {
   const header = parseHeader(codeOf(set, name));
   assert.ok(!('missing' in header), JSON.stringify(header));
-  return [...header.calls].sort();
+  return [...header.calls, ...header.callsWhenServed].sort();
 }
 
 function objectOf(value: JsonValue | undefined): JsonObject {
@@ -222,13 +222,27 @@ for (const set of SETS) {
       assert.ok(stringOf(answer.index_uri).startsWith('mcp-abap://resource/'));
     });
 
-    it('calls the tools its header names, over its four scope modes', async () => {
+    it('calls the tools its header names, over its scope modes', async () => {
       const byPackage = new FixtureServer();
       await corpusOf(set, byPackage);
       const byRoot = new FixtureServer();
       await corpusOf(set, byRoot, {
         root: { type: 'PROG', name: 'ZROOT' },
         depth: 1,
+      });
+      // Its requests given, the marks checked by the SQL read.
+      const byRootChecked = new FixtureServer();
+      byRootChecked.sql = true;
+      await corpusOf(set, byRootChecked, {
+        root: { type: 'PROG', name: 'ZROOT' },
+        ...DEVELOPMENT,
+        depth: 1,
+      });
+      const byDevelopment = new FixtureServer();
+      const { answer: development } = await developmentOn(set, byDevelopment);
+      byDevelopment.calls.splice(0);
+      await corpusOf(set, byDevelopment, {
+        development: stringOf(development.development_uri),
       });
       const byTransport = new FixtureServer();
       await corpusOf(set, byTransport, { transport: TRANSPORT });
@@ -245,9 +259,14 @@ for (const set of SETS) {
           undefined,
       );
       const calls = declared(set, 'corpus');
-      const modes = [byPackage, byObjects, byRoot, byTransport].map(
-        toolsCalled,
-      );
+      const modes = [
+        byPackage,
+        byObjects,
+        byRoot,
+        byRootChecked,
+        byTransport,
+        byDevelopment,
+      ].map(toolsCalled);
       for (const used of modes) {
         for (const tool of used) assert.ok(calls.includes(tool), tool);
       }
@@ -372,11 +391,11 @@ for (const set of SETS) {
 }
 
 describe('the analytics catalog', () => {
-  it('names call-graph nowhere under a view whose scripts cannot run it', async () => {
+  it('names call-graph and corpus nowhere under a view whose scripts cannot read resources, and keeps development', async () => {
     for (const served of [{}, { set: compactSet }]) {
       const full = await viewOf(served);
-      // Scripts may not read resources; the model still may, so the
-      // corpus stays runnable by its URI.
+      // Scripts may not read resources: the graphs and the corpus (which
+      // reads a development's resource) are hidden; development is not.
       const view = providerViewOf({
         setKind: full.setKind,
         registered: {
@@ -394,9 +413,10 @@ describe('the analytics catalog', () => {
       const catalog = provider.read('mcp-abap://library/analytics', view);
       assert.ok(catalog !== undefined, 'the catalog is served');
       assert.ok(
-        catalog.text.includes('mcp-abap://library/analytics/corpus.js'),
+        catalog.text.includes('mcp-abap://library/analytics/development.js'),
       );
       assert.equal(catalog.text.includes('call-graph'), false, catalog.text);
+      assert.equal(catalog.text.includes('corpus.js'), false, catalog.text);
       assert.equal(catalog.entry.description.includes('call-graph'), false);
       assert.equal(
         provider.read('mcp-abap://library/analytics/call-graph.js', view),
@@ -639,7 +659,7 @@ for (const set of SETS) {
       const server = new FixtureServer();
       const answer = await corpusOf(set, server, {
         root: { type: 'PROG', name: 'ZROOT' },
-        development: DEVELOPMENT,
+        ...DEVELOPMENT,
         depth: 1,
       });
       assert.deepEqual(outlinesRead(server), [
@@ -715,7 +735,7 @@ for (const set of SETS) {
       const server = new FixtureServer();
       const answer = await corpusOf(set, server, {
         root: { type: 'PROG', name: 'ZROOT' },
-        development: DEVELOPMENT,
+        ...DEVELOPMENT,
         depth: 1,
       });
       const flags = (name: string) => {
@@ -753,7 +773,7 @@ for (const set of SETS) {
       const server = new FixtureServer();
       const answer = await corpusOf(set, server, {
         root: { type: 'PROG', name: 'ZROOT' },
-        development: DEVELOPMENT,
+        ...DEVELOPMENT,
       });
       const read = outlinesRead(server);
       assert.deepEqual(read, [...new Set(read)], 'each object read once');
@@ -792,7 +812,7 @@ for (const set of SETS) {
       const server = new FixtureServer();
       const answer = await corpusOf(set, server, {
         root: { type: 'PROG', name: 'ZROOT' },
-        development: DEVELOPMENT,
+        ...DEVELOPMENT,
         depth: 2,
       });
       const read = outlinesRead(server);
@@ -889,7 +909,7 @@ for (const set of SETS) {
       const server = new FixtureServer();
       const answer = await corpusOf(set, server, {
         root: { type: 'PROG', name: 'ZROOT' },
-        development: DEVELOPMENT,
+        ...DEVELOPMENT,
       });
       // What was read or searched: the writes carry the code, its variables among it.
       const asked = JSON.stringify(
@@ -930,7 +950,7 @@ for (const set of SETS) {
         { package: PACKAGE },
         {
           root: { type: 'PROG', name: 'ZROOT' },
-          development: DEVELOPMENT,
+          ...DEVELOPMENT,
           depth: 1,
         },
       ]) {
@@ -1186,7 +1206,7 @@ for (const set of SETS) {
       const server = new FixtureServer();
       const answer = await corpusOf(set, server, {
         root: { type: 'PROG', name: 'ZROOT' },
-        development: DEVELOPMENT,
+        ...DEVELOPMENT,
         depth: 1,
       });
       const lines = MODIFIED_TEXT.split('\n');
@@ -1220,7 +1240,7 @@ for (const set of SETS) {
         const server = new FixtureServer();
         const answer = await corpusOf(set, server, {
           root: { type: 'PROG', name: 'ZROOT' },
-          development: DEVELOPMENT,
+          ...DEVELOPMENT,
           depth: 1,
         });
         const index = resourceJson(server, stringOf(answer.index_uri));
@@ -1271,7 +1291,7 @@ for (const set of SETS) {
       const server = new FixtureServer();
       const answer = await corpusOf(set, server, {
         root: { type: 'PROG', name: 'ZROOT' },
-        development: DEVELOPMENT,
+        ...DEVELOPMENT,
         depth: 1,
       });
       const entry = entryOf(server, answer, 'ZENH_PKG');
@@ -1284,6 +1304,265 @@ for (const set of SETS) {
         JSON.stringify(index.gaps).includes('"object_name":"ZENH_PKG"'),
         JSON.stringify(index.gaps),
       );
+    });
+  });
+}
+
+/** The development of ZROOT, its request given, run by development.js on `server`: its answer and its resource. */
+async function developmentOn(
+  set: SetName,
+  server: FixtureServer,
+): Promise<{ answer: JsonObject; resource: JsonObject }> {
+  const answer = objectOf(
+    await runScript(
+      codeOf(set, 'development'),
+      { root: { type: 'PROG', name: 'ZROOT' }, ...DEVELOPMENT },
+      server,
+    ),
+  );
+  return {
+    answer,
+    resource: resourceJson(server, stringOf(answer.development_uri)),
+  };
+}
+
+/** A member or boundary entry of a development resource, by name. */
+function memberOf(list: JsonValue | undefined, name: string): JsonObject {
+  const found = listOf(list)
+    .map(objectOf)
+    .find((each) => each.object_name === name);
+  assert.ok(found !== undefined, `${name} in ${JSON.stringify(list)}`);
+  return found;
+}
+
+for (const set of SETS) {
+  describe(`analytics/${set}/development.js: the development, its members and its marks`, () => {
+    it('with SQL: lists members by kind; a mark of a request not in the system dropped, of another development at the boundary, of a task of its request counted; the requests checked in one read of E070', async () => {
+      const server = new FixtureServer();
+      server.sql = true;
+      const { answer, resource } = await developmentOn(set, server);
+      assert.deepEqual(answer.members, {
+        own: 1,
+        enhancement: 2,
+        modification: 1,
+      });
+      assert.equal(answer.boundary, 1);
+      assert.deepEqual(answer.markers, {
+        found: 6,
+        counted: 4,
+        dropped_not_in_system: 1,
+        dropped_foreign: 1,
+        checked_by: 'sql',
+      });
+      assert.equal(
+        server.calls.filter((call) =>
+          JSON.stringify(call.args).toLowerCase().includes(' from e070 '),
+        ).length,
+        1,
+      );
+      const own = memberOf(resource.members, 'ZCL_DEEP');
+      assert.deepEqual(
+        [own.kind, own.requests],
+        ['own', [DEVELOPMENT_TRANSPORT]],
+      );
+      assert.equal(
+        listOf(resource.members).some(
+          (each) => objectOf(each).object_name === 'CL_STD_X',
+        ),
+        false,
+      );
+      const modified = memberOf(resource.members, 'RSTD_INC');
+      assert.deepEqual(
+        [modified.kind, modified.object_type, modified.requests],
+        ['modification', 'PROG/I', ['ZFXK900003', 'ZFXK900004']],
+      );
+      assert.deepEqual(modified.blocks, [
+        { kind: 'INSERT', first_line: 2, last_line: 4, request: 'ZFXK900003' },
+        { kind: 'REPLACE', first_line: 6, last_line: 9, request: 'ZFXK900003' },
+        {
+          kind: 'DELETE',
+          first_line: 10,
+          last_line: 12,
+          request: 'ZFXK900003',
+        },
+        {
+          kind: 'INSERT',
+          first_line: 19,
+          last_line: 21,
+          request: 'ZFXK900004',
+        },
+      ]);
+      const foreign = memberOf(resource.boundary, 'RSTD_INC');
+      assert.deepEqual(
+        [foreign.kind, foreign.requests, foreign.blocks],
+        [
+          'foreign-modification',
+          ['ZFXK999998'],
+          [
+            {
+              kind: 'INSERT',
+              first_line: 16,
+              last_line: 18,
+              request: 'ZFXK999998',
+            },
+          ],
+        ],
+      );
+      const hook = memberOf(resource.members, 'ZENH_LDB');
+      assert.deepEqual(
+        [hook.kind, hook.tool, hook.objects],
+        [
+          'enhancement',
+          'HOOK_IMPL',
+          [{ object_type: 'PROG', object_name: 'SAPDBZLDB', usage: 'RDEF' }],
+        ],
+      );
+      const classEnhancement = memberOf(resource.members, 'ZENH_PKG');
+      assert.deepEqual(
+        [
+          classEnhancement.kind,
+          classEnhancement.tool,
+          classEnhancement.package,
+        ],
+        ['enhancement', 'CLASENH', 'ZFIX_SUB'],
+      );
+      const gaps = listOf(resource.gaps).map(objectOf);
+      assert.deepEqual(
+        gaps
+          .filter((gap) => gap.code === 'enhancement_unread')
+          .map((gap) => gap.object_name),
+        ['ZENH_PKG'],
+      );
+      assert.deepEqual(resource.requests_checked, {
+        ZFXK900003: 'own',
+        ZFXK900004: 'own',
+        ZFXK999998: 'foreign',
+        ZFXK999999: 'missing',
+      });
+      for (const tool of toolsCalled(server)) {
+        assert.ok(declared(set, 'development').includes(tool), tool);
+      }
+    });
+
+    it('without SQL: each request read over the session keys; a task is not known as the development’s, and which enhancements are class enhancements is a gap', async () => {
+      const server = new FixtureServer();
+      const { answer, resource } = await developmentOn(set, server);
+      assert.deepEqual(answer.markers, {
+        found: 6,
+        counted: 3,
+        dropped_not_in_system: 1,
+        dropped_foreign: 2,
+        checked_by: 'reads',
+      });
+      assert.deepEqual(resource.requests_checked, {
+        ZFXK900003: 'own',
+        ZFXK900004: 'foreign',
+        ZFXK999998: 'foreign',
+        ZFXK999999: 'missing',
+      });
+      const codes = listOf(resource.gaps).map((gap) => objectOf(gap).code);
+      assert.ok(
+        codes.includes('enhancement_kinds_unread'),
+        JSON.stringify(codes),
+      );
+      assert.equal(codes.includes('enhancement_unread'), false);
+    });
+
+    it('takes packages without a root; refuses neither', async () => {
+      const server = new FixtureServer();
+      const answer = objectOf(
+        await runScript(
+          codeOf(set, 'development'),
+          { packages: ['ZFIX_SUB'] },
+          server,
+        ),
+      );
+      const resource = resourceJson(server, stringOf(answer.development_uri));
+      assert.deepEqual(answer.members, {
+        own: 0,
+        enhancement: 1,
+        modification: 0,
+      });
+      assert.equal(resource.name, 'DEVC ZFIX_SUB');
+      await assert.rejects(
+        runScript(codeOf(set, 'development'), {}, new FixtureServer()),
+        /give root or packages/,
+      );
+    });
+  });
+
+  describe(`analytics/${set}: a development URI in corpus and impact`, () => {
+    it('corpus of a development URI alone: its own objects of code, its modifications by the checked marks, its enhancements; no request checked again', async () => {
+      const server = new FixtureServer();
+      server.sql = true;
+      const { answer: development } = await developmentOn(set, server);
+      server.calls.splice(0);
+      const answer = await corpusOf(set, server, {
+        development: stringOf(development.development_uri),
+      });
+      const index = resourceJson(server, stringOf(answer.index_uri));
+      assert.equal(index.corpus, 'PROG ZROOT');
+      const entry = entryOf(server, answer, 'ZCL_DEEP');
+      assert.deepEqual([entry.in_development, entry.boundary], [true, false]);
+      const modified = listOf(index.objects)
+        .map(objectOf)
+        .filter((each) => each.object_name === 'RSTD_INC');
+      assert.deepEqual(
+        modified.map((each) => [each.kind, each.units]),
+        [['modification', 4]],
+      );
+      assert.equal(
+        server.calls.some((call) =>
+          JSON.stringify(call.args).toLowerCase().includes(' from e070 '),
+        ),
+        false,
+      );
+      assert.deepEqual(objectOf(index.markers).counted, 4);
+    });
+
+    it('corpus with root and a development URI walks as it does with the development computed inline', async () => {
+      const inline = new FixtureServer();
+      const computed = await corpusOf(set, inline, {
+        root: { type: 'PROG', name: 'ZROOT' },
+        ...DEVELOPMENT,
+        depth: 1,
+      });
+      const server = new FixtureServer();
+      const { answer: development } = await developmentOn(set, server);
+      const given = await corpusOf(set, server, {
+        root: { type: 'PROG', name: 'ZROOT' },
+        development: stringOf(development.development_uri),
+        depth: 1,
+      });
+      const marks = (target: FixtureServer, answer: JsonObject) =>
+        listOf(resourceJson(target, stringOf(answer.index_uri)).objects)
+          .map(objectOf)
+          .map(
+            (each) =>
+              `${stringOf(each.object_name)} ${String(each.in_development)}`,
+          )
+          .sort();
+      assert.deepEqual(marks(server, given), marks(inline, computed));
+    });
+
+    it('impact with a development URI stays in that development', async () => {
+      const server = new FixtureServer();
+      const { answer: development } = await developmentOn(set, server);
+      const answer = objectOf(
+        await runScript(
+          codeOf(set, 'impact'),
+          {
+            targets: [{ type: 'CLAS', name: 'ZCL_FIX_B' }],
+            development: stringOf(development.development_uri),
+            depth: 1,
+          },
+          server,
+        ),
+      );
+      const graph = resourceJson(server, stringOf(answer.graph_uri));
+      assert.deepEqual(objectOf(graph.development).transports, [
+        DEVELOPMENT_TRANSPORT,
+      ]);
     });
   });
 }

@@ -585,11 +585,14 @@ return {
  * block, FORM and function module, a resource per object with its outline
  * and the list of its units, the dynamic-call candidates, and an index of
  * the objects.
- * @arg package string The package whose objects are read; give this, objects or root.
+ * @arg package string The package whose objects are read; give this, objects, transport, root or development.
  * @arg [objects] array Instead of package, the objects to read, each { type, name }: type CLAS, INTF, PROG or FUGR (or CLAS/OC, INTF/OI, PROG/P, FUGR/F).
  * @arg [transport] string Instead of package, a transport request (or task): its objects are the corpus — one development. An entry for a part of a class reads the class; one for a function module, its function group.
  * @arg [root] object Instead of package, the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it, then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces, a report's logical database), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed.
- * @arg [development] object With root: the development the walk stays in, { packages, transports, namespace }, each optional: its packages (each with its subpackages; default the root's main package), its transport requests (default those in the root's version history, where the set reads one) and its namespace (default the root's: /NS/, Z or Y; none for standard). An object is inside when its package is in the hierarchy, or when it is in one of the requests and in the namespace.
+ * @arg [development] string The URI of a development (development.js's development_uri, or a corpus index with one). Alone: its objects are the corpus, with its modifications and enhancements. With root: the development the walk stays in. An object is inside when its package is in the hierarchy, or when it is in one of the requests and in the namespace.
+ * @arg [packages] array With root and no development: the development's packages, each with its subpackages (default the root's main package).
+ * @arg [transports] array With root and no development: the development's transport requests (default those in the root's version history, where the set reads one).
+ * @arg [namespace] string With root and no development: the development's namespace (default the root's: /NS/, Z or Y; none for standard).
  * @arg [depth] number With root: at most this many hops of references (0 reads the root alone); absent, the walk goes on inside the development until it finds no new object.
  * @arg [subpackages] boolean With package: read its subpackages' objects too (default false).
  * @arg [name] string The corpus's name, which starts the description of its index, candidates and graphs (default DEVC <package>, or the first object).
@@ -604,7 +607,9 @@ return {
  * @calls GetPackage
  * @calls GetObjectVersions
  * @calls GetEnhancements
+ * @calls ReadResource
  * @calls WriteResource
+ * @calls [GetSqlQuery]
  * @set core
  * @group analytics
  */
@@ -612,8 +617,11 @@ return {
 /** The session keys the script uses: 0 .. mcp.parallelCalls - 1, the run's bound. */
 const parallel = mcp.parallelCalls;
 const scopes = [args.package, args.objects, args.root, args.transport].filter((given) => given !== undefined);
-if (scopes.length !== 1) {
-  throw new Error('give package, objects, root or transport, one of them');
+if (scopes.length > 1 || (scopes.length === 0 && args.development === undefined)) {
+  throw new Error('give package, objects, root, transport or development, one of them');
+}
+if (args.development !== undefined && scopes.length === 1 && args.root === undefined) {
+  throw new Error('development goes alone, or with root');
 }
 /** With root: the hops to follow; undefined, every hop until no new object is found. */
 const depthLimit = args.depth;
@@ -1065,6 +1073,8 @@ if (args.root !== undefined) {
     if (answer.target !== undefined) add(answer.target.type, answer.target.name);
     else notRead.push({ type: 'LIMU FUNC', name: answer.wanted.name, reason: answer.failed ?? 'its function group was not found' });
   }
+} else if (args.development !== undefined) {
+  corpus = args.name ?? 'the development';
 } else if (args.package !== undefined) {
   const pkg = String(args.package).toUpperCase();
   corpus = args.name ?? \`DEVC \${pkg}\`;
@@ -1751,7 +1761,7 @@ async function developmentOf(root, given) {
   for (const list of lists) {
     for (const object of list) requested.add(\`\${object.type} \${object.name}\`);
   }
-  return { packages, namespace, transports, requested };
+  return { packages, namespace, transports, requested, verdicts: new Map() };
 }
 
 /**
@@ -1792,6 +1802,117 @@ async function transportsOf(root) {
   } catch (error) {
     developmentGaps.push({ object: \`\${root.type} \${root.name}\`, code: 'versions_unread', message: String(error?.message ?? error) });
     return [];
+  }
+}
+
+// ---- the requests a mark names: in the system, and the development's ---------
+
+/** What the marks of the development's sources counted: found, counted, and dropped by rule. */
+const markers = { found: 0, counted: 0, dropped_not_in_system: 0, dropped_foreign: 0, checked_by: null };
+
+/** Whether \`text\` holds only upper-case letters, digits and \`extra\`'s characters, and is not empty. */
+function plainName(text, extra) {
+  if (text === '' || text.length > 40) return false;
+  for (const character of text) {
+    const letter = character >= 'A' && character <= 'Z';
+    const digit = character >= '0' && character <= '9';
+    if (!letter && !digit && !extra.includes(character)) return false;
+  }
+  return true;
+}
+
+/**
+ * The rows of an SQL read (the set's), or undefined where the set serves
+ * none or it answers an error: the caller then does without it.
+ */
+async function sqlRows(sql, rows) {
+  const answer = await mcp.call(
+    'GetSqlQuery',
+    { sql_query: sql, row_number: rows },
+    { session: 0 },
+  );
+  if (answer.isError) return undefined;
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    return structured.kind === 'answer' ? (structured.data?.rows ?? []) : undefined;
+  }
+  return JSON.parse(textOf(answer)).rows ?? [];
+}
+
+/**
+ * The requests among \`numbers\` the system holds, each with its parent
+ * request ('' for a request itself): one SQL read of E070 per hundred,
+ * undefined where the set reads no SQL.
+ */
+async function requestsBySql(numbers) {
+  const found = new Map();
+  for (let at = 0; at < numbers.length; at += 100) {
+    const chunk = numbers.slice(at, at + 100);
+    const rows = await sqlRows(
+      \`SELECT trkorr, strkorr FROM e070 WHERE trkorr IN ( \${chunk.map((number) => \`'\${number}'\`).join(', ')} )\`,
+      chunk.length,
+    );
+    if (rows === undefined) return undefined;
+    for (const row of rows) {
+      found.set(String(row.TRKORR ?? '').toUpperCase(), String(row.STRKORR ?? '').toUpperCase());
+    }
+  }
+  return found;
+}
+
+/** The same without SQL: one read of each request over the session keys; a read that fails is a request not in the system. */
+async function requestsOneByOne(numbers) {
+  const read = await inLanes(numbers, async (number, key) => {
+    try {
+      await call(
+    'ReadTransportObjects',
+    { transport_number: number, detail: 'medium' },
+        key,
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  });
+  const found = new Map();
+  numbers.forEach((number, at) => {
+    if (read[at]) found.set(number, '');
+  });
+  return found;
+}
+
+/**
+ * Checks the requests \`numbers\` the marks name, each once, into
+ * \`development.verdicts\`: \`own\` (in the system, and one of the
+ * development's requests or a task of one), \`foreign\` (in the system,
+ * another's) or \`missing\` (not in the system: a trace of a patch).
+ */
+async function checkRequests(development, numbers) {
+  const wanted = [...new Set(numbers)].filter((number) => !development.verdicts.has(number));
+  const shaped = wanted.filter((number) => plainName(number, ''));
+  for (const number of wanted) {
+    if (!shaped.includes(number)) development.verdicts.set(number, 'missing');
+  }
+  if (shaped.length === 0) return;
+  const owned = new Set(development.transports);
+  const asked = [...new Set([...shaped, ...development.transports.filter((number) => plainName(number, ''))])];
+  let found = await requestsBySql(asked);
+  if (found === undefined) {
+    markers.checked_by = 'reads';
+    found = await requestsOneByOne(shaped);
+  } else {
+    markers.checked_by = 'sql';
+    for (const number of development.transports) {
+      const parent = found.get(number);
+      if (parent !== undefined && parent !== '') owned.add(parent);
+    }
+  }
+  for (const number of shaped) {
+    const parent = found.get(number);
+    development.verdicts.set(
+      number,
+      parent === undefined ? 'missing' : owned.has(number) || (parent !== '' && owned.has(parent)) ? 'own' : 'foreign',
+    );
   }
 }
 
@@ -1839,15 +1960,16 @@ function markedBlocks(text) {
 }
 
 /**
- * The modifications the development's requests carry: each standard
- * include or program of a request (outside the namespace) read once, its
- * marked blocks of the development's requests its modification units; the
- * rest of it one step outside the development. A source without a marked
- * block of the development is a gap: a change not marked (a direct update
- * under a modification key) is not read by marks.
+ * The standard sources the development's requests carry (outside its
+ * namespace: an include or a program), each read once and its marked
+ * blocks checked: { object, own, foreign }, \`own\` the blocks of a request
+ * in the system that is the development's, \`foreign\` those of a request in
+ * the system that is another's; a block of a request not in the system (a
+ * trace of a patch) is dropped. A source with no block left is a gap: a
+ * change not marked (a direct update under a modification key) is not read
+ * by marks.
  */
-async function readModifications() {
-  const own = new Set(development.transports);
+async function modifiedSources() {
   const seen = new Set();
   const wanted = [];
   for (const entry of requestEntries) {
@@ -1864,26 +1986,99 @@ async function readModifications() {
     seen.add(key);
     wanted.push({ type, name: entry.name });
   }
-  return inLanes(wanted, async (object, key) => {
-    let text;
+  const read = await inLanes(wanted, async (object, key) => {
     try {
-      text = await callSource(
+      const text = await callSource(
         object.type === 'PROG/I' ? 'GetInclude' : 'GetProgram',
         object.type === 'PROG/I' ? { include_name: object.name } : { program_name: object.name },
         key,
       );
+      return { object, text, blocks: markedBlocks(text) };
     } catch (error) {
       modificationGaps.push({ object_type: object.type, object_name: object.name, code: 'read_failed', message: String(error?.message ?? error) });
       return undefined;
     }
-    const blocks = markedBlocks(text).filter((block) => own.has(block.request));
-    if (blocks.length === 0) {
-      modificationGaps.push({ object_type: object.type, object_name: object.name, code: 'modification_unmarked', message: 'no marked block of the development: a change not marked is not read' });
-      return undefined;
+  });
+  const sources = read.filter((each) => each !== undefined);
+  await checkRequests(
+    development,
+    sources.flatMap((each) => each.blocks.map((block) => block.request)),
+  );
+  const found = [];
+  for (const { object, text, blocks } of sources) {
+    markers.found += blocks.length;
+    const own = blocks.filter((block) => development.verdicts.get(block.request) === 'own');
+    const foreign = blocks.filter((block) => development.verdicts.get(block.request) === 'foreign');
+    markers.counted += own.length;
+    markers.dropped_foreign += foreign.length;
+    markers.dropped_not_in_system += blocks.length - own.length - foreign.length;
+    if (own.length === 0 && foreign.length === 0) {
+      modificationGaps.push({
+        object_type: object.type,
+        object_name: object.name,
+        code: 'modification_unmarked',
+        message: blocks.length === 0
+          ? 'no marked block: a change not marked is not read'
+          : 'no marked block of a request in the system: its marks are traces of patches',
+      });
+      continue;
     }
+    found.push({ object, text, own, foreign });
+  }
+  return found;
+}
+
+/** A block as a development lists it: its kind, lines and request, no code. */
+const blockFacts = (block) => ({ kind: block.kind, first_line: block.first_line, last_line: block.last_line, request: block.request });
+
+/** What modifications and enhancements could not be read. */
+const modificationGaps = [];
+
+
+/**
+ * The development a URI names: the \`development\` of a development
+ * resource (development.js) or of a corpus index, with the requests its
+ * marks were checked against and the entries of its requests, where it
+ * keeps them.
+ */
+async function developmentFrom(uri) {
+  const read = JSON.parse((await call('ReadResource', { uri }, 0)).text);
+  const entry = read.development;
+  if (entry === undefined || entry === null) throw new Error(\`\${uri}: this resource names no development\`);
+  for (const each of read.request_entries ?? []) requestEntries.push(each);
+  return {
+    packages: new Set(entry.packages),
+    namespace: entry.namespace ?? undefined,
+    transports: entry.transports,
+    requested: new Set(entry.requested),
+    verdicts: new Map(Object.entries(read.requests_checked ?? {})),
+    name: read.name,
+    members: read.members ?? [],
+  };
+}
+
+/**
+ * The development the args name around \`root\` ({ type, name, package }):
+ * the one \`development\` (a URI) names, else computed here from \`packages\`,
+ * \`transports\` and \`namespace\`, each defaulting to the root's.
+ */
+async function developmentArg(root) {
+  if (args.development !== undefined) return developmentFrom(String(args.development));
+  return developmentOf(root, { packages: args.packages, transports: args.transports, namespace: args.namespace });
+}
+
+/**
+ * The modifications as corpus units: each marked block of the
+ * development's requests a unit, the rest of the source one step outside
+ * the development; a source marked by another development's requests
+ * alone is listed outside it as a foreign modification, no code read.
+ */
+async function readModifications() {
+  const sources = await modifiedSources();
+  return inLanes(sources, async ({ object, own, foreign }, key) => {
     const main = object.type.slice(0, 4);
     const units = [];
-    for (const block of blocks) {
+    for (const block of own) {
       const unit = \`\${main} \${object.name} / modification \${block.first_line}\`;
       const description = \`\${unit}: \${block.kind} \${block.request}\`;
       const uri = await write(block.text, description, 'text/plain', key);
@@ -1902,13 +2097,30 @@ async function readModifications() {
         segments: [{ include: object.name, first_line: block.first_line, last_line: block.last_line, unit_line: 1 }],
       });
     }
-    const description = \`\${main} \${object.name} / object \${object.name}: modifications, outside the development\`;
-    const uri = await write(JSON.stringify({ object_type: object.type, object_name: object.name, boundary: true, elements: [], declarations: [], units }), description, 'application/json', key);
+    const kind = own.length > 0 ? 'modification' : 'foreign-modification';
+    const description =
+      kind === 'modification'
+        ? \`\${main} \${object.name} / object \${object.name}: modifications, outside the development\`
+        : \`\${main} \${object.name} / object \${object.name}: modified by another development's requests\`;
+    const uri = await write(
+      JSON.stringify({
+        object_type: object.type,
+        object_name: object.name,
+        boundary: true,
+        elements: [],
+        declarations: [],
+        units,
+        foreign_blocks: foreign.map(blockFacts),
+      }),
+      description,
+      'application/json',
+      key,
+    );
     return {
       item: { ...object },
       depth: null,
       boundary: true,
-      kind: 'modification',
+      kind,
       changes: \`\${object.type} \${object.name}\`,
       object: { object_type: object.type, object_name: object.name, uri, description, units: units.length },
       units,
@@ -1918,9 +2130,6 @@ async function readModifications() {
     };
   });
 }
-
-/** What modifications and enhancements could not be read. */
-const modificationGaps = [];
 
 /**
  * The enhancement implementations in the development's package hierarchy
@@ -2079,7 +2288,7 @@ if (args.root !== undefined) {
     const known = found.get(objectKey(root));
     if (known !== undefined) root = { ...root, package: known };
   }
-  development = await developmentOf(root, args.development);
+  development = await developmentArg(root);
   const visited = new Set();
   const resolutions = new Map();
   let level = [{ ...root, via: null }];
@@ -2169,6 +2378,31 @@ if (args.root !== undefined) {
   const enhancements = (await readEnhancements(boundaries)).filter((each) => each !== undefined);
   results.push(...enhancements);
   results.push(...(await unreadEnhancements(new Set(enhancements.map((each) => each.item.name)))));
+} else if (args.development !== undefined) {
+  // The development's own objects of code, then what it changes in
+  // standard objects: its modifications and its enhancements, unread.
+  development = await developmentFrom(String(args.development));
+  if (args.name === undefined && development.name !== undefined) corpus = development.name;
+  for (const member of development.members) {
+    if (member.kind !== 'own') continue;
+    if (READ_CODES.has(member.object_type)) {
+      objects.push({ type: member.object_type, name: member.object_name, ...(member.package ? { package: member.package } : {}) });
+    } else {
+      notRead.push({ type: member.object_type, name: member.object_name, reason: 'no units of code read for this type' });
+    }
+  }
+  results.push(
+    ...(await inLanes(objects, async (object, key) => {
+      try {
+        return { item: object, depth: 0, ...(await readObject(object, key)) };
+      } catch (error) {
+        walkGaps.push({ object_type: object.type, object_name: object.name, code: 'read_failed', message: String(error?.message ?? error) });
+        return undefined;
+      }
+    })).filter((each) => each !== undefined),
+  );
+  results.push(...(await readModifications()));
+  results.push(...(await unreadEnhancements(new Set())));
 } else {
   results.push(
     ...(await inLanes(objects, async (object, key) => ({ item: object, depth: 0, ...(await readObject(object, key)) }))),
@@ -2198,7 +2432,9 @@ const indexUri = await write(
     scope:
       args.root !== undefined
         ? { root: { type: String(args.root.type).toUpperCase(), name: String(args.root.name).toUpperCase() }, depth: depthLimit ?? null }
-        : args.transport !== undefined
+        : args.development !== undefined
+          ? { development: String(args.development) }
+          : args.transport !== undefined
           ? { transport: String(args.transport).toUpperCase() }
           : args.package !== undefined
           ? { package: String(args.package).toUpperCase(), subpackages: args.subpackages === true }
@@ -2214,7 +2450,10 @@ const indexUri = await write(
     })),
     ...(args.root !== undefined
       ? { development: developmentEntry(development), by_depth: byDepth, not_followed: unresolved }
-      : {}),
+      : args.development !== undefined
+        ? { development: developmentEntry(development) }
+        : {}),
+    ...(development !== undefined ? { markers } : {}),
     candidates_uri: candidatesUri,
     not_read: notRead,
     gaps,
@@ -2750,6 +2989,813 @@ return { graph_uri: saved.uri, nodes: graph.nodes.length, edges: graph.edges.len
   {
     group: 'analytics',
     set: 'core',
+    name: 'development',
+    code: `/**
+ * @summary Computes a development and writes it as a resource: its
+ * packages, namespace and transport requests, and its members — its own
+ * objects, its enhancement implementations, and the standard sources it
+ * modifies, each modification a block the Modification Assistant marked
+ * with one of its requests. A mark whose request is not in the system (a
+ * trace of a patch) is dropped; one of a request in the system that is not
+ * the development's is listed at the boundary as a foreign modification.
+ * @arg [root] object The object the development is around, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module); give this or packages.
+ * @arg [packages] array The development's packages, each with its subpackages (default the root's main package).
+ * @arg [transports] array The development's transport requests (default those in the root's version history, where the set reads one).
+ * @arg [namespace] string The development's namespace (default the root's: /NS/, Z or Y; none for standard).
+ * @arg [name] string The development's name, which starts its resource's description (default the root, else the first package).
+ * @returns { development_uri, members, boundary, markers, gaps }: the URI of the development resource and its counts — members by kind (own, enhancement, modification), foreign modifications at the boundary, and the marks found, counted and dropped by rule (not in the system, another development's). The resource is JSON { name, development, members, boundary, markers, requests_checked, request_entries, gaps }; give its URI to corpus or impact as development.
+ * @calls GetPackageContents
+ * @calls GetPackage
+ * @calls ReadTransportObjects
+ * @calls DescribeByList
+ * @calls GetObjectVersions
+ * @calls GetProgram
+ * @calls GetInclude
+ * @calls WriteResource
+ * @calls [GetSqlQuery]
+ * @set core
+ * @group analytics
+ */
+
+/** The session keys the script uses: 0 .. mcp.parallelCalls - 1, the run's bound. */
+const parallel = mcp.parallelCalls;
+if (args.root === undefined && args.packages === undefined) {
+  throw new Error('give root or packages');
+}
+if (args.packages !== undefined && (!Array.isArray(args.packages) || args.packages.length === 0)) {
+  throw new Error('packages must be a list of at least one package');
+}
+
+// ---- calls and resources -------------------------------------------------
+
+function textOf(answer) {
+  return answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\\n');
+}
+
+/** A tool's answer: its structured data, else its text as JSON. Throws on an error. */
+async function call(tool, input, key) {
+  const answer = await mcp.call(tool, input, { session: key });
+  if (answer.isError) throw new Error(\`\${tool}: \${textOf(answer)}\`);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    if (structured.kind !== 'answer') {
+      throw new Error(\`\${tool}: \${JSON.stringify(structured.errors ?? structured)}\`);
+    }
+    return structured.data;
+  }
+  return JSON.parse(textOf(answer));
+}
+
+/** Runs \`work(item, key)\` over \`items\` on keys 0..parallel-1; results in order. */
+async function inLanes(items, work) {
+  const results = new Array(items.length);
+  let next = 0;
+  const lane = async (key) => {
+    while (next < items.length) {
+      const at = next;
+      next += 1;
+      results[at] = await work(items[at], key);
+    }
+  };
+  const lanes = [];
+  for (let key = 0; key < Math.min(parallel, items.length); key += 1) {
+    lanes.push(lane(key));
+  }
+  await Promise.all(lanes);
+  return results;
+}
+
+// ---- names and their objects ------------------------------------------------
+
+/** The group of a function module, from its URI (\`…/groups/<group>/fmodules/…\`). */
+function groupOf(item) {
+  const parts = String(item.uri ?? '').split('/');
+  const at = parts.indexOf('groups');
+  return at === -1 || parts[at + 1] === undefined ? undefined : decodeURIComponent(parts[at + 1]).toUpperCase();
+}
+
+/** What a hit names for a wanted name: a function module's group, an object, or a class or an interface; undefined for none. */
+function targetOfHit(search, hits) {
+  const packageOf = (hit) => (typeof hit.package === 'string' && hit.package !== '' ? { package: hit.package } : {});
+  if (search.how === 'function') {
+    const hit = hits.find((each) => each.object_type === 'FUGR/FF');
+    const group = hit === undefined ? undefined : groupOf(hit);
+    return group === undefined ? undefined : { type: 'FUGR/F', name: group, ...packageOf(hit) };
+  }
+  if (search.how === 'object') {
+    // A main type (ENHO) names every subtype of it.
+    const hit = hits.find((each) => each.object_type === search.type || String(each.object_type ?? '').startsWith(\`\${search.type}/\`));
+    return hit === undefined ? undefined : { type: search.type, name: search.name, ...packageOf(hit) };
+  }
+  const hit = hits.find((each) => each.object_type === 'CLAS/OC' || each.object_type === 'INTF/OI');
+  return hit === undefined ? undefined : { type: hit.object_type, name: hit.object_name, ...packageOf(hit) };
+}
+
+/** The type a search of \`search\` asks for. */
+function typeOfSearch(search) {
+  if (search.how === 'function') return 'FUGR/FF';
+  if (search.how === 'object') return search.type;
+  return undefined;
+}
+
+/** The packages of \`objects\` ({ type, name }), found by the set's search: a map \`TYPE NAME\` → package. */
+async function packagesOf(objects) {
+  const found = new Map();
+  const answers = await resolveAll(objects.map((object) => ({ how: 'object', type: object.type, name: object.name })));
+  for (const answer of answers) {
+    if (answer.target?.package !== undefined) found.set(\`\${answer.wanted.type} \${answer.wanted.name}\`, answer.target.package);
+  }
+  return found;
+}
+
+/** The object types a transport's R3TR entries read, and a class's LIMU parts. */
+const READ_TYPES = { CLAS: 'CLAS/OC', INTF: 'INTF/OI', PROG: 'PROG/P', FUGR: 'FUGR/F' };
+const CLASS_PARTS = new Set(['METH', 'CPUB', 'CPRO', 'CPRI', 'CLSD', 'CINC', 'CDEF', 'CLAS']);
+
+
+/**
+ * A source read's text: the structured part's, the JSON text's \`source\`, or
+ * the answer's text itself — a terse source read answers the code alone.
+ */
+async function callSource(tool, input, key) {
+  const answer = await mcp.call(tool, input, { session: key });
+  if (answer.isError) throw new Error(\`\${tool}: \${textOf(answer)}\`);
+  const structured = answer.structuredContent?.answer;
+  if (structured?.kind === 'answer') {
+    return String(structured.data?.source_part?.text ?? structured.data?.source ?? '');
+  }
+  const text = textOf(answer);
+  if (!text.startsWith('{')) return text;
+  const parsed = JSON.parse(text);
+  return typeof parsed.source === 'string' ? parsed.source : text;
+}
+
+/**
+ * Each wanted name's object, the names of one hop described in one call
+ * (\`DescribeByList\`, the set's batch form): \`{ wanted, target }\`, target
+ * undefined where nothing of that name was found; \`{ wanted, failed }\` for
+ * every name when the call failed.
+ */
+async function resolveAll(searches) {
+  if (searches.length === 0) return [];
+  let entries;
+  try {
+    const answer = await mcp.call(
+      'DescribeByList',
+      {
+        objects: searches.map((search) => ({
+          name: search.name,
+          ...(typeOfSearch(search) === undefined ? {} : { type: typeOfSearch(search) }),
+        })),
+        detail: 'medium',
+      },
+      { session: 0 },
+    );
+    if (answer.isError) throw new Error(\`DescribeByList: \${textOf(answer)}\`);
+    entries = answer.content
+      .filter((entry) => entry.type === 'text')
+      .map((entry) => JSON.parse(entry.text));
+  } catch (error) {
+    const failed = String(error?.message ?? error);
+    return searches.map((search) => ({ wanted: search, failed }));
+  }
+  // Each entry: { name, results: [ { adtcore:objectReferences: { adtcore:objectReference } } ] }.
+  const hitsByName = new Map();
+  for (const entry of entries) {
+    const hits = [];
+    for (const result of entry.results ?? []) {
+      const found = result?.['adtcore:objectReferences']?.['adtcore:objectReference'];
+      for (const reference of Array.isArray(found) ? found : found === undefined ? [] : [found]) {
+        const fields = reference?.['@'] ?? {};
+        hits.push({
+          object_type: fields['adtcore:type'],
+          object_name: String(fields['adtcore:name'] ?? '').toUpperCase(),
+          uri: fields['adtcore:uri'],
+          package: fields['adtcore:packageName'],
+        });
+      }
+    }
+    const name = String(entry.name ?? '').toUpperCase();
+    hitsByName.set(name, [...(hitsByName.get(name) ?? []), ...hits]);
+  }
+  return searches.map((search) => ({
+    wanted: search,
+    target: targetOfHit(
+      search,
+      (hitsByName.get(search.name) ?? []).filter((hit) => hit.object_name === search.name),
+    ),
+  }));
+}
+
+// ---- the development: what is inside, and where the walk stops ----------------
+
+/**
+ * A package's facts, read once: { type, super, subpackages }. A package
+ * nobody can read is taken as having no super package and no subpackages.
+ */
+const packageFacts = new Map();
+/** What the development could not read: a package, a request. */
+const developmentGaps = [];
+async function packageOf(name, key) {
+  if (packageFacts.has(name)) return packageFacts.get(name);
+  let facts;
+  try {
+    const read = await call(
+    'GetPackage',
+      { package_name: name, detail: 'medium' },
+      key,
+    );
+    const metadata = read.metadata ?? read;
+    facts = {
+      type: String(metadata.package_type ?? '').toLowerCase(),
+      super: metadata.super_package ? String(metadata.super_package).toUpperCase() : undefined,
+      subpackages: (metadata.sub_packages ?? [])
+        .map((sub) => String(sub.name ?? '').toUpperCase())
+        .filter((sub) => sub !== ''),
+    };
+  } catch (error) {
+    facts = { type: '', super: undefined, subpackages: [] };
+    developmentGaps.push({ package: name, code: 'package_unread', message: String(error?.message ?? error) });
+  }
+  packageFacts.set(name, facts);
+  return facts;
+}
+
+/**
+ * The main package above \`name\`: climbing super packages while the super
+ * package is not a structure package; a main package stops the climb.
+ */
+async function mainPackageOf(name) {
+  let current = name;
+  for (;;) {
+    const facts = await packageOf(current, 0);
+    if (facts.type === 'main' || facts.super === undefined) return current;
+    const above = await packageOf(facts.super, 0);
+    if (above.type === 'structure') return current;
+    current = facts.super;
+  }
+}
+
+/** \`roots\` with all their subpackages, each package read once, the reads of one level in parallel. */
+async function hierarchyOf(roots) {
+  const all = new Set();
+  let level = roots.filter((name) => !all.has(name));
+  for (const name of level) all.add(name);
+  while (level.length > 0) {
+    const facts = await inLanes(level, (name, key) => packageOf(name, key));
+    const next = [];
+    for (const each of facts) {
+      for (const sub of each.subpackages) {
+        if (!all.has(sub)) {
+          all.add(sub);
+          next.push(sub);
+        }
+      }
+    }
+    level = next;
+  }
+  return all;
+}
+
+/** An object name's namespace: \`/NS/\` for a name in one, \`Z\` or \`Y\` for a customer name, else none (standard). */
+function namespaceOf(name) {
+  if (name.startsWith('/')) {
+    const end = name.indexOf('/', 1);
+    return end === -1 ? undefined : name.slice(0, end + 1);
+  }
+  if (name.startsWith('Z') || name.startsWith('Y')) return name[0];
+  return undefined;
+}
+
+/** Every entry of the development's requests, as they list it: { pgmid, type, name, request }. */
+const requestEntries = [];
+
+/** The objects of a transport, as the corpus reads them: { type, name }; a function module's group found by a search. */
+async function transportObjects(number, key) {
+  const read = await call(
+    'ReadTransportObjects',
+    { transport_number: number, detail: 'medium' },
+    key,
+  );
+  const objects = [];
+  for (const entry of read.objects ?? []) {
+    const pgmid = String(entry.pgmid ?? 'R3TR').toUpperCase();
+    const type = String(entry.type ?? '').toUpperCase();
+    const name = String(entry.name ?? '').toUpperCase();
+    requestEntries.push({ pgmid, type, name, request: number });
+    if (pgmid === 'R3TR' && READ_TYPES[type] !== undefined) objects.push({ type: READ_TYPES[type], name });
+    else if (pgmid === 'LIMU' && CLASS_PARTS.has(type)) objects.push({ type: 'CLAS/OC', name: name.slice(0, 30).trim() });
+    else if (pgmid === 'LIMU' && type === 'FUNC') objects.push({ type: 'FUNC', name });
+  }
+  const functions = objects.filter((object) => object.type === 'FUNC');
+  for (const answer of await resolveAll(functions.map((object) => ({ how: 'function', name: object.name })))) {
+    if (answer.target !== undefined) objects.push({ type: answer.target.type, name: answer.target.name });
+  }
+  return objects.filter((object) => object.type !== 'FUNC');
+}
+
+/**
+ * The development around \`root\` ({ type, name, package }), each part the
+ * caller's where given (\`given\`: { packages, transports, namespace }):
+ * the package hierarchy (the root's main package with its subpackages),
+ * the namespace (the root's), and the objects of its transport requests
+ * (the requests in the root's version history, where the set reads one).
+ */
+async function developmentOf(root, given) {
+  const namespace = given?.namespace !== undefined ? String(given.namespace).toUpperCase() : namespaceOf(root.name);
+  let packages;
+  if (Array.isArray(given?.packages)) {
+    packages = await hierarchyOf(given.packages.map((name) => String(name).toUpperCase()));
+  } else if (root.package !== undefined) {
+    packages = await hierarchyOf([await mainPackageOf(root.package)]);
+  } else {
+    packages = new Set();
+  }
+  const transports = Array.isArray(given?.transports)
+    ? given.transports.map((number) => String(number).toUpperCase())
+    : await transportsOf(root);
+  const requested = new Set();
+  const lists = await inLanes(transports, async (number, key) => {
+    try {
+      return await transportObjects(number, key);
+    } catch (error) {
+      developmentGaps.push({ transport: number, code: 'transport_unread', message: String(error?.message ?? error) });
+      return [];
+    }
+  });
+  for (const list of lists) {
+    for (const object of list) requested.add(\`\${object.type} \${object.name}\`);
+  }
+  return { packages, namespace, transports, requested, verdicts: new Map() };
+}
+
+/**
+ * Whether an object ({ type, name, package }) is inside \`development\`: in
+ * its package hierarchy, or in one of its requests and in its namespace —
+ * an object merely locked in a request with the development's is not.
+ */
+function inside(development, object) {
+  if (object.package !== undefined && object.package !== null && development.packages.has(String(object.package).toUpperCase())) {
+    return true;
+  }
+  if (development.namespace === undefined || !object.name.startsWith(development.namespace)) return false;
+  return development.requested.has(\`\${object.type} \${object.name}\`);
+}
+
+/** The development as the index keeps it. */
+const developmentEntry = (development) => ({
+  packages: [...development.packages].sort(),
+  namespace: development.namespace ?? null,
+  transports: development.transports,
+  requested: [...development.requested].sort(),
+});
+
+/** The requests in the root's version history (GetObjectVersions): none for a type without one. */
+async function transportsOf(root) {
+  const kinds = { 'CLAS/OC': 'class', 'INTF/OI': 'interface', 'PROG/P': 'program' };
+  const kind = kinds[root.type];
+  if (kind === undefined) return [];
+  try {
+    const read = await call('GetObjectVersions', { object_type: kind, object_name: root.name, detail: 'medium' }, 0);
+    return [
+      ...new Set(
+        (read.versions ?? [])
+          .map((version) => String(version.transportRequest ?? '').toUpperCase())
+          .filter((number) => number !== ''),
+      ),
+    ];
+  } catch (error) {
+    developmentGaps.push({ object: \`\${root.type} \${root.name}\`, code: 'versions_unread', message: String(error?.message ?? error) });
+    return [];
+  }
+}
+
+// ---- the requests a mark names: in the system, and the development's ---------
+
+/** What the marks of the development's sources counted: found, counted, and dropped by rule. */
+const markers = { found: 0, counted: 0, dropped_not_in_system: 0, dropped_foreign: 0, checked_by: null };
+
+/** Whether \`text\` holds only upper-case letters, digits and \`extra\`'s characters, and is not empty. */
+function plainName(text, extra) {
+  if (text === '' || text.length > 40) return false;
+  for (const character of text) {
+    const letter = character >= 'A' && character <= 'Z';
+    const digit = character >= '0' && character <= '9';
+    if (!letter && !digit && !extra.includes(character)) return false;
+  }
+  return true;
+}
+
+/**
+ * The rows of an SQL read (the set's), or undefined where the set serves
+ * none or it answers an error: the caller then does without it.
+ */
+async function sqlRows(sql, rows) {
+  const answer = await mcp.call(
+    'GetSqlQuery',
+    { sql_query: sql, row_number: rows },
+    { session: 0 },
+  );
+  if (answer.isError) return undefined;
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    return structured.kind === 'answer' ? (structured.data?.rows ?? []) : undefined;
+  }
+  return JSON.parse(textOf(answer)).rows ?? [];
+}
+
+/**
+ * The requests among \`numbers\` the system holds, each with its parent
+ * request ('' for a request itself): one SQL read of E070 per hundred,
+ * undefined where the set reads no SQL.
+ */
+async function requestsBySql(numbers) {
+  const found = new Map();
+  for (let at = 0; at < numbers.length; at += 100) {
+    const chunk = numbers.slice(at, at + 100);
+    const rows = await sqlRows(
+      \`SELECT trkorr, strkorr FROM e070 WHERE trkorr IN ( \${chunk.map((number) => \`'\${number}'\`).join(', ')} )\`,
+      chunk.length,
+    );
+    if (rows === undefined) return undefined;
+    for (const row of rows) {
+      found.set(String(row.TRKORR ?? '').toUpperCase(), String(row.STRKORR ?? '').toUpperCase());
+    }
+  }
+  return found;
+}
+
+/** The same without SQL: one read of each request over the session keys; a read that fails is a request not in the system. */
+async function requestsOneByOne(numbers) {
+  const read = await inLanes(numbers, async (number, key) => {
+    try {
+      await call(
+    'ReadTransportObjects',
+    { transport_number: number, detail: 'medium' },
+        key,
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  });
+  const found = new Map();
+  numbers.forEach((number, at) => {
+    if (read[at]) found.set(number, '');
+  });
+  return found;
+}
+
+/**
+ * Checks the requests \`numbers\` the marks name, each once, into
+ * \`development.verdicts\`: \`own\` (in the system, and one of the
+ * development's requests or a task of one), \`foreign\` (in the system,
+ * another's) or \`missing\` (not in the system: a trace of a patch).
+ */
+async function checkRequests(development, numbers) {
+  const wanted = [...new Set(numbers)].filter((number) => !development.verdicts.has(number));
+  const shaped = wanted.filter((number) => plainName(number, ''));
+  for (const number of wanted) {
+    if (!shaped.includes(number)) development.verdicts.set(number, 'missing');
+  }
+  if (shaped.length === 0) return;
+  const owned = new Set(development.transports);
+  const asked = [...new Set([...shaped, ...development.transports.filter((number) => plainName(number, ''))])];
+  let found = await requestsBySql(asked);
+  if (found === undefined) {
+    markers.checked_by = 'reads';
+    found = await requestsOneByOne(shaped);
+  } else {
+    markers.checked_by = 'sql';
+    for (const number of development.transports) {
+      const parent = found.get(number);
+      if (parent !== undefined && parent !== '') owned.add(parent);
+    }
+  }
+  for (const number of shaped) {
+    const parent = found.get(number);
+    development.verdicts.set(
+      number,
+      parent === undefined ? 'missing' : owned.has(number) || (parent !== '' && owned.has(parent)) ? 'own' : 'foreign',
+    );
+  }
+}
+
+// ---- what the development changes in standard objects --------------------------
+
+/**
+ * The blocks the Modification Assistant marks in a source: each opened by
+ * \`*{   <KIND> <REQUEST> <n>\` and closed by \`*}   <KIND>\`, read by plain
+ * code: { kind, request, number, first_line, last_line, text }.
+ */
+function markedBlocks(text) {
+  const blocks = [];
+  let open;
+  text.split('\\n').forEach((line, at) => {
+    if (open === undefined) {
+      if (!line.startsWith('*{')) return;
+      const words = line
+        .slice(2)
+        .split(' ')
+        .flatMap((word) => word.split('\\t'))
+        .filter((word) => word !== '');
+      open = {
+        kind: String(words[0] ?? '').toUpperCase(),
+        request: String(words[1] ?? '').toUpperCase(),
+        number: words[2] ?? null,
+        first_line: at + 1,
+        lines: [line],
+      };
+      return;
+    }
+    open.lines.push(line);
+    if (line.startsWith('*}')) {
+      blocks.push({
+        kind: open.kind,
+        request: open.request,
+        number: open.number,
+        first_line: open.first_line,
+        last_line: at + 1,
+        text: open.lines.join('\\n'),
+      });
+      open = undefined;
+    }
+  });
+  return blocks;
+}
+
+/**
+ * The standard sources the development's requests carry (outside its
+ * namespace: an include or a program), each read once and its marked
+ * blocks checked: { object, own, foreign }, \`own\` the blocks of a request
+ * in the system that is the development's, \`foreign\` those of a request in
+ * the system that is another's; a block of a request not in the system (a
+ * trace of a patch) is dropped. A source with no block left is a gap: a
+ * change not marked (a direct update under a modification key) is not read
+ * by marks.
+ */
+async function modifiedSources() {
+  const seen = new Set();
+  const wanted = [];
+  for (const entry of requestEntries) {
+    if (development.namespace !== undefined && entry.name.startsWith(development.namespace)) continue;
+    const type = entry.type === 'REPS' ? 'PROG/I' : entry.type === 'PROG' && entry.pgmid === 'R3TR' ? 'PROG/P' : undefined;
+    if (type === undefined) {
+      if (entry.type === 'FUNC' || entry.type === 'METH') {
+        modificationGaps.push({ object_type: \`\${entry.pgmid} \${entry.type}\`, object_name: entry.name, code: 'modification_unread', message: 'its marks are not read for this kind of entry' });
+      }
+      continue;
+    }
+    const key = \`\${type} \${entry.name}\`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    wanted.push({ type, name: entry.name });
+  }
+  const read = await inLanes(wanted, async (object, key) => {
+    try {
+      const text = await callSource(
+        object.type === 'PROG/I' ? 'GetInclude' : 'GetProgram',
+        object.type === 'PROG/I' ? { include_name: object.name } : { program_name: object.name },
+        key,
+      );
+      return { object, text, blocks: markedBlocks(text) };
+    } catch (error) {
+      modificationGaps.push({ object_type: object.type, object_name: object.name, code: 'read_failed', message: String(error?.message ?? error) });
+      return undefined;
+    }
+  });
+  const sources = read.filter((each) => each !== undefined);
+  await checkRequests(
+    development,
+    sources.flatMap((each) => each.blocks.map((block) => block.request)),
+  );
+  const found = [];
+  for (const { object, text, blocks } of sources) {
+    markers.found += blocks.length;
+    const own = blocks.filter((block) => development.verdicts.get(block.request) === 'own');
+    const foreign = blocks.filter((block) => development.verdicts.get(block.request) === 'foreign');
+    markers.counted += own.length;
+    markers.dropped_foreign += foreign.length;
+    markers.dropped_not_in_system += blocks.length - own.length - foreign.length;
+    if (own.length === 0 && foreign.length === 0) {
+      modificationGaps.push({
+        object_type: object.type,
+        object_name: object.name,
+        code: 'modification_unmarked',
+        message: blocks.length === 0
+          ? 'no marked block: a change not marked is not read'
+          : 'no marked block of a request in the system: its marks are traces of patches',
+      });
+      continue;
+    }
+    found.push({ object, text, own, foreign });
+  }
+  return found;
+}
+
+/** A block as a development lists it: its kind, lines and request, no code. */
+const blockFacts = (block) => ({ kind: block.kind, first_line: block.first_line, last_line: block.last_line, request: block.request });
+
+/** What modifications and enhancements could not be read. */
+const modificationGaps = [];
+
+
+// ---- the development --------------------------------------------------------
+
+let root;
+if (args.root !== undefined) {
+  const type = String(args.root.type).toUpperCase();
+  const name = String(args.root.name).toUpperCase();
+  if (type === 'FUNC' || type === 'FUGR/FF') {
+    const [found] = await resolveAll([{ how: 'function', name }]);
+    if (found?.failed !== undefined) throw new Error(\`\${name}: \${found.failed}\`);
+    root = found?.target;
+    if (root === undefined) throw new Error(\`\${name}: no function module of that name was found\`);
+  } else {
+    root = { type: READ_TYPES[type] ?? type, name };
+  }
+  if (root.package === undefined) {
+    const known = (await packagesOf([root])).get(\`\${root.type} \${root.name}\`);
+    if (known !== undefined) root = { ...root, package: known };
+  }
+}
+const development = await developmentOf(root ?? { type: '', name: '' }, {
+  packages: args.packages,
+  transports: args.transports,
+  namespace: args.namespace,
+});
+const label =
+  args.name ??
+  (root !== undefined ? \`\${root.type.slice(0, 4)} \${root.name}\` : \`DEVC \${String(args.packages[0]).toUpperCase()}\`);
+
+// ---- its members ---------------------------------------------------------------
+
+/** The members by \`MAIN NAME\`: { object_type, object_name, package, kind, requests }. */
+const members = new Map();
+function addMember(type, name, pkg, request) {
+  const key = \`\${type.slice(0, 4)} \${name}\`;
+  let member = members.get(key);
+  if (member === undefined) {
+    member = {
+      object_type: type,
+      object_name: name,
+      package: pkg ?? null,
+      kind: type.startsWith('ENHO') ? 'enhancement' : 'own',
+      requests: [],
+    };
+    members.set(key, member);
+  }
+  if (member.package === null && pkg) member.package = pkg;
+  if (request !== undefined && !member.requests.includes(request)) member.requests.push(request);
+  return member;
+}
+
+// The package hierarchy's objects, in one read of its packages' contents.
+if (development.packages.size > 0) {
+  const contents = await call(
+        'GetPackageContents',
+        { package_names: [...development.packages] },
+    0,
+  );
+  for (const listing of contents.packages ?? []) {
+    for (const item of listing.items ?? []) {
+      if (item.is_package) continue;
+      addMember(
+        String(item.object_type ?? ''),
+        String(item.object_name ?? '').toUpperCase(),
+        typeof item.package === 'string' ? item.package : listing.package_name,
+      );
+    }
+  }
+}
+
+// The requests' entries: an object of the hierarchy gets its requests; one
+// outside it is a member when it is in the namespace. A part of a class is
+// its class; another entry keeps its own type.
+for (const entry of requestEntries) {
+  const type =
+    entry.pgmid === 'LIMU' && CLASS_PARTS.has(entry.type)
+      ? 'CLAS/OC'
+      : entry.pgmid === 'R3TR'
+        ? (READ_TYPES[entry.type] ?? entry.type)
+        : \`\${entry.pgmid} \${entry.type}\`;
+  const name = entry.pgmid === 'LIMU' && CLASS_PARTS.has(entry.type) ? entry.name.slice(0, 30).trim() : entry.name;
+  const inNamespace = development.namespace !== undefined && name.startsWith(development.namespace);
+  if (members.has(\`\${type.slice(0, 4)} \${name}\`) || inNamespace) addMember(type, name, undefined, entry.request);
+}
+
+// ---- the enhancements: which tool, what they enhance -----------------------------
+
+const enhancements = [...members.values()].filter((member) => member.kind === 'enhancement');
+const named = enhancements.map((member) => member.object_name).filter((name) => plainName(name, '_/'));
+if (named.length > 0) {
+  const list = named.map((name) => \`'\${name}'\`).join(', ');
+  const headers = await sqlRows(
+    \`SELECT enhname, enhtooltype FROM enhheader WHERE version = 'A' AND enhname IN ( \${list} )\`,
+    named.length,
+  );
+  const hooked =
+    headers === undefined
+      ? undefined
+      : await sqlRows(
+          \`SELECT enhname, obj_type, obj_name, elemusage FROM enhobj WHERE version = 'A' AND enhname IN ( \${list} )\`,
+          named.length * 20,
+        );
+  if (headers === undefined || hooked === undefined) {
+    modificationGaps.push({
+      code: 'enhancement_kinds_unread',
+      message: 'no SQL read: which enhancement implementations are class enhancements, and what each enhances, is not known',
+    });
+  } else {
+    const byName = new Map(enhancements.map((member) => [member.object_name, member]));
+    for (const row of headers) {
+      const member = byName.get(String(row.ENHNAME ?? '').toUpperCase());
+      if (member !== undefined) member.tool = String(row.ENHTOOLTYPE ?? '');
+    }
+    for (const row of hooked) {
+      const member = byName.get(String(row.ENHNAME ?? '').toUpperCase());
+      if (member === undefined) continue;
+      member.objects = [
+        ...(member.objects ?? []),
+        { object_type: String(row.OBJ_TYPE ?? ''), object_name: String(row.OBJ_NAME ?? ''), usage: String(row.ELEMUSAGE ?? '') },
+      ];
+    }
+    for (const member of enhancements) {
+      if (member.tool !== 'CLASENH') continue;
+      modificationGaps.push({
+        object_type: 'ENHO',
+        object_name: member.object_name,
+        code: 'enhancement_unread',
+        message: 'a class enhancement: no tool reads its code',
+      });
+    }
+  }
+}
+
+// ---- the modifications, by their marks -------------------------------------------
+
+const boundary = [];
+for (const { object, own, foreign } of await modifiedSources()) {
+  if (own.length > 0) {
+    const member = addMember(object.type, object.name, undefined, undefined);
+    member.kind = 'modification';
+    member.requests = [...new Set(own.map((block) => block.request))];
+    member.blocks = own.map(blockFacts);
+  }
+  if (foreign.length > 0) {
+    boundary.push({
+      object_type: object.type,
+      object_name: object.name,
+      kind: 'foreign-modification',
+      requests: [...new Set(foreign.map((block) => block.request))],
+      blocks: foreign.map(blockFacts),
+    });
+  }
+}
+
+// ---- the resource ----------------------------------------------------------------
+
+const listed = [...members.values()].sort((a, b) =>
+  a.kind === b.kind ? \`\${a.object_type} \${a.object_name}\`.localeCompare(\`\${b.object_type} \${b.object_name}\`) : a.kind.localeCompare(b.kind),
+);
+const gaps = [...developmentGaps, ...modificationGaps];
+const byKind = { own: 0, enhancement: 0, modification: 0 };
+for (const member of listed) byKind[member.kind] += 1;
+const saved = await call(
+  'WriteResource',
+  {
+    kind: 'transfer',
+    text: JSON.stringify({
+      name: label,
+      development: developmentEntry(development),
+      members: listed,
+      boundary,
+      markers,
+      requests_checked: Object.fromEntries(development.verdicts),
+      request_entries: requestEntries,
+      gaps,
+    }),
+    description: \`\${label} / development\`,
+    mime_type: 'application/json',
+  },
+  0,
+);
+
+return {
+  development_uri: saved.uri,
+  members: byKind,
+  boundary: boundary.length,
+  markers,
+  gaps: gaps.length,
+};
+`,
+  },
+  {
+    group: 'analytics',
+    set: 'core',
     name: 'excerpt',
     code: `/**
  * @summary Takes excerpts of a corpus's code from its resources alone, never
@@ -2921,7 +3967,10 @@ return {
  * package, and the include, line and statement it is on.
  * @arg [index] string The URI of a corpus index (index_uri): its classes, interfaces, programs and its function groups' function modules are the targets. Give this or targets.
  * @arg [targets] array Instead of index, the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search).
- * @arg [development] object The development the walk stays in, { packages, transports, namespace }, each optional (as the corpus takes it); default the index's, else the first target's. A user inside it is followed to the closure; a user outside it is shown with its call site, and its own users are not searched.
+ * @arg [development] string The URI of the development the walk stays in (development.js's development_uri, or a corpus index with one); default the index's, else the one around the first target, from packages, transports and namespace. A user inside it is followed to the closure; a user outside it is shown with its call site, and its own users are not searched.
+ * @arg [packages] array Without development: the development's packages, each with its subpackages (default the first target's main package).
+ * @arg [transports] array Without development: the development's transport requests (default those in the first target's version history, where the set reads one).
+ * @arg [namespace] string Without development: the development's namespace (default the first target's).
  * @arg [depth] number At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found.
  * @returns { graph_uri, targets, users, edges, gaps, by_depth }: the URI of the graph resource and its counts. The graph is JSON { targets, nodes, edges, gaps }, each edge { target, user, package, include, line, statement }; read it with ReadResource. The judgement of the impact is the reader's.
  * @calls ReadResource
@@ -3230,7 +4279,7 @@ async function developmentOf(root, given) {
   for (const list of lists) {
     for (const object of list) requested.add(\`\${object.type} \${object.name}\`);
   }
-  return { packages, namespace, transports, requested };
+  return { packages, namespace, transports, requested, verdicts: new Map() };
 }
 
 /**
@@ -3273,6 +4322,39 @@ async function transportsOf(root) {
     return [];
   }
 }
+
+/**
+ * The development a URI names: the \`development\` of a development
+ * resource (development.js) or of a corpus index, with the requests its
+ * marks were checked against and the entries of its requests, where it
+ * keeps them.
+ */
+async function developmentFrom(uri) {
+  const read = JSON.parse((await call('ReadResource', { uri }, 0)).text);
+  const entry = read.development;
+  if (entry === undefined || entry === null) throw new Error(\`\${uri}: this resource names no development\`);
+  for (const each of read.request_entries ?? []) requestEntries.push(each);
+  return {
+    packages: new Set(entry.packages),
+    namespace: entry.namespace ?? undefined,
+    transports: entry.transports,
+    requested: new Set(entry.requested),
+    verdicts: new Map(Object.entries(read.requests_checked ?? {})),
+    name: read.name,
+    members: read.members ?? [],
+  };
+}
+
+/**
+ * The development the args name around \`root\` ({ type, name, package }):
+ * the one \`development\` (a URI) names, else computed here from \`packages\`,
+ * \`transports\` and \`namespace\`, each defaulting to the root's.
+ */
+async function developmentArg(root) {
+  if (args.development !== undefined) return developmentFrom(String(args.development));
+  return developmentOf(root, { packages: args.packages, transports: args.transports, namespace: args.namespace });
+}
+
 
 // ---- the targets ------------------------------------------------------------
 
@@ -3336,12 +4418,15 @@ if (args.index !== undefined) {
 // ---- the development --------------------------------------------------------------
 
 let development;
-if (args.development === undefined && indexDevelopment !== undefined && indexDevelopment !== null) {
+if (args.development !== undefined) {
+  development = await developmentFrom(String(args.development));
+} else if (args.packages === undefined && args.transports === undefined && args.namespace === undefined && indexDevelopment !== undefined && indexDevelopment !== null) {
   development = {
     packages: new Set(indexDevelopment.packages),
     namespace: indexDevelopment.namespace ?? undefined,
     transports: indexDevelopment.transports,
     requested: new Set(indexDevelopment.requested),
+    verdicts: new Map(),
   };
 } else {
   const [first] = roots;
@@ -3353,9 +4438,9 @@ if (args.development === undefined && indexDevelopment !== undefined && indexDev
         : { type: first.object_type, name: first.object_name };
   if (anchor !== undefined) {
     const found = await packagesOf([anchor]);
-    development = await developmentOf({ ...anchor, package: found.get(\`\${anchor.type} \${anchor.name}\`) }, args.development);
+    development = await developmentArg({ ...anchor, package: found.get(\`\${anchor.type} \${anchor.name}\`) });
   } else {
-    development = { packages: new Set(), namespace: undefined, transports: [], requested: new Set() };
+    development = { packages: new Set(), namespace: undefined, transports: [], requested: new Set(), verdicts: new Map() };
   }
 }
 
@@ -4083,11 +5168,14 @@ return {
  * block, FORM and function module, a resource per object with its outline
  * and the list of its units, the dynamic-call candidates, and an index of
  * the objects.
- * @arg package string The package whose objects are read; give this, objects or root.
+ * @arg package string The package whose objects are read; give this, objects, transport, root or development.
  * @arg [objects] array Instead of package, the objects to read, each { type, name }: type CLAS, INTF, PROG or FUGR (or CLAS/OC, INTF/OI, PROG/P, FUGR/F).
  * @arg [transport] string Instead of package, a transport request (or task): its objects are the corpus — one development. An entry for a part of a class reads the class; one for a function module, its function group.
  * @arg [root] object Instead of package, the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it, then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces, a report's logical database), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed.
- * @arg [development] object With root: the development the walk stays in, { packages, transports, namespace }, each optional: its packages (each with its subpackages; default the root's main package), its transport requests (default those in the root's version history, where the set reads one) and its namespace (default the root's: /NS/, Z or Y; none for standard). An object is inside when its package is in the hierarchy, or when it is in one of the requests and in the namespace.
+ * @arg [development] string The URI of a development (development.js's development_uri, or a corpus index with one). Alone: its objects are the corpus, with its modifications and enhancements. With root: the development the walk stays in. An object is inside when its package is in the hierarchy, or when it is in one of the requests and in the namespace.
+ * @arg [packages] array With root and no development: the development's packages, each with its subpackages (default the root's main package).
+ * @arg [transports] array With root and no development: the development's transport requests (default those in the root's version history, where the set reads one).
+ * @arg [namespace] string With root and no development: the development's namespace (default the root's: /NS/, Z or Y; none for standard).
  * @arg [depth] number With root: at most this many hops of references (0 reads the root alone); absent, the walk goes on inside the development until it finds no new object.
  * @arg [subpackages] boolean With package: read its subpackages' objects too (default false).
  * @arg [name] string The corpus's name, which starts the description of its index, candidates and graphs (default DEVC <package>, or the first object).
@@ -4095,7 +5183,9 @@ return {
  * @calls HandlerGet
  * @calls HandlerGetPartial
  * @calls HandlerSystem
+ * @calls ReadResource
  * @calls WriteResource
+ * @calls [HandlerGetData]
  * @set compact
  * @group analytics
  */
@@ -4103,8 +5193,11 @@ return {
 /** The session keys the script uses: 0 .. mcp.parallelCalls - 1, the run's bound. */
 const parallel = mcp.parallelCalls;
 const scopes = [args.package, args.objects, args.root, args.transport].filter((given) => given !== undefined);
-if (scopes.length !== 1) {
-  throw new Error('give package, objects, root or transport, one of them');
+if (scopes.length > 1 || (scopes.length === 0 && args.development === undefined)) {
+  throw new Error('give package, objects, root, transport or development, one of them');
+}
+if (args.development !== undefined && scopes.length === 1 && args.root === undefined) {
+  throw new Error('development goes alone, or with root');
 }
 /** With root: the hops to follow; undefined, every hop until no new object is found. */
 const depthLimit = args.depth;
@@ -4563,6 +5656,8 @@ if (args.root !== undefined) {
     if (answer.target !== undefined) add(answer.target.type, answer.target.name);
     else notRead.push({ type: 'LIMU FUNC', name: answer.wanted.name, reason: answer.failed ?? 'its function group was not found' });
   }
+} else if (args.development !== undefined) {
+  corpus = args.name ?? 'the development';
 } else if (args.package !== undefined) {
   const pkg = String(args.package).toUpperCase();
   corpus = args.name ?? \`DEVC \${pkg}\`;
@@ -5223,7 +6318,7 @@ async function developmentOf(root, given) {
   for (const list of lists) {
     for (const object of list) requested.add(\`\${object.type} \${object.name}\`);
   }
-  return { packages, namespace, transports, requested };
+  return { packages, namespace, transports, requested, verdicts: new Map() };
 }
 
 /**
@@ -5253,6 +6348,117 @@ const developmentEntry = (development) => ({
  */
 async function transportsOf() {
   return [];
+}
+
+// ---- the requests a mark names: in the system, and the development's ---------
+
+/** What the marks of the development's sources counted: found, counted, and dropped by rule. */
+const markers = { found: 0, counted: 0, dropped_not_in_system: 0, dropped_foreign: 0, checked_by: null };
+
+/** Whether \`text\` holds only upper-case letters, digits and \`extra\`'s characters, and is not empty. */
+function plainName(text, extra) {
+  if (text === '' || text.length > 40) return false;
+  for (const character of text) {
+    const letter = character >= 'A' && character <= 'Z';
+    const digit = character >= '0' && character <= '9';
+    if (!letter && !digit && !extra.includes(character)) return false;
+  }
+  return true;
+}
+
+/**
+ * The rows of an SQL read (the set's), or undefined where the set serves
+ * none or it answers an error: the caller then does without it.
+ */
+async function sqlRows(sql, rows) {
+  const answer = await mcp.call(
+    'HandlerGetData',
+    { sql_query: sql, max_rows: rows },
+    { session: 0 },
+  );
+  if (answer.isError) return undefined;
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    return structured.kind === 'answer' ? (structured.data?.rows ?? []) : undefined;
+  }
+  return JSON.parse(textOf(answer)).rows ?? [];
+}
+
+/**
+ * The requests among \`numbers\` the system holds, each with its parent
+ * request ('' for a request itself): one SQL read of E070 per hundred,
+ * undefined where the set reads no SQL.
+ */
+async function requestsBySql(numbers) {
+  const found = new Map();
+  for (let at = 0; at < numbers.length; at += 100) {
+    const chunk = numbers.slice(at, at + 100);
+    const rows = await sqlRows(
+      \`SELECT trkorr, strkorr FROM e070 WHERE trkorr IN ( \${chunk.map((number) => \`'\${number}'\`).join(', ')} )\`,
+      chunk.length,
+    );
+    if (rows === undefined) return undefined;
+    for (const row of rows) {
+      found.set(String(row.TRKORR ?? '').toUpperCase(), String(row.STRKORR ?? '').toUpperCase());
+    }
+  }
+  return found;
+}
+
+/** The same without SQL: one read of each request over the session keys; a read that fails is a request not in the system. */
+async function requestsOneByOne(numbers) {
+  const read = await inLanes(numbers, async (number, key) => {
+    try {
+      await call(
+    'HandlerGet',
+    { object_type: 'TRANSPORT', transport_number: number, detail: 'medium' },
+        key,
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  });
+  const found = new Map();
+  numbers.forEach((number, at) => {
+    if (read[at]) found.set(number, '');
+  });
+  return found;
+}
+
+/**
+ * Checks the requests \`numbers\` the marks name, each once, into
+ * \`development.verdicts\`: \`own\` (in the system, and one of the
+ * development's requests or a task of one), \`foreign\` (in the system,
+ * another's) or \`missing\` (not in the system: a trace of a patch).
+ */
+async function checkRequests(development, numbers) {
+  const wanted = [...new Set(numbers)].filter((number) => !development.verdicts.has(number));
+  const shaped = wanted.filter((number) => plainName(number, ''));
+  for (const number of wanted) {
+    if (!shaped.includes(number)) development.verdicts.set(number, 'missing');
+  }
+  if (shaped.length === 0) return;
+  const owned = new Set(development.transports);
+  const asked = [...new Set([...shaped, ...development.transports.filter((number) => plainName(number, ''))])];
+  let found = await requestsBySql(asked);
+  if (found === undefined) {
+    markers.checked_by = 'reads';
+    found = await requestsOneByOne(shaped);
+  } else {
+    markers.checked_by = 'sql';
+    for (const number of development.transports) {
+      const parent = found.get(number);
+      if (parent !== undefined && parent !== '') owned.add(parent);
+    }
+  }
+  for (const number of shaped) {
+    const parent = found.get(number);
+    development.verdicts.set(
+      number,
+      parent === undefined ? 'missing' : owned.has(number) || (parent !== '' && owned.has(parent)) ? 'own' : 'foreign',
+    );
+  }
 }
 
 // ---- what the development changes in standard objects --------------------------
@@ -5299,15 +6505,16 @@ function markedBlocks(text) {
 }
 
 /**
- * The modifications the development's requests carry: each standard
- * include or program of a request (outside the namespace) read once, its
- * marked blocks of the development's requests its modification units; the
- * rest of it one step outside the development. A source without a marked
- * block of the development is a gap: a change not marked (a direct update
- * under a modification key) is not read by marks.
+ * The standard sources the development's requests carry (outside its
+ * namespace: an include or a program), each read once and its marked
+ * blocks checked: { object, own, foreign }, \`own\` the blocks of a request
+ * in the system that is the development's, \`foreign\` those of a request in
+ * the system that is another's; a block of a request not in the system (a
+ * trace of a patch) is dropped. A source with no block left is a gap: a
+ * change not marked (a direct update under a modification key) is not read
+ * by marks.
  */
-async function readModifications() {
-  const own = new Set(development.transports);
+async function modifiedSources() {
   const seen = new Set();
   const wanted = [];
   for (const entry of requestEntries) {
@@ -5324,28 +6531,101 @@ async function readModifications() {
     seen.add(key);
     wanted.push({ type, name: entry.name });
   }
-  return inLanes(wanted, async (object, key) => {
-    let text;
+  const read = await inLanes(wanted, async (object, key) => {
     try {
-      text = await callSource(
+      const text = await callSource(
         'HandlerGet',
         object.type === 'PROG/I'
           ? { object_type: 'INCLUDE', include_name: object.name }
           : { object_type: 'PROGRAM', program_name: object.name },
         key,
       );
+      return { object, text, blocks: markedBlocks(text) };
     } catch (error) {
       modificationGaps.push({ object_type: object.type, object_name: object.name, code: 'read_failed', message: String(error?.message ?? error) });
       return undefined;
     }
-    const blocks = markedBlocks(text).filter((block) => own.has(block.request));
-    if (blocks.length === 0) {
-      modificationGaps.push({ object_type: object.type, object_name: object.name, code: 'modification_unmarked', message: 'no marked block of the development: a change not marked is not read' });
-      return undefined;
+  });
+  const sources = read.filter((each) => each !== undefined);
+  await checkRequests(
+    development,
+    sources.flatMap((each) => each.blocks.map((block) => block.request)),
+  );
+  const found = [];
+  for (const { object, text, blocks } of sources) {
+    markers.found += blocks.length;
+    const own = blocks.filter((block) => development.verdicts.get(block.request) === 'own');
+    const foreign = blocks.filter((block) => development.verdicts.get(block.request) === 'foreign');
+    markers.counted += own.length;
+    markers.dropped_foreign += foreign.length;
+    markers.dropped_not_in_system += blocks.length - own.length - foreign.length;
+    if (own.length === 0 && foreign.length === 0) {
+      modificationGaps.push({
+        object_type: object.type,
+        object_name: object.name,
+        code: 'modification_unmarked',
+        message: blocks.length === 0
+          ? 'no marked block: a change not marked is not read'
+          : 'no marked block of a request in the system: its marks are traces of patches',
+      });
+      continue;
     }
+    found.push({ object, text, own, foreign });
+  }
+  return found;
+}
+
+/** A block as a development lists it: its kind, lines and request, no code. */
+const blockFacts = (block) => ({ kind: block.kind, first_line: block.first_line, last_line: block.last_line, request: block.request });
+
+/** What modifications and enhancements could not be read. */
+const modificationGaps = [];
+
+
+/**
+ * The development a URI names: the \`development\` of a development
+ * resource (development.js) or of a corpus index, with the requests its
+ * marks were checked against and the entries of its requests, where it
+ * keeps them.
+ */
+async function developmentFrom(uri) {
+  const read = JSON.parse((await call('ReadResource', { uri }, 0)).text);
+  const entry = read.development;
+  if (entry === undefined || entry === null) throw new Error(\`\${uri}: this resource names no development\`);
+  for (const each of read.request_entries ?? []) requestEntries.push(each);
+  return {
+    packages: new Set(entry.packages),
+    namespace: entry.namespace ?? undefined,
+    transports: entry.transports,
+    requested: new Set(entry.requested),
+    verdicts: new Map(Object.entries(read.requests_checked ?? {})),
+    name: read.name,
+    members: read.members ?? [],
+  };
+}
+
+/**
+ * The development the args name around \`root\` ({ type, name, package }):
+ * the one \`development\` (a URI) names, else computed here from \`packages\`,
+ * \`transports\` and \`namespace\`, each defaulting to the root's.
+ */
+async function developmentArg(root) {
+  if (args.development !== undefined) return developmentFrom(String(args.development));
+  return developmentOf(root, { packages: args.packages, transports: args.transports, namespace: args.namespace });
+}
+
+/**
+ * The modifications as corpus units: each marked block of the
+ * development's requests a unit, the rest of the source one step outside
+ * the development; a source marked by another development's requests
+ * alone is listed outside it as a foreign modification, no code read.
+ */
+async function readModifications() {
+  const sources = await modifiedSources();
+  return inLanes(sources, async ({ object, own, foreign }, key) => {
     const main = object.type.slice(0, 4);
     const units = [];
-    for (const block of blocks) {
+    for (const block of own) {
       const unit = \`\${main} \${object.name} / modification \${block.first_line}\`;
       const description = \`\${unit}: \${block.kind} \${block.request}\`;
       const uri = await write(block.text, description, 'text/plain', key);
@@ -5364,13 +6644,30 @@ async function readModifications() {
         segments: [{ include: object.name, first_line: block.first_line, last_line: block.last_line, unit_line: 1 }],
       });
     }
-    const description = \`\${main} \${object.name} / object \${object.name}: modifications, outside the development\`;
-    const uri = await write(JSON.stringify({ object_type: object.type, object_name: object.name, boundary: true, elements: [], declarations: [], units }), description, 'application/json', key);
+    const kind = own.length > 0 ? 'modification' : 'foreign-modification';
+    const description =
+      kind === 'modification'
+        ? \`\${main} \${object.name} / object \${object.name}: modifications, outside the development\`
+        : \`\${main} \${object.name} / object \${object.name}: modified by another development's requests\`;
+    const uri = await write(
+      JSON.stringify({
+        object_type: object.type,
+        object_name: object.name,
+        boundary: true,
+        elements: [],
+        declarations: [],
+        units,
+        foreign_blocks: foreign.map(blockFacts),
+      }),
+      description,
+      'application/json',
+      key,
+    );
     return {
       item: { ...object },
       depth: null,
       boundary: true,
-      kind: 'modification',
+      kind,
       changes: \`\${object.type} \${object.name}\`,
       object: { object_type: object.type, object_name: object.name, uri, description, units: units.length },
       units,
@@ -5380,9 +6677,6 @@ async function readModifications() {
     };
   });
 }
-
-/** What modifications and enhancements could not be read. */
-const modificationGaps = [];
 
 /**
  * The enhancement implementations in the development's package hierarchy
@@ -5477,7 +6771,7 @@ if (args.root !== undefined) {
     const known = found.get(objectKey(root));
     if (known !== undefined) root = { ...root, package: known };
   }
-  development = await developmentOf(root, args.development);
+  development = await developmentArg(root);
   const visited = new Set();
   const resolutions = new Map();
   let level = [{ ...root, via: null }];
@@ -5567,6 +6861,31 @@ if (args.root !== undefined) {
   const enhancements = (await readEnhancements(boundaries)).filter((each) => each !== undefined);
   results.push(...enhancements);
   results.push(...(await unreadEnhancements(new Set(enhancements.map((each) => each.item.name)))));
+} else if (args.development !== undefined) {
+  // The development's own objects of code, then what it changes in
+  // standard objects: its modifications and its enhancements, unread.
+  development = await developmentFrom(String(args.development));
+  if (args.name === undefined && development.name !== undefined) corpus = development.name;
+  for (const member of development.members) {
+    if (member.kind !== 'own') continue;
+    if (READ_CODES.has(member.object_type)) {
+      objects.push({ type: member.object_type, name: member.object_name, ...(member.package ? { package: member.package } : {}) });
+    } else {
+      notRead.push({ type: member.object_type, name: member.object_name, reason: 'no units of code read for this type' });
+    }
+  }
+  results.push(
+    ...(await inLanes(objects, async (object, key) => {
+      try {
+        return { item: object, depth: 0, ...(await readObject(object, key)) };
+      } catch (error) {
+        walkGaps.push({ object_type: object.type, object_name: object.name, code: 'read_failed', message: String(error?.message ?? error) });
+        return undefined;
+      }
+    })).filter((each) => each !== undefined),
+  );
+  results.push(...(await readModifications()));
+  results.push(...(await unreadEnhancements(new Set())));
 } else {
   results.push(
     ...(await inLanes(objects, async (object, key) => ({ item: object, depth: 0, ...(await readObject(object, key)) }))),
@@ -5596,7 +6915,9 @@ const indexUri = await write(
     scope:
       args.root !== undefined
         ? { root: { type: String(args.root.type).toUpperCase(), name: String(args.root.name).toUpperCase() }, depth: depthLimit ?? null }
-        : args.transport !== undefined
+        : args.development !== undefined
+          ? { development: String(args.development) }
+          : args.transport !== undefined
           ? { transport: String(args.transport).toUpperCase() }
           : args.package !== undefined
           ? { package: String(args.package).toUpperCase(), subpackages: args.subpackages === true }
@@ -5612,7 +6933,10 @@ const indexUri = await write(
     })),
     ...(args.root !== undefined
       ? { development: developmentEntry(development), by_depth: byDepth, not_followed: unresolved }
-      : {}),
+      : args.development !== undefined
+        ? { development: developmentEntry(development) }
+        : {}),
+    ...(development !== undefined ? { markers } : {}),
     candidates_uri: candidatesUri,
     not_read: notRead,
     gaps,
@@ -6148,6 +7472,767 @@ return { graph_uri: saved.uri, nodes: graph.nodes.length, edges: graph.edges.len
   {
     group: 'analytics',
     set: 'compact',
+    name: 'development',
+    code: `/**
+ * @summary Computes a development and writes it as a resource: its
+ * packages, namespace and transport requests, and its members — its own
+ * objects, its enhancement implementations, and the standard sources it
+ * modifies, each modification a block the Modification Assistant marked
+ * with one of its requests. A mark whose request is not in the system (a
+ * trace of a patch) is dropped; one of a request in the system that is not
+ * the development's is listed at the boundary as a foreign modification.
+ * @arg [root] object The object the development is around, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module); give this or packages.
+ * @arg [packages] array The development's packages, each with its subpackages (default the root's main package).
+ * @arg [transports] array The development's transport requests (default those in the root's version history, where the set reads one).
+ * @arg [namespace] string The development's namespace (default the root's: /NS/, Z or Y; none for standard).
+ * @arg [name] string The development's name, which starts its resource's description (default the root, else the first package).
+ * @returns { development_uri, members, boundary, markers, gaps }: the URI of the development resource and its counts — members by kind (own, enhancement, modification), foreign modifications at the boundary, and the marks found, counted and dropped by rule (not in the system, another development's). The resource is JSON { name, development, members, boundary, markers, requests_checked, request_entries, gaps }; give its URI to corpus or impact as development.
+ * @calls HandlerGet
+ * @calls HandlerSystem
+ * @calls WriteResource
+ * @calls [HandlerGetData]
+ * @set compact
+ * @group analytics
+ */
+
+/** The session keys the script uses: 0 .. mcp.parallelCalls - 1, the run's bound. */
+const parallel = mcp.parallelCalls;
+if (args.root === undefined && args.packages === undefined) {
+  throw new Error('give root or packages');
+}
+if (args.packages !== undefined && (!Array.isArray(args.packages) || args.packages.length === 0)) {
+  throw new Error('packages must be a list of at least one package');
+}
+
+// ---- calls and resources -------------------------------------------------
+
+function textOf(answer) {
+  return answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\\n');
+}
+
+/** A tool's answer: its structured data, else its text as JSON. Throws on an error. */
+async function call(tool, input, key) {
+  const answer = await mcp.call(tool, input, { session: key });
+  if (answer.isError) throw new Error(\`\${tool}: \${textOf(answer)}\`);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    if (structured.kind !== 'answer') {
+      throw new Error(\`\${tool}: \${JSON.stringify(structured.errors ?? structured)}\`);
+    }
+    return structured.data;
+  }
+  return JSON.parse(textOf(answer));
+}
+
+/** Runs \`work(item, key)\` over \`items\` on keys 0..parallel-1; results in order. */
+async function inLanes(items, work) {
+  const results = new Array(items.length);
+  let next = 0;
+  const lane = async (key) => {
+    while (next < items.length) {
+      const at = next;
+      next += 1;
+      results[at] = await work(items[at], key);
+    }
+  };
+  const lanes = [];
+  for (let key = 0; key < Math.min(parallel, items.length); key += 1) {
+    lanes.push(lane(key));
+  }
+  await Promise.all(lanes);
+  return results;
+}
+
+// ---- names and their objects ------------------------------------------------
+
+/** The group of a function module, from its URI (\`…/groups/<group>/fmodules/…\`). */
+function groupOf(item) {
+  const parts = String(item.uri ?? '').split('/');
+  const at = parts.indexOf('groups');
+  return at === -1 || parts[at + 1] === undefined ? undefined : decodeURIComponent(parts[at + 1]).toUpperCase();
+}
+
+/** What a hit names for a wanted name: a function module's group, an object, or a class or an interface; undefined for none. */
+function targetOfHit(search, hits) {
+  const packageOf = (hit) => (typeof hit.package === 'string' && hit.package !== '' ? { package: hit.package } : {});
+  if (search.how === 'function') {
+    const hit = hits.find((each) => each.object_type === 'FUGR/FF');
+    const group = hit === undefined ? undefined : groupOf(hit);
+    return group === undefined ? undefined : { type: 'FUGR/F', name: group, ...packageOf(hit) };
+  }
+  if (search.how === 'object') {
+    // A main type (ENHO) names every subtype of it.
+    const hit = hits.find((each) => each.object_type === search.type || String(each.object_type ?? '').startsWith(\`\${search.type}/\`));
+    return hit === undefined ? undefined : { type: search.type, name: search.name, ...packageOf(hit) };
+  }
+  const hit = hits.find((each) => each.object_type === 'CLAS/OC' || each.object_type === 'INTF/OI');
+  return hit === undefined ? undefined : { type: hit.object_type, name: hit.object_name, ...packageOf(hit) };
+}
+
+/** The type a search of \`search\` asks for. */
+function typeOfSearch(search) {
+  if (search.how === 'function') return 'FUGR/FF';
+  if (search.how === 'object') return search.type;
+  return undefined;
+}
+
+/** The packages of \`objects\` ({ type, name }), found by the set's search: a map \`TYPE NAME\` → package. */
+async function packagesOf(objects) {
+  const found = new Map();
+  const answers = await resolveAll(objects.map((object) => ({ how: 'object', type: object.type, name: object.name })));
+  for (const answer of answers) {
+    if (answer.target?.package !== undefined) found.set(\`\${answer.wanted.type} \${answer.wanted.name}\`, answer.target.package);
+  }
+  return found;
+}
+
+/** The object types a transport's R3TR entries read, and a class's LIMU parts. */
+const READ_TYPES = { CLAS: 'CLAS/OC', INTF: 'INTF/OI', PROG: 'PROG/P', FUGR: 'FUGR/F' };
+const CLASS_PARTS = new Set(['METH', 'CPUB', 'CPRO', 'CPRI', 'CLSD', 'CINC', 'CDEF', 'CLAS']);
+
+
+/**
+ * A source read's text: the structured part's, the JSON text's \`source\`, or
+ * the answer's text itself — a terse source read answers the code alone.
+ */
+async function callSource(tool, input, key) {
+  const answer = await mcp.call(tool, input, { session: key });
+  if (answer.isError) throw new Error(\`\${tool}: \${textOf(answer)}\`);
+  const structured = answer.structuredContent?.answer;
+  if (structured?.kind === 'answer') {
+    return String(structured.data?.source_part?.text ?? structured.data?.source ?? '');
+  }
+  const text = textOf(answer);
+  if (!text.startsWith('{')) return text;
+  const parsed = JSON.parse(text);
+  return typeof parsed.source === 'string' ? parsed.source : text;
+}
+
+/**
+ * Each wanted name's object, one search per name on keys 0..parallel-1
+ * (the compact set has no batch form of a search): \`{ wanted, target }\`,
+ * target undefined where nothing of that name was found; \`{ wanted,
+ * failed }\` where its search failed.
+ */
+async function resolveAll(searches) {
+  return inLanes(searches, async (search, key) => {
+    try {
+      const found = await call(
+        'HandlerSystem',
+        {
+          action: 'search_object',
+          object_name: search.name,
+          ...(typeOfSearch(search) === undefined ? {} : { object_type: typeOfSearch(search) }),
+        },
+        key,
+      );
+      const hits = found.items.filter((item) => String(item.object_name ?? '').toUpperCase() === search.name);
+      return { wanted: search, target: targetOfHit(search, hits) };
+    } catch (error) {
+      return { wanted: search, failed: String(error?.message ?? error) };
+    }
+  });
+}
+
+// ---- the development: what is inside, and where the walk stops ----------------
+
+/**
+ * A package's facts, read once: { type, super, subpackages }. A package
+ * nobody can read is taken as having no super package and no subpackages.
+ */
+const packageFacts = new Map();
+/** What the development could not read: a package, a request. */
+const developmentGaps = [];
+async function packageOf(name, key) {
+  if (packageFacts.has(name)) return packageFacts.get(name);
+  let facts;
+  try {
+    const read = await call(
+    'HandlerGet',
+      { object_type: 'PACKAGE', package_name: name, part: 'metadata', detail: 'medium' },
+      key,
+    );
+    const metadata = read.metadata ?? read;
+    facts = {
+      type: String(metadata.package_type ?? '').toLowerCase(),
+      super: metadata.super_package ? String(metadata.super_package).toUpperCase() : undefined,
+      subpackages: (metadata.sub_packages ?? [])
+        .map((sub) => String(sub.name ?? '').toUpperCase())
+        .filter((sub) => sub !== ''),
+    };
+  } catch (error) {
+    facts = { type: '', super: undefined, subpackages: [] };
+    developmentGaps.push({ package: name, code: 'package_unread', message: String(error?.message ?? error) });
+  }
+  packageFacts.set(name, facts);
+  return facts;
+}
+
+/**
+ * The main package above \`name\`: climbing super packages while the super
+ * package is not a structure package; a main package stops the climb.
+ */
+async function mainPackageOf(name) {
+  let current = name;
+  for (;;) {
+    const facts = await packageOf(current, 0);
+    if (facts.type === 'main' || facts.super === undefined) return current;
+    const above = await packageOf(facts.super, 0);
+    if (above.type === 'structure') return current;
+    current = facts.super;
+  }
+}
+
+/** \`roots\` with all their subpackages, each package read once, the reads of one level in parallel. */
+async function hierarchyOf(roots) {
+  const all = new Set();
+  let level = roots.filter((name) => !all.has(name));
+  for (const name of level) all.add(name);
+  while (level.length > 0) {
+    const facts = await inLanes(level, (name, key) => packageOf(name, key));
+    const next = [];
+    for (const each of facts) {
+      for (const sub of each.subpackages) {
+        if (!all.has(sub)) {
+          all.add(sub);
+          next.push(sub);
+        }
+      }
+    }
+    level = next;
+  }
+  return all;
+}
+
+/** An object name's namespace: \`/NS/\` for a name in one, \`Z\` or \`Y\` for a customer name, else none (standard). */
+function namespaceOf(name) {
+  if (name.startsWith('/')) {
+    const end = name.indexOf('/', 1);
+    return end === -1 ? undefined : name.slice(0, end + 1);
+  }
+  if (name.startsWith('Z') || name.startsWith('Y')) return name[0];
+  return undefined;
+}
+
+/** Every entry of the development's requests, as they list it: { pgmid, type, name, request }. */
+const requestEntries = [];
+
+/** The objects of a transport, as the corpus reads them: { type, name }; a function module's group found by a search. */
+async function transportObjects(number, key) {
+  const read = await call(
+    'HandlerGet',
+    { object_type: 'TRANSPORT', transport_number: number, detail: 'medium' },
+    key,
+  );
+  const objects = [];
+  for (const entry of read.objects ?? []) {
+    const pgmid = String(entry.pgmid ?? 'R3TR').toUpperCase();
+    const type = String(entry.type ?? '').toUpperCase();
+    const name = String(entry.name ?? '').toUpperCase();
+    requestEntries.push({ pgmid, type, name, request: number });
+    if (pgmid === 'R3TR' && READ_TYPES[type] !== undefined) objects.push({ type: READ_TYPES[type], name });
+    else if (pgmid === 'LIMU' && CLASS_PARTS.has(type)) objects.push({ type: 'CLAS/OC', name: name.slice(0, 30).trim() });
+    else if (pgmid === 'LIMU' && type === 'FUNC') objects.push({ type: 'FUNC', name });
+  }
+  const functions = objects.filter((object) => object.type === 'FUNC');
+  for (const answer of await resolveAll(functions.map((object) => ({ how: 'function', name: object.name })))) {
+    if (answer.target !== undefined) objects.push({ type: answer.target.type, name: answer.target.name });
+  }
+  return objects.filter((object) => object.type !== 'FUNC');
+}
+
+/**
+ * The development around \`root\` ({ type, name, package }), each part the
+ * caller's where given (\`given\`: { packages, transports, namespace }):
+ * the package hierarchy (the root's main package with its subpackages),
+ * the namespace (the root's), and the objects of its transport requests
+ * (the requests in the root's version history, where the set reads one).
+ */
+async function developmentOf(root, given) {
+  const namespace = given?.namespace !== undefined ? String(given.namespace).toUpperCase() : namespaceOf(root.name);
+  let packages;
+  if (Array.isArray(given?.packages)) {
+    packages = await hierarchyOf(given.packages.map((name) => String(name).toUpperCase()));
+  } else if (root.package !== undefined) {
+    packages = await hierarchyOf([await mainPackageOf(root.package)]);
+  } else {
+    packages = new Set();
+  }
+  const transports = Array.isArray(given?.transports)
+    ? given.transports.map((number) => String(number).toUpperCase())
+    : await transportsOf(root);
+  const requested = new Set();
+  const lists = await inLanes(transports, async (number, key) => {
+    try {
+      return await transportObjects(number, key);
+    } catch (error) {
+      developmentGaps.push({ transport: number, code: 'transport_unread', message: String(error?.message ?? error) });
+      return [];
+    }
+  });
+  for (const list of lists) {
+    for (const object of list) requested.add(\`\${object.type} \${object.name}\`);
+  }
+  return { packages, namespace, transports, requested, verdicts: new Map() };
+}
+
+/**
+ * Whether an object ({ type, name, package }) is inside \`development\`: in
+ * its package hierarchy, or in one of its requests and in its namespace —
+ * an object merely locked in a request with the development's is not.
+ */
+function inside(development, object) {
+  if (object.package !== undefined && object.package !== null && development.packages.has(String(object.package).toUpperCase())) {
+    return true;
+  }
+  if (development.namespace === undefined || !object.name.startsWith(development.namespace)) return false;
+  return development.requested.has(\`\${object.type} \${object.name}\`);
+}
+
+/** The development as the index keeps it. */
+const developmentEntry = (development) => ({
+  packages: [...development.packages].sort(),
+  namespace: development.namespace ?? null,
+  transports: development.transports,
+  requested: [...development.requested].sort(),
+});
+
+/**
+ * The requests in the root's version history: the compact set reads no
+ * version history, so none — give them as development.transports.
+ */
+async function transportsOf() {
+  return [];
+}
+
+// ---- the requests a mark names: in the system, and the development's ---------
+
+/** What the marks of the development's sources counted: found, counted, and dropped by rule. */
+const markers = { found: 0, counted: 0, dropped_not_in_system: 0, dropped_foreign: 0, checked_by: null };
+
+/** Whether \`text\` holds only upper-case letters, digits and \`extra\`'s characters, and is not empty. */
+function plainName(text, extra) {
+  if (text === '' || text.length > 40) return false;
+  for (const character of text) {
+    const letter = character >= 'A' && character <= 'Z';
+    const digit = character >= '0' && character <= '9';
+    if (!letter && !digit && !extra.includes(character)) return false;
+  }
+  return true;
+}
+
+/**
+ * The rows of an SQL read (the set's), or undefined where the set serves
+ * none or it answers an error: the caller then does without it.
+ */
+async function sqlRows(sql, rows) {
+  const answer = await mcp.call(
+    'HandlerGetData',
+    { sql_query: sql, max_rows: rows },
+    { session: 0 },
+  );
+  if (answer.isError) return undefined;
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    return structured.kind === 'answer' ? (structured.data?.rows ?? []) : undefined;
+  }
+  return JSON.parse(textOf(answer)).rows ?? [];
+}
+
+/**
+ * The requests among \`numbers\` the system holds, each with its parent
+ * request ('' for a request itself): one SQL read of E070 per hundred,
+ * undefined where the set reads no SQL.
+ */
+async function requestsBySql(numbers) {
+  const found = new Map();
+  for (let at = 0; at < numbers.length; at += 100) {
+    const chunk = numbers.slice(at, at + 100);
+    const rows = await sqlRows(
+      \`SELECT trkorr, strkorr FROM e070 WHERE trkorr IN ( \${chunk.map((number) => \`'\${number}'\`).join(', ')} )\`,
+      chunk.length,
+    );
+    if (rows === undefined) return undefined;
+    for (const row of rows) {
+      found.set(String(row.TRKORR ?? '').toUpperCase(), String(row.STRKORR ?? '').toUpperCase());
+    }
+  }
+  return found;
+}
+
+/** The same without SQL: one read of each request over the session keys; a read that fails is a request not in the system. */
+async function requestsOneByOne(numbers) {
+  const read = await inLanes(numbers, async (number, key) => {
+    try {
+      await call(
+    'HandlerGet',
+    { object_type: 'TRANSPORT', transport_number: number, detail: 'medium' },
+        key,
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  });
+  const found = new Map();
+  numbers.forEach((number, at) => {
+    if (read[at]) found.set(number, '');
+  });
+  return found;
+}
+
+/**
+ * Checks the requests \`numbers\` the marks name, each once, into
+ * \`development.verdicts\`: \`own\` (in the system, and one of the
+ * development's requests or a task of one), \`foreign\` (in the system,
+ * another's) or \`missing\` (not in the system: a trace of a patch).
+ */
+async function checkRequests(development, numbers) {
+  const wanted = [...new Set(numbers)].filter((number) => !development.verdicts.has(number));
+  const shaped = wanted.filter((number) => plainName(number, ''));
+  for (const number of wanted) {
+    if (!shaped.includes(number)) development.verdicts.set(number, 'missing');
+  }
+  if (shaped.length === 0) return;
+  const owned = new Set(development.transports);
+  const asked = [...new Set([...shaped, ...development.transports.filter((number) => plainName(number, ''))])];
+  let found = await requestsBySql(asked);
+  if (found === undefined) {
+    markers.checked_by = 'reads';
+    found = await requestsOneByOne(shaped);
+  } else {
+    markers.checked_by = 'sql';
+    for (const number of development.transports) {
+      const parent = found.get(number);
+      if (parent !== undefined && parent !== '') owned.add(parent);
+    }
+  }
+  for (const number of shaped) {
+    const parent = found.get(number);
+    development.verdicts.set(
+      number,
+      parent === undefined ? 'missing' : owned.has(number) || (parent !== '' && owned.has(parent)) ? 'own' : 'foreign',
+    );
+  }
+}
+
+// ---- what the development changes in standard objects --------------------------
+
+/**
+ * The blocks the Modification Assistant marks in a source: each opened by
+ * \`*{   <KIND> <REQUEST> <n>\` and closed by \`*}   <KIND>\`, read by plain
+ * code: { kind, request, number, first_line, last_line, text }.
+ */
+function markedBlocks(text) {
+  const blocks = [];
+  let open;
+  text.split('\\n').forEach((line, at) => {
+    if (open === undefined) {
+      if (!line.startsWith('*{')) return;
+      const words = line
+        .slice(2)
+        .split(' ')
+        .flatMap((word) => word.split('\\t'))
+        .filter((word) => word !== '');
+      open = {
+        kind: String(words[0] ?? '').toUpperCase(),
+        request: String(words[1] ?? '').toUpperCase(),
+        number: words[2] ?? null,
+        first_line: at + 1,
+        lines: [line],
+      };
+      return;
+    }
+    open.lines.push(line);
+    if (line.startsWith('*}')) {
+      blocks.push({
+        kind: open.kind,
+        request: open.request,
+        number: open.number,
+        first_line: open.first_line,
+        last_line: at + 1,
+        text: open.lines.join('\\n'),
+      });
+      open = undefined;
+    }
+  });
+  return blocks;
+}
+
+/**
+ * The standard sources the development's requests carry (outside its
+ * namespace: an include or a program), each read once and its marked
+ * blocks checked: { object, own, foreign }, \`own\` the blocks of a request
+ * in the system that is the development's, \`foreign\` those of a request in
+ * the system that is another's; a block of a request not in the system (a
+ * trace of a patch) is dropped. A source with no block left is a gap: a
+ * change not marked (a direct update under a modification key) is not read
+ * by marks.
+ */
+async function modifiedSources() {
+  const seen = new Set();
+  const wanted = [];
+  for (const entry of requestEntries) {
+    if (development.namespace !== undefined && entry.name.startsWith(development.namespace)) continue;
+    const type = entry.type === 'REPS' ? 'PROG/I' : entry.type === 'PROG' && entry.pgmid === 'R3TR' ? 'PROG/P' : undefined;
+    if (type === undefined) {
+      if (entry.type === 'FUNC' || entry.type === 'METH') {
+        modificationGaps.push({ object_type: \`\${entry.pgmid} \${entry.type}\`, object_name: entry.name, code: 'modification_unread', message: 'its marks are not read for this kind of entry' });
+      }
+      continue;
+    }
+    const key = \`\${type} \${entry.name}\`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    wanted.push({ type, name: entry.name });
+  }
+  const read = await inLanes(wanted, async (object, key) => {
+    try {
+      const text = await callSource(
+        'HandlerGet',
+        object.type === 'PROG/I'
+          ? { object_type: 'INCLUDE', include_name: object.name }
+          : { object_type: 'PROGRAM', program_name: object.name },
+        key,
+      );
+      return { object, text, blocks: markedBlocks(text) };
+    } catch (error) {
+      modificationGaps.push({ object_type: object.type, object_name: object.name, code: 'read_failed', message: String(error?.message ?? error) });
+      return undefined;
+    }
+  });
+  const sources = read.filter((each) => each !== undefined);
+  await checkRequests(
+    development,
+    sources.flatMap((each) => each.blocks.map((block) => block.request)),
+  );
+  const found = [];
+  for (const { object, text, blocks } of sources) {
+    markers.found += blocks.length;
+    const own = blocks.filter((block) => development.verdicts.get(block.request) === 'own');
+    const foreign = blocks.filter((block) => development.verdicts.get(block.request) === 'foreign');
+    markers.counted += own.length;
+    markers.dropped_foreign += foreign.length;
+    markers.dropped_not_in_system += blocks.length - own.length - foreign.length;
+    if (own.length === 0 && foreign.length === 0) {
+      modificationGaps.push({
+        object_type: object.type,
+        object_name: object.name,
+        code: 'modification_unmarked',
+        message: blocks.length === 0
+          ? 'no marked block: a change not marked is not read'
+          : 'no marked block of a request in the system: its marks are traces of patches',
+      });
+      continue;
+    }
+    found.push({ object, text, own, foreign });
+  }
+  return found;
+}
+
+/** A block as a development lists it: its kind, lines and request, no code. */
+const blockFacts = (block) => ({ kind: block.kind, first_line: block.first_line, last_line: block.last_line, request: block.request });
+
+/** What modifications and enhancements could not be read. */
+const modificationGaps = [];
+
+
+// ---- the development --------------------------------------------------------
+
+let root;
+if (args.root !== undefined) {
+  const type = String(args.root.type).toUpperCase();
+  const name = String(args.root.name).toUpperCase();
+  if (type === 'FUNC' || type === 'FUGR/FF') {
+    const [found] = await resolveAll([{ how: 'function', name }]);
+    if (found?.failed !== undefined) throw new Error(\`\${name}: \${found.failed}\`);
+    root = found?.target;
+    if (root === undefined) throw new Error(\`\${name}: no function module of that name was found\`);
+  } else {
+    root = { type: READ_TYPES[type] ?? type, name };
+  }
+  if (root.package === undefined) {
+    const known = (await packagesOf([root])).get(\`\${root.type} \${root.name}\`);
+    if (known !== undefined) root = { ...root, package: known };
+  }
+}
+const development = await developmentOf(root ?? { type: '', name: '' }, {
+  packages: args.packages,
+  transports: args.transports,
+  namespace: args.namespace,
+});
+const label =
+  args.name ??
+  (root !== undefined ? \`\${root.type.slice(0, 4)} \${root.name}\` : \`DEVC \${String(args.packages[0]).toUpperCase()}\`);
+
+// ---- its members ---------------------------------------------------------------
+
+/** The members by \`MAIN NAME\`: { object_type, object_name, package, kind, requests }. */
+const members = new Map();
+function addMember(type, name, pkg, request) {
+  const key = \`\${type.slice(0, 4)} \${name}\`;
+  let member = members.get(key);
+  if (member === undefined) {
+    member = {
+      object_type: type,
+      object_name: name,
+      package: pkg ?? null,
+      kind: type.startsWith('ENHO') ? 'enhancement' : 'own',
+      requests: [],
+    };
+    members.set(key, member);
+  }
+  if (member.package === null && pkg) member.package = pkg;
+  if (request !== undefined && !member.requests.includes(request)) member.requests.push(request);
+  return member;
+}
+
+// The package hierarchy's objects, in one read of its packages' contents.
+if (development.packages.size > 0) {
+  const contents = await call(
+        'HandlerGet',
+        { object_type: 'PACKAGE', part: 'contents', package_names: [...development.packages] },
+    0,
+  );
+  for (const listing of contents.packages ?? []) {
+    for (const item of listing.items ?? []) {
+      if (item.is_package) continue;
+      addMember(
+        String(item.object_type ?? ''),
+        String(item.object_name ?? '').toUpperCase(),
+        typeof item.package === 'string' ? item.package : listing.package_name,
+      );
+    }
+  }
+}
+
+// The requests' entries: an object of the hierarchy gets its requests; one
+// outside it is a member when it is in the namespace. A part of a class is
+// its class; another entry keeps its own type.
+for (const entry of requestEntries) {
+  const type =
+    entry.pgmid === 'LIMU' && CLASS_PARTS.has(entry.type)
+      ? 'CLAS/OC'
+      : entry.pgmid === 'R3TR'
+        ? (READ_TYPES[entry.type] ?? entry.type)
+        : \`\${entry.pgmid} \${entry.type}\`;
+  const name = entry.pgmid === 'LIMU' && CLASS_PARTS.has(entry.type) ? entry.name.slice(0, 30).trim() : entry.name;
+  const inNamespace = development.namespace !== undefined && name.startsWith(development.namespace);
+  if (members.has(\`\${type.slice(0, 4)} \${name}\`) || inNamespace) addMember(type, name, undefined, entry.request);
+}
+
+// ---- the enhancements: which tool, what they enhance -----------------------------
+
+const enhancements = [...members.values()].filter((member) => member.kind === 'enhancement');
+const named = enhancements.map((member) => member.object_name).filter((name) => plainName(name, '_/'));
+if (named.length > 0) {
+  const list = named.map((name) => \`'\${name}'\`).join(', ');
+  const headers = await sqlRows(
+    \`SELECT enhname, enhtooltype FROM enhheader WHERE version = 'A' AND enhname IN ( \${list} )\`,
+    named.length,
+  );
+  const hooked =
+    headers === undefined
+      ? undefined
+      : await sqlRows(
+          \`SELECT enhname, obj_type, obj_name, elemusage FROM enhobj WHERE version = 'A' AND enhname IN ( \${list} )\`,
+          named.length * 20,
+        );
+  if (headers === undefined || hooked === undefined) {
+    modificationGaps.push({
+      code: 'enhancement_kinds_unread',
+      message: 'no SQL read: which enhancement implementations are class enhancements, and what each enhances, is not known',
+    });
+  } else {
+    const byName = new Map(enhancements.map((member) => [member.object_name, member]));
+    for (const row of headers) {
+      const member = byName.get(String(row.ENHNAME ?? '').toUpperCase());
+      if (member !== undefined) member.tool = String(row.ENHTOOLTYPE ?? '');
+    }
+    for (const row of hooked) {
+      const member = byName.get(String(row.ENHNAME ?? '').toUpperCase());
+      if (member === undefined) continue;
+      member.objects = [
+        ...(member.objects ?? []),
+        { object_type: String(row.OBJ_TYPE ?? ''), object_name: String(row.OBJ_NAME ?? ''), usage: String(row.ELEMUSAGE ?? '') },
+      ];
+    }
+    for (const member of enhancements) {
+      if (member.tool !== 'CLASENH') continue;
+      modificationGaps.push({
+        object_type: 'ENHO',
+        object_name: member.object_name,
+        code: 'enhancement_unread',
+        message: 'a class enhancement: no tool reads its code',
+      });
+    }
+  }
+}
+
+// ---- the modifications, by their marks -------------------------------------------
+
+const boundary = [];
+for (const { object, own, foreign } of await modifiedSources()) {
+  if (own.length > 0) {
+    const member = addMember(object.type, object.name, undefined, undefined);
+    member.kind = 'modification';
+    member.requests = [...new Set(own.map((block) => block.request))];
+    member.blocks = own.map(blockFacts);
+  }
+  if (foreign.length > 0) {
+    boundary.push({
+      object_type: object.type,
+      object_name: object.name,
+      kind: 'foreign-modification',
+      requests: [...new Set(foreign.map((block) => block.request))],
+      blocks: foreign.map(blockFacts),
+    });
+  }
+}
+
+// ---- the resource ----------------------------------------------------------------
+
+const listed = [...members.values()].sort((a, b) =>
+  a.kind === b.kind ? \`\${a.object_type} \${a.object_name}\`.localeCompare(\`\${b.object_type} \${b.object_name}\`) : a.kind.localeCompare(b.kind),
+);
+const gaps = [...developmentGaps, ...modificationGaps];
+const byKind = { own: 0, enhancement: 0, modification: 0 };
+for (const member of listed) byKind[member.kind] += 1;
+const saved = await call(
+  'WriteResource',
+  {
+    kind: 'transfer',
+    text: JSON.stringify({
+      name: label,
+      development: developmentEntry(development),
+      members: listed,
+      boundary,
+      markers,
+      requests_checked: Object.fromEntries(development.verdicts),
+      request_entries: requestEntries,
+      gaps,
+    }),
+    description: \`\${label} / development\`,
+    mime_type: 'application/json',
+  },
+  0,
+);
+
+return {
+  development_uri: saved.uri,
+  members: byKind,
+  boundary: boundary.length,
+  markers,
+  gaps: gaps.length,
+};
+`,
+  },
+  {
+    group: 'analytics',
+    set: 'compact',
     name: 'excerpt',
     code: `/**
  * @summary Takes excerpts of a corpus's code from its resources alone, never
@@ -6319,7 +8404,10 @@ return {
  * package, and the include, line and statement it is on.
  * @arg [index] string The URI of a corpus index (index_uri): its classes, interfaces, programs and its function groups' function modules are the targets. Give this or targets.
  * @arg [targets] array Instead of index, the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search).
- * @arg [development] object The development the walk stays in, { packages, transports, namespace }, each optional (as the corpus takes it); default the index's, else the first target's. A user inside it is followed to the closure; a user outside it is shown with its call site, and its own users are not searched.
+ * @arg [development] string The URI of the development the walk stays in (development.js's development_uri, or a corpus index with one); default the index's, else the one around the first target, from packages, transports and namespace. A user inside it is followed to the closure; a user outside it is shown with its call site, and its own users are not searched.
+ * @arg [packages] array Without development: the development's packages, each with its subpackages (default the first target's main package).
+ * @arg [transports] array Without development: the development's transport requests (default those in the first target's version history, where the set reads one).
+ * @arg [namespace] string Without development: the development's namespace (default the first target's).
  * @arg [depth] number At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found.
  * @returns { graph_uri, targets, users, edges, gaps, by_depth }: the URI of the graph resource and its counts. The graph is JSON { targets, nodes, edges, gaps }, each edge { target, user, package, include, line, statement }; read it with ReadResource. The judgement of the impact is the reader's.
  * @calls ReadResource
@@ -6594,7 +8682,7 @@ async function developmentOf(root, given) {
   for (const list of lists) {
     for (const object of list) requested.add(\`\${object.type} \${object.name}\`);
   }
-  return { packages, namespace, transports, requested };
+  return { packages, namespace, transports, requested, verdicts: new Map() };
 }
 
 /**
@@ -6625,6 +8713,39 @@ const developmentEntry = (development) => ({
 async function transportsOf() {
   return [];
 }
+
+/**
+ * The development a URI names: the \`development\` of a development
+ * resource (development.js) or of a corpus index, with the requests its
+ * marks were checked against and the entries of its requests, where it
+ * keeps them.
+ */
+async function developmentFrom(uri) {
+  const read = JSON.parse((await call('ReadResource', { uri }, 0)).text);
+  const entry = read.development;
+  if (entry === undefined || entry === null) throw new Error(\`\${uri}: this resource names no development\`);
+  for (const each of read.request_entries ?? []) requestEntries.push(each);
+  return {
+    packages: new Set(entry.packages),
+    namespace: entry.namespace ?? undefined,
+    transports: entry.transports,
+    requested: new Set(entry.requested),
+    verdicts: new Map(Object.entries(read.requests_checked ?? {})),
+    name: read.name,
+    members: read.members ?? [],
+  };
+}
+
+/**
+ * The development the args name around \`root\` ({ type, name, package }):
+ * the one \`development\` (a URI) names, else computed here from \`packages\`,
+ * \`transports\` and \`namespace\`, each defaulting to the root's.
+ */
+async function developmentArg(root) {
+  if (args.development !== undefined) return developmentFrom(String(args.development));
+  return developmentOf(root, { packages: args.packages, transports: args.transports, namespace: args.namespace });
+}
+
 
 // ---- the targets ------------------------------------------------------------
 
@@ -6688,12 +8809,15 @@ if (args.index !== undefined) {
 // ---- the development --------------------------------------------------------------
 
 let development;
-if (args.development === undefined && indexDevelopment !== undefined && indexDevelopment !== null) {
+if (args.development !== undefined) {
+  development = await developmentFrom(String(args.development));
+} else if (args.packages === undefined && args.transports === undefined && args.namespace === undefined && indexDevelopment !== undefined && indexDevelopment !== null) {
   development = {
     packages: new Set(indexDevelopment.packages),
     namespace: indexDevelopment.namespace ?? undefined,
     transports: indexDevelopment.transports,
     requested: new Set(indexDevelopment.requested),
+    verdicts: new Map(),
   };
 } else {
   const [first] = roots;
@@ -6705,9 +8829,9 @@ if (args.development === undefined && indexDevelopment !== undefined && indexDev
         : { type: first.object_type, name: first.object_name };
   if (anchor !== undefined) {
     const found = await packagesOf([anchor]);
-    development = await developmentOf({ ...anchor, package: found.get(\`\${anchor.type} \${anchor.name}\`) }, args.development);
+    development = await developmentArg({ ...anchor, package: found.get(\`\${anchor.type} \${anchor.name}\`) });
   } else {
-    development = { packages: new Set(), namespace: undefined, transports: [], requested: new Set() };
+    development = { packages: new Set(), namespace: undefined, transports: [], requested: new Set(), verdicts: new Map() };
   }
 }
 
@@ -6885,13 +9009,48 @@ Every script spreads its independent calls over the run's session keys, \`0\` to
 \`mcp.parallelCalls\` − 1 — the server's bound of calls in flight per run — and takes no argument for
 it. An error of a tool ends the run with that error.
 
+## development
+
+Answers: what one development is — its packages, namespace and transport requests, and its
+members — written to one resource, \`<name> / development\`. Use it first when the analysis is of a
+development: \`corpus\` and \`impact\` take its URI as \`development\`.
+
+- **Around**, one or both: \`root\` (\`{ type, name }\`, as the corpus takes it) and \`packages\`; with
+  \`transports\` and \`namespace\` (each optional). By default the packages are the root's main package
+  (the top package above the root's package, below its structure package) with all subpackages,
+  the requests those of the root's version history (core; compact reads none — give them as
+  \`transports\`), the namespace the root's (\`/NS/\`, \`Z\`, \`Y\`; standard SAP has none).
+- **Members**, each with its kind and the requests that list it:
+  - \`own\` — an object of the package hierarchy (one read of the packages' contents), or one of the
+    requests in the namespace (an object merely locked with the development's is not);
+  - \`enhancement\` — an enhancement implementation among them. Where the server serves its SQL
+    read, each carries its tool (\`HOOK_IMPL\`, \`CLASENH\`, …, from ENHHEADER) and the objects it names
+    (ENHOBJ); a class enhancement is a gap \`enhancement_unread\`, as no tool reads its code. Without
+    the SQL read, which ones are class enhancements is a gap of its own;
+  - \`modification\` — a standard include or program of its requests, with each block the
+    Modification Assistant marked (\`*{ INSERT|REPLACE|DELETE <request> <n>\` … \`*}\`, read by plain
+    code): its kind, lines and request.
+- **A mark counts only when its request is in the system and is the development's** (one of its
+  requests, or a task of one). A mark of a request not in the system is a trace of a patch and is
+  dropped; a mark of another development's request is dropped from the members and listed at the
+  boundary as \`foreign-modification\`. The requests are checked once: one SQL read of E070
+  (\`trkorr IN (…)\`) where the server serves it, else one read of each request over the session
+  keys (that way a task is not known as its request's). \`markers\` counts the marks found, counted,
+  and dropped by each rule, and names the way they were checked.
+- **\`name\`** (optional) names the development; by default the root, else \`DEVC <first package>\`.
+- Example: \`{ root: { type: 'PROG', name: 'ZMY_REPORT' } }\`, or
+  \`{ packages: ['ZMY_PACKAGE'], transports: ['DEVK900123'] }\`.
+
+The resource is JSON \`{ name, development, members, boundary, markers, requests_checked,
+request_entries, gaps }\`; the answer is its URI and its counts.
+
 ## corpus
 
 Answers: what code does this package, this set of objects, this development (a transport
 request), or everything one report or object reaches hold — unit by unit. Use it before any analysis that reads code, so the code is read from
 SAP once and kept in resources.
 
-- **Scope**, one of four:
+- **Scope**, one of five:
   - \`root\` — **the way to start from a single report or object** (\`{ type, name }\`, \`type\` one of
     \`CLAS\`, \`INTF\`, \`PROG\`, \`FUGR\`, or \`FUNC\` for a function module): the corpus reads the root,
     then every object its code names statically — a function module's function group, the
@@ -6900,32 +9059,33 @@ SAP once and kept in resources.
     the full closure, and exactly one step outside it**: an object outside the development is read
     as its outline alone (its elements and the signatures its outline answers — what an edge to it
     needs), marked a boundary, and nothing it uses is followed. \`depth\` (optional) stops it earlier.
-  - **\`development\`** (with \`root\`, optional): \`{ packages, transports, namespace }\`, each
-    optional. An object is inside the development when its package is in the package hierarchy,
-    or when it is in one of the development's transport requests **and** in its namespace (an
-    object merely locked in a request with the development's is not). By default the hierarchy is
-    the root's main package (the top package above the root's package, below its structure
-    package) with all its subpackages; the namespace is the root's (\`/NS/\`, \`Z\`, \`Y\`; standard SAP
-    has none, so there only the packages count); the requests are those of the root's version
-    history (core; compact reads no version history — give them as \`transports\`). Each object is read once; one that cannot be read is a gap and the walk goes on. A
+  - **The development the walk stays in** (with \`root\`): \`development\`, the URI \`development\`
+    answered, or else \`packages\`, \`transports\` and \`namespace\` (each optional), computed here as
+    \`development\` computes them. An object is inside the development when its package is in the
+    package hierarchy, or when it is in one of the development's transport requests **and** in its
+    namespace (an object merely locked in a request with the development's is not). Each object is
+    read once; one that cannot be read is a gap and the walk goes on. A
     call whose target is held in a variable is not followed: it stays a candidate. An \`INCLUDE\` is
     read with its main program. The names of one hop are resolved together (core: one
     \`DescribeByList\`; compact: one search per name, in parallel);
-  - \`transport\` — **one development**: the objects of a transport request (or task). An entry for
+  - \`development\` alone — **a development's own code**: the URI \`development\` answered; its own
+    objects of code are read, with its modifications and enhancements as below;
+  - \`transport\` — the objects of a transport request (or task). An entry for
     a part of a class (a method, a section) reads the class; one for a function module, its
     function group; an entry of another kind is named among the objects not read;
   - \`package\` — a package's classes, interfaces, programs and function groups; with
     \`subpackages: true\`, its subpackages' too;
   - \`objects\` — a list of \`{ type, name }\`, \`type\` one of \`CLAS\`, \`INTF\`, \`PROG\`, \`FUGR\`.
-- **What a development changes in standard SAP** (with \`root\`): a standard object is never part
-  of the development, but the change it made is.
+- **What a development changes in standard SAP** (with \`root\`, or \`development\` alone): a
+  standard object is never part of the development, but the change it made is.
   - A **modification**: each standard include or program in the development's requests is read
-    once, and each block the Modification Assistant marked for one of the development's requests
-    (\`*{ INSERT|REPLACE|DELETE <request> <n>\` … \`*}\`, read by plain code) is a development unit,
-    \`<TYPE> <OBJECT> / modification <line>: <KIND> <request>\`; another development's blocks are left
-    out, and the rest of the object stays one step outside. A change not marked (a direct update
-    under a modification key) is a gap, as is a modified function module or method (its marks are
-    not read).
+    once, and each block the Modification Assistant marked with a request that counts — in the
+    system, and the development's, as \`development\` checks it (a development URI's checks are
+    reused) — is a development unit, \`<TYPE> <OBJECT> / modification <line>: <KIND> <request>\`; the
+    rest of the object stays one step outside. A source marked only by another development's
+    requests is listed outside as \`foreign-modification\`, no code read; a mark of a request not in
+    the system is dropped. A change not marked (a direct update under a modification key) is a gap,
+    as is a modified function module or method (its marks are not read).
   - An **enhancement implementation** (core): the enhancements hooking the standard objects the
     walk reached one step outside, kept when they are in the development's requests or package
     hierarchy, each a development unit \`ENHO <NAME> / enhancement <NAME>: full code\`, linked to the
@@ -6933,11 +9093,12 @@ SAP once and kept in resources.
     their contents) or requests that no such read answered — a class enhancement among them,
     which the enhancement read does not answer — is listed as the development's, its source
     unread, a gap; compact reads no enhancement and lists each one so.
-  - The index marks them \`kind: modification | enhancement\`, with \`changes\`, the standard object
-    they change.
+  - The index marks them \`kind: modification | foreign-modification | enhancement\`, with
+    \`changes\`, the standard object they change, and keeps \`markers\`, the marks' counts.
 - **\`name\`** (optional) names the corpus; by default \`<TYPE> <root> and what it reaches\`,
   \`TRANSPORT <request>\`, \`DEVC <package>\`, or the first object.
 - Example: \`{ root: { type: 'PROG', name: 'ZMY_REPORT' } }\`, or
+  \`{ development: '<development_uri>' }\`, or
   \`{ transport: 'DEVK900123' }\`, or
   \`{ package: 'ZMY_PACKAGE' }\`, or
   \`{ objects: [{ type: 'CLAS', name: 'ZCL_MY_CLASS' }, { type: 'PROG', name: 'ZMY_REPORT' }] }\`.
@@ -7065,8 +9226,10 @@ the judgement of the impact stays with the reader.
     function modules, are the targets;
   - \`targets\` — a list of \`{ type, name }\`, \`type\` one of \`CLAS\`, \`INTF\`, \`PROG\`, or \`FUNC\` for a
     function module (named \`GROUP|FM\`, or with \`group\`, or its group found by a search).
-- **\`development\`** (optional): as the corpus takes it; by default the index's (a corpus from a
-  root), else the first target's. A user inside the development is followed to the closure; a
+- **The development** (optional): \`development\`, the URI \`development\` answered, or else
+  \`packages\`, \`transports\` and \`namespace\`, as the corpus takes them; by default the index's (a
+  corpus with a development), else the one around the first target. A user inside the development
+  is followed to the closure; a
   user outside it is shown with its call site, marked a boundary, and its own users are not
   searched.
 - **\`depth\`** (optional) stops after that many hops of users.
@@ -7115,6 +9278,13 @@ then \`excerpt\` on the same index for the evidence — the lines each point of 
 on, with their includes and lines. The index is all that passes between them; the graphs and the
 excerpts read only the corpus's resources. The chain leaves in resources the corpus, the two graphs
 and \`<corpus> / excerpts\`.
+
+## composition: development, corpus, impact
+
+A development analysed whole: run \`development\` (its root or packages), then \`corpus\` with the
+\`development_uri\` it answered — its own code, its modifications and enhancements —, and \`impact\`
+with the same \`development\` and the corpus's \`index_uri\` for what uses it. The requests its marks
+name are checked once, by \`development\`; the corpus and the impact reuse that.
 
 ## composition: corpus, impact, excerpt
 

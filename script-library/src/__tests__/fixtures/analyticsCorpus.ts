@@ -753,6 +753,9 @@ export class FixtureServer {
   readonly resources = new Map<string, StoredResource>();
   private next = 1;
 
+  /** Whether the SQL read is served (`--enable-data-tools`): off by default. */
+  sql = false;
+
   /** With `connection`, the outline and parts reads are the served entries' over it. */
   constructor(private readonly connection?: IAbapConnection) {}
 
@@ -873,6 +876,11 @@ export class FixtureServer {
           bytes: Buffer.byteLength(body, 'utf8'),
         });
       }
+      case 'GetSqlQuery':
+      case 'HandlerGetData':
+        return this.sql
+          ? sqlOf(text(args, 'sql_query'), name === 'HandlerGetData')
+          : refused(`MCP error -32602: Tool ${name} not found`);
       case 'ReadResource': {
         const stored = this.resources.get(text(args, 'uri') ?? '');
         if (stored === undefined) return refused('resource_not_available');
@@ -1139,8 +1147,9 @@ function textAnswer(
 /**
  * A standard include the development modified: the Modification Assistant's
  * marked blocks — an INSERT, a REPLACE (the old line kept as a comment) and
- * a DELETE of the development's request, and an INSERT of another
- * development's.
+ * a DELETE of the development's request; an INSERT of a request not in the
+ * system (a trace of a patch), one of another development's request, and
+ * one of a task of the development's request.
  */
 export const MODIFIED_TEXT = [
   '* standard include',
@@ -1156,9 +1165,84 @@ export const MODIFIED_TEXT = [
   "*  WRITE 'gone'.",
   '*}   DELETE',
   '*{   INSERT         ZFXK999999         1',
+  "  WRITE 'a patch'.",
+  '*}   INSERT',
+  '*{   INSERT         ZFXK999998         1',
   "  WRITE 'another development'.",
   '*}   INSERT',
+  '*{   INSERT         ZFXK900004         1',
+  "  WRITE 'a task of the development'.",
+  '*}   INSERT',
 ].join('\n');
+
+/** The requests E070 holds, each with its parent request ('' for a request). */
+const REQUESTS: Readonly<Record<string, string>> = {
+  ZFXK900001: '',
+  ZFXK900002: 'ZFXK900001',
+  ZFXK900003: '',
+  ZFXK900004: 'ZFXK900003',
+  ZFXK999998: '',
+};
+
+/** The enhancement implementations' tools (ENHHEADER) and what each names (ENHOBJ). */
+const ENHANCEMENT_ROWS: Readonly<
+  Record<string, { tool: string; objects: readonly [string, string, string][] }>
+> = {
+  ZENH_LDB: { tool: 'HOOK_IMPL', objects: [['PROG', 'SAPDBZLDB', 'RDEF']] },
+  ZENH_PKG: {
+    tool: 'CLASENH',
+    objects: [
+      ['CLAS', 'CL_STD_X', 'RDEF'],
+      ['INTF', 'IF_STD_X', 'USEO'],
+    ],
+  },
+};
+
+/**
+ * An SQL read of the fixture's tables: E070, ENHHEADER and ENHOBJ, by the
+ * names between the parentheses of its IN; read by plain code. Any other
+ * query is refused.
+ */
+function sqlOf(query: string | undefined, compact: boolean): McpResult {
+  const lower = (query ?? '').toLowerCase();
+  const open = lower.indexOf('(');
+  const close = lower.indexOf(')', open);
+  if (open === -1 || close === -1) return refused('an IN list is expected');
+  const names = (query ?? '')
+    .slice(open + 1, close)
+    .split(',')
+    .map((each) => each.trim())
+    .map((each) => each.slice(1, -1));
+  let rows: JsonValue[];
+  if (lower.includes(' from e070 ')) {
+    rows = names
+      .filter((name) => REQUESTS[name] !== undefined)
+      .map((name) => ({ TRKORR: name, STRKORR: REQUESTS[name] ?? '' }));
+  } else if (lower.includes(' from enhheader ')) {
+    rows = names.flatMap((name) => {
+      const row = ENHANCEMENT_ROWS[name];
+      return row === undefined
+        ? []
+        : [{ ENHNAME: name, ENHTOOLTYPE: row.tool }];
+    });
+  } else if (lower.includes(' from enhobj ')) {
+    rows = names.flatMap((name) =>
+      (ENHANCEMENT_ROWS[name]?.objects ?? []).map(([type, object, usage]) => ({
+        ENHNAME: name,
+        OBJ_TYPE: type,
+        OBJ_NAME: object,
+        ELEMUSAGE: usage,
+      })),
+    );
+  } else {
+    return refused('not a table of the fixture');
+  }
+  return textAnswer(
+    { sql_query: query ?? '', total_rows: rows.length, rows },
+    compact,
+    'SQL',
+  );
+}
 
 /**
  * An include's source, found among the objects' includes: on core the code
@@ -1237,6 +1321,13 @@ function transportOf(number: string | undefined, compact: boolean): McpResult {
           { pgmid: 'R3TR', type: 'ENHO', name: 'ZENH_LDB', position: null },
         ],
       },
+      compact,
+      'TRANSPORT.source',
+    );
+  }
+  if (number === 'ZFXK999998' || number === 'ZFXK900004') {
+    return textAnswer(
+      { success: true, transport_number: number, count: 0, objects: [] },
       compact,
       'TRANSPORT.source',
     );

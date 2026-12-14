@@ -5,7 +5,10 @@
  * package, and the include, line and statement it is on.
  * @arg [index] string The URI of a corpus index (index_uri): its classes, interfaces, programs and its function groups' function modules are the targets. Give this or targets.
  * @arg [targets] array Instead of index, the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search).
- * @arg [development] object The development the walk stays in, { packages, transports, namespace }, each optional (as the corpus takes it); default the index's, else the first target's. A user inside it is followed to the closure; a user outside it is shown with its call site, and its own users are not searched.
+ * @arg [development] string The URI of the development the walk stays in (development.js's development_uri, or a corpus index with one); default the index's, else the one around the first target, from packages, transports and namespace. A user inside it is followed to the closure; a user outside it is shown with its call site, and its own users are not searched.
+ * @arg [packages] array Without development: the development's packages, each with its subpackages (default the first target's main package).
+ * @arg [transports] array Without development: the development's transport requests (default those in the first target's version history, where the set reads one).
+ * @arg [namespace] string Without development: the development's namespace (default the first target's).
  * @arg [depth] number At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found.
  * @returns { graph_uri, targets, users, edges, gaps, by_depth }: the URI of the graph resource and its counts. The graph is JSON { targets, nodes, edges, gaps }, each edge { target, user, package, include, line, statement }; read it with ReadResource. The judgement of the impact is the reader's.
  * @calls ReadResource
@@ -280,7 +283,7 @@ async function developmentOf(root, given) {
   for (const list of lists) {
     for (const object of list) requested.add(`${object.type} ${object.name}`);
   }
-  return { packages, namespace, transports, requested };
+  return { packages, namespace, transports, requested, verdicts: new Map() };
 }
 
 /**
@@ -311,6 +314,39 @@ const developmentEntry = (development) => ({
 async function transportsOf() {
   return [];
 }
+
+/**
+ * The development a URI names: the `development` of a development
+ * resource (development.js) or of a corpus index, with the requests its
+ * marks were checked against and the entries of its requests, where it
+ * keeps them.
+ */
+async function developmentFrom(uri) {
+  const read = JSON.parse((await call('ReadResource', { uri }, 0)).text);
+  const entry = read.development;
+  if (entry === undefined || entry === null) throw new Error(`${uri}: this resource names no development`);
+  for (const each of read.request_entries ?? []) requestEntries.push(each);
+  return {
+    packages: new Set(entry.packages),
+    namespace: entry.namespace ?? undefined,
+    transports: entry.transports,
+    requested: new Set(entry.requested),
+    verdicts: new Map(Object.entries(read.requests_checked ?? {})),
+    name: read.name,
+    members: read.members ?? [],
+  };
+}
+
+/**
+ * The development the args name around `root` ({ type, name, package }):
+ * the one `development` (a URI) names, else computed here from `packages`,
+ * `transports` and `namespace`, each defaulting to the root's.
+ */
+async function developmentArg(root) {
+  if (args.development !== undefined) return developmentFrom(String(args.development));
+  return developmentOf(root, { packages: args.packages, transports: args.transports, namespace: args.namespace });
+}
+
 
 // ---- the targets ------------------------------------------------------------
 
@@ -374,12 +410,15 @@ if (args.index !== undefined) {
 // ---- the development --------------------------------------------------------------
 
 let development;
-if (args.development === undefined && indexDevelopment !== undefined && indexDevelopment !== null) {
+if (args.development !== undefined) {
+  development = await developmentFrom(String(args.development));
+} else if (args.packages === undefined && args.transports === undefined && args.namespace === undefined && indexDevelopment !== undefined && indexDevelopment !== null) {
   development = {
     packages: new Set(indexDevelopment.packages),
     namespace: indexDevelopment.namespace ?? undefined,
     transports: indexDevelopment.transports,
     requested: new Set(indexDevelopment.requested),
+    verdicts: new Map(),
   };
 } else {
   const [first] = roots;
@@ -391,9 +430,9 @@ if (args.development === undefined && indexDevelopment !== undefined && indexDev
         : { type: first.object_type, name: first.object_name };
   if (anchor !== undefined) {
     const found = await packagesOf([anchor]);
-    development = await developmentOf({ ...anchor, package: found.get(`${anchor.type} ${anchor.name}`) }, args.development);
+    development = await developmentArg({ ...anchor, package: found.get(`${anchor.type} ${anchor.name}`) });
   } else {
-    development = { packages: new Set(), namespace: undefined, transports: [], requested: new Set() };
+    development = { packages: new Set(), namespace: undefined, transports: [], requested: new Set(), verdicts: new Map() };
   }
 }
 

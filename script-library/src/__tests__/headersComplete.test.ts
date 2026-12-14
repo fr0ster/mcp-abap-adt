@@ -24,7 +24,14 @@ describe('the shipped scripts’ headers', () => {
           .filter((script) => script.set === set)
           .map((script) => script.name)
           .sort(),
-        ['call-graph', 'corpus', 'dependency-graph', 'excerpt', 'impact'],
+        [
+          'call-graph',
+          'corpus',
+          'dependency-graph',
+          'development',
+          'excerpt',
+          'impact',
+        ],
         set,
       );
     }

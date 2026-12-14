@@ -8,13 +8,48 @@ Every script spreads its independent calls over the run's session keys, `0` to
 `mcp.parallelCalls` − 1 — the server's bound of calls in flight per run — and takes no argument for
 it. An error of a tool ends the run with that error.
 
+## development
+
+Answers: what one development is — its packages, namespace and transport requests, and its
+members — written to one resource, `<name> / development`. Use it first when the analysis is of a
+development: `corpus` and `impact` take its URI as `development`.
+
+- **Around**, one or both: `root` (`{ type, name }`, as the corpus takes it) and `packages`; with
+  `transports` and `namespace` (each optional). By default the packages are the root's main package
+  (the top package above the root's package, below its structure package) with all subpackages,
+  the requests those of the root's version history (core; compact reads none — give them as
+  `transports`), the namespace the root's (`/NS/`, `Z`, `Y`; standard SAP has none).
+- **Members**, each with its kind and the requests that list it:
+  - `own` — an object of the package hierarchy (one read of the packages' contents), or one of the
+    requests in the namespace (an object merely locked with the development's is not);
+  - `enhancement` — an enhancement implementation among them. Where the server serves its SQL
+    read, each carries its tool (`HOOK_IMPL`, `CLASENH`, …, from ENHHEADER) and the objects it names
+    (ENHOBJ); a class enhancement is a gap `enhancement_unread`, as no tool reads its code. Without
+    the SQL read, which ones are class enhancements is a gap of its own;
+  - `modification` — a standard include or program of its requests, with each block the
+    Modification Assistant marked (`*{ INSERT|REPLACE|DELETE <request> <n>` … `*}`, read by plain
+    code): its kind, lines and request.
+- **A mark counts only when its request is in the system and is the development's** (one of its
+  requests, or a task of one). A mark of a request not in the system is a trace of a patch and is
+  dropped; a mark of another development's request is dropped from the members and listed at the
+  boundary as `foreign-modification`. The requests are checked once: one SQL read of E070
+  (`trkorr IN (…)`) where the server serves it, else one read of each request over the session
+  keys (that way a task is not known as its request's). `markers` counts the marks found, counted,
+  and dropped by each rule, and names the way they were checked.
+- **`name`** (optional) names the development; by default the root, else `DEVC <first package>`.
+- Example: `{ root: { type: 'PROG', name: 'ZMY_REPORT' } }`, or
+  `{ packages: ['ZMY_PACKAGE'], transports: ['DEVK900123'] }`.
+
+The resource is JSON `{ name, development, members, boundary, markers, requests_checked,
+request_entries, gaps }`; the answer is its URI and its counts.
+
 ## corpus
 
 Answers: what code does this package, this set of objects, this development (a transport
 request), or everything one report or object reaches hold — unit by unit. Use it before any analysis that reads code, so the code is read from
 SAP once and kept in resources.
 
-- **Scope**, one of four:
+- **Scope**, one of five:
   - `root` — **the way to start from a single report or object** (`{ type, name }`, `type` one of
     `CLAS`, `INTF`, `PROG`, `FUGR`, or `FUNC` for a function module): the corpus reads the root,
     then every object its code names statically — a function module's function group, the
@@ -23,32 +58,33 @@ SAP once and kept in resources.
     the full closure, and exactly one step outside it**: an object outside the development is read
     as its outline alone (its elements and the signatures its outline answers — what an edge to it
     needs), marked a boundary, and nothing it uses is followed. `depth` (optional) stops it earlier.
-  - **`development`** (with `root`, optional): `{ packages, transports, namespace }`, each
-    optional. An object is inside the development when its package is in the package hierarchy,
-    or when it is in one of the development's transport requests **and** in its namespace (an
-    object merely locked in a request with the development's is not). By default the hierarchy is
-    the root's main package (the top package above the root's package, below its structure
-    package) with all its subpackages; the namespace is the root's (`/NS/`, `Z`, `Y`; standard SAP
-    has none, so there only the packages count); the requests are those of the root's version
-    history (core; compact reads no version history — give them as `transports`). Each object is read once; one that cannot be read is a gap and the walk goes on. A
+  - **The development the walk stays in** (with `root`): `development`, the URI `development`
+    answered, or else `packages`, `transports` and `namespace` (each optional), computed here as
+    `development` computes them. An object is inside the development when its package is in the
+    package hierarchy, or when it is in one of the development's transport requests **and** in its
+    namespace (an object merely locked in a request with the development's is not). Each object is
+    read once; one that cannot be read is a gap and the walk goes on. A
     call whose target is held in a variable is not followed: it stays a candidate. An `INCLUDE` is
     read with its main program. The names of one hop are resolved together (core: one
     `DescribeByList`; compact: one search per name, in parallel);
-  - `transport` — **one development**: the objects of a transport request (or task). An entry for
+  - `development` alone — **a development's own code**: the URI `development` answered; its own
+    objects of code are read, with its modifications and enhancements as below;
+  - `transport` — the objects of a transport request (or task). An entry for
     a part of a class (a method, a section) reads the class; one for a function module, its
     function group; an entry of another kind is named among the objects not read;
   - `package` — a package's classes, interfaces, programs and function groups; with
     `subpackages: true`, its subpackages' too;
   - `objects` — a list of `{ type, name }`, `type` one of `CLAS`, `INTF`, `PROG`, `FUGR`.
-- **What a development changes in standard SAP** (with `root`): a standard object is never part
-  of the development, but the change it made is.
+- **What a development changes in standard SAP** (with `root`, or `development` alone): a
+  standard object is never part of the development, but the change it made is.
   - A **modification**: each standard include or program in the development's requests is read
-    once, and each block the Modification Assistant marked for one of the development's requests
-    (`*{ INSERT|REPLACE|DELETE <request> <n>` … `*}`, read by plain code) is a development unit,
-    `<TYPE> <OBJECT> / modification <line>: <KIND> <request>`; another development's blocks are left
-    out, and the rest of the object stays one step outside. A change not marked (a direct update
-    under a modification key) is a gap, as is a modified function module or method (its marks are
-    not read).
+    once, and each block the Modification Assistant marked with a request that counts — in the
+    system, and the development's, as `development` checks it (a development URI's checks are
+    reused) — is a development unit, `<TYPE> <OBJECT> / modification <line>: <KIND> <request>`; the
+    rest of the object stays one step outside. A source marked only by another development's
+    requests is listed outside as `foreign-modification`, no code read; a mark of a request not in
+    the system is dropped. A change not marked (a direct update under a modification key) is a gap,
+    as is a modified function module or method (its marks are not read).
   - An **enhancement implementation** (core): the enhancements hooking the standard objects the
     walk reached one step outside, kept when they are in the development's requests or package
     hierarchy, each a development unit `ENHO <NAME> / enhancement <NAME>: full code`, linked to the
@@ -56,11 +92,12 @@ SAP once and kept in resources.
     their contents) or requests that no such read answered — a class enhancement among them,
     which the enhancement read does not answer — is listed as the development's, its source
     unread, a gap; compact reads no enhancement and lists each one so.
-  - The index marks them `kind: modification | enhancement`, with `changes`, the standard object
-    they change.
+  - The index marks them `kind: modification | foreign-modification | enhancement`, with
+    `changes`, the standard object they change, and keeps `markers`, the marks' counts.
 - **`name`** (optional) names the corpus; by default `<TYPE> <root> and what it reaches`,
   `TRANSPORT <request>`, `DEVC <package>`, or the first object.
 - Example: `{ root: { type: 'PROG', name: 'ZMY_REPORT' } }`, or
+  `{ development: '<development_uri>' }`, or
   `{ transport: 'DEVK900123' }`, or
   `{ package: 'ZMY_PACKAGE' }`, or
   `{ objects: [{ type: 'CLAS', name: 'ZCL_MY_CLASS' }, { type: 'PROG', name: 'ZMY_REPORT' }] }`.
@@ -188,8 +225,10 @@ the judgement of the impact stays with the reader.
     function modules, are the targets;
   - `targets` — a list of `{ type, name }`, `type` one of `CLAS`, `INTF`, `PROG`, or `FUNC` for a
     function module (named `GROUP|FM`, or with `group`, or its group found by a search).
-- **`development`** (optional): as the corpus takes it; by default the index's (a corpus from a
-  root), else the first target's. A user inside the development is followed to the closure; a
+- **The development** (optional): `development`, the URI `development` answered, or else
+  `packages`, `transports` and `namespace`, as the corpus takes them; by default the index's (a
+  corpus with a development), else the one around the first target. A user inside the development
+  is followed to the closure; a
   user outside it is shown with its call site, marked a boundary, and its own users are not
   searched.
 - **`depth`** (optional) stops after that many hops of users.
@@ -238,6 +277,13 @@ then `excerpt` on the same index for the evidence — the lines each point of th
 on, with their includes and lines. The index is all that passes between them; the graphs and the
 excerpts read only the corpus's resources. The chain leaves in resources the corpus, the two graphs
 and `<corpus> / excerpts`.
+
+## composition: development, corpus, impact
+
+A development analysed whole: run `development` (its root or packages), then `corpus` with the
+`development_uri` it answered — its own code, its modifications and enhancements —, and `impact`
+with the same `development` and the corpus's `index_uri` for what uses it. The requests its marks
+name are checked once, by `development`; the corpus and the impact reuse that.
 
 ## composition: corpus, impact, excerpt
 

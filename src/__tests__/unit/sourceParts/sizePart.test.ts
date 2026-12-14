@@ -182,18 +182,14 @@ describe('the whole read beside it: the source, whole', () => {
         assert.equal(whole.isError, false);
         // The size counts SAP's text; the read answers it with LF line ends.
         const answered = SIZED_SOURCE.split('\r\n').join('\n');
-        if (read.tool === 'GetInclude') {
-          // GetInclude answers its source as text.
-          assert.equal(whole.text, answered);
-          return;
-        }
         const { success, part, version, source } = JSON.parse(whole.text);
         assert.deepStrictEqual(
           { success, part, version, source },
           {
             success: true,
             part: 'source',
-            version: 'active',
+            // GetInclude names the version only when the call gave one.
+            version: read.tool === 'GetInclude' ? undefined : 'active',
             source: answered,
           },
         );

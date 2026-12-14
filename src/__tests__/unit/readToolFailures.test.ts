@@ -157,7 +157,7 @@ describe('GetInclude: through the adt-clients member, answered by answer()', () 
     assert.deepStrictEqual(analyses, [analyseException]);
   });
 
-  it('answers the source as it came', async () => {
+  it('answers the source as GetProgram does: JSON with the source as it came', async () => {
     fakeClient = fakeClientOf({
       read: async () => okResponse(reading('DATA a TYPE i.')),
     });
@@ -165,9 +165,12 @@ describe('GetInclude: through the adt-clients member, answered by answer()', () 
       { connection: {} as any, logger: undefined } as any,
       { include_name: 'ZINC' },
     );
-    assert.deepStrictEqual(result, {
-      isError: false,
-      content: [{ type: 'text', text: 'DATA a TYPE i.' }],
+    assert.equal(result.isError, false);
+    assert.deepStrictEqual(JSON.parse(result.content[0].text), {
+      success: true,
+      include_name: 'ZINC',
+      part: 'source',
+      source: 'DATA a TYPE i.',
     });
   });
 });

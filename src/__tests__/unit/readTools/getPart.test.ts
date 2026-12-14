@@ -436,7 +436,7 @@ describe('the sets serve Get<Type>, and no Read<Type>', () => {
  * `GetInclude`: its source as text, as it answered before it had a part,
  * and its metadata document in `GetProgram`'s shape — one request each.
  */
-describe('GetInclude: the source as text, the metadata as GetProgram answers it', () => {
+describe('GetInclude: both parts as GetProgram answers them', () => {
   const context: HandlerContext = {
     ...noConnectionContext(),
     logger: silentLogger,
@@ -476,7 +476,7 @@ describe('GetInclude: the source as text, the metadata as GetProgram answers it'
   ] satisfies [string, Record<string, unknown>][]) {
     it(
       format(
-        'part %s: one request for the active source, answered as the text SAP sent with LF line ends',
+        'part %s: one request for the active source, answered as GetProgram does, the source with LF line ends',
         _label,
       ),
       async () => {
@@ -486,10 +486,16 @@ describe('GetInclude: the source as text, the metadata as GetProgram answers it'
             'GET /sap/bc/adt/programs/includes/incl_a/source/main?version=active',
           ]);
           if (mode === 'document') {
-            assert.deepStrictEqual(ran.answer, {
-              isError: false,
-              content: [{ type: 'text', text: ANSWERED }],
-            });
+            assert.equal(ran.answer?.isError, false);
+            assert.deepStrictEqual(
+              JSON.parse(String(ran.answer?.content?.[0]?.text)),
+              {
+                success: true,
+                include_name: 'INCL_A',
+                part: 'source',
+                source: ANSWERED,
+              },
+            );
           }
           if (mode === 'not-found') assert.equal(ran.answer?.isError, true);
         }
@@ -508,7 +514,16 @@ describe('GetInclude: the source as text, the metadata as GetProgram answers it'
         assert.deepStrictEqual(ran.sent, [
           `GET /sap/bc/adt/programs/includes/incl_a/source/main?version=${version}`,
         ]);
-        assert.equal(ran.answer?.content?.[0]?.text, ANSWERED);
+        assert.deepStrictEqual(
+          JSON.parse(String(ran.answer?.content?.[0]?.text)),
+          {
+            success: true,
+            include_name: 'INCL_A',
+            version,
+            part: 'source',
+            source: ANSWERED,
+          },
+        );
       },
     );
   }

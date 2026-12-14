@@ -128,14 +128,16 @@ async function readInclude<R>(
 }
 
 /**
- * `GetInclude`: the source as the text SAP sent, the metadata document as
- * `GetProgram` answers it.
+ * `GetInclude`: both parts as `GetProgram` answers them — the source as
+ * `{ success, include_name, version, part: 'source', source }`, the
+ * metadata document as GetProgram's — so a script reads every source read
+ * the same way.
  */
 export async function handleGetInclude(
   context: HandlerContext,
   args: GetIncludeArgs,
 ) {
-  return readInclude(context, args, (_name, _version, source) => source);
+  return handleGetIncludePart(context, args);
 }
 
 /**

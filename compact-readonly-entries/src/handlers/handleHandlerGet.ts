@@ -44,6 +44,7 @@ import type * as z from 'zod';
 import {
   CONTENTS_REFUSALS,
   draftRefusals,
+  FIELDS_REFUSALS,
   METADATA_REFUSALS,
   mainProgramsRefusals,
   type RouteRefusal,
@@ -53,6 +54,7 @@ import {
 import {
   compactContentsRoutes,
   compactDraftRoutes,
+  compactFieldsRoutes,
   compactMainProgramsRoutes,
   compactMetadataRoutes,
   compactUrlRoutes,
@@ -172,6 +174,7 @@ function handlerGetListing(): ToolListing {
       metadata: byObjectType(compactMetadataRoutes),
       urls: byObjectType(compactUrlRoutes),
       contents: byObjectType(compactContentsRoutes),
+      fields: byObjectType(compactFieldsRoutes),
       main_programs: byObjectType(onEveryVariant(compactMainProgramsRoutes)),
       draft: byObjectType(onEveryVariant(compactDraftRoutes)),
       ...Object.fromEntries(
@@ -427,6 +430,7 @@ function partRefusals(
 ): Partial<Record<CompactObjectType, RouteRefusal>> {
   if (part === 'metadata') return METADATA_REFUSALS;
   if (part === 'contents') return CONTENTS_REFUSALS;
+  if (part === 'fields') return FIELDS_REFUSALS;
   if (part === 'main_programs') return mainProgramsRefusals(variant);
   if (part === 'draft') return draftRefusals(variant);
   return URL_REFUSALS;

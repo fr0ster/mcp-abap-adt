@@ -1441,6 +1441,10 @@
     ],
     "ended": "error answer: {\"message\":\"Invalid ADT batch response: missing multipart boundary\",\"origin\":\"connection\",\"step\":\"read package node structure\",\"request\":{\"method\":\"POST\",\"url\":\"/sap/bc/adt/communication/batch\"}}"
   },
+  "onprem HandlerGet PACKAGE part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
+  },
   "onprem HandlerGet PACKAGE part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
@@ -1476,6 +1480,10 @@
   "onprem HandlerGet DOMAIN part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=DOMAIN. It offers: metadata, draft. at part"
+  },
+  "onprem HandlerGet DOMAIN part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=DOMAIN. It offers: metadata, draft. at part"
   },
   "onprem HandlerGet DOMAIN part=size": {
     "requests": [],
@@ -1534,6 +1542,10 @@
   "onprem HandlerGet DATA_ELEMENT part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=DATA_ELEMENT. It offers: metadata, draft. at part"
+  },
+  "onprem HandlerGet DATA_ELEMENT part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=DATA_ELEMENT. It offers: metadata, draft. at part"
   },
   "onprem HandlerGet DATA_ELEMENT part=size": {
     "requests": [],
@@ -1595,11 +1607,23 @@
   },
   "onprem HandlerGet TABLE part=urls": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=TABLE. It offers: source, size, metadata, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=TABLE. It offers: source, size, metadata, fields, draft. at part"
   },
   "onprem HandlerGet TABLE part=contents": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=TABLE. It offers: source, size, metadata, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=TABLE. It offers: source, size, metadata, fields, draft. at part"
+  },
+  "onprem HandlerGet TABLE part=fields": {
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/ddic/elementinfo?path=tab_a",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.elementinfo+xml"
+        }
+      }
+    ],
+    "ended": "error answer: TAB_A was not found: SAP's element info names no object."
   },
   "onprem HandlerGet TABLE part=size": {
     "requests": [
@@ -1615,7 +1639,7 @@
   },
   "onprem HandlerGet TABLE part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=TABLE. It offers: source, size, metadata, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=TABLE. It offers: source, size, metadata, fields, draft. at part"
   },
   "onprem HandlerGet TABLE part=draft": {
     "requests": [
@@ -1669,11 +1693,23 @@
   },
   "onprem HandlerGet STRUCTURE part=urls": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=STRUCTURE. It offers: source, size, metadata, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=STRUCTURE. It offers: source, size, metadata, fields, draft. at part"
   },
   "onprem HandlerGet STRUCTURE part=contents": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=STRUCTURE. It offers: source, size, metadata, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=STRUCTURE. It offers: source, size, metadata, fields, draft. at part"
+  },
+  "onprem HandlerGet STRUCTURE part=fields": {
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/ddic/elementinfo?path=stru_a",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.elementinfo+xml"
+        }
+      }
+    ],
+    "ended": "error answer: STRU_A was not found: SAP's element info names no object."
   },
   "onprem HandlerGet STRUCTURE part=size": {
     "requests": [
@@ -1689,7 +1725,7 @@
   },
   "onprem HandlerGet STRUCTURE part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=STRUCTURE. It offers: source, size, metadata, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=STRUCTURE. It offers: source, size, metadata, fields, draft. at part"
   },
   "onprem HandlerGet STRUCTURE part=draft": {
     "requests": [
@@ -1740,6 +1776,10 @@
   "onprem HandlerGet TABLE_TYPE part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=TABLE_TYPE. It offers: metadata, draft. at part"
+  },
+  "onprem HandlerGet TABLE_TYPE part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=TABLE_TYPE. It offers: metadata, draft. at part"
   },
   "onprem HandlerGet TABLE_TYPE part=size": {
     "requests": [],
@@ -1806,6 +1846,10 @@
   "onprem HandlerGet DDL part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=DDL. It offers: source, size, metadata, draft. at part"
+  },
+  "onprem HandlerGet DDL part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=DDL. It offers: source, size, metadata, draft. at part"
   },
   "onprem HandlerGet DDL part=size": {
     "requests": [
@@ -1880,6 +1924,10 @@
   "onprem HandlerGet SERVICE_DEFINITION part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=SERVICE_DEFINITION. It offers: source, size, metadata, draft. at part"
+  },
+  "onprem HandlerGet SERVICE_DEFINITION part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=SERVICE_DEFINITION. It offers: source, size, metadata, draft. at part"
   },
   "onprem HandlerGet SERVICE_DEFINITION part=size": {
     "requests": [
@@ -1982,6 +2030,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=SERVICE_BINDING. It offers: source, metadata, urls. at part"
   },
+  "onprem HandlerGet SERVICE_BINDING part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=SERVICE_BINDING. It offers: source, metadata, urls. at part"
+  },
   "onprem HandlerGet SERVICE_BINDING part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=SERVICE_BINDING. It offers: source, metadata, urls. at part"
@@ -2025,6 +2077,10 @@
   "onprem HandlerGet CLASS part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=CLASS. It offers: source, size, metadata, draft. at part"
+  },
+  "onprem HandlerGet CLASS part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=CLASS. It offers: source, size, metadata, draft. at part"
   },
   "onprem HandlerGet CLASS part=size": {
     "requests": [
@@ -2155,6 +2211,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=LOCAL_TEST_CLASS. It offers: source, size. at part"
   },
+  "onprem HandlerGet LOCAL_TEST_CLASS part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=LOCAL_TEST_CLASS. It offers: source, size. at part"
+  },
   "onprem HandlerGet LOCAL_TEST_CLASS part=size": {
     "requests": [
       {
@@ -2198,6 +2258,10 @@
   "onprem HandlerGet LOCAL_TYPES part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=LOCAL_TYPES. It offers: source, size. at part"
+  },
+  "onprem HandlerGet LOCAL_TYPES part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=LOCAL_TYPES. It offers: source, size. at part"
   },
   "onprem HandlerGet LOCAL_TYPES part=size": {
     "requests": [
@@ -2243,6 +2307,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=LOCAL_DEFINITIONS. It offers: source, size. at part"
   },
+  "onprem HandlerGet LOCAL_DEFINITIONS part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=LOCAL_DEFINITIONS. It offers: source, size. at part"
+  },
   "onprem HandlerGet LOCAL_DEFINITIONS part=size": {
     "requests": [
       {
@@ -2286,6 +2354,10 @@
   "onprem HandlerGet LOCAL_MACROS part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=LOCAL_MACROS. It offers: source, size. at part"
+  },
+  "onprem HandlerGet LOCAL_MACROS part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=LOCAL_MACROS. It offers: source, size. at part"
   },
   "onprem HandlerGet LOCAL_MACROS part=size": {
     "requests": [
@@ -2338,6 +2410,10 @@
   "onprem HandlerGet PROGRAM part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=PROGRAM. It offers: source, size, metadata, draft. at part"
+  },
+  "onprem HandlerGet PROGRAM part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=PROGRAM. It offers: source, size, metadata, draft. at part"
   },
   "onprem HandlerGet PROGRAM part=size": {
     "requests": [
@@ -2413,6 +2489,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=INCLUDE. It offers: source, size, metadata, main_programs, draft. at part"
   },
+  "onprem HandlerGet INCLUDE part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=INCLUDE. It offers: source, size, metadata, main_programs, draft. at part"
+  },
   "onprem HandlerGet INCLUDE part=size": {
     "requests": [
       {
@@ -2479,6 +2559,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=TYPE_GROUP. It offers: source, metadata. at part"
   },
+  "onprem HandlerGet TYPE_GROUP part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=TYPE_GROUP. It offers: source, metadata. at part"
+  },
   "onprem HandlerGet TYPE_GROUP part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=TYPE_GROUP. It offers: source, metadata. at part"
@@ -2522,6 +2606,10 @@
   "onprem HandlerGet INTERFACE part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=INTERFACE. It offers: source, size, metadata, draft. at part"
+  },
+  "onprem HandlerGet INTERFACE part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=INTERFACE. It offers: source, size, metadata, draft. at part"
   },
   "onprem HandlerGet INTERFACE part=size": {
     "requests": [
@@ -2588,6 +2676,10 @@
   "onprem HandlerGet FUNCTION_GROUP part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=FUNCTION_GROUP. It offers: metadata, draft. at part"
+  },
+  "onprem HandlerGet FUNCTION_GROUP part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=FUNCTION_GROUP. It offers: metadata, draft. at part"
   },
   "onprem HandlerGet FUNCTION_GROUP part=size": {
     "requests": [],
@@ -2661,6 +2753,10 @@
   "onprem HandlerGet FUNCTION_MODULE part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=FUNCTION_MODULE. It offers: source, size, metadata, draft. at part"
+  },
+  "onprem HandlerGet FUNCTION_MODULE part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=FUNCTION_MODULE. It offers: source, size, metadata, draft. at part"
   },
   "onprem HandlerGet FUNCTION_MODULE part=size": {
     "requests": [
@@ -2743,6 +2839,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=BEHAVIOR_DEFINITION. It offers: source, size, metadata, draft. at part"
   },
+  "onprem HandlerGet BEHAVIOR_DEFINITION part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=BEHAVIOR_DEFINITION. It offers: source, size, metadata, draft. at part"
+  },
   "onprem HandlerGet BEHAVIOR_DEFINITION part=size": {
     "requests": [
       {
@@ -2816,6 +2916,10 @@
   "onprem HandlerGet BEHAVIOR_IMPLEMENTATION part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=BEHAVIOR_IMPLEMENTATION. It offers: source, size, metadata, draft. at part"
+  },
+  "onprem HandlerGet BEHAVIOR_IMPLEMENTATION part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=BEHAVIOR_IMPLEMENTATION. It offers: source, size, metadata, draft. at part"
   },
   "onprem HandlerGet BEHAVIOR_IMPLEMENTATION part=size": {
     "requests": [
@@ -2954,6 +3058,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=METADATA_EXTENSION. It offers: source, size, metadata, draft. at part"
   },
+  "onprem HandlerGet METADATA_EXTENSION part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=METADATA_EXTENSION. It offers: source, size, metadata, draft. at part"
+  },
   "onprem HandlerGet METADATA_EXTENSION part=size": {
     "requests": [
       {
@@ -3020,6 +3128,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=UNIT_TEST. It offers: source. at part"
   },
+  "onprem HandlerGet UNIT_TEST part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=UNIT_TEST. It offers: source. at part"
+  },
   "onprem HandlerGet UNIT_TEST part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=UNIT_TEST. It offers: source. at part"
@@ -3055,6 +3167,10 @@
   "onprem HandlerGet CDS_UNIT_TEST part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=CDS_UNIT_TEST. It offers: source. at part"
+  },
+  "onprem HandlerGet CDS_UNIT_TEST part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=CDS_UNIT_TEST. It offers: source. at part"
   },
   "onprem HandlerGet CDS_UNIT_TEST part=size": {
     "requests": [],
@@ -3100,6 +3216,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=TRANSPORT. It offers: source, metadata. at part"
   },
+  "onprem HandlerGet TRANSPORT part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=TRANSPORT. It offers: source, metadata. at part"
+  },
   "onprem HandlerGet TRANSPORT part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=TRANSPORT. It offers: source, metadata. at part"
@@ -3135,6 +3255,10 @@
   "onprem HandlerGet TABLE_SETTINGS part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=TABLE_SETTINGS. It offers: source. at part"
+  },
+  "onprem HandlerGet TABLE_SETTINGS part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=TABLE_SETTINGS. It offers: source. at part"
   },
   "onprem HandlerGet TABLE_SETTINGS part=size": {
     "requests": [],
@@ -3186,6 +3310,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=PROGRAM_TEXT_ELEMENTS. It offers: source. at part"
   },
+  "onprem HandlerGet PROGRAM_TEXT_ELEMENTS part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=PROGRAM_TEXT_ELEMENTS. It offers: source. at part"
+  },
   "onprem HandlerGet PROGRAM_TEXT_ELEMENTS part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=PROGRAM_TEXT_ELEMENTS. It offers: source. at part"
@@ -3236,6 +3364,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=FUNCTION_GROUP_TEXT_ELEMENTS. It offers: source. at part"
   },
+  "onprem HandlerGet FUNCTION_GROUP_TEXT_ELEMENTS part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=FUNCTION_GROUP_TEXT_ELEMENTS. It offers: source. at part"
+  },
   "onprem HandlerGet FUNCTION_GROUP_TEXT_ELEMENTS part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=FUNCTION_GROUP_TEXT_ELEMENTS. It offers: source. at part"
@@ -3271,6 +3403,10 @@
   "onprem HandlerGet CLASS_TEXT_ELEMENTS part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=CLASS_TEXT_ELEMENTS. It offers: source. at part"
+  },
+  "onprem HandlerGet CLASS_TEXT_ELEMENTS part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=CLASS_TEXT_ELEMENTS. It offers: source. at part"
   },
   "onprem HandlerGet CLASS_TEXT_ELEMENTS part=size": {
     "requests": [],
@@ -5701,6 +5837,10 @@
     ],
     "ended": "error answer: {\"message\":\"Invalid ADT batch response: missing multipart boundary\",\"origin\":\"connection\",\"step\":\"read package node structure\",\"request\":{\"method\":\"POST\",\"url\":\"/sap/bc/adt/communication/batch\"}}"
   },
+  "cloud HandlerGet PACKAGE part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
+  },
   "cloud HandlerGet PACKAGE part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
@@ -5736,6 +5876,10 @@
   "cloud HandlerGet DOMAIN part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=DOMAIN. It offers: metadata, draft. at part"
+  },
+  "cloud HandlerGet DOMAIN part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=DOMAIN. It offers: metadata, draft. at part"
   },
   "cloud HandlerGet DOMAIN part=size": {
     "requests": [],
@@ -5794,6 +5938,10 @@
   "cloud HandlerGet DATA_ELEMENT part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=DATA_ELEMENT. It offers: metadata, draft. at part"
+  },
+  "cloud HandlerGet DATA_ELEMENT part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=DATA_ELEMENT. It offers: metadata, draft. at part"
   },
   "cloud HandlerGet DATA_ELEMENT part=size": {
     "requests": [],
@@ -5855,11 +6003,23 @@
   },
   "cloud HandlerGet TABLE part=urls": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=TABLE. It offers: source, size, metadata, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=TABLE. It offers: source, size, metadata, fields, draft. at part"
   },
   "cloud HandlerGet TABLE part=contents": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=TABLE. It offers: source, size, metadata, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=TABLE. It offers: source, size, metadata, fields, draft. at part"
+  },
+  "cloud HandlerGet TABLE part=fields": {
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/ddic/elementinfo?path=tab_a",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.elementinfo+xml"
+        }
+      }
+    ],
+    "ended": "error answer: TAB_A was not found: SAP's element info names no object."
   },
   "cloud HandlerGet TABLE part=size": {
     "requests": [
@@ -5875,7 +6035,7 @@
   },
   "cloud HandlerGet TABLE part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=TABLE. It offers: source, size, metadata, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=TABLE. It offers: source, size, metadata, fields, draft. at part"
   },
   "cloud HandlerGet TABLE part=draft": {
     "requests": [
@@ -5929,11 +6089,23 @@
   },
   "cloud HandlerGet STRUCTURE part=urls": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=STRUCTURE. It offers: source, size, metadata, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=STRUCTURE. It offers: source, size, metadata, fields, draft. at part"
   },
   "cloud HandlerGet STRUCTURE part=contents": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=STRUCTURE. It offers: source, size, metadata, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=STRUCTURE. It offers: source, size, metadata, fields, draft. at part"
+  },
+  "cloud HandlerGet STRUCTURE part=fields": {
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/ddic/elementinfo?path=stru_a",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.elementinfo+xml"
+        }
+      }
+    ],
+    "ended": "error answer: STRU_A was not found: SAP's element info names no object."
   },
   "cloud HandlerGet STRUCTURE part=size": {
     "requests": [
@@ -5949,7 +6121,7 @@
   },
   "cloud HandlerGet STRUCTURE part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=STRUCTURE. It offers: source, size, metadata, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=STRUCTURE. It offers: source, size, metadata, fields, draft. at part"
   },
   "cloud HandlerGet STRUCTURE part=draft": {
     "requests": [
@@ -6000,6 +6172,10 @@
   "cloud HandlerGet TABLE_TYPE part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=TABLE_TYPE. It offers: metadata, draft. at part"
+  },
+  "cloud HandlerGet TABLE_TYPE part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=TABLE_TYPE. It offers: metadata, draft. at part"
   },
   "cloud HandlerGet TABLE_TYPE part=size": {
     "requests": [],
@@ -6066,6 +6242,10 @@
   "cloud HandlerGet DDL part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=DDL. It offers: source, size, metadata, draft. at part"
+  },
+  "cloud HandlerGet DDL part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=DDL. It offers: source, size, metadata, draft. at part"
   },
   "cloud HandlerGet DDL part=size": {
     "requests": [
@@ -6140,6 +6320,10 @@
   "cloud HandlerGet SERVICE_DEFINITION part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=SERVICE_DEFINITION. It offers: source, size, metadata, draft. at part"
+  },
+  "cloud HandlerGet SERVICE_DEFINITION part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=SERVICE_DEFINITION. It offers: source, size, metadata, draft. at part"
   },
   "cloud HandlerGet SERVICE_DEFINITION part=size": {
     "requests": [
@@ -6242,6 +6426,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=SERVICE_BINDING. It offers: source, metadata, urls. at part"
   },
+  "cloud HandlerGet SERVICE_BINDING part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=SERVICE_BINDING. It offers: source, metadata, urls. at part"
+  },
   "cloud HandlerGet SERVICE_BINDING part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=SERVICE_BINDING. It offers: source, metadata, urls. at part"
@@ -6285,6 +6473,10 @@
   "cloud HandlerGet CLASS part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=CLASS. It offers: source, size, metadata, draft. at part"
+  },
+  "cloud HandlerGet CLASS part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=CLASS. It offers: source, size, metadata, draft. at part"
   },
   "cloud HandlerGet CLASS part=size": {
     "requests": [
@@ -6415,6 +6607,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=LOCAL_TEST_CLASS. It offers: source, size. at part"
   },
+  "cloud HandlerGet LOCAL_TEST_CLASS part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=LOCAL_TEST_CLASS. It offers: source, size. at part"
+  },
   "cloud HandlerGet LOCAL_TEST_CLASS part=size": {
     "requests": [
       {
@@ -6458,6 +6654,10 @@
   "cloud HandlerGet LOCAL_TYPES part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=LOCAL_TYPES. It offers: source, size. at part"
+  },
+  "cloud HandlerGet LOCAL_TYPES part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=LOCAL_TYPES. It offers: source, size. at part"
   },
   "cloud HandlerGet LOCAL_TYPES part=size": {
     "requests": [
@@ -6503,6 +6703,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=LOCAL_DEFINITIONS. It offers: source, size. at part"
   },
+  "cloud HandlerGet LOCAL_DEFINITIONS part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=LOCAL_DEFINITIONS. It offers: source, size. at part"
+  },
   "cloud HandlerGet LOCAL_DEFINITIONS part=size": {
     "requests": [
       {
@@ -6546,6 +6750,10 @@
   "cloud HandlerGet LOCAL_MACROS part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=LOCAL_MACROS. It offers: source, size. at part"
+  },
+  "cloud HandlerGet LOCAL_MACROS part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=LOCAL_MACROS. It offers: source, size. at part"
   },
   "cloud HandlerGet LOCAL_MACROS part=size": {
     "requests": [
@@ -6599,6 +6807,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=PROGRAM. It offers: source, size, metadata. at part"
   },
+  "cloud HandlerGet PROGRAM part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=PROGRAM. It offers: source, size, metadata. at part"
+  },
   "cloud HandlerGet PROGRAM part=size": {
     "requests": [
       {
@@ -6651,6 +6863,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=INCLUDE. It offers: source, size, metadata, main_programs. at part"
   },
+  "cloud HandlerGet INCLUDE part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=INCLUDE. It offers: source, size, metadata, main_programs. at part"
+  },
   "cloud HandlerGet INCLUDE part=size": {
     "requests": [
       {
@@ -6695,6 +6911,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=TYPE_GROUP. It offers: source, metadata. at part"
   },
+  "cloud HandlerGet TYPE_GROUP part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=TYPE_GROUP. It offers: source, metadata. at part"
+  },
   "cloud HandlerGet TYPE_GROUP part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=TYPE_GROUP. It offers: source, metadata. at part"
@@ -6738,6 +6958,10 @@
   "cloud HandlerGet INTERFACE part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=INTERFACE. It offers: source, size, metadata, draft. at part"
+  },
+  "cloud HandlerGet INTERFACE part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=INTERFACE. It offers: source, size, metadata, draft. at part"
   },
   "cloud HandlerGet INTERFACE part=size": {
     "requests": [
@@ -6804,6 +7028,10 @@
   "cloud HandlerGet FUNCTION_GROUP part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=FUNCTION_GROUP. It offers: metadata, draft. at part"
+  },
+  "cloud HandlerGet FUNCTION_GROUP part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=FUNCTION_GROUP. It offers: metadata, draft. at part"
   },
   "cloud HandlerGet FUNCTION_GROUP part=size": {
     "requests": [],
@@ -6877,6 +7105,10 @@
   "cloud HandlerGet FUNCTION_MODULE part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=FUNCTION_MODULE. It offers: source, size, metadata, draft. at part"
+  },
+  "cloud HandlerGet FUNCTION_MODULE part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=FUNCTION_MODULE. It offers: source, size, metadata, draft. at part"
   },
   "cloud HandlerGet FUNCTION_MODULE part=size": {
     "requests": [
@@ -6959,6 +7191,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=BEHAVIOR_DEFINITION. It offers: source, size, metadata, draft. at part"
   },
+  "cloud HandlerGet BEHAVIOR_DEFINITION part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=BEHAVIOR_DEFINITION. It offers: source, size, metadata, draft. at part"
+  },
   "cloud HandlerGet BEHAVIOR_DEFINITION part=size": {
     "requests": [
       {
@@ -7032,6 +7268,10 @@
   "cloud HandlerGet BEHAVIOR_IMPLEMENTATION part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=BEHAVIOR_IMPLEMENTATION. It offers: source, size, metadata, draft. at part"
+  },
+  "cloud HandlerGet BEHAVIOR_IMPLEMENTATION part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=BEHAVIOR_IMPLEMENTATION. It offers: source, size, metadata, draft. at part"
   },
   "cloud HandlerGet BEHAVIOR_IMPLEMENTATION part=size": {
     "requests": [
@@ -7170,6 +7410,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=METADATA_EXTENSION. It offers: source, size, metadata, draft. at part"
   },
+  "cloud HandlerGet METADATA_EXTENSION part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=METADATA_EXTENSION. It offers: source, size, metadata, draft. at part"
+  },
   "cloud HandlerGet METADATA_EXTENSION part=size": {
     "requests": [
       {
@@ -7236,6 +7480,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=UNIT_TEST. It offers: source. at part"
   },
+  "cloud HandlerGet UNIT_TEST part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=UNIT_TEST. It offers: source. at part"
+  },
   "cloud HandlerGet UNIT_TEST part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=UNIT_TEST. It offers: source. at part"
@@ -7271,6 +7519,10 @@
   "cloud HandlerGet CDS_UNIT_TEST part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=CDS_UNIT_TEST. It offers: source. at part"
+  },
+  "cloud HandlerGet CDS_UNIT_TEST part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=CDS_UNIT_TEST. It offers: source. at part"
   },
   "cloud HandlerGet CDS_UNIT_TEST part=size": {
     "requests": [],
@@ -7316,6 +7568,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=TRANSPORT. It offers: source, metadata. at part"
   },
+  "cloud HandlerGet TRANSPORT part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=TRANSPORT. It offers: source, metadata. at part"
+  },
   "cloud HandlerGet TRANSPORT part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=TRANSPORT. It offers: source, metadata. at part"
@@ -7351,6 +7607,10 @@
   "cloud HandlerGet TABLE_SETTINGS part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=TABLE_SETTINGS. It offers: source. at part"
+  },
+  "cloud HandlerGet TABLE_SETTINGS part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=TABLE_SETTINGS. It offers: source. at part"
   },
   "cloud HandlerGet TABLE_SETTINGS part=size": {
     "requests": [],
@@ -7402,6 +7662,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=PROGRAM_TEXT_ELEMENTS. It offers: source. at part"
   },
+  "cloud HandlerGet PROGRAM_TEXT_ELEMENTS part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=PROGRAM_TEXT_ELEMENTS. It offers: source. at part"
+  },
   "cloud HandlerGet PROGRAM_TEXT_ELEMENTS part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=PROGRAM_TEXT_ELEMENTS. It offers: source. at part"
@@ -7452,6 +7716,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=FUNCTION_GROUP_TEXT_ELEMENTS. It offers: source. at part"
   },
+  "cloud HandlerGet FUNCTION_GROUP_TEXT_ELEMENTS part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=FUNCTION_GROUP_TEXT_ELEMENTS. It offers: source. at part"
+  },
   "cloud HandlerGet FUNCTION_GROUP_TEXT_ELEMENTS part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=FUNCTION_GROUP_TEXT_ELEMENTS. It offers: source. at part"
@@ -7487,6 +7755,10 @@
   "cloud HandlerGet CLASS_TEXT_ELEMENTS part=contents": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=CLASS_TEXT_ELEMENTS. It offers: source. at part"
+  },
+  "cloud HandlerGet CLASS_TEXT_ELEMENTS part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=CLASS_TEXT_ELEMENTS. It offers: source. at part"
   },
   "cloud HandlerGet CLASS_TEXT_ELEMENTS part=size": {
     "requests": [],

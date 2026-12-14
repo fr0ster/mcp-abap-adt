@@ -19,7 +19,7 @@ import {
 } from '@mcp-abap-adt/lib/handlers';
 import { READ_DEFINITIONS } from '@mcp-abap-adt/lib/handlers/read';
 import type * as z from 'zod';
-import { draftArgsOf } from './compactPartRoutes';
+import { draftArgsOf, fieldsArgsOf } from './compactPartRoutes';
 import { textElementsArgsOf } from './compactReadRoutes';
 
 type Variant = keyof typeof COMPACT_MAIN_PROGRAMS;
@@ -150,6 +150,15 @@ export const CONTENTS_REFUSALS: Partial<
 > = {
   PACKAGE: of(D.GetPackageContents),
 };
+
+/** `part: 'fields'` (`compactFieldsRoutes`): GetDdicFields', on the arguments the fields read hands it. */
+export const FIELDS_REFUSALS: Partial<Record<CompactObjectType, RouteRefusal>> =
+  {
+    TABLE: (args, variant, ctx) =>
+      of(D.GetDdicFields)(fieldsArgsOf('TABLE', args), variant, ctx),
+    STRUCTURE: (args, variant, ctx) =>
+      of(D.GetDdicFields)(fieldsArgsOf('STRUCTURE', args), variant, ctx),
+  };
 
 /** `part: 'main_programs'` on `variant` (`compactMainProgramsRoutes`). */
 export function mainProgramsRefusals(

@@ -223,6 +223,10 @@ function readPairs(member: ReadMember): string[] {
   switch (member) {
     case 'PACKAGE':
       return [of('metadata'), of('contents')];
+    case 'TABLE':
+    case 'STRUCTURE':
+      // part fields: every component, includes and appends resolved.
+      return [of('source code'), of('metadata'), of('components')];
     case 'TRANSPORT':
       return [of('objects'), of('header')];
     case 'SERVICE_BINDING':

@@ -32,6 +32,7 @@ import {
   variantOf,
 } from '@mcp-abap-adt/lib/handlers';
 import {
+  handleGetDdicFields,
   handleGetObjectDraft,
   handleGetPackageContents,
   handleGetServiceBindingPreviewUrl,
@@ -103,6 +104,44 @@ export const compactContentsRoutes: Partial<
   // GetPackageContents' answer at the level asked (compact parity): every
   // member, nothing cut.
   PACKAGE: packageContents,
+};
+
+/** GetDdicFields' entry: the fields part reads through it. */
+const ddicFields = defineTool(
+  READ_DEFINITIONS.GetDdicFields,
+  handleGetDdicFields,
+);
+
+/** The argument that names the object, per type the fields part reads. */
+const FIELDS_NAME_ARGUMENT = {
+  TABLE: 'table_name',
+  STRUCTURE: 'structure_name',
+} as const satisfies Partial<Record<CompactObjectType, string>>;
+
+/** The arguments the fields read hands GetDdicFields: the type's own name argument as `object_name`. */
+export function fieldsArgsOf(
+  member: keyof typeof FIELDS_NAME_ARGUMENT,
+  args: ToolArgs,
+): ToolArgs {
+  return { object_name: args[FIELDS_NAME_ARGUMENT[member]] };
+}
+
+/** `part: 'fields'` of `member`: GetDdicFields, on the type's own name argument. */
+function fieldsRoute(member: keyof typeof FIELDS_NAME_ARGUMENT): CompactRoute {
+  return {
+    toolDefinition: ddicFields.toolDefinition,
+    call: (context, args) =>
+      ddicFields.call(context, fieldsArgsOf(member, args)),
+  };
+}
+
+export const compactFieldsRoutes: Partial<
+  Record<CompactObjectType, CompactRoute>
+> = {
+  // The resolved field list, includes and appends expanded: one element
+  // info read (GetDdicFields).
+  TABLE: fieldsRoute('TABLE'),
+  STRUCTURE: fieldsRoute('STRUCTURE'),
 };
 
 /** A system type of `COMPACT_MAIN_PROGRAMS`. */
@@ -187,6 +226,7 @@ export type CompactReadPart =
   | 'metadata'
   | 'urls'
   | 'contents'
+  | 'fields'
   | 'main_programs'
   | 'draft'
   | 'size';
@@ -225,6 +265,7 @@ export function partsFor(
   if (compactMetadataRoutes[objectType]) parts.push('metadata');
   if (compactUrlRoutes[objectType]) parts.push('urls');
   if (compactContentsRoutes[objectType]) parts.push('contents');
+  if (compactFieldsRoutes[objectType]) parts.push('fields');
   if (compactMainProgramsRoutes(variant)[objectType]) {
     parts.push('main_programs');
   }
@@ -245,11 +286,13 @@ export async function routeCompactPart(
       ? compactMetadataRoutes
       : part === 'contents'
         ? compactContentsRoutes
-        : part === 'main_programs'
-          ? compactMainProgramsRoutes(variant)
-          : part === 'draft'
-            ? compactDraftRoutes(variant)
-            : compactUrlRoutes;
+        : part === 'fields'
+          ? compactFieldsRoutes
+          : part === 'main_programs'
+            ? compactMainProgramsRoutes(variant)
+            : part === 'draft'
+              ? compactDraftRoutes(variant)
+              : compactUrlRoutes;
   const routed = routes[args.object_type];
   if (routed === undefined) {
     // Answered as a refusal rather than thrown, the way the router answers an

@@ -120,6 +120,8 @@ export function compactGetOutputSchema(
       );
     if (member === 'SERVICE_BINDING')
       arms.push(unstructured(getOperation(member, 'urls')));
+    if (member === 'TABLE' || member === 'STRUCTURE')
+      arms.push(unstructured(getOperation(member, 'fields')));
     if (mainPrograms.includes(member))
       arms.push(unstructured(getOperation(member, 'main_programs')));
     if (draftTypes.includes(member))

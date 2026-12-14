@@ -1093,3 +1093,150 @@ for (const set of SETS) {
     });
   });
 }
+
+for (const set of SETS) {
+  describe(`workaround/${set}/read-job-logs.js`, () => {
+    const code = () => codeOf(set, 'read-job-logs');
+    const step = STEP[set];
+    const JOB = {
+      JOBNAME: 'Z_JOB',
+      JOBCOUNT: '12345678',
+      STATUS: 'F',
+      STRTDATE: '20261214',
+      STRTTIME: '101010',
+      ENDDATE: '20261214',
+      ENDTIME: '101011',
+      SDLUNAME: 'DEV',
+      AUTHCKMAN: '100',
+    };
+    const ANSWERED = {
+      name: 'Z_JOB',
+      count: '12345678',
+      status: 'finished',
+      started: '2026-12-14 10:10:10',
+      ended: '2026-12-14 10:10:11',
+      user: 'DEV',
+      client: '100',
+    };
+
+    it('with the SQL read: the jobs from TBTCO by pattern, date and status, what LIKE matched beyond it dropped; each log read with BP_JOBLOG_READ in the helper class', async () => {
+      const server = new WorkaroundServer(
+        set,
+        undefined,
+        [
+          'RJL:J0;0',
+          'RJL:L20261214;101010;S;00;516;Job Z_JOB started &amp; ok',
+          'RJL:END',
+        ].join('\n'),
+        () => [JOB, { ...JOB, JOBNAME: 'ZXJOB' }],
+      );
+      const answer = answerObject(
+        await runScript(
+          code(),
+          { name: 'Z_J*', from: '2026-12-14', status: 'fa' },
+          server,
+        ),
+      );
+      assert.deepEqual(
+        { ...answer, class_name: undefined },
+        {
+          jobs: [
+            {
+              ...ANSWERED,
+              log: [
+                {
+                  time: '2026-12-14 10:10:10',
+                  type: 'S',
+                  message: '00/516',
+                  text: 'Job Z_JOB started & ok',
+                },
+              ],
+            },
+          ],
+          route: 'sql+helper-class',
+          class_name: undefined,
+          deleted: true,
+        },
+      );
+      const statement = server.statements[0] ?? '';
+      for (const fragment of [
+        "jobname LIKE 'Z_J%'",
+        "strtdate >= '20261214'",
+        "status IN ( 'F', 'A' )",
+      ]) {
+        assert.ok(statement.includes(fragment), fragment);
+      }
+      const source = server.sources[0] ?? '';
+      assert.ok(
+        source.includes(
+          "APPEND VALUE #( jobname = 'Z_JOB' jobcount = '12345678' authckman = '100' ) TO jobs.",
+        ),
+      );
+      assert.equal(source.includes('ZXJOB'), false);
+      assert.ok(source.includes("CALL FUNCTION 'BP_JOBLOG_READ'"));
+      assert.equal(source.includes('FROM tbtco'), false);
+      shortLines(server);
+      assert.deepEqual(classSteps(server), [
+        step.create,
+        step.update,
+        step.activate,
+        step.run,
+        step.delete,
+      ]);
+    });
+
+    it('without it: the helper class selects the jobs itself and reads their logs; a job without a log says so', async () => {
+      const server = new WorkaroundServer(
+        set,
+        undefined,
+        [
+          'RJL:H12345678;F;20261214;101010;20261214;101011;DEV;100;Z_JOB',
+          'RJL:J0;3',
+          'RJL:END',
+        ].join('\n'),
+        undefined,
+      );
+      const answer = answerObject(
+        await runScript(
+          code(),
+          { jobs: [{ name: 'Z_JOB', count: '12345678' }] },
+          server,
+        ),
+      );
+      assert.deepEqual(answer.jobs, [
+        { ...ANSWERED, missing: 'the job has no job log' },
+      ]);
+      assert.equal(answer.route, 'helper-class');
+      const source = server.sources[0] ?? '';
+      assert.ok(source.includes('FROM tbtco'));
+      assert.ok(
+        source.includes("( ( jobname = 'Z_JOB' AND jobcount = '12345678' ) )"),
+      );
+    });
+
+    it('no job found by SQL creates no class; what it cannot take is refused before any call', async () => {
+      const none = new WorkaroundServer(set, undefined, '', () => []);
+      assert.deepEqual(
+        answerObject(await runScript(code(), { name: 'ZNONE*' }, none)),
+        { jobs: [], route: 'sql' },
+      );
+      assert.deepEqual(classSteps(none), []);
+      const refusals: Array<[JsonObject, RegExp]> = [
+        [{}, /give jobs or name/],
+        [
+          { name: 'Z', jobs: [{ name: 'Z', count: '12345678' }] },
+          /give jobs or name/,
+        ],
+        [{ jobs: [{ name: 'Z', count: '1234567' }] }, /count must be/],
+        [{ name: "Z' OR 'X" }, /name must be/],
+        [{ name: 'Z', status: 'Q' }, /status holds/],
+        [{ name: 'Z', from: '14.12.2026' }, /from must be a date/],
+      ];
+      for (const [args, words] of refusals) {
+        const server = new WorkaroundServer(set, undefined, '', () => []);
+        await assert.rejects(runScript(code(), args, server), words);
+        assert.deepEqual(server.calls, []);
+      }
+    });
+  });
+}

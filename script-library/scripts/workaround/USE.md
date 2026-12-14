@@ -111,3 +111,25 @@ It returns `{ documents, route, class_name?, deleted? }`: each document as asked
 `{ id, object, language, type, version, state, lines }`, each line its paragraph format (two
 characters) and its text, or `{ id, object, language, missing }` with the reason. `route` is `sql`
 or `helper-class`.
+
+## read-job-logs
+
+Answers: background jobs (SM37) and their job logs, which no tool reads.
+
+The jobs come from the job table `TBTCO` — with the SQL read where it is served (no class is created
+when no job matches), else selected by the helper class itself. Each job's log is read with
+`BP_JOBLOG_READ` inside a temporary class (`ZCL_TMP_RJL_<8 hex digits>`, in `$TMP` by default), run
+once for all the jobs and deleted at the end, also when a step failed.
+
+- **`jobs`** (optional): each `{ name, count }`, as SM37 shows them.
+- **`name`** (optional): a job name, or a pattern with `*`. Give `jobs` or `name`.
+- **`from`**, **`to`** (optional): the start dates, `YYYY-MM-DD`.
+- **`user`** (optional): the user who scheduled the job.
+- **`status`** (optional): the status letters to keep: `P` scheduled, `S` released, `Y` ready, `R`
+  active, `F` finished, `A` cancelled.
+- **`package`**, **`transport`** (optional): where the helper class is created.
+- Example: `{ name: 'Z_NIGHTLY*', from: '2026-12-01', status: 'A' }`.
+
+It returns `{ jobs, route, class_name?, deleted? }`: each job `{ name, count, status, started?,
+ended?, user, client }` with `log` — each line `{ time, type, message, text }`, the message as
+`ID/number` — or `missing` with the reason its log was not read.

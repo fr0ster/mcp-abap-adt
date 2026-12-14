@@ -26,7 +26,7 @@ mcp-abap-adt-ro         # no debugger (nor -http-ro, -sse-ro, -compact-ro, -comp
 
 Where a breakpoint must not be possible, install a `-ro` binary. An embedder adds
 `DebugHandlersGroup` from `@mcp-abap-adt/lib/handlers` to the registry of a server instance
-(`EmbeddableMcpServer`), which keeps the debugger and its state. `HandlerExporter` serves no
+(a `BaseMcpServer`), which keeps the debugger and its state. `HandlerExporter` serves no
 debugger tool, to the model or to its scripts, and its options have no `includeDebug`.
 
 ## Scope: what it debugs
@@ -149,7 +149,7 @@ keep the instance:
 | stdio (`@mcp-abap-adt/core`, `mcp-abap-adt`) | the process: one per client session, holding the session until it exits |
 | SSE (`@mcp-abap-adt/sse`, `mcp-abap-adt-sse`) | the SSE connection: one instance per connection, its credential from the opening `GET`'s headers; when the connection closes, the debug session is stopped |
 | Streamable HTTP (`@mcp-abap-adt/http`, `mcp-abap-adt-http`) | the server's pool of instances: each request takes the instance its `state_handle` names — the `state_handle` argument, or the `x-mcp-state-handle` header, which wins when both are sent — or a new one, and its own `x-sap-*` headers give its credential; an instance stays in the pool only while its long session (`SessionOpen`) is open, so a debug session is started inside one; a request without a handle gets an instance for that request alone. One request at a time per instance; a JSON-RPC batch carrying a `state_handle` is refused. The debug session keeps the connections it opened with the creating request's credential until it ends |
-| embedded (`EmbeddableMcpServer`) | the embedding host |
+| embedded (a `BaseMcpServer`) | the embedding host |
 
 **The debuggee session is the debugger's own.** The connections a debug session
 opens are stateful for their whole life — attach and the steps need the ABAP

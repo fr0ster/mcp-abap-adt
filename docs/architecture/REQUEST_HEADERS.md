@@ -578,12 +578,12 @@ In practice nearly every member that takes a header pair sends `POST` (the where
 
 ## Embedders
 
-An embedder that imports the library (`EmbeddableMcpServer`, `BaseMcpServer`, the handler
+An embedder that imports the library (`BaseMcpServer`, the handler
 exports) gets the default pairs and the correction with every tool call, whatever connection it
 passes in: the correction wraps the member calls, not the connection.
 
 The kept pairs live in an `AdtHeaderPairs` owner the host creates and hands to its instances
-(`adtHeaderPairs` option of `EmbeddableMcpServer` and `BaseMcpServer`, exported from
+(`adtHeaderPairs` option of `BaseMcpServer`, exported from
 `@mcp-abap-adt/lib/embeddable` with its port type `AdtHeaderPort`). Pass every instance the same
 `new AdtHeaderPairs()` to share what one learned; without it each instance keeps its own. The
 library's Streamable HTTP and SSE servers create one per process and share it between their

@@ -127,8 +127,8 @@ handler does not run. The listing is the plain registration's below. The exporte
 background-run store and no debugger, so it hands out neither (no background-run tool, no
 `background` parameter, no debugger tool; its options have no `includeDebug`), and no script-run
 tool unless it is given the `scriptRuns` option (26.3.0), which serves them on every path
-([Script runs](HANDLER_EXPORTER.md#script-runs)). An `EmbeddableMcpServer` (`@mcp-abap-adt/lib/embeddable`, `connection` and
-`handlersRegistry: exporter.createRegistry()`) serves the same registry as a server instance. See
+([Script runs](HANDLER_EXPORTER.md#script-runs)). A server instance (a `BaseMcpServer`, `@mcp-abap-adt/lib/embeddable`) given
+`exporter.createRegistry()` serves the same registry. See
 [the Handler Exporter guide](HANDLER_EXPORTER.md).
 
 `getHandlerEntries()` and `getToolNames()` give the same handlers without a server. Each handler
@@ -150,7 +150,7 @@ connection's recorded kind (the factory's record) or declared kind (`declareSyst
 provided context (`registerHandlersOnCall`, `registerOnServer`) stating another kind — or any kind,
 where the registration was listed for none — is refused `system_type_conflict`, never run on its kind.
 A server instance
-(`EmbeddableMcpServer`, the binaries) still reads `SAP_SYSTEM_TYPE` when its `systemType` option
+(`BaseMcpServer`, the binaries) still reads `SAP_SYSTEM_TYPE` when its `systemType` option
 states none. Groups that state different
 variants — a variant beside none included — are refused when they are registered, before anything
 is registered (see

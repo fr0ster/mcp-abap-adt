@@ -366,7 +366,7 @@ whatever the host takes), and optional `aliases`:
   credential.
 - **SSE** (`mcp-abap-adt-sse` and its siblings): the same headers on the `GET` that opens the
   stream, held by that stream's instance and dropped with it; a `POST`'s own headers are not read.
-- **An embedder** (`EmbeddableMcpServer`, since 26.5.3): the `abapGitEndpoints` option, the
+- **An embedder** (`HandlerExporter` or `BaseMcpServer`, since 26.5.3): the `abapGitEndpoints` option, the
   entries of an endpoints file as objects (`url`, `user`, `token`, `aliases`), one list per
   instance — give each user an instance with theirs. Checked when the instance is created: an
   entry that cannot be an endpoint throws `ApprovedEndpointError`, naming the entry, never a value.

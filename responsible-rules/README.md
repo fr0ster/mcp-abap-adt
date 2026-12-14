@@ -11,19 +11,18 @@ resolver hook, the per-destination store, the main flow). The launchers of `mcp-
 these rules; an embedder gets them only when it passes them too.
 
 ```ts
-import { EmbeddableMcpServer } from '@mcp-abap-adt/lib/embeddable';
+import { HandlerExporter } from '@mcp-abap-adt/lib/handlers';
 import { defaultSystemContextResolver } from '@mcp-abap-adt/lib/request-context';
 import { responsibleRules } from '@mcp-abap-adt/responsible-rules';
 
-const server = new EmbeddableMcpServer({
-  connection,
+const exporter = new HandlerExporter({
   systemType: 'onprem',
   systemContextResolver: defaultSystemContextResolver,
   systemContextRules: responsibleRules,
 });
 ```
 
-`HandlerExporter` takes the same two options; a handler group registered on its own reads them
+`BaseMcpServer` takes the same two options; a handler group registered on its own reads them
 from its `HandlerContext`.
 
 ## The rules

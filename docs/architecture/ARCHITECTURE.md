@@ -261,7 +261,7 @@ type Source =
 | core (stdio) | `destinationSource(destination, factory)`: `settingsFor`, `getProvider(destination, { signal })`, `systemContextFor` | kept for the instance's life: `getProvider` answers the same provider for the process (the user is fixed; the session is renewed and written back by that provider); replaced only when SAP already lost the session, built with that same provider |
 | http | `headerSource(req.headers)` per request, on a new instance or the pooled one its `state_handle` names | one per request |
 | sse | `headerSource` of the `GET` that opened the connection | one per SSE connection |
-| embedder | `{ kind: 'injected', connection }` (`EmbeddableMcpServer`) | the consumer's, never connected or wrapped |
+| embedder | `{ kind: 'injected', connection }` (a `BaseMcpServer` subclass's) | the consumer's, never connected or wrapped |
 
 **Where a configuration enters the type system.** Input from outside the type system is checked
 where it is read; past that point nothing checks again what the type proves:
@@ -271,7 +271,7 @@ where it is read; past that point nothing checks again what the type proves:
 | stdio destination: its means, its URL sources, the start parameters | `AuthBrokerFactory.readSettings` | the server, before any connection opens: an RFC destination states one address, its client and language and no URL (`checkDestinationStatement`, `DestinationAddressRefusal`) |
 | HTTP / SSE: `x-sap-*` headers | `credentialFromHeaders` | the server: `x-sap-url` required; the result is an `ISapHttpConfig` |
 | embedder: a typed `SapConfig` (`setConfigOverride`, `createAbapConnection`, the exported factories) | the embedder's code | the embedder: an embedder that reads configuration from outside the type system (an env file, the environment, YAML) validates it before it builds an `ISapConfig`, narrowed on `connectionType`, a literal of its shape; the server uses it as typed |
-| embedder: an injected `IAbapConnection` / `freshConnection` | the embedder's code | the embedder; `getBaseUrl()` is read as typed — `undefined` over RFC, then `EmbeddableMcpServerOptions.system` identifies the system of its background runs |
+| embedder: an injected `IAbapConnection` / `freshConnection` | the embedder's code | the embedder; `getBaseUrl()` is read as typed — `undefined` over RFC, then the injecting host's `system` identifies the system of its background runs |
 
 The dependency rule is a test (`src/__tests__/unit/packages/dependencyRule.test.ts`): the published
 lib and the http and sse packages declare and reach no broker, stores or `interfaces-auth-broker`;
@@ -539,7 +539,7 @@ the lock SAP's text is the authority its hash is compared with.
 | stdio | one buffer, made at start | the process |
 | SSE | one per SSE connection's instance | the connection |
 | Streamable HTTP | one per pooled instance, made with it (the routing server holds none); a call reads through it only while its instance holds state at the call's start — in practice, inside a long session (`readBufferOnlyWhileHolding`) | the kept instance: a long session's calls on one `state_handle`; a one-request call reads whole, with no class metadata request, as in 26.0.0 |
-| embedder | the embedder: one `InstanceReadBuffer` per long session, its scope (`buffer.scope(<session key>)`) handed to every instance of the session as `EmbeddableMcpServer`'s `readBuffer` (or to every call as `HandlerContext.readBuffer`); absent, no buffer | the long session, whatever instances and connections its calls use |
+| embedder | the embedder: one `InstanceReadBuffer` per long session, its scope (`buffer.scope(<session key>)`) handed to every instance of the session as `BaseMcpServer`'s `readBuffer` (or to every call as `HandlerContext.readBuffer`); absent, no buffer | the long session, whatever instances and connections its calls use |
 
 - **One scope per instance, or the session's.** A call reads through `HandlerContext.readBuffer`:
   in the binaries the instance's buffer under the instance's one scope
@@ -597,7 +597,7 @@ key captured at its start.
 |:---|:---|:---|
 | The tools and the run | lib, `src/lib/scriptRuns/` (`RunScript` / `GetScriptRun` / `StopScript` in `src/handlers/script_run/`, compact `HandlerScript*` in `src/lib/compact/scriptRuns/`) | `ScriptRunOwner` holds every run of the process from its reservation until the store kept its final record, its children, and the per-session limit through the store (`IScriptRuns`, reached through `sessionScriptRuns`, bound to the run's session key); one state machine per run (`starting` → `running` → `finishing` → cleanup → `finished` / `failed` / `stopped`, a stop winning at every phase before cleanup) |
 | The store and the runner | `@mcp-abap-adt/script-runs` (`script-runs/`) | `InMemoryScriptRuns` (keyed by session key; 16 executing per session, `SCRIPT_RUNS_PER_SESSION`, a kept answer counting nothing; no TTL); the launch (`launchConfiguration`, resolved once at start); the runner module that runs in the child |
-| The hosts | server-runtime's launchers, `EmbeddableMcpServer` | one owner per process (`scriptRunOwner()`), handed to every instance and to the shutdown, which kills every child at its start and again when forced |
+| The hosts | server-runtime's launchers, a `BaseMcpServer` subclass | one owner per process (`scriptRunOwner()`), handed to every instance and to the shutdown, which kills every child at its start and again when forced |
 
 - **The child process.** `child_process.fork` of the runner with `execArgv` set explicitly to
   `--permission`, `--allow-worker` and a read grant of the runner package and its QuickJS
@@ -855,7 +855,7 @@ const broker = new AuthBroker({
 The reads of a source in parts (`GetSourcePart`, `GetObjectOutline`'s views)
 call an analyzer through lib's `CodeAnalyzer` contract; the shipped one is
 `@mcp-abap-adt/adt-code-analyzer`'s `AdtCodeAnalyzer`. An embedder passes its
-own factory as the `codeAnalyzer` option of `EmbeddableMcpServer` or
+own factory as the `codeAnalyzer` option of `BaseMcpServer` or
 `HandlerExporter` (an example: `HANDLER_EXPORTER.md`, "The source-parts
 analyzer"); the design is `SOURCE_PARTS.md`. The partial update
 (`UpdateSourcePart`, compact `HandlerUpdatePartial`) calls no analyzer: it
@@ -869,7 +869,7 @@ To add an authentication the server serves:
 2. **Add an `AuthenticationHandler`** in `server-runtime/src/stdio/auth/handlers/` that tells the broker what the destination needs, and register it in `HANDLERS`
 3. Add its row to the table in section 2.6 and a test; the rest of the system remains unchanged -- the connector presents whatever `IAuthProvider` it is given
 
-An embedder that has its own connection passes it as an injected source (`EmbeddableMcpServer`'s `connection`); one that has its own credential gives a `ConnectionSource` whose `resolve` answers it, and the server builds nothing from settings.
+An embedder that has its own connection hands it to `HandlerExporter` (`registerOnServer(server, () => connection)`); one that has its own credential gives a `ConnectionSource` whose `resolve` answers it, and the server builds nothing from settings.
 
 ---
 
@@ -956,7 +956,7 @@ registers one.
 | Local development with Claude Code | Main server | stdio |
 | Team deployment on BTP | Main server + proxy | HTTP |
 | Read-only monitoring | Read-only server (`mcp-abap-adt-http-ro` / `-sse-ro`) | HTTP/SSE |
-| Custom IDE integration | Main server (as npm dependency) | Embedded via `EmbeddableMcpServer` |
+| Custom IDE integration | Main server (as npm dependency) | Embedded via `HandlerExporter` |
 | Multi-system landscape | Main server + proxy (multi-destination) | HTTP |
 
 ### 6.3 SAP Consultant Integration
@@ -1037,7 +1037,7 @@ For troubleshooting:
 ### 7.6 Recommendations
 
 1. **For new contributors:** Follow the existing handler pattern exactly -- tool definition + handler function + handler group registration. Do not introduce new cross-package dependencies.
-2. **For custom deployments:** Start with the binary that serves the tools you need, and `EmbeddableMcpServer`, before building custom infrastructure.
+2. **For custom deployments:** Start with the binary that serves the tools you need, and `HandlerExporter`, before building custom infrastructure.
 3. **For enterprise adoption:** Use the proxy for centralized BTP authentication and the configurator for standardized client setup across teams.
 4. **For extending object type support:** Add a new module under `@mcp-abap-adt/adt-clients/src/core/{type}/` following the established pattern (types, CRUD functions, `IAdtObject` implementation).
 

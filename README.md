@@ -56,7 +56,7 @@ set, onprem an ECC or S/4HANA system, cloud SAP BTP ABAP Cloud. What is **new in
 - **Tool search texts**: every tool carries keywords for BM25 and a sentence for vector search beside its description — [Tool Search](docs/user-guide/TOOL_SEARCH.md).
 - **The long session**: every call runs in a long session, and every piece of state a call creates (a lock, a read envelope, a debug session, a session resource, a script or background run) is that session's — on stdio the process, on SSE the client's SSE session, over Streamable HTTP the session `SessionOpen` (compact `HandlerSession`) opens, named by its `state_handle` — [Held state and the long session](http/README.md#held-state-and-the-long-session).
 - **Full or compact**: the full set has one tool per action and object type; the compact set has one tool per operation with the object type in the arguments — [Compact tools](compact/docs/AVAILABLE_TOOLS.md).
-- **Embeddable**: the tools and an MCP server as a library, `@mcp-abap-adt/lib` (Apache-2.0) — [Embeddable server](#2-embeddable-server-for-integration).
+- **Embeddable**: the tools as a library, `@mcp-abap-adt/lib` (Apache-2.0) — [Embeddable server](#2-embeddable-server-for-integration).
 
 **Connect and run**
 - Works with **On-Premise (ECC/S/4HANA)** and **ABAP Cloud (BTP)** systems; legacy systems (BASIS < 7.50) are **not supported at present**: that support is parked on the `parked/legacy-support` branch until it can be tried against a live legacy system
@@ -230,19 +230,19 @@ This needs `@mcp-abap-adt/lib` only — not the AGPL server:
 npm install @mcp-abap-adt/lib
 ```
 ```typescript
-import { EmbeddableMcpServer } from '@mcp-abap-adt/lib/embeddable';
+import { HandlerExporter } from '@mcp-abap-adt/lib/handlers';
 
-const server = new EmbeddableMcpServer({
-  connection,              // Your AbapConnection instance
+const exporter = new HandlerExporter({
+  systemType: 'onprem',    // The SAP system kind the tools are listed and called on
   logger,                  // Optional logger
-  exposition: ['readonly', 'high'],  // Handler groups to expose
-  // A tool both groups serve under one name (Get<Type>) is listed once.
-  // readOnlyDedupStrategy: a custom IReadOnlyDedupStrategy hides more.
+  includeReadOnly: true,   // Handler groups to expose
+  includeHighLevel: true,  // A tool both groups serve under one name (Get<Type>) is listed once.
 });
-await server.connect(transport);
+// Your own McpServer; every call runs on the connection you hold.
+exporter.registerOnServer(mcpServer, () => connection);
 ```
 
-See [Handlers Management → EmbeddableMcpServer dedup strategies](docs/user-guide/HANDLERS_MANAGEMENT.md#embeddablemcpserver-dedup-strategies) for how readonly tools are deduped against high and how to plug a custom `IReadOnlyDedupStrategy` for role-based rules.
+See [Handler Exporter](docs/architecture/HANDLER_EXPORTER.md) for the options, and [Handlers Management → Readonly dedup strategies](docs/user-guide/HANDLERS_MANAGEMENT.md#readonly-dedup-strategies) for how readonly tools are deduped against high and how to plug a custom `IReadOnlyDedupStrategy` for role-based rules.
 
 ## Quick Start
 
@@ -328,8 +328,7 @@ An application embedding the library (`@mcp-abap-adt/lib`) serves script runs on
 exposes since 26.3.0 — `getHandlerEntries()`, `registerOnServer()` and a server instance — by one
 `HandlerExporter` option, `scriptRuns`, and may let a script call its own tools, decided for each
 run at its start from the call that started it; a strategy it gives
-can only narrow what the library allows. `EmbeddableMcpServer`'s own `scriptRuns` option is
-deprecated. See [the embedder's guide](src/embeddable/docs/ARCHITECTURE.md#script-runs-the-exporters-channels-and-the-strategy-2630).
+can only narrow what the library allows. See [the embedder's guide](src/embeddable/docs/ARCHITECTURE.md#script-runs-the-exporters-channels-and-the-strategy-2630).
 
 ### Answers
 
@@ -448,7 +447,7 @@ answer is read whole and answers as without the buffer). Nothing kept is used wi
 on that read. In the server binaries it is on by default and only over HTTP (RFC reads whole).
 Each instance has its own, and every call of the instance reads the same kept texts (a long
 session, an SSE stream, the stdio process; within a long session a renewed password or token
-changes nothing). An embedder that builds an `EmbeddableMcpServer` per request holds one buffer
+changes nothing). An embedder that builds a server instance per request holds one buffer
 per long session and hands its scope to every instance of the session (`readBuffer`); without
 it, no buffer — see [The read buffer](docs/architecture/HANDLER_EXPORTER.md#the-read-buffer). Over Streamable HTTP it serves kept instances only (a long session, a call reaching
 one by its `state_handle`); a one-request call reads whole. `--read-buffer=false`
@@ -530,8 +529,8 @@ not give is listed in the instruction as still to fill.
 (`name`; an absent one is refused invalid-params by the SDK's argument check), a `prompts/get`
 without one, or with a value the binary does not serve, answers no error but one line naming the values it takes and
 telling the model to ask the user, e.g. `No action was given. The transport prompt takes: create,
-create_task, list, …. Ask the user which one they want, then call it again.` `BaseMcpServer` and `EmbeddableMcpServer`
-register the prompts after the tools; the option `prompts: false` registers none. A plain
+create_task, list, …. Ask the user which one they want, then call it again.` `BaseMcpServer`
+registers the prompts after the tools; the option `prompts: false` registers none. A plain
 registration on an SDK `McpServer` registers none of its own accord;
 `registerAbapPrompts(server, registry)` adds them
 ([HANDLER_EXPORTER.md](docs/architecture/HANDLER_EXPORTER.md)).
@@ -642,7 +641,7 @@ operation is offered where that system's abapGit serves it:
   the destination's `<name>.abapgit.yaml` beside its `<name>.env`; over Streamable HTTP the
   request's `x-abapgit-remote`, `x-abapgit-user` and `x-abapgit-token` headers, for that request
   only; over SSE the same headers on the stream's opening `GET`, for that stream; an embedder's
-  `EmbeddableMcpServer` takes them as its `abapGitEndpoints` option, for that instance. A credential is
+  `HandlerExporter` or `BaseMcpServer` takes them as its `abapGitEndpoints` option, for that instance. A credential is
   attached only to the remote that matches exactly; any other remote is sent without one. The
   credential reaches SAP's abapGit request and nothing else: no log line, no answer, no error, no
   background-run record. See
@@ -890,7 +889,7 @@ SAP_CONNECTION_TYPE=rfc
 # Optional: SAP_MSSERV=sapmsABC, SAP_SAPROUTER=/H/your-router.example/S/3299/H/
 ```
 
-An embedder of `@mcp-abap-adt/lib` that reads a configuration from outside the type system (an env file, the environment, YAML) validates it before it builds an `ISapConfig` — the union of `ISapHttpConfig` and `ISapRfcConfig`, narrowed on `connectionType`; a typed `SapConfig` it hands to the server is used as typed. Over RFC `getBaseUrl()` answers `undefined`: `GetServiceBindingPreviewUrl` answers paths, and an injected connection's background runs need `EmbeddableMcpServerOptions.system`.
+An embedder of `@mcp-abap-adt/lib` that reads a configuration from outside the type system (an env file, the environment, YAML) validates it before it builds an `ISapConfig` — the union of `ISapHttpConfig` and `ISapRfcConfig`, narrowed on `connectionType`; a typed `SapConfig` it hands to the server is used as typed. Over RFC `getBaseUrl()` answers `undefined`: `GetServiceBindingPreviewUrl` answers paths, and an injected connection's background runs need the `system` the host states (`ConnectionContext`).
 
 For SNC (passwordless logon over RFC, no user or password):
 ```bash
@@ -999,7 +998,7 @@ model, it is no tool argument:
 - `--sql-line-break=lf` (or `crlf`),
 - `SAP_SQL_LINE_BREAK=lf` — the environment, or (stdio) the destination's `.env`,
 - `sql-line-break: lf` in the `--conf` YAML file,
-- an embedder's `sqlLineBreak: 'lf'` (`EmbeddableMcpServer`, `HandlerExporter`).
+- an embedder's `sqlLineBreak: 'lf'` (`HandlerExporter`, `BaseMcpServer`).
 
 Not given, nothing is passed and CRLF is sent. There is no need to set it on a system that treats
 CR, LF and CRLF alike; set `lf` only for a system that needs it. A value other than `crlf` or `lf`
@@ -1007,8 +1006,7 @@ stops the start.
 
 On Streamable HTTP and SSE it is a start parameter of the server; no request header turns it on.
 Without it the tools are not listed, and a call of one is answered that the tool is not found.
-An embedder states it too: `exposition: [..., 'data']` (`EmbeddableMcpServer`),
-`includeData: true` (`HandlerExporter`), or `DataHandlersGroup` / `CompactDataHandlersGroup`.
+An embedder states it too: `includeData: true` (`HandlerExporter`), or `DataHandlersGroup` / `CompactDataHandlersGroup`.
 
 The reason is SAP's API Policy FAQ, version 1.3 (June 2026), question 33, which SAP marks as
 informational and non-binding ([PDF](https://d.dam.sap.com/x/UL9AiqH/SAP_API_Policy_FAQ_v1.3_June.pdf)): "ADT APIs are not intended for programmatic reading of application tables or export of business data, SQL execution against SAP backend systems, business data integration or runtime orchestration, agentic AI workflows operating on business data, or substitution for business APIs."

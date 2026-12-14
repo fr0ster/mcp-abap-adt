@@ -326,18 +326,18 @@ The `SAP_SYSTEM_TYPE` environment variable controls which tools are available an
 
 **On `legacy`:** no tool declares that environment, so a server started with `SAP_SYSTEM_TYPE=legacy` offers none. Support for legacy systems is parked on the `parked/legacy-support` branch until it can be tried against a live one — it was declared on 142 tools and had never been run against such a system, which is a claim rather than a fact.
 
-**Without it** `mcp-abap-adt` does not start a destination (exit `1`, naming the parameter), `mcp-abap-adt-http` / `mcp-abap-adt-sse` (and their `-ro` and compact binaries) do not start (exit `1` before anything listens; no request header states the kind), A value other than the three is refused the same way. `EmbeddableMcpServer` and `HandlerExporter` require none (see below). Inspection-only stdio (no destination) needs it too: it lists the tools of that kind's table, and without it the start is refused (exit `1`) — there is no default.
+**Without it** `mcp-abap-adt` does not start a destination (exit `1`, naming the parameter), `mcp-abap-adt-http` / `mcp-abap-adt-sse` (and their `-ro` and compact binaries) do not start (exit `1` before anything listens; no request header states the kind), A value other than the three is refused the same way. `HandlerExporter` requires none (see below). Inspection-only stdio (no destination) needs it too: it lists the tools of that kind's table, and without it the start is refused (exit `1`) — there is no default.
 
 You can also set this via CLI: `--system-type=onprem`, or YAML `system-type: onprem`. Precedence: the CLI flag, then the environment — which the `--env` / `--env-path` `.env` value joins, never over one already set — then YAML.
 
 #### Per-Instance Override (embedders)
 
-When embedding the server via `EmbeddableMcpServer`, pass `systemType` in the constructor options to bind one server instance to a specific SAP system type, independent of the process-global `SAP_SYSTEM_TYPE` env var:
+When embedding the tools via `HandlerExporter`, pass `systemType` in the constructor options to bind one exporter to a specific SAP system type, independent of the process-global `SAP_SYSTEM_TYPE` env var:
 
 ```ts
-new EmbeddableMcpServer({
-  connection,
-  exposition: ['readonly', 'high'],
+new HandlerExporter({
+  includeReadOnly: true,
+  includeHighLevel: true,
   systemType: 'onprem', // or 'cloud'
 });
 ```
@@ -400,18 +400,18 @@ How the scope combines with the process context:
 | Key in the scope | Result for this request |
 |---|---|
 | `responsible` present (even `undefined`) | The scope's value — never a process value (`SAP_RESPONSIBLE`) nor the instance's `systemContext`; the connection's parameters replace it where they are made (below) |
-| `responsible` absent | The instance's `systemContext` (an `EmbeddableMcpServer` option, per instance), else the process value (`SAP_RESPONSIBLE`) |
+| `responsible` absent | The instance's `systemContext` (a `BaseMcpServer` option, per instance), else the process value (`SAP_RESPONSIBLE`) |
 | `login` | The user the request is logged on as: never the responsible by itself — only the rules (below) make it one |
 | `masterSystem` present (even `undefined`) / absent | The scope's value / the process value |
 | `masterLanguage` | Always the scope's value inside a scope, never the process value |
 
 Outside any scope (stdio) the process values apply: `SAP_RESPONSIBLE`.
 
-**The connection's parameters win, where your host makes them.** The library looks nothing up and applies no rule by default. Pass a resolver (`systemContextResolver: defaultSystemContextResolver`, `@mcp-abap-adt/lib/request-context`, asks `systeminformation`) and the rules (`systemContextRules: responsibleRules`, `@mcp-abap-adt/responsible-rules` — what every server passes) to `EmbeddableMcpServer` or `HandlerExporter`, and the connection's parameters are made once, before its first tool (a `HandlerExporter` handler: before the call it wraps), and kept:
+**The connection's parameters win, where your host makes them.** The library looks nothing up and applies no rule by default. Pass a resolver (`systemContextResolver: defaultSystemContextResolver`, `@mcp-abap-adt/lib/request-context`, asks `systeminformation`) and the rules (`systemContextRules: responsibleRules`, `@mcp-abap-adt/responsible-rules` — what every server passes) to `HandlerExporter` (or a `BaseMcpServer`), and the connection's parameters are made once, before its first tool (a `HandlerExporter` handler: before the call it wraps), and kept:
 
 - the system names its user: `responsible` ← the system's user name, `masterSystem` ← its system id;
 - an on-premise system that gives no information (no `systeminformation`, an answer without the user, an error): the stated responsible, else the login (the connection's `SAP_USERNAME`, the request scope's `login`, the process `SAP_USERNAME`), with the stated master system; neither is `system_user_unknown`;
-- on ABAP Cloud no information is the call's error, and the tool or handler does not run: a `404` `cloud_without_systeminformation` (the configuration is inconsistent); anything else `system_lookup_failed`. A credential failure (a chain failure, a `401`) is the call's as it came, on both kinds. `EmbeddableMcpServer` answers it as the tool's error; a `HandlerExporter` handler throws it (a `ServerRefusal` carrying the code and fixed words). A failure keeps nothing: the next call asks again.
+- on ABAP Cloud no information is the call's error, and the tool or handler does not run: a `404` `cloud_without_systeminformation` (the configuration is inconsistent); anything else `system_lookup_failed`. A credential failure (a chain failure, a `401`) is the call's as it came, on both kinds. A `BaseMcpServer` answers it as the tool's error; a `HandlerExporter` handler throws it (a `ServerRefusal` carrying the code and fixed words). A failure keeps nothing: the next call asks again.
 
 With a resolver and no rules, the information is applied and no information leaves the table above as it stands; without a resolver nothing is looked up.
 

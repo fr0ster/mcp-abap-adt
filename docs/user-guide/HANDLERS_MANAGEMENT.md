@@ -241,7 +241,7 @@ the compact ones none of the full set's high tools; only read-only reads may app
 - `readonly` alone (the `-ro` binaries) → the tool comes from `readonly`.
 - `readonly` + `high` (the core binaries) → the tool appears **once**, from `high`.
 
-`ReadOnlyHandlersGroup` enforces this itself, whatever dedup strategy is passed — a strategy decides about differently named tools, and one server cannot register two tools under one name. The launcher, `EmbeddableMcpServer` and `HandlerExporter` all hand the group the names of the exposed high tools.
+`ReadOnlyHandlersGroup` enforces this itself, whatever dedup strategy is passed — a strategy decides about differently named tools, and one server cannot register two tools under one name. The launcher and `HandlerExporter` both hand the group the names of the exposed high tools.
 
 ### Prompts
 
@@ -249,7 +249,7 @@ Each binary lists up to nine MCP prompts beside its tools, built from the tools 
 (after applying the tool policy): a prompt lists the `object_type` values whose tools are all registered,
 and a prompt with none left is not listed. The read-only binaries list `get`, `where_used` and
 `transport` (compact-ro: `get`, `check`, `where_used`, `transport`); the write binaries list all
-nine. `prompts: false` on `BaseMcpServer` / `EmbeddableMcpServer` lists none. See
+nine. `prompts: false` on `BaseMcpServer` lists none. See
 [PROMPTS.md](PROMPTS.md).
 
 ### Config File
@@ -372,7 +372,7 @@ the compact tool set of `@mcp-abap-adt/lib/tool-set` on every transport.
   options)` answers both questions ([Script-only actions](ACCESS_RESTRICTIONS.md#script-only-actions)). `accessChecks` applies the call-time restrictions. It also takes `scriptRuns` (26.3.0),
   which adds `RunScript`, `RunScripts` (26.6.0), `StopScript` and `GetScriptRun` to every path it serves, with the same tool policy as the other tools but beside a script-only list, where only an exact deny or a stated `defaultAction: 'deny'` closes them. `RunScripts` follows `RunScript`'s verdict, unless an entry names the plural and not its base: an exact `deny: RunScripts` or a deny pattern matching only the plural closes it alone, and an exact `allow: RunScripts` opens it while `RunScript` is closed ([The script-run tools](ACCESS_RESTRICTIONS.md#the-script-run-tools), [Script runs](SCRIPT_RUNS.md#channels-an-embedder-serves));
   without it no path carries a script tool.
-- `BaseMcpServer` / `EmbeddableMcpServer` take `accessChecks` (`IAccessChecks`): checked once per
+- `BaseMcpServer` takes `accessChecks` (`IAccessChecks`): checked once per
   call before the call's connection is taken, on the server's own path (`registerHandlers`),
   on a group registered on a plain `McpServer` (from `HandlerContext.accessChecks`), and on the
   exporter's entries. A registry that registers its own tools is its own.
@@ -432,7 +432,7 @@ there, for the listing or for a call. With no `systemType` stated, every definit
 connection's recorded kind (the factory's record) or declared kind (`declareSystemKind`), whatever
 `SAP_SYSTEM_TYPE` says. The kind a registration was listed for is the one kind of its calls: a
 provided context (`registerHandlersOnCall`, `registerOnServer`) stating another kind — or any kind,
-where the registration was listed for none — is refused `system_type_conflict`, never run on its kind. The binaries and `EmbeddableMcpServer` read `SAP_SYSTEM_TYPE` once, at
+where the registration was listed for none — is refused `system_type_conflict`, never run on its kind. The binaries read `SAP_SYSTEM_TYPE` once, at
 construction, when no `systemType` option is given: one kind for the server's life. A connection
 recorded or declared for another kind than the one stated is refused `system_type_conflict`. Groups that state different variants are refused when they are
 registered, before anything is registered — a variant stated beside none as well; the error names
@@ -478,19 +478,16 @@ To add handlers to a specific set:
    npm run docs:tools
    ```
 
-## EmbeddableMcpServer dedup strategies
+## Readonly dedup strategies
 
-`EmbeddableMcpServer` exposes an optional `readOnlyDedupStrategy` option to let consumers decide how readonly handlers are deduped against other groups (e.g. HighLevel, LowLevel, Compact) when multiple are exposed at the same time.
+`ReadOnlyHandlersGroup` takes an optional `IReadOnlyDedupStrategy` (its third constructor argument, after the context and the names the overriding groups expose) to let consumers decide how readonly handlers are deduped against other groups (e.g. HighLevel, LowLevel, Compact) when multiple are exposed at the same time.
 
 ```ts
-import { EmbeddableMcpServer } from '@mcp-abap-adt/lib/embeddable';
+import { ReadOnlyHandlersGroup } from '@mcp-abap-adt/lib/handlers';
 
-const server = new EmbeddableMcpServer({
-  connection,
-  exposition: ['readonly', 'high'],
-  // Default: NoDedupStrategy. A tool both groups serve under one name
-  // (Get<Type>, GetUnitTestResult) is listed once, from high, whatever the strategy.
-});
+// Default: NoDedupStrategy. A tool both groups serve under one name
+// (Get<Type>, GetUnitTestResult) is listed once, from high, whatever the strategy.
+const readOnly = new ReadOnlyHandlersGroup(context, overridingToolNames, strategy);
 ```
 
 **Shipped implementation** (importable from `@mcp-abap-adt/lib/handlers` or `@mcp-abap-adt/lib/embeddable`):

@@ -644,7 +644,7 @@ exclusions and the application's strategy; an abapGit tool the exporter hands ou
 `abapGitEndpoints` and `abapGitRestrictions`. How to configure them, the strategy's contract, the
 application's tools, whose run it is on each channel and what the application must provide is in
 [the embedder's architecture guide](../../src/embeddable/docs/ARCHITECTURE.md#script-runs-the-exporters-channels-and-the-strategy-2630).
-The 26.2.0 option of `EmbeddableMcpServer` is deprecated in favour of it.
+The 26.2.0 server option it replaced is gone.
 
 On an application's exporter channels each `registerOnServer(server)` and each
 `getHandlerEntries()` call is one long session: its runs are seen by that server or that entry

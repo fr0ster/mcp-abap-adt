@@ -13,18 +13,23 @@ The package installs on Node 22, like the servers; **scripts run on Node 22.13 o
 `undefined` and no script tool is listed.
 
 ```ts
-import { EmbeddableMcpServer } from '@mcp-abap-adt/lib/embeddable';
+import { defaultScriptTools } from '@mcp-abap-adt/lib/embeddable';
+import { HandlerExporter } from '@mcp-abap-adt/lib/handlers';
 import { scriptRunOwner } from '@mcp-abap-adt/script-runs';
 
 const scriptRuns = scriptRunOwner({ prefix: 'replica-1.' }); // one per process, shared by every instance
 
-const server = new EmbeddableMcpServer({
-  connection,
-  freshConnection,
+const exporter = new HandlerExporter({
+  systemType: 'onprem',
   ...(scriptRuns !== undefined && {
-    scriptRuns: { owner: scriptRuns, tools: 'full', scope: 'all' },
+    scriptRuns: {
+      owner: scriptRuns,
+      tools: defaultScriptTools(),
+      freshConnection, // each run opens its own connection
+    },
   }),
 });
+exporter.registerOnServer(mcpServer, () => connection);
 
 // At the process's shutdown: every run stopped, every child killed.
 scriptRuns?.killAll();

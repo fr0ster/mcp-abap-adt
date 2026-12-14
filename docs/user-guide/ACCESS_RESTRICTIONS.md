@@ -740,7 +740,7 @@ refused at the call, and the script ends with that error.
 
 ## Embedding
 
-`BaseMcpServer` / `EmbeddableMcpServer` and `HandlerExporter` take an optional `accessChecks`
+`BaseMcpServer` and `HandlerExporter` take an optional `accessChecks`
 (`IAccessChecks`): `listedAccessChecks(lists)` matches names and prefixes and makes one read, a
 package create's given `super_package`; `packageTreeAccessChecks(lists)` also matches subtree
 entries. Both read through the `IPackageReader` they are handed; a reader that throws refuses the

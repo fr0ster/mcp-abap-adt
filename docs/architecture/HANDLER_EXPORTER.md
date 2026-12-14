@@ -12,7 +12,7 @@ The `HandlerExporter` class registers the ABAP ADT tools on an `McpServer` of yo
 
 The exporter serves the full tools only. The compact tools are registered from
 `CompactReadOnlyHandlersGroup` (`@mcp-abap-adt/compact-readonly-entries`) and
-`CompactModifyHandlersGroup` (`@mcp-abap-adt/compact-modify`) on an `EmbeddableMcpServer`
+`CompactModifyHandlersGroup` (`@mcp-abap-adt/compact-modify`) on a `BaseMcpServer`
 (background runs, given a strategy) or on a plain `McpServer` (answered in the call).
 
 Every example below is compiled against the real API by
@@ -75,7 +75,7 @@ it hands out neither: no background-run tool (`GetBackgroundRun`, `ListBackgroun
 on a listed long tool (its read runs in the call), and no debugger tool. A `createRegistry()`
 registry handed to a server runs its run tools as the server's own: with `background` on a server
 given `backgroundRuns` (24.0.0) (its options have no
-`includeDebug`). A server instance (`EmbeddableMcpServer`) serves them.
+`includeDebug`). A server instance (`BaseMcpServer`) serves them.
 
 The abapGit tools are an opt-in, like the data tools: `includeAbapGit: true` hands out every
 full abapGit tool (`ListAbapGitRepos` … `GetAbapGitErrorLog`, as `fullToolSet` carries them),
@@ -100,9 +100,9 @@ there, as on any plain `McpServer`).
 
 The exporter's own paths take the host's git credentials and restrictions as options:
 
-- `abapGitEndpoints` — the approved git endpoints, as `EmbeddableMcpServer`'s: a call whose remote
+- `abapGitEndpoints` — the approved git endpoints, as `BaseMcpServer`'s: a call whose remote
   is one of them, or one of its trusted aliases, goes to SAP with that endpoint's credential; any
-  other goes without one. As at `EmbeddableMcpServer`, a remote the request context carries comes
+  other goes without one. As at `BaseMcpServer`, a remote the request context carries comes
   first (`x-abapgit-*` on a request of the server's own HTTP or SSE transport, when the exporter
   is called inside one); without one, this list. Checked once, at construction: an
   entry that cannot be an endpoint throws `ApprovedEndpointError` naming its place
@@ -111,7 +111,7 @@ The exporter's own paths take the host's git credentials and restrictions as opt
   link and pull are refused `abapgit_import_not_allowed`. Absent: none.
 
 Link, pull and push are handed out without `background` (the exporter keeps no background runs).
-A `createRegistry()` registry handed to a server (`EmbeddableMcpServer`, `BaseMcpServer`) carries
+A `createRegistry()` registry handed to a server (`BaseMcpServer`) carries
 the plain `AbapGitHandlersGroup`: that server admits every call itself, once, with its own
 `abapGitEndpoints` and `abapGitRestrictions`, and lists `background` as it lists its own; the
 exporter's options do not apply there
@@ -134,7 +134,7 @@ The prompt module is `@mcp-abap-adt/lib/prompts` (`src/lib/prompts/`): the nine 
 (`create`, `get`, `update`, `delete`, `activate`, `check`, `unit_test`, `where_used`,
 `transport`), built from the entries the registry lists on its kind, after applying the tool policy.
 
-- **A server instance** (`BaseMcpServer`, `EmbeddableMcpServer`, and so every binary) registers
+- **A server instance** (`BaseMcpServer`, and so every binary) registers
   the prompts after its tools, from the same listing; a `createRegistry()` registry handed to
   either gets them. The option `prompts: false` registers none.
 - **A plain registration** (`registerOnServer`, `createRegistry().registerAllTools(mcpServer)`)
@@ -190,7 +190,7 @@ Each call:
 
 A listed long tool's read runs in the call on a connection of its own, opened from the call's, as
 on a plain registration. For long reads in the background, an embedder serves its groups from a
-server instance with a strategy: an `EmbeddableMcpServer` given `backgroundRuns` serves the
+server instance with a strategy: a `BaseMcpServer` given `backgroundRuns` serves the
 background-run tools beside every long tool its registry carries (`createRegistry()` included),
 whatever the exposition. Without a strategy, or on a plain registration, no background-run tool is
 listed.
@@ -334,18 +334,10 @@ your own use `registerOnServer`; hand the registry to a server instance otherwis
 
 ## A Server Instance Instead
 
-`EmbeddableMcpServer` holds one connection you give it — used as given, its lifetime yours too —
-and serves the exporter's registry as a server instance:
-
-```typescript
-import { EmbeddableMcpServer } from "@mcp-abap-adt/lib/embeddable";
-
-const server = new EmbeddableMcpServer({
-  connection,
-  systemType: "onprem",
-  handlersRegistry: new HandlerExporter({ systemType: "onprem" }).createRegistry(),
-});
-```
+The library ships no concrete server class for an embedder: `BaseMcpServer`
+(`@mcp-abap-adt/lib/embeddable`) is the base of its own binaries' servers, and a registry from
+`createRegistry()` is what a subclass of it is handed. An embedder that wants the tools on its own
+server uses `registerOnServer`, as above.
 
 ## Script runs
 
@@ -370,7 +362,7 @@ or their runs and records stay until `owner.killAll()`. Before 26.5.1 runs were 
 session and any channel of the same owner read them.
 `createRegistry().registerAllTools()` on a plain `McpServer` registers none. Everything else — the
 strategy's contract, the embedder's tools, the owner, the connection factory, the shutdown, the
-migration from `EmbeddableMcpServer`'s deprecated option — is in
+migration from the 26.2.0 option — is in
 [the embedder's architecture guide](../../src/embeddable/docs/ARCHITECTURE.md#script-runs-the-exporters-channels-and-the-strategy-2630).
 
 **`RunScripts` and `toolAnnotations` (26.6.0).** Where an exporter serves `RunScript` it serves `RunScripts` too. `registerOnServer` joins the SDK's signal of the request, on any transport, for the tools it registers with `scriptRuns` — the four script-run tools and, with a resource store, the resource tools; the library tools it registers do not take it. A client's cancellation stops a `RunScripts` call and, over HTTP, so does a disconnect (the embedder owns the transport; `transportCloseEndsSession` is an option of the server classes, not of the exporter). The exporter takes `toolAnnotations: { readOnlyHint?: readonly string[] }`, tool-name patterns, `[]` for none; see [Script runs](../user-guide/SCRIPT_RUNS.md#runscripts) and [the embedder's guide](../../src/embeddable/docs/ARCHITECTURE.md).
@@ -383,7 +375,7 @@ migration from `EmbeddableMcpServer`'s deprecated option — is in
 `@mcp-abap-adt/lib/resources`), every path serves `ReadResource`, `WriteResource`, `WriteScript`
 (26.5.8), `ListResources` and `DiscardResource`, as a server instance does: `getHandlerEntries()` hands them out and
 `registerOnServer()` registers them (their calls ask no connection provider), each call bound to
-the long session that entry list or server began; an `EmbeddableMcpServer` given `createRegistry()`
+the long session that entry list or server began; a `BaseMcpServer` given `createRegistry()`
 adds them itself. `deniedActions` apply to the five as to any tool, and `scriptOnlyActions` hide them from the model
 as from any tool (a script's resource calls go through the script view). Where either view, the model's or a script's, serves `ReadResource`,
 `RunScript` takes `script_uri` (a resource of kind `script`; another kind is refused
@@ -476,7 +468,7 @@ error naming both numbers, nothing sent. Absent: no
 bound — a phase's independent reads go in one envelope, and SAP's answer to
 it is the answer. It applies as the strategies above do: the exporter's on
 `getHandlerEntries()` and `registerOnServer`, the hosting server's
-(`EmbeddableMcpServer`'s `partsPerEnvelope`) on `createRegistry()`.
+(`BaseMcpServer`'s `partsPerEnvelope`) on `createRegistry()`.
 
 ## Requests in flight
 
@@ -484,7 +476,7 @@ it is the answer. It applies as the strategies above do: the exporter's on
 the consumer's bound on the requests a call keeps in flight at once where a
 tool reads several objects one request each (`SearchSource` without an ADT
 batch, the package walks with descriptions). Absent: one at a time; over RFC
-always one. It applies as `partsPerEnvelope` does (`EmbeddableMcpServer`'s
+always one. It applies as `partsPerEnvelope` does (`BaseMcpServer`'s
 `requestsInFlight` on `createRegistry()`).
 
 ## SQL line break
@@ -494,12 +486,12 @@ break of an SQL statement — passed to `getSqlQuery` as `lineBreak`. The
 consumer's, for the destination: a context's own value is not read. Absent:
 nothing is passed, and adt-clients sends CRLF, which every release reads
 (SAP_BASIS 751 reads only CRLF). It applies as `partsPerEnvelope` does
-(`EmbeddableMcpServer`'s `sqlLineBreak` on `createRegistry()`).
+(`BaseMcpServer`'s `sqlLineBreak` on `createRegistry()`).
 
 ## Read envelopes
 
 An embedder that serves the core sets gives each instance its own owner of
-the read envelopes: `EmbeddableMcpServer`'s `envelopes` option, `new
+the read envelopes: `BaseMcpServer`'s `envelopes` option, `new
 InstanceEnvelopes({ keepRawParts, openEnvelopes })` — never shared between
 instances. An envelope belongs to the long session that created it, by its
 session key alone (26.5.1; the credential-header digest is gone), and
@@ -523,28 +515,21 @@ scope to every instance — or every handler call — of that session. Each call
 reads through it over its own HTTP connection (RFC and every envelope read
 whole), so calls on different connections share what the session kept.
 
-`EmbeddableMcpServer`'s `readBuffer` option takes that scope
+`BaseMcpServer`'s `readBuffer` option takes that scope
 (`ReadBufferScope`, `@mcp-abap-adt/lib/embeddable`). Absent: no buffer,
 every read is whole. The partial update (`UpdateSourcePart`, Compact
 `HandlerUpdatePartial`) reads past it: under the lock SAP's text is what its
 hash is compared with.
 
 ```typescript
-import {
-  EmbeddableMcpServer,
-  InstanceReadBuffer,
-} from "@mcp-abap-adt/lib/embeddable";
+import { InstanceReadBuffer } from "@mcp-abap-adt/lib/embeddable";
 
 // Once per long session (one SAP user's); without maxMegabytes it is unbounded:
 const sessionBuffer = new InstanceReadBuffer({ maxMegabytes: 64 });
 const sessionScope = sessionBuffer.scope(sessionKey);
 
-// Per request, with that request's connection:
-const server = new EmbeddableMcpServer({
-  connection,
-  systemType: "onprem",
-  readBuffer: sessionScope,
-});
+// Hand `sessionScope` to every server instance of the session (`readBuffer`),
+// or put it in the `HandlerContext` of every call (below).
 ```
 
 A host calling handlers from `HandlerExporter` with its own

@@ -13,10 +13,10 @@ installs this package.
 
 ```ts
 import { InMemoryBackgroundRuns } from '@mcp-abap-adt/background-runs-memory';
-import { EmbeddableMcpServer } from '@mcp-abap-adt/lib/embeddable';
 
 const backgroundRuns = new InMemoryBackgroundRuns({ prefix: 'replica-1.' }); // one per process
-const server = new EmbeddableMcpServer({ connection, freshConnection, backgroundRuns });
+// Hand it to every server instance as its `backgroundRuns` option
+// (`BaseMcpServer`, `StdioServer`, `StreamableHttpServer`, `SseServer`).
 ```
 
 - **Whose run:** each run is its long session's, under the session key lib hands every call

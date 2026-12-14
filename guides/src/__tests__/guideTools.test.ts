@@ -377,19 +377,31 @@ describe('FindGuide, ReadGuide and FindTool', () => {
     }
   });
 
-  it('name the fields they answer in their descriptions', async () => {
+  // The description rules every tool keeps (one sentence of the function,
+  // no word of the answer's form): the fields each answers are its output
+  // schema's, not its description's.
+  it('state their function in their descriptions, not the fields they answer', async () => {
     const served = await connect(fullToolSet);
     try {
       const tools = await toolsOf(served.client);
+      const described = (name: string) => tools.get(name)?.description ?? '';
       assert.ok(
-        tools
-          .get('FindGuide')
-          ?.description?.includes('uri, kind, group, title and description'),
+        described('FindGuide').startsWith(
+          '[read-only] Finds the guidance for a multi-step task',
+        ),
+        described('FindGuide'),
       );
       assert.ok(
-        tools.get('ReadGuide')?.description?.includes('uri, kind and text'),
+        described('ReadGuide').startsWith('[read-only] Reads one guide page'),
+        described('ReadGuide'),
       );
-      assert.ok(tools.get('FindTool')?.description?.includes('schema_uri'));
+      assert.ok(
+        described('FindTool').includes("a script-only tool's call"),
+        described('FindTool'),
+      );
+      for (const name of ['FindGuide', 'ReadGuide', 'FindTool']) {
+        assert.ok(!described(name).includes('uri'), described(name));
+      }
     } finally {
       await served.close();
     }

@@ -262,7 +262,7 @@ function readGuide(pages: readonly GuidePage[]): HandlerEntry | undefined {
       description: toolDescription({
         tag: 'read-only',
         purpose: purpose(
-          "Reads one guide page this server offers — a use case, a tool hint, a workaround, a library catalog or a tool's schema page —, answering its uri, kind and text.",
+          "Reads one guide page this server offers: a use case, a tool hint, a workaround, a library catalog or a script-only tool's schema.",
         ),
       }),
       inputSchema: z.object({ uri: uriSchema }),

@@ -494,41 +494,49 @@ It returns `{ enhancement, include, lines, class_name, deleted }`: the include's
 #### read-version-history
 
 Answers: the version history ADT does not serve — a data element, a domain, a package, a view, a
-table, a message class, a class enhancement — as the version directory lists it, and, for a program
-include or a class enhancement, one version's code. Use it when the version tools refuse the object
-type or list versions whose content SAP refuses.
+table, a message class, an enhancement implementation — as the version directory lists it, and,
+for a program include or an enhancement implementation, one version's code. Use it when the
+version tools refuse the object type or list versions whose content SAP refuses.
 
-It runs the version function modules: `SVRS_GET_VERSION_DIRECTORY_46` lists the versions (0 the
-active one), `SVRS_GET_REPS_FROM_OBJECT` reads one version of an include as source lines. No tool
-runs a function module, so it calls them inside a temporary class
-(`ZCL_TMP_RVH_<8 hex digits>`, in `$TMP` by default) implementing `if_oo_adt_classrun` whose
-`main` calls them and writes the result; activates it, runs it, takes the result from its console
-output, and deletes the class at the end, also when a step failed — an error then says whether the
-class was deleted, and names it when it was not. The class runs as your user.
+No tool runs a function module, so all of it runs inside a temporary class
+(`ZCL_TMP_RVH_<8 hex digits>`, in `$TMP` by default) implementing `if_oo_adt_classrun`: it creates
+the class, activates it, runs it, takes the result from its console output, and deletes the class
+at the end, also when a step failed — an error then says whether the class was deleted, and names
+it when it was not. The class runs as your user. Its `main`:
 
-- **`name`**: the object's name as the version directory keeps it; a class enhancement by its own
-  name (its code is in two includes: the name padded with `=` to 30 characters, then `E` and
-  `EIMP`).
+- lists the versions with `SVRS_GET_VERSION_DIRECTORY_46` (0 the active one);
+- reads one version of a program include (`REPS`) with `SVRS_GET_REPS_FROM_OBJECT`;
+- reads one version of an enhancement implementation (`ENHO`), the active one or an older one, the
+  way SAP's own version compare does: `CL_ENH_FACTORY=>GET_ENHANCEMENT` with that `versno`, then
+  `GET_DATA`. A class enhancement gives its `E` include (declarations and hooks), built from that
+  version's data by `CL_ENH_TOOL_CLASS=>GET_ENHINCINX_AND_EINCLUDE`, which writes nothing; its
+  `EIMP` include (method bodies); and a summary of what it adds. A hook implementation gives each
+  implementation's spot, position and source. Any other enhancement tool (a BAdI implementation, a
+  function group or Web Dynpro enhancement) is named, with a plain statement that the script does
+  not read its content yet.
+
+- **`name`**: the object's name as the version directory keeps it; an enhancement implementation by
+  its own name.
 - **`type`**: the version object type: `DTED` data element, `DOMD` domain, `DEVC` package, `VIED`
   view, `TABD` table, `MSAD` message class, `MESS` message, `ENHO` enhancement implementation,
   `REPS` program or include source. `DTEL`, `DOMA`, `VIEW`, `TABL` and `MSAG` are taken for theirs.
 - **`version`** (optional): read that version's code too (`0` or `'active'`: the active one); only
-  for `REPS` and `ENHO`. For an older version of a class enhancement: SAP keeps only the active
-  form of its includes, and `SVRS_GET_VERSION_ENHO_40` answers the
-  version as an ABAP data cluster. The class compares that version's stored data with the active
-  one's (`same_as_active`), reads its method bodies (the `EIMP` include) from the enhancement API of
-  that version (`CL_ENH_FACTORY=>GET_ENHANCEMENT` with `versno`), and answers the `E` include as
-  `missing`: SAP generates it from the enhancement's data.
+  for `REPS` and `ENHO`.
 - **`package`**, **`transport`** (optional): where the helper class is created, as for
   `read-class-enhancement`.
-- Example: `{ name: 'ZMY_CLASS_ENHANCEMENT', type: 'ENHO', version: 'active' }`.
+- Example: `{ name: 'ZMY_CLASS_ENHANCEMENT', type: 'ENHO', version: 1 }`.
 
-It returns `{ name, type, versions, note?, code?, same_as_active?, class_name, deleted }`:
-each version's number, request, author, date and time; an object with no version (one deleted with
-its history) is an empty list and a `note`, not an error; `code` holds each include's lines, or
-`missing` with the reason (no such version, or the include SAP does not keep for that version);
-`same_as_active`, for an older class enhancement version, whether its stored data equals the active
-one's.
+It returns `{ name, type, versions, note?, code?, enhancement?, class_name, deleted }`:
+
+- `versions`: each version's number, request, author, date and time. An object with no version (one
+  deleted with its history) is an empty list and a `note`, not an error.
+- `code`: a program include's lines, a class enhancement's `E` and `EIMP` includes
+  (`{ include, version, lines }`, or `missing` with the reason), or a hook implementation's
+  implementations (`{ hook, spot, position, version, lines }`).
+- `enhancement`: the enhancement's tool; for a class enhancement, its summary (`class`,
+  `attributes`, `pre_methods`, `post_methods`, `overwrite_methods`, `new_methods`, and the counts of
+  `types`, `events` and `interfaces`); for a hook implementation, the object it enhances and its
+  program; `missing` with SAP's words when the version cannot be read.
 
 ## On our binaries
 

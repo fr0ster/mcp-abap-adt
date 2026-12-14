@@ -449,8 +449,9 @@ reverse dependency graph. Use it before a change, to see what it may touch. It r
 the judgement of the impact stays with the reader.
 
 - **Targets**, one of two:
-  - `index` — a corpus index: its classes, interfaces and programs, and its function groups'
-    function modules, are the targets;
+  - `index` — a corpus index: the classes, interfaces and programs it read whole, and the function
+    modules of the function groups it read whole, are the targets — an object it read as an outline
+    alone, one step outside its scope, is not (its users are not the corpus's);
   - `targets` — a list of `{ type, name }`, `type` one of `CLAS`, `INTF`, `PROG`, or `FUNC` for a
     function module (named `GROUP|FM`, or with `group`, or its group found by a search).
 - **The development** (optional): `development`, the URI `development` answered, or else

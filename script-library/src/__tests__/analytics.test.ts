@@ -1316,6 +1316,23 @@ for (const set of SETS) {
         assert.ok(declared(set, 'impact').includes(tool), tool);
       }
     });
+
+    it('takes only what the corpus read whole: an object it read as an outline, outside its scope, is no target', async () => {
+      const server = new FixtureServer();
+      const corpus = await corpusOf(set, server, {
+        root: { type: 'PROG', name: 'RSTDROOT' },
+        transports: [],
+      });
+      const before = batchCalls(server).length;
+      await impactOf(server, { index: stringOf(corpus.index_uri), depth: 1 });
+      const targets = batchCalls(server)
+        .slice(before)
+        .flatMap((batch) => listOf(batch.objects))
+        .map((each) => stringOf(objectOf(each).object_name))
+        .sort();
+      // The root and its logical database; not ZFG or RSTDSIB, read as outlines.
+      assert.deepEqual(targets, ['RSTDROOT', 'SAPDBZLDB']);
+    });
   });
 }
 

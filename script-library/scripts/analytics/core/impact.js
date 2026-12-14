@@ -3,7 +3,7 @@
  * uses the objects of a corpus, or of a list of targets, and what uses
  * those, up to the full closure; each use with its using object, its
  * package, and the include, line and statement it is on.
- * @arg [index] string The URI of a corpus index (index_uri): its classes, interfaces, programs and its function groups' function modules are the targets. Give this or targets.
+ * @arg [index] string The URI of a corpus index (index_uri): the classes, interfaces, programs and function groups' function modules it read whole are the targets (an object it read as an outline alone, outside its scope, is not). Give this or targets.
  * @arg [targets] array Instead of index, the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search).
  * @arg [development] string The URI of the development the walk stays in (development.js's development_uri, or a corpus index with one); default the index's, else the one around the first target, from packages, transports and namespace. A user inside it is followed to the closure; a user outside it is shown with its call site, and its own users are not searched.
  * @arg [packages] array Without development: the development's packages, each with its subpackages (default the first target's main package; none for a standard target).
@@ -414,11 +414,14 @@ if (args.index !== undefined) {
   const index = JSON.parse((await call('ReadResource', { uri: args.index }, 0)).text);
   label = index.corpus;
   indexDevelopment = index.development;
-  const groups = index.objects.filter((object) => object.object_type === 'FUGR/F');
+  // The objects the corpus read whole: one it read as an outline alone, one
+  // step outside its scope, is not a target — its users are not the corpus's.
+  const read = index.objects.filter((object) => object.boundary !== true || object.kind !== undefined);
+  const groups = read.filter((object) => object.object_type === 'FUGR/F');
   const groupData = await inLanes(groups, async (object, key) =>
     JSON.parse((await call('ReadResource', { uri: object.uri }, key)).text),
   );
-  for (const object of index.objects) {
+  for (const object of read) {
     if (object.object_type === 'FUGR/F') continue;
     roots.push({ object_type: object.object_type, object_name: object.object_name });
   }

@@ -335,7 +335,7 @@ const HISTORY_OUTPUT = [
   'RVH:LENHANCEMENT 1 .',
   'RVH:LENDENHANCEMENT.',
   `RVH:I${EIMP}`,
-  'RVH:MISSING 1',
+  'RVH:MISSING no such version (sy-subrc 1)',
   'RVH:END',
 ].join('\n');
 
@@ -416,6 +416,93 @@ for (const set of SETS) {
         step.activate,
         step.run,
         step.delete,
+      ]);
+    });
+
+    it('an older class enhancement version: its stored data against the active one, its method bodies from the enhancement API, its declarations include missing — always through the helper class', async () => {
+      for (const [hashes, same] of [
+        ['0;AAA;AAA', true],
+        ['0;AAA;BBB', false],
+      ] as const) {
+        const server = new VersionServer(
+          set,
+          'served',
+          undefined,
+          [
+            'RVH:V00000;;DEVELOPER;20250402;175919',
+            'RVH:V00002;K900002;DEVELOPER;20250625;152910',
+            `RVH:S${hashes}`,
+            `RVH:I${E}`,
+            "RVH:MISSING SAP keeps only the active form of this include (REPS version 0); an older version is generated from the enhancement's data",
+            `RVH:I${EIMP}`,
+            'RVH:LMETHOD x.',
+            'RVH:LENDMETHOD.',
+            'RVH:END',
+          ].join('\n'),
+        );
+        const answer = answerObject(
+          await runScript(
+            code(),
+            { name: ENH, type: 'ENHO', version: 2 },
+            server,
+          ),
+        );
+        assert.equal(answer.same_as_active, same);
+        assert.deepEqual(answer.code, [
+          {
+            include: E,
+            version: 2,
+            missing:
+              "SAP keeps only the active form of this include (REPS version 0); an older version is generated from the enhancement's data",
+          },
+          { include: EIMP, version: 2, lines: ['METHOD x.', 'ENDMETHOD.'] },
+        ]);
+        assert.equal(answer.route, 'helper-class');
+        // No direct call: the version's stored data is an ABAP data cluster.
+        assert.equal(
+          server.calls.some((call) => call.name === FUNCTION_TOOL[set]),
+          false,
+        );
+        const source = server.sources[0] ?? '';
+        for (const fragment of [
+          "CALL FUNCTION 'SVRS_GET_VERSION_ENHO_40'",
+          "DATA versno TYPE vrsd-versno VALUE '00002'.",
+          "DATA active_versno TYPE vrsd-versno VALUE '00000'.",
+          'cl_enh_factory=>get_enhancement( enhancement_id = enhancement_name versno = versno',
+          "get_eimp_include( version = 'A' )",
+        ]) {
+          assert.ok(source.includes(fragment), fragment);
+        }
+        assert.equal(source.includes('SVRS_GET_REPS_FROM_OBJECT'), false);
+      }
+    });
+
+    it('an older version SVRS does not have: no comparison, the method bodies missing', async () => {
+      const server = new VersionServer(
+        set,
+        'unserved',
+        undefined,
+        [
+          'RVH:V00000;;DEVELOPER;20250402;175919',
+          'RVH:S1;;',
+          `RVH:I${E}`,
+          'RVH:MISSING SAP keeps only the active form',
+          `RVH:I${EIMP}`,
+          'RVH:MISSING no such version (sy-subrc 1)',
+          'RVH:END',
+        ].join('\n'),
+      );
+      const answer = answerObject(
+        await runScript(
+          code(),
+          { name: ENH, type: 'ENHO', version: 9 },
+          server,
+        ),
+      );
+      assert.equal(answer.same_as_active, undefined);
+      assert.deepEqual(answer.code, [
+        { include: E, version: 9, missing: 'SAP keeps only the active form' },
+        { include: EIMP, version: 9, missing: 'no such version (sy-subrc 1)' },
       ]);
     });
 

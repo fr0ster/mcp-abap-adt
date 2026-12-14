@@ -9813,16 +9813,19 @@ return { enhancement, include, lines, class_name: className, deleted: true };
  * the version function modules: SVRS_GET_VERSION_DIRECTORY_46 lists the
  * versions and, when asked, SVRS_GET_REPS_FROM_OBJECT reads one version's
  * code (a program include, REPS; for a class enhancement, ENHO, its two
- * includes). It runs the function modules directly where a tool runs a
- * function module; where none does, through a temporary helper class it
- * creates, runs and deletes at the end, also when a step failed. The
- * executable form of the version-history workaround.
+ * includes). An older version of a class enhancement is read with
+ * SVRS_GET_VERSION_ENHO_40 (whether it differs from the active one) and the
+ * enhancement API (its method bodies). It runs the function modules directly
+ * where a tool runs a function module; where none does — and for an older
+ * class enhancement version, whose stored data only ABAP reads — through a
+ * temporary helper class it creates, runs and deletes at the end, also when
+ * a step failed. The executable form of the version-history workaround.
  * @arg name string The object's name as the version directory (VRSD) keeps it: a program include padded with = as SAP pads it, a class enhancement by its own name.
  * @arg type string The version object type (VRSD-OBJTYPE): DTED data element, DOMD domain, DEVC package, VIED view, TABD table, MSAD message class, MESS message, ENHO enhancement implementation, REPS program or include source; DTEL, DOMA, VIEW, TABL and MSAG are taken for theirs.
  * @arg [version] number A version to read the code of (0 or 'active': the active one): only for REPS and ENHO, the types whose code SVRS answers as source lines.
  * @arg [package] string The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], route, class_name?, deleted? }: the versions as the directory lists them (0 the active one), with a plain note when there is none; route says how they were read (function-module or helper-class).
+ * @returns { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], same_as_active?, route, class_name?, deleted? }: the versions as the directory lists them (0 the active one), with a plain note when there is none; same_as_active, for an older class enhancement version, says whether its stored data equals the active one's; route says how they were read (function-module or helper-class).
  * @calls CreateClass
  * @calls UpdateClass
  * @calls ActivateClass
@@ -9885,6 +9888,14 @@ if (type === 'ENHO' && name.length > 30) {
 const includes =
   version === undefined ? [] : type === 'ENHO' ? [\`\${name.padEnd(30, '=')}E\`, \`\${name.padEnd(30, '=')}EIMP\`] : [name];
 const versionText = String(version ?? 0).padStart(5, '0');
+/**
+ * An older version of a class enhancement: SVRS keeps only the active form of
+ * its includes, and SVRS_GET_VERSION_ENHO_40 answers the version as an ABAP
+ * data cluster (measured), so its code is read by the enhancement API in the
+ * helper class.
+ */
+const olderEnhancement = type === 'ENHO' && version !== undefined && version !== 0;
+const [declarations, implementations] = includes;
 
 const pkg = String(args.package ?? '$TMP').toUpperCase();
 const transport = args.transport === undefined ? {} : { transport_request: String(args.transport).toUpperCase() };
@@ -9931,12 +9942,13 @@ function versionEntry(versno, request, author, date, time) {
 }
 
 /** The answer, once the versions and the code are known. */
-function answerOf(versions, code, route, extra) {
+function answerOf(versions, code, sameAsActive, route, extra) {
   const answer = { name, type, versions };
   if (versions.length === 0) {
     answer.note = \`The version directory lists no version of \${type} \${name}: the object has none, or it was deleted with its history.\`;
   }
   if (version !== undefined && versions.length > 0) answer.code = code;
+  if (sameAsActive !== undefined && versions.length > 0) answer.same_as_active = sameAsActive;
   return { ...answer, route, ...extra };
 }
 
@@ -10005,10 +10017,11 @@ async function direct() {
       return { include, version: version ?? 0, lines };
     }),
   );
-  return answerOf(versions, code, 'function-module', {});
+  return answerOf(versions, code, undefined, 'function-module', {});
 }
 
-const directly = await direct();
+// An older class enhancement version needs ABAP to read: no direct route for it.
+const directly = olderEnhancement ? undefined : await direct();
 if (directly !== undefined) return directly;
 
 // ---------------------------------------------------------------------------
@@ -10022,6 +10035,100 @@ const lower = className.toLowerCase();
 
 /** The marker before each line the class writes: lines are told from the run's own text by it. */
 const MARK = 'RVH:';
+
+/** The ABAP that reads one include's version with SVRS_GET_REPS_FROM_OBJECT and writes its lines. */
+function includeRead(include) {
+  return [
+    \`    include_name = '\${include}'.\`,
+    '    CLEAR: repos_tab, trdir_tab, vsmodisrc, vsmodilog.',
+    "    CALL FUNCTION 'SVRS_GET_REPS_FROM_OBJECT'",
+    '      EXPORTING object_name = include_name object_type = reps versno = versno',
+    '      TABLES repos_tab = repos_tab trdir_tab = trdir_tab vsmodisrc = vsmodisrc vsmodilog = vsmodilog',
+    '      EXCEPTIONS no_version = 1 OTHERS = 2.',
+    \`    out->write( |\${MARK}I{ include_name }| ).\`,
+    '    IF sy-subrc <> 0.',
+    \`      out->write( |\${MARK}MISSING no such version (sy-subrc { sy-subrc })| ).\`,
+    '    ELSE.',
+    '      LOOP AT repos_tab INTO line.',
+    \`        out->write( |\${MARK}L{ line-line }| ).\`,
+    '      ENDLOOP.',
+    '    ENDIF.',
+  ];
+}
+
+/** The ABAP that hashes the stored data of the version in \`variable\` (SVRS_GET_VERSION_ENHO_40) into \`hash\`, its sy-subrc into \`rc\`. */
+function storedHash(variable, hash, rc) {
+  return [
+    '    CLEAR: head, headd, cinx, cinxd, stored.',
+    "    CALL FUNCTION 'SVRS_GET_VERSION_ENHO_40'",
+    \`      EXPORTING object_name = objname versno = \${variable}\`,
+    '      TABLES head_tab = head headd_tab = headd cinx_tab = cinx cinxd_tab = cinxd',
+    '      EXCEPTIONS no_version = 1 OTHERS = 2.',
+    \`    \${rc} = sy-subrc.\`,
+    '    SORT headd BY data_index.',
+    '    LOOP AT headd INTO head_row.',
+    '      CONCATENATE stored head_row-data_hex INTO stored IN BYTE MODE.',
+    '    ENDLOOP.',
+    '    SORT cinxd BY id data_index.',
+    '    LOOP AT cinxd INTO index_row.',
+    '      CONCATENATE stored index_row-data_hex INTO stored IN BYTE MODE.',
+    '    ENDLOOP.',
+    '    TRY.',
+    \`        cl_abap_message_digest=>calculate_hash_for_raw( EXPORTING if_algorithm = 'SHA1' if_data = stored IMPORTING ef_hashstring = \${hash} ).\`,
+    '      CATCH cx_abap_message_digest.',
+    \`        CLEAR \${hash}.\`,
+    '    ENDTRY.',
+  ];
+}
+
+/**
+ * The ABAP for an older class enhancement version: its stored data against
+ * the active one's (SVRS_GET_VERSION_ENHO_40, hashed), the declarations
+ * include as missing (SAP keeps only its active form), and the method bodies
+ * from the enhancement API of that version.
+ */
+function olderEnhancementReads() {
+  return [
+    '    DATA head TYPE STANDARD TABLE OF enhheader_vers WITH DEFAULT KEY.',
+    '    DATA headd TYPE STANDARD TABLE OF enhheader_versdata WITH DEFAULT KEY.',
+    '    DATA cinx TYPE STANDARD TABLE OF enhincinx_vers WITH DEFAULT KEY.',
+    '    DATA cinxd TYPE STANDARD TABLE OF enhincinx_versdata WITH DEFAULT KEY.',
+    '    DATA head_row TYPE enhheader_versdata.',
+    '    DATA index_row TYPE enhincinx_versdata.',
+    '    DATA stored TYPE xstring.',
+    '    DATA version_hash TYPE string.',
+    '    DATA active_hash TYPE string.',
+    '    DATA version_rc TYPE i.',
+    '    DATA active_rc TYPE i.',
+    "    DATA active_versno TYPE vrsd-versno VALUE '00000'.",
+    \`    DATA enhancement_name TYPE enhname VALUE '\${name}'.\`,
+    '    DATA tool TYPE REF TO if_enh_tool.',
+    '    DATA enhancement TYPE REF TO cl_enh_tool_class.',
+    '    DATA bodies TYPE rswsourcet.',
+    '    DATA body TYPE string.',
+    '    DATA refused TYPE REF TO cx_root.',
+    ...storedHash('versno', 'version_hash', 'version_rc'),
+    ...storedHash('active_versno', 'active_hash', 'active_rc'),
+    \`    out->write( |\${MARK}S{ version_rc };{ version_hash };{ active_hash }| ).\`,
+    \`    out->write( |\${MARK}I\${declarations}| ).\`,
+    \`    out->write( |\${MARK}MISSING SAP keeps only the active form of this include (REPS version 0); an older version is generated from the enhancement's data| ).\`,
+    \`    out->write( |\${MARK}I\${implementations}| ).\`,
+    '    IF version_rc <> 0.',
+    \`      out->write( |\${MARK}MISSING no such version (sy-subrc { version_rc })| ).\`,
+    '    ELSE.',
+    '      TRY.',
+    '          tool = cl_enh_factory=>get_enhancement( enhancement_id = enhancement_name versno = versno run_dark = abap_true bypassing_buffer = abap_true ).',
+    '          enhancement ?= tool.',
+    "          bodies = enhancement->get_eimp_include( version = 'A' ).",
+    '          LOOP AT bodies INTO body.',
+    \`            out->write( |\${MARK}L{ body }| ).\`,
+    '          ENDLOOP.',
+    '        CATCH cx_root INTO refused.',
+    \`          out->write( |\${MARK}MISSING { refused->get_text( ) }| ).\`,
+    '      ENDTRY.',
+    '    ENDIF.',
+  ];
+}
 const source = [
   \`CLASS \${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.\`,
   '  PUBLIC SECTION.',
@@ -10058,22 +10165,7 @@ const source = [
   \`      out->write( |\${MARK}END| ).\`,
   '      RETURN.',
   '    ENDIF.',
-  ...includes.flatMap((include) => [
-    \`    include_name = '\${include}'.\`,
-    '    CLEAR: repos_tab, trdir_tab, vsmodisrc, vsmodilog.',
-    "    CALL FUNCTION 'SVRS_GET_REPS_FROM_OBJECT'",
-    '      EXPORTING object_name = include_name object_type = reps versno = versno',
-    '      TABLES repos_tab = repos_tab trdir_tab = trdir_tab vsmodisrc = vsmodisrc vsmodilog = vsmodilog',
-    '      EXCEPTIONS no_version = 1 OTHERS = 2.',
-    \`    out->write( |\${MARK}I{ include_name }| ).\`,
-    '    IF sy-subrc <> 0.',
-    \`      out->write( |\${MARK}MISSING { sy-subrc }| ).\`,
-    '    ELSE.',
-    '      LOOP AT repos_tab INTO line.',
-    \`        out->write( |\${MARK}L{ line-line }| ).\`,
-    '      ENDLOOP.',
-    '    ENDIF.',
-  ]),
+  ...(olderEnhancement ? olderEnhancementReads() : includes.flatMap(includeRead)),
   \`    out->write( |\${MARK}END| ).\`,
   '  ENDMETHOD.',
   'ENDCLASS.',
@@ -10084,6 +10176,7 @@ function readOutput(output) {
   const versions = [];
   const code = [];
   let current;
+  let sameAsActive;
   let ended = false;
   for (const raw of String(output).split('\\n')) {
     const at = raw.indexOf(MARK);
@@ -10094,12 +10187,16 @@ function readOutput(output) {
     } else if (rest.startsWith('V')) {
       const [versno, request, author, date, time] = rest.slice(1).split(';');
       versions.push(versionEntry(versno, request, author, date, time));
+    } else if (rest.startsWith('S')) {
+      const [rc, versionHash, activeHash] = rest.slice(1).split(';');
+      // An empty hash: the digest failed; then nothing is said.
+      if (rc === '0' && versionHash !== '' && activeHash !== '') sameAsActive = versionHash === activeHash;
     } else if (rest.startsWith('I')) {
       current = { include: rest.slice(1).trim(), version: version ?? 0, lines: [] };
       code.push(current);
     } else if (rest.startsWith('MISSING') && current !== undefined) {
       delete current.lines;
-      current.missing = \`no such version (sy-subrc \${rest.slice(7).trim()})\`;
+      current.missing = rest.slice(7).trim();
     } else if (rest.startsWith('L') && current?.lines !== undefined) {
       current.lines.push(rest.slice(1));
     } else if (rest.startsWith('END')) {
@@ -10107,7 +10204,7 @@ function readOutput(output) {
     }
   }
   if (!ended) throw new Error('the helper class wrote no end mark: its output is incomplete');
-  return { versions, code };
+  return { versions, code, sameAsActive };
 }
 
 let created = false;
@@ -10146,7 +10243,7 @@ if (failure !== undefined) {
 if (deleteFailure !== undefined) {
   throw new Error(\`the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`);
 }
-return answerOf(read.versions, read.code, 'helper-class', { class_name: className, deleted: true });
+return answerOf(read.versions, read.code, read.sameAsActive, 'helper-class', { class_name: className, deleted: true });
 `,
   },
   {
@@ -10328,16 +10425,19 @@ return { enhancement, include, lines, class_name: className, deleted: true };
  * the version function modules: SVRS_GET_VERSION_DIRECTORY_46 lists the
  * versions and, when asked, SVRS_GET_REPS_FROM_OBJECT reads one version's
  * code (a program include, REPS; for a class enhancement, ENHO, its two
- * includes). It runs the function modules directly where a tool runs a
- * function module; where none does, through a temporary helper class it
- * creates, runs and deletes at the end, also when a step failed. The
- * executable form of the version-history workaround.
+ * includes). An older version of a class enhancement is read with
+ * SVRS_GET_VERSION_ENHO_40 (whether it differs from the active one) and the
+ * enhancement API (its method bodies). It runs the function modules directly
+ * where a tool runs a function module; where none does — and for an older
+ * class enhancement version, whose stored data only ABAP reads — through a
+ * temporary helper class it creates, runs and deletes at the end, also when
+ * a step failed. The executable form of the version-history workaround.
  * @arg name string The object's name as the version directory (VRSD) keeps it: a program include padded with = as SAP pads it, a class enhancement by its own name.
  * @arg type string The version object type (VRSD-OBJTYPE): DTED data element, DOMD domain, DEVC package, VIED view, TABD table, MSAD message class, MESS message, ENHO enhancement implementation, REPS program or include source; DTEL, DOMA, VIEW, TABL and MSAG are taken for theirs.
  * @arg [version] number A version to read the code of (0 or 'active': the active one): only for REPS and ENHO, the types whose code SVRS answers as source lines.
  * @arg [package] string The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], route, class_name?, deleted? }: the versions as the directory lists them (0 the active one), with a plain note when there is none; route says how they were read (function-module or helper-class).
+ * @returns { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], same_as_active?, route, class_name?, deleted? }: the versions as the directory lists them (0 the active one), with a plain note when there is none; same_as_active, for an older class enhancement version, says whether its stored data equals the active one's; route says how they were read (function-module or helper-class).
  * @calls HandlerCreate
  * @calls HandlerLock
  * @calls HandlerUpdate
@@ -10401,6 +10501,14 @@ if (type === 'ENHO' && name.length > 30) {
 const includes =
   version === undefined ? [] : type === 'ENHO' ? [\`\${name.padEnd(30, '=')}E\`, \`\${name.padEnd(30, '=')}EIMP\`] : [name];
 const versionText = String(version ?? 0).padStart(5, '0');
+/**
+ * An older version of a class enhancement: SVRS keeps only the active form of
+ * its includes, and SVRS_GET_VERSION_ENHO_40 answers the version as an ABAP
+ * data cluster (measured), so its code is read by the enhancement API in the
+ * helper class.
+ */
+const olderEnhancement = type === 'ENHO' && version !== undefined && version !== 0;
+const [declarations, implementations] = includes;
 
 const pkg = String(args.package ?? '$TMP').toUpperCase();
 const transport = args.transport === undefined ? {} : { transport_request: String(args.transport).toUpperCase() };
@@ -10447,12 +10555,13 @@ function versionEntry(versno, request, author, date, time) {
 }
 
 /** The answer, once the versions and the code are known. */
-function answerOf(versions, code, route, extra) {
+function answerOf(versions, code, sameAsActive, route, extra) {
   const answer = { name, type, versions };
   if (versions.length === 0) {
     answer.note = \`The version directory lists no version of \${type} \${name}: the object has none, or it was deleted with its history.\`;
   }
   if (version !== undefined && versions.length > 0) answer.code = code;
+  if (sameAsActive !== undefined && versions.length > 0) answer.same_as_active = sameAsActive;
   return { ...answer, route, ...extra };
 }
 
@@ -10521,10 +10630,11 @@ async function direct() {
       return { include, version: version ?? 0, lines };
     }),
   );
-  return answerOf(versions, code, 'function-module', {});
+  return answerOf(versions, code, undefined, 'function-module', {});
 }
 
-const directly = await direct();
+// An older class enhancement version needs ABAP to read: no direct route for it.
+const directly = olderEnhancement ? undefined : await direct();
 if (directly !== undefined) return directly;
 
 // ---------------------------------------------------------------------------
@@ -10538,6 +10648,100 @@ const lower = className.toLowerCase();
 
 /** The marker before each line the class writes: lines are told from the run's own text by it. */
 const MARK = 'RVH:';
+
+/** The ABAP that reads one include's version with SVRS_GET_REPS_FROM_OBJECT and writes its lines. */
+function includeRead(include) {
+  return [
+    \`    include_name = '\${include}'.\`,
+    '    CLEAR: repos_tab, trdir_tab, vsmodisrc, vsmodilog.',
+    "    CALL FUNCTION 'SVRS_GET_REPS_FROM_OBJECT'",
+    '      EXPORTING object_name = include_name object_type = reps versno = versno',
+    '      TABLES repos_tab = repos_tab trdir_tab = trdir_tab vsmodisrc = vsmodisrc vsmodilog = vsmodilog',
+    '      EXCEPTIONS no_version = 1 OTHERS = 2.',
+    \`    out->write( |\${MARK}I{ include_name }| ).\`,
+    '    IF sy-subrc <> 0.',
+    \`      out->write( |\${MARK}MISSING no such version (sy-subrc { sy-subrc })| ).\`,
+    '    ELSE.',
+    '      LOOP AT repos_tab INTO line.',
+    \`        out->write( |\${MARK}L{ line-line }| ).\`,
+    '      ENDLOOP.',
+    '    ENDIF.',
+  ];
+}
+
+/** The ABAP that hashes the stored data of the version in \`variable\` (SVRS_GET_VERSION_ENHO_40) into \`hash\`, its sy-subrc into \`rc\`. */
+function storedHash(variable, hash, rc) {
+  return [
+    '    CLEAR: head, headd, cinx, cinxd, stored.',
+    "    CALL FUNCTION 'SVRS_GET_VERSION_ENHO_40'",
+    \`      EXPORTING object_name = objname versno = \${variable}\`,
+    '      TABLES head_tab = head headd_tab = headd cinx_tab = cinx cinxd_tab = cinxd',
+    '      EXCEPTIONS no_version = 1 OTHERS = 2.',
+    \`    \${rc} = sy-subrc.\`,
+    '    SORT headd BY data_index.',
+    '    LOOP AT headd INTO head_row.',
+    '      CONCATENATE stored head_row-data_hex INTO stored IN BYTE MODE.',
+    '    ENDLOOP.',
+    '    SORT cinxd BY id data_index.',
+    '    LOOP AT cinxd INTO index_row.',
+    '      CONCATENATE stored index_row-data_hex INTO stored IN BYTE MODE.',
+    '    ENDLOOP.',
+    '    TRY.',
+    \`        cl_abap_message_digest=>calculate_hash_for_raw( EXPORTING if_algorithm = 'SHA1' if_data = stored IMPORTING ef_hashstring = \${hash} ).\`,
+    '      CATCH cx_abap_message_digest.',
+    \`        CLEAR \${hash}.\`,
+    '    ENDTRY.',
+  ];
+}
+
+/**
+ * The ABAP for an older class enhancement version: its stored data against
+ * the active one's (SVRS_GET_VERSION_ENHO_40, hashed), the declarations
+ * include as missing (SAP keeps only its active form), and the method bodies
+ * from the enhancement API of that version.
+ */
+function olderEnhancementReads() {
+  return [
+    '    DATA head TYPE STANDARD TABLE OF enhheader_vers WITH DEFAULT KEY.',
+    '    DATA headd TYPE STANDARD TABLE OF enhheader_versdata WITH DEFAULT KEY.',
+    '    DATA cinx TYPE STANDARD TABLE OF enhincinx_vers WITH DEFAULT KEY.',
+    '    DATA cinxd TYPE STANDARD TABLE OF enhincinx_versdata WITH DEFAULT KEY.',
+    '    DATA head_row TYPE enhheader_versdata.',
+    '    DATA index_row TYPE enhincinx_versdata.',
+    '    DATA stored TYPE xstring.',
+    '    DATA version_hash TYPE string.',
+    '    DATA active_hash TYPE string.',
+    '    DATA version_rc TYPE i.',
+    '    DATA active_rc TYPE i.',
+    "    DATA active_versno TYPE vrsd-versno VALUE '00000'.",
+    \`    DATA enhancement_name TYPE enhname VALUE '\${name}'.\`,
+    '    DATA tool TYPE REF TO if_enh_tool.',
+    '    DATA enhancement TYPE REF TO cl_enh_tool_class.',
+    '    DATA bodies TYPE rswsourcet.',
+    '    DATA body TYPE string.',
+    '    DATA refused TYPE REF TO cx_root.',
+    ...storedHash('versno', 'version_hash', 'version_rc'),
+    ...storedHash('active_versno', 'active_hash', 'active_rc'),
+    \`    out->write( |\${MARK}S{ version_rc };{ version_hash };{ active_hash }| ).\`,
+    \`    out->write( |\${MARK}I\${declarations}| ).\`,
+    \`    out->write( |\${MARK}MISSING SAP keeps only the active form of this include (REPS version 0); an older version is generated from the enhancement's data| ).\`,
+    \`    out->write( |\${MARK}I\${implementations}| ).\`,
+    '    IF version_rc <> 0.',
+    \`      out->write( |\${MARK}MISSING no such version (sy-subrc { version_rc })| ).\`,
+    '    ELSE.',
+    '      TRY.',
+    '          tool = cl_enh_factory=>get_enhancement( enhancement_id = enhancement_name versno = versno run_dark = abap_true bypassing_buffer = abap_true ).',
+    '          enhancement ?= tool.',
+    "          bodies = enhancement->get_eimp_include( version = 'A' ).",
+    '          LOOP AT bodies INTO body.',
+    \`            out->write( |\${MARK}L{ body }| ).\`,
+    '          ENDLOOP.',
+    '        CATCH cx_root INTO refused.',
+    \`          out->write( |\${MARK}MISSING { refused->get_text( ) }| ).\`,
+    '      ENDTRY.',
+    '    ENDIF.',
+  ];
+}
 const source = [
   \`CLASS \${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.\`,
   '  PUBLIC SECTION.',
@@ -10574,22 +10778,7 @@ const source = [
   \`      out->write( |\${MARK}END| ).\`,
   '      RETURN.',
   '    ENDIF.',
-  ...includes.flatMap((include) => [
-    \`    include_name = '\${include}'.\`,
-    '    CLEAR: repos_tab, trdir_tab, vsmodisrc, vsmodilog.',
-    "    CALL FUNCTION 'SVRS_GET_REPS_FROM_OBJECT'",
-    '      EXPORTING object_name = include_name object_type = reps versno = versno',
-    '      TABLES repos_tab = repos_tab trdir_tab = trdir_tab vsmodisrc = vsmodisrc vsmodilog = vsmodilog',
-    '      EXCEPTIONS no_version = 1 OTHERS = 2.',
-    \`    out->write( |\${MARK}I{ include_name }| ).\`,
-    '    IF sy-subrc <> 0.',
-    \`      out->write( |\${MARK}MISSING { sy-subrc }| ).\`,
-    '    ELSE.',
-    '      LOOP AT repos_tab INTO line.',
-    \`        out->write( |\${MARK}L{ line-line }| ).\`,
-    '      ENDLOOP.',
-    '    ENDIF.',
-  ]),
+  ...(olderEnhancement ? olderEnhancementReads() : includes.flatMap(includeRead)),
   \`    out->write( |\${MARK}END| ).\`,
   '  ENDMETHOD.',
   'ENDCLASS.',
@@ -10600,6 +10789,7 @@ function readOutput(output) {
   const versions = [];
   const code = [];
   let current;
+  let sameAsActive;
   let ended = false;
   for (const raw of String(output).split('\\n')) {
     const at = raw.indexOf(MARK);
@@ -10610,12 +10800,16 @@ function readOutput(output) {
     } else if (rest.startsWith('V')) {
       const [versno, request, author, date, time] = rest.slice(1).split(';');
       versions.push(versionEntry(versno, request, author, date, time));
+    } else if (rest.startsWith('S')) {
+      const [rc, versionHash, activeHash] = rest.slice(1).split(';');
+      // An empty hash: the digest failed; then nothing is said.
+      if (rc === '0' && versionHash !== '' && activeHash !== '') sameAsActive = versionHash === activeHash;
     } else if (rest.startsWith('I')) {
       current = { include: rest.slice(1).trim(), version: version ?? 0, lines: [] };
       code.push(current);
     } else if (rest.startsWith('MISSING') && current !== undefined) {
       delete current.lines;
-      current.missing = \`no such version (sy-subrc \${rest.slice(7).trim()})\`;
+      current.missing = rest.slice(7).trim();
     } else if (rest.startsWith('L') && current?.lines !== undefined) {
       current.lines.push(rest.slice(1));
     } else if (rest.startsWith('END')) {
@@ -10623,7 +10817,7 @@ function readOutput(output) {
     }
   }
   if (!ended) throw new Error('the helper class wrote no end mark: its output is incomplete');
-  return { versions, code };
+  return { versions, code, sameAsActive };
 }
 
 let created = false;
@@ -10682,7 +10876,7 @@ if (failure !== undefined) {
 if (deleteFailure !== undefined) {
   throw new Error(\`the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`);
 }
-return answerOf(read.versions, read.code, 'helper-class', { class_name: className, deleted: true });
+return answerOf(read.versions, read.code, read.sameAsActive, 'helper-class', { class_name: className, deleted: true });
 `,
   },
 ];
@@ -11060,15 +11254,22 @@ class was deleted, and names it when it was not. The class runs as your user.
   view, \`TABD\` table, \`MSAD\` message class, \`MESS\` message, \`ENHO\` enhancement implementation,
   \`REPS\` program or include source. \`DTEL\`, \`DOMA\`, \`VIEW\`, \`TABL\` and \`MSAG\` are taken for theirs.
 - **\`version\`** (optional): read that version's code too (\`0\` or \`'active'\`: the active one); only
-  for \`REPS\` and \`ENHO\`.
+  for \`REPS\` and \`ENHO\`. An older version of a class enhancement is always read through the helper
+  class: SAP keeps only the active form of its includes, and \`SVRS_GET_VERSION_ENHO_40\` answers the
+  version as an ABAP data cluster. The class compares that version's stored data with the active
+  one's (\`same_as_active\`), reads its method bodies (the \`EIMP\` include) from the enhancement API of
+  that version (\`CL_ENH_FACTORY=>GET_ENHANCEMENT\` with \`versno\`), and answers the \`E\` include as
+  \`missing\`: SAP generates it from the enhancement's data.
 - **\`package\`**, **\`transport\`** (optional): where the helper class is created, as for
   \`read-class-enhancement\`.
 - Example: \`{ name: 'ZMY_CLASS_ENHANCEMENT', type: 'ENHO', version: 'active' }\`.
 
-It returns \`{ name, type, versions, note?, code?, route, class_name?, deleted? }\`: each version's
-number, request, author, date and time; an object with no version (one deleted with its history) is
-an empty list and a \`note\`, not an error; \`code\` holds each include's lines, or \`missing\` when the
-include has no such version.
+It returns \`{ name, type, versions, note?, code?, same_as_active?, route, class_name?, deleted? }\`:
+each version's number, request, author, date and time; an object with no version (one deleted with
+its history) is an empty list and a \`note\`, not an error; \`code\` holds each include's lines, or
+\`missing\` with the reason (no such version, or the include SAP does not keep for that version);
+\`same_as_active\`, for an older class enhancement version, whether its stored data equals the active
+one's.
 `,
   },
   {

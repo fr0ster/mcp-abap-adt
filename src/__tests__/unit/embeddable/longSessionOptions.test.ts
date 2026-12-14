@@ -1,5 +1,5 @@
 /**
- * `EmbeddableMcpServer` takes `stateHandleArgument` and `longSession` and
+ * `TestMcpServer` takes `stateHandleArgument` and `longSession` and
  * hands them to the base (#451):
  *
  * - `stateHandleArgument: true`: every listed tool declares an optional
@@ -30,18 +30,17 @@ import {
 } from '@mcp-abap-adt/compact-readonly-entries';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import {
-  EmbeddableMcpServer,
-  type EmbeddableMcpServerOptions,
-  HeldLocks,
-  LongSession,
-} from '../../../embeddable';
+import { HeldLocks, LongSession } from '../../../embeddable';
 import { LONG_SESSION_REQUIRED_WORDS } from '../../../lib/auth/serverRefusal';
 import { noopLogger } from '../../../lib/handlerLogger';
 import { STATE_HANDLE_ARGUMENT_WORDS } from '../../../lib/state/stateHandleArgument';
 import { compactToolSetOf, registryOf } from '../../../lib/toolSet';
 import { recordingConnection } from '../../helpers/recordingConnection';
 import { stateSystemKind } from '../../helpers/systemKind';
+import {
+  TestMcpServer,
+  type TestMcpServerOptions,
+} from '../../helpers/TestMcpServer';
 
 beforeEach(() => {
   stateSystemKind();
@@ -76,7 +75,7 @@ afterEach(async () => {
   clients = [];
 });
 
-async function clientOf(server: EmbeddableMcpServer): Promise<Client> {
+async function clientOf(server: TestMcpServer): Promise<Client> {
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'long-session-options', version: '1' });
   await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
@@ -89,7 +88,7 @@ interface Property {
 }
 
 async function stateHandlesListed(
-  server: EmbeddableMcpServer,
+  server: TestMcpServer,
 ): Promise<Map<string, Property | undefined>> {
   const client = await clientOf(server);
   const { tools } = await client.listTools();
@@ -103,7 +102,7 @@ async function stateHandlesListed(
   );
 }
 
-const baseOptions = (): EmbeddableMcpServerOptions => ({
+const baseOptions = (): TestMcpServerOptions => ({
   connection: recordingConnection(),
   systemType: 'onprem',
   logger: noopLogger,
@@ -115,7 +114,7 @@ describe('stateHandleArgument', () => {
     const own = declaringOwn(httpRegistry());
     assert.ok(own.length > 0, 'the set has tools declaring their own');
     const listed = await stateHandlesListed(
-      new EmbeddableMcpServer({ ...baseOptions(), stateHandleArgument: true }),
+      new TestMcpServer({ ...baseOptions(), stateHandleArgument: true }),
     );
     assert.ok(listed.size > own.length);
     for (const [name, property] of listed) {
@@ -130,9 +129,7 @@ describe('stateHandleArgument', () => {
 
   it('absent: only the tools declaring their own list state_handle', async () => {
     const own = declaringOwn(httpRegistry());
-    const listed = await stateHandlesListed(
-      new EmbeddableMcpServer(baseOptions()),
-    );
+    const listed = await stateHandlesListed(new TestMcpServer(baseOptions()));
     const declaring = [...listed]
       .filter(([, property]) => property !== undefined)
       .map(([name]) => name)
@@ -156,7 +153,7 @@ describe('longSession', () => {
   it('opens, refuses a lock without a handle, admits it with one (useRequestHandle, no subclass), and asks for the close', async () => {
     const connection = recordingConnection();
     const longSession = new LongSession();
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       ...baseOptions(),
       connection,
       stateHandleArgument: true,
@@ -233,7 +230,7 @@ describe('longSession', () => {
 
   it('absent: the instance is its long session, a lock is not refused for it', async () => {
     const connection = recordingConnection();
-    const server = new EmbeddableMcpServer({ ...baseOptions(), connection });
+    const server = new TestMcpServer({ ...baseOptions(), connection });
     const client = await clientOf(server);
     const locked = await client.callTool({
       name: 'HandlerLock',

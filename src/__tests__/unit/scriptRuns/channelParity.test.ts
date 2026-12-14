@@ -3,7 +3,7 @@
  * §4, §4.0, §5, §6.1, §7, §10 "parity" and "lifecycle"):
  * `getHandlerEntries()` (the `RunScript` entry called directly),
  * `registerOnServer()` behind an in-process MCP client, and an
- * `EmbeddableMcpServer` given `createRegistry()`. One table of script calls
+ * `TestMcpServer` given `createRegistry()`. One table of script calls
  * answers the same on the three; `defaultScriptTools()`'s verdicts hold on
  * the three; an embedder tool that starts a run is counted against the
  * owner's limit; the owner key differs by connection kind; a SAP session
@@ -23,7 +23,6 @@ import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import type {
   AccessVerdict,
   IAccessChecks,
@@ -54,6 +53,7 @@ import {
 } from '../../../lib/state/sessionKeys';
 import { plainToolAnswer } from '../../../lib/toolResult';
 import { return_error } from '../../../lib/utils';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 import { clientOf } from '../backgroundRuns/harness';
 import { ADMITTED, EXCLUDED } from './eligibilityTable';
 import {
@@ -170,7 +170,7 @@ async function channel(
       structuredContent: setup.structuredContent ?? false,
       scriptRuns: { owner: s.owner, tools: setup.tools },
     });
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection: startingDefault,
       freshConnection: factory(s, made),
       systemType: 'onprem',
@@ -526,7 +526,7 @@ describe('one table of script calls answers alike on the three channels', () => 
 
   it('the unknown name on the 26.2.0 server path is answered as 26.2.0 answers it', async () => {
     const s = stand();
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection: sapConnection('from', 'RUN_USER'),
       freshConnection: async () => sapConnection('run', 'RUN_USER'),
       systemType: 'onprem',

@@ -17,7 +17,7 @@ import {
   getCreateSystemContext,
   resetSystemContextCache,
 } from '../../../src/lib/systemContext';
-import { EmbeddableMcpServer } from './helpers/withRules';
+import { TestMcpServer } from './helpers/withRules';
 
 const KEYS = [
   'SAP_MASTER_SYSTEM',
@@ -86,7 +86,7 @@ function withoutSystemInformation() {
 
 it('the instance systemContext reaches the rules for an injected connection', async () => {
   const { connection, requests } = withoutSystemInformation();
-  const server = new EmbeddableMcpServer({
+  const server = new TestMcpServer({
     connection: connection as never,
     systemType: 'onprem',
     handlersRegistry: contextProbe,

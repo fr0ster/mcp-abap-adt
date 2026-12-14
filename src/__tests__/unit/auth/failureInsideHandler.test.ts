@@ -17,7 +17,6 @@ import { AuthRefusedError } from '@mcp-abap-adt/connection';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import type {
   HandlerContext,
   HandlerEntry,
@@ -28,6 +27,7 @@ import { defaultSystemContextResolver } from '../../../lib/requestSystemResoluti
 import { adtStandIn } from '../../helpers/adtStandIn';
 import { recordingConnection } from '../../helpers/recordingConnection';
 import { stateSystemKind } from '../../helpers/systemKind';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 import { StandServer, silent } from '../backgroundRuns/harness';
 import { oneToolGroup } from '../stateful/harness';
 
@@ -146,7 +146,7 @@ describe('an auth failure inside a handler reaches the client in the connectionâ
         },
       ],
     } as never;
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection,
       handlersRegistry: new CompositeHandlersRegistry([
         oneToolGroup('GetClass'),

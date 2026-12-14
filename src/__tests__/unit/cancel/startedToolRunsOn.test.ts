@@ -31,7 +31,6 @@ import type {
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { StdioServer } from '../../../../server-runtime/src/stdio/StdioServer';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import { activeTools } from '../../../lib/activeTools';
 import { CompactHandlersGroup } from '../../../lib/compact/group';
 import { createAbapConnection } from '../../../lib/connectionFactory';
@@ -48,6 +47,7 @@ import {
   probeGroup,
 } from '../../helpers/adtStandIn';
 import { recordingConnection } from '../../helpers/recordingConnection';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 import {
   isActivation,
   isLock,
@@ -322,7 +322,7 @@ describe('no request of a started tool carries a signal', () => {
         } as never,
       ],
     } as never;
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection: connection as never,
       handlersRegistry: new CompositeHandlersRegistry([
         whoAmI,
@@ -415,7 +415,7 @@ describe('no request of a started tool carries a signal', () => {
       connection: null,
       logger: undefined,
     } as unknown as HandlerContext;
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection: injected as unknown as AbapConnection,
       handlersRegistry: new CompositeHandlersRegistry([
         new CompactHandlersGroup(context, [

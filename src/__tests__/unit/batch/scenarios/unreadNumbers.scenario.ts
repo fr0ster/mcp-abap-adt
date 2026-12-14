@@ -16,7 +16,6 @@ import type { IAbapRequestOptions } from '@mcp-abap-adt/interfaces-adt-connectio
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import * as z from 'zod';
-import { EmbeddableMcpServer } from '../../../../embeddable/EmbeddableMcpServer';
 import {
   InstanceBatch,
   type RecordedCall,
@@ -39,6 +38,7 @@ import {
   report,
   turns,
 } from '../../../helpers/plainNodeRecorder';
+import { TestMcpServer } from '../../../helpers/TestMcpServer';
 
 recordUnhandled();
 
@@ -114,7 +114,7 @@ const ledger = new HandlerLedger();
 
 (async () => {
   const owner = new InstanceBatch({ keepRawParts: false });
-  const server = new EmbeddableMcpServer({
+  const server = new TestMcpServer({
     connection: connection as never,
     handlersRegistry: new CompositeHandlersRegistry([
       ledger.watch(group),

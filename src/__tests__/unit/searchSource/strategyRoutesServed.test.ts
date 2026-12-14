@@ -2,7 +2,7 @@
  * `SearchSource`'s strategies on the routes that need a served call:
  * `registerOnServer` through an actual long call (its own connection, from a
  * connection the factory built), `createRegistry()` hosted by an
- * `EmbeddableMcpServer` (the server's options, never the exporter's), and
+ * `TestMcpServer` (the server's options, never the exporter's), and
  * batch mode. The handler is replaced by one recording the context it is
  * called in; the long calls run on the ADT stand-in.
  */
@@ -16,7 +16,6 @@ import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import type {
   LineMatchStrategy,
   SapAnswerStrategy,
@@ -30,6 +29,7 @@ import { HandlerExporter } from '../../../lib/handlers/HandlerExporter';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
 import { stateSystemKind } from '../../helpers/systemKind';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 
 process.env.SAP_SYSTEM_TYPE = 'onprem';
 
@@ -77,7 +77,7 @@ afterEach(async () => {
 });
 
 /** A client linked to `server` in memory. */
-async function clientOf(server: McpServer | EmbeddableMcpServer) {
+async function clientOf(server: McpServer | TestMcpServer) {
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'routes', version: '1.0.0' });
   await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
@@ -129,14 +129,14 @@ describe('registerOnServer, through an actual long call', () => {
   }
 });
 
-describe('createRegistry() hosted by an EmbeddableMcpServer', () => {
+describe('createRegistry() hosted by a TestMcpServer', () => {
   it("the server's options apply, the exporter's never", async () => {
     const exporter = new HandlerExporter({
       systemType: 'onprem',
       sapAnswerStrategy: exporterSap,
       lineMatchStrategy: exporterLines,
     });
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection: built,
       handlersRegistry: exporter.createRegistry(),
       systemType: 'onprem',
@@ -195,7 +195,7 @@ describe("partsPerEnvelope, the consumer's envelope bound", () => {
       systemType: 'onprem',
       partsPerEnvelope: 7,
     });
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection: built,
       handlersRegistry: exporter.createRegistry(),
       systemType: 'onprem',
@@ -211,9 +211,9 @@ describe("partsPerEnvelope, the consumer's envelope bound", () => {
     }
   });
 
-  it('two EmbeddableMcpServer instances keep their own bounds', async () => {
+  it('two TestMcpServer instances keep their own bounds', async () => {
     const serverOf = (partsPerEnvelope?: number) =>
-      new EmbeddableMcpServer({
+      new TestMcpServer({
         connection: built,
         handlersRegistry: new HandlerExporter({
           systemType: 'onprem',
@@ -242,7 +242,7 @@ describe("partsPerEnvelope, the consumer's envelope bound", () => {
     for (const value of [0, -1, 2.5]) {
       assert.throws(
         () =>
-          new EmbeddableMcpServer({
+          new TestMcpServer({
             connection: built,
             systemType: 'onprem',
             logger: silent,
@@ -300,7 +300,7 @@ describe('batch mode', () => {
           recorded: [],
         });
         const exporter = new HandlerExporter({ systemType: 'onprem' });
-        const server = new EmbeddableMcpServer({
+        const server = new TestMcpServer({
           connection: built,
           handlersRegistry: exporter.createRegistry(),
           systemType: 'onprem',

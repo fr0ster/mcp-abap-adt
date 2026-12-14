@@ -13,7 +13,6 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { CompactModifyHandlersGroup } from '../../../../compact-modify/src/group';
 import { CompactDataHandlersGroup } from '../../../../compact-readonly-entries/src/group';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import type { IAccessChecks } from '../../../lib/access/accessChecks';
 import {
   parsePackageEntry,
@@ -41,6 +40,7 @@ import {
   type RecordingConnection,
   recordingConnection,
 } from '../../helpers/recordingConnection';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 
 const NAME = 'test';
 
@@ -86,7 +86,7 @@ function answerOf(result: object): {
 }
 
 /** A client of `server`, its calls answered as `answerOf` reads them. */
-async function clientOf(server: EmbeddableMcpServer | McpServer) {
+async function clientOf(server: TestMcpServer | McpServer) {
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'access', version: '1' });
   await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
@@ -102,7 +102,7 @@ function instance(
   connection: RecordingConnection,
   checks: IAccessChecks | undefined,
 ) {
-  return new EmbeddableMcpServer({
+  return new TestMcpServer({
     connection,
     systemType: 'onprem',
     logger: noopLogger,
@@ -278,7 +278,7 @@ describe('path 1: a server instance', () => {
     const connection = recordingConnection();
     const batch = new InstanceBatch({ keepRawParts: false });
     const context = { connection, logger: noopLogger, systemType: 'onprem' };
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection,
       systemType: 'onprem',
       logger: noopLogger,
@@ -350,7 +350,7 @@ describe('a package is checked by its own name', () => {
     checks: IAccessChecks,
   ) {
     const context = { connection, logger: noopLogger, systemType: 'onprem' };
-    return new EmbeddableMcpServer({
+    return new TestMcpServer({
       connection,
       systemType: 'onprem',
       logger: noopLogger,
@@ -628,7 +628,7 @@ describe('a free SQL query on every path', () => {
     connection: RecordingConnection,
     registry?: CompositeHandlersRegistry,
   ) {
-    return new EmbeddableMcpServer({
+    return new TestMcpServer({
       connection,
       freshConnection: async () => connection,
       systemType: 'onprem',
@@ -643,7 +643,7 @@ describe('a free SQL query on every path', () => {
   const SERVED: ReadonlyArray<
     readonly [
       string,
-      (connection: RecordingConnection) => EmbeddableMcpServer,
+      (connection: RecordingConnection) => TestMcpServer,
       string,
       (query: string) => Record<string, unknown>,
     ]
@@ -743,7 +743,7 @@ describe('a free SQL query on every path', () => {
   it('with no table list, sends a query it could not parse as given', async () => {
     const connection = recordingConnection();
     const client = await clientOf(
-      new EmbeddableMcpServer({
+      new TestMcpServer({
         connection,
         freshConnection: async () => connection,
         systemType: 'onprem',

@@ -19,7 +19,6 @@ import { afterEach, describe, it } from 'node:test';
 import { InMemoryBackgroundRuns } from '@mcp-abap-adt/background-runs-memory';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { standaloneResourceStore } from '../../../../server-runtime/src/resourceStore';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import {
   parseDeniedEntry,
   parseScriptOnlyEntry,
@@ -34,6 +33,7 @@ import { answerPayload, type McpResult } from '../../../lib/answer';
 import { readAccessRestrictions } from '../../../lib/config/accessRestrictions';
 import { noopLogger } from '../../../lib/handlerLogger';
 import { fullToolSet, registryOf, restrictedStart } from '../../../lib/toolSet';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 import { McpSession } from '../../integration/helpers/testers/hardMode';
 import { clientOf } from '../backgroundRuns/harness';
 import {
@@ -70,7 +70,7 @@ it('direct, script and background-stated calls reach one verdict per resource to
     { dataTools: false },
     readAccessRestrictions(POLICY, {}),
   );
-  const server = new EmbeddableMcpServer({
+  const server = new TestMcpServer({
     connection: sapConnection('starting', 'SAP_USER'),
     freshConnection: async () => sapConnection('run', 'SAP_USER'),
     systemType: 'onprem',
@@ -154,7 +154,7 @@ async function offersScriptUri(
   const owner = Object.assign(s.owner, {
     resources: standaloneResourceStore(),
   });
-  const server = new EmbeddableMcpServer({
+  const server = new TestMcpServer({
     connection: sapConnection('starting', 'SAP_USER'),
     freshConnection: async () => sapConnection('run', 'SAP_USER'),
     systemType: 'onprem',

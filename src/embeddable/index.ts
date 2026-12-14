@@ -356,7 +356,6 @@ export {
 } from '../lib/state/sessionKeys.js';
 export * from './BaseMcpServer.js';
 export * from './ConnectionContext.js';
-export * from './EmbeddableMcpServer.js';
 export * from './IHttpApplication.js';
 export * from './IServerConfig.js';
 export * from './MockAbapConnection.js';

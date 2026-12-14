@@ -30,7 +30,6 @@ import express from 'express';
 import { StreamableHttpServer } from '../../../../server-runtime/src/http/StreamableHttpServer';
 import { SseServer } from '../../../../server-runtime/src/sse/SseServer';
 import { StdioServer } from '../../../../server-runtime/src/stdio/StdioServer';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import type { IHttpApplication } from '../../../embeddable/IHttpApplication';
 import { activeTools } from '../../../lib/activeTools';
 import { createAbapConnection } from '../../../lib/connectionFactory';
@@ -56,6 +55,7 @@ import {
   listenUrl,
   shutdownTools,
 } from '../../helpers/shutdownTools';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 import { toolAnswer } from '../../helpers/toolAnswer';
 
 async function until(done: () => boolean, limitMs = 10_000): Promise<void> {
@@ -224,7 +224,7 @@ const SERVERS: Record<string, (runs: Runs) => Promise<Served>> = {
     );
     // A consumer's connection comes connected.
     await connection.connect();
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection,
       handlersRegistry: countedRegistry(runs),
       systemType: 'onprem',

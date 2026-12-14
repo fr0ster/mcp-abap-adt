@@ -18,7 +18,6 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { CompactReadOnlyHandlersGroup } from '../../../../compact-readonly-entries/src/group';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import {
   BATCH_NO_BACKGROUND_WORDS,
   batchNotRecordableWords,
@@ -55,6 +54,7 @@ import {
   assertThrows,
   rejectionOf,
 } from '../../helpers/assertions';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 
 // The process declares its system type, as every launcher requires: the ADT
 // client is the declared variant's (`variantOf`), never a default.
@@ -144,7 +144,7 @@ interface Stand {
   recorded: string[];
   execute: Mock<AdtBatchConnection['execute']>;
   instance: ReturnType<typeof fakeConnection>;
-  server: EmbeddableMcpServer;
+  server: TestMcpServer;
   call(name: string, args?: Record<string, unknown>): Promise<Answer>;
   close(): Promise<void>;
 }
@@ -180,7 +180,7 @@ async function stand(
   if (options.open !== false) {
     owner.begin('communication', { connection: batch, target, recorded: [] });
   }
-  const server = new EmbeddableMcpServer({
+  const server = new TestMcpServer({
     connection: instance.connection as never,
     handlersRegistry: options.registry ?? new CompositeHandlersRegistry(groups),
     systemType: 'onprem',

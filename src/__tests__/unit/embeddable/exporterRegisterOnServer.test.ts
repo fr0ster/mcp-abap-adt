@@ -18,7 +18,6 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { CompactReadOnlyHandlersGroup } from '../../../../compact-readonly-entries/src/group';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import {
   CONNECTION_PROVIDER_FAILED_WORDS,
   CREDENTIALS_REQUIRED_WORDS,
@@ -44,6 +43,7 @@ import {
 import { adtStandIn } from '../../helpers/adtStandIn';
 import { type Counting, countingConnection } from '../../helpers/batchHarness';
 import { silentLogger } from '../../helpers/lowToCompact';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 
 type Listed = Awaited<ReturnType<Client['listTools']>>['tools'];
 
@@ -320,12 +320,12 @@ describe('HandlerExporter.registerOnServer calls', () => {
 });
 
 /**
- * Each tool answers as it does through an `EmbeddableMcpServer` holding the
+ * Each tool answers as it does through an `TestMcpServer` holding the
  * same exporter's registry on the same kind of connection: args-only
  * handlers (`(args) => handleX(this.context, args)`) — every tool the
  * exporter hands out takes that form — and a long read.
  */
-describe('HandlerExporter.registerOnServer answers as an EmbeddableMcpServer', () => {
+describe('HandlerExporter.registerOnServer answers as a TestMcpServer', () => {
   async function onExporter(name: string, args: Record<string, unknown>) {
     const counting = countingConnection('document', undefined);
     const answer = await call(
@@ -338,7 +338,7 @@ describe('HandlerExporter.registerOnServer answers as an EmbeddableMcpServer', (
 
   async function onEmbeddable(name: string, args: Record<string, unknown>) {
     const counting: Counting = countingConnection('document', undefined);
-    const embedded = new EmbeddableMcpServer({
+    const embedded = new TestMcpServer({
       connection: counting.connection,
       systemType: 'onprem',
       logger: noopLogger,
@@ -399,7 +399,7 @@ describe('HandlerExporter.registerOnServer answers as an EmbeddableMcpServer', (
     );
     const embedded = await searched(
       (connection) =>
-        new EmbeddableMcpServer({
+        new TestMcpServer({
           connection,
           systemType: 'onprem',
           logger: noopLogger,

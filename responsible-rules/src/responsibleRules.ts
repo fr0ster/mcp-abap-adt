@@ -66,7 +66,7 @@ function parametersFor(
 
 /**
  * The responsible rules, for lib's `systemContextRules` option
- * (`BaseMcpServer`, `EmbeddableMcpServer`, `HandlerExporter`, a handler
+ * (`BaseMcpServer`, `TestMcpServer`, `HandlerExporter`, a handler
  * group's context). core, http and sse pass them with lib's
  * `defaultSystemContextResolver`.
  */

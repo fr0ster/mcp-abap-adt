@@ -10,7 +10,7 @@ integration/
 ├── high/        # the high tools, one directory per object type (create → update → activate → delete)
 ├── readOnly/    # the read-only tools (ATC, function, structure, system, transport)
 ├── debugger/    # the debugger tools
-├── server/      # EmbeddableMcpServer against the system
+├── server/      # TestMcpServer against the system
 └── helpers/     # configuration, sessions, shared objects, the testers
 ```
 

@@ -10,15 +10,15 @@ import { it } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { EmbeddableMcpServer } from '../../embeddable/EmbeddableMcpServer';
 import { HandlerExporter } from '../../lib/handlers/HandlerExporter';
+import { TestMcpServer } from '../helpers/TestMcpServer';
 import { stand } from './scriptRuns/runHarness';
 
 async function listed(
   serverKind: 'onprem' | 'cloud',
   exporterKind: 'onprem' | 'cloud',
 ): Promise<string[]> {
-  const server = new EmbeddableMcpServer({
+  const server = new TestMcpServer({
     connection: {} as never,
     systemType: serverKind,
     handlersRegistry: new HandlerExporter({

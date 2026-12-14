@@ -11,7 +11,7 @@
  *   (`plainToolAnswer`);
  * - `registerOnServer()`: the exporter's tools on a plain `McpServer`,
  *   behind an in-process MCP client;
- * - `createRegistry()`: an `EmbeddableMcpServer` given the exporter's
+ * - `createRegistry()`: an `TestMcpServer` given the exporter's
  *   registry, behind an in-process MCP client, the runs keyed by its
  *   `scriptRunPrincipal` (the connection's SAP user).
  *
@@ -81,7 +81,6 @@ import {
   SCRIPT_RUNS_UNSUPPORTED,
   scriptRunsSupported,
 } from '../../../../script-runs/src/launch';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import { noopLogger } from '../../../lib/handlerLogger';
 import { HandlerExporter } from '../../../lib/handlers/HandlerExporter';
 import type { JsonValue } from '../../../lib/json';
@@ -99,6 +98,7 @@ import type {
 import type { SessionKey } from '../../../lib/state/sessionKeys';
 import { plainToolAnswer } from '../../../lib/toolResult';
 import type { SystemKind } from '../../helpers/servedTools';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 import { getTestDestination } from '../helpers/authHelpers';
 import { configuredSystemKind, getTestCase } from '../helpers/configHelpers';
 import {
@@ -377,7 +377,7 @@ async function pathRunner(
     } else {
       // A server given the exporter's registry: its runs keyed by the
       // principal, here the connection's SAP user.
-      const server = new EmbeddableMcpServer({
+      const server = new TestMcpServer({
         connection,
         systemType: system,
         logger: noopLogger,

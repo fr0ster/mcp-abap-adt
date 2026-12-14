@@ -1,6 +1,6 @@
 /**
  * Integration test: verifies that the `systemType` option on
- * `EmbeddableMcpServer` correctly overrides `process.env.SAP_SYSTEM_TYPE`
+ * `TestMcpServer` correctly overrides `process.env.SAP_SYSTEM_TYPE`
  * at registration time, so tools with `available_in: ['onprem', 'legacy']`
  * are included or excluded per instance — independent of the process-global
  * env var.
@@ -9,24 +9,24 @@
  * works in a realistic embedder scenario, even though the filter itself
  * doesn't touch the connection.
  *
- * Run: npm run test:integration -- src/__tests__/integration/server/EmbeddableMcpServer.systemType.test.ts
+ * Run: npm run test:integration -- src/__tests__/integration/server/TestMcpServer.systemType.test.ts
  */
 
 import assert from 'node:assert/strict';
 import { afterEach, before, describe, test } from 'node:test';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 import { loadTestEnv } from '../helpers/configHelpers';
 import { createTestConnectionAndSession } from '../helpers/sessionHelpers';
 
 type RegisteredToolsMap = Record<string, unknown>;
 
-function getRegisteredToolNames(server: EmbeddableMcpServer): Set<string> {
+function getRegisteredToolNames(server: TestMcpServer): Set<string> {
   const tools = (server as unknown as { _registeredTools: RegisteredToolsMap })
     ._registeredTools;
   return new Set(Object.keys(tools || {}));
 }
 
-describe('EmbeddableMcpServer systemType option (real connection)', () => {
+describe('TestMcpServer systemType option (real connection)', () => {
   // Read after the test env is loaded: it states the configured system type
   // once per process, so a value read earlier is `undefined` and `afterEach`
   // would delete the configured one.
@@ -49,7 +49,7 @@ describe('EmbeddableMcpServer systemType option (real connection)', () => {
     const { connection } = await createTestConnectionAndSession();
     process.env.SAP_SYSTEM_TYPE = 'cloud';
 
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection,
       exposition: ['high'],
       systemType: 'onprem',
@@ -66,7 +66,7 @@ describe('EmbeddableMcpServer systemType option (real connection)', () => {
     const { connection } = await createTestConnectionAndSession();
     process.env.SAP_SYSTEM_TYPE = 'onprem';
 
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection,
       exposition: ['high'],
       systemType: 'cloud',
@@ -83,7 +83,7 @@ describe('EmbeddableMcpServer systemType option (real connection)', () => {
     const { connection } = await createTestConnectionAndSession();
     process.env.SAP_SYSTEM_TYPE = 'onprem';
 
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection,
       exposition: ['high'],
     });

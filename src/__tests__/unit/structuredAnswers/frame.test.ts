@@ -5,7 +5,6 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import * as z from 'zod';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import { parseDeniedEntry } from '../../../lib/access/deniedActions';
 import { withoutDenied } from '../../../lib/access/withoutDenied';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
@@ -42,6 +41,7 @@ import { return_error } from '../../../lib/utils';
 import { servedDefinition } from '../../../lib/variantToolSet';
 import { batchStand } from '../../helpers/batchStand';
 import { recordingConnection } from '../../helpers/recordingConnection';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 
 const schema = answerEnvelope(
   z.discriminatedUnion('kind', [
@@ -238,7 +238,7 @@ describe('structured answer frame', () => {
           if (path === 'exporter')
             exporter.registerOnServer(server, () => connection);
           else
-            served = new EmbeddableMcpServer({
+            served = new TestMcpServer({
               connection,
               systemType: 'onprem',
               handlersRegistry: exporter.createRegistry(),

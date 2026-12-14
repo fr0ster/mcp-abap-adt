@@ -1,5 +1,5 @@
 /**
- * The data tools are off for embedders too (spec §4): `EmbeddableMcpServer`
+ * The data tools are off for embedders too (spec §4): `TestMcpServer`
  * lists them only when its `exposition` names `data`, `registryForExposition`
  * serves them only for `data`, `HandlerExporter` hands them out only with
  * `includeData: true`, and the compact read-only group carries no
@@ -16,7 +16,6 @@ import {
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import { createAbapConnection } from '../../../lib/connectionFactory';
 import { credentialFromDestination } from '../../../lib/credentialSources';
 import { noopLogger } from '../../../lib/handlerLogger';
@@ -27,6 +26,7 @@ import {
   noConnectionContext,
   registryForExposition,
 } from '../../../lib/handlers/registry/expositionRegistry';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 
 const FULL_DATA = ['GetSqlQuery', 'GetTableContents'];
 const COMPACT_DATA = ['HandlerGetData'];
@@ -53,9 +53,7 @@ const namesOfGroups = (groups: readonly IHandlerGroup[]) =>
   );
 
 /** The tool names a client of `server` sees. */
-async function listedBy(
-  server: EmbeddableMcpServer | McpServer,
-): Promise<string[]> {
+async function listedBy(server: TestMcpServer | McpServer): Promise<string[]> {
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'data-tools', version: '1' });
   await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
@@ -66,9 +64,9 @@ async function listedBy(
   }
 }
 
-describe('EmbeddableMcpServer and the data tools', () => {
+describe('TestMcpServer and the data tools', () => {
   it('lists none with the default exposition', async () => {
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection: unconnected(),
       systemType: 'onprem',
       logger: noopLogger,
@@ -77,7 +75,7 @@ describe('EmbeddableMcpServer and the data tools', () => {
   });
 
   it('lists both when the exposition names data', async () => {
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection: unconnected(),
       systemType: 'onprem',
       logger: noopLogger,

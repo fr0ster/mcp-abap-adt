@@ -19,7 +19,6 @@ import {
   CompactDataHandlersGroup,
   CompactReadOnlyHandlersGroup,
 } from '../../../../compact-readonly-entries/src/group';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import type { IBackgroundRuns } from '../../../lib/backgroundRuns/contract';
 import { CompactBackgroundRunHandlersGroup } from '../../../lib/compact/backgroundRuns/group';
 import { createAbapConnection } from '../../../lib/connectionFactory';
@@ -50,6 +49,7 @@ import {
   type StandInRequest,
 } from '../../helpers/adtStandIn';
 import { stateSystemKind } from '../../helpers/systemKind';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 
 /**
  * Each listed tool's arguments: valid, and enough to make it send its first
@@ -161,7 +161,7 @@ function oneToolGroup(
 export interface LongStand {
   standIn: AdtStandIn;
   /** The server instance: what owns the call's own connection. */
-  server: EmbeddableMcpServer;
+  server: TestMcpServer;
   /** The session of the instance's (injected) connection. */
   instanceSession: string;
   /** Whether a request is the tool's own — not the instance's, not a connect, not a logoff. */
@@ -215,7 +215,7 @@ export async function longStand(
   const instanceSession = standIn.requests.at(-1)?.session ?? '';
   const connection: IAbapConnection =
     options.injected === 'bare' ? bareConnection(built) : built;
-  const server = new EmbeddableMcpServer({
+  const server = new TestMcpServer({
     connection: connection as never,
     handlersRegistry: new CompositeHandlersRegistry([
       oneToolGroup(tool, options.recordContext),

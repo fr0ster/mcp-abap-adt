@@ -22,7 +22,6 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { CompactReadOnlyHandlersGroup } from '../../../../compact-readonly-entries/src/group';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import type { BaseHandlerGroup } from '../../../lib/handlers/base/BaseHandlerGroup';
 import { ReadOnlyHandlersGroup } from '../../../lib/handlers/groups/ReadOnlyHandlersGroup';
 import { SearchHandlersGroup } from '../../../lib/handlers/groups/SearchHandlersGroup';
@@ -33,6 +32,7 @@ import { CompositeHandlersRegistry } from '../../../lib/handlers/registry/Compos
 import { registerFreshConnectionFactory } from '../../../lib/packageSessions';
 import { notASearchType, searchNameOf } from '../../../lib/searchTypes';
 import { declareSystemKind } from '../../../lib/systemKind';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 
 const saved = process.env.SAP_SYSTEM_TYPE;
 beforeEach(() => {
@@ -107,7 +107,7 @@ function groups(context: HandlerContext): BaseHandlerGroup[] {
   ];
 }
 
-async function clientOn(server: McpServer | EmbeddableMcpServer) {
+async function clientOn(server: McpServer | TestMcpServer) {
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'variant-rules', version: '1.0.0' });
   await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
@@ -131,7 +131,7 @@ for (const [variant, owner, refused] of TYPE_CASES) {
           connection: null,
           logger: undefined,
         } as unknown as HandlerContext;
-        const server = new EmbeddableMcpServer({
+        const server = new TestMcpServer({
           connection: connection as never,
           systemType: variant,
           handlersRegistry: new CompositeHandlersRegistry(groups(placeholder)),
@@ -254,7 +254,7 @@ describe('no kind stated or recorded: system_type_required before anything', () 
         connection: null,
         logger: undefined,
       } as unknown as HandlerContext;
-      const server = new EmbeddableMcpServer({
+      const server = new TestMcpServer({
         connection: connection as never,
         freshConnection: fresh,
         handlersRegistry: new CompositeHandlersRegistry(groups(placeholder)),

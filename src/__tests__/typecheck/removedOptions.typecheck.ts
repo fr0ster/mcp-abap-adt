@@ -6,11 +6,11 @@
  */
 
 import type { ConnectionContext } from '../../embeddable/ConnectionContext';
-import type { EmbeddableMcpServerOptions } from '../../embeddable/EmbeddableMcpServer';
 import type { RouteRegistrationOptions } from '../../embeddable/IHttpApplication';
 import type { IAdtSystemContext } from '../../lib/systemContext';
+import type { TestMcpServerOptions } from '../helpers/TestMcpServer';
 
-type Exposition = NonNullable<EmbeddableMcpServerOptions['exposition']>;
+type Exposition = NonNullable<TestMcpServerOptions['exposition']>;
 
 /** E1: `compact` built nothing. */
 // @ts-expect-error `compact` is no exposition: the compact binaries or the exporter serve it.

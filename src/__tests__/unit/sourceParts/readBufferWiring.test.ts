@@ -21,10 +21,6 @@ import type { AnalyzerMembers } from '@mcp-abap-adt/adt-code-analyzer';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import * as z from 'zod';
-import {
-  EmbeddableMcpServer,
-  type EmbeddableMcpServerOptions,
-} from '../../../embeddable/EmbeddableMcpServer';
 import { carryConnectionKind } from '../../../lib/connectionKind';
 import { BaseHandlerGroup } from '../../../lib/handlers/base/BaseHandlerGroup';
 import {
@@ -44,6 +40,10 @@ import {
   type RecordingConnection,
   recordingConnection,
 } from '../../helpers/recordingConnection';
+import {
+  TestMcpServer,
+  type TestMcpServerOptions,
+} from '../../helpers/TestMcpServer';
 
 const unused = async (): Promise<never> => {
   throw new Error('not called here');
@@ -256,8 +256,8 @@ describe('whose entries a call reads: the scope', () => {
  */
 function wiredServer(
   connection: RecordingConnection,
-  options: Pick<EmbeddableMcpServerOptions, 'readBuffer'> = {},
-): EmbeddableMcpServer {
+  options: Pick<TestMcpServerOptions, 'readBuffer'> = {},
+): TestMcpServer {
   let members: AnalyzerMembers | undefined;
   const probe = defineTool(
     {
@@ -283,7 +283,7 @@ function wiredServer(
     members = client(own);
     return stubAnalyzer;
   };
-  return new EmbeddableMcpServer({
+  return new TestMcpServer({
     connection,
     systemType: 'onprem',
     handlersRegistry: new CompositeHandlersRegistry([
@@ -295,10 +295,7 @@ function wiredServer(
 }
 
 /** Calls `ReadWired` `times` times on `server`, each answer the class source. */
-async function callTimes(
-  server: EmbeddableMcpServer,
-  times: number,
-): Promise<void> {
+async function callTimes(server: TestMcpServer, times: number): Promise<void> {
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'wiring', version: '1.0.0' });
   await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
@@ -320,7 +317,7 @@ async function callTimes(
 const KEPT_ANSWERS = [{ status: 304, data: '', headers: { etag: 'm1' } }];
 const KEPT_SENT = [[CLASS_URL, 'm1']];
 
-describe("the embedder's buffer (EmbeddableMcpServer readBuffer: the session's scope)", () => {
+describe("the embedder's buffer (TestMcpServer readBuffer: the session's scope)", () => {
   beforeEach(() => {
     mock.method(console, 'error', () => {});
     mock.method(process.stderr, 'write', () => true);

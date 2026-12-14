@@ -12,7 +12,6 @@ import { describe, it } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { CompactModifyHandlersGroup } from '../../../../compact-modify/src/group';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import { TOOL_DEFINITION as ActivateObjectLow } from '../../../handlers/common/low/handleActivateObject';
 import type { IAccessChecks } from '../../../lib/access/accessChecks';
 import { parsePackageEntry } from '../../../lib/access/accessLists';
@@ -27,6 +26,7 @@ import {
   type RecordingConnection,
   recordingConnection,
 } from '../../helpers/recordingConnection';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 
 const NAME = 'test';
 
@@ -66,7 +66,7 @@ function serverFor(
   checks: IAccessChecks,
 ) {
   if (tool === 'ActivateObjects') {
-    return new EmbeddableMcpServer({
+    return new TestMcpServer({
       connection,
       systemType: 'onprem',
       logger: noopLogger,
@@ -75,7 +75,7 @@ function serverFor(
     });
   }
   const context = { connection, logger: noopLogger, systemType: 'onprem' };
-  return new EmbeddableMcpServer({
+  return new TestMcpServer({
     connection,
     systemType: 'onprem',
     logger: noopLogger,

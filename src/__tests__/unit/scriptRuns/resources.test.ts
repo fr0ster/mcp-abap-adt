@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { afterEach, it } from 'node:test';
 import { MemoryResourceStore } from '../../../../server-runtime/src/resourceStore';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import { parseDeniedEntry } from '../../../lib/access/deniedActions';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { fullToolSet, registryOf } from '../../../lib/toolSet';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 import { clientOf } from '../backgroundRuns/harness';
 import { sapConnection, stand, until } from './runHarness';
 
@@ -19,7 +19,7 @@ it('shares resource tools with the script and runs a saved script by URI', async
   });
   const open = async (user: string, denied: string[] = []) =>
     clientOf(
-      new EmbeddableMcpServer({
+      new TestMcpServer({
         connection: sapConnection('starting', 'SAP_USER'),
         freshConnection: async () => sapConnection('run', 'SAP_USER'),
         systemType: 'onprem',
@@ -118,7 +118,7 @@ it('a script writes a described resource and finds it in the listing', async () 
     resources: new MemoryResourceStore(),
   });
   const alice = await clientOf(
-    new EmbeddableMcpServer({
+    new TestMcpServer({
       connection: sapConnection('starting', 'SAP_USER'),
       freshConnection: async () => sapConnection('run', 'SAP_USER'),
       systemType: 'onprem',

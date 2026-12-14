@@ -11,7 +11,6 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { compactToolSet } from '../../../../compact/src/launcher';
 import { CompactReadOnlyHandlersGroup } from '../../../../compact-readonly-entries/src/group';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import {
   handleGetNodeStructure,
   TOOL_DEFINITION as NodeStructure,
@@ -46,6 +45,7 @@ import { batchStand } from '../../helpers/batchStand';
 import { recordingConnection } from '../../helpers/recordingConnection';
 import { servedEntries } from '../../helpers/servedEntries';
 import { world } from '../../helpers/sourcePartsWorld';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 import { checkedAnswer, rejectsAnswer } from './checkAnswer';
 
 const variants = ['onprem', 'cloud'] as const;

@@ -28,12 +28,12 @@ import type {
   ConnectionContext,
   ConnectionSource,
 } from '../../../embeddable/ConnectionContext';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import * as connectionFactory from '../../../lib/connectionFactory';
 import { credentialFromDestination } from '../../../lib/credentialSources';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
 import { presented } from '../../helpers/presented';
 import { stateSystemKind } from '../../helpers/systemKind';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 
 // lib/connectionFactory's names replaced on the module that defines them
 // (mock.method; their callers read them at call time); the names not replaced stay real.
@@ -157,10 +157,10 @@ describe("'injected': the connection is used as given", () => {
     assert.equal(build.mock.callCount(), 0);
   });
 
-  it("EmbeddableMcpServer's connection option is an injected source", async () => {
+  it("TestMcpServer's connection option is an injected source", async () => {
     const connect = mock.fn(async () => {});
     const injected = { connect } as unknown as AbapConnection;
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection: injected,
       logger: silent,
       handlersRegistry: { registerAllTools: () => {} } as never,

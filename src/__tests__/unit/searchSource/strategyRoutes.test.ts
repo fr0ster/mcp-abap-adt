@@ -2,7 +2,7 @@
  * `SearchSource`'s two strategies — the SAP-answer one (DO22) and the line
  * match (DO24) — are the consumer's, passed only as explicit options, and
  * reach the handler on every route as the context's internal fields:
- * `EmbeddableMcpServer`'s options (a long call's own connection, a
+ * `TestMcpServer`'s options (a long call's own connection, a
  * background run), `HandlerExporter`'s options (`getHandlerEntries()`,
  * `registerOnServer`); an optionless server leaves the fields absent and the
  * handler's default answers. `createRegistry()` hosted by a server and
@@ -67,7 +67,7 @@ function recorder() {
 
 const ARGS = { query: 'placeholder', packages: ['PLACEHOLDER_PACKAGE'] };
 
-describe('EmbeddableMcpServer: the options reach the handler on every route', () => {
+describe('TestMcpServer: the options reach the handler on every route', () => {
   it("a long call's own connection (background: false)", async () => {
     const rec = recorder();
     const stand = await longStand('SearchSource', {
@@ -107,7 +107,7 @@ describe('EmbeddableMcpServer: the options reach the handler on every route', ()
     }
   });
 
-  it('an optionless EmbeddableMcpServer leaves the fields absent', async () => {
+  it('an optionless TestMcpServer leaves the fields absent', async () => {
     for (const backgroundRuns of [undefined, new InMemoryBackgroundRuns()]) {
       const rec = recorder();
       const stand = await longStand('SearchSource', {

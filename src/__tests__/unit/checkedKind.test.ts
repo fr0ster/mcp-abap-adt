@@ -18,7 +18,6 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import * as z from 'zod';
-import { EmbeddableMcpServer } from '../../embeddable/EmbeddableMcpServer';
 import {
   createAbapConnection,
   systemKindOf,
@@ -32,6 +31,7 @@ import {
 } from '../../lib/handlers/interfaces';
 import { CompositeHandlersRegistry } from '../../lib/handlers/registry/CompositeHandlersRegistry';
 import { declareSystemKind } from '../../lib/systemKind';
+import { TestMcpServer } from '../helpers/TestMcpServer';
 
 type Kind = 'onprem' | 'cloud';
 const KINDS = [undefined, 'onprem', 'cloud'] as const;
@@ -106,7 +106,7 @@ function connectionWith(record: Kind | undefined, declared: Kind | undefined) {
   return connection;
 }
 
-async function listedAndCalled(server: McpServer | EmbeddableMcpServer) {
+async function listedAndCalled(server: McpServer | TestMcpServer) {
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'kind', version: '1.0.0' });
   await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
@@ -162,7 +162,7 @@ for (const { stated, env, record, declared } of COMBINATIONS) {
     it('the server: listed, checked and dispatched on its one kind', async () => {
       setEnv(env);
       const connection = connectionWith(record, declared);
-      const server = new EmbeddableMcpServer({
+      const server = new TestMcpServer({
         connection: connection as never,
         ...(stated !== undefined ? { systemType: stated } : {}),
         handlersRegistry: new CompositeHandlersRegistry([

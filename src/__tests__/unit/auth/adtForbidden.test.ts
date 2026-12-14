@@ -14,13 +14,13 @@ import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import type { IAuthProvider } from '@mcp-abap-adt/interfaces-auth';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import { createAbapConnection } from '../../../lib/connectionFactory';
 import { credentialFromDestination } from '../../../lib/credentialSources';
 import { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
 import { defaultSystemContextResolver } from '../../../lib/requestSystemResolution';
 import { adtStandIn } from '../../helpers/adtStandIn';
 import { stateSystemKind } from '../../helpers/systemKind';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 import { StandServer, silent } from '../backgroundRuns/harness';
 import { oneToolGroup } from '../stateful/harness';
 
@@ -147,7 +147,7 @@ describe('a 403 with an ADT exception body', () => {
       403,
       EXCEPTION,
     );
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection: connection as never,
       handlersRegistry: new CompositeHandlersRegistry([
         oneToolGroup('GetClass'),

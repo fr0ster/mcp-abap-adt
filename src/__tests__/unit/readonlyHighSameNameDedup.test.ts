@@ -15,12 +15,12 @@
 import assert from 'node:assert/strict';
 import { describe, it, mock } from 'node:test';
 import { format } from 'node:util';
-import { EmbeddableMcpServer } from '../../embeddable/EmbeddableMcpServer';
 import { HighLevelHandlersGroup } from '../../lib/handlers/groups/HighLevelHandlersGroup';
 import { ReadOnlyHandlersGroup } from '../../lib/handlers/groups/ReadOnlyHandlersGroup';
 import { NoDedupStrategy } from '../../lib/handlers/groups/strategies/index';
 import { HandlerExporter } from '../../lib/handlers/HandlerExporter';
 import type { HandlerEntry } from '../../lib/handlers/interfaces';
+import { TestMcpServer } from '../helpers/TestMcpServer';
 
 const TOOL = 'GetUnitTestResult';
 const ctx = { connection: null, logger: undefined } as never;
@@ -31,7 +31,7 @@ const names = (entries: HandlerEntry[]) =>
 const highNames = () =>
   new Set(names(new HighLevelHandlersGroup(ctx).getHandlers()));
 
-function registeredToolNames(server: EmbeddableMcpServer): string[] {
+function registeredToolNames(server: TestMcpServer): string[] {
   return Object.keys(
     (server as unknown as { _registeredTools: Record<string, unknown> })
       ._registeredTools ?? {},
@@ -103,11 +103,11 @@ describe('the same tool in readonly and high', () => {
     }
   });
 
-  describe('EmbeddableMcpServer', () => {
+  describe('TestMcpServer', () => {
     it('readonly only: registered once, from readonly', () => {
       const spy = spyOnContributors();
       try {
-        const server = new EmbeddableMcpServer({
+        const server = new TestMcpServer({
           connection: {} as never,
           exposition: ['readonly'],
           systemType: 'onprem',
@@ -129,7 +129,7 @@ describe('the same tool in readonly and high', () => {
       it(format('readonly+high (%s): registered once, from high', _n), () => {
         const spy = spyOnContributors();
         try {
-          const server = new EmbeddableMcpServer({
+          const server = new TestMcpServer({
             connection: {} as never,
             exposition: ['readonly', 'high'],
             systemType: 'onprem',

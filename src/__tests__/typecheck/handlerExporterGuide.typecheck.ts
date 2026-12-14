@@ -17,13 +17,13 @@ import { createConnection } from '@mcp-abap-adt/connection';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { Logger } from '@mcp-abap-adt/logger';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { EmbeddableMcpServer } from '../../embeddable';
 import {
   type CallContext,
   type ConnectionProvider,
   type HandlerContext,
   HandlerExporter,
 } from '../../lib/handlers';
+import { TestMcpServer } from '../helpers/TestMcpServer';
 
 // Basic usage
 export async function basicUsage(): Promise<McpServer> {
@@ -158,8 +158,8 @@ export async function inspect(
 }
 
 // A server instance instead (also the README's embedding snippet)
-export function embeddable(connection: IAbapConnection): EmbeddableMcpServer {
-  return new EmbeddableMcpServer({
+export function embeddable(connection: IAbapConnection): TestMcpServer {
+  return new TestMcpServer({
     connection,
     systemType: 'onprem',
     handlersRegistry: new HandlerExporter({
@@ -206,7 +206,7 @@ export const perCall: CallContext = async () => ({
 });
 
 // HandlerExporterOptions has no `includeDebug`: the debugger is served by
-// EmbeddableMcpServer. This line fails the check the moment the option exists again.
+// TestMcpServer. This line fails the check the moment the option exists again.
 export const noDebugOption = new HandlerExporter({
   systemType: 'onprem',
   // @ts-expect-error HandlerExporterOptions has no includeDebug

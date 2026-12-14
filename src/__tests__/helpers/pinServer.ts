@@ -84,7 +84,7 @@ export const PIN_DESTINATION = 'PIN_DEST';
 
 /**
  * The key an injected connection's system is named by when it answers no
- * URL (RFC), as a host states it (`EmbeddableMcpServerOptions.system`).
+ * URL (RFC), as a host states it (`TestMcpServerOptions.system`).
  */
 const PIN_SYSTEM = 'pin-system';
 

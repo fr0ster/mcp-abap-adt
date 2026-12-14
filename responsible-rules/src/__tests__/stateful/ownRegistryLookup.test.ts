@@ -31,7 +31,7 @@ import { createAbapConnection } from '../../../../src/lib/connectionFactory';
 import { credentialFromDestination } from '../../../../src/lib/credentialSources';
 import type { IHandlersRegistry } from '../../../../src/lib/handlers/interfaces';
 import { getStatedSystemContext } from '../../../../src/lib/systemContext';
-import { EmbeddableMcpServer, StandServer } from '../helpers/withRules';
+import { StandServer, TestMcpServer } from '../helpers/withRules';
 
 const isLookup = (r: StandInRequest) => r.url.includes('systeminformation');
 const probe = (id: string) => `/sap/bc/adt/probe/own-${id}`;
@@ -122,7 +122,7 @@ async function embedderInstance(standIn: AdtStandIn, seen: Seen) {
     credentialFromDestination(credential()),
   );
   await connection.connect();
-  const server = new EmbeddableMcpServer({
+  const server = new TestMcpServer({
     connection: connection as never,
     handlersRegistry: ownRegistry(seen),
     systemType: 'cloud',

@@ -16,7 +16,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 import { standaloneResourceStore } from '../../../../server-runtime/src/resourceStore';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { closeInstance } from '../../../lib/instanceClose';
 import {
@@ -29,6 +28,7 @@ import type { ScriptRunOwner } from '../../../lib/scriptRuns/owner';
 import { LiveSessionKeys } from '../../../lib/state/sessionKeys';
 import { fullToolSet, registryOf } from '../../../lib/toolSet';
 import { recordingConnection } from '../../helpers/recordingConnection';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 import { clientOf } from '../backgroundRuns/harness';
 import { stand } from '../scriptRuns/runHarness';
 
@@ -39,7 +39,7 @@ type Client = Awaited<ReturnType<typeof clientOf>>;
 /** One long session on an embedder's instance over `resources`. */
 async function session(resources: IResourceStore): Promise<Client> {
   const owner: ScriptRunOwner = Object.assign(stand().owner, { resources });
-  const server = new EmbeddableMcpServer({
+  const server = new TestMcpServer({
     connection: recordingConnection(),
     systemType: 'onprem',
     scriptRunPrincipal: 'ALICE',

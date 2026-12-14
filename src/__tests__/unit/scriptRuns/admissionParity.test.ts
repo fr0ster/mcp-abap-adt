@@ -32,7 +32,6 @@ import {
   type CallSite,
   executeValidated,
 } from '../../../embeddable/admission/admitAndExecute';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import type { IAccessChecks } from '../../../lib/access/accessChecks';
 import {
   parsePackageEntry,
@@ -54,13 +53,14 @@ import { noConnectionContext } from '../../../lib/handlers/registry/expositionRe
 import { scriptExcludedWords } from '../../../lib/scriptRuns/exclusions';
 import { fullToolSet, registryOf, type ToolSet } from '../../../lib/toolSet';
 import { recordingConnection } from '../../helpers/recordingConnection';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 import { McpSession } from '../../integration/helpers/testers/hardMode';
 import { answerInRun, type Stand, sapConnection, stand } from './runHarness';
 
 const NAME = 'parity';
 
 /** The instance, its call site within reach of the test. */
-class SiteServer extends EmbeddableMcpServer {
+class SiteServer extends TestMcpServer {
   site() {
     return this.callSite();
   }
@@ -257,8 +257,8 @@ function runServer(
   set: ToolSet,
   policy: ToolActionPolicy,
   checks?: IAccessChecks,
-): EmbeddableMcpServer {
-  return new EmbeddableMcpServer({
+): TestMcpServer {
+  return new TestMcpServer({
     connection: sapConnection('starting', 'SAP_USER'),
     freshConnection: async () => sapConnection('run', 'SAP_USER'),
     systemType: 'onprem',
@@ -296,14 +296,14 @@ const CREATE_OUTSIDE = {
 
 describe('a script’s call on the script’s map', () => {
   const sessions: McpSession[] = [];
-  const servers: EmbeddableMcpServer[] = [];
+  const servers: TestMcpServer[] = [];
   afterEach(async () => {
     for (const session of sessions.splice(0)) await session.close();
     for (const server of servers.splice(0)) await server.terminalClose();
     resetProcessLatchForTests();
   });
 
-  const sessionOn = async (server: EmbeddableMcpServer) => {
+  const sessionOn = async (server: TestMcpServer) => {
     servers.push(server);
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
     const session = new McpSession(clientSide);

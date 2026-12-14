@@ -1,5 +1,5 @@
 /**
- * `EmbeddableMcpServer` takes `stateIdleMinutes: NO_IDLE_BOUND` (#453): the
+ * `TestMcpServer` takes `stateIdleMinutes: NO_IDLE_BOUND` (#453): the
  * value reaches the instance's state as given, no idle timer is ever armed,
  * and held state survives a day without a tool call. A number keeps today's
  * bound: held state lasts until it and ends at it; without the option the
@@ -11,11 +11,7 @@
 
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
-import {
-  EmbeddableMcpServer,
-  NO_IDLE_BOUND,
-  type StateIdleBound,
-} from '../../../embeddable';
+import { NO_IDLE_BOUND, type StateIdleBound } from '../../../embeddable';
 import { noopLogger } from '../../../lib/handlerLogger';
 import type { StatePart } from '../../../lib/state/InstanceState';
 import {
@@ -26,6 +22,7 @@ import {
 } from '../../helpers/fakeTime';
 import { recordingConnection } from '../../helpers/recordingConnection';
 import { stateSystemKind } from '../../helpers/systemKind';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 
 const MINUTE = 60_000;
 const FAKE_APIS = {
@@ -70,7 +67,7 @@ const heldPart = () => {
 };
 
 const serverWith = (stateIdleMinutes: StateIdleBound | undefined) =>
-  new EmbeddableMcpServer({
+  new TestMcpServer({
     connection: recordingConnection(),
     systemType: 'onprem',
     logger: noopLogger,
@@ -82,7 +79,7 @@ const flush = async () => {
   for (let i = 0; i < 5; i++) await Promise.resolve();
 };
 
-describe('stateIdleMinutes on EmbeddableMcpServer', () => {
+describe('stateIdleMinutes on TestMcpServer', () => {
   it('NO_IDLE_BOUND: no timer is armed; held state survives a day without a call', async () => {
     const server = serverWith(NO_IDLE_BOUND);
     assert.equal(server.state.idleMinutes, NO_IDLE_BOUND);

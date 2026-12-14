@@ -23,7 +23,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { standaloneResourceStore } from '../../../../server-runtime/src/resourceStore';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { resourceTooLargeWords } from '../../../lib/auth/serverRefusal';
 import { closeInstance } from '../../../lib/instanceClose';
@@ -35,6 +34,7 @@ import {
   type RecordingConnection,
   recordingConnection,
 } from '../../helpers/recordingConnection';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 import { clientOf } from '../backgroundRuns/harness';
 import { stand } from '../scriptRuns/runHarness';
 
@@ -54,7 +54,7 @@ function ownerWith(resources: IResourceStore): ScriptRunOwner {
 }
 
 interface Session {
-  readonly server: EmbeddableMcpServer;
+  readonly server: TestMcpServer;
   readonly connection: RecordingConnection;
   readonly call: Awaited<ReturnType<typeof clientOf>>['call'];
   readonly close: () => Promise<void>;
@@ -67,7 +67,7 @@ async function session(
   principal: string,
 ): Promise<Session> {
   const connection = recordingConnection();
-  const server = new EmbeddableMcpServer({
+  const server = new TestMcpServer({
     connection,
     systemType: 'onprem',
     scriptRunPrincipal: principal,

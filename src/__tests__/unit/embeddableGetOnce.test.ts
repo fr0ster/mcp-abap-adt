@@ -1,5 +1,5 @@
 /**
- * `EmbeddableMcpServer` lists each object read once: `Get<Type>` is a copy in
+ * `TestMcpServer` lists each object read once: `Get<Type>` is a copy in
  * readonly and high, so readonly+high registers it once (from high) and
  * readonly alone registers it from readonly; no `Read<Type>` is registered.
  *
@@ -10,10 +10,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { format } from 'node:util';
-import { EmbeddableMcpServer } from '../../embeddable/EmbeddableMcpServer';
 import { NoDedupStrategy } from '../../lib/handlers/groups/strategies/index';
+import { TestMcpServer } from '../helpers/TestMcpServer';
 
-function registeredToolNames(server: EmbeddableMcpServer): string[] {
+function registeredToolNames(server: TestMcpServer): string[] {
   return Object.keys(
     (server as unknown as { _registeredTools: Record<string, unknown> })
       ._registeredTools ?? {},
@@ -22,7 +22,7 @@ function registeredToolNames(server: EmbeddableMcpServer): string[] {
 
 const READS = ['GetProgram', 'GetClass', 'GetTable', 'GetFunctionModule'];
 
-describe('EmbeddableMcpServer serves Get<Type> once, and no Read<Type>', () => {
+describe('TestMcpServer serves Get<Type> once, and no Read<Type>', () => {
   for (const [_name, exposition, strategy] of [
     ['readonly+high, default strategy', ['readonly', 'high'], undefined],
     [
@@ -33,7 +33,7 @@ describe('EmbeddableMcpServer serves Get<Type> once, and no Read<Type>', () => {
     ['readonly alone', ['readonly'], undefined],
   ] as const) {
     it(format('%s', _name), () => {
-      const server = new EmbeddableMcpServer({
+      const server = new TestMcpServer({
         connection: {} as never,
         exposition: [...exposition],
         systemType: 'onprem',

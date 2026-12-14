@@ -25,7 +25,6 @@ import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import type { AbapGitRestrictionSignal } from '../../../lib/abapGit/admission';
 import {
   type ApprovedEndpointConfig,
@@ -50,6 +49,7 @@ import {
   adtStandIn,
   type StandInRequest,
 } from '../../helpers/adtStandIn';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 import { type FakeChild, stand, until } from '../scriptRuns/runHarness';
 
 const REPO = 'https://git.example/org/repo';
@@ -310,7 +310,7 @@ describe('HandlerExporter: an abapGit call is admitted', () => {
     standIn.body(isDiscovery, SERVED_DISCOVERY);
     // The exporter states no endpoints: a second admission of its own
     // would send the call without the server's credential.
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection,
       systemType: 'onprem',
       logger: noopLogger,

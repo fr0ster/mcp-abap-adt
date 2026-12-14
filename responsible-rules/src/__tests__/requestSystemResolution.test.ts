@@ -75,8 +75,8 @@ import type { ToolResultLike } from '../../../src/lib/toolResult';
 
 import {
   BaseHandlerGroup,
-  EmbeddableMcpServer,
   HandlerExporter,
+  TestMcpServer,
   withResolvedSystemContext,
   withRules,
 } from './helpers/withRules';
@@ -1318,7 +1318,7 @@ describe('BaseMcpServer.registerHandlers', () => {
     { handler: (args: unknown) => Promise<{ content: { text: string }[] }> }
   >;
 
-  function callTool(server: EmbeddableMcpServer, name: string) {
+  function callTool(server: TestMcpServer, name: string) {
     const tools = (server as unknown as { _registeredTools: Registered })
       ._registeredTools;
     return tools[name].handler({});
@@ -1347,7 +1347,7 @@ describe('BaseMcpServer.registerHandlers', () => {
   }
 
   it('fills values for both handlers', async () => {
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection: cloudConn() as never,
       handlersRegistry: new CompositeHandlersRegistry([jsonGroup()]),
       systemType: 'cloud',
@@ -1373,7 +1373,7 @@ describe('BaseMcpServer.registerHandlers', () => {
         systemType,
       ),
       async () => {
-        const server = new EmbeddableMcpServer({
+        const server = new TestMcpServer({
           connection: foreignConn(
             'https://system.abap.example.hana.ondemand.com',
           ) as never,
@@ -1394,7 +1394,7 @@ describe('BaseMcpServer.registerHandlers', () => {
       });
     });
     const warn = t.mock.method(logger, 'warn', () => {});
-    const onprem = new EmbeddableMcpServer({
+    const onprem = new TestMcpServer({
       connection: foreignConn(
         'https://system.abap.example.hana.ondemand.com',
       ) as never,
@@ -1404,7 +1404,7 @@ describe('BaseMcpServer.registerHandlers', () => {
     const answered = textOf(await callTool(onprem, 'WithContext'));
     assert.equal(answered.responsible, undefined);
     assert.equal(answered.masterSystem, undefined);
-    const cloud = new EmbeddableMcpServer({
+    const cloud = new TestMcpServer({
       connection: foreignConn(
         'https://system.abap.example.hana.ondemand.com',
       ) as never,
@@ -1426,7 +1426,7 @@ describe('BaseMcpServer.registerHandlers', () => {
       'https://system.abap.example.hana.ondemand.com',
     );
     for (let i = 0; i < 2; i++) {
-      const server = new EmbeddableMcpServer({
+      const server = new TestMcpServer({
         connection: connection as never,
         handlersRegistry: new CompositeHandlersRegistry([jsonGroup()]),
         systemType: 'cloud',
@@ -1440,7 +1440,7 @@ describe('BaseMcpServer.registerHandlers', () => {
   });
 
   it("a factory-built connection of another kind than the server's: system_type_conflict, nothing looked up, the tool not run", async () => {
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection: onPremUserConn() as never,
       handlersRegistry: new CompositeHandlersRegistry([jsonGroup()]),
       systemType: 'cloud',
@@ -1464,7 +1464,7 @@ describe('BaseMcpServer.registerHandlers', () => {
       });
     });
     const group = new ReportingGroup({ connection: {} as never });
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection: onPremConn() as never,
       handlersRegistry: new CompositeHandlersRegistry([group]),
       systemType: 'onprem',
@@ -1499,7 +1499,7 @@ describe('BaseMcpServer.registerHandlers', () => {
       async (t) => {
         const warn = t.mock.method(logger, 'warn', () => {});
         const cloudGroup = new ReportingGroup({ connection: {} as never });
-        const cloud = new EmbeddableMcpServer({
+        const cloud = new TestMcpServer({
           connection: cloudConn() as never,
           handlersRegistry: new CompositeHandlersRegistry([cloudGroup]),
           systemType: 'cloud',
@@ -1514,7 +1514,7 @@ describe('BaseMcpServer.registerHandlers', () => {
         assert.equal(cloudGroup.observed, undefined);
 
         const onPremGroup = new ReportingGroup({ connection: {} as never });
-        const onPrem = new EmbeddableMcpServer({
+        const onPrem = new TestMcpServer({
           connection: onPremConn() as never,
           handlersRegistry: new CompositeHandlersRegistry([onPremGroup]),
           systemType: 'onprem',
@@ -1534,7 +1534,7 @@ describe('BaseMcpServer.registerHandlers', () => {
   }
 
   it('systemContextResolver: null disables resolution', async () => {
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection: cloudConn() as never,
       handlersRegistry: new CompositeHandlersRegistry([jsonGroup()]),
       systemType: 'cloud',

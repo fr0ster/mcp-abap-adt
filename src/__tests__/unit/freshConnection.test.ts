@@ -24,7 +24,7 @@ import { format, isDeepStrictEqual } from 'node:util';
  * connection is built by the server. Without the factory the operation is
  * refused `fresh_connection_unavailable` in fixed words, and nothing is sent.
  *
- * Every call goes through an `EmbeddableMcpServer` and an MCP client, so the
+ * Every call goes through an `TestMcpServer` and an MCP client, so the
  * factory is called inside the request's scope, where the tool wrapper set
  * the request's signal — and still receives none.
  */
@@ -35,7 +35,6 @@ import type { AbapConnection } from '@mcp-abap-adt/connection';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { EmbeddableMcpServer } from '../../embeddable/EmbeddableMcpServer';
 import { FRESH_CONNECTION_UNAVAILABLE_WORDS } from '../../lib/auth/serverRefusal';
 import { CompactHandlersGroup } from '../../lib/compact/group';
 import * as connectionFactory from '../../lib/connectionFactory';
@@ -55,6 +54,7 @@ import {
   type RecordingConnection,
   recordingConnection,
 } from '../helpers/recordingConnection';
+import { TestMcpServer } from '../helpers/TestMcpServer';
 
 /** Every credential provider the server constructs, by class. */
 const constructedProviders: string[] = [];
@@ -191,7 +191,7 @@ async function served(
     connection: null as never,
     logger: undefined,
   } as unknown as HandlerContext;
-  const server = new EmbeddableMcpServer({
+  const server = new TestMcpServer({
     connection: injected as unknown as AbapConnection,
     handlersRegistry: new CompositeHandlersRegistry([
       new HighLevelHandlersGroup(context),

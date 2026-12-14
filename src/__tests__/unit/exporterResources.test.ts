@@ -19,7 +19,6 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { MemoryResourceStore } from '../../../server-runtime/src/resourceStore';
-import { EmbeddableMcpServer } from '../../embeddable/EmbeddableMcpServer';
 import { parseDeniedEntry } from '../../lib/access/deniedActions';
 import { ServerRefusal } from '../../lib/auth/serverRefusal';
 import { noopLogger } from '../../lib/handlerLogger';
@@ -32,6 +31,7 @@ import { runWithRequestSignal } from '../../lib/requestSignal';
 import { ResourceHandlersGroup } from '../../lib/resources/group';
 import type { IScriptTools } from '../../lib/scriptRuns/scriptTools';
 import { LiveSessionKeys, type SessionKey } from '../../lib/state/sessionKeys';
+import { TestMcpServer } from '../helpers/TestMcpServer';
 import { clientOf } from './backgroundRuns/harness';
 import {
   deferred,
@@ -500,7 +500,7 @@ describe('createRegistry with a resource store', () => {
       deniedActions: [parseDeniedEntry('DiscardResource', 'test')],
     }).createRegistry();
     const client = await clientOf(
-      new EmbeddableMcpServer({
+      new TestMcpServer({
         connection: sapConnection('starting', 'RUN_USER'),
         systemType: 'onprem',
         handlersRegistry: registry,
@@ -848,7 +848,7 @@ describe('createRegistry with a resource store: served by the hosting server', (
       assert.equal(handled.includes(name), false, name);
     }
     const client = await clientOf(
-      new EmbeddableMcpServer({
+      new TestMcpServer({
         connection: sapConnection('starting', 'RUN_USER'),
         freshConnection: async () => sapConnection('run', 'RUN_USER'),
         systemType: 'onprem',

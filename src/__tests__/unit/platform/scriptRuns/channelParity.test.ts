@@ -12,7 +12,6 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import * as z from 'zod';
-import { EmbeddableMcpServer } from '../../../../embeddable/EmbeddableMcpServer';
 import type { IAccessChecks } from '../../../../lib/access/accessChecks';
 import { resetProcessLatchForTests } from '../../../../lib/activeTools';
 import { ServerRefusal } from '../../../../lib/auth/serverRefusal';
@@ -34,6 +33,7 @@ import {
   answerEnvelope,
   projectedAnswer,
 } from '../../../../lib/structuredAnswers';
+import { TestMcpServer } from '../../../helpers/TestMcpServer';
 import {
   type FakeConnection,
   realRunner,
@@ -142,7 +142,7 @@ async function channel(
       structuredContent: setup.structuredContent ?? false,
       scriptRuns: { owner: s.owner, tools: setup.tools },
     });
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection: startingDefault,
       freshConnection: factory(s, made),
       systemType: 'onprem',

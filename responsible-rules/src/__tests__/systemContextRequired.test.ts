@@ -43,7 +43,7 @@ import {
 } from '../../../src/lib/systemContext';
 import { MISSING_RESPONSIBLE } from '../../../src/lib/systemContextGuard';
 import * as systemInformation from '../../../src/lib/systemInformation';
-import { EmbeddableMcpServer } from './helpers/withRules';
+import { TestMcpServer } from './helpers/withRules';
 
 /**
  * readSystemInformation replaced on the module that defines it (its callers
@@ -136,7 +136,7 @@ describe('cloud', () => {
       ],
     },
   ]);
-  const toolsOf = (server: EmbeddableMcpServer) =>
+  const toolsOf = (server: TestMcpServer) =>
     (
       server as unknown as {
         _registeredTools: Record<
@@ -152,7 +152,7 @@ describe('cloud', () => {
       systemId: 'CLD',
     }));
     const connection = recordingConnection();
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection: connection as never,
       handlersRegistry: registry,
       systemType: 'cloud',
@@ -172,7 +172,7 @@ describe('cloud', () => {
       systemId: 'CLD',
     }));
     const connection = recordingConnection();
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection: connection as never,
       handlersRegistry: registry,
       systemType: 'cloud',
@@ -188,7 +188,7 @@ describe('cloud', () => {
       systemId: 'CLD',
     }));
     const connection = recordingConnection();
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection: connection as never,
       handlersRegistry: registry,
       systemType: 'cloud',
@@ -201,7 +201,7 @@ describe('cloud', () => {
     process.env.SAP_RESPONSIBLE = 'STATED_USER';
     systemContextFromConfiguration();
     const stated = recordingConnection();
-    const statedServer = new EmbeddableMcpServer({
+    const statedServer = new TestMcpServer({
       connection: stated as never,
       handlersRegistry: registry,
       systemType: 'cloud',
@@ -218,7 +218,7 @@ describe('cloud', () => {
       systemId: 'CLD',
     }));
     const connection = recordingConnection();
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection: connection as never,
       handlersRegistry: registry,
       systemType: 'cloud',
@@ -257,7 +257,7 @@ describe('cloud', () => {
           });
         }
         const connection = recordingConnection();
-        const server = new EmbeddableMcpServer({
+        const server = new TestMcpServer({
           connection: connection as never,
           handlersRegistry: registry,
           systemType,
@@ -294,7 +294,7 @@ describe('cloud', () => {
       });
     });
     const connection = recordingConnection();
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection: connection as never,
       handlersRegistry: registry,
       systemType: 'cloud',
@@ -314,7 +314,7 @@ describe('cloud', () => {
       throw new Error('placeholder failure');
     });
     const connection = recordingConnection();
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection: connection as never,
       handlersRegistry: registry,
       systemType: 'cloud',
@@ -342,7 +342,7 @@ describe('cloud', () => {
       });
     });
     const connection = recordingConnection();
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection: connection as never,
       handlersRegistry: registry,
       systemType: 'cloud',
@@ -377,7 +377,7 @@ describe('on-premise, through the server', () => {
     scope: { login?: string } = { login: 'LOGIN_PLACEHOLDER' },
   ) => {
     const connection = recordingConnection();
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection: connection as never,
       handlersRegistry: registry,
       systemType: 'onprem',

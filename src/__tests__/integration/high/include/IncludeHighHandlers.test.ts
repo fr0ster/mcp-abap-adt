@@ -50,7 +50,6 @@ import { handleHandlerUpdate } from '../../../../../compact-modify/src/handlers/
 import { handleHandlerDeletionCheck } from '../../../../../compact-readonly-entries/src/handlers/handleHandlerDeletionCheck';
 import { handleHandlerGet } from '../../../../../compact-readonly-entries/src/handlers/handleHandlerGet';
 import { handleHandlerValidate } from '../../../../../compact-readonly-entries/src/handlers/handleHandlerValidate';
-import { EmbeddableMcpServer } from '../../../../embeddable/EmbeddableMcpServer';
 import { handleActivateObjects } from '../../../../handlers/common/high/handleActivateObjects';
 import { handleCreateInclude } from '../../../../handlers/include/high/handleCreateInclude';
 import { handleDeleteInclude } from '../../../../handlers/include/high/handleDeleteInclude';
@@ -68,6 +67,7 @@ import { handleGetInactiveObjects } from '../../../../handlers/system/readonly/h
 import { CompactHandlersGroup } from '../../../../lib/compact/group';
 import type { HandlerContext } from '../../../../lib/handlers/interfaces';
 import { CompositeHandlersRegistry } from '../../../../lib/handlers/registry/CompositeHandlersRegistry';
+import { TestMcpServer } from '../../../helpers/TestMcpServer';
 import { getSystemType } from '../../helpers/configHelpers';
 import { systemsDescribe } from '../../helpers/live';
 import { assertEquals } from '../../helpers/liveAssert';
@@ -536,7 +536,7 @@ systemsDescribe(['onprem'], 'Include High-Level Handlers Integration', () => {
 
 /** The tools a server instance lists through the MCP protocol (`tools/list`). */
 async function listedTools(
-  server: EmbeddableMcpServer,
+  server: TestMcpServer,
 ): Promise<Array<{ name: string; inputSchema: unknown }>> {
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   // Timer-free JSON-RPC over the in-memory transport (no SDK client).
@@ -619,7 +619,7 @@ systemsDescribe(['cloud'], CLOUD_SUITE, () => {
       assert.equal(getSystemType(), 'cloud');
       // The core set (readonly + high, low included), as cloud lists it.
       const core = await listedTools(
-        new EmbeddableMcpServer({
+        new TestMcpServer({
           connection: ctx.connection,
           exposition: ['readonly', 'high'],
           systemType: 'cloud',
@@ -646,7 +646,7 @@ systemsDescribe(['cloud'], CLOUD_SUITE, () => {
         logger: ctx.logger,
       });
       const compact = await listedTools(
-        new EmbeddableMcpServer({
+        new TestMcpServer({
           connection: ctx.connection,
           systemType: 'cloud',
           handlersRegistry: new CompositeHandlersRegistry([

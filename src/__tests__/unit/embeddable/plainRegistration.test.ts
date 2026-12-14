@@ -25,7 +25,6 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { compactToolSet } from '../../../../compact/src/launcher';
 import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { SYSTEM_TYPE_REQUIRED_WORDS } from '../../../lib/auth/serverRefusal';
 import {
@@ -62,10 +61,10 @@ import {
 import { noConnectionContext } from '../../../lib/handlers/registry/expositionRegistry';
 import { isLongTool } from '../../../lib/longTools';
 import { isScriptRunTool } from '../../../lib/scriptRuns/tools';
-
 import { adtStandIn } from '../../helpers/adtStandIn';
 import { type Counting, countingConnection } from '../../helpers/batchHarness';
 import { silentLogger } from '../../helpers/lowToCompact';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 
 type Listed = Awaited<ReturnType<Client['listTools']>>['tools'];
 
@@ -530,7 +529,7 @@ describe('a call on the plain path', () => {
 /**
  * The plain path calls each entry with the call's context, as a server
  * instance does. Each tool answers on a plain `McpServer` as it answers
- * through a `BaseMcpServer` (`EmbeddableMcpServer`) on the same groups.
+ * through a `BaseMcpServer` (`TestMcpServer`) on the same groups.
  */
 describe('a plain registration calls each entry with the call’s context', () => {
   const groupsOn = (context: HandlerContext): IHandlerGroup[] => [
@@ -570,7 +569,7 @@ describe('a plain registration calls each entry with the call’s context', () =
 
   async function onServer(name: string, args: Record<string, unknown>) {
     const counting = countingConnection('document', undefined);
-    const embedded = new EmbeddableMcpServer({
+    const embedded = new TestMcpServer({
       connection: counting.connection,
       systemType: 'onprem',
       logger: noopLogger,
@@ -751,7 +750,7 @@ describe('a long read on the plain path', () => {
     });
     const served = await searched(
       (context) =>
-        new EmbeddableMcpServer({
+        new TestMcpServer({
           connection: context.connection,
           systemType: 'onprem',
           logger: noopLogger,

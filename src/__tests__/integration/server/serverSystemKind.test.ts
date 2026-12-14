@@ -1,5 +1,5 @@
 /**
- * An `EmbeddableMcpServer`'s `systemType` reaches every connection it hands a
+ * An `TestMcpServer`'s `systemType` reaches every connection it hands a
  * tool, live (D26 B1, B2): with `SAP_SYSTEM_TYPE` absent from the process
  * environment, the kind the option states is the kind of
  *
@@ -39,7 +39,6 @@ import type { SapConfig } from '@mcp-abap-adt/connection';
 import type { IAbapRequestOptions } from '@mcp-abap-adt/interfaces-adt-connection';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { InMemoryBackgroundRuns } from '../../../../background-runs-memory/src/InMemoryBackgroundRuns';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import type { McpResult } from '../../../lib/answer';
 import type {
   BackgroundRunAnswer,
@@ -55,6 +54,7 @@ import type { SapEnvironment } from '../../../lib/handlers/interfaces';
 import { defaultSystemContextResolver } from '../../../lib/requestSystemResolution';
 import type { SessionKey } from '../../../lib/state/sessionKeys';
 import { type AbapSystemKind, statedSystemKind } from '../../../lib/systemKind';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 import { getTestDestination } from '../helpers/authHelpers';
 import {
   getSapConfigFromEnv,
@@ -224,7 +224,7 @@ interface Served {
 }
 
 /**
- * An `EmbeddableMcpServer` stating `systemType` (none when undefined), on a
+ * An `TestMcpServer` stating `systemType` (none when undefined), on a
  * connection of `main`'s that states no kind; its fresh connections are new
  * guarded connections of the destination, wrapped the same way. Stating a
  * kind, it takes the shipped system-context resolver, as a host does: on
@@ -240,7 +240,7 @@ async function serve(
   const injected = undeclared(main);
   const fresh: Undeclared[] = [];
   const runs = new ObservedRuns();
-  const server = new EmbeddableMcpServer({
+  const server = new TestMcpServer({
     connection: injected.connection,
     exposition: ['readonly', 'high', 'system', 'search'],
     logger: silent,
@@ -314,7 +314,7 @@ function firstItem(answer: McpResult): unknown {
 // ---------------------------------------------------------------------------
 // The cases
 
-describe('EmbeddableMcpServer systemType, SAP_SYSTEM_TYPE absent (live)', () => {
+describe('TestMcpServer systemType, SAP_SYSTEM_TYPE absent (live)', () => {
   let stated: SapEnvironment;
   let wire: AbapSystemKind;
   let source: Source;

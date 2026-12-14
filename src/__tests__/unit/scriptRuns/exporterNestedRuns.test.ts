@@ -2,7 +2,7 @@
  * A script runs scripts on the three channels an exporter's `scriptRuns`
  * serve (spec "A script runs scripts"): `getHandlerEntries()` (the
  * `RunScript` entry called directly), `registerOnServer()` behind an
- * in-process MCP client, and an `EmbeddableMcpServer` given
+ * in-process MCP client, and an `TestMcpServer` given
  * `createRegistry()`.
  *
  * - **The parent's ports survive the exporter's wrappers**: a script's own
@@ -25,7 +25,6 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { MemoryResourceStore } from '../../../../server-runtime/src/resourceStore';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import { parseDeniedEntry } from '../../../lib/access/deniedActions';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { scriptNestingDepthWords } from '../../../lib/auth/serverRefusal';
@@ -46,6 +45,7 @@ import {
   LiveSessionKeys,
   type SessionKey,
 } from '../../../lib/state/sessionKeys';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 import {
   type FakeChild,
   type FakeConnection,
@@ -138,7 +138,7 @@ async function channel(
       ...access,
       scriptRuns: { owner: s.owner, tools },
     });
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection: starting,
       freshConnection: runConnection,
       systemType: 'onprem',

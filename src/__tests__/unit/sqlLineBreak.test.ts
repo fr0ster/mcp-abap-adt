@@ -27,7 +27,6 @@ import {
   withEnvFileContext,
 } from '../../../server-runtime/src/stdio/config/envFileContext';
 import { effectiveSqlLineBreak } from '../../../server-runtime/src/stdio/launcher';
-import { EmbeddableMcpServer } from '../../embeddable/EmbeddableMcpServer';
 import { handleGetSqlQuery } from '../../handlers/system/readonly/handleGetSqlQuery';
 import { handleGetTableContents } from '../../handlers/table/readonly/handleGetTableContents';
 import * as clients from '../../lib/clients';
@@ -40,6 +39,7 @@ import {
 import { HandlerExporter } from '../../lib/handlers/HandlerExporter';
 import type { HandlerContext } from '../../lib/handlers/interfaces';
 import { fakeClientOf, okResponse, reading } from '../helpers/fakeClient';
+import { TestMcpServer } from '../helpers/TestMcpServer';
 
 const asked: unknown[] = [];
 
@@ -279,7 +279,7 @@ describe("HandlerExporter: the embedder's option, not the context, decides", () 
   });
 });
 
-describe("EmbeddableMcpServer: the embedder's option reaches every call's context", () => {
+describe("TestMcpServer: the embedder's option reaches every call's context", () => {
   /**
    * The fresh connection a long read opens, sending nothing anywhere:
    * every member it does not state is a no-op (getSqlQuery itself is the
@@ -315,7 +315,7 @@ describe("EmbeddableMcpServer: the embedder's option reaches every call's contex
     string,
     { handler: (args: unknown) => Promise<unknown> }
   >;
-  const callGetSqlQuery = (server: EmbeddableMcpServer) =>
+  const callGetSqlQuery = (server: TestMcpServer) =>
     (
       server as unknown as { _registeredTools: Registered }
     )._registeredTools.GetSqlQuery.handler({
@@ -325,7 +325,7 @@ describe("EmbeddableMcpServer: the embedder's option reaches every call's contex
 
   it('stated: passed as lineBreak', async () => {
     await callGetSqlQuery(
-      new EmbeddableMcpServer({ ...hostOptions(), sqlLineBreak: 'lf' }),
+      new TestMcpServer({ ...hostOptions(), sqlLineBreak: 'lf' }),
     );
     assert.deepStrictEqual(asked, [
       { sql_query: 'SELECT * FROM T', row_number: 5, lineBreak: 'lf' },
@@ -333,7 +333,7 @@ describe("EmbeddableMcpServer: the embedder's option reaches every call's contex
   });
 
   it('not stated: none passed', async () => {
-    await callGetSqlQuery(new EmbeddableMcpServer(hostOptions()));
+    await callGetSqlQuery(new TestMcpServer(hostOptions()));
     assert.deepStrictEqual(asked, [
       { sql_query: 'SELECT * FROM T', row_number: 5 },
     ]);

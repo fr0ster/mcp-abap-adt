@@ -1,5 +1,5 @@
 /**
- * `EmbeddableMcpServer` takes the approved git endpoints of its instance
+ * `TestMcpServer` takes the approved git endpoints of its instance
  * (`abapGitEndpoints`, 26.5.3): a call whose remote is one of them, or one of
  * its trusted aliases, goes to SAP with that endpoint's credential; any other,
  * and every call of an instance given none, goes without one. A configured
@@ -13,7 +13,6 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import {
   type ApprovedEndpointConfig,
   ApprovedEndpointError,
@@ -29,6 +28,7 @@ import {
   adtStandIn,
   type StandInRequest,
 } from '../../helpers/adtStandIn';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 
 const REPO = 'https://git.example/org/repo';
 const ALIAS = 'https://git.example/org/repo-alias';
@@ -82,8 +82,8 @@ async function connectionTo(
 function serverFor(
   connection: ReturnType<typeof createAbapConnection>,
   abapGitEndpoints: readonly ApprovedEndpointConfig[] | undefined,
-): EmbeddableMcpServer {
-  return new EmbeddableMcpServer({
+): TestMcpServer {
+  return new TestMcpServer({
     connection,
     systemType: 'onprem',
     logger: noopLogger,
@@ -97,7 +97,7 @@ function serverFor(
 /** Calls `CheckAbapGitExternalRepo` for `url`; answers the body SAP got. */
 async function checkExternalRepo(
   stand: AdtStandIn,
-  server: EmbeddableMcpServer,
+  server: TestMcpServer,
   url: string,
 ): Promise<string> {
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
@@ -118,7 +118,7 @@ async function checkExternalRepo(
   return request.body;
 }
 
-describe('EmbeddableMcpServer: the approved git endpoints of its instance', () => {
+describe('TestMcpServer: the approved git endpoints of its instance', () => {
   let stand: AdtStandIn;
   let connection: ReturnType<typeof createAbapConnection>;
 

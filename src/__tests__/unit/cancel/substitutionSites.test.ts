@@ -34,12 +34,12 @@ import type {
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import { CompactHandlersGroup } from '../../../lib/compact/group';
 import { HighLevelHandlersGroup } from '../../../lib/handlers/groups/HighLevelHandlersGroup';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
 import { recordingConnection } from '../../helpers/recordingConnection';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 
 /** What SAP answers a refused request: `400` with an ADT exception document. */
 const ADT_EXCEPTION =
@@ -164,7 +164,7 @@ async function served(
     connection: null as never,
     logger: undefined,
   } as unknown as HandlerContext;
-  const server = new EmbeddableMcpServer({
+  const server = new TestMcpServer({
     connection: injected as unknown as AbapConnection,
     handlersRegistry: new CompositeHandlersRegistry([
       new HighLevelHandlersGroup(context),

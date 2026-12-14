@@ -29,7 +29,6 @@ import express from 'express';
 import { StreamableHttpServer } from '../../../../server-runtime/src/http/StreamableHttpServer';
 import { SseServer } from '../../../../server-runtime/src/sse/SseServer';
 import { StdioServer } from '../../../../server-runtime/src/stdio/StdioServer';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import type { IHttpApplication } from '../../../embeddable/IHttpApplication';
 import { activeTools } from '../../../lib/activeTools';
 import { createAbapConnection } from '../../../lib/connectionFactory';
@@ -42,6 +41,7 @@ import {
   PROBE_PATH,
   probeGroup,
 } from '../../helpers/adtStandIn';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 
 const registry = () => new CompositeHandlersRegistry([probeGroup()]);
 
@@ -222,7 +222,7 @@ const SERVERS: Record<string, () => Promise<Served>> = {
     );
     // A consumer's connection comes connected.
     await connection.connect();
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection,
       handlersRegistry: registry(),
       systemType: 'cloud',

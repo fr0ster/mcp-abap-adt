@@ -14,13 +14,13 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 import { MemoryResourceStore } from '../../../../server-runtime/src/resourceStore';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { noopLogger } from '../../../lib/handlerLogger';
 import { HandlerExporter } from '../../../lib/handlers/HandlerExporter';
 import type { HandlerEntry } from '../../../lib/handlers/interfaces';
 import { ScriptRunOwner } from '../../../lib/scriptRuns/owner';
 import type { IScriptTools } from '../../../lib/scriptRuns/scriptTools';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 import { clientOf } from '../backgroundRuns/harness';
 import {
   type FakeChild,
@@ -199,13 +199,13 @@ function ownerStand() {
 function embedded(
   owner: ScriptRunOwner,
   tools: 'full' | 'compact',
-): EmbeddableMcpServer {
-  return new EmbeddableMcpServer({
+): TestMcpServer {
+  return new TestMcpServer({
     connection: sapConnection('starting', 'EMBEDDED_SAP'),
     freshConnection: async () => sapConnection('run', 'EMBEDDED_SAP'),
     systemType: 'onprem',
     scriptRuns: { owner, tools, scope: 'all' },
-  } as ConstructorParameters<typeof EmbeddableMcpServer>[0]);
+  } as ConstructorParameters<typeof TestMcpServer>[0]);
 }
 
 describe('args on the server path', () => {

@@ -1,70 +1,74 @@
 import type { SqlLineBreak } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { Logger } from '@mcp-abap-adt/logger';
-import type { HandlerContext } from '../handlers/interfaces.js';
-import type { AbapGitRestrictionSignal } from '../lib/abapGit/admission.js';
+import { BaseMcpServer } from '../../embeddable/BaseMcpServer';
+import type { HandlerContext } from '../../handlers/interfaces';
+import type { AbapGitRestrictionSignal } from '../../lib/abapGit/admission';
 import {
   type ApprovedEndpointConfig,
   parseApprovedEndpoints,
-} from '../lib/abapGit/approvedEndpoints.js';
-import type { IAccessChecks } from '../lib/access/accessChecks.js';
-import type { AdtHeaderPairs } from '../lib/adtHeaders/AdtHeaderPairs.js';
-import type { IBackgroundRuns } from '../lib/backgroundRuns/contract.js';
-import type { InstanceBatch } from '../lib/batch/InstanceBatch.js';
-import type { InstanceEnvelopes } from '../lib/batch/InstanceEnvelopes.js';
-import { noopLogger } from '../lib/handlerLogger.js';
-import { BackgroundRunHandlersGroup } from '../lib/handlers/groups/BackgroundRunHandlersGroup.js';
-import { DataHandlersGroup } from '../lib/handlers/groups/DataHandlersGroup.js';
-import { HighLevelHandlersGroup } from '../lib/handlers/groups/HighLevelHandlersGroup.js';
-import { ReadOnlyHandlersGroup } from '../lib/handlers/groups/ReadOnlyHandlersGroup.js';
-import { RuntimeRunHandlersGroup } from '../lib/handlers/groups/RuntimeRunHandlersGroup.js';
-import { SearchHandlersGroup } from '../lib/handlers/groups/SearchHandlersGroup.js';
-import { SystemHandlersGroup } from '../lib/handlers/groups/SystemHandlersGroup.js';
+} from '../../lib/abapGit/approvedEndpoints';
+import type { IAccessChecks } from '../../lib/access/accessChecks';
+import type { AdtHeaderPairs } from '../../lib/adtHeaders/AdtHeaderPairs';
+import type { IBackgroundRuns } from '../../lib/backgroundRuns/contract';
+import type { InstanceBatch } from '../../lib/batch/InstanceBatch';
+import type { InstanceEnvelopes } from '../../lib/batch/InstanceEnvelopes';
+import { noopLogger } from '../../lib/handlerLogger';
+import { BackgroundRunHandlersGroup } from '../../lib/handlers/groups/BackgroundRunHandlersGroup';
+import { DataHandlersGroup } from '../../lib/handlers/groups/DataHandlersGroup';
+import { HighLevelHandlersGroup } from '../../lib/handlers/groups/HighLevelHandlersGroup';
+import { ReadOnlyHandlersGroup } from '../../lib/handlers/groups/ReadOnlyHandlersGroup';
+import { RuntimeRunHandlersGroup } from '../../lib/handlers/groups/RuntimeRunHandlersGroup';
+import { SearchHandlersGroup } from '../../lib/handlers/groups/SearchHandlersGroup';
+import { SystemHandlersGroup } from '../../lib/handlers/groups/SystemHandlersGroup';
 import {
   type IReadOnlyDedupStrategy,
   NoDedupStrategy,
-} from '../lib/handlers/groups/strategies/index.js';
+} from '../../lib/handlers/groups/strategies/index';
 import type {
   IHandlerGroup,
   IHandlersRegistry,
   SapEnvironment,
-} from '../lib/handlers/interfaces.js';
-import { noConnection } from '../lib/handlers/noConnection.js';
+} from '../../lib/handlers/interfaces';
+import { noConnection } from '../../lib/handlers/noConnection';
 import {
   CompositeHandlersRegistry,
   toolSetKindOf,
-} from '../lib/handlers/registry/CompositeHandlersRegistry.js';
-import { registerFreshConnectionFactory } from '../lib/packageSessions.js';
+} from '../../lib/handlers/registry/CompositeHandlersRegistry';
+import { registerFreshConnectionFactory } from '../../lib/packageSessions';
 import type {
   SystemContextResolver,
   SystemContextRules,
-} from '../lib/requestSystemResolution.js';
-import type { ScriptRunOwner } from '../lib/scriptRuns/owner.js';
-import type { LineMatchStrategy } from '../lib/search-source/lineMatch.js';
-import type { SapAnswerStrategy } from '../lib/search-source/readFailure.js';
-import type { ReadBufferScope } from '../lib/sourceParts/readBuffer.js';
-import type { CodeAnalyzerFactory } from '../lib/sourceParts/types.js';
-import type { HeldLocks } from '../lib/state/heldLocks.js';
-import type { StateLogger } from '../lib/state/InstanceState.js';
-import type { StateIdleBound } from '../lib/state/idleBound.js';
-import type { LongSession } from '../lib/state/longSession.js';
-import type { LiveSessionKeys } from '../lib/state/sessionKeys.js';
-import type { IAdtSystemContext } from '../lib/systemContext.js';
-import { BaseMcpServer } from './BaseMcpServer.js';
+} from '../../lib/requestSystemResolution';
+import type { ScriptRunOwner } from '../../lib/scriptRuns/owner';
+import type { LineMatchStrategy } from '../../lib/search-source/lineMatch';
+import type { SapAnswerStrategy } from '../../lib/search-source/readFailure';
+import type { ReadBufferScope } from '../../lib/sourceParts/readBuffer';
+import type { CodeAnalyzerFactory } from '../../lib/sourceParts/types';
+import type { HeldLocks } from '../../lib/state/heldLocks';
+import type { StateLogger } from '../../lib/state/InstanceState';
+import type { StateIdleBound } from '../../lib/state/idleBound';
+import type { LongSession } from '../../lib/state/longSession';
+import type { LiveSessionKeys } from '../../lib/state/sessionKeys';
+import type { IAdtSystemContext } from '../../lib/systemContext';
 
 const DEFAULT_VERSION = process.env.npm_package_version ?? '1.0.0';
 
 /**
- * Options for EmbeddableMcpServer
+ * A `BaseMcpServer` over an injected connection, for tests only: it builds
+ * one server instance the way a test needs it (a connection given, a default
+ * registry from `exposition`, or a registry given). No server of ours is this
+ * class; an embedder uses `HandlerExporter`.
  */
+
 /**
- * An embedder's script runs: its owner and the script-run tools it states.
+ * The 26.2.0 script-runs option: its owner and the script-run tools it states.: its owner and the script-run tools it states.
  *
  * @deprecated Give the script runs to `HandlerExporterOptions.scriptRuns`
  * (an owner and a strategy) and hand the server `createRegistry()`: the
  * registry carries them, on every channel the exporter serves.
  */
-export interface EmbedderScriptRuns {
+export interface TestScriptRuns {
   readonly owner: ScriptRunOwner;
   /** The full names (`RunScript`, …) or the compact ones (`HandlerScriptRun`, …). */
   readonly tools: 'full' | 'compact';
@@ -72,8 +76,8 @@ export interface EmbedderScriptRuns {
   readonly scope: 'all' | 'reads';
 }
 
-/** The options of {@link EmbeddableMcpServer} whichever registry it serves. */
-export interface EmbeddableMcpServerBaseOptions {
+/** The options of {@link TestMcpServer} whichever registry it serves. */
+export interface TestMcpServerBaseOptions {
   /**
    * ABAP connection to use for all handler calls
    * Injected by the consumer (its own connection, e.g. one built on the Cloud SDK)
@@ -141,7 +145,7 @@ export interface EmbeddableMcpServerBaseOptions {
    * exporter's `createRegistry()`. It keeps working as in 26.2.0 (no
    * strategy asked, no embedder tools) where the registry carries none.
    */
-  scriptRuns?: EmbedderScriptRuns;
+  scriptRuns?: TestScriptRuns;
   /**
    * Not read since 26.5.1: a script run belongs to the long session that
    * started it — this instance's session —, never to a principal or a SAP
@@ -430,7 +434,7 @@ export interface EmbeddableMcpServerBaseOptions {
    * (`closeAsked()`). Keeping the instance while its session is open,
    * routing each call carrying the handle to it, answering an unknown handle
    * and closing the instance after `SessionClose` are the host's
-   * (ARCHITECTURE.md, "EmbeddableMcpServer": the long session). Absent: the
+   * (ARCHITECTURE.md, "TestMcpServer": the long session). Absent: the
    * instance is its long session, as before.
    */
   longSession?: LongSession | undefined;
@@ -452,34 +456,29 @@ export interface EmbeddableMcpServerBaseOptions {
 }
 
 /**
- * {@link EmbeddableMcpServer}'s options: a `handlersRegistry` given, or the
+ * {@link TestMcpServer}'s options: a `handlersRegistry` given, or the
  * default registry built from `exposition` and `readOnlyDedupStrategy` —
  * never both, since a given registry replaces the default one and the two
  * would do nothing beside it.
  */
-export type EmbeddableMcpServerOptions =
-  | (EmbeddableMcpServerBaseOptions & {
+export type TestMcpServerOptions =
+  | (TestMcpServerBaseOptions & {
       handlersRegistry: IHandlersRegistry;
       exposition?: never;
       readOnlyDedupStrategy?: never;
     })
-  | (EmbeddableMcpServerBaseOptions & { handlersRegistry?: undefined });
+  | (TestMcpServerBaseOptions & { handlersRegistry?: undefined });
 
 /**
- * Embeddable MCP Server for integration with external applications
- *
- * This server is designed for consumers that:
- * - Have their own connection management (e.g., BTP destinations, Cloud SDK)
- * - Create new server instance per request (SSE/HTTP mode)
- * - Need to inject connection from outside
+ * A server instance over a connection the test injects, used as given.
  *
  * Usage:
  * ```typescript
  * // Create connection (consumer's own implementation)
  * const connection = new CloudSdkAbapConnection(config);
  *
- * // Create embeddable server with injected connection
- * const server = new EmbeddableMcpServer({
+ * // Create the server with an injected connection
+ * const server = new TestMcpServer({
  *   connection,
  *   logger: myLogger,
  *   exposition: ['readonly', 'high'],
@@ -489,8 +488,8 @@ export type EmbeddableMcpServerOptions =
  * await server.connect(transport);
  * ```
  */
-export class EmbeddableMcpServer extends BaseMcpServer {
-  constructor(options: EmbeddableMcpServerOptions) {
+export class TestMcpServer extends BaseMcpServer {
+  constructor(options: TestMcpServerOptions) {
     // The registry first — the given one, else the default — so its script
     // runs are read once, before the base constructor (spec §4.3).
     const registry =
@@ -639,7 +638,7 @@ const SCRIPT_RUNS_NOT_READ_WORDS =
  * server's base constructor, which is why it reads nothing of an instance.
  */
 function createDefaultRegistry(
-  exposition: NonNullable<EmbeddableMcpServerOptions['exposition']>,
+  exposition: NonNullable<TestMcpServerOptions['exposition']>,
   logger?: Logger | undefined,
   readOnlyDedupStrategy: IReadOnlyDedupStrategy = new NoDedupStrategy(),
 ): IHandlersRegistry {

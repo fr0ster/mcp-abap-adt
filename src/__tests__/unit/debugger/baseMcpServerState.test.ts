@@ -11,7 +11,6 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import * as z from 'zod';
 import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import { MockAbapConnection } from '../../../embeddable/MockAbapConnection';
 import type { HandlerContext } from '../../../handlers/interfaces';
 import type { HandlerEntry } from '../../../lib/handlers/interfaces';
@@ -19,6 +18,7 @@ import { CompositeHandlersRegistry } from '../../../lib/handlers/registry/Compos
 import { assertThrows } from '../../helpers/assertions';
 import { withSystemInformation } from '../../helpers/systemInformationStandIn';
 import { stateSystemKind } from '../../helpers/systemKind';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 
 // The system kind is required: the stand-in's is stated for every case.
 beforeEach(() => {
@@ -26,7 +26,7 @@ beforeEach(() => {
 });
 
 const make = () =>
-  new EmbeddableMcpServer({
+  new TestMcpServer({
     connection: withSystemInformation(new MockAbapConnection()) as any,
     exposition: ['readonly'],
   } as any);
@@ -184,7 +184,7 @@ describe('the idle bound: a tool call is the user activity', () => {
 
   it('an embedder passes the bound; under 30 is refused at construction', () => {
     const at = (stateIdleMinutes: number) =>
-      new EmbeddableMcpServer({
+      new TestMcpServer({
         connection: withSystemInformation(new MockAbapConnection()) as any,
         exposition: ['readonly'],
         stateIdleMinutes,
@@ -229,7 +229,7 @@ describe('where the state reports', () => {
 
   it("an embedder's explicit logger receives the state's lines when no state logger is given", () => {
     const log = logger();
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection: withSystemInformation(new MockAbapConnection()) as any,
       exposition: ['readonly'],
       logger: log,
@@ -258,7 +258,7 @@ describe('where the state reports', () => {
   it('an explicit state logger wins over the logger', () => {
     const log = logger();
     const lines: string[] = [];
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection: withSystemInformation(new MockAbapConnection()) as any,
       exposition: ['readonly'],
       logger: log,

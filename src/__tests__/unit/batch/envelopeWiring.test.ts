@@ -7,9 +7,9 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import { InstanceEnvelopes } from '../../../lib/batch/InstanceEnvelopes';
 import { LiveSessionKeys } from '../../../lib/state/sessionKeys';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 
 const fakeConnection = {
   connect: async () => undefined,
@@ -22,7 +22,7 @@ const fakeConnection = {
 };
 
 const embedded = (envelopes?: InstanceEnvelopes) =>
-  new EmbeddableMcpServer({
+  new TestMcpServer({
     connection: fakeConnection as never,
     systemType: 'onprem',
     ...(envelopes !== undefined && { envelopes }),

@@ -25,7 +25,6 @@ import {
 } from '@modelcontextprotocol/sdk/types.js';
 import * as z from 'zod';
 import { compactToolSet } from '../../../../compact/src/launcher';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import {
   parseDeniedEntry,
   parseScriptOnlyEntry,
@@ -58,6 +57,7 @@ import {
 } from '../../helpers/promptArguments';
 import { recordingConnection } from '../../helpers/recordingConnection';
 import type { SystemKind } from '../../helpers/servedTools';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 import { McpSession } from '../../integration/helpers/testers/hardMode';
 import {
   answerInRun,
@@ -153,7 +153,7 @@ function scriptOnlyServer(
   s: Stand,
   deny: readonly string[],
   policy: ToolActionPolicy = {},
-): EmbeddableMcpServer {
+): TestMcpServer {
   return serverOn(s, scriptOnlyRegistry(deny, policy));
 }
 
@@ -182,8 +182,8 @@ function serverOn(
   s: Stand,
   registry: CompositeHandlersRegistry,
   tools: 'full' | 'compact' = 'full',
-): EmbeddableMcpServer {
-  return new EmbeddableMcpServer({
+): TestMcpServer {
+  return new TestMcpServer({
     connection: sapConnection('starting', 'SAP_USER'),
     freshConnection: async () => sapConnection('run', 'SAP_USER'),
     systemType: 'onprem',
@@ -239,7 +239,7 @@ const scriptOnly = (...entries: string[]): ToolActionPolicy => ({
 });
 
 /** An MCP session on `server`, over an in-memory transport (no timers). */
-async function sessionOn(server: EmbeddableMcpServer): Promise<McpSession> {
+async function sessionOn(server: TestMcpServer): Promise<McpSession> {
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const session = new McpSession(clientSide);
   await server.connect(serverSide);
@@ -297,7 +297,7 @@ function searchWords(tools: Awaited<ReturnType<McpSession['listTools']>>) {
  * off the transport, its id set to 0.
  */
 async function rawCall(
-  server: EmbeddableMcpServer,
+  server: TestMcpServer,
   name: string,
   args: Record<string, unknown>,
 ): Promise<JSONRPCMessage> {
@@ -348,7 +348,7 @@ const SCRIPT_RUN_TOOLS = [
 ];
 
 describe('script-only tools on the server', () => {
-  const servers: EmbeddableMcpServer[] = [];
+  const servers: TestMcpServer[] = [];
   const sessions: McpSession[] = [];
   const open = async (
     s: Stand,
@@ -421,7 +421,7 @@ describe('script-only tools on the server', () => {
   });
 
   /** An MCP session on `server`, closed after the case. */
-  const sessionFor = async (server: EmbeddableMcpServer) => {
+  const sessionFor = async (server: TestMcpServer) => {
     servers.push(server);
     const session = await sessionOn(server);
     sessions.push(session);

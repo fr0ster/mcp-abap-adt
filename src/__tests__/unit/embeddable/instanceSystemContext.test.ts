@@ -1,5 +1,5 @@
 /**
- * `systemContext` is per instance (D26 E3): two `EmbeddableMcpServer`s in one
+ * `systemContext` is per instance (D26 E3): two `TestMcpServer`s in one
  * process with different `systemContext.responsible` each create under
  * their own — the option no longer merges into a module-global context, so
  * the second instance does not overwrite the first, and the process
@@ -11,13 +11,13 @@ import { afterEach, beforeEach, it } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import * as z from 'zod';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
 import {
   getCreateSystemContext,
   getSystemContext,
   resetSystemContextCache,
 } from '../../../lib/systemContext';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 
 /** A tool answering the responsible and master system a create would send. */
 const contextProbe = new CompositeHandlersRegistry([
@@ -47,7 +47,7 @@ const contextProbe = new CompositeHandlersRegistry([
   } as never,
 ]);
 
-async function probe(server: EmbeddableMcpServer) {
+async function probe(server: TestMcpServer) {
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'probe', version: '1.0.0' });
   await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
@@ -77,13 +77,13 @@ const connection = {
 } as never;
 
 it('two instances each create under their own responsible', async () => {
-  const first = new EmbeddableMcpServer({
+  const first = new TestMcpServer({
     connection,
     systemType: 'onprem',
     handlersRegistry: contextProbe,
     systemContext: { responsible: 'FIRST_USER', masterSystem: 'ONE' },
   });
-  const second = new EmbeddableMcpServer({
+  const second = new TestMcpServer({
     connection,
     systemType: 'onprem',
     handlersRegistry: contextProbe,

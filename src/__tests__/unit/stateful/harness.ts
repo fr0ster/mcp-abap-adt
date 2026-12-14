@@ -21,7 +21,6 @@ import {
   CompactDataHandlersGroup,
   CompactReadOnlyHandlersGroup,
 } from '../../../../compact-readonly-entries/src/group';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import { createAbapConnection } from '../../../lib/connectionFactory';
 import { credentialFromDestination } from '../../../lib/credentialSources';
 import { DataHandlersGroup } from '../../../lib/handlers/groups/DataHandlersGroup';
@@ -48,6 +47,7 @@ import {
 } from '../../helpers/adtStandIn';
 import { LOCK_SUCCESS_XML } from '../../helpers/recordingConnection';
 import { stateSystemKind } from '../../helpers/systemKind';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 
 /** The context cookie a `LOCK` opens (HTTP's stateful ABAP context). */
 export const CONTEXT_COOKIE = 'sap-contextid';
@@ -142,7 +142,7 @@ export async function statefulStand(
     ),
   );
   await connection.connect();
-  const server = new EmbeddableMcpServer({
+  const server = new TestMcpServer({
     connection: connection as never,
     handlersRegistry: new CompositeHandlersRegistry([
       ...tools.map(oneToolGroup),

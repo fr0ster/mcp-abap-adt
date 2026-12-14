@@ -7,31 +7,31 @@
  * Nothing runs here: it is not a test file, and the runner never loads it.
  */
 
-import type { EmbeddableMcpServerOptions } from '../../embeddable/EmbeddableMcpServer';
 import type { IReadOnlyDedupStrategy } from '../../lib/handlers/groups/strategies/index.js';
 import type { IHandlersRegistry } from '../../lib/handlers/interfaces.js';
+import type { TestMcpServerOptions } from '../helpers/TestMcpServer';
 
-declare const connection: EmbeddableMcpServerOptions['connection'];
+declare const connection: TestMcpServerOptions['connection'];
 declare const registry: IHandlersRegistry;
 declare const dedup: IReadOnlyDedupStrategy;
 
-export const withRegistry: EmbeddableMcpServerOptions = {
+export const withRegistry: TestMcpServerOptions = {
   connection,
   handlersRegistry: registry,
 };
-export const withExposition: EmbeddableMcpServerOptions = {
+export const withExposition: TestMcpServerOptions = {
   connection,
   exposition: ['readonly', 'high'],
   readOnlyDedupStrategy: dedup,
 };
-export const registryAndExposition: EmbeddableMcpServerOptions = {
+export const registryAndExposition: TestMcpServerOptions = {
   connection,
   handlersRegistry: registry,
   // @ts-expect-error a given registry replaces the default one `exposition` builds.
   exposition: ['high'],
 };
 // @ts-expect-error the dedup strategy shapes only the default registry.
-export const registryAndDedup: EmbeddableMcpServerOptions = {
+export const registryAndDedup: TestMcpServerOptions = {
   connection,
   handlersRegistry: registry,
   readOnlyDedupStrategy: dedup,

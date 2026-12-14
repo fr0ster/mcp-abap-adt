@@ -27,7 +27,6 @@ import type {
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import { TOOL_DEFINITION as DebugBatchAnswers_Tool } from '../../../handlers/debugger/debug/handleDebugBatchAnswers';
 import type { HandlerContext } from '../../../handlers/interfaces';
 import {
@@ -73,6 +72,7 @@ import {
   type PartAnswer,
   partByPart,
 } from '../../helpers/batchEnvelope';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 
 const silent = { info() {}, debug() {}, warn() {}, error() {} };
 /** What the fake port answers to an open from another connection than the instance's. */
@@ -130,11 +130,11 @@ async function direct(request: IAbapRequestOptions): Promise<IAdtWireResponse> {
   } as IAdtWireResponse;
 }
 
-class DebugBatchServer extends EmbeddableMcpServer {
+class DebugBatchServer extends TestMcpServer {
   private made?: DebuggerInstance;
   private attached = false;
   constructor(
-    options: ConstructorParameters<typeof EmbeddableMcpServer>[0],
+    options: ConstructorParameters<typeof TestMcpServer>[0],
     made: DebuggerInstance,
   ) {
     super(options);

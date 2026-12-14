@@ -16,7 +16,6 @@ import * as z from 'zod';
 import { InMemoryBackgroundRuns } from '../../../../background-runs-memory/src/InMemoryBackgroundRuns';
 import { compactToolSet } from '../../../../compact/src/launcher';
 import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import type { ServedTransport } from '../../../lib/config/binaries';
 import { HandlerExporter } from '../../../lib/handlers/HandlerExporter';
 import type {
@@ -31,6 +30,7 @@ import { registryOf, type ToolSet } from '../../../lib/toolSet';
 import { completionOf } from '../../helpers/promptCalls';
 import { promptSourceFor } from '../../helpers/promptSources';
 import { KINDS, TRANSPORTS, toolSets } from '../../helpers/servedTools';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 
 const silent = { info() {}, debug() {}, warn() {}, error() {} };
 
@@ -245,9 +245,9 @@ describe('BaseMcpServer lists the prompts', () => {
   });
 });
 
-describe('EmbeddableMcpServer passes prompts through', () => {
+describe('TestMcpServer passes prompts through', () => {
   const embedded = (prompts?: boolean) =>
-    new EmbeddableMcpServer({
+    new TestMcpServer({
       connection: {} as never,
       systemType: 'onprem',
       handlersRegistry: registryOf(compactToolSet, 'stdio', {

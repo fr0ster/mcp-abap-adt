@@ -22,7 +22,7 @@ import {
   type RecordedRequest,
   recordingConnection,
 } from '../../../src/__tests__/helpers/recordingConnection';
-import { EmbeddableMcpServer } from '../../../src/embeddable/EmbeddableMcpServer';
+import { TestMcpServer } from '../../../src/__tests__/helpers/TestMcpServer';
 import {
   handleLockObject,
   TOOL_DEFINITION as LockObjectLow,
@@ -238,7 +238,7 @@ describe('the compact chain over a function group include', () => {
     ]);
     declareSystemKind(connection, 'onprem');
     const context = { connection, logger: noopLogger, systemType: 'onprem' };
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection,
       systemType: 'onprem',
       logger: noopLogger,

@@ -16,7 +16,6 @@ import type { IAbapRequestOptions } from '@mcp-abap-adt/interfaces-adt-connectio
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import * as z from 'zod';
-import { EmbeddableMcpServer } from '../../../../embeddable/EmbeddableMcpServer';
 import { InstanceBatch } from '../../../../lib/batch/InstanceBatch';
 import { LateBoundConnection } from '../../../../lib/batch/lateBound';
 import type {
@@ -32,6 +31,7 @@ import {
   report,
   turns,
 } from '../../../helpers/plainNodeRecorder';
+import { TestMcpServer } from '../../../helpers/TestMcpServer';
 
 recordUnhandled();
 
@@ -107,7 +107,7 @@ const ledger = new HandlerLedger();
   }) as typeof batch.execute;
   owner.begin('communication', { connection: batch, target, recorded: [] });
 
-  const server = new EmbeddableMcpServer({
+  const server = new TestMcpServer({
     connection: connection as never,
     handlersRegistry: new CompositeHandlersRegistry([ledger.watch(group)]),
     systemType: 'onprem',

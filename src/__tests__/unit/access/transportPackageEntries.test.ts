@@ -12,7 +12,6 @@ import { describe, it } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { CompactModifyHandlersGroup } from '../../../../compact-modify/src/group';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import { parsePackageEntry } from '../../../lib/access/accessLists';
 import { listedAccessChecks } from '../../../lib/access/listedAccessChecks';
 import { noopLogger } from '../../../lib/handlerLogger';
@@ -21,6 +20,7 @@ import {
   type RecordingConnection,
   recordingConnection,
 } from '../../helpers/recordingConnection';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 
 const CHECKS = listedAccessChecks({
   allowedPackages: [parsePackageEntry('Z*', 'test')],
@@ -57,7 +57,7 @@ function answerOf(result: object): { error?: unknown; message?: unknown } {
 
 function serverFor(tool: Tool, connection: RecordingConnection) {
   if (tool !== 'HandlerTransportMoveObjects') {
-    return new EmbeddableMcpServer({
+    return new TestMcpServer({
       connection,
       systemType: 'onprem',
       logger: noopLogger,
@@ -66,7 +66,7 @@ function serverFor(tool: Tool, connection: RecordingConnection) {
     });
   }
   const context = { connection, logger: noopLogger, systemType: 'onprem' };
-  return new EmbeddableMcpServer({
+  return new TestMcpServer({
     connection,
     systemType: 'onprem',
     logger: noopLogger,

@@ -11,7 +11,6 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import { InMemoryBackgroundRuns } from '@mcp-abap-adt/background-runs-memory';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import type { IBackgroundRuns } from '../../../lib/backgroundRuns/contract';
 import { createAbapConnection } from '../../../lib/connectionFactory';
@@ -20,6 +19,7 @@ import { defaultSystemContextResolver } from '../../../lib/requestSystemResoluti
 import type { SessionKey } from '../../../lib/state/sessionKeys';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
 import { stateSystemKind } from '../../helpers/systemKind';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 import { clientOf, isClassRun, shippedGroups, silent, until } from './harness';
 
 beforeEach(() => {
@@ -59,7 +59,7 @@ async function connectionAnswering(
 }
 
 interface Stand {
-  server: EmbeddableMcpServer;
+  server: TestMcpServer;
   call: (
     name: string,
     args: Record<string, unknown>,
@@ -75,7 +75,7 @@ async function embedder(
 ): Promise<Stand> {
   const injected = await connectionAnswering(standIn, injectedUrl);
   const ends: Array<() => Promise<void>> = [injected.end];
-  const server = new EmbeddableMcpServer({
+  const server = new TestMcpServer({
     connection: injected.connection,
     freshConnection: async () => {
       const fresh = await connectionAnswering(

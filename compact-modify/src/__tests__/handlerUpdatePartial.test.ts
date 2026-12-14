@@ -33,7 +33,7 @@ import {
   LOCK_SUCCESS_XML,
   recordingConnection,
 } from '../../../src/__tests__/helpers/recordingConnection';
-import { EmbeddableMcpServer } from '../../../src/embeddable/EmbeddableMcpServer';
+import { TestMcpServer } from '../../../src/__tests__/helpers/TestMcpServer';
 import { COMPACT_READ_ONLY_TOOL_NAMES } from '../../../src/lib/access/compactReadOnlyTools';
 import { noopLogger } from '../../../src/lib/handlerLogger';
 import {
@@ -371,7 +371,7 @@ describe('HandlerUpdatePartial: a handle the instance does not hold', () => {
     declareSystemKind(connection, 'onprem');
     const connect = mock.method(connection, 'connect');
     const context = { connection, logger: noopLogger, systemType: 'onprem' };
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection,
       systemType: 'onprem',
       logger: noopLogger,

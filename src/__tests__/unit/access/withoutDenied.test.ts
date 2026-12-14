@@ -11,7 +11,6 @@ import { InMemoryBackgroundRuns } from '@mcp-abap-adt/background-runs-memory';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { compactToolSet } from '../../../../compact/src/launcher';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import {
   type DeniedActions,
   parseDeniedEntry,
@@ -41,6 +40,7 @@ import {
 import { holding } from '../../helpers/heldLocks';
 import { listedJson } from '../../helpers/listedJson';
 import { parityConnection, silentLogger } from '../../helpers/lowToCompact';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 
 const denied = (...entries: string[]): DeniedActions =>
   entries.map((entry) => parseDeniedEntry(entry, 'test'));
@@ -857,7 +857,7 @@ describe('tool access policy at registration', () => {
       { dataTools: true },
       restrictions,
     );
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection: parityConnection(),
       systemType: 'onprem',
       handlersRegistry: registry,

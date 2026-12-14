@@ -23,7 +23,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { standaloneResourceStore } from '../../../../server-runtime/src/resourceStore';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { serverRefusalOf } from '../../../lib/auth/serverRefusal';
 import { closeInstance } from '../../../lib/instanceClose';
@@ -37,6 +36,7 @@ import {
   type SessionKey,
 } from '../../../lib/state/sessionKeys';
 import { fullToolSet, registryOf } from '../../../lib/toolSet';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 import { deferred, sapConnection, stand } from '../scriptRuns/runHarness';
 
 afterEach(resetProcessLatchForTests);
@@ -228,7 +228,7 @@ describe('a session ends while a write is in flight', () => {
 });
 
 /** An embedder's instance whose script-run start is within the test's reach. */
-class RunSourceServer extends EmbeddableMcpServer {
+class RunSourceServer extends TestMcpServer {
   source(signal: AbortSignal) {
     return this.scriptRunSource(signal);
   }

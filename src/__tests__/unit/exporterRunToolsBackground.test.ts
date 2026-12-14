@@ -15,11 +15,11 @@ import { it } from 'node:test';
 import { InMemoryBackgroundRuns } from '@mcp-abap-adt/background-runs-memory';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { EmbeddableMcpServer } from '../../embeddable/EmbeddableMcpServer';
 import { HandlerExporter } from '../../lib/handlers/HandlerExporter';
+import { TestMcpServer } from '../helpers/TestMcpServer';
 
 /** Whether `RuntimeRunClass`, as `server` lists it, declares `background`. */
-async function runClassBackground(server: EmbeddableMcpServer) {
+async function runClassBackground(server: TestMcpServer) {
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'runs', version: '1.0.0' });
   await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
@@ -38,7 +38,7 @@ async function runClassBackground(server: EmbeddableMcpServer) {
 const exporter = () => new HandlerExporter({ systemType: 'onprem' });
 
 it('createRegistry() on a server with backgroundRuns lists RuntimeRunClass with background', async () => {
-  const server = new EmbeddableMcpServer({
+  const server = new TestMcpServer({
     connection: {} as never,
     systemType: 'onprem',
     handlersRegistry: exporter().createRegistry(),
@@ -48,12 +48,12 @@ it('createRegistry() on a server with backgroundRuns lists RuntimeRunClass with 
 });
 
 it('without backgroundRuns: as the server lists its own run tools (background: true is refused in words there)', async () => {
-  const own = new EmbeddableMcpServer({
+  const own = new TestMcpServer({
     connection: {} as never,
     systemType: 'onprem',
     exposition: ['system'],
   });
-  const exported = new EmbeddableMcpServer({
+  const exported = new TestMcpServer({
     connection: {} as never,
     systemType: 'onprem',
     handlersRegistry: exporter().createRegistry(),

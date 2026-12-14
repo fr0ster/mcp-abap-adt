@@ -21,7 +21,6 @@ import { AbapDebugger, AmdpDebugger } from '@mcp-abap-adt/adt-clients';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import type { HandlerContext } from '../../../handlers/interfaces';
 import type { FailureCode } from '../../../lib/auth/failures';
 import * as refusals from '../../../lib/auth/serverRefusal';
@@ -55,6 +54,7 @@ import {
   partByPart,
 } from '../../helpers/batchEnvelope';
 import { okResponse, refusedResponse } from '../../helpers/fakeClient';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 import {
   AMDP_BREAK,
   AMDP_START,
@@ -128,11 +128,11 @@ function scriptedAmdp() {
   return { dbg, reads, direct };
 }
 
-class DebugBatchServer extends EmbeddableMcpServer {
+class DebugBatchServer extends TestMcpServer {
   private made?: DebuggerInstance;
   private attached = false;
   constructor(
-    options: ConstructorParameters<typeof EmbeddableMcpServer>[0],
+    options: ConstructorParameters<typeof TestMcpServer>[0],
     made: DebuggerInstance,
   ) {
     super(options);

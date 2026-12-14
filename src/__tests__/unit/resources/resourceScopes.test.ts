@@ -23,7 +23,6 @@ import {
   MemoryResourceStore,
   standaloneResourceStore,
 } from '../../../../server-runtime/src/resourceStore';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { RESOURCE_SCOPE_REFUSED_WORDS } from '../../../lib/auth/serverRefusal';
 import { noopLogger } from '../../../lib/handlerLogger';
@@ -45,6 +44,7 @@ import type { SessionKey } from '../../../lib/state/sessionKeys';
 import { LiveSessionKeys } from '../../../lib/state/sessionKeys';
 import { fullToolSet, registryOf } from '../../../lib/toolSet';
 import { recordingConnection } from '../../helpers/recordingConnection';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 import { clientOf } from '../backgroundRuns/harness';
 import {
   type FakeChild,
@@ -189,9 +189,9 @@ function ownerWith(resources: IResourceStore): ScriptRunOwner {
   return Object.assign(stand().owner, { resources });
 }
 
-function serverOver(resources: IResourceStore): EmbeddableMcpServer {
+function serverOver(resources: IResourceStore): TestMcpServer {
   const owner = ownerWith(resources);
-  return new EmbeddableMcpServer({
+  return new TestMcpServer({
     connection: recordingConnection(),
     systemType: 'onprem',
     scriptRunPrincipal: 'ALICE',

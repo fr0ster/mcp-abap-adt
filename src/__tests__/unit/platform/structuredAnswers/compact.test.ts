@@ -9,11 +9,11 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js';
 import { compactToolSet } from '../../../../../compact/src/launcher';
-import { EmbeddableMcpServer } from '../../../../embeddable/EmbeddableMcpServer';
 import { jsonAt, parseJson } from '../../../../lib/json';
 import { registryOf } from '../../../../lib/toolSet';
 import { corpusBody } from '../../../helpers/adtCorpus';
 import { recordingConnection } from '../../../helpers/recordingConnection';
+import { TestMcpServer } from '../../../helpers/TestMcpServer';
 import { realRunner, sapConnection, stand } from '../../scriptRuns/runHarness';
 
 const searchDocument = corpusBody(
@@ -41,7 +41,7 @@ it('compact set: QuickJS reads search records with the MCP delivery switch off a
         return kept;
       };
     });
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection: sapConnection('compact-start', 'RUN_USER'),
       freshConnection: fresh,
       systemType: 'onprem',

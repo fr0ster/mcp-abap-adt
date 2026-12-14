@@ -1,5 +1,5 @@
 /**
- * An embedder's script runs (spec §2.2, §5): `EmbeddableMcpServer` given an
+ * An embedder's script runs (spec §2.2, §5): `TestMcpServer` given an
  * owner of script runs (`scriptRuns`) serves the script-run tools — beside
  * its own registry's tools too —; given none, it lists no script-run tool.
  * A run is the long session's that started it, by its session key: the
@@ -19,7 +19,6 @@ import {
   compactReadOnlyEntries,
 } from '@mcp-abap-adt/compact-readonly-entries';
 import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import {
   parseDeniedEntry,
   parseScriptOnlyEntry,
@@ -37,6 +36,7 @@ import {
   fullToolSet,
   registryOf,
 } from '../../../lib/toolSet';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 import { clientOf } from '../backgroundRuns/harness';
 import {
   type FakeChild,
@@ -81,18 +81,18 @@ function ownerStand() {
 
 /** An embedder's instance on a connection whose session is `EMBEDDED_SAP`. */
 function embedded(
-  options: Partial<ConstructorParameters<typeof EmbeddableMcpServer>[0]> = {},
+  options: Partial<ConstructorParameters<typeof TestMcpServer>[0]> = {},
 ) {
   const connection = sapConnection('starting', 'EMBEDDED_SAP');
-  return new EmbeddableMcpServer({
+  return new TestMcpServer({
     connection,
     freshConnection: async () => sapConnection('run', 'EMBEDDED_SAP'),
     systemType: 'onprem',
     ...options,
-  } as ConstructorParameters<typeof EmbeddableMcpServer>[0]);
+  } as ConstructorParameters<typeof TestMcpServer>[0]);
 }
 
-async function listed(server: EmbeddableMcpServer) {
+async function listed(server: TestMcpServer) {
   const client = await clientOf(server);
   try {
     return (await client.list()).tools;
@@ -431,7 +431,7 @@ describe('the default registry', () => {
     };
     try {
       const registered: IHandlersRegistry[] = [];
-      class Recording extends EmbeddableMcpServer {
+      class Recording extends TestMcpServer {
         /** The owner the base constructor was given. */
         get owner() {
           return this.scriptRunOwner;
@@ -457,7 +457,7 @@ describe('the default registry', () => {
 
   it('carries no script runs: the deprecated option decides', async () => {
     const { owner } = ownerStand();
-    class Owned extends EmbeddableMcpServer {
+    class Owned extends TestMcpServer {
       get owner() {
         return this.scriptRunOwner;
       }

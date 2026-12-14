@@ -26,7 +26,6 @@ import {
   CompactDataHandlersGroup,
   CompactReadOnlyHandlersGroup,
 } from '../../../../compact-readonly-entries/src/group';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import { FRESH_CONNECTION_UNAVAILABLE_WORDS } from '../../../lib/auth/serverRefusal';
 import {
   BACKGROUND_TOOLS,
@@ -72,6 +71,7 @@ import { assertMatchObject, assertNoProperty } from '../../helpers/assertions';
 import { declaredRequired, jsonAt, listedJson } from '../../helpers/listedJson';
 import { repositoryRoot } from '../../helpers/repoRoot';
 import { stateSystemKind } from '../../helpers/systemKind';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 import { clientOf, isClassRun, shippedGroups, silent, until } from './harness';
 
 // The system kind is required: the stand-in's is stated for every case.
@@ -105,7 +105,7 @@ describe('an embedder', () => {
     );
     await built.connect();
     const strategy = new InMemoryBackgroundRuns({ prefix: 'replica-1.' });
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection: built as never,
       handlersRegistry: shippedGroups(),
       systemType: 'cloud',
@@ -161,7 +161,7 @@ describe('an embedder', () => {
       },
     });
     const strategy = new InMemoryBackgroundRuns();
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection: bare as never,
       handlersRegistry: shippedGroups(),
       systemType: 'onprem',
@@ -299,12 +299,12 @@ describe('where the background-run tools are served: beside the run tools and th
   >) {
     it(
       format(
-        'an EmbeddableMcpServer of exposition %j with a strategy serves the background-run tools (%s), and its long tools list background',
+        'a TestMcpServer of exposition %j with a strategy serves the background-run tools (%s), and its long tools list background',
         exposition,
         served,
       ),
       async () => {
-        const server = new EmbeddableMcpServer({
+        const server = new TestMcpServer({
           connection: unconnected(),
           exposition,
           systemType: 'onprem',
@@ -343,11 +343,11 @@ describe('where the background-run tools are served: beside the run tools and th
   ] satisfies ReadonlyArray<[HandlerSet[]]>) {
     it(
       format(
-        'a supplied registryForExposition(%j) on an EmbeddableMcpServer without a strategy lists no background-run tool, and its long tools answer in the call',
+        'a supplied registryForExposition(%j) on a TestMcpServer without a strategy lists no background-run tool, and its long tools answer in the call',
         exposition,
       ),
       async () => {
-        const server = new EmbeddableMcpServer({
+        const server = new TestMcpServer({
           connection: unconnected(),
           handlersRegistry: registryForExposition(exposition),
           systemType: 'onprem',
@@ -413,7 +413,7 @@ describe('where the background-run tools are served: beside the run tools and th
         _name,
       ),
       async () => {
-        const server = new EmbeddableMcpServer({
+        const server = new TestMcpServer({
           connection: unconnected(),
           handlersRegistry: registry(),
           systemType: 'onprem',
@@ -449,7 +449,7 @@ describe('where the background-run tools are served: beside the run tools and th
   }
 
   it('with a strategy, the same supplied registry lists them and its long tools list background', async () => {
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection: unconnected(),
       // With the data tools (opt-in), so GetTableContents is among the
       // long reads listed.
@@ -510,8 +510,8 @@ describe('where the background-run tools are served: beside the run tools and th
     );
   }
 
-  it('an EmbeddableMcpServer of exposition readonly without a strategy serves no background-run tool, and its long tools answer in the call', async () => {
-    const server = new EmbeddableMcpServer({
+  it('a TestMcpServer of exposition readonly without a strategy serves no background-run tool, and its long tools answer in the call', async () => {
+    const server = new TestMcpServer({
       connection: unconnected(),
       exposition: ['readonly'],
       systemType: 'onprem',

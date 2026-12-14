@@ -30,7 +30,6 @@ import {
   launch,
 } from '../../../../server-runtime/src/stdio/launcher';
 import { StdioServer } from '../../../../server-runtime/src/stdio/StdioServer';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import { InstanceBatch } from '../../../lib/batch/InstanceBatch';
 import { ParameterRefusal } from '../../../lib/config/authParameters';
 import { parseReadOnlyHintList } from '../../../lib/config/readOnlyHint';
@@ -40,6 +39,7 @@ import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
 import { clientTransport } from '../../helpers/clientTransport';
 import { scriptRunsOf } from '../../helpers/listingScriptRuns';
 import { toolSets } from '../../helpers/servedTools';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 import { stand } from '../scriptRuns/runHarness';
 
 type Listed = readonly Tool[];
@@ -388,7 +388,7 @@ describe('readOnlyHint on the exporter, an SSE session and a Streamable HTTP req
   });
 
   it("a server hosting createRegistry() and stating no list applies its default, not the exporter's", async () => {
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection: {} as never,
       systemType: 'onprem',
       handlersRegistry: new HandlerExporter({

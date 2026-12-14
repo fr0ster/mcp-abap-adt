@@ -15,7 +15,6 @@ import type { IAbapRequestOptions } from '@mcp-abap-adt/interfaces-adt-connectio
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { CompactModifyHandlersGroup } from '../../../../compact-modify/src/group';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import type { IAccessChecks } from '../../../lib/access/accessChecks';
 import { parsePackageEntry } from '../../../lib/access/accessLists';
 import { listedAccessChecks } from '../../../lib/access/listedAccessChecks';
@@ -30,6 +29,7 @@ import {
   type RecordingConnection,
   recordingConnection,
 } from '../../helpers/recordingConnection';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 
 // A package create carries the responsible person: the process states one.
 let savedResponsible: string | undefined;
@@ -90,7 +90,7 @@ function serverFor(
 ) {
   const access = checks === undefined ? {} : { accessChecks: checks };
   if (tool === 'CreatePackage') {
-    return new EmbeddableMcpServer({
+    return new TestMcpServer({
       connection,
       systemType: 'onprem',
       logger: noopLogger,
@@ -99,7 +99,7 @@ function serverFor(
     });
   }
   const context = { connection, logger: noopLogger, systemType: 'onprem' };
-  return new EmbeddableMcpServer({
+  return new TestMcpServer({
     connection,
     systemType: 'onprem',
     logger: noopLogger,

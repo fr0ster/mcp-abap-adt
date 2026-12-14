@@ -8,7 +8,7 @@ import * as z from 'zod';
  * none of the rules that name the responsible, the user and the system
  * (`@mcp-abap-adt/responsible-rules`, which the transports pass).
  *
- * - no kind is required at construction (`EmbeddableMcpServer`,
+ * - no kind is required at construction (`TestMcpServer`,
  *   `HandlerExporter`);
  * - nothing is looked up unless a resolver is passed (an instance, an
  *   exported handler, a handler group registered on its own);
@@ -20,7 +20,6 @@ import * as z from 'zod';
 
 import { InMemoryBackgroundRuns } from '@mcp-abap-adt/background-runs-memory';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import type { HandlerContext } from '../../../handlers/interfaces';
 import { BaseHandlerGroup } from '../../../lib/handlers/base/BaseHandlerGroup';
 import {
@@ -36,6 +35,7 @@ import {
   resetSystemContextCache,
   systemContextFromConfiguration,
 } from '../../../lib/systemContext';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 import { shippedGroups } from '../backgroundRuns/harness';
 
 const KEYS = ['SAP_SYSTEM_TYPE', 'SAP_USERNAME', 'SAP_RESPONSIBLE'] as const;
@@ -113,7 +113,7 @@ type Registered = Record<
 >;
 
 async function callTool(
-  server: EmbeddableMcpServer,
+  server: TestMcpServer,
   name: string,
   args: unknown = {},
 ) {
@@ -130,13 +130,13 @@ describe('no kind is required at construction', () => {
   ]) {
     it(
       format(
-        '%s: EmbeddableMcpServer and HandlerExporter construct, nothing sent',
+        '%s: TestMcpServer and HandlerExporter construct, nothing sent',
         _what,
       ),
       () => {
         if (env !== undefined) process.env.SAP_SYSTEM_TYPE = env;
         const { connection, requests } = recorded(NO_ENDPOINT);
-        new EmbeddableMcpServer({ connection: connection as never });
+        new TestMcpServer({ connection: connection as never });
         new HandlerExporter();
         createDefaultHandlerExporter();
         assert.deepStrictEqual(requests, []);
@@ -148,7 +148,7 @@ describe('no kind is required at construction', () => {
 describe('nothing is looked up without a resolver', () => {
   it('an instance: its tool runs, no systeminformation sent, nothing refused', async () => {
     const { connection, lookups } = recorded(NO_ENDPOINT);
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       // One kind per server: a call needs it (the owner, 2026-11-17).
       systemType: 'onprem',
       connection: connection as never,
@@ -205,7 +205,7 @@ describe('nothing is looked up without a resolver', () => {
 describe('a resolver and no rules: the information applied, nothing refused', () => {
   it('the system names its user: it is the responsible', async () => {
     const { connection, lookups } = recorded(NAMED);
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       // One kind per server: a call needs it (the owner, 2026-11-17).
       systemType: 'onprem',
       connection: connection as never,
@@ -230,7 +230,7 @@ describe('a resolver and no rules: the information applied, nothing refused', ()
       ),
       async () => {
         const { connection } = recorded(NO_ENDPOINT);
-        const server = new EmbeddableMcpServer({
+        const server = new TestMcpServer({
           connection: connection as never,
           handlersRegistry: new CompositeHandlersRegistry([
             new ReportingGroup({ connection: null as never }),
@@ -267,7 +267,7 @@ describe('a background-run list resolves no caller', () => {
         const { connection, lookups } = recorded(NAMED);
         const strategy = new InMemoryBackgroundRuns();
         const listed = mock.method(strategy, 'list');
-        const server = new EmbeddableMcpServer({
+        const server = new TestMcpServer({
           connection: connection as never,
           handlersRegistry: shippedGroups(),
           backgroundRuns: strategy,

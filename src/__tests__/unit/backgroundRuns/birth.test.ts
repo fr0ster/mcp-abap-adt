@@ -11,7 +11,6 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import { InMemoryBackgroundRuns } from '@mcp-abap-adt/background-runs-memory';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { createAbapConnection } from '../../../lib/connectionFactory';
 import { credentialFromDestination } from '../../../lib/credentialSources';
@@ -20,6 +19,7 @@ import { ownedConnections } from '../../../lib/ownedConnections';
 import { defaultSystemContextResolver } from '../../../lib/requestSystemResolution';
 import { adtStandIn } from '../../helpers/adtStandIn';
 import { stateSystemKind } from '../../helpers/systemKind';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 import { clientOf, shippedGroups, silent, until } from './harness';
 
 // The system kind is required: the stand-in's is stated for every case.
@@ -78,7 +78,7 @@ async function embedder(factory: () => Promise<IAbapConnection>) {
     },
   });
   const strategy = new InMemoryBackgroundRuns();
-  const server = new EmbeddableMcpServer({
+  const server = new TestMcpServer({
     connection: injected as never,
     freshConnection: factory,
     handlersRegistry: shippedGroups(),

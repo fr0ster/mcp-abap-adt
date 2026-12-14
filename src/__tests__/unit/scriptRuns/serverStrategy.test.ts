@@ -1,7 +1,7 @@
 /**
  * A server given an exporter's registry (spec §4.3, §5, §6.1): the
  * registry's `scriptRunConfiguration()` decides the instance's owner and
- * strategy, so a script's calls on `EmbeddableMcpServer` meet the
+ * strategy, so a script's calls on `TestMcpServer` meet the
  * embedder's tools, the session's tools as a map, the exclusions and the
  * strategy before the server executes them. On an injected connection the
  * principal keys the owner, and the caller the strategy sees is the SAP
@@ -15,7 +15,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { HandlerExporter } from '../../../lib/handlers/HandlerExporter';
 import type {
@@ -23,6 +22,7 @@ import type {
   ScriptToolCall,
 } from '../../../lib/scriptRuns/scriptTools';
 import type { RecordingConnection } from '../../helpers/recordingConnection';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 import { clientOf } from '../backgroundRuns/harness';
 import {
   deferred,
@@ -63,7 +63,7 @@ async function answerTo(child: FakeChild, id: number): Promise<Answer> {
 }
 
 /**
- * An `EmbeddableMcpServer` given the registry of an exporter whose
+ * An `TestMcpServer` given the registry of an exporter whose
  * `scriptRuns` are `tools` on the stand's owner, on an injected connection
  * whose session is `EMBEDDED_SAP`; the run's connections are recorded.
  */
@@ -74,13 +74,13 @@ function served(
     connection?: IAbapConnection;
     system?: string;
   } = {},
-): { server: EmbeddableMcpServer; made: FakeConnection[] } {
+): { server: TestMcpServer; made: FakeConnection[] } {
   const made: FakeConnection[] = [];
   const exporter = new HandlerExporter({
     systemType: 'onprem',
     scriptRuns: { owner: s.owner, tools },
   });
-  const server = new EmbeddableMcpServer({
+  const server = new TestMcpServer({
     connection: options.connection ?? sapConnection('starting', 'EMBEDDED_SAP'),
     freshConnection: async () => {
       const connection = sapConnection(`run${made.length + 1}`, 'EMBEDDED_SAP');
@@ -375,7 +375,7 @@ describe('a server given an exporter’s registry', () => {
         tools: { admit: () => ({ allowed: true }) },
       },
     });
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection: sapConnection('starting', 'EMBEDDED_SAP'),
       freshConnection: async () => {
         calls += 1;

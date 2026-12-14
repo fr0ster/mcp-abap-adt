@@ -12,13 +12,13 @@ import { afterEach, it } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import { systemKindOf } from '../../../lib/connectionFactory';
 import type {
   HandlerEntry,
   IHandlersRegistry,
 } from '../../../lib/handlers/interfaces';
 import { declareSystemKind } from '../../../lib/systemKind';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 
 const saved = process.env.SAP_SYSTEM_TYPE;
 afterEach(() => {
@@ -39,7 +39,7 @@ function kindReporter(connection: object): IHandlersRegistry {
   };
 }
 
-async function ownKindOn(server: EmbeddableMcpServer): Promise<string> {
+async function ownKindOn(server: TestMcpServer): Promise<string> {
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'admitted-kind', version: '1.0.0' });
   await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
@@ -60,7 +60,7 @@ it('an undeclared injected connection dispatches on the server’s kind, whateve
     getBaseUrl: async () => 'https://system.example.invalid',
     makeAdtRequest: async () => ({ status: 200, data: '' }),
   };
-  const server = new EmbeddableMcpServer({
+  const server = new TestMcpServer({
     connection: connection as never,
     systemType: 'onprem',
     handlersRegistry: kindReporter(connection),
@@ -75,7 +75,7 @@ it('a declared kind is kept, not overwritten, when it is the server’s', async 
     makeAdtRequest: async () => ({ status: 200, data: '' }),
   };
   declareSystemKind(connection, 'cloud');
-  const server = new EmbeddableMcpServer({
+  const server = new TestMcpServer({
     connection: connection as never,
     systemType: 'cloud',
     handlersRegistry: kindReporter(connection),

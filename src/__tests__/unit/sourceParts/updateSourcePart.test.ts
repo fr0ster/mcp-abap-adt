@@ -12,7 +12,6 @@ import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import { parseRequestEntry } from '../../../lib/access/accessLists';
 import { listedAccessChecks } from '../../../lib/access/listedAccessChecks';
 import { noopLogger } from '../../../lib/handlerLogger';
@@ -34,6 +33,7 @@ import {
   recordingConnection,
 } from '../../helpers/recordingConnection';
 import { servedEntries } from '../../helpers/servedEntries';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 
 const TOOL = 'UpdateSourcePart';
 const CLASS_URL = '/sap/bc/adt/oo/classes/zcl_a';
@@ -222,7 +222,7 @@ describe('UpdateSourcePart: refused before any request', () => {
 
   it('a transport_request outside the allowed requests: request_not_allowed, nothing sent', async () => {
     const connection = connectionOn('onprem');
-    const server = new EmbeddableMcpServer({
+    const server = new TestMcpServer({
       connection,
       systemType: 'onprem',
       logger: noopLogger,

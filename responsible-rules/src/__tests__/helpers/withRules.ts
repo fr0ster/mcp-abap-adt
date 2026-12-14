@@ -5,8 +5,9 @@
  * lib run their cases unchanged against the rules, now that lib applies
  * none by default.
  */
+
+import { TestMcpServer as LibTestMcpServer } from '../../../../src/__tests__/helpers/TestMcpServer';
 import { StandServer as LibStandServer } from '../../../../src/__tests__/unit/backgroundRuns/harness';
-import { EmbeddableMcpServer as LibEmbeddableMcpServer } from '../../../../src/embeddable/EmbeddableMcpServer';
 import type { HandlerContext } from '../../../../src/handlers/interfaces';
 import { BaseHandlerGroup } from '../../../../src/lib/handlers/base/BaseHandlerGroup';
 import { HandlerExporter as LibHandlerExporter } from '../../../../src/lib/handlers/HandlerExporter';
@@ -17,9 +18,7 @@ import {
 } from '../../../../src/lib/requestSystemResolution';
 import { responsibleRules } from '../../index';
 
-type EmbeddableOptions = ConstructorParameters<
-  typeof LibEmbeddableMcpServer
->[0];
+type EmbeddableOptions = ConstructorParameters<typeof LibTestMcpServer>[0];
 type ExporterOptions = ConstructorParameters<typeof LibHandlerExporter>[0];
 
 /** lib's `withResolvedSystemContext` with the shipped resolver and the rules. */
@@ -39,7 +38,7 @@ export function withResolvedSystemContext<T>(
 }
 
 /** An embedder's server with the shipped resolver and the rules. */
-export class EmbeddableMcpServer extends LibEmbeddableMcpServer {
+export class TestMcpServer extends LibTestMcpServer {
   constructor(options: EmbeddableOptions) {
     super({
       systemContextResolver: defaultSystemContextResolver,

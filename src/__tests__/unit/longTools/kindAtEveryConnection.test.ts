@@ -19,7 +19,6 @@ import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import { createAbapConnection } from '../../../lib/connectionFactory';
 import { credentialFromDestination } from '../../../lib/credentialSources';
 import { SearchHandlersGroup } from '../../../lib/handlers/groups/SearchHandlersGroup';
@@ -30,6 +29,7 @@ import type {
 } from '../../../lib/handlers/interfaces';
 import { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
 import { defaultSystemContextResolver } from '../../../lib/requestSystemResolution';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 
 const saved = process.env.SAP_SYSTEM_TYPE;
 beforeEach(() => {
@@ -67,7 +67,7 @@ function builtFor(kind: 'onprem' | 'cloud') {
 }
 
 async function call(
-  server: McpServer | EmbeddableMcpServer,
+  server: McpServer | TestMcpServer,
   tool: string,
   args: Readonly<Record<string, unknown>>,
 ): Promise<string> {
@@ -90,7 +90,7 @@ it("a fresh connection of another kind than the server's is refused before its c
     makeAdtRequest: async () => ({ status: 200, data: '' }),
   };
   const fresh = builtFor('cloud');
-  const server = new EmbeddableMcpServer({
+  const server = new TestMcpServer({
     connection: main as never,
     systemType: 'onprem',
     freshConnection: async () => fresh.connection,
@@ -141,7 +141,7 @@ it("a registry's own callback on a connection of another kind is refused before 
     registerTool: (_server: McpServer, _entry: HandlerEntry) => {},
     getRegisteredTools: () => ['OwnTool'],
   };
-  const server = new EmbeddableMcpServer({
+  const server = new TestMcpServer({
     connection: cloud.connection,
     systemType: 'onprem',
     handlersRegistry: registry,

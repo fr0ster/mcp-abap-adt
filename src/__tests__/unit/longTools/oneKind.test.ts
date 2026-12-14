@@ -18,7 +18,6 @@ import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { CompactReadOnlyHandlersGroup } from '../../../../compact-readonly-entries/src/group';
-import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import { createAbapConnection } from '../../../lib/connectionFactory';
 import { credentialFromDestination } from '../../../lib/credentialSources';
 import { ReadOnlyHandlersGroup } from '../../../lib/handlers/groups/ReadOnlyHandlersGroup';
@@ -27,6 +26,7 @@ import { SystemHandlersGroup } from '../../../lib/handlers/groups/SystemHandlers
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
 import { declareSystemKind } from '../../../lib/systemKind';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 
 const saved = process.env.SAP_SYSTEM_TYPE;
 beforeEach(() => {
@@ -60,7 +60,7 @@ const CALLS = [
 ] as const;
 
 async function callOn(
-  server: EmbeddableMcpServer,
+  server: TestMcpServer,
   tool: string,
   args: Readonly<Record<string, unknown>>,
 ): Promise<string> {
@@ -94,7 +94,7 @@ for (const [tool, args] of CALLS) {
           return { status: 200, data: '' };
         },
       };
-      const server = new EmbeddableMcpServer({
+      const server = new TestMcpServer({
         connection: connection as never,
         handlersRegistry: registry(),
       });
@@ -128,7 +128,7 @@ for (const [tool, args] of CALLS) {
         'cloud',
       );
       const sent = t.mock.method(connection, 'makeAdtRequest');
-      const server = new EmbeddableMcpServer({
+      const server = new TestMcpServer({
         connection,
         systemType: 'onprem',
         handlersRegistry: registry(),

@@ -407,6 +407,13 @@
       "cloud": "src/__tests__/integration/coverage/versions.live.test.ts"
     }
   },
+  "GetDdicFields": {
+    "unit": "src/__tests__/unit/pins/ddicFields.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/ddicFields.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/ddicFields.live.test.ts"
+    }
+  },
   "GetDdl#size": {
     "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
     "live": {
@@ -1611,6 +1618,13 @@
       "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
     }
   },
+  "HandlerGet#STRUCTURE#fields": {
+    "unit": "src/__tests__/unit/pins/ddicFields.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/ddicFields.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/ddicFields.live.test.ts"
+    }
+  },
   "HandlerGet#STRUCTURE#size": {
     "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
     "live": {
@@ -1623,6 +1637,13 @@
     "live": {
       "onprem": "src/__tests__/integration/high/draft/ObjectDraft.test.ts",
       "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
+    }
+  },
+  "HandlerGet#TABLE#fields": {
+    "unit": "src/__tests__/unit/pins/ddicFields.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/ddicFields.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/ddicFields.live.test.ts"
     }
   },
   "HandlerGet#TABLE#size": {

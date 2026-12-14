@@ -1423,6 +1423,26 @@ keyword_documentation:
       params:
         keyword: "SELECT"
 
+# The resolved field list of DDIC objects, read only (GetDdicFields, compact
+# HandlerGet part fields). Read by coverage/ddicFields.live.test.ts. onprem,
+# cloud. table_name: a database table with an append structure, and
+# expected_append: that append; structure_name: a structure with an include
+# (expected_include) and an append (expected_structure_append), such as the
+# shared ZMCP_SHR_STRU. An empty name skips its case, naming the reason.
+ddic_fields:
+  test_cases:
+    - name: "table_with_append"
+      # enabled, available_in: no longer read (where it runs is decided in code).
+      enabled: true
+      available_in: ["onprem", "cloud"]
+      description: "Read the resolved field list of a table and of a structure"
+      params:
+        table_name: ""
+        expected_append: ""
+        structure_name: "ZMCP_SHR_STRU"
+        expected_include: "ZMCP_SHR_STRU_INC"
+        expected_structure_append: "ZMCP_SHR_STRU_APP"
+
 # Program include read on ABAP cloud: a delivered include, read only (both
 # parts). Empty include_name: the case is skipped, naming the reason.
 # Read by high/include/IncludeHighHandlers.test.ts (servedSuite GetInclude,

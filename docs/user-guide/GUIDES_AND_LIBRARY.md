@@ -160,7 +160,7 @@ which holds the scripts of the workaround guides. Today `analytics` and `workaro
 
 ### What a script answers
 
-A library script stores what it reads and finds in session resources and answers only `resources`
+A library script hands its result over through resources: it stores what it reads and finds in session resources and answers only `stored_in` (one sentence: "Stored in N resources of this session; read <URI> first."), `resources`
 (each resource it wrote, `{ uri, holds }`, `holds` one line saying what it holds), `next` (the steps
 that read on: `{ read: <uri>, for }`, or `{ run: <script URI>, args, for }` with the arguments
 ready) and the data the next step needs — counts, the URIs a chain passes on, a workaround's route

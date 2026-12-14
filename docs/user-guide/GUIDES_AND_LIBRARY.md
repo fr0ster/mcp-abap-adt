@@ -60,7 +60,9 @@ on instead of saying what they say.
   modules — code no tool runs (a function module, a report with selection values), a sequence of
   runs that must share state, customizing values standard logic computes, application log messages
   and job logs, and the version history ADT does not serve (`version-history`: data elements,
-  domains, packages, views, message classes, text elements and class enhancements, through
+  domains, packages, views, message classes, text elements, enhancements other than a source code
+  plugin and the older versions of a class enhancement — on premise the version tools list a class
+  enhancement's two includes and read their current code —, through
   `SVRS_GET_VERSION_DIRECTORY_46`, `SVRS_GET_REPS_FROM_OBJECT` and `SVRS_GET_VERSION_REPS_40`;
   the library script `workaround/read-version-history.js` does it in one run). It needs a class to be created and run, so a read-only binary serves none. Where a
   tool already covers the work — a table read (the data hints name the SQL read, customizing kept
@@ -244,7 +246,8 @@ SAP once and kept in resources.
     - a BAdI implementation (`BADI_IMPL`, through the SQL read): listed, linked to its
       enhancement spot, with `implementation`, its implementing classes, each read as an object of
       the development; without the SQL read its class is not known, and it is a gap;
-    - a class enhancement: listed unread, a gap `enhancement_unread` — no tool reads its code.
+    - a class enhancement: listed unread, a gap `enhancement_unread` — the script reads no class
+      enhancement's code.
   - The index marks them `kind: modification | foreign-modification | enhancement`, with
     `changes`, the standard object they change (or the spot), and keeps `markers`, the marks'
     counts, and `dropped_requests`.
@@ -507,7 +510,9 @@ It returns `{ enhancement, include, lines, class_name, deleted }`: the include's
 Answers: the version history ADT does not serve — a data element, a domain, a package, a view, a
 table, a message class, an enhancement implementation — as the version directory lists it, and,
 for a program include or an enhancement implementation, one version's code. Use it when the
-version tools refuse the object type or list versions whose content SAP refuses.
+version tools refuse the object type or list versions whose content SAP refuses, and for an older
+version of a class enhancement: on premise the version tools answer its two includes, and SAP keeps
+only their active form.
 
 No tool runs a function module, so all of it runs inside a temporary class
 (`ZCL_TMP_RVH_<8 hex digits>`, in `$TMP` by default) implementing `if_oo_adt_classrun`: it creates

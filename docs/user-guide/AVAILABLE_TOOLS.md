@@ -1028,6 +1028,14 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `content_uri_from` (string, required) - Opaque content_uri of the OLD/base version (from the object's version history).
 - `content_uri_to` (string, required) - Opaque content_uri of the NEW/compare version (from the object's version history).
 - `envelope_handle` (string, optional) - Open read envelope handle.
+- `object_type` (string, required, one of: `class`, `program`, `interface`, `function_module`, `table`, `structure`, `ddl`, `behavior_definition`, `metadata_extension`, `type_group`, `transformation`, `access_control`, `service_definition`, `enhancement`, `include`, `function_group`, `service_binding`) - Object type (the same value the version history was read with).
+
+**On ABAP Cloud (`cloud`):** [read-only] Reads two versions of a class (CLAS), program (PROG), CDS view (DDLS) or other source object from its version history and compares them. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+
+**Parameters (`cloud`):**
+- `content_uri_from` (string, required) - Opaque content_uri of the OLD/base version (from the object's version history).
+- `content_uri_to` (string, required) - Opaque content_uri of the NEW/compare version (from the object's version history).
+- `envelope_handle` (string, optional) - Open read envelope handle.
 - `object_type` (string, required, one of: `class`, `program`, `interface`, `function_module`, `table`, `structure`, `ddl`, `behavior_definition`, `metadata_extension`, `type_group`, `transformation`, `access_control`, `service_definition`, `enhancement`) - Object type (the same value the version history was read with).
 
 ---
@@ -1043,7 +1051,16 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `envelope_handle` (string, optional) - Open read envelope handle.
 - `function_group_name` (string, optional) - Owning function group name. Required when object_type is function_module.
 - `object_name` (string, required) - Object name.
-- `object_type` (string, required, one of: `class`, `program`, `interface`, `function_module`, `table`, `structure`, `ddl`, `behavior_definition`, `metadata_extension`, `type_group`, `transformation`, `access_control`, `service_definition`, `enhancement`, `table_type`) - Object type.
+- `object_type` (string, required, one of: `class`, `program`, `interface`, `function_module`, `table`, `structure`, `ddl`, `behavior_definition`, `metadata_extension`, `type_group`, `transformation`, `access_control`, `service_definition`, `enhancement`, `include`, `function_group`, `service_binding`, `table_type`) - Object type. An enhancement is read as a source code plugin; for a class enhancement the version lists of its two includes are answered, each version's source read as an include.
+
+**On ABAP Cloud (`cloud`):** [read-only] Reads the version history of an ABAP class (CLAS), program (PROG), function module (FUGR), table (TABL), CDS view (DDLS), enhancement or other versioned object. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+
+**Parameters (`cloud`):**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `envelope_handle` (string, optional) - Open read envelope handle.
+- `function_group_name` (string, optional) - Owning function group name. Required when object_type is function_module.
+- `object_name` (string, required) - Object name.
+- `object_type` (string, required, one of: `class`, `program`, `interface`, `function_module`, `table`, `structure`, `ddl`, `behavior_definition`, `metadata_extension`, `type_group`, `transformation`, `access_control`, `service_definition`, `enhancement`, `table_type`) - Object type. An enhancement is read as a source code plugin.
 
 ---
 
@@ -1054,6 +1071,13 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Source:** `src/handlers/common/readonly/handleGetObjectVersionSource.ts`
 
 **Parameters:**
+- `content_uri` (string, required) - Opaque content_uri of a version, from the object's version history.
+- `envelope_handle` (string, optional) - Open read envelope handle.
+- `object_type` (string, required, one of: `class`, `program`, `interface`, `function_module`, `table`, `structure`, `ddl`, `behavior_definition`, `metadata_extension`, `type_group`, `transformation`, `access_control`, `service_definition`, `enhancement`, `include`, `function_group`, `service_binding`) - Object type (the same value the version history was read with).
+
+**On ABAP Cloud (`cloud`):** [read-only] Reads an older version of the source code of an ABAP class (CLAS), program (PROG), function module (FUGR), CDS view (DDLS), enhancement or other versioned object from its version history. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+
+**Parameters (`cloud`):**
 - `content_uri` (string, required) - Opaque content_uri of a version, from the object's version history.
 - `envelope_handle` (string, optional) - Open read envelope handle.
 - `object_type` (string, required, one of: `class`, `program`, `interface`, `function_module`, `table`, `structure`, `ddl`, `behavior_definition`, `metadata_extension`, `type_group`, `transformation`, `access_control`, `service_definition`, `enhancement`) - Object type (the same value the version history was read with).

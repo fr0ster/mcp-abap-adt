@@ -84,3 +84,30 @@ It returns `{ name, type, versions, note?, code?, enhancement?, class_name, dele
   for a function group enhancement `function_group` and `functions` (each with its parameters by
   kind); for a Web Dynpro enhancement `component`, `controllers` (each with `code`) and `views`;
   `missing` with SAP's words when the version cannot be read.
+
+## read-documentation
+
+Answers: object documentation and message long texts — SE61 documents such as a data element's, a
+function module's or a class's documentation, and a message's long text — which no tool reads. Each
+document's newest active version, line by line in SAP's ITF.
+
+With the SQL read served (the data tools on), it reads the document tables (`DOKHL` for the versions
+and their state, `DOKTL` for the lines; both reads side by side) and creates nothing. Without it, it
+calls `DOCU_GET` for each document inside a temporary class (`ZCL_TMP_RDO_<8 hex digits>`, in `$TMP`
+by default), runs it and deletes it at the end, also when a step failed. Either way the version is
+the newest active one (state `A` or `O`), as `DOCU_GET` picks it; a document with no active version
+is answered `missing`.
+
+- **`documents`** (optional): each `{ id, object, language?, type? }` — `id` the document class (`DE`
+  data element, `FU` function module, `CL` class, `NA` message long text, …), `object` its name as
+  SE61 keeps it, `language` a one-letter SAP language key, `type` `E` or `T`.
+- **`messages`** (optional): message long texts, each `{ class, number, language? }`; read as the
+  document `NA` `<class><number>`.
+- **`language`** (optional): the one-letter SAP language key of every document that names none.
+- **`package`**, **`transport`** (optional): where the helper class is created, when one is needed.
+- Example: `{ language: 'E', documents: [{ id: 'DE', object: 'ZMY_DATA_ELEMENT' }], messages: [{ class: 'ZMY_MESSAGES', number: 1 }] }`.
+
+It returns `{ documents, route, class_name?, deleted? }`: each document as asked, in order —
+`{ id, object, language, type, version, state, lines }`, each line its paragraph format (two
+characters) and its text, or `{ id, object, language, missing }` with the reason. `route` is `sql`
+or `helper-class`.

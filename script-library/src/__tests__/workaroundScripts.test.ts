@@ -3,7 +3,10 @@
  * the tools they call: `read-class-enhancement` creates its helper class,
  * writes, activates and runs it, takes the lines it writes, and deletes it
  * at the end — also when a step failed; `read-version-history` runs the
- * version function modules inside its helper class the same way.
+ * version function modules inside its helper class the same way. The
+ * scripts that need table rows read them with the SQL read where the fake
+ * serves it (and create no class where that answers all) and otherwise
+ * select them inside their helper class.
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -14,7 +17,7 @@ import type {
 } from '../../../script-runs/src/runner/wire';
 import { shippedLibrary } from '../index';
 import { FixtureServer } from './fixtures/analyticsCorpus';
-import { runScript } from './quickjsRun';
+import { overlapOnDistinctKeys, runScript } from './quickjsRun';
 
 const SETS = ['core', 'compact'] as const;
 type SetName = (typeof SETS)[number];
@@ -66,7 +69,7 @@ const STEP = {
 class ClassRunServer extends FixtureServer {
   readonly sources: string[] = [];
   constructor(
-    private readonly set: SetName,
+    protected readonly set: SetName,
     private readonly failAt: 'activate' | 'delete' | undefined,
     private readonly output: string,
   ) {
@@ -760,6 +763,330 @@ for (const set of SETS) {
         [{ name: 'Z'.repeat(31), type: 'ENHO' }, /at most 30/],
       ] as const) {
         const server = new ClassRunServer(set, undefined, '');
+        await assert.rejects(runScript(code(), args, server), words);
+        assert.deepEqual(server.calls, []);
+      }
+    });
+  });
+}
+
+// ---------------------------------------------------------------------------
+// The scripts that read with SQL where it is served, else in the helper class
+
+/** The SQL read and the field-list read of each set. */
+const SQL_TOOL = { core: 'GetSqlQuery', compact: 'HandlerGetData' } as const;
+const FIELDS_TOOL = { core: 'GetDdicFields', compact: 'HandlerGet' } as const;
+
+/** A number field of a call's args. */
+function count(args: JsonValue, name: string): number | undefined {
+  if (args === null || typeof args !== 'object' || Array.isArray(args))
+    return undefined;
+  const value = args[name];
+  return typeof value === 'number' ? value : undefined;
+}
+
+/**
+ * The helper class's tools as ClassRunServer answers them, an SQL read that
+ * answers by its statement (undefined: refused, as where the data tools are
+ * off) and lists at most the rows asked for with the count it found, and
+ * the field-list read by object name (absent: refused).
+ */
+class WorkaroundServer extends ClassRunServer {
+  readonly statements: string[] = [];
+  constructor(
+    set: SetName,
+    failAt: 'activate' | 'delete' | undefined,
+    output: string,
+    private readonly rowsOf: ((statement: string) => JsonObject[]) | undefined,
+    private readonly lists: Readonly<Record<string, JsonObject>> = {},
+  ) {
+    super(set, failAt, output);
+  }
+
+  /** The set whose tools it answers. */
+  get setName(): SetName {
+    return this.set;
+  }
+
+  override async answer(name: string, args: JsonValue): Promise<McpResult> {
+    if (name === SQL_TOOL[this.set]) {
+      const statement = field(args, 'sql_query') ?? '';
+      this.statements.push(statement);
+      if (this.rowsOf === undefined) return refused(`${name}: not served`);
+      const rows = this.rowsOf(statement);
+      const asked =
+        count(args, this.set === 'core' ? 'row_number' : 'max_rows') ?? 0;
+      return ok({ rows: rows.slice(0, asked), total_rows: rows.length });
+    }
+    if (name === FIELDS_TOOL[this.set]) {
+      const object =
+        field(args, this.set === 'core' ? 'object_name' : 'table_name') ?? '';
+      const list = this.lists[object];
+      return list === undefined ? refused('not found') : ok(list);
+    }
+    return super.answer(name, args);
+  }
+}
+
+/** A list member of an answer. */
+function listOf(answer: Record<string, unknown>, key: string): unknown[] {
+  const value = answer[key];
+  assert.ok(Array.isArray(value), `${key}: ${JSON.stringify(answer)}`);
+  return value;
+}
+
+/** The class steps the server saw, locks left out. */
+function classSteps(server: WorkaroundServer): string[] {
+  const steps: readonly string[] = Object.values(STEP[server.setName]);
+  return server.calls
+    .map((call) => call.name)
+    .filter((name) => steps.includes(name));
+}
+
+/** Every line of every source written is at most 255 characters. */
+function shortLines(server: ClassRunServer): void {
+  for (const source of server.sources) {
+    for (const line of source.split('\n')) {
+      assert.ok(line.length <= 255, line);
+    }
+  }
+}
+
+for (const set of SETS) {
+  describe(`workaround/${set}/read-documentation.js`, () => {
+    const code = () => codeOf(set, 'read-documentation');
+    const ARGS = {
+      language: 'E',
+      documents: [
+        { id: 'de', object: 'matnr' },
+        { id: 'DE', object: 'ZX', language: 'D' },
+      ],
+      messages: [{ class: 'sy', number: 2 }],
+    };
+
+    it('with the SQL read: the newest active version of each document, its lines in order, read side by side; no class', async () => {
+      const server = new WorkaroundServer(set, undefined, '', (statement) => {
+        if (
+          statement.startsWith(
+            'SELECT id, object, langu, typ, dokversion, dokstate FROM dokhl',
+          )
+        ) {
+          return [
+            {
+              ID: 'DE',
+              OBJECT: 'MATNR',
+              LANGU: 'E',
+              TYP: 'E',
+              DOKVERSION: '0006',
+              DOKSTATE: 'A',
+            },
+            {
+              ID: 'DE',
+              OBJECT: 'MATNR',
+              LANGU: 'E',
+              TYP: 'E',
+              DOKVERSION: '0007',
+              DOKSTATE: 'A',
+            },
+            {
+              ID: 'DE',
+              OBJECT: 'MATNR',
+              LANGU: 'E',
+              TYP: 'E',
+              DOKVERSION: '0008',
+              DOKSTATE: 'R',
+            },
+            {
+              ID: 'DE',
+              OBJECT: 'ZX',
+              LANGU: 'D',
+              TYP: 'E',
+              DOKVERSION: '0001',
+              DOKSTATE: 'N',
+            },
+          ];
+        }
+        if (statement.startsWith('SELECT h~id')) {
+          return [
+            {
+              ID: 'DE',
+              OBJECT: 'MATNR',
+              LANGU: 'E',
+              TYP: 'E',
+              DOKVERSION: '0007',
+              LINE: '000002',
+              DOKFORMAT: '*',
+              DOKTEXT: 'text',
+            },
+            {
+              ID: 'DE',
+              OBJECT: 'MATNR',
+              LANGU: 'E',
+              TYP: 'E',
+              DOKVERSION: '0006',
+              LINE: '000001',
+              DOKFORMAT: '*',
+              DOKTEXT: 'older',
+            },
+            {
+              ID: 'DE',
+              OBJECT: 'MATNR',
+              LANGU: 'E',
+              TYP: 'E',
+              DOKVERSION: '0007',
+              LINE: '000001',
+              DOKFORMAT: 'U1',
+              DOKTEXT: '&DEFINITION&',
+            },
+          ];
+        }
+        return [];
+      });
+      const answer = answerObject(await runScript(code(), ARGS, server));
+      assert.deepEqual(answer, {
+        documents: [
+          {
+            id: 'DE',
+            object: 'MATNR',
+            language: 'E',
+            type: 'E',
+            version: 7,
+            state: 'A',
+            lines: ['U1 &DEFINITION&', '*  text'],
+          },
+          {
+            id: 'DE',
+            object: 'ZX',
+            language: 'D',
+            missing: 'no active version: the newest, 1, has the state N',
+          },
+          {
+            id: 'NA',
+            object: 'SY002',
+            language: 'E',
+            missing: 'no such document',
+          },
+        ],
+        route: 'sql',
+      });
+      assert.deepEqual(classSteps(server), []);
+      // The versions read asked for 3 rows, found 4, and read again for all of them.
+      const counted = server.calls
+        .filter(
+          (call) =>
+            call.name === SQL_TOOL[set] &&
+            (field(call.args, 'sql_query') ?? '').includes(
+              'dokstate FROM dokhl',
+            ),
+        )
+        .map((call) =>
+          count(call.args, set === 'core' ? 'row_number' : 'max_rows'),
+        );
+      assert.deepEqual(counted, [3, 4]);
+      assert.ok(
+        server.statements.some((statement) =>
+          statement.includes("h~dokstate IN ( 'A', 'O' )"),
+        ),
+      );
+      assert.ok(
+        overlapOnDistinctKeys(server.calls),
+        'the two reads run side by side',
+      );
+    });
+
+    it('without it: DOCU_GET for each document in the helper class, its newest active version, & as written; the class deleted', async () => {
+      const server = new WorkaroundServer(
+        set,
+        undefined,
+        [
+          'RDO:D0;0;A;00007;E',
+          'RDO:LU1&amp;DEFINITION&amp;',
+          'RDO:L* text',
+          'RDO:D1;4;;00000;',
+          'RDO:D2;4;;00000;',
+          'RDO:END',
+        ].join('\n'),
+        undefined,
+      );
+      const answer = answerObject(await runScript(code(), ARGS, server));
+      const className = String(answer.class_name);
+      assert.ok(
+        className.startsWith('ZCL_TMP_RDO_') && className.length === 20,
+        className,
+      );
+      const missing =
+        'no active document: none in this language, or only a version that is not active';
+      assert.deepEqual(
+        { ...answer, class_name: undefined },
+        {
+          documents: [
+            {
+              id: 'DE',
+              object: 'MATNR',
+              language: 'E',
+              type: 'E',
+              version: 7,
+              state: 'A',
+              lines: ['U1 &DEFINITION&', '*  text'],
+            },
+            { id: 'DE', object: 'ZX', language: 'D', missing },
+            { id: 'NA', object: 'SY002', language: 'E', missing },
+          ],
+          route: 'helper-class',
+          class_name: undefined,
+          deleted: true,
+        },
+      );
+      const source = server.sources[0] ?? '';
+      for (const fragment of [
+        "CALL FUNCTION 'DOCU_GET'",
+        "version_active_or_last = 'A'",
+        "object = 'MATNR'",
+        "EXPORTING id = 'NA' langu = 'E'",
+        "object = 'SY002'",
+      ]) {
+        assert.ok(source.includes(fragment), fragment);
+      }
+      shortLines(server);
+      const step = STEP[set];
+      assert.deepEqual(classSteps(server), [
+        step.create,
+        step.update,
+        step.activate,
+        step.run,
+        step.delete,
+      ]);
+    });
+
+    it('a failed step deletes the class and says so; what it cannot take is refused before any call', async () => {
+      const failing = new WorkaroundServer(
+        set,
+        'activate',
+        'RDO:END',
+        undefined,
+      );
+      await assert.rejects(
+        runScript(code(), ARGS, failing),
+        /syntax error.*the helper class ZCL_TMP_RDO_[0-9A-F]{8} was deleted/,
+      );
+      const refusals: Array<[JsonObject, RegExp]> = [
+        [{ language: 'E' }, /give documents or messages/],
+        [{ documents: [{ id: 'DE', object: 'X' }] }, /language must be/],
+        [
+          { language: 'E', documents: [{ id: 'DEX', object: 'X' }] },
+          /id must be/,
+        ],
+        [
+          { language: 'E', documents: [{ id: 'DE', object: "X' OR 1" }] },
+          /object must be/,
+        ],
+        [
+          { language: 'E', messages: [{ class: 'SY', number: '12a' }] },
+          /number must be/,
+        ],
+      ];
+      for (const [args, words] of refusals) {
+        const server = new WorkaroundServer(set, undefined, '', () => []);
         await assert.rejects(runScript(code(), args, server), words);
         assert.deepEqual(server.calls, []);
       }

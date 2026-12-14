@@ -8,6 +8,7 @@
     "src/__tests__/static/connectionAcquisition.test.ts",
     "src/__tests__/static/connectionEndsSources.test.ts",
     "src/__tests__/static/exactOptional.test.ts",
+    "src/__tests__/static/libraryScriptRegex.test.ts",
     "src/__tests__/static/noChainInstanceof.test.ts",
     "src/__tests__/static/noDerivationFromAuthorization.test.ts",
     "src/__tests__/static/noLiveBounds.test.ts",

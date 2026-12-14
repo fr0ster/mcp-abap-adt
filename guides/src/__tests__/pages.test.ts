@@ -164,6 +164,18 @@ describe('a page whose requirements are gone', () => {
     assert.equal(withLibrary.read(uri, view), undefined);
   });
 
+  it('the helper class names its worked example, the library script, where the library serves it', async () => {
+    for (const set of [fullToolSet, compactSet]) {
+      const view = await viewOf(set);
+      const uri = workaroundUri('helper-class');
+      const example =
+        'mcp-abap://library/development/read-class-enhancement.js';
+      const text = withLibrary.read(uri, view)?.text ?? '';
+      assert.ok(text.includes(`\`${example}\``), text);
+      assert.equal(alone.read(uri, view)?.text.includes(example), false);
+    }
+  });
+
   it('is neither listed nor read: the helper class on a read-only server', async () => {
     const view = await viewOf(fullReadOnlyToolSet);
     const uri = workaroundUri('helper-class');

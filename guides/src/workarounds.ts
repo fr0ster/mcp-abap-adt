@@ -27,6 +27,10 @@ import {
 } from './pageTools.js';
 
 const HELPER_CLASS = { workaround: 'helper-class' } as const;
+/** The worked example of a helper class: the library script that reads a class enhancement. */
+const READ_CLASS_ENHANCEMENT = {
+  script: 'development/read-class-enhancement',
+} as const;
 
 export const WORKAROUNDS: readonly Page[] = [
   {
@@ -61,6 +65,10 @@ export const WORKAROUNDS: readonly Page[] = [
       {
         text: 'Do it all in one script and delete the class at the end, also when a step failed. Write the result as one line per value, or as JSON, so the script can parse it.',
         needs: [DELETE_CLASS],
+      },
+      {
+        text: 'A worked example of all of this, which reads the code of a class enhancement:',
+        needs: [READ_CLASS_ENHANCEMENT],
       },
       {
         text: 'Do it all in one script. Write the result as one line per value, or as JSON, so the script can parse it. The class stays on the system: name it in the answer.',

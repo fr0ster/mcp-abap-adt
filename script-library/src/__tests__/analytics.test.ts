@@ -871,6 +871,11 @@ for (const set of SETS) {
           ['root', 'PROG/P RSTDROOT'],
         ],
       );
+      const zfg = listOf(overview.objects)
+        .map(objectOf)
+        .find((entry) => entry.object === 'FUGR/F ZFG');
+      assert.equal(zfg?.holds, 'outline only, from RSTDROOT by function Z_FM');
+      assert.equal(zfg?.uri, entryOf(server, answer, 'ZFG').uri);
     });
 
     it('walks the development to its closure, and one step outside it: a request’s object in the namespace is inside, a standard one locked with it is not', async () => {

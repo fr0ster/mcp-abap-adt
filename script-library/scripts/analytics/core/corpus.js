@@ -2091,15 +2091,21 @@ function roleOf(each) {
   if (each.boundary !== true) return 'own';
   return `${ROLES_BY_TYPE[each.item.type] ?? 'object'} outside`;
 }
-/** The includes an object's units are read from, in their order. */
-const includesOf = (each) => [...new Set(each.units.flatMap((unit) => (unit.segments ?? []).map((segment) => segment.include)))];
+/** An include's name from the address a segment names (…/<name>/source/main), else the address as it is. */
+function includeName(address) {
+  const parts = String(address).split('/');
+  const at = parts.lastIndexOf('source');
+  return at > 0 ? decodeURIComponent(parts[at - 1]).toUpperCase() : String(address);
+}
+/** The includes an object's units are read from, by name, in their order. */
+const includesOf = (each) => [
+  ...new Set(each.units.flatMap((unit) => (unit.segments ?? []).map((segment) => includeName(segment.include)))),
+];
 function holdsOf(each) {
   const via = each.item.via;
-  const reached = via ? `, reached from ${via.from} by ${via.kind} ${via.name}` : '';
-  if (each.boundary === true && each.kind === undefined) {
-    return `outline only (outside the development, not followed)${reached}`;
-  }
-  return `${each.object.units} units, each with the URI of its full code${reached}`;
+  const reached = via ? `, from ${via.from.slice(via.from.indexOf(' ') + 1)} by ${via.kind} ${via.name}` : '';
+  if (each.boundary === true && each.kind === undefined) return `outline only${reached}`;
+  return `${each.object.units} units${reached}`;
 }
 const overviewEntries = results.map((each) => {
   const includes = includesOf(each);

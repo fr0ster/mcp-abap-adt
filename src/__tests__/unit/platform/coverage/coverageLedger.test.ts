@@ -119,7 +119,8 @@ describe('the coverage ledger guard', () => {
     // ListResources and DiscardResource (26.5.1), shared too: two more.
     // WriteScript (26.5.8), shared too: one more.
     // RunScripts and HandlerScriptRuns (26.6.0): two more.
-    assert.equal(new Set(served.map((tool) => tool.name)).size, 359);
+    // GetDdicFields (26.6.0): one more.
+    assert.equal(new Set(served.map((tool) => tool.name)).size, 360);
     assertEquals(of(findings, 'served-mismatch'), []);
   });
 

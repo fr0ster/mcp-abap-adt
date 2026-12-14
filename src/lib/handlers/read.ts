@@ -66,6 +66,7 @@ export {
 export { handleGetServiceDefinition } from '../../handlers/service_definition/high/handleGetServiceDefinition.js';
 export { handleGetSourcePart } from '../../handlers/source/readonly/handleGetSourcePart.js';
 export { handleGetStructure } from '../../handlers/structure/high/handleGetStructure.js';
+export { handleGetDdicFields } from '../../handlers/structure/readonly/handleGetDdicFields.js';
 export { handleGetPackageTree } from '../../handlers/system/high/handleGetPackageTree.js';
 // The metadata readers and the preview-URL tool: `part` on the compact read
 // routes to these, and a package that carries only read routes must be able to

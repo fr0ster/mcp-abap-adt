@@ -5056,6 +5056,29 @@
     ],
     "semantic": "Show the technical settings of an ABAP database table: data class, size category, buffering and logging."
   },
+  "GetDdicFields": {
+    "keywords": [
+      "read",
+      "show",
+      "list",
+      "get",
+      "fields",
+      "field list",
+      "columns",
+      "components",
+      "include",
+      "append",
+      "append structure",
+      "key fields",
+      "data element",
+      "database table",
+      "table",
+      "structure",
+      "database view",
+      "TABL"
+    ],
+    "semantic": "Show every field of an ABAP database table, structure or database view, the fields of its includes and append structures resolved, with key, data element, type, length and short text."
+  },
   "UpdateTableSettings": {
     "keywords": [
       "update",

@@ -208,6 +208,10 @@ import {
   handleGetStructure,
 } from '../../../handlers/structure/high/handleGetStructure';
 import {
+  TOOL_DEFINITION as GetDdicFields_Tool,
+  handleGetDdicFields,
+} from '../../../handlers/structure/readonly/handleGetDdicFields';
+import {
   TOOL_DEFINITION as GetStructuresList_Tool,
   handleGetStructuresList,
 } from '../../../handlers/structure/readonly/handleGetStructuresList';
@@ -354,6 +358,7 @@ export class ReadOnlyHandlersGroup extends BaseHandlerGroup {
       defineTool(GetDdl_Tool, handleGetDdl),
       defineTool(GetDomain_Tool, handleGetDomain),
       defineTool(GetTableSettings_Tool, handleGetTableSettings),
+      defineTool(GetDdicFields_Tool, handleGetDdicFields),
       defineTool(GetTableType_Tool, handleGetTableType),
       defineTool(GetTextElements_Tool, handleGetTextElements),
       defineTool(GetFunctionGroup_Tool, handleGetFunctionGroup),

@@ -37,6 +37,7 @@ import { TOOL_DEFINITION as ValidateServiceBinding } from '../../handlers/servic
 import { TOOL_DEFINITION as GetServiceDefinition } from '../../handlers/service_definition/high/handleGetServiceDefinition.js';
 import { TOOL_DEFINITION as GetSourcePart } from '../../handlers/source/readonly/handleGetSourcePart.js';
 import { TOOL_DEFINITION as GetStructure } from '../../handlers/structure/high/handleGetStructure.js';
+import { TOOL_DEFINITION as GetDdicFields } from '../../handlers/structure/readonly/handleGetDdicFields.js';
 import { TOOL_DEFINITION as GetPackageTree } from '../../handlers/system/high/handleGetPackageTree.js';
 import { TOOL_DEFINITION as GetNodeStructureLow } from '../../handlers/system/low/handleGetNodeStructure.js';
 import { TOOL_DEFINITION as GetVirtualFoldersLow } from '../../handlers/system/low/handleGetVirtualFolders.js';
@@ -99,6 +100,7 @@ export const READ_DEFINITIONS = {
   GetSourcePart,
   GetServiceBindingPreviewUrl,
   GetTable,
+  GetDdicFields,
   GetTableSettings,
   GetTableType,
   GetTextElements,

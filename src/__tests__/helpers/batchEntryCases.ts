@@ -13,6 +13,7 @@
  */
 
 import { batchEntries } from '../../lib/batch/eligibility';
+import { TABLE_DOCUMENT } from '../unit/ddicFields/elementInfoStandIn';
 import {
   SETTINGS_MEDIA_TYPE,
   settingsDocument,
@@ -147,6 +148,11 @@ const FULL: BatchEntryCase[] = [
     headers: { 'content-type': SETTINGS_MEDIA_TYPE },
   },
   { tool: 'GetMainPrograms', args: { include_name: 'INCL_A' } },
+  {
+    tool: 'GetDdicFields',
+    args: { object_name: 'TAB_A' },
+    body: TABLE_DOCUMENT,
+  },
   {
     tool: 'GetMessageClassMessage',
     args: { message_class_name: 'MSAG_A', msgno: '001' },

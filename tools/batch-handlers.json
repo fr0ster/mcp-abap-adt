@@ -1028,6 +1028,12 @@
     "sends": "one request: GET the table's technical settings document"
   },
   {
+    "tool": "GetDdicFields",
+    "set": "core",
+    "handler": "src/handlers/structure/readonly/handleGetDdicFields.ts#handleGetDdicFields",
+    "sends": "one request: GET the object's element info"
+  },
+  {
     "tool": "GetMainPrograms",
     "set": "core",
     "handler": "src/handlers/include/readonly/handleGetMainPrograms.ts#handleGetMainPrograms",

@@ -1823,6 +1823,20 @@ export interface IServerObjectOutline {
 }
 
 /**
+ * A structure's element info (`GET /sap/bc/adt/ddic/elementinfo?path=`): one
+ * GET, the document as it came — every component of a table, structure or
+ * database view, includes and appends resolved (adt-clients'
+ * `getStructureElementInfo`, read by adt-strategies'
+ * `readStructureElementInfo`).
+ */
+export interface IServerStructureElementInfo {
+  getStructureElementInfo<E extends IAdtError = IAdtError>(
+    structureName: string,
+    options?: { accept?: string } & IAdtAnalyseOptions<E>,
+  ): Promise<IAdtResponse<string, E>>;
+}
+
+/**
  * The repository search of variant `V`: `IAdtObjectSearch`'s member, its
  * filter the search names every variant of `V` takes
  * (`IAdtSearchObjectsParamsOf<V>`, interfaces-adt 24) — a name of the
@@ -1893,7 +1907,8 @@ export type UtilsApi<
   > &
   ObjectAccess<ReturnType<R['source']>, ReturnType<R['metadata']>> &
   IAdtObjectProperties<ReturnType<R['objectProperties']>> &
-  IServerObjectOutline;
+  IServerObjectOutline &
+  IServerStructureElementInfo;
 
 export type IServerAdtClient<V extends AdtVariant = AdtModernVariant> =
   ServedOn<

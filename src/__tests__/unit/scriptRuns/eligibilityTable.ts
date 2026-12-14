@@ -148,6 +148,7 @@ export const ADMITTED: ReadonlySet<string> = new Set([
   'GetClassVersionSource',
   'GetClassVersions',
   'GetDataElement',
+  'GetDdicFields',
   'GetDdl',
   'GetDdlVersionDiff',
   'GetDdlVersionSource',

@@ -1759,6 +1759,12 @@
   },
   {
     "group": "readonly",
+    "name": "GetDdicFields",
+    "inputs": "object_name*",
+    "available_in": "cloud, onprem"
+  },
+  {
+    "group": "readonly",
     "name": "GetTextElements",
     "inputs": "object_kind*, object_name*, parts, version",
     "available_in": "cloud, onprem"

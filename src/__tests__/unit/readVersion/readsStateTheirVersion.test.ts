@@ -94,6 +94,9 @@ const NOT_A_READ = [
   '/mainprograms',
   // The stored ATC results: check results, not an object's source.
   '/atc/results',
+  // A structure's element info: the resolved field list, an address with no
+  // version of its own (adt-clients' getStructureElementInfo sends none).
+  '/ddic/elementinfo',
 ];
 
 /**
@@ -121,6 +124,7 @@ const NO_OBJECT_READ: Readonly<Record<string, string>> = {
   ActivateTableType: 'activates',
   ActivateTypeGroup: 'activates',
   GetMainPrograms: "lists an include's main programs (no version to state)",
+  GetDdicFields: 'reads the element info (no version to state)',
   ListATCResults: 'lists the stored ATC results',
   AddTransportObject: 'works on transport requests',
   CheckBehaviorDefinition: 'runs a syntax check',

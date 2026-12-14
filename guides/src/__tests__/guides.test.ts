@@ -398,9 +398,13 @@ describe('the instruction lines', () => {
     for (const setKind of ['core', 'compact'] as const) {
       const lines = provider.instructionLines?.(setKind) ?? [];
       assert.equal(lines.length, 5);
+      assert.ok(
+        lines[0]?.startsWith('Start here, before any other tool call:'),
+      );
       assert.ok(lines[0]?.includes('mcp-abap://guide/index'));
-      assert.ok(lines[0]?.includes('use cases'));
-      assert.ok(lines[1]?.includes('mcp-abap://guide/scripts'));
+      assert.ok(lines[1]?.includes('mcp-abap://guide/index'));
+      assert.ok(lines[1]?.includes('use cases'));
+      assert.ok(lines[2]?.includes('mcp-abap://guide/scripts'));
     }
   });
 });

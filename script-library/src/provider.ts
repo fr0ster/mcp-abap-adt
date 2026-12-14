@@ -83,6 +83,14 @@ function servedOf(
   };
 }
 
+/** The analytics scripts an analysis chains, in order: the instruction line names them where the library holds all. */
+const ANALYSIS_CHAIN = [
+  'corpus',
+  'call-graph',
+  'dependency-graph',
+  'excerpt',
+] as const;
+
 /** The script library: a `ResourceProvider` of `@mcp-abap-adt/lib`. Its defaults are the shipped scripts and use texts. */
 export function scriptLibraryProvider(
   options: LibraryOptions = {},
@@ -133,8 +141,21 @@ export function scriptLibraryProvider(
             SCRIPT_MIME,
           );
     },
-    instructionLines: () => [
+    instructionLines: (setKind) => [
       '`ListResources` with query `library` lists the script library groups this server offers.',
+      // The analysis chain, where the library holds its scripts for the set.
+      ...(ANALYSIS_CHAIN.every((name) =>
+        scripts.some(
+          (script) =>
+            script.group === 'analytics' &&
+            script.name === name &&
+            script.set === setKind,
+        ),
+      )
+        ? [
+            `An analysis starts with the analytics scripts, which read the code once into resources: ${LIBRARY_PREFIX}analytics/corpus.js from the object as its \`root\`, then call-graph.js and dependency-graph.js on the corpus index, then excerpt.js for the lines that prove each claim; their arguments are in the catalog ${LIBRARY_PREFIX}analytics. Read what their answers name instead of reading the same code again.`,
+          ]
+        : []),
     ],
   };
 }

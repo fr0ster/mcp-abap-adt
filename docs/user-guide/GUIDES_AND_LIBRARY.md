@@ -92,8 +92,12 @@ values the tool's registered schema still offers (its `enum`, or its `const` whe
 use case or workaround leaves out whole a step whose tool, value, hint or workaround is not served
 and links only to what is, a page whose purpose is not served is not listed, and a guide with
 nothing left is neither listed nor read ([Access restrictions](ACCESS_RESTRICTIONS.md#guides)). The server's
-instructions add two lines for the guides: where the index is, with its layers, and that the
-`scripts` guide names the way to work.
+instructions add the guides' lines, the entry step first: before any other tool call, read the
+task's use case (`explain-report`, `change-impact`, the others in the index) and, where the library
+is served, the analytics catalog — then where the index is, with its layers, and that the `scripts`
+guide names the way to work. The library adds the analysis chain where it holds its scripts:
+`corpus.js` from the object as its `root`, then `call-graph.js` and `dependency-graph.js` on the
+corpus index, then `excerpt.js` for the lines.
 
 ## The guide tools: FindGuide, ReadGuide, FindTool
 
@@ -754,7 +758,7 @@ Every binary of this repository — stdio, Streamable HTTP and SSE; core, compac
 Hidden, nothing of the library is listed, read or run: its catalogs leave `ListResources` and
 `resources/list`, and a library URI answers `resource_not_available` to `ReadResource`, to the run
 tool by `script_uri` and to a script's sub-run (natively, "resource not found"). The guides stay;
-the server's instructions lose the library's line. Any other value stops the start in fixed words,
+the server's instructions lose the library's lines. Any other value stops the start in fixed words,
 `Invalid --script-library: must be on, off, true or false`, without repeating it
 ([CLI options](CLI_OPTIONS.md), [YAML config](../configuration/YAML_CONFIG.md)).
 

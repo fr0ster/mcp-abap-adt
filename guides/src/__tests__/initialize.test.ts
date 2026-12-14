@@ -59,6 +59,30 @@ describe('initialize', () => {
     }
   });
 
+  it('the entry step comes before every other guidance line and names the use cases and the analytics catalog', async () => {
+    const { instructions } = await initialized();
+    const lines = instructions.split('\n');
+    const entry = lines.findIndex((line) =>
+      line.startsWith('Start here, before any other tool call:'),
+    );
+    assert.ok(entry >= 0, instructions);
+    const guidance = lines.findIndex((line) => line.includes('mcp-abap://'));
+    assert.equal(entry, guidance, instructions);
+    for (const piece of [
+      'mcp-abap://guide/usecase/analytics/explain-report',
+      'mcp-abap://guide/usecase/analytics/change-impact',
+      'mcp-abap://library/analytics',
+    ]) {
+      assert.ok(lines[entry]?.includes(piece), `${piece}\n${lines[entry]}`);
+    }
+    // The library names the analysis chain and its catalog.
+    const chain = lines.find((line) => line.includes('corpus.js'));
+    assert.ok(chain !== undefined, instructions);
+    for (const piece of ['`root`', 'call-graph.js', 'excerpt.js']) {
+      assert.ok(chain.includes(piece), `${piece}\n${chain}`);
+    }
+  });
+
   it('the server describes itself and where its guidance starts', async () => {
     const { description } = await initialized();
     assert.ok(description !== undefined);

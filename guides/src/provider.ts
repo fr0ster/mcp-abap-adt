@@ -679,9 +679,13 @@ export function guidesProvider(options: GuidesOptions = {}): ResourceProvider {
       // tool may be denied ("where served"), naming pages that always
       // exist beside the guides.
       return [
+        `Start here, before any other tool call: read the use case of the task with ReadResource — ${GUIDE_PREFIX}usecase/analytics/explain-report (what a program does), ${GUIDE_PREFIX}usecase/analytics/change-impact (the impact of a change), the others in ${GUIDE_PREFIX}index —, even where you can call every tool yourself${
+          library === undefined
+            ? ''
+            : ', and for an analysis the catalog of ready scripts, mcp-abap://library/analytics'
+        }; then follow the use case's steps. Do not read a program's source whole before that.`,
         `Guides: ${GUIDE_PREFIX}index lists them by layer — use cases for typical tasks, tool hints by object class, workarounds for what no tool does.`,
-        `Read ${GUIDE_PREFIX}scripts first: it names the way to work here, scripts (${run}) before direct tool calls.`,
-        `For an analysis or any other multi-step task, first read its use case with ReadResource — ${GUIDE_PREFIX}usecase/analytics/explain-report (what a program does) or ${GUIDE_PREFIX}usecase/analytics/change-impact (the impact of a change) —, even where you can call every tool yourself; the others are in ${GUIDE_PREFIX}index.`,
+        `Read ${GUIDE_PREFIX}scripts next: it names the way to work here, scripts (${run}) before direct tool calls.`,
         `To find guidance: start from the use case nearest the task (FindGuide finds it from words of the task, where served; else ListResources with query); open only the tool hints that use case names; pick a tool with FindTool by action, object or use case, where served, or with ${GUIDE_PREFIX}tool-search${
           library === undefined
             ? ''

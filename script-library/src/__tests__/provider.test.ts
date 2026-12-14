@@ -101,6 +101,17 @@ describe('the script library: what a view serves', () => {
       assert.deepEqual(empty.instructionLines?.(setKind), [
         '`ListResources` with query `library` lists the script library groups this server offers.',
       ]);
+      // The shipped library holds the analysis chain: its line names it.
+      const lines = scriptLibraryProvider().instructionLines?.(setKind) ?? [];
+      assert.equal(lines.length, 2);
+      for (const piece of [
+        'mcp-abap://library/analytics/corpus.js',
+        '`root`',
+        'call-graph.js',
+        'excerpt.js',
+      ]) {
+        assert.ok(lines[1]?.includes(piece), `${piece}\n${lines[1]}`);
+      }
     }
   });
 

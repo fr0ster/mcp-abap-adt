@@ -101,6 +101,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **lib types** (2026-12-12): `ToolSet.kind`, `StreamableHttpSurface.kind` and `BINARIES` are widened to `BinaryKind` and `BinaryInventory` (the tiny kinds have stdio and Streamable HTTP binaries only), and `StreamableHttpSurface.binaries.sse` is `string | undefined`.
   - **Migrating:** code that assumed every kind has an SSE binary now checks `binaries.sse` for `undefined` (the tiny kinds have none), and code that switched over `ToolSet.kind` or `StreamableHttpSurface.kind` as the four former kinds handles `BinaryKind`, which adds `tiny` and `tiny-ro`.
 - **Dependencies** (2026-12-14): `@mcp-abap-adt/adt-clients` `^49.4.0` (the version reads of the include, the function group and the service binding, and the version lists of the domain and the data element, on premise), `@mcp-abap-adt/adt-strategies` `^0.30.6` and `@mcp-abap-adt/interfaces-adt` `^34.7.0` (root, `server-runtime`, `compact-modify`), from the registry.
+- **The package description no longer names an embeddable MCP server** (2026-12-14): `@mcp-abap-adt/lib`'s `package.json` description, the README's package table and the installation guide say an application puts the tools on its own MCP server (`HandlerExporter`) or subclasses the server base (`BaseMcpServer`), as `EmbeddableMcpServer` is removed.
 - **Release** (2026-12-12): `scripts/publish-all.sh` and `scripts/verify-registry.mjs` read the package list and its order from `tools/release-dirs.json` (23 packages).
 
 ### Removed

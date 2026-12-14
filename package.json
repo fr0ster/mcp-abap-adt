@@ -232,7 +232,7 @@
     "service-key"
   ],
   "author": "Oleksii Kyslytsia <oleksij.kyslytsja@gmail.com>",
-  "description": "ADT tool handlers and an embeddable MCP server for SAP ABAP on premise (ECC, S/4HANA) and SAP BTP ABAP Cloud: CRUD of ABAP, DDIC, CDS and RAP objects, where-used, ATC, unit tests, transports, the ABAP and AMDP debugger, the abapGit tools (link, pull, stage, push, through the system's ADT abapGit service), MCP prompts and access restrictions (deny lists, allowed packages, requests and tables), the data tools off by default. The standalone server is @mcp-abap-adt/core.",
+  "description": "ADT tool handlers for SAP ABAP on premise (ECC, S/4HANA) and SAP BTP ABAP Cloud: CRUD of ABAP, DDIC, CDS and RAP objects, where-used, ATC, unit tests, transports, the ABAP and AMDP debugger, the abapGit tools (link, pull, stage, push, through the system's ADT abapGit service), MCP prompts and access restrictions (deny lists, allowed packages, requests and tables), the data tools off by default. An application puts the tools on its own MCP server (HandlerExporter) or subclasses the server base (BaseMcpServer); the standalone server is @mcp-abap-adt/core.",
   "license": "Apache-2.0",
   "publishConfig": {
     "access": "public"

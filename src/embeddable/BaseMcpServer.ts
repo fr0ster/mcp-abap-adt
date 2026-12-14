@@ -1070,7 +1070,7 @@ export abstract class BaseMcpServer extends McpServer {
      * (`buffer.scope(<session key>)`), read through as given in place of an
      * instance's own buffer: every instance the host hands the same scope
      * reads the same kept texts, whatever connection each call carries. Set
-     * by an embedder (`EmbeddableMcpServer`'s `readBuffer`); with it,
+     * by the host that keeps the scope; with it,
      * `readBuffer` is not read.
      */
     readBufferScope?: ReadBufferScope | undefined;

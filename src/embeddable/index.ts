@@ -271,8 +271,7 @@ export {
 } from '../lib/scriptRuns/index.js';
 /**
  * `SearchSource`'s strategies, the consumer's: passed as
- * `EmbeddableMcpServer`'s (or `HandlerExporter`'s) `sapAnswerStrategy` and
- * `lineMatchStrategy` options; absent, the shipped ones answer.
+ * `HandlerExporter`'s `sapAnswerStrategy` and `lineMatchStrategy` options; absent, the shipped ones answer.
  *
  * - The SAP-answer strategy (DO22): what a SAP answer to a failed read leads
  *   to, at its place. Only SAP answers reach it — a credential refusal ends
@@ -299,7 +298,7 @@ export { sessionKeepAliveMsOf } from '../lib/sessionKeepAlive.js';
 /**
  * The source-parts reads' analyzer (`docs/architecture/SOURCE_PARTS.md`),
  * the consumer's: passed as the `codeAnalyzer` option of
- * `EmbeddableMcpServer` (or `HandlerExporter`); absent, the shipped one,
+ * `HandlerExporter`; absent, the shipped one,
  * `shippedCodeAnalyzer` (`@mcp-abap-adt/adt-code-analyzer`'s
  * `AdtCodeAnalyzer`), answers. A factory builds the analyzer of one call
  * over the members its `client` argument builds.
@@ -309,7 +308,7 @@ export { shippedCodeAnalyzer } from '../lib/sourceParts/codeAnalyzer.js';
  * The read buffer (ARCHITECTURE.md "Transport Servers"): an embedder keeps
  * one `InstanceReadBuffer` per long session and hands its scope
  * (`ReadBufferScope`, `buffer.scope(<ReadBufferScopeKey>)`) to every
- * `EmbeddableMcpServer` of the session as `readBuffer`; the binaries'
+ * server instance of the session as `readBuffer`; the binaries'
  * hosts give each instance its own, `readBufferMaker` their maker of it.
  */
 export {
@@ -329,7 +328,7 @@ export type {
  * instances last one request each and that routes by `state_handle` gives
  * every instance `new HeldLocks({ routedByStateHandle: true })` and
  * `new LongSession()` beside `stateHandleArgument: true`, as the `http`
- * transport does (ARCHITECTURE.md, "EmbeddableMcpServer": the long session).
+ * transport does (ARCHITECTURE.md, "The long session").
  */
 export { HeldLocks, type HeldLocksOptions } from '../lib/state/heldLocks.js';
 /**

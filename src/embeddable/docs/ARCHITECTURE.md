@@ -11,9 +11,8 @@ credentials from one place only:
 | `StdioServer` | `@mcp-abap-adt/core` (bin `mcp-abap-adt`) | the one destination the process serves, through the auth broker |
 | `StreamableHttpServer` | `@mcp-abap-adt/http` (bin `mcp-abap-adt-http`) | each request's `x-sap-*` headers |
 | `SseServer` | `@mcp-abap-adt/sse` (bin `mcp-abap-adt-sse`) | the `x-sap-*` headers of the `GET` that opens each SSE connection |
-| `EmbeddableMcpServer` | `@mcp-abap-adt/lib` | the connection the host injects, used as given |
 
-The handlers, the tool sets and the failure reader are lib's, and every server shares them.
+The handlers, the tool sets and the failure reader are lib's, and every server shares them. An application that embeds the tools uses `HandlerExporter` (`@mcp-abap-adt/lib/handlers`); lib ships no server class for it.
 
 ## BaseMcpServer
 
@@ -77,7 +76,7 @@ A server sets its context with `setConnectionContext(context)`:
 - `StreamableHttpServer` sets it per request, with `headerContext(req.headers)` from
   `@mcp-abap-adt/lib/http-transport`. A pooled instance also gets it on every request it serves.
 - `SseServer` sets it once per SSE connection, from its `GET`.
-- `EmbeddableMcpServer` sets it at construction, `{ kind: 'injected', connection }`.
+- A `BaseMcpServer` subclass that holds a connection the host gave sets it at construction, `{ kind: 'injected', connection }`.
 
 Setting it reads nothing and sends nothing.
 
@@ -204,7 +203,7 @@ named by its handle (`stateHandle`). Held state ends after `stateIdleMinutes` wi
 option `NO_IDLE_BOUND` (exported from `@mcp-abap-adt/lib/embeddable` and `@mcp-abap-adt/lib/state`)
 states none: no timer is ever armed — the stdio server states it, because its life and its state are
 the client's (Streamable HTTP and SSE keep their bound). An embedder states it the same way
-(`new EmbeddableMcpServer({ connection, stateIdleMinutes: NO_IDLE_BOUND })`, 26.5.7) when it keeps
+(`stateIdleMinutes: NO_IDLE_BOUND` on its `BaseMcpServer`, 26.5.7) when it keeps
 an instance as long as a session of its own: the instance's state then lasts as long as the
 embedder keeps it, and ends when the embedder closes the instance. It also ends through its own stop tool, `dispose()` / `shutdownState()`, or the
 system. `idle()` resolves when every tool call of the instance has settled.
@@ -228,14 +227,14 @@ one part (an unlock, a debug stop), keeps the key; a new session inherits nothin
 pass must hold every store of yours (`sessionStoresOf({ scriptRunOwner, backgroundRuns })` lists
 the run owner's and the strategy's; add your `IResourceStore`). **Admission by the long session:**
 an instance given `stateHandleArgument: true` and a `LongSession` (the `http` transport's pooled
-instances; an `EmbeddableMcpServer` given both options, since 26.5.6) refuses a call that creates
+instances; a `BaseMcpServer` given both options, since 26.5.6) refuses a call that creates
 state (each `HandlerEntry` declares it: `createsState`) when its host stated that the request
 carried no handle (`useRequestHandle(false)`, the default) — `long_session_required`, nothing sent;
 a call whose request carried one reaches it only while its long session is open, else it is
 answered `state is not available`, nothing sent. An instance given a `LongSession` without
 `stateHandleArgument` admits every call, but opens its session (`SessionOpen`) before
 `CreateReadEnvelope` or a run, since outside the session there is no key. What the host does
-around these instances: [EmbeddableMcpServer → The long session](#the-long-session-statehandleargument-and-longsession).
+around these instances: [The long session](#the-long-session-statehandleargument-and-longsession).
 
 ### How an instance ends
 
@@ -478,7 +477,7 @@ their answers are kept is the host's: a strategy.
 - **`SearchSource`'s strategies** (DO22, DO24): `sapAnswerStrategy` (what a SAP
   answer to a failed read leads to; only SAP answers reach it — a credential
   refusal ends the call, a failed envelope and anything else are thrown) and
-  `lineMatchStrategy` (which lines are hits), options of `EmbeddableMcpServer`
+  `lineMatchStrategy` (which lines are hits), options of `BaseMcpServer`
   (and `StdioServer`, `StreamableHttpServer`, `SseServer`, whose launchers pass
   the shipped `skipSapAnswers` and `substringLineMatch`), put by `BaseMcpServer`
   into every context it builds and kept in every derived one (a long call's
@@ -509,7 +508,7 @@ their answers are kept is the host's: a strategy.
   nothing), no process-wide limit, no TTL; the handle is the host's
   `prefix` (an instance id) and 128 random bits as hex. Created by each launcher and handed to its
   instances (`backgroundRuns` on `StdioServer`, `StreamableHttpServer`, `SseServer`,
-  `EmbeddableMcpServer`, `BaseMcpServer`); no module global, and no default: an instance without
+  `BaseMcpServer`); no module global, and no default: an instance without
   one answers `background_runs_unavailable` to `background: true` (checked before any connection)
   and to the three tools.
 - **The run** (`startBackgroundRun`, `src/lib/backgroundRuns/run.ts`), from the tool wrapper:
@@ -612,30 +611,6 @@ which an embedder installs only to offer scripts (it installs on Node 22; script
   not sent, and a lock held with no release (`hold(handle)`), is recorded in the run's
   `cleanup_failures`, and the logoff still runs; a lock whose session SAP ended went with it and
   is not recorded. The same holds on the exporter paths.
-- **The options of `EmbeddableMcpServer`** (deprecated in 26.3.0: give the script runs to the
-  exporter instead — [see below](#script-runs-the-exporters-channels-and-the-strategy-2630); this
-  option keeps working as in 26.2.0):
-
-  ```typescript
-  import { scriptRunOwner } from '@mcp-abap-adt/script-runs';
-
-  const scriptRuns = scriptRunOwner(); // once per process; undefined before Node 22.13
-
-  const server = new EmbeddableMcpServer({
-    connection,
-    freshConnection: async () => buildMyConnection(), // each run opens its own connection
-    ...(scriptRuns !== undefined && {
-      scriptRuns: { owner: scriptRuns, tools: 'full', scope: 'all' },
-    }),
-  });
-  ```
-
-  `tools` states which script-run tools are added beside a registry that carries none: `'full'`
-  (`RunScript`, `StopScript`, `GetScriptRun`) or `'compact'` (`HandlerScriptRun`,
-  `HandlerScriptStop`, `HandlerScriptGet`); `scope: 'reads'` tags `RunScript` `[read-only]`, for
-  a registry whose tools change nothing. The server infers neither from the registry's names. **A
-  statement beside a registry that already carries the script tools** (every shipped set does) is
-  ignored: that registry is served as it is.
 - **A run belongs to the long session that started it** (26.5.1): the instance's session, by its
   session key. Runs are kept, read and stopped per session — give each of your users an instance
   (a session) of its own; two sessions never see each other's runs, whatever their SAP user.
@@ -753,9 +728,9 @@ The user's view is [Script runs](../../../docs/user-guide/SCRIPT_RUNS.md#resourc
 The user's view is [Guides and the script library](../../../docs/user-guide/GUIDES_AND_LIBRARY.md).
 
 - **`instructionsFor(setKind, providers): string`** (`@mcp-abap-adt/lib/embeddable`): the server's `instructions` — a fixed opening line (where resources are listed, searched and read, and that the run tool of `setKind`, `RunScript` or `HandlerScriptRun`, runs a script by `script_uri`), then each provider's `instructionLines(setKind)`, one per line. The SDK fixes `instructions` when the server is constructed, so it is built from constructor inputs only, never from the access view: no tool list.
-- **`BaseMcpServer`** sends them at initialize: from its new option **`toolSetKind?: 'core' | 'compact'`** and `resourceProviders`. The family is resolved once, at construction — `toolSetKind`; absent, compact when `scriptRunTools.tools` is, else core — and both the instructions and the provider view name it. Give `toolSetKind` the registry's family, **`toolSetKindOf(registry)`** (`@mcp-abap-adt/lib/handlers`: the family `registryOf` declares, else `undefined`): `registerHandlers` runs after construction, so the instructions cannot read it there. `EmbeddableMcpServer` and the server-runtime classes pass their registry's family themselves. Every server now answers initialize with `instructions`; without providers it is the opening line alone. `EmbeddableMcpServer` gets no new option.
+- **`BaseMcpServer`** sends them at initialize: from its new option **`toolSetKind?: 'core' | 'compact'`** and `resourceProviders`. The family is resolved once, at construction — `toolSetKind`; absent, compact when `scriptRunTools.tools` is, else core — and both the instructions and the provider view name it. Give `toolSetKind` the registry's family, **`toolSetKindOf(registry)`** (`@mcp-abap-adt/lib/handlers`: the family `registryOf` declares, else `undefined`): `registerHandlers` runs after construction, so the instructions cannot read it there. A `BaseMcpServer` subclass and the server-runtime classes pass their registry's family themselves. Every server now answers initialize with `instructions`; without providers it is the opening line alone. A server that takes no provider gets no new option.
 - **`registerNativeResources(server, port, view, transport)`**: the protocol's `resources/list` and `resources/read` on `server`, answered through `port()` (a `ResourceTools`, `resourceTools(…)`, made per request inside the request's signal) — `resources/list` as `{ uri, name: uri, description, mimeType }` per entry, `resources/read` as the entry's text and MIME type. `resources/list` is registered only where `ListResources` is in `view.modelTools`, `resources/read` only where `ReadResource` is; otherwise the method answers "method not found" (`-32601`), and with neither no resources capability is declared. A URI nobody serves is `RESOURCE_NOT_FOUND` (`-32002`). No subscription, no paging, no templates. `transport` is `'stdio' | 'http' | 'sse'` (`NativeResourcesTransport`): on `http` and `sse` hand it a `providers-only` port; only provider entries (`scope` `provider`) are listed or read there whatever the port holds. Call it after the tools are registered and before the server connects (the SDK takes capabilities only before).
-- **`BaseMcpServer`** registers them itself after `registerHandlers`, where it serves resources (a store or providers), through its tools' port; its new option **`nativeResources?: 'stdio' | 'http' | 'sse' | false`** says how. Absent, `http` or `sse`: the providers' entries alone — a native request names no session (over Streamable HTTP a session is named only by its `state_handle`), so no written resource is listed or read, session, global or operator, even to a request with a valid `x-mcp-state-handle`. `stdio` is an explicit opt-in for a host whose instance is one session: the native methods are then answered inside it — the session's written resources and the providers' entries, as `ListResources` answers. `false`: none. A method is served only where the model's tool of that name is the server's own — a `ResourceHandlersGroup` tool answering through the port the native methods use (`answersThroughPort`) —, decided for list and read separately: a `ListResources` or `ReadResource` a registry serves itself (a handler group of its own, or `registerAllTools`) answers as that registry decides, so its native method is not served. `EmbeddableMcpServer` serves no native resources (it takes no provider, and gets no new option). The server-runtime classes: stdio passes `stdio`, Streamable HTTP `http`, SSE `sse`; their options (`StdioServerOptions`, `StreamableHttpServerOptions`, `SseServerOptions`) take `resourceProviders`.
+- **`BaseMcpServer`** registers them itself after `registerHandlers`, where it serves resources (a store or providers), through its tools' port; its new option **`nativeResources?: 'stdio' | 'http' | 'sse' | false`** says how. Absent, `http` or `sse`: the providers' entries alone — a native request names no session (over Streamable HTTP a session is named only by its `state_handle`), so no written resource is listed or read, session, global or operator, even to a request with a valid `x-mcp-state-handle`. `stdio` is an explicit opt-in for a host whose instance is one session: the native methods are then answered inside it — the session's written resources and the providers' entries, as `ListResources` answers. `false`: none. A method is served only where the model's tool of that name is the server's own — a `ResourceHandlersGroup` tool answering through the port the native methods use (`answersThroughPort`) —, decided for list and read separately: a `ListResources` or `ReadResource` a registry serves itself (a handler group of its own, or `registerAllTools`) answers as that registry decides, so its native method is not served. A server that takes no provider serves no native resources, and gets no new option. The server-runtime classes: stdio passes `stdio`, Streamable HTTP `http`, SSE `sse`; their options (`StdioServerOptions`, `StreamableHttpServerOptions`, `SseServerOptions`) take `resourceProviders`.
 - **`HandlerExporter`** gains **`instructions(): string`** (`instructionsFor('core', resourceProviders)`) and **`registerNativeResources(server, transport)`**: after `registerOnServer(server, …)`, it registers the native methods on that server with that registration's view and its session-bound port — the session key kept inside, never handed to you. Nothing is registered where `registerOnServer` registered no resource tool on that server. Pass `instructions()` as `instructions` to your `McpServer`'s constructor:
 
 ```typescript
@@ -774,7 +749,7 @@ await server.connect(transport);
 ### Script resources
 
 Supply a store to `scriptRunOwner({ resources: store })` and use that owner in
-`HandlerExporterOptions.scriptRuns`. An `EmbeddableMcpServer` given `createRegistry()` then serves
+`HandlerExporterOptions.scriptRuns`. A `BaseMcpServer` given `createRegistry()` then serves
 the resource tools; since 26.5.2 so do the exporter's own paths — `getHandlerEntries()` hands
 them out and `registerOnServer()` registers them (asking no connection provider), each call bound
 to the long session that entry list or server began, `RunScript` takes `script_uri` where
@@ -897,7 +872,7 @@ Given, `getHandlerEntries()` hands out `RunScript`, `StopScript` and `GetScriptR
 the exporter has no compact groups) — and, with `owner.resources`, the resource tools
 ([Script resources](#script-resources)) —, `registerOnServer(server, connectionProvider)` registers them,
 and `createRegistry()` carries the configuration (`scriptRunConfiguration()`), so an
-`EmbeddableMcpServer` given that registry serves them with this owner and strategy.
+`BaseMcpServer` given that registry serves them with this owner and strategy.
 `createRegistry().registerAllTools(mcpServer)` on a plain `McpServer` registers none: it has no
 connection provider, so it keeps no runs. Absent, no path offers a script tool. `deniedActions`, `allowedActions` and `defaultAction`
 apply to the three as to any tool while no `scriptOnlyActions` are given; beside a script-only
@@ -971,7 +946,7 @@ error first), keeps the first registration's session and leaves its tools and re
   `list` that throws, or an answer whose `tools` is not an array or whose `call` is not a function
   refuses the start with nothing reserved (`script_tool_name_conflict`,
   `script_tools_unavailable`). While `list` is pending, on the exporter paths the starting request's
-  cancellation ends the start `The request was cancelled.`; on a server (`EmbeddableMcpServer`) a tool call
+  cancellation ends the start `The request was cancelled.`; on a server (`BaseMcpServer`) a tool call
   is not cancelled by the client (as for every tool there), so a pending `list` ends with the session's
   close or the process's shutdown. Nothing is reserved either way. Reaching other systems is your tools' matter, on your own authority.
 - **`ScriptToolAnswer`** is what every library tool gives a script: `{ content: { type: 'text'; text
@@ -1053,7 +1028,7 @@ error first), keeps the first registration's session and leaves its tools and re
   locks held in the ended session are gone, and SAP's answer reaches the script as it reaches a
   model. Before 26.5.1 runs on the exporter paths were bound to no session and any channel of the
   same owner read them.
-- **The server channel and precedence.** An `EmbeddableMcpServer` given a registry whose
+- **The server channel and precedence.** A `BaseMcpServer` given a registry whose
   `scriptRunConfiguration()` answers a configuration reads it once, before its base constructor, and
   that owner and strategy decide; a script then reaches the tools its registry registers in
   `registerAllTools` that a run's `embedderTools.list` offers — the 26.2.0 limit that no script reaches a
@@ -1061,16 +1036,11 @@ error first), keeps the first registration's session and leaves its tools and re
   `embedderTools`. A registry whose three tools were all denied lists none, and no option restores
   one. The server's `scriptRunPrincipal` is deprecated and not read (26.5.1): a run is its
   instance's session's.
-- **Migration from the 26.2.0 option.** `EmbeddableMcpServerOptions.scriptRuns` (`EmbedderScriptRuns`)
-  is `@deprecated` and works as before: no strategy asked, no embedder tools, the shipped sets and the
-  launchers untouched. Move to the exporter: give `{ owner, tools: defaultScriptTools() }` (or your
-  strategy) to `HandlerExporter({ …, scriptRuns })`, hand the server `exporter.createRegistry()` and
-  drop `scriptRuns` from the server's options; `tools: 'full' | 'compact'` and `scope` fall away (the
-  exporter serves the full names, and the scope follows the registry). `scriptRunPrincipal` is not
-  read since 26.5.1: drop it. An
-  embedder that still passes both gets the registry's owner and strategy, the option is not read,
-  and one `warn` line says so at construction: `scriptRuns is deprecated and not read: the registry
-  carries the script runs of its HandlerExporter`.
+- **The 26.2.0 option is gone.** The server option `scriptRuns` (`{ owner, tools, scope }`) of 26.2.0,
+  deprecated in 26.3.0, left with the server class that took it. Give `{ owner, tools: defaultScriptTools() }`
+  (or your strategy) to `HandlerExporter({ …, scriptRuns })`; `tools: 'full' | 'compact'` and `scope` fall
+  away (the exporter serves the full names, and the scope follows the registry). `scriptRunPrincipal` is
+  not read since 26.5.1: drop it.
 
 ### Batch mode: the owner
 
@@ -1105,7 +1075,7 @@ creates.
   the batch; no part's rejection is left unhandled.
 - **Who creates it.** core's launcher, one for its one instance (`StdioServer`'s `batch`);
   `StreamableHttpServer` and `SseServer` take `batch?: { keepRawParts }` and create one per pooled
-  instance (`createPerRequestServer`) / per SSE connection; `EmbeddableMcpServer` takes the
+  instance (`createPerRequestServer`) / per SSE connection; a `BaseMcpServer` takes the
   embedder's. `keepRawParts` is `--batch-keep-raw-parts` / `MCP_BATCH_KEEP_RAW_PARTS` / YAML
   `batch.keepRawParts` (`BATCH_KEEP_RAW_PARTS_ROW`, in every binary's table; default `false`).
   Absent, the batch tools answer `batch_mode_unavailable`.
@@ -1202,32 +1172,25 @@ await server.start();
   ended. `stop()`, for an embedder: the instance close of every connection, joined where one is
   already closing.
 
-### EmbeddableMcpServer (`@mcp-abap-adt/lib`): the consumer's connection
+### The consumer's connection (`@mcp-abap-adt/lib`)
+
+An application that has its own connection hands it to `HandlerExporter`:
 
 ```typescript
-const server = new EmbeddableMcpServer({
-  connection,                                  // used as given
-  exposition: ['readonly', 'high'],
-  systemType: 'onprem',
-  // Build a new connection with its own credential; it receives no signal.
-  freshConnection: async () => buildMyConnection(),
-  // A connection that answers no URL (RFC: getBaseUrl() answers undefined)
-  // names its system here, for its background runs; one with a URL needs none.
-  system: 'my-rfc-system',
-});
-await server.connect(transport);
+exporter.registerOnServer(mcpServer, () => connection); // used as given
 ```
 
-`system` is read only when `getBaseUrl()` answers `undefined`. Without it such a connection's
-background runs are refused `background_runs_unavailable` ("… the connection the host gave answers
-no URL, and the host stated no `system` …"); give two systems two keys, since runs are kept per
-system, client and user.
-
-`EmbeddableMcpServer` uses the connection it is given exactly as it is. It does not build a
-credential, wrap the connection or call `connect()` on it, and every tool call works on it. A
-consumer that gives credentials per request builds an `EmbeddableMcpServer` per request with its
-connection. Alternatively it mounts `StreamableHttpServer` or `SseServer` on its own app (the `app`
-option), where the header rules above hold.
+The connection is used exactly as it is. The library does not build a credential, wrap the
+connection or call `connect()` on it, and every tool call works on it; its lifetime is the
+application's. A server instance (a `BaseMcpServer` subclass) that holds a connection the host gave
+takes it as `{ kind: 'injected', connection }` (`ConnectionContext`), with an optional `system`: it is
+read only when `getBaseUrl()` answers `undefined` (RFC), and names the system of the connection's
+background runs. Without it such a connection's background runs are refused
+`background_runs_unavailable` ("… the connection the host gave answers no URL, and the host stated no
+`system` …"); give two systems two keys, since runs are kept per system, client and user. A consumer
+that gives credentials per request builds a server instance per request with its connection.
+Alternatively it mounts `StreamableHttpServer` or `SseServer` on its own app (the `app` option),
+where the header rules above hold.
 
 #### The long session (`stateHandleArgument` and `longSession`)
 
@@ -1235,25 +1198,18 @@ An embedder whose instances last one request each — its own Streamable HTTP ho
 model the long session as the `http` transport does for its pooled instances (26.5.6):
 
 ```typescript
-import {
-  closeInstance,
-  EmbeddableMcpServer,
-  HeldLocks,
-  LongSession,
-} from '@mcp-abap-adt/lib/embeddable';
-import { fullToolSet, registryOf } from '@mcp-abap-adt/lib/tool-set';
+import { closeInstance, HeldLocks, LongSession } from '@mcp-abap-adt/lib/embeddable';
 
-const server = new EmbeddableMcpServer({
-  connection,
+// The options a `BaseMcpServer` subclass passes to its base constructor. The registry
+// it serves must hold the session tools: the `http` tool sets carry
+// SessionOpen / SessionClose (compact: HandlerSession).
+const options = {
   systemType: 'onprem',
-  // The registry must hold the session tools: the `http` tool sets carry
-  // SessionOpen / SessionClose (compact: HandlerSession).
-  handlersRegistry: registryOf(fullToolSet, 'http', { dataTools: false }),
   stateHandleArgument: true,                              // every tool declares `state_handle`
   longSession: new LongSession(),                         // this instance's alone
   heldLocks: new HeldLocks({ routedByStateHandle: true }), // its refusals name `state_handle`
   transportCloseEndsSession: false,                       // a transport per request
-});
+};
 
 // Before each request is dispatched: whether it carried a handle
 // (the `x-mcp-state-handle` header, or the `tools/call`'s `state_handle`).
@@ -1311,7 +1267,7 @@ configuration.
   | injected without it, or set through `setAbapConnectionOverride` | refused with `fresh_connection_unavailable`: "This operation needs an ABAP session of its own; the connection was given by the host, which supplied no fresh-connection factory (`freshConnection`)". Nothing is sent. |
 
   The registry is a `WeakMap`, so a connection the host drops is not kept. The latest injection of
-  a connection object decides: a second `EmbeddableMcpServer` given the same object without
+  a connection object decides: a second server instance given the same object without
   `freshConnection` clears the earlier factory.
 - **Ownership passes to the server**. Once the factory returns a connection, the server
   treats it exactly like one it built:
@@ -1368,9 +1324,7 @@ export async function handleCreatePackage(context: HandlerContext, args: CreateP
   `DataHandlersGroup` (`GetSqlQuery`, `GetTableContents`), compact `compactDataEntries`
   (`HandlerGetData`) — only when the binary was started with `--enable-data-tools`; off by default
   (SAP API Policy FAQ v1.3, Q33; whether to enable them is the customer's decision).
-- **Embedders.** `EmbeddableMcpServer` builds its registry from `exposition` (`readonly`, `high`,
-  `compact`, `system`, `search`, and `data` for the data tools, which no default names), or takes
-  `handlersRegistry`. `HandlerExporter` hands the data tools out only with `includeData: true`;
+- **Embedders.** `HandlerExporter` hands the data tools out only with `includeData: true`;
   `CompactReadOnlyHandlersGroup` serves no `HandlerGetData`, `CompactDataHandlersGroup` does.
   `HandlerExporter` hands out the abapGit tools only with `includeAbapGit` (`true`: all,
   `'reads'`: the reads; since 26.5.4), and admits every call on its own paths with the server's
@@ -1387,7 +1341,7 @@ export async function handleCreatePackage(context: HandlerContext, args: CreateP
 
 ### Structured answer delivery
 
-`BaseMcpServer` and `EmbeddableMcpServer` accept `structuredContent?: boolean`
+`BaseMcpServer` accepts `structuredContent?: boolean`
 (default false). The switch is applied at the SDK registration boundary: off
 omits both the listed `outputSchema` and returned `structuredContent` over MCP.
 On pairs the variant/access-narrowed schema with its structured result, including

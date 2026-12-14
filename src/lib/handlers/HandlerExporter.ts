@@ -573,12 +573,12 @@ export interface HandlerExporterOptions extends ToolActionPolicy {
 
   /**
    * The approved git endpoints of the exporter's own paths (as
-   * `EmbeddableMcpServer`'s `abapGitEndpoints`): a call whose remote is one
+   * `BaseMcpServer`'s `abapGitEndpoints`): a call whose remote is one
    * of them, or one of its trusted aliases, goes to SAP with that
    * endpoint's credential; any other goes without one. Checked once, here:
    * an entry that cannot be an endpoint makes the constructor throw an
    * `ApprovedEndpointError` naming its place (`abapGitEndpoints: endpoint
-   * <n>`), never a value. As at `EmbeddableMcpServer`, a remote the
+   * <n>`), never a value. As at `BaseMcpServer`, a remote the
    * request context carries (the server's own HTTP or SSE transport, when
    * the exporter is called inside one of its requests) replaces this list
    * for that call. Absent: no endpoint.
@@ -602,7 +602,7 @@ export interface HandlerExporterOptions extends ToolActionPolicy {
    * guessed: without it the definitions are listed as they are and every
    * call that would reach a system is refused `system_type_required`;
    * `SAP_SYSTEM_TYPE` is not read on either path. A `createRegistry()`
-   * registry handed to a server (`EmbeddableMcpServer`, `BaseMcpServer`)
+   * registry handed to a server (`BaseMcpServer`)
    * runs in that server's contexts: the server's `systemType`, resolver,
    * rules and logger apply there, never this option.
    */
@@ -676,13 +676,13 @@ export interface HandlerExporterOptions extends ToolActionPolicy {
  * Handler Exporter - factory for creating handlers registry
  *
  * This class provides a way to create handlers registry with configurable
- * exposition levels. Use with EmbeddableMcpServer for external integration,
- * or register the tools on your own `McpServer` with `registerOnServer`,
- * each call on the connection your provider returns.
+ * exposition levels. Hand its registry to a
+ * `BaseMcpServer`, or register the tools on your own `McpServer` with
+ * `registerOnServer`, each call on the connection your provider returns.
  *
  * Usage:
  * ```typescript
- * import { HandlerExporter, EmbeddableMcpServer } from '@mcp-abap-adt/core';
+ * import { HandlerExporter } from '@mcp-abap-adt/lib/handlers';
  *
  * // Create exporter with specific handlers
  * const exporter = new HandlerExporter({
@@ -691,12 +691,8 @@ export interface HandlerExporterOptions extends ToolActionPolicy {
  *   includeHighLevel: true,
  * });
  *
- * // Use with EmbeddableMcpServer
- * const server = new EmbeddableMcpServer({
- *   connection: myConnection,
- *   systemType: 'onprem',
- *   handlersRegistry: exporter.createRegistry(),
- * });
+ * // Register the tools on your own McpServer
+ * exporter.registerOnServer(mcpServer, () => myConnection);
  * ```
  */
 export class HandlerExporter {
@@ -2054,7 +2050,7 @@ export class HandlerExporter {
   }
 
   /**
-   * Create handlers registry for use with EmbeddableMcpServer or BaseMcpServer.
+   * Create handlers registry for use with a BaseMcpServer.
    * Its tools run in the contexts that server builds: its `systemType`,
    * resolver, rules, logger and `SearchSource` strategies
    * (`sapAnswerStrategy`, `lineMatchStrategy`) are that server's options,

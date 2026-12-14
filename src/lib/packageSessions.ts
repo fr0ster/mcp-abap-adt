@@ -71,7 +71,7 @@ const hostFactories = new WeakMap<object, FreshConnectionFactory>();
 
 /**
  * Records what the host gave beside the connection it injected
- * (`EmbeddableMcpServer`'s `freshConnection`): its factory, or none. The
+ * (a server's `freshConnection`): its factory, or none. The
  * latest injection of a connection object decides — one injected again
  * without a factory forgets the earlier one, and a fresh connection on it is
  * refused. Keyed weakly: a connection the host drops is not kept.

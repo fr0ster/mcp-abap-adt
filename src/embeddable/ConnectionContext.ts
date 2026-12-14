@@ -49,7 +49,7 @@ export type Source =
       connection: IAbapConnection;
       /**
        * The system the host states for a connection that answers no URL
-       * (`EmbeddableMcpServerOptions.system`): the background-run identity.
+       * (the injecting host's `system`): the background-run identity.
        */
       system?: string;
     };

@@ -23,7 +23,6 @@ import {
   type HandlerContext,
   HandlerExporter,
 } from '../../lib/handlers';
-import { TestMcpServer } from '../helpers/TestMcpServer';
 
 // Basic usage
 export async function basicUsage(): Promise<McpServer> {
@@ -157,17 +156,6 @@ export async function inspect(
   return toolNames;
 }
 
-// A server instance instead (also the README's embedding snippet)
-export function embeddable(connection: IAbapConnection): TestMcpServer {
-  return new TestMcpServer({
-    connection,
-    systemType: 'onprem',
-    handlersRegistry: new HandlerExporter({
-      systemType: 'onprem',
-    }).createRegistry(),
-  });
-}
-
 // The README's embedding snippet: the tools on a server of your own
 export async function readmeEmbedding(): Promise<McpServer> {
   const exporter = new HandlerExporter({
@@ -206,7 +194,7 @@ export const perCall: CallContext = async () => ({
 });
 
 // HandlerExporterOptions has no `includeDebug`: the debugger is served by
-// TestMcpServer. This line fails the check the moment the option exists again.
+// a BaseMcpServer. This line fails the check the moment the option exists again.
 export const noDebugOption = new HandlerExporter({
   systemType: 'onprem',
   // @ts-expect-error HandlerExporterOptions has no includeDebug

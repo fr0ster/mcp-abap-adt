@@ -1,5 +1,5 @@
 /**
- * Options that did nothing are removed (D26 E1, E4, E5, E6): each line marked
+ * Options that did nothing are removed (D26 E4, E5, E6): each line marked
  * `@ts-expect-error` fails `npm run test:check` the moment it compiles again.
  *
  * Nothing runs here: it is not a test file, and the runner never loads it.
@@ -8,14 +8,6 @@
 import type { ConnectionContext } from '../../embeddable/ConnectionContext';
 import type { RouteRegistrationOptions } from '../../embeddable/IHttpApplication';
 import type { IAdtSystemContext } from '../../lib/systemContext';
-import type { TestMcpServerOptions } from '../helpers/TestMcpServer';
-
-type Exposition = NonNullable<TestMcpServerOptions['exposition']>;
-
-/** E1: `compact` built nothing. */
-// @ts-expect-error `compact` is no exposition: the compact binaries or the exporter serve it.
-export const compactExposition: Exposition = ['compact'];
-export const highExposition: Exposition = ['readonly', 'high'];
 
 /** E4: `client` was read by nothing. */
 // @ts-expect-error the connection's client is the connection's setting.

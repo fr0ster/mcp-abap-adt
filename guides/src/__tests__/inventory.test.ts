@@ -188,11 +188,23 @@ describe('the SQL read', () => {
   });
 
   it('is prescribed by no workaround', async () => {
-    const view = await core();
-    for (const name of WORKAROUNDS) {
-      const text = textOf(view, name);
-      assert.equal(text.includes('SQL'), false, `${name}: ${text}`);
-      assert.equal(text.includes('GetSqlQuery'), false, name);
+    // A workaround is served without the data tools: it names the library
+    // script and what it reads, and leaves the route (the SQL read or a
+    // helper class) to the script — no SQL, no table read, no data tool.
+    const forbidden = [
+      'sql',
+      'table read',
+      'gettablecontents',
+      'getsqlquery',
+      'handlergetdata',
+    ];
+    for (const view of [await core(), await compact()]) {
+      for (const name of WORKAROUNDS) {
+        const text = textOf(view, name).toLowerCase();
+        for (const words of forbidden) {
+          assert.equal(text.includes(words), false, `${name}: ${words}`);
+        }
+      }
     }
   });
 

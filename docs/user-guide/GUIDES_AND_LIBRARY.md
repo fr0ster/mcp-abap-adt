@@ -63,9 +63,10 @@ on instead of saying what they say.
   `workaround/read-job-logs.js`), documentation, message long texts and SAPscript texts (`texts`;
   `read-documentation.js`, `read-sapscript-texts.js`), what a field list does not state — offsets,
   labels, fixed values — (`field-catalog`; `read-field-catalog.js`), the table keys of a transport
-  request (`transport-keys`; `read-transport-keys.js`), and the version history ADT does not serve (`version-history`: data elements,
-  domains, packages, views, message classes, text elements, enhancements other than a source code
-  plugin and the older versions of a class enhancement — on premise the version tools list a class
+  request (`transport-keys`; `read-transport-keys.js`), and the version history ADT does not serve (`version-history`: packages, views,
+  message classes, text elements, enhancements other than a source code plugin, data elements and
+  domains where the version tools list none (on premise they list theirs; SAP refuses the content)
+  and the older versions of a class enhancement — on premise the version tools list a class
   enhancement's two includes and read their current code —, through
   `SVRS_GET_VERSION_DIRECTORY_46`, `SVRS_GET_REPS_FROM_OBJECT` and `SVRS_GET_VERSION_REPS_40`;
   the library script `workaround/read-version-history.js` does it in one run). It needs a class to be created and run, so a read-only binary serves none. Where a
@@ -74,7 +75,9 @@ on instead of saying what they say.
   log — there is no workaround; the tool hint names it. The data tools are off by default, though,
   so a workaround script that needs table rows (log, job and text headers, documentation lines,
   transport keys) reads them with the SQL read where it is served and else selects them inside its
-  helper class; no workaround page prescribes the SQL read.
+  helper class. A workaround page names the script and what it reads and leaves that route to the
+  script: it names neither the SQL read nor a table read, which a server without the data tools
+  does not serve.
 - **The `scripts` guide** is the script hint. It names the run tools of the binary (`RunScript`,
   `RunScripts`; compact `HandlerScriptRun`, `HandlerScriptRuns`) and `WriteScript` only where the
   model has them, the session keys a script may use (`{ session: n }`, n from 0 to the bound minus

@@ -3,7 +3,9 @@
  * can do — `mcp-abap://guide/workaround/<name>`. A workaround is a helper
  * class that calls standard function modules (owner, 2026-12-13); reading
  * a table is a tool (the data tools' SQL read) and is named in the tool
- * hints, never here. Only what the handler code shows no tool for: dumps,
+ * hints, never here: a workaround page names the library script and what
+ * it reads, and leaves the route — that read or a helper class — to the
+ * script (owner, 2026-12-14). Only what the handler code shows no tool for: dumps,
  * text elements, system messages and the SAP Gateway error log are tools.
  *
  * Every SAP name below is checked live on an on-premise system before it
@@ -138,7 +140,7 @@ export const WORKAROUNDS: readonly Page[] = [
     requires: [HELPER_CLASS],
     steps: [
       {
-        text: 'Customizing kept in plain tables is a table read, as the dictionary hint says. This guide is for values standard logic computes from it: call the function module from a helper class instead of rebuilding its logic from the tables.',
+        text: 'This guide is for customizing values standard logic computes: call the function module from a helper class instead of rebuilding its logic from the customizing tables.',
         see: [{ hint: 'ddic' }],
       },
       {
@@ -166,7 +168,7 @@ export const WORKAROUNDS: readonly Page[] = [
     requires: [HELPER_CLASS],
     steps: [
       {
-        text: 'Application log messages (SLG1) are stored compressed in a cluster, so no table read shows them. The log headers are rows of BALHDR (by object, subobject, external number, date and user); a helper class reads the messages of a list of log numbers with one call of BAPI_APPLICATIONLOG_GETDETAIL, or loads the logs with BAL_DB_LOAD (found with BAL_DB_SEARCH) and reads each message with BAL_LOG_MSG_READ, and writes its text.',
+        text: 'Application log messages (SLG1) are stored compressed in a cluster, which the application log function modules read. The log headers are rows of BALHDR (by object, subobject, external number, date and user); a helper class reads the messages of a list of log numbers with one call of BAPI_APPLICATIONLOG_GETDETAIL, or loads the logs with BAL_DB_LOAD (found with BAL_DB_SEARCH) and reads each message with BAL_LOG_MSG_READ, and writes its text.',
         needs: [HELPER_CLASS],
       },
       {
@@ -174,11 +176,11 @@ export const WORKAROUNDS: readonly Page[] = [
         needs: [HELPER_CLASS],
       },
       {
-        text: "Each in one script, which reads the headers with the server's table read where it serves one, else inside its helper class, and deletes the class at the end:",
+        text: 'Each in one script, which reads the log headers (BALHDR) and their messages and deletes any helper class it creates at the end:',
         needs: [READ_APPLICATION_LOGS],
       },
       {
-        text: 'The same for job logs:',
+        text: 'The same for background jobs (TBTCO) and their logs:',
         needs: [READ_JOB_LOGS],
       },
       {
@@ -203,15 +205,15 @@ export const WORKAROUNDS: readonly Page[] = [
         needs: [HELPER_CLASS],
       },
       {
-        text: 'SAPscript texts (object, name, ID, language; TEXT and ST for a standard text) are stored compressed, so no table read shows their lines: a helper class reads each with READ_TEXT, its header too. Their headers are rows of STXH, which a name pattern is looked up in.',
+        text: 'SAPscript texts (object, name, ID, language; TEXT and ST for a standard text) are stored compressed: a helper class reads each with READ_TEXT, its header too. Their headers are rows of STXH, which a name pattern is looked up in.',
         needs: [HELPER_CLASS],
       },
       {
-        text: "Each in one script, which reads with the server's table read where it serves one and else inside its helper class, and deletes the class at the end:",
+        text: 'Each in one script, which reads the documents (DOKHL, DOKTL) line by line and deletes any helper class it creates at the end:',
         needs: [READ_DOCUMENTATION],
       },
       {
-        text: 'The same for SAPscript texts:',
+        text: 'The same for SAPscript texts (STXH and READ_TEXT):',
         needs: [READ_SAPSCRIPT_TEXTS],
       },
     ],
@@ -242,12 +244,12 @@ export const WORKAROUNDS: readonly Page[] = [
     requires: [HELPER_CLASS],
     steps: [
       {
-        text: "The transport tools name a request's table entries (TABU, CDAT, …) but not their keys. The keys are rows of E071K, a request's tasks rows of E070 (its parent request STRKORR): the server's table read where the data tools are on; without them a helper class selects them.",
+        text: "The transport tools name a request's table entries (TABU, CDAT, …) but not their keys. The keys are rows of E071K, a request's tasks rows of E070 (its parent request STRKORR); a helper class selects them.",
         needs: [HELPER_CLASS],
         see: [{ hint: 'transport' }],
       },
       {
-        text: 'All of this in one script, a request with its tasks, which creates the helper class only without the table read and deletes it at the end:',
+        text: 'All of this in one script, which reads the keys (E071K) of a request and its tasks (E070) and deletes any helper class it creates at the end:',
         needs: [READ_TRANSPORT_KEYS],
       },
     ],

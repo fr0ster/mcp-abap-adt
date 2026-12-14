@@ -100,6 +100,15 @@ describe("test infrastructure's Biome rules", () => {
 });
 
 /** The globs `biome.json` names for the test infrastructure. */
+/**
+ * The script library's scripts are left out of Biome (`biome.json`, the
+ * owner's decision 2026-12-13): each is the body of an async function a
+ * script run evaluates in QuickJS — top-level await and return, untyped —
+ * which Biome cannot parse as a module. Their condition is the regex source
+ * check (`static/libraryScriptRegex.test.ts`) and their own suite.
+ */
+const LIBRARY_SCRIPTS = 'script-library/scripts';
+
 const INFRASTRUCTURE_GLOBS = [
   '**/__tests__/helpers/**',
   '**/__tests__/**/helpers/**',
@@ -134,7 +143,10 @@ describe("production sources' Biome rules", () => {
       .flatMap((entry) =>
         ['bin', 'scripts', 'tools']
           .map((dir) => `${entry.name}/${dir}`)
-          .filter((dir) => fs.existsSync(path.join(REPO, dir))),
+          .filter(
+            (dir) =>
+              dir !== LIBRARY_SCRIPTS && fs.existsSync(path.join(REPO, dir)),
+          ),
       ),
   ];
 
@@ -157,6 +169,7 @@ describe("production sources' Biome rules", () => {
       assert.deepEqual(
         productionSources().filter(
           (file) =>
+            !file.startsWith(`${LIBRARY_SCRIPTS}/`) &&
             !paths.some(
               (entry) => file === entry || file.startsWith(`${entry}/`),
             ),

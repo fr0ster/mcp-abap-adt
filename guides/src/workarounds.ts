@@ -13,8 +13,9 @@
  * `BAL_LOG_MSG_READ`; `BP_JOB_SELECT`, `BP_JOBLOG_READ`;
  * `NUMBER_RANGE_INTERVAL_LIST`, `DATE_CONVERT_TO_FACTORYDATE`,
  * `CONVERT_TO_LOCAL_CURRENCY`; `SVRS_GET_VERSION_DIRECTORY_46`,
- * `SVRS_GET_REPS_FROM_OBJECT`, `SVRS_GET_VERSION_REPS_40` (remote-enabled,
- * on premise, 2026-12-14).
+ * `SVRS_GET_REPS_FROM_OBJECT`, `SVRS_GET_VERSION_REPS_40`,
+ * `SVRS_GET_VERSION_ENHO_40` (remote-enabled), `CL_ENH_FACTORY=>GET_ENHANCEMENT`
+ * with `versno` and `get_eimp_include` (on premise, 2026-12-14).
  */
 import type { Page } from './pages.js';
 import {
@@ -177,7 +178,7 @@ export const WORKAROUNDS: readonly Page[] = [
         needs: [HELPER_CLASS],
       },
       {
-        text: 'A class enhancement: its version list is under object type ENHO and its name. Its code is in two program includes, read as REPS: the name padded with = to 30 characters, then E (the declarations and hooks) and EIMP (the method bodies).',
+        text: 'A class enhancement: its version list is under object type ENHO and its name. Its active code is in two program includes, read as REPS: the name padded with = to 30 characters, then E (the declarations and hooks) and EIMP (the method bodies). SAP keeps only the active form of those includes; an older version is in SVRS_GET_VERSION_ENHO_40 as an ABAP data cluster, so a helper class reads it: CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then get_eimp_include for its method bodies.',
         needs: [HELPER_CLASS],
         see: [READ_CLASS_ENHANCEMENT],
       },

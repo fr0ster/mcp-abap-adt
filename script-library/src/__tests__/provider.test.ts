@@ -255,17 +255,18 @@ describe('the script library under a view that denies GetClass to scripts', () =
 });
 
 describe('the script library: the example follows the view', () => {
-  it('passes parallel: <sessionKeys> to a script that declares parallel, and none to one that does not', async () => {
+  it('names each required arg and fills in no value, parallel no more than another: a script reads its bound from mcp.parallelCalls', async () => {
     const view = await viewOf({ parallelCalls: 4 });
     assert.equal(view.sessionKeys, 4);
     const text = catalogOf(view);
     const a = blockOf(text, 'a');
     assert.ok(
       a.includes(
-        "RunScript({ script_uri: 'mcp-abap://library/ga/a.js', args: { scope, parallel: 4 } })",
+        "RunScript({ script_uri: 'mcp-abap://library/ga/a.js', args: { scope, parallel } })",
       ),
       a,
     );
+    assert.equal(a.includes('parallel: 4'), false, a);
     const b = blockOf(text, 'b');
     assert.ok(
       b.includes(
@@ -276,7 +277,7 @@ describe('the script library: the example follows the view', () => {
     assert.equal(b.includes('parallel'), false, b);
   });
 
-  it('leaves an optional arg out of the example, but not a declared parallel', async () => {
+  it('leaves an optional arg out of the example, parallel among them', async () => {
     const code = [
       '/**',
       ' * @summary Reads a scope.',
@@ -303,7 +304,7 @@ describe('the script library: the example follows the view', () => {
     assert.ok(withKeys !== undefined);
     assert.ok(
       withKeys.includes(
-        "RunScript({ script_uri: 'mcp-abap://library/gc/c.js', args: { package, parallel: 4 } })",
+        "RunScript({ script_uri: 'mcp-abap://library/gc/c.js', args: { package } })",
       ),
       withKeys,
     );

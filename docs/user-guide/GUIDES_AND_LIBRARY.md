@@ -141,9 +141,9 @@ resource with `ReadResource` when you need its content, or find one with `ListRe
 `query` (a resource of one object is described `<TYPE> <OBJECT> / <level> <PART>: <what>`, one of
 a whole analysed set `<name of the set> / <what>`).
 
-Every script takes `parallel`: how many session keys it uses (keys 0 to `parallel` − 1). Give it
-the server's session keys per run, as the example does, to read in parallel; 1, the default, reads
-one call at a time. An error of a tool ends the run with that error.
+Every script spreads its independent calls over the run's session keys, `0` to
+`mcp.parallelCalls` − 1 — the server's bound of calls in flight per run — and takes no argument for
+it. An error of a tool ends the run with that error.
 
 #### corpus
 
@@ -197,9 +197,9 @@ SAP once and kept in resources.
     they change.
 - **`name`** (optional) names the corpus; by default `<TYPE> <root> and what it reaches`,
   `TRANSPORT <request>`, `DEVC <package>`, or the first object.
-- Example: `{ root: { type: 'PROG', name: 'ZMY_REPORT' }, parallel: 4 }`, or
-  `{ transport: 'DEVK900123', parallel: 4 }`, or
-  `{ package: 'ZMY_PACKAGE', parallel: 4 }`, or
+- Example: `{ root: { type: 'PROG', name: 'ZMY_REPORT' } }`, or
+  `{ transport: 'DEVK900123' }`, or
+  `{ package: 'ZMY_PACKAGE' }`, or
   `{ objects: [{ type: 'CLAS', name: 'ZCL_MY_CLASS' }, { type: 'PROG', name: 'ZMY_REPORT' }] }`.
 
 It reads each object's outline, then all its units of code in one read: every method
@@ -245,7 +245,7 @@ Use it for impact and order: what a change of an object may touch, what to read 
 together.
 
 - **`index`**: the URI of a corpus index.
-- Example: `{ index: '<index_uri>', parallel: 4 }`.
+- Example: `{ index: '<index_uri>' }`.
 
 The edges come from the code of the units and the outline's declarations: static method calls and
 attributes (`ZCL_X=>`), `NEW`, `CAST`, `CREATE OBJECT … TYPE`, `TYPE REF TO`, `CALL FUNCTION` with a
@@ -271,7 +271,7 @@ Answers: which unit calls which — method, event block, FORM, function module. 
 flow through the code, or to find what reaches a unit.
 
 - **`index`**: the URI of a corpus index.
-- Example: `{ index: '<index_uri>', parallel: 4 }`.
+- Example: `{ index: '<index_uri>' }`.
 
 The calls come from the code of the units: `PERFORM` (in the same program, or `IN PROGRAM`),
 `CALL FUNCTION` with a literal name, static method calls (`ZCL_X=>M( )`, `CALL METHOD`), and calls of
@@ -304,7 +304,7 @@ there. Use it to quote code already read: it reads only the corpus's resources, 
     `pattern` and neither `unit` nor `include`, every unit of the corpus is searched: the search of
     code already read.
 - Example: `{ index: '<index_uri>', take: [{ unit: 'PROG ZMY_REPORT / event START-OF-SELECTION',
-  from: 1, to: 20 }, { pattern: 'BAPI_' }], parallel: 4 }`.
+  from: 1, to: 20 }, { pattern: 'BAPI_' }] }`.
 
 A unit's lines are mapped to their include and line through the unit's segments, so a line of an
 event block read across an `INCLUDE` names the include it is in.
@@ -330,8 +330,8 @@ the judgement of the impact stays with the reader.
   user outside it is shown with its call site, marked a boundary, and its own users are not
   searched.
 - **`depth`** (optional) stops after that many hops of users.
-- Example: `{ targets: [{ type: 'CLAS', name: 'ZCL_MY_CLASS' }], parallel: 4 }`, or
-  `{ index: '<index_uri>', depth: 1, parallel: 4 }`.
+- Example: `{ targets: [{ type: 'CLAS', name: 'ZCL_MY_CLASS' }] }`, or
+  `{ index: '<index_uri>', depth: 1 }`.
 
 Each hop asks where-used once for all its targets — a function module in its `GROUP|FM` form,
 never by its plain name first —, then, for each target and user, where-used inside that one user:

@@ -6,7 +6,6 @@
  * corpus — the search of code already read.
  * @arg index string The URI of the corpus index the corpus script answered (index_uri).
  * @arg take array What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (`CLAS ZCL_X / method RUN`); include, an include's name or URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored.
- * @arg [parallel] number How many session keys the script uses, keys 0 to parallel - 1 (default 1).
  * @returns { excerpts_uri, excerpts, lines }: the URI of the excerpts resource and its counts. The resource is JSON { corpus, index_uri, excerpts }, each excerpt { take, unit, lines: [{ unit_line, include, include_line, text }] }; read it with ReadResource.
  * @calls ReadResource
  * @calls WriteResource
@@ -14,10 +13,8 @@
  * @group analytics
  */
 
-const parallel = args.parallel ?? 1;
-if (!Number.isInteger(parallel) || parallel < 1) {
-  throw new Error('parallel must be a whole number of at least 1');
-}
+/** The session keys the script uses: 0 .. mcp.parallelCalls - 1, the run's bound. */
+const parallel = mcp.parallelCalls;
 if (typeof args.index !== 'string') {
   throw new Error('index: the URI of a corpus index is required');
 }

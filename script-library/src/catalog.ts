@@ -162,17 +162,13 @@ export function visible(script: LibraryScript, view: ProviderView): boolean {
 
 /**
  * The args of an example run: each required arg by name, an optional one
- * (`[name]`) left out; a declared `parallel` set to the view's session keys
- * where that is defined, optional or not. A script that declares no
- * `parallel` is passed none.
+ * (`[name]`) left out. No value is filled in: a script reads the run's
+ * bound of calls in flight from `mcp.parallelCalls`.
  */
-function exampleArgs(script: LibraryScript, view: ProviderView): string {
-  const parts = script.header.args.flatMap((arg) => {
-    if (arg.name === 'parallel' && view.sessionKeys !== undefined) {
-      return [`parallel: ${view.sessionKeys}`];
-    }
-    return arg.optional === true ? [] : [arg.name];
-  });
+function exampleArgs(script: LibraryScript): string {
+  const parts = script.header.args.flatMap((arg) =>
+    arg.optional === true ? [] : [arg.name],
+  );
   return parts.length === 0 ? '{}' : `{ ${parts.join(', ')} }`;
 }
 
@@ -183,7 +179,7 @@ function exampleArgs(script: LibraryScript, view: ProviderView): string {
  */
 function exampleLine(script: LibraryScript, view: ProviderView): string {
   const run = runToolOf(view.setKind);
-  const input = `{ script_uri: '${scriptUri(script)}', args: ${exampleArgs(script, view)} }`;
+  const input = `{ script_uri: '${scriptUri(script)}', args: ${exampleArgs(script)} }`;
   if (uriRunnable(view, 'model')) return `- Run: \`${run}(${input})\``;
   return `- Run from a script: \`mcp.call('${run}', ${input})\``;
 }

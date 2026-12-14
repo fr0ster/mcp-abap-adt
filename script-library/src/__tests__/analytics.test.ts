@@ -3,7 +3,7 @@
  * set, run in QuickJS through script-runs' job pump against the fixture
  * corpus (`fixtures/analyticsCorpus.ts`): what each calls, what it writes
  * to resources, what it answers, and how it spreads its calls over the
- * session keys `parallel` gives it. The catalog hides a graph script a view
+ * session keys `mcp.parallelCalls` gives it. The catalog hides a graph script a view
  * cannot run.
  *
  * Runs in the unit suite: the scripts in a real QuickJS, the server a fake
@@ -325,24 +325,40 @@ for (const set of SETS) {
     });
   });
 
-  describe(`analytics/${set}: the session keys parallel gives`, () => {
-    for (const name of ['corpus', 'dependency-graph', 'call-graph']) {
-      it(`${name}: one key with parallel 1; calls in flight together on distinct keys with parallel 3`, async () => {
+  describe(`analytics/${set}: the session keys mcp.parallelCalls gives`, () => {
+    for (const name of [
+      'corpus',
+      'dependency-graph',
+      'call-graph',
+      'excerpt',
+      'impact',
+    ]) {
+      it(`${name}: one key with a bound of 1; calls in flight together on distinct keys with a bound of 3`, async () => {
+        /** The script's args, its corpus built first where it reads one. */
+        const argsOn = async (server: FixtureServer): Promise<JsonObject> => {
+          if (name === 'corpus') return { package: PACKAGE };
+          const index = await indexOn(set, server);
+          if (name === 'excerpt')
+            return { index, take: [{ pattern: 'WRITE' }] };
+          if (name === 'impact') {
+            return {
+              targets: [
+                { type: 'CLAS', name: 'ZCL_FIX_B' },
+                { type: 'CLAS', name: 'ZCL_FIX_A' },
+                { type: 'FUNC', name: 'Z_FM', group: 'ZFG' },
+              ],
+              depth: 1,
+            };
+          }
+          return { index };
+        };
         const one = new FixtureServer();
-        const oneArgs: JsonObject =
-          name === 'corpus'
-            ? { package: PACKAGE, parallel: 1 }
-            : { index: await indexOn(set, one), parallel: 1 };
-        await runScript(codeOf(set, name), oneArgs, one);
+        await runScript(codeOf(set, name), await argsOn(one), one, 1);
         assert.ok(one.calls.length > 1);
         assert.deepEqual([...new Set(one.calls.map((c) => c.session))], [0]);
 
         const three = new FixtureServer();
-        const threeArgs: JsonObject =
-          name === 'corpus'
-            ? { package: PACKAGE, parallel: 3 }
-            : { index: await indexOn(set, three), parallel: 3 };
-        await runScript(codeOf(set, name), threeArgs, three);
+        await runScript(codeOf(set, name), await argsOn(three), three, 3);
         assert.ok(
           three.calls.every((call) => call.session >= 0 && call.session < 3),
         );

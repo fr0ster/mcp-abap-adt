@@ -6,7 +6,6 @@
  * target held in a variable (a dynamic call) is no edge; a call through an
  * instance reference is listed as unresolved.
  * @arg index string The URI of the corpus index the corpus script answered (index_uri).
- * @arg [parallel] number How many session keys the script uses, keys 0 to parallel - 1 (default 1).
  * @returns { graph_uri, nodes, edges, unresolved }: the URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units }; read it with ReadResource.
  * @calls ReadResource
  * @calls WriteResource
@@ -14,10 +13,8 @@
  * @group analytics
  */
 
-const parallel = args.parallel ?? 1;
-if (!Number.isInteger(parallel) || parallel < 1) {
-  throw new Error('parallel must be a whole number of at least 1');
-}
+/** The session keys the script uses: 0 .. mcp.parallelCalls - 1, the run's bound. */
+const parallel = mcp.parallelCalls;
 if (typeof args.index !== 'string') {
   throw new Error('index: the URI of a corpus index is required');
 }

@@ -32,7 +32,6 @@ export const SHIPPED_SCRIPTS: readonly ShippedScript[] = [
  * target held in a variable (a dynamic call) is no edge; a call through an
  * instance reference is listed as unresolved.
  * @arg index string The URI of the corpus index the corpus script answered (index_uri).
- * @arg [parallel] number How many session keys the script uses, keys 0 to parallel - 1 (default 1).
  * @returns { graph_uri, nodes, edges, unresolved }: the URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units }; read it with ReadResource.
  * @calls ReadResource
  * @calls WriteResource
@@ -40,10 +39,8 @@ export const SHIPPED_SCRIPTS: readonly ShippedScript[] = [
  * @group analytics
  */
 
-const parallel = args.parallel ?? 1;
-if (!Number.isInteger(parallel) || parallel < 1) {
-  throw new Error('parallel must be a whole number of at least 1');
-}
+/** The session keys the script uses: 0 .. mcp.parallelCalls - 1, the run's bound. */
+const parallel = mcp.parallelCalls;
 if (typeof args.index !== 'string') {
   throw new Error('index: the URI of a corpus index is required');
 }
@@ -596,7 +593,6 @@ return {
  * @arg [depth] number With root: at most this many hops of references (0 reads the root alone); absent, the walk goes on inside the development until it finds no new object.
  * @arg [subpackages] boolean With package: read its subpackages' objects too (default false).
  * @arg [name] string The corpus's name, which starts the description of its index, candidates and graphs (default DEVC <package>, or the first object).
- * @arg [parallel] number How many session keys the script uses, keys 0 to parallel - 1 (default 1).
  * @returns { index_uri, candidates_uri, objects, units, resources, candidates, gaps, not_read }, with root also by_depth (objects and units read at each hop): the URI of the corpus index and of the dynamic-call candidates, and counts. Each object in the index carries its hop from the root (0 outside root) and its package. The code is in resources; read the index with ReadResource.
  * @calls GetPackageContents
  * @calls GetObjectOutline
@@ -613,10 +609,8 @@ return {
  * @group analytics
  */
 
-const parallel = args.parallel ?? 1;
-if (!Number.isInteger(parallel) || parallel < 1) {
-  throw new Error('parallel must be a whole number of at least 1');
-}
+/** The session keys the script uses: 0 .. mcp.parallelCalls - 1, the run's bound. */
+const parallel = mcp.parallelCalls;
 const scopes = [args.package, args.objects, args.root, args.transport].filter((given) => given !== undefined);
 if (scopes.length !== 1) {
   throw new Error('give package, objects, root or transport, one of them');
@@ -2255,7 +2249,6 @@ return {
  * PROGRAM, INCLUDE, INHERITING FROM and INTERFACES. A target held in a
  * variable (a dynamic call) is no edge.
  * @arg index string The URI of the corpus index the corpus script answered (index_uri).
- * @arg [parallel] number How many session keys the script uses, keys 0 to parallel - 1 (default 1).
  * @returns { graph_uri, nodes, edges }: the URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units }; read it with ReadResource.
  * @calls ReadResource
  * @calls WriteResource
@@ -2263,10 +2256,8 @@ return {
  * @group analytics
  */
 
-const parallel = args.parallel ?? 1;
-if (!Number.isInteger(parallel) || parallel < 1) {
-  throw new Error('parallel must be a whole number of at least 1');
-}
+/** The session keys the script uses: 0 .. mcp.parallelCalls - 1, the run's bound. */
+const parallel = mcp.parallelCalls;
 if (typeof args.index !== 'string') {
   throw new Error('index: the URI of a corpus index is required');
 }
@@ -2768,7 +2759,6 @@ return { graph_uri: saved.uri, nodes: graph.nodes.length, edges: graph.edges.len
  * corpus — the search of code already read.
  * @arg index string The URI of the corpus index the corpus script answered (index_uri).
  * @arg take array What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (\`CLAS ZCL_X / method RUN\`); include, an include's name or URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored.
- * @arg [parallel] number How many session keys the script uses, keys 0 to parallel - 1 (default 1).
  * @returns { excerpts_uri, excerpts, lines }: the URI of the excerpts resource and its counts. The resource is JSON { corpus, index_uri, excerpts }, each excerpt { take, unit, lines: [{ unit_line, include, include_line, text }] }; read it with ReadResource.
  * @calls ReadResource
  * @calls WriteResource
@@ -2776,10 +2766,8 @@ return { graph_uri: saved.uri, nodes: graph.nodes.length, edges: graph.edges.len
  * @group analytics
  */
 
-const parallel = args.parallel ?? 1;
-if (!Number.isInteger(parallel) || parallel < 1) {
-  throw new Error('parallel must be a whole number of at least 1');
-}
+/** The session keys the script uses: 0 .. mcp.parallelCalls - 1, the run's bound. */
+const parallel = mcp.parallelCalls;
 if (typeof args.index !== 'string') {
   throw new Error('index: the URI of a corpus index is required');
 }
@@ -2935,7 +2923,6 @@ return {
  * @arg [targets] array Instead of index, the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search).
  * @arg [development] object The development the walk stays in, { packages, transports, namespace }, each optional (as the corpus takes it); default the index's, else the first target's. A user inside it is followed to the closure; a user outside it is shown with its call site, and its own users are not searched.
  * @arg [depth] number At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found.
- * @arg [parallel] number How many session keys the script uses, keys 0 to parallel - 1 (default 1).
  * @returns { graph_uri, targets, users, edges, gaps, by_depth }: the URI of the graph resource and its counts. The graph is JSON { targets, nodes, edges, gaps }, each edge { target, user, package, include, line, statement }; read it with ReadResource. The judgement of the impact is the reader's.
  * @calls ReadResource
  * @calls GetWhereUsed
@@ -2948,10 +2935,8 @@ return {
  * @group analytics
  */
 
-const parallel = args.parallel ?? 1;
-if (!Number.isInteger(parallel) || parallel < 1) {
-  throw new Error('parallel must be a whole number of at least 1');
-}
+/** The session keys the script uses: 0 .. mcp.parallelCalls - 1, the run's bound. */
+const parallel = mcp.parallelCalls;
 if ((args.index === undefined) === (args.targets === undefined)) {
   throw new Error('give index or targets, one of them');
 }
@@ -3545,7 +3530,6 @@ return {
  * target held in a variable (a dynamic call) is no edge; a call through an
  * instance reference is listed as unresolved.
  * @arg index string The URI of the corpus index the corpus script answered (index_uri).
- * @arg [parallel] number How many session keys the script uses, keys 0 to parallel - 1 (default 1).
  * @returns { graph_uri, nodes, edges, unresolved }: the URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units }; read it with ReadResource.
  * @calls ReadResource
  * @calls WriteResource
@@ -3553,10 +3537,8 @@ return {
  * @group analytics
  */
 
-const parallel = args.parallel ?? 1;
-if (!Number.isInteger(parallel) || parallel < 1) {
-  throw new Error('parallel must be a whole number of at least 1');
-}
+/** The session keys the script uses: 0 .. mcp.parallelCalls - 1, the run's bound. */
+const parallel = mcp.parallelCalls;
 if (typeof args.index !== 'string') {
   throw new Error('index: the URI of a corpus index is required');
 }
@@ -4109,7 +4091,6 @@ return {
  * @arg [depth] number With root: at most this many hops of references (0 reads the root alone); absent, the walk goes on inside the development until it finds no new object.
  * @arg [subpackages] boolean With package: read its subpackages' objects too (default false).
  * @arg [name] string The corpus's name, which starts the description of its index, candidates and graphs (default DEVC <package>, or the first object).
- * @arg [parallel] number How many session keys the script uses, keys 0 to parallel - 1 (default 1).
  * @returns { index_uri, candidates_uri, objects, units, resources, candidates, gaps, not_read }, with root also by_depth (objects and units read at each hop): the URI of the corpus index and of the dynamic-call candidates, and counts. Each object in the index carries its hop from the root (0 outside root) and its package. The code is in resources; read the index with ReadResource.
  * @calls HandlerGet
  * @calls HandlerGetPartial
@@ -4119,10 +4100,8 @@ return {
  * @group analytics
  */
 
-const parallel = args.parallel ?? 1;
-if (!Number.isInteger(parallel) || parallel < 1) {
-  throw new Error('parallel must be a whole number of at least 1');
-}
+/** The session keys the script uses: 0 .. mcp.parallelCalls - 1, the run's bound. */
+const parallel = mcp.parallelCalls;
 const scopes = [args.package, args.objects, args.root, args.transport].filter((given) => given !== undefined);
 if (scopes.length !== 1) {
   throw new Error('give package, objects, root or transport, one of them');
@@ -5668,7 +5647,6 @@ return {
  * PROGRAM, INCLUDE, INHERITING FROM and INTERFACES. A target held in a
  * variable (a dynamic call) is no edge.
  * @arg index string The URI of the corpus index the corpus script answered (index_uri).
- * @arg [parallel] number How many session keys the script uses, keys 0 to parallel - 1 (default 1).
  * @returns { graph_uri, nodes, edges }: the URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units }; read it with ReadResource.
  * @calls ReadResource
  * @calls WriteResource
@@ -5676,10 +5654,8 @@ return {
  * @group analytics
  */
 
-const parallel = args.parallel ?? 1;
-if (!Number.isInteger(parallel) || parallel < 1) {
-  throw new Error('parallel must be a whole number of at least 1');
-}
+/** The session keys the script uses: 0 .. mcp.parallelCalls - 1, the run's bound. */
+const parallel = mcp.parallelCalls;
 if (typeof args.index !== 'string') {
   throw new Error('index: the URI of a corpus index is required');
 }
@@ -6181,7 +6157,6 @@ return { graph_uri: saved.uri, nodes: graph.nodes.length, edges: graph.edges.len
  * corpus — the search of code already read.
  * @arg index string The URI of the corpus index the corpus script answered (index_uri).
  * @arg take array What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (\`CLAS ZCL_X / method RUN\`); include, an include's name or URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored.
- * @arg [parallel] number How many session keys the script uses, keys 0 to parallel - 1 (default 1).
  * @returns { excerpts_uri, excerpts, lines }: the URI of the excerpts resource and its counts. The resource is JSON { corpus, index_uri, excerpts }, each excerpt { take, unit, lines: [{ unit_line, include, include_line, text }] }; read it with ReadResource.
  * @calls ReadResource
  * @calls WriteResource
@@ -6189,10 +6164,8 @@ return { graph_uri: saved.uri, nodes: graph.nodes.length, edges: graph.edges.len
  * @group analytics
  */
 
-const parallel = args.parallel ?? 1;
-if (!Number.isInteger(parallel) || parallel < 1) {
-  throw new Error('parallel must be a whole number of at least 1');
-}
+/** The session keys the script uses: 0 .. mcp.parallelCalls - 1, the run's bound. */
+const parallel = mcp.parallelCalls;
 if (typeof args.index !== 'string') {
   throw new Error('index: the URI of a corpus index is required');
 }
@@ -6348,7 +6321,6 @@ return {
  * @arg [targets] array Instead of index, the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search).
  * @arg [development] object The development the walk stays in, { packages, transports, namespace }, each optional (as the corpus takes it); default the index's, else the first target's. A user inside it is followed to the closure; a user outside it is shown with its call site, and its own users are not searched.
  * @arg [depth] number At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found.
- * @arg [parallel] number How many session keys the script uses, keys 0 to parallel - 1 (default 1).
  * @returns { graph_uri, targets, users, edges, gaps, by_depth }: the URI of the graph resource and its counts. The graph is JSON { targets, nodes, edges, gaps }, each edge { target, user, package, include, line, statement }; read it with ReadResource. The judgement of the impact is the reader's.
  * @calls ReadResource
  * @calls HandlerSystem
@@ -6358,10 +6330,8 @@ return {
  * @group analytics
  */
 
-const parallel = args.parallel ?? 1;
-if (!Number.isInteger(parallel) || parallel < 1) {
-  throw new Error('parallel must be a whole number of at least 1');
-}
+/** The session keys the script uses: 0 .. mcp.parallelCalls - 1, the run's bound. */
+const parallel = mcp.parallelCalls;
 if ((args.index === undefined) === (args.targets === undefined)) {
   throw new Error('give index or targets, one of them');
 }
@@ -6911,9 +6881,9 @@ resource with \`ReadResource\` when you need its content, or find one with \`Lis
 \`query\` (a resource of one object is described \`<TYPE> <OBJECT> / <level> <PART>: <what>\`, one of
 a whole analysed set \`<name of the set> / <what>\`).
 
-Every script takes \`parallel\`: how many session keys it uses (keys 0 to \`parallel\` − 1). Give it
-the server's session keys per run, as the example does, to read in parallel; 1, the default, reads
-one call at a time. An error of a tool ends the run with that error.
+Every script spreads its independent calls over the run's session keys, \`0\` to
+\`mcp.parallelCalls\` − 1 — the server's bound of calls in flight per run — and takes no argument for
+it. An error of a tool ends the run with that error.
 
 ## corpus
 
@@ -6967,9 +6937,9 @@ SAP once and kept in resources.
     they change.
 - **\`name\`** (optional) names the corpus; by default \`<TYPE> <root> and what it reaches\`,
   \`TRANSPORT <request>\`, \`DEVC <package>\`, or the first object.
-- Example: \`{ root: { type: 'PROG', name: 'ZMY_REPORT' }, parallel: 4 }\`, or
-  \`{ transport: 'DEVK900123', parallel: 4 }\`, or
-  \`{ package: 'ZMY_PACKAGE', parallel: 4 }\`, or
+- Example: \`{ root: { type: 'PROG', name: 'ZMY_REPORT' } }\`, or
+  \`{ transport: 'DEVK900123' }\`, or
+  \`{ package: 'ZMY_PACKAGE' }\`, or
   \`{ objects: [{ type: 'CLAS', name: 'ZCL_MY_CLASS' }, { type: 'PROG', name: 'ZMY_REPORT' }] }\`.
 
 It reads each object's outline, then all its units of code in one read: every method
@@ -7015,7 +6985,7 @@ Use it for impact and order: what a change of an object may touch, what to read 
 together.
 
 - **\`index\`**: the URI of a corpus index.
-- Example: \`{ index: '<index_uri>', parallel: 4 }\`.
+- Example: \`{ index: '<index_uri>' }\`.
 
 The edges come from the code of the units and the outline's declarations: static method calls and
 attributes (\`ZCL_X=>\`), \`NEW\`, \`CAST\`, \`CREATE OBJECT … TYPE\`, \`TYPE REF TO\`, \`CALL FUNCTION\` with a
@@ -7041,7 +7011,7 @@ Answers: which unit calls which — method, event block, FORM, function module. 
 flow through the code, or to find what reaches a unit.
 
 - **\`index\`**: the URI of a corpus index.
-- Example: \`{ index: '<index_uri>', parallel: 4 }\`.
+- Example: \`{ index: '<index_uri>' }\`.
 
 The calls come from the code of the units: \`PERFORM\` (in the same program, or \`IN PROGRAM\`),
 \`CALL FUNCTION\` with a literal name, static method calls (\`ZCL_X=>M( )\`, \`CALL METHOD\`), and calls of
@@ -7074,7 +7044,7 @@ there. Use it to quote code already read: it reads only the corpus's resources, 
     \`pattern\` and neither \`unit\` nor \`include\`, every unit of the corpus is searched: the search of
     code already read.
 - Example: \`{ index: '<index_uri>', take: [{ unit: 'PROG ZMY_REPORT / event START-OF-SELECTION',
-  from: 1, to: 20 }, { pattern: 'BAPI_' }], parallel: 4 }\`.
+  from: 1, to: 20 }, { pattern: 'BAPI_' }] }\`.
 
 A unit's lines are mapped to their include and line through the unit's segments, so a line of an
 event block read across an \`INCLUDE\` names the include it is in.
@@ -7100,8 +7070,8 @@ the judgement of the impact stays with the reader.
   user outside it is shown with its call site, marked a boundary, and its own users are not
   searched.
 - **\`depth\`** (optional) stops after that many hops of users.
-- Example: \`{ targets: [{ type: 'CLAS', name: 'ZCL_MY_CLASS' }], parallel: 4 }\`, or
-  \`{ index: '<index_uri>', depth: 1, parallel: 4 }\`.
+- Example: \`{ targets: [{ type: 'CLAS', name: 'ZCL_MY_CLASS' }] }\`, or
+  \`{ index: '<index_uri>', depth: 1 }\`.
 
 Each hop asks where-used once for all its targets — a function module in its \`GROUP|FM\` form,
 never by its plain name first —, then, for each target and user, where-used inside that one user:

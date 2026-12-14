@@ -7,7 +7,6 @@
  * @arg [targets] array Instead of index, the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search).
  * @arg [development] object The development the walk stays in, { packages, transports, namespace }, each optional (as the corpus takes it); default the index's, else the first target's. A user inside it is followed to the closure; a user outside it is shown with its call site, and its own users are not searched.
  * @arg [depth] number At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found.
- * @arg [parallel] number How many session keys the script uses, keys 0 to parallel - 1 (default 1).
  * @returns { graph_uri, targets, users, edges, gaps, by_depth }: the URI of the graph resource and its counts. The graph is JSON { targets, nodes, edges, gaps }, each edge { target, user, package, include, line, statement }; read it with ReadResource. The judgement of the impact is the reader's.
  * @calls ReadResource
  * @calls GetWhereUsed
@@ -20,10 +19,8 @@
  * @group analytics
  */
 
-const parallel = args.parallel ?? 1;
-if (!Number.isInteger(parallel) || parallel < 1) {
-  throw new Error('parallel must be a whole number of at least 1');
-}
+/** The session keys the script uses: 0 .. mcp.parallelCalls - 1, the run's bound. */
+const parallel = mcp.parallelCalls;
 if ((args.index === undefined) === (args.targets === undefined)) {
   throw new Error('give index or targets, one of them');
 }

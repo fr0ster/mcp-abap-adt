@@ -13,7 +13,6 @@
  * @arg [depth] number With root: at most this many hops of references (0 reads the root alone); absent, the walk goes on inside the development until it finds no new object.
  * @arg [subpackages] boolean With package: read its subpackages' objects too (default false).
  * @arg [name] string The corpus's name, which starts the description of its index, candidates and graphs (default DEVC <package>, or the first object).
- * @arg [parallel] number How many session keys the script uses, keys 0 to parallel - 1 (default 1).
  * @returns { index_uri, candidates_uri, objects, units, resources, candidates, gaps, not_read }, with root also by_depth (objects and units read at each hop): the URI of the corpus index and of the dynamic-call candidates, and counts. Each object in the index carries its hop from the root (0 outside root) and its package. The code is in resources; read the index with ReadResource.
  * @calls HandlerGet
  * @calls HandlerGetPartial
@@ -23,10 +22,8 @@
  * @group analytics
  */
 
-const parallel = args.parallel ?? 1;
-if (!Number.isInteger(parallel) || parallel < 1) {
-  throw new Error('parallel must be a whole number of at least 1');
-}
+/** The session keys the script uses: 0 .. mcp.parallelCalls - 1, the run's bound. */
+const parallel = mcp.parallelCalls;
 const scopes = [args.package, args.objects, args.root, args.transport].filter((given) => given !== undefined);
 if (scopes.length !== 1) {
   throw new Error('give package, objects, root or transport, one of them');

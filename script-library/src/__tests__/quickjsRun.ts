@@ -19,7 +19,7 @@ import type { FixtureServer } from './fixtures/analyticsCorpus';
 type Call = Extract<ChildToParent, { type: 'call' }>;
 type End = Extract<ChildToParent, { type: 'done' | 'failed' }>;
 
-/** The calls in flight at most, as the server's default bound. */
+/** The calls in flight at most, as the server's default bound: the script's `mcp.parallelCalls`. */
 const BOUND = 16;
 
 /**
@@ -30,6 +30,7 @@ export async function runScript(
   script: string,
   args: JsonObject,
   server: FixtureServer,
+  bound: number = BOUND,
 ): Promise<JsonValue | undefined> {
   const engine = await import('quickjs-wasi');
   const vm = await engine.QuickJS.create({
@@ -95,7 +96,7 @@ export async function runScript(
       },
       serverGone: () => false,
     },
-    BOUND,
+    bound,
   );
   pump.start(script, JSON.stringify(args));
   const end = await ended;

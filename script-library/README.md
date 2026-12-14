@@ -52,8 +52,9 @@ Everything is decided from the server's `ProviderView` when it is asked:
   (`RunScript({ script_uri, args })`, `HandlerScriptRun` on compact) where the model can run it by
   its URI; else one level deep, a script running it (`mcp.call('RunScript', { script_uri, args })`).
   Never deeper. The args name each of the script's required args, not its optional ones
-  (`[name]`); a script that declares `parallel` gets `parallel: <n>`, the server's session keys per
-  run, where that is known.
+  (`[name]`), with no value filled in. A script reads the run's bound of calls in flight from
+  `mcp.parallelCalls` and spreads its calls over session keys `0 … mcp.parallelCalls - 1`; it
+  takes no argument for it.
 
 ## The header
 
@@ -64,7 +65,6 @@ code, and `parseHeader(code)` returns the header or the tags it misses.
 /**
  * @summary Reads a package's objects and writes one resource per unit.
  * @arg package string The package to read
- * @arg parallel number How many session keys the script uses (default 1)
  * @returns The URI of the index resource and the counts.
  * @calls GetPackageContents
  * @calls ReadResource
@@ -76,7 +76,7 @@ code, and `parseHeader(code)` returns the header or the tags it misses.
 | Tag | |
 |---|---|
 | `@summary` | What the script answers. Required. |
-| `@arg <name> <type> <description>` | One per arg; none is fine. `[name]` marks an optional arg: the catalog says so, and its example run leaves it out (a declared `parallel` excepted). |
+| `@arg <name> <type> <description>` | One per arg; none is fine. `[name]` marks an optional arg: the catalog says so, and its example run leaves it out. |
 | `@returns` | What the script returns. Required. |
 | `@calls <tool>` | One per tool the script calls; a tool name only. Required. |
 | `@set core\|compact` | The set of tools the script is written for. Required. |

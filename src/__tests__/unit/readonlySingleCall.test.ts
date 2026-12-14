@@ -1378,7 +1378,8 @@ describe('GetFunctionModule, mapped from a real captured source', () => {
     const payload = JSON.parse(result.content[0].text);
     assert.equal(payload.function_module_name, 'Z_MCP_SHR_FM');
     assert.equal(payload.function_group_name, 'ZMCP_SHR_FGRP');
-    assert.equal(payload.source, source);
+    // SAP's CRLF line ends answered as LF.
+    assert.equal(payload.source, source.split('\r\n').join('\n'));
     assert.equal(double.factory, 'getFunctionModule');
 
     assert.deepStrictEqual(

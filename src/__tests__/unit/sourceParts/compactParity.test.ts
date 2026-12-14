@@ -251,7 +251,7 @@ describe('compact HandlerGetPartial', () => {
     assert.notDeepEqual(JSON.parse(next.text).elements, index.elements);
   });
 
-  it('filters the default outline and accepts its reference as a target', async () => {
+  it('filters the default outline and accepts its short address as a target', async () => {
     const answer = await run(
       'HandlerGetPartial',
       {
@@ -264,8 +264,9 @@ describe('compact HandlerGetPartial', () => {
     assert.equal(index.total, 1);
     const element = index.elements[0];
     assert.equal(element.name, 'CALC');
-    assert.equal(typeof element.ref, 'string');
-    const targets = [{ ref: element.ref }];
+    // Named alone in the outline: no ref, read by its type and name.
+    assert.equal(element.ref, undefined);
+    const targets = [{ address: { type: element.type, name: element.name } }];
     const full = world();
     const compact = world();
     const fullResult = await run(

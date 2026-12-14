@@ -177,12 +177,14 @@ describe('part "size" on every source read', () => {
 describe('the whole read beside it: the source, whole', () => {
   for (const read of SIZED_READS) {
     for (const variant of ['onprem', 'cloud'] as const) {
-      it(`${read.tool} on ${variant}: success, part source, the active version, the source as SAP sent it`, async () => {
+      it(`${read.tool} on ${variant}: success, part source, the active version, the source as SAP sent it with LF line ends`, async () => {
         const whole = await wholeRead(read, variant);
         assert.equal(whole.isError, false);
+        // The size counts SAP's text; the read answers it with LF line ends.
+        const answered = SIZED_SOURCE.split('\r\n').join('\n');
         if (read.tool === 'GetInclude') {
           // GetInclude answers its source as text.
-          assert.equal(whole.text, SIZED_SOURCE);
+          assert.equal(whole.text, answered);
           return;
         }
         const { success, part, version, source } = JSON.parse(whole.text);
@@ -192,7 +194,7 @@ describe('the whole read beside it: the source, whole', () => {
             success: true,
             part: 'source',
             version: 'active',
-            source: SIZED_SOURCE,
+            source: answered,
           },
         );
       });

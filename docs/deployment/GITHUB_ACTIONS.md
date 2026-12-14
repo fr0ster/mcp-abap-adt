@@ -131,8 +131,8 @@ hung test ends the run instead of GitHub's 6-hour default.
    - Ubuntu / Node 24, macOS and Windows on Node 22: `npm run test:platform`, the same build and
      runner over the platform part, selected by directory (`--root`), so a new test there is
      picked up: `src/__tests__/unit/platform` and `src/__tests__/unit/ci/platform`,
-     `script-runs/src/__tests__/platform`, `server-runtime/src/__tests__/platform` and
-     `server-runtime/src/stdio/__tests__` — processes started, signalled and ended, sockets
+     `script-runs/src/__tests__/platform`, `script-library/src/__tests__/platform`,
+     `server-runtime/src/__tests__/platform` and `server-runtime/src/stdio/__tests__` — processes started, signalled and ended, sockets
      listened on and closed, the runtime directory and its files, files and paths read the
      platform's way, module loading, the portable build, the test runner's interrupt and file
      bound, the script runner's launch, the stdio transport. Each root holds platform tests only,

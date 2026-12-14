@@ -263,7 +263,8 @@ const TEST_RUN = {
  * RFC loader, the test runner's interrupt and file bound, …; the CI's own in
  * ci/platform, beside the CI's tests, so a CI-only run runs them too;
  * `platformPlacement.test.ts` holds a test that starts a process to these
- * roots), the script runner's (script-runs' platform directory), and
+ * roots), the script runner's (script-runs' platform directory), the script
+ * library's generator run in a child node (script-library's), and
  * server-runtime's launchers, listeners, resource store and stdio
  * transport.
  */
@@ -271,6 +272,7 @@ const PLATFORM_ROOTS = [
   'src/__tests__/unit/platform',
   'src/__tests__/unit/ci/platform',
   'script-runs/src/__tests__/platform',
+  'script-library/src/__tests__/platform',
   'server-runtime/src/__tests__/platform',
   'server-runtime/src/stdio/__tests__',
 ];

@@ -99,7 +99,8 @@ processes started, signalled and ended, sockets listened on and closed, the runt
 its files, files and paths read the platform's way, module loading, the portable build, the test
 runner's interrupt and file bound, the script runner's launch, the stdio transport:
 `src/__tests__/unit/platform` and `src/__tests__/unit/ci/platform`,
-`script-runs/src/__tests__/platform`, `server-runtime/src/__tests__/platform` and
+`script-runs/src/__tests__/platform`, `script-library/src/__tests__/platform` (the generator
+run in a child node), `server-runtime/src/__tests__/platform` and
 `server-runtime/src/stdio/__tests__`. They are selected by directory (`--root`), so a new test in
 one of them is picked up (`workflowInventory.test.ts` holds the script to that list). CI runs the
 whole suite (`npm test`) once, on ubuntu-latest / Node 22, and `test:platform` on the other three
@@ -120,7 +121,8 @@ socket to carry its protocol (the ADT stand-in, a transport under test) is not p
 that alone. The platform directories are `src/__tests__/unit/platform/`, under the path its other
 tests have (`platform/coverage/live.test.ts` beside `coverage/live.test.ts`),
 `src/__tests__/unit/ci/platform/` for the CI's own, so a CI-only run (`ci-tests`) runs them too,
-`script-runs/src/__tests__/platform/`, `server-runtime/src/__tests__/platform/` (the runtime's
+`script-runs/src/__tests__/platform/`, `script-library/src/__tests__/platform/`,
+`server-runtime/src/__tests__/platform/` (the runtime's
 listeners, launchers and stores, `http/` and `sse/` under it) and
 `server-runtime/src/stdio/__tests__/` (the stdio transport; its pure suites lie in
 `server-runtime/src/__tests__/stdio/`). A file of which only some cases are platform-dependent is

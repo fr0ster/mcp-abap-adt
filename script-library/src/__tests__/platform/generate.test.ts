@@ -5,7 +5,8 @@
  * the provider serves a script by its path and relies on that. It runs on a
  * temporary tree (`--sources`, `--out`), in a child node.
  *
- * Runs in the unit suite: a temporary directory, nothing else.
+ * Runs in the platform part (`npm run test:platform`): it starts a child
+ * node; a temporary directory, nothing else.
  */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -20,7 +21,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
-import { repositoryRoot } from '../../../src/__tests__/helpers/repoRoot';
+import { repositoryRoot } from '../../../../src/__tests__/helpers/repoRoot';
 
 const GENERATOR = join(
   repositoryRoot(__dirname),

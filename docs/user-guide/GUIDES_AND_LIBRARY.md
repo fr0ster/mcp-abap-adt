@@ -105,7 +105,10 @@ action and one object. The use-case facet returns the tools a use case names.
 
 The output schemas are listed where the server sends structured content (`--structured-content`),
 as for every tool. The guidance (the instructions, the index, the scripts guide) points to the
-guide tools where they are served.
+guide tools where they are served: "for a multi-step task, read its use case first" is said there,
+in the server instructions and the index, not in a tool's description. The three tools keep the
+rules every tool's description keeps (one sentence of the function, at most 160 characters, opening
+with the verb of its action) and carry search texts in `tools/tool-search.json`, as every tool does.
 
 ### Tool schema pages on tiny
 

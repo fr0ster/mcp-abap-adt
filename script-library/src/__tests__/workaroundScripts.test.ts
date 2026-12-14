@@ -1240,3 +1240,147 @@ for (const set of SETS) {
     });
   });
 }
+
+for (const set of SETS) {
+  describe(`workaround/${set}/read-application-logs.js`, () => {
+    const code = () => codeOf(set, 'read-application-logs');
+    const HEADER = {
+      LOGNUMBER: '00000000000000000042',
+      OBJECT: 'ZOBJ',
+      SUBOBJECT: 'SUB',
+      EXTNUMBER: 'EXT;1',
+      ALDATE: '20261214',
+      ALTIME: '052036',
+      ALUSER: 'DEV',
+      ALTCODE: 'SE38',
+      ALPROG: 'ZPROG',
+      MSG_CNT_AL: '000002',
+    };
+    const LOG = {
+      number: '00000000000000000042',
+      object: 'ZOBJ',
+      subobject: 'SUB',
+      external_id: 'EXT;1',
+      time: '2026-12-14 05:20:36',
+      user: 'DEV',
+      transaction: 'SE38',
+      program: 'ZPROG',
+    };
+
+    it('with the SQL read: the headers from BALHDR, then all their messages with one BAPI call in the helper class, in their order', async () => {
+      const server = new WorkaroundServer(
+        set,
+        undefined,
+        [
+          'RAL:M00000000000000000042;000002;W;ZMSG;002;second',
+          'RAL:M00000000000000000042;000001;E;ZMSG;001;first; with &amp;',
+          'RAL:END',
+        ].join('\n'),
+        () => [HEADER],
+      );
+      const answer = answerObject(
+        await runScript(code(), { lognumbers: ['42'] }, server),
+      );
+      assert.deepEqual(
+        { ...answer, class_name: undefined },
+        {
+          logs: [
+            {
+              ...LOG,
+              message_count: 2,
+              messages: [
+                { type: 'E', message: 'ZMSG/001', text: 'first; with &' },
+                { type: 'W', message: 'ZMSG/002', text: 'second' },
+              ],
+            },
+          ],
+          route: 'sql+helper-class',
+          class_name: undefined,
+          deleted: true,
+        },
+      );
+      assert.ok(
+        server.statements[0]?.includes(
+          "lognumber IN ( '00000000000000000042' )",
+        ),
+      );
+      const source = server.sources[0] ?? '';
+      assert.ok(
+        source.includes(
+          "APPEND VALUE #( lognumber = '00000000000000000042' ) TO keys.",
+        ),
+      );
+      assert.ok(
+        source.includes("CALL FUNCTION 'BAPI_APPLICATIONLOG_GETDETAIL'"),
+      );
+      assert.equal(source.includes('FROM balhdr'), false);
+      shortLines(server);
+    });
+
+    it('without it: the helper class selects the headers itself; a BAPI refusal is an error, the class deleted', async () => {
+      const server = new WorkaroundServer(
+        set,
+        undefined,
+        [
+          'RAL:H00000000000000000042;20261214;052036;000001;DEV;ZOBJ;SUB;SE38;ZPROG;EXT;1',
+          'RAL:M00000000000000000042;000001;I;ZMSG;003;only',
+          'RAL:END',
+        ].join('\n'),
+        undefined,
+      );
+      const answer = answerObject(
+        await runScript(
+          code(),
+          { object: 'zobj', subobject: 'S*', from: '2026-12-14' },
+          server,
+        ),
+      );
+      assert.deepEqual(answer.logs, [
+        {
+          ...LOG,
+          message_count: 1,
+          messages: [{ type: 'I', message: 'ZMSG/003', text: 'only' }],
+        },
+      ]);
+      assert.equal(answer.route, 'helper-class');
+      const source = server.sources[0] ?? '';
+      for (const fragment of [
+        'FROM balhdr',
+        "object = 'ZOBJ'",
+        "AND subobject LIKE 'S%'",
+        "AND aldate >= '20261214'",
+      ]) {
+        assert.ok(source.includes(fragment), fragment);
+      }
+      const refusing = new WorkaroundServer(
+        set,
+        undefined,
+        ['RAL:RS&/115 No logs found', 'RAL:END'].join('\n'),
+        () => [HEADER],
+      );
+      await assert.rejects(
+        runScript(code(), { lognumbers: ['42'] }, refusing),
+        /BAPI_APPLICATIONLOG_GETDETAIL refused: S&\/115 No logs found.*was deleted/,
+      );
+    });
+
+    it('no log found by SQL creates no class; what it cannot take is refused before any call', async () => {
+      const none = new WorkaroundServer(set, undefined, '', () => []);
+      assert.deepEqual(
+        answerObject(await runScript(code(), { object: 'ZOBJ' }, none)),
+        { logs: [], route: 'sql' },
+      );
+      assert.deepEqual(classSteps(none), []);
+      const refusals: Array<[JsonObject, RegExp]> = [
+        [{}, /give lognumbers or object/],
+        [{ lognumbers: ['12a'] }, /must be a log number/],
+        [{ object: "Z'" }, /object must be/],
+      ];
+      for (const [args, words] of refusals) {
+        const server = new WorkaroundServer(set, undefined, '', () => []);
+        await assert.rejects(runScript(code(), args, server), words);
+        assert.deepEqual(server.calls, []);
+      }
+    });
+  });
+}

@@ -133,3 +133,27 @@ once for all the jobs and deleted at the end, also when a step failed.
 It returns `{ jobs, route, class_name?, deleted? }`: each job `{ name, count, status, started?,
 ended?, user, client }` with `log` — each line `{ time, type, message, text }`, the message as
 `ID/number` — or `missing` with the reason its log was not read.
+
+## read-application-logs
+
+Answers: application logs (SLG1), which no tool reads — their messages are stored compressed.
+
+The headers come from the log table `BALHDR` — with the SQL read where it is served (no class is
+created when no log matches), else selected by the helper class itself. All their messages are read
+with one call of `BAPI_APPLICATIONLOG_GETDETAIL` for the whole list, inside a temporary class
+(`ZCL_TMP_RAL_<8 hex digits>`, in `$TMP` by default), deleted at the end, also when a step failed. A
+message whose text the BAPI leaves empty is built from its class, number and variables.
+
+- **`lognumbers`** (optional): the log numbers (leading zeros may be left out).
+- **`object`** (optional): the log object. Give `lognumbers` or `object`.
+- **`subobject`**, **`external_id`** (optional): the subobject and the external number, each a value
+  or a pattern with `*`.
+- **`from`**, **`to`** (optional): the log dates, `YYYY-MM-DD`.
+- **`user`** (optional): the user who wrote the log.
+- **`language`** (optional): the one-letter SAP language key of the message texts.
+- **`package`**, **`transport`** (optional): where the helper class is created.
+- Example: `{ object: 'ZMY_OBJECT', from: '2026-12-14' }`.
+
+It returns `{ logs, route, class_name?, deleted? }`: each log `{ number, object, subobject,
+external_id, time, user, transaction, program, message_count }` with its `messages` in order, each
+`{ type, message, text }`.

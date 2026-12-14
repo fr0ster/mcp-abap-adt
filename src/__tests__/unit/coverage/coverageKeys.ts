@@ -119,11 +119,14 @@ function keyFrom(
  * and `ledgerScan` all use it.
  */
 export function keyOf(tool: string, args: ToolArgs): CoverageKey {
-  // HandlerLock's lock and unlock share one key per type (its table below).
+  // HandlerLock's lock and unlock share one key per type (its table below);
+  // FindTool's `action` is a search facet, one key (its table below).
   const dimensions =
     tool === 'HandlerLock'
       ? declaredDimensions(tool).filter((dimension) => dimension !== 'action')
-      : declaredDimensions(tool);
+      : tool === 'FindTool'
+        ? []
+        : declaredDimensions(tool);
   return keyFrom(tool, dimensions, (dimension) => {
     const value = args[dimension];
     return typeof value === 'string' ? value : undefined;
@@ -202,6 +205,9 @@ const TABLES: Readonly<
   // HandlerLock's two actions, lock and unlock, share one key per type.
   HandlerLock: (_variant, enums) =>
     (enums.get('object_type') ?? []).map((type) => `HandlerLock#${type}`),
+  // FindTool's `action` filters the tool cards it searches (read, debug,
+  // …), the same search on each value, not an operation it routes: one key.
+  FindTool: () => ['FindTool'],
 };
 
 /** The keys one served tool requires on its variant. */
@@ -283,6 +289,11 @@ export const SENDS_NOTHING: ReadonlySet<CoverageKey> = new Set([
   'CreateReadEnvelope',
   'ListReadEnvelopes',
   'DiscardReadEnvelope',
+  // The guide tools: the launcher's providers through the resource port,
+  // no SAP user resolved (26.6.0).
+  'FindGuide',
+  'ReadGuide',
+  'FindTool',
 ]);
 
 /**

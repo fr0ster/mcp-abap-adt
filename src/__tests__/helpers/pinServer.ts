@@ -35,6 +35,7 @@ import { InMemoryBackgroundRuns } from '../../../background-runs-memory/src/InMe
 import { compactToolSet } from '../../../compact/src/launcher';
 import { InMemoryScriptRuns } from '../../../script-runs/src/InMemoryScriptRuns';
 import { readChildMessage } from '../../../script-runs/src/runner/wire';
+import { launcherResourceProviders } from '../../../server-runtime/src/resourceProviders';
 import { MemoryResourceStore } from '../../../server-runtime/src/resourceStore';
 import { BaseMcpServer } from '../../embeddable/BaseMcpServer';
 import type { AbapGitRestrictionSignal } from '../../lib/abapGit/admission';
@@ -57,6 +58,7 @@ import { CompositeHandlersRegistry } from '../../lib/handlers/registry/Composite
 import { noConnectionContext } from '../../lib/handlers/registry/expositionRegistry';
 import { LeftoverSessions } from '../../lib/leftoverSessions/LeftoverSessions';
 import { defaultSystemContextResolver } from '../../lib/requestSystemResolution';
+import type { ResourceProvider } from '../../lib/resources/providers';
 import type {
   IScriptRuns,
   ScriptRunAnswer,
@@ -92,8 +94,13 @@ export const PIN_USER = 'PIN_USER';
 /** This process, as the pin server's leftover-session probe sees it. */
 const PIN_PID = 222;
 
-/** What must exist before the server starts. */
-export type PinSetup = 'leftover-session';
+/**
+ * What must exist before the server starts: a leftover session's runtime
+ * files, or the resource providers every launcher registers
+ * (`launcherResourceProviders`: the guides and the script library), whose
+ * guide tools — FindGuide, ReadGuide, FindTool — the server then lists.
+ */
+export type PinSetup = 'leftover-session' | 'launcher-providers';
 
 /**
  * What an in-process server is started with beyond the base's: the denied
@@ -115,6 +122,12 @@ export interface ServerRestriction {
    * script-run tool.
    */
   readonly scriptRunner?: ScriptRunner | undefined;
+  /**
+   * The resource providers the server is given, as a launcher gives its
+   * own (`launcherResourceProviders`); absent: none, and no guide tool is
+   * listed.
+   */
+  readonly resourceProviders?: readonly ResourceProvider[] | undefined;
 }
 
 export interface PinServer {
@@ -381,7 +394,12 @@ export function pinServer(
       credential: new BasicAuthProvider(PIN_USER, 'pin-password'),
     },
     setup,
-    { scriptRunner: pinScriptRunner },
+    {
+      scriptRunner: pinScriptRunner,
+      ...(setup === 'launcher-providers'
+        ? { resourceProviders: launcherResourceProviders({}) }
+        : {}),
+    },
   );
 }
 
@@ -443,6 +461,9 @@ export async function inProcessServer(
       : {}),
     ...(restriction.abapGitRestrictions !== undefined
       ? { abapGitRestrictions: restriction.abapGitRestrictions }
+      : {}),
+    ...(restriction.resourceProviders !== undefined
+      ? { resourceProviders: restriction.resourceProviders }
       : {}),
   });
   server.use(source);

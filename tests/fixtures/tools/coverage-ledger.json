@@ -270,6 +270,20 @@
       "cloud": "src/__tests__/integration/coverage/readEnvelopes.live.test.ts"
     }
   },
+  "FindGuide": {
+    "unit": "src/__tests__/unit/pins/guideTools.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/guideTools.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/guideTools.live.test.ts"
+    }
+  },
+  "FindTool": {
+    "unit": "src/__tests__/unit/pins/guideTools.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/guideTools.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/guideTools.live.test.ts"
+    }
+  },
   "GetAbapGitBranchInfo": {
     "unit": "src/__tests__/unit/pins/abapGit.pins.test.ts",
     "live": {
@@ -2193,6 +2207,13 @@
     "live": {
       "onprem": "src/__tests__/integration/coverage/abapGit.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/abapGit.live.test.ts"
+    }
+  },
+  "ReadGuide": {
+    "unit": "src/__tests__/unit/pins/guideTools.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/guideTools.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/guideTools.live.test.ts"
     }
   },
   "ReadResource": {

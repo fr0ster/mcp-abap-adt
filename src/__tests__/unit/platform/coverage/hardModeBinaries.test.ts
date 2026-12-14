@@ -6,8 +6,8 @@
  * (`--system-type=onprem`, `--system-type=cloud`): the child is ready by its
  * own answer, its complete `tools/list` — every tool's name and listed
  * schema — equals what the same binary's server lists in the process
- * (`servedTools('launcher')`, with the resource providers its launcher
- * registers, so the guide tools are listed) on that kind (the data tools among them: hard mode
+ * (`servedTools()`, with the resource providers its launcher registers,
+ * so the guide tools are listed) on that kind (the data tools among them: hard mode
  * starts every child with `--enable-data-tools`, and the in-process servers
  * serve them too), and a tool call reaches the stand carrying the destination's
  * credential (stdio: its session file; HTTP: the request's headers) — on a
@@ -137,7 +137,7 @@ const logOn = async (): Promise<void> => {
 };
 
 before(async () => {
-  served = await servedTools('launcher');
+  served = await servedTools();
   runDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hard-mode-run-'));
   process.env.MCP_ABAP_ADT_COVERAGE_RUN = runDir;
   stand = await adtStandIn();

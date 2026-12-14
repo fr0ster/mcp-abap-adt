@@ -33,6 +33,7 @@ import type { McpResult } from '../../lib/answer';
 import { createAbapConnection } from '../../lib/connectionFactory';
 import { credentialFromDestination } from '../../lib/credentialSources';
 import type { HandlerEntry, ToolArgs } from '../../lib/handlers/interfaces';
+import { GUIDE_TOOL_NAMES } from '../../lib/resources/guideTools';
 import { declareSystemKind } from '../../lib/systemKind';
 import { endTestConnection } from '../integration/helpers/openConnections';
 import {
@@ -814,7 +815,13 @@ export async function runPinCase(
       "expected: 'none' requires ran, asserting the tool's own result",
     );
   }
-  entryOf(c.tool, c.variant, options);
+  // A guide tool is the server's own, built from the launcher's providers
+  // (`launcher-providers`): no entry of the sets serves it.
+  if (
+    !(c.setup === 'launcher-providers' && GUIDE_TOOL_NAMES.includes(c.tool))
+  ) {
+    entryOf(c.tool, c.variant, options);
+  }
   for (const bind of [c.bind, ...(c.before ?? []).map((step) => step.bind)]) {
     for (const field of Object.keys(bind ?? {})) {
       if (isDimension(field)) {

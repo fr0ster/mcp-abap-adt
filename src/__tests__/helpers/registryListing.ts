@@ -6,6 +6,10 @@
  * adds, the background-run and script-run tools where the set serves them,
  * and each tool as `listedTool` lists it on that system type — under a tiny
  * set's model ceiling, only the ceiling's tools, as its launcher serves them.
+ * Last, the guide tools (FindGuide, ReadGuide, FindTool) of the resource
+ * providers every launcher registers (`launcherResourceProviders`), built
+ * as a server builds them: from the providers' guide pages and tool cards
+ * in the view of the tools listed before them.
  *
  * What it gives is the declared membership (which binary lists which tool
  * on which system type) and each tool's schema as `listedTool` projects it:
@@ -17,11 +21,18 @@
  * any call.
  */
 
+import { launcherResourceProviders } from '../../../server-runtime/src/resourceProviders';
 import { isBackgroundRunTool } from '../../lib/backgroundRuns/tools';
 import type { ToolDefinition } from '../../lib/handlers/interfaces';
 import { noConnectionContext } from '../../lib/handlers/registry/expositionRegistry';
 import { listedTool } from '../../lib/listedTool';
 import { ResourceHandlersGroup } from '../../lib/resources/group';
+import { guideToolsGroup } from '../../lib/resources/guideTools';
+import {
+  providerViewOf,
+  type ViewTool,
+  viewToolOf,
+} from '../../lib/resources/providerView';
 import { isScriptRunTool } from '../../lib/scriptRuns/tools';
 import { SERVED_BINARIES, type SystemType } from './servedTools';
 
@@ -41,6 +52,7 @@ let listing: readonly RegistryTool[] | undefined;
 export function registryListing(): readonly RegistryTool[] {
   if (listing !== undefined) return listing;
   const tools: RegistryTool[] = [];
+  const providers = launcherResourceProviders({});
   for (const systemType of SYSTEM_TYPES) {
     for (const { transport, toolSet, bin } of SERVED_BINARIES) {
       const context = noConnectionContext();
@@ -50,16 +62,29 @@ export function registryListing(): readonly RegistryTool[] {
       ];
       const ceiling = toolSet.modelCeiling;
       const names = new Set<string>();
+      // The providers' view: the model's tools (under the ceiling) and a
+      // script's (every listed tool, where the set serves script runs).
+      const model: ViewTool[] = [];
+      const script: ViewTool[] = [];
       for (const group of groups) {
         for (const { toolDefinition } of group.getHandlers()) {
           const name = toolDefinition.name;
           if (names.has(name)) continue;
-          if (ceiling !== undefined && !ceiling.has(name)) continue;
           if (isBackgroundRunTool(name) && !toolSet.backgroundRuns) continue;
           if (isScriptRunTool(name) && !toolSet.scriptRuns) continue;
           const listed = listedTool(toolDefinition, systemType);
           if (!listed.listed) continue;
           names.add(name);
+          const viewed = viewToolOf(
+            name,
+            listed.description,
+            listed.inputSchema,
+            listed.search,
+            listed.outputSchema,
+          );
+          if (toolSet.scriptRuns) script.push(viewed);
+          if (ceiling !== undefined && !ceiling.has(name)) continue;
+          model.push(viewed);
           tools.push({
             systemType,
             bin,
@@ -67,6 +92,29 @@ export function registryListing(): readonly RegistryTool[] {
             inputSchema: listed.inputSchema,
           });
         }
+      }
+      const view = providerViewOf({
+        setKind: toolSet.kind.startsWith('compact') ? 'compact' : 'core',
+        registered: { model, script },
+        may: () => true,
+        ceiling: ceiling !== undefined,
+        sessionKeys: undefined,
+        nestingDepth: undefined,
+      });
+      const guides = guideToolsGroup(
+        context,
+        providers.flatMap((provider) => provider.guidePages?.(view) ?? []),
+        providers.flatMap((provider) => provider.toolCards?.(view) ?? []),
+      );
+      for (const { toolDefinition } of guides?.getHandlers() ?? []) {
+        const name = toolDefinition.name;
+        if (ceiling !== undefined && !ceiling.has(name)) continue;
+        tools.push({
+          systemType,
+          bin,
+          name,
+          inputSchema: toolDefinition.inputSchema,
+        });
       }
     }
   }

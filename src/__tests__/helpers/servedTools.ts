@@ -184,23 +184,18 @@ const backgroundRunsOf = (toolSet: ToolSet) =>
     : {};
 
 /**
- * The resource providers a listing's servers are given: `none` (the tools
- * the registry and the resource store declare, what the coverage guard and
- * the description rules read), or `launcher` — the guides and the script
- * library each launcher registers (`launcherResourceProviders`), whose
- * guide tools a launched binary lists beside them.
+ * The resource providers every listing's servers are given: the guides and
+ * the script library each launcher registers (`launcherResourceProviders`),
+ * so a listing is what a launched binary lists — the guide tools those
+ * providers bring (FindGuide, ReadGuide, FindTool) among its tools, under
+ * every rule the listings feed (the description rules, the coverage guard,
+ * the listed schemas, hard mode).
  */
-export type Providers = 'none' | 'launcher';
+const launcherProviders = () => ({
+  resourceProviders: launcherResourceProviders({}),
+});
 
-const providersOf = (providers: Providers) =>
-  providers === 'launcher'
-    ? { resourceProviders: launcherResourceProviders({}) }
-    : {};
-
-async function stdioTools(
-  toolSet: ToolSet,
-  providers: Providers,
-): Promise<ListedTool[]> {
+async function stdioTools(toolSet: ToolSet): Promise<ListedTool[]> {
   const server = new StdioServer(
     registryOf(toolSet, 'stdio', { dataTools: true }),
     undefined,
@@ -208,7 +203,7 @@ async function stdioTools(
       batch: new InstanceBatch({ keepRawParts: false }),
       ...backgroundRunsOf(toolSet),
       ...scriptRunsOf(toolSet),
-      ...providersOf(providers),
+      ...launcherProviders(),
     },
   );
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
@@ -219,7 +214,6 @@ async function stdioTools(
 async function sseTools(
   toolSet: ToolSet,
   standIn: AdtStandIn,
-  providers: Providers,
 ): Promise<ListedTool[]> {
   const sse = new SseServer(registryOf(toolSet, 'sse', { dataTools: true }), {
     host: '127.0.0.1',
@@ -227,7 +221,7 @@ async function sseTools(
     batch: { keepRawParts: false },
     ...backgroundRunsOf(toolSet),
     ...scriptRunsOf(toolSet),
-    ...providersOf(providers),
+    ...launcherProviders(),
   });
   await sse.start();
   const port = boundPort(sse);
@@ -253,7 +247,6 @@ async function sseTools(
 async function httpTools(
   toolSet: ToolSet,
   standIn: AdtStandIn,
-  providers: Providers,
 ): Promise<ListedTool[]> {
   const mcp = new StreamableHttpServer(
     registryOf(toolSet, 'http', { dataTools: true }),
@@ -263,7 +256,7 @@ async function httpTools(
       batch: { keepRawParts: false },
       ...backgroundRunsOf(toolSet),
       ...scriptRunsOf(toolSet),
-      ...providersOf(providers),
+      ...launcherProviders(),
     },
   );
   await mcp.start();
@@ -391,7 +384,6 @@ export async function toolSetClient(
 export async function listBinaries(
   systemTypes: readonly SystemType[],
   standIn: AdtStandIn,
-  providers: Providers = 'none',
 ): Promise<Listing[]> {
   const listings: Listing[] = [];
   for (const systemType of systemTypes) {
@@ -399,10 +391,10 @@ export async function listBinaries(
     for (const { transport, toolSet, bin } of SERVED_BINARIES) {
       const tools =
         transport === 'stdio'
-          ? await stdioTools(toolSet, providers)
+          ? await stdioTools(toolSet)
           : transport === 'sse'
-            ? await sseTools(toolSet, standIn, providers)
-            : await httpTools(toolSet, standIn, providers);
+            ? await sseTools(toolSet, standIn)
+            : await httpTools(toolSet, standIn);
       listings.push({ systemType, bin, tools });
     }
   }
@@ -498,24 +490,18 @@ const SYSTEM_KINDS: readonly SystemKind[] = ['onprem', 'cloud'];
 /**
  * `tools/list` of all sixteen binaries on both variants, `onprem` and
  * `cloud`: one entry per tool, binary and variant. Restores
- * `SAP_SYSTEM_TYPE` and the process latch as it found them. With
- * `providers: 'launcher'` each server has its launcher's resource
- * providers, so the guide tools they bring are listed too.
+ * `SAP_SYSTEM_TYPE` and the process latch as it found them. Each server
+ * has its launcher's resource providers, so the guide tools they bring are
+ * listed too.
  */
-export async function servedTools(
-  providers: Providers = 'none',
-): Promise<readonly ServedTool[]> {
+export async function servedTools(): Promise<readonly ServedTool[]> {
   const saved = process.env.SAP_SYSTEM_TYPE;
   resetProcessLatchForTests();
   const standIn = await adtStandIn();
   try {
     const served: ServedTool[] = [];
     for (const variant of SYSTEM_KINDS) {
-      for (const { bin, tools } of await listBinaries(
-        [variant],
-        standIn,
-        providers,
-      )) {
+      for (const { bin, tools } of await listBinaries([variant], standIn)) {
         for (const tool of tools) {
           served.push({
             name: tool.name,

@@ -29,6 +29,9 @@ export const COMPACT_EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
     { object_type: 'TABLE', table_name: 'ZDEMO_TAB' },
     // A package has no source: its contents are read.
     { object_type: 'PACKAGE', package_name: 'ZDEMO', part: 'contents' },
+    // Named by object_name, as the write tools name it; with no part, a
+    // type with no source reads its metadata.
+    { object_type: 'PACKAGE', object_name: 'ZDEMO' },
   ],
   HandlerGetPartial: [
     { object_type: 'CLASS', object_name: 'ZCL_DEMO' },

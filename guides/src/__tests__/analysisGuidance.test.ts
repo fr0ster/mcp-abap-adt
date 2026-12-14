@@ -135,11 +135,15 @@ describe('the scripts hint', () => {
     assert.ok(text.includes(`\`${LIBRARY}/excerpt.js\``), text);
     assert.ok(text.includes('Never re-read from SAP'), text);
     assert.ok(text.includes('never return raw source'), text);
+    // A library that serves the corpus but no excerpt script names none.
     const plain = textOf(
-      guidesProvider({ library: scriptLibraryProvider() }),
+      guidesProvider({
+        library: stubLibrary(['corpus', 'call-graph', 'dependency-graph']),
+      }),
       view,
       'scripts',
     );
+    assert.ok(plain.includes('Never re-read from SAP'), plain);
     assert.equal(plain.includes('excerpt.js'), false, plain);
   });
 });

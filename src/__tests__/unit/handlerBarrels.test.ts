@@ -15,34 +15,78 @@
  *
  * **What this holds.** That the halves are disjoint, that together they still cover
  * what the facade needs, and that the read barrel's module graph does not reach a
- * write handler. The membership was measured from the groups' import graphs — 35
+ * write handler: the graph of what it links, its value imports — a type-only import
+ * is erased by the compiler and loads nothing. The membership was measured from the groups' import graphs — 35
  * read, 69 write, no overlap — so the assertions below are the measurement, kept.
  */
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
+import * as ts from 'typescript';
 import * as readBarrel from '../../lib/handlers/read';
 import * as writeBarrel from '../../lib/handlers/write';
 import { repositoryRoot } from '../helpers/repoRoot';
 
 const SRC = resolve(repositoryRoot(__dirname), 'src');
 
+/** Whether a declaration brings in types alone: erased by the compiler, it links nothing. */
+function typeOnly(statement: ts.ImportDeclaration | ts.ExportDeclaration) {
+  if (ts.isImportDeclaration(statement)) {
+    const clause = statement.importClause;
+    if (clause === undefined) return false;
+    if (clause.isTypeOnly) return true;
+    const bindings = clause.namedBindings;
+    return (
+      clause.name === undefined &&
+      bindings !== undefined &&
+      ts.isNamedImports(bindings) &&
+      bindings.elements.length > 0 &&
+      bindings.elements.every((element) => element.isTypeOnly)
+    );
+  }
+  if (statement.isTypeOnly) return true;
+  const clause = statement.exportClause;
+  return (
+    clause !== undefined &&
+    ts.isNamedExports(clause) &&
+    clause.elements.length > 0 &&
+    clause.elements.every((element) => element.isTypeOnly)
+  );
+}
+
+/**
+ * The modules `file` links: its relative imports and re-exports that bring
+ * in a value. A type-only one is erased from the build, so what the read
+ * barrel loads — the capability a package importing it gets — is the value
+ * graph alone.
+ */
 function importsOf(file: string): string[] {
-  const source = readFileSync(file, 'utf8');
+  const source = ts.createSourceFile(
+    file,
+    readFileSync(file, 'utf8'),
+    ts.ScriptTarget.Latest,
+    true,
+  );
   const out: string[] = [];
-  for (const match of source.matchAll(/from\s+'(\.[^']+)'/g)) {
-    const candidate = join(dirname(file), match[1].replace(/\.js$/, ''));
-    for (const suffix of ['.ts', '/index.ts']) {
-      try {
-        readFileSync(candidate + suffix, 'utf8');
-        out.push(candidate + suffix);
-        break;
-      } catch {
-        // not this shape
-      }
+  for (const statement of source.statements) {
+    if (
+      !(ts.isImportDeclaration(statement) || ts.isExportDeclaration(statement))
+    ) {
+      continue;
     }
+    const specifier = statement.moduleSpecifier;
+    if (specifier === undefined || !ts.isStringLiteral(specifier)) continue;
+    if (!specifier.text.startsWith('.') || typeOnly(statement)) continue;
+    const text = specifier.text.endsWith('.js')
+      ? specifier.text.slice(0, -'.js'.length)
+      : specifier.text;
+    const candidate = join(dirname(file), text);
+    const found = ['.ts', '/index.ts']
+      .map((suffix) => candidate + suffix)
+      .find((path) => existsSync(path));
+    if (found !== undefined) out.push(found);
   }
   return out;
 }

@@ -9655,7 +9655,7 @@ return {
 `,
   },
   {
-    group: 'development',
+    group: 'workaround',
     set: 'core',
     name: 'read-class-enhancement',
     code: `/**
@@ -9675,7 +9675,7 @@ return {
  * @calls RuntimeRunClass
  * @calls DeleteClass
  * @set core
- * @group development
+ * @group workaround
  */
 
 /** Whether \`text\` holds only upper-case letters, digits, \`_\` and \`/\`, and is not empty. */
@@ -9804,7 +9804,7 @@ return { enhancement, include, lines, class_name: className, deleted: true };
 `,
   },
   {
-    group: 'development',
+    group: 'workaround',
     set: 'core',
     name: 'read-version-history',
     code: `/**
@@ -9836,7 +9836,7 @@ return { enhancement, include, lines, class_name: className, deleted: true };
  * @calls RuntimeRunClass
  * @calls DeleteClass
  * @set core
- * @group development
+ * @group workaround
  */
 
 /** The TADIR types taken for their version object type. */
@@ -10427,7 +10427,7 @@ return answerOf(read.versions, read.code, read.enhancement);
 `,
   },
   {
-    group: 'development',
+    group: 'workaround',
     set: 'compact',
     name: 'read-class-enhancement',
     code: `/**
@@ -10448,7 +10448,7 @@ return answerOf(read.versions, read.code, read.enhancement);
  * @calls HandlerProfileRun
  * @calls HandlerDelete
  * @set compact
- * @group development
+ * @group workaround
  */
 
 /** Whether \`text\` holds only upper-case letters, digits, \`_\` and \`/\`, and is not empty. */
@@ -10596,7 +10596,7 @@ return { enhancement, include, lines, class_name: className, deleted: true };
 `,
   },
   {
-    group: 'development',
+    group: 'workaround',
     set: 'compact',
     name: 'read-version-history',
     code: `/**
@@ -10629,7 +10629,7 @@ return { enhancement, include, lines, class_name: className, deleted: true };
  * @calls HandlerProfileRun
  * @calls HandlerDelete
  * @set compact
- * @group development
+ * @group workaround
  */
 
 /** The TADIR types taken for their version object type. */
@@ -11566,6 +11566,22 @@ the reverse graph name their own includes and lines.
     group: 'development',
     text: `Scripts that change ABAP objects: create, write, check, activate and test, each step through the
 tools of this server, stopping at the first failed step.
+`,
+  },
+  {
+    group: 'support',
+    text: `Scripts that help find why something fails or is slow: short dumps, the debugger, profiler traces
+and logs. The group holds no script yet; until it does, the guides' support use cases say how to do
+this work with scripts of your own.
+`,
+  },
+  {
+    group: 'workaround',
+    text: `Scripts that do what no tool of this server does, the way the workaround guides describe: each
+creates a temporary class in \`$TMP\` (or the package given) implementing \`if_oo_adt_classrun\`, runs
+it, takes its result from the console output, and deletes it at the end, also when a step failed —
+an error then says whether the class was deleted, and names it when it was not. The class runs as
+your user, so these scripts need the class write and run tools.
 
 ## read-class-enhancement
 
@@ -11647,13 +11663,6 @@ It returns \`{ name, type, versions, note?, code?, enhancement?, class_name, del
   for a function group enhancement \`function_group\` and \`functions\` (each with its parameters by
   kind); for a Web Dynpro enhancement \`component\`, \`controllers\` (each with \`code\`) and \`views\`;
   \`missing\` with SAP's words when the version cannot be read.
-`,
-  },
-  {
-    group: 'support',
-    text: `Scripts that help find why something fails or is slow: short dumps, the debugger, profiler traces
-and logs. The group holds no script yet; until it does, the guides' support use cases say how to do
-this work with scripts of your own.
 `,
   },
 ];

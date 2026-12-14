@@ -34,7 +34,7 @@ import {
   WRITE_ANY,
 } from './pageTools.js';
 
-/** The use cases' groups: the script library's. */
+/** The use cases' groups: the script library's, but `workaround`, which holds the workaround guides' scripts. */
 export const USE_CASE_GROUPS = ['analytics', 'development', 'support'] as const;
 
 /** One group of the use cases. */

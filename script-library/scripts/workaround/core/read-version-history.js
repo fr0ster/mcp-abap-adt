@@ -27,7 +27,7 @@
  * @calls RuntimeRunClass
  * @calls DeleteClass
  * @set core
- * @group development
+ * @group workaround
  */
 
 /** The TADIR types taken for their version object type. */

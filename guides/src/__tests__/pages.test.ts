@@ -168,8 +168,7 @@ describe('a page whose requirements are gone', () => {
     for (const set of [fullToolSet, compactSet]) {
       const view = await viewOf(set);
       const uri = workaroundUri('helper-class');
-      const example =
-        'mcp-abap://library/development/read-class-enhancement.js';
+      const example = 'mcp-abap://library/workaround/read-class-enhancement.js';
       const text = withLibrary.read(uri, view)?.text ?? '';
       assert.ok(text.includes(`\`${example}\``), text);
       assert.equal(alone.read(uri, view)?.text.includes(example), false);
@@ -180,7 +179,7 @@ describe('a page whose requirements are gone', () => {
     for (const set of [fullToolSet, compactSet]) {
       const view = await viewOf(set);
       const uri = workaroundUri('version-history');
-      const script = 'mcp-abap://library/development/read-version-history.js';
+      const script = 'mcp-abap://library/workaround/read-version-history.js';
       const text = withLibrary.read(uri, view)?.text ?? '';
       assert.ok(text.includes(`\`${script}\``), text);
       assert.equal(alone.read(uri, view)?.text.includes(script), false);
@@ -254,14 +253,14 @@ describe('the use cases and workarounds', () => {
     }
   });
 
-  it('group the use cases like the library: analytics, development, support', () => {
+  it("group the use cases like the library: analytics, development, support; the library adds workaround, the workaround guides' scripts", () => {
     assert.deepEqual(
       [...USE_CASE_GROUPS],
       ['analytics', 'development', 'support'],
     );
     assert.deepEqual(
       SHIPPED_USE_TEXTS.map((use) => use.group),
-      [...USE_CASE_GROUPS],
+      [...USE_CASE_GROUPS, 'workaround'],
     );
     for (const useCase of USE_CASES) {
       assert.ok(USE_CASE_GROUPS.includes(useCase.group), useCase.name);

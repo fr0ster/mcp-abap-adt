@@ -9,14 +9,13 @@
  * @arg [package] string The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
  * @returns { enhancement, include, lines, class_name, deleted }: the include's lines as READ REPORT read them, and the helper class, deleted.
- * @calls HandlerCreate
- * @calls HandlerLock
- * @calls HandlerUpdate
- * @calls HandlerActivate
- * @calls HandlerProfileRun
- * @calls HandlerDelete
- * @set compact
- * @group development
+ * @calls CreateClass
+ * @calls UpdateClass
+ * @calls ActivateClass
+ * @calls RuntimeRunClass
+ * @calls DeleteClass
+ * @set core
+ * @group workaround
  */
 
 /** Whether `text` holds only upper-case letters, digits, `_` and `/`, and is not empty. */
@@ -108,47 +107,28 @@ function linesOf(output) {
 let created = false;
 let failure;
 let lines;
-let lockHandle;
 try {
-  await call('HandlerCreate', {
-    object_type: 'CLASS',
+  await call('CreateClass', {
     class_name: className,
     package_name: pkg,
     description: 'Temporary: reads a class enhancement',
+    final: true,
     ...transport,
   });
   created = true;
-  const locked = await call('HandlerLock', { object_type: 'CLASS', action: 'lock', object_name: className });
-  lockHandle = locked.lock_handle;
-  await call('HandlerUpdate', {
-    object_type: 'CLASS',
-    class_name: className,
-    source_code: source,
-    lock_handle: lockHandle,
-    ...transport,
-  });
-  await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
-  lockHandle = undefined;
-  await call('HandlerActivate', { object_type: 'CLASS', object_name: className });
-  const ran = await call('HandlerProfileRun', { target_type: 'CLASS', class_name: className });
+  await call('UpdateClass', { class_name: className, source_code: source, ...transport });
+  await call('ActivateClass', { class_name: className });
+  const ran = await call('RuntimeRunClass', { class_name: className });
   lines = linesOf(ran.output ?? '');
 } catch (error) {
   failure = error;
-}
-// A lock still held is released before the class is deleted.
-if (lockHandle !== undefined) {
-  try {
-    await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
-  } catch {
-    // The delete below says whether the class could go.
-  }
 }
 
 // The class goes, whatever happened above.
 let deleteFailure;
 if (created) {
   try {
-    await call('HandlerDelete', { object_type: 'CLASS', class_name: className, ...transport });
+    await call('DeleteClass', { class_name: className, ...transport });
   } catch (error) {
     deleteFailure = error;
   }

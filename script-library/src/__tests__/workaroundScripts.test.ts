@@ -1,5 +1,5 @@
 /**
- * The development group's scripts, run in real QuickJS against a fake of
+ * The workaround group's scripts, run in real QuickJS against a fake of
  * the tools they call: `read-class-enhancement` creates its helper class,
  * writes, activates and runs it, takes the lines it writes, and deletes it
  * at the end — also when a step failed; `read-version-history` runs the
@@ -22,9 +22,9 @@ type SetName = (typeof SETS)[number];
 function codeOf(set: SetName, name: string): string {
   const script = shippedLibrary().scripts.find(
     (each) =>
-      each.group === 'development' && each.set === set && each.name === name,
+      each.group === 'workaround' && each.set === set && each.name === name,
   );
-  assert.ok(script !== undefined, `development/${set}/${name}.js is shipped`);
+  assert.ok(script !== undefined, `workaround/${set}/${name}.js is shipped`);
   return script.code;
 }
 
@@ -119,7 +119,7 @@ const OUTPUT = [
 ].join('\n');
 
 for (const set of SETS) {
-  describe(`development/${set}/read-class-enhancement.js`, () => {
+  describe(`workaround/${set}/read-class-enhancement.js`, () => {
     it('creates the helper class, writes its READ REPORT of the include, activates and runs it, answers the lines, and deletes it', async () => {
       const server = new ClassRunServer(set, undefined, OUTPUT);
       const answer = await runScript(
@@ -295,7 +295,7 @@ function answerObject(answer: JsonValue | undefined): Record<string, unknown> {
 }
 
 for (const set of SETS) {
-  describe(`development/${set}/read-version-history.js`, () => {
+  describe(`workaround/${set}/read-version-history.js`, () => {
     const code = () => codeOf(set, 'read-version-history');
     const step = STEP[set];
 

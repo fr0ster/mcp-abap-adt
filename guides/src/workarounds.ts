@@ -34,11 +34,11 @@ import {
 const HELPER_CLASS = { workaround: 'helper-class' } as const;
 /** The worked example of a helper class: the library script that reads a class enhancement. */
 const READ_CLASS_ENHANCEMENT = {
-  script: 'development/read-class-enhancement',
+  script: 'workaround/read-class-enhancement',
 } as const;
 /** The executable form of the version-history workaround: the library script. */
 const READ_VERSION_HISTORY = {
-  script: 'development/read-version-history',
+  script: 'workaround/read-version-history',
 } as const;
 
 export const WORKAROUNDS: readonly Page[] = [

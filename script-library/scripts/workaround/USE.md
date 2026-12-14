@@ -1,0 +1,86 @@
+Scripts that do what no tool of this server does, the way the workaround guides describe: each
+creates a temporary class in `$TMP` (or the package given) implementing `if_oo_adt_classrun`, runs
+it, takes its result from the console output, and deletes it at the end, also when a step failed —
+an error then says whether the class was deleted, and names it when it was not. The class runs as
+your user, so these scripts need the class write and run tools.
+
+## read-class-enhancement
+
+Answers: the code of a class enhancement (an enhancement implementation of a class: its pre-,
+post- and overwrite methods, its added attributes and methods), which no tool reads. Use it when
+an analysis needs that code; `development` and `corpus` list such an enhancement as a gap
+`enhancement_unread`.
+
+It is the worked example of the helper-class workaround: it creates a temporary class
+(`ZCL_TMP_RCE_<8 hex digits>`, in `$TMP` by default) implementing `if_oo_adt_classrun`, whose
+`main` reads the enhancement's include with `READ REPORT` and writes each line out; activates it;
+runs it and takes the lines from its console output; and deletes the class at the end, also when
+a step failed — an error then says whether the class was deleted, and names it when it was not.
+The class runs as your user.
+
+- **`enhancement`**: the enhancement implementation's name. Its code is in the include named after
+  it, padded with `=` to 30 characters and followed by `E`.
+- **`package`** (optional): where the class is created; `$TMP` by default. A cloud system has no
+  `$TMP`: give your own package (and `READ REPORT` is not released there).
+- **`transport`** (optional): the transport request for a package that is not local.
+- Example: `{ enhancement: 'ZMY_CLASS_ENHANCEMENT' }`.
+
+It returns `{ enhancement, include, lines, class_name, deleted }`: the include's lines as
+`READ REPORT` read them.
+
+## read-version-history
+
+Answers: the version history ADT does not serve — a data element, a domain, a package, a view, a
+table, a message class, an enhancement implementation — as the version directory lists it, and,
+for a program include or an enhancement implementation, one version's code. Use it when the
+version tools refuse the object type or list versions whose content SAP refuses.
+
+No tool runs a function module, so all of it runs inside a temporary class
+(`ZCL_TMP_RVH_<8 hex digits>`, in `$TMP` by default) implementing `if_oo_adt_classrun`: it creates
+the class, activates it, runs it, takes the result from its console output, and deletes the class
+at the end, also when a step failed — an error then says whether the class was deleted, and names
+it when it was not. The class runs as your user. Its `main`:
+
+- lists the versions with `SVRS_GET_VERSION_DIRECTORY_46` (0 the active one);
+- reads one version of a program include (`REPS`) with `SVRS_GET_REPS_FROM_OBJECT`;
+- reads one version of an enhancement implementation (`ENHO`), the active one or an older one, the
+  way SAP's own version compare does: `CL_ENH_FACTORY=>GET_ENHANCEMENT` with that `versno`, then
+  `GET_DATA`. A class enhancement gives its `E` include (declarations and hooks), built from that
+  version's data by `CL_ENH_TOOL_CLASS=>GET_ENHINCINX_AND_EINCLUDE`, which writes nothing; its
+  `EIMP` include (method bodies); and a summary of what it adds. A hook implementation gives each
+  implementation's spot, position and source. A BAdI implementation gives its spot and each
+  implementation: BAdI definition, implementing class, `active` and `is_default`, filter values. An
+  interface enhancement gives its added attributes, methods with their parameters, and events. A
+  function group enhancement gives each function module with the parameters it adds, by kind
+  (`importing`, `exporting`, `changing`, `tables`). A Web Dynpro enhancement gives its controllers
+  with their new code (`code_body`, line by line) and its views. These rows are read field by field
+  (RTTI): every component that is set, a table as its row count (`<name>_count`). Any other tool (a
+  Web Dynpro configuration enhancement) is named, with a plain statement that the script does not
+  read its content yet.
+
+- **`name`**: the object's name as the version directory keeps it; an enhancement implementation by
+  its own name.
+- **`type`**: the version object type: `DTED` data element, `DOMD` domain, `DEVC` package, `VIED`
+  view, `TABD` table, `MSAD` message class, `MESS` message, `ENHO` enhancement implementation,
+  `REPS` program or include source. `DTEL`, `DOMA`, `VIEW`, `TABL` and `MSAG` are taken for theirs.
+- **`version`** (optional): read that version's code too (`0` or `'active'`: the active one); only
+  for `REPS` and `ENHO`.
+- **`package`**, **`transport`** (optional): where the helper class is created, as for
+  `read-class-enhancement`.
+- Example: `{ name: 'ZMY_CLASS_ENHANCEMENT', type: 'ENHO', version: 1 }`.
+
+It returns `{ name, type, versions, note?, code?, enhancement?, class_name, deleted }`:
+
+- `versions`: each version's number, request, author, date and time. An object with no version (one
+  deleted with its history) is an empty list and a `note`, not an error.
+- `code`: a program include's lines, a class enhancement's `E` and `EIMP` includes
+  (`{ include, version, lines }`, or `missing` with the reason), or a hook implementation's
+  implementations (`{ hook, spot, position, version, lines }`).
+- `enhancement`: the enhancement's tool; for a class enhancement, its summary (`class`,
+  `attributes`, `pre_methods`, `post_methods`, `overwrite_methods`, `new_methods`, and the counts of
+  `types`, `events` and `interfaces`); for a hook implementation, the object it enhances and its
+  program; for a BAdI implementation `spot` and `implementations` (each with `filter_values`); for
+  an interface enhancement `interface`, `attributes`, `methods` (each with `parameters`), `events`;
+  for a function group enhancement `function_group` and `functions` (each with its parameters by
+  kind); for a Web Dynpro enhancement `component`, `controllers` (each with `code`) and `views`;
+  `missing` with SAP's words when the version cannot be read.

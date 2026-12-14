@@ -19,11 +19,85 @@ import { shippedLibrary } from '../index';
 import { FixtureServer } from './fixtures/analyticsCorpus';
 import { overlapOnDistinctKeys, runScript } from './quickjsRun';
 
+/** A JSON object, asserted. */
+function objectOf(value: JsonValue | undefined): JsonObject {
+  assert.ok(
+    value !== null &&
+      value !== undefined &&
+      typeof value === 'object' &&
+      !Array.isArray(value),
+    JSON.stringify(value),
+  );
+  return value;
+}
+
+/** A JSON list of objects, asserted. */
+function objectsOf(value: JsonValue | undefined): JsonObject[] {
+  assert.ok(Array.isArray(value), JSON.stringify(value));
+  return value.map(objectOf);
+}
+
+/** The JSON of the resource `uri` the fake's store holds. */
+function storedJson(
+  server: FixtureServer,
+  uri: JsonValue | undefined,
+): JsonValue {
+  assert.ok(typeof uri === 'string');
+  const stored = server.resources.get(uri);
+  assert.ok(stored !== undefined, `${uri} is stored`);
+  return JSON.parse(stored.text);
+}
+
+/** The parts of the index a workaround script answered, in order, each `{ uri, holds }`. */
+function indexPartsOf(answer: JsonObject): JsonObject[] {
+  const listed = objectsOf(answer.resources);
+  assert.ok(listed.length > 0);
+  return listed;
+}
+
 /**
- * A workaround script's run, its result read where the answer says
+ * A workaround script's whole result, rebuilt from where its answer says
  * (`runScript` checks the answer against the contract): the script stores
- * its whole result as one resource and answers its URI, with the route and
- * the helper class beside; the result is that resource's JSON.
+ * each unit of its result — a member of a list field, or a whole field — as
+ * a resource of its own and answers the index of them, with the route and
+ * the helper class beside. The result is the index's facts with each unit
+ * put back in its field, in order; every list field the counts name is
+ * present, empty when it has no unit.
+ */
+function rebuilt(server: FixtureServer, answer: JsonObject): JsonObject {
+  const result: JsonObject = {};
+  const counts = objectOf(answer.counts);
+  for (const [at, part] of indexPartsOf(answer).entries()) {
+    const index = objectOf(storedJson(server, part.uri));
+    if (at === 0) {
+      for (const [key, value] of Object.entries(index)) {
+        if (!['script', 'counts', 'first', 'last', 'units'].includes(key)) {
+          result[key] = value;
+        }
+      }
+      for (const field of Object.keys(counts)) result[field] = [];
+    }
+    for (const unit of objectsOf(index.units)) {
+      const of = unit.of;
+      assert.ok(typeof of === 'string');
+      assert.equal(unit.refused, undefined, `${String(unit.unit)} is stored`);
+      const value = storedJson(server, unit.uri);
+      const list = result[of];
+      if (of in counts && Array.isArray(list)) list.push(value);
+      else result[of] = value;
+    }
+  }
+  for (const [field, count] of Object.entries(counts)) {
+    const list = result[field];
+    assert.ok(Array.isArray(list) && list.length === count, field);
+  }
+  return result;
+}
+
+/**
+ * A workaround script's run, its result rebuilt from the resources its
+ * answer names (`rebuilt`); the facts beside the index are the result's
+ * own.
  */
 async function runStored(
   script: string,
@@ -31,25 +105,8 @@ async function runStored(
   server: FixtureServer,
   bound?: number,
 ): Promise<JsonValue | undefined> {
-  const answer = await runScript(script, args, server, bound);
-  assert.ok(
-    answer !== null && typeof answer === 'object' && !Array.isArray(answer),
-  );
-  const listed = answer.resources;
-  assert.ok(Array.isArray(listed) && listed.length === 1);
-  const entry = listed[0];
-  assert.ok(
-    entry !== null && typeof entry === 'object' && !Array.isArray(entry),
-  );
-  const uri = entry.uri;
-  assert.ok(typeof uri === 'string');
-  const stored = server.resources.get(uri);
-  assert.ok(stored !== undefined, `${uri} is stored`);
-  const result: JsonValue = JSON.parse(stored.text);
-  // The facts beside the URI are the result's own.
-  assert.ok(
-    result !== null && typeof result === 'object' && !Array.isArray(result),
-  );
+  const answer = objectOf(await runScript(script, args, server, bound));
+  const result = rebuilt(server, answer);
   for (const key of ['route', 'class_name', 'deleted']) {
     assert.deepEqual(answer[key], result[key], key);
   }
@@ -212,7 +269,8 @@ for (const set of SETS) {
         step.activate,
         step.run,
         step.delete,
-        // The result is stored once the class is gone.
+        // The result is stored once the class is gone: the lines, then the index.
+        'WriteResource',
         'WriteResource',
       ]);
       const deleted = server.calls.find((call) => call.name === step.delete);
@@ -428,15 +486,18 @@ for (const set of SETS) {
       const order = server.calls
         .map((call) => call.name)
         .filter((name) => name !== 'HandlerLock');
-      assert.deepEqual(order, [
+      assert.deepEqual(order.slice(0, 5), [
         step.create,
         step.update,
         step.activate,
         step.run,
         step.delete,
-        // The result is stored once the class is gone.
-        'WriteResource',
       ]);
+      // The result is stored once the class is gone: its units, then the index.
+      assert.deepEqual(
+        order.slice(5),
+        Array.from({ length: 5 }, () => 'WriteResource'),
+      );
     });
 
     it('a hook implementation: each implementation by spot and position, with its source', async () => {
@@ -849,6 +910,9 @@ for (const set of SETS) {
           step.activate,
           step.run,
           step.delete,
+          // The versions, the definition, then the index.
+          'WriteResource',
+          'WriteResource',
           'WriteResource',
         ],
       );
@@ -1092,6 +1156,50 @@ class WorkaroundServer extends ClassRunServer {
         field(args, this.set === 'core' ? 'object_name' : 'table_name') ?? '';
       const list = this.lists[object];
       return list === undefined ? refused('not found') : ok(list);
+    }
+    return super.answer(name, args);
+  }
+}
+
+/** The store's words for a resource over its bound, as the server gives them. */
+const TOO_LARGE_WORDS =
+  "the resource's text and description are larger than 4 MiB together, the bound of one resource; nothing was stored";
+
+/**
+ * A workaround server whose store has a bound of one resource, `bound`
+ * characters of text: a write over it is refused `resource_too_large`, as
+ * the server's store refuses it; or, with `unavailable`, every write is
+ * refused `resource_store_unavailable`.
+ */
+class BoundedStoreServer extends WorkaroundServer {
+  constructor(
+    set: SetName,
+    output: string,
+    rowsOf: (statement: string) => JsonObject[],
+    private readonly bound: number,
+    private readonly unavailable = false,
+  ) {
+    super(set, undefined, output, rowsOf);
+  }
+
+  override async answer(name: string, args: JsonValue): Promise<McpResult> {
+    if (name === 'WriteResource') {
+      if (this.unavailable) {
+        return refused(
+          JSON.stringify({
+            error: 'resource_store_unavailable',
+            message: 'the store is down',
+          }),
+        );
+      }
+      if ((field(args, 'text') ?? '').length > this.bound) {
+        return refused(
+          JSON.stringify({
+            error: 'resource_too_large',
+            message: TOO_LARGE_WORDS,
+          }),
+        );
+      }
     }
     return super.answer(name, args);
   }
@@ -1483,6 +1591,122 @@ for (const set of SETS) {
       );
     });
 
+    /** `count` jobs as TBTCO rows, and the helper class's output: each job's log, job 2's `long` characters long. */
+    function manyJobs(count: number, long: number) {
+      const rows: JsonObject[] = [];
+      const output: string[] = [];
+      for (let at = 0; at < count; at += 1) {
+        const number = String(at + 1).padStart(8, '0');
+        rows.push({ ...JOB, JOBCOUNT: number });
+        output.push(`RJL:J${at};0`);
+        const text = at === 1 ? 'x'.repeat(long) : `line of job ${number}`;
+        output.push(`RJL:L20261214;101010;S;00;516;${text}`);
+      }
+      output.push('RJL:END');
+      return { rows, output: output.join('\n') };
+    }
+
+    it('a broad read is stored job by job: each job a resource of its own, the index lists them in order; a job the store refuses alone is named with its words, the rest stored', async () => {
+      const { rows, output } = manyJobs(3, 3000);
+      const server = new BoundedStoreServer(set, output, () => rows, 2000);
+      const answer = objectOf(
+        await runScript(code(), { name: 'Z_JOB', from: '2026-12-14' }, server),
+      );
+      assert.deepEqual(answer.counts, { jobs: 3 });
+      assert.equal(answer.stored, 2);
+      assert.deepEqual(answer.refused, [
+        { of: 'jobs', unit: 'job Z_JOB 00000002', refused: TOO_LARGE_WORDS },
+      ]);
+      assert.equal(answer.route, 'sql+helper-class');
+      const parts = objectsOf(answer.resources);
+      assert.equal(parts.length, 1);
+      const index = objectOf(storedJson(server, parts[0]?.uri));
+      assert.equal(index.script, 'read-job-logs');
+      assert.equal(index.route, 'sql+helper-class');
+      const units = objectsOf(index.units);
+      assert.deepEqual(
+        units.map((unit) => unit.unit),
+        ['job Z_JOB 00000001', 'job Z_JOB 00000002', 'job Z_JOB 00000003'],
+      );
+      assert.equal(units[1]?.refused, TOO_LARGE_WORDS);
+      assert.equal(units[1]?.uri, undefined);
+      for (const at of [0, 2]) {
+        const unit = units[at];
+        assert.ok(unit !== undefined);
+        assert.equal(
+          unit.holds,
+          `job Z_JOB 0000000${at + 1}, finished, started 2026-12-14 10:10:10: 1 log lines`,
+        );
+        const job = objectOf(storedJson(server, unit.uri));
+        assert.equal(job.count, `0000000${at + 1}`);
+        assert.deepEqual(job.log, [
+          {
+            time: '2026-12-14 10:10:10',
+            type: 'S',
+            message: '00/516',
+            text: `line of job 0000000${at + 1}`,
+          },
+        ]);
+      }
+      // Every resource says what it holds; a unit's description is its line.
+      const described = [...server.resources.values()].map(
+        (resource) => resource.description,
+      );
+      assert.ok(
+        described.includes(
+          'read-job-logs / job Z_JOB 00000001, finished, started 2026-12-14 10:10:10: 1 log lines',
+        ),
+      );
+      // The class is gone before anything is stored.
+      const names = server.calls.map((call) => call.name);
+      assert.ok(
+        names.indexOf('WriteResource') > names.lastIndexOf(step.delete),
+      );
+    });
+
+    it('an index the store refuses whole is stored in halves until each part is taken: every part listed, the jobs in order', async () => {
+      const { rows, output } = manyJobs(8, 10);
+      const server = new BoundedStoreServer(set, output, () => rows, 900);
+      const answer = objectOf(
+        await runScript(code(), { name: 'Z_JOB' }, server),
+      );
+      assert.equal(answer.stored, 8);
+      assert.equal(answer.refused, undefined);
+      const parts = objectsOf(answer.resources);
+      assert.ok(parts.length > 1, `${parts.length} parts`);
+      const next = objectsOf(answer.next);
+      assert.deepEqual(
+        next.map((step) => step.read),
+        parts.map((part) => part.uri),
+      );
+      let expected = 1;
+      for (const part of parts) {
+        const index = objectOf(storedJson(server, part.uri));
+        assert.equal(index.first, expected);
+        expected = Number(index.last) + 1;
+        assert.equal(
+          part.holds,
+          `the index of read-job-logs's result, units ${index.first} to ${index.last}: each unit with what it holds and the URI of its resource, or why the store refused it`,
+        );
+      }
+      assert.equal(expected, 9);
+      const result = rebuilt(server, answer);
+      assert.deepEqual(
+        objectsOf(result.jobs).map((job) => job.count),
+        rows.map((row) => row.JOBCOUNT),
+      );
+    });
+
+    it('a store refusal other than its bound fails the run, after the class is gone', async () => {
+      const { rows, output } = manyJobs(2, 10);
+      const server = new BoundedStoreServer(set, output, () => rows, 1e9, true);
+      await assert.rejects(
+        runScript(code(), { name: 'Z_JOB' }, server),
+        /WriteResource: .*resource_store_unavailable/,
+      );
+      assert.ok(server.calls.some((call) => call.name === step.delete));
+    });
+
     it('no job found by SQL creates no class; what it cannot take is refused before any call', async () => {
       const none = new WorkaroundServer(set, undefined, '', () => []);
       assert.deepEqual(
@@ -1808,7 +2032,8 @@ for (const set of SETS) {
       assert.equal(reads.length, 3);
       assert.ok(reads.every((call) => call.session >= 1));
       const classCalls = server.calls.filter(
-        (call) => call.name !== FIELDS_TOOL[set],
+        (call) =>
+          call.name !== FIELDS_TOOL[set] && call.name !== 'WriteResource',
       );
       assert.ok(classCalls.every((call) => call.session === 0));
       assert.ok(

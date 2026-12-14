@@ -9911,7 +9911,7 @@ return {
  * @arg [language] string The one-letter SAP language key of the message texts (default the logon language).
  * @arg [package] string The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { resources, next, route?, class_name?, deleted? }: the result is stored whole as one session resource, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text }] }], route, class_name?, deleted? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text); route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted. The answer names that resource in resources with a line saying what it holds, and next says to read it with ReadResource; the route and the helper class are answered beside.
+ * @returns { resources, next, counts, stored, refused?, route?, class_name?, deleted? }: the result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text }] }], route, class_name?, deleted? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text); route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
  * @calls CreateClass
  * @calls UpdateClass
  * @calls ActivateClass
@@ -9925,31 +9925,107 @@ return {
 
 // ---- the answer ------------------------------------------------------------
 
+/** The script, as its resources' descriptions name it. */
+const SCRIPT = 'read-application-logs';
+
+/** The units the result is stored in: one application log with its messages, each. */
+const UNITS = {
+  logs: {
+    list: true,
+    unit: (log) => \`log \${log.number}\`,
+    holds: (log) => \`application log \${log.number}, object \${log.object}\${log.subobject === '' ? '' : \` / \${log.subobject}\`}, \${log.time}: \${log.messages.length} messages\`,
+  },
+};
+
 /**
- * The answer (the library README, "What a script answers"): the whole result
- * stored as one session resource, and to the model only what it holds and
- * how to read it, beside the run's facts (its route, the helper class).
+ * The answer (the library README, "What a script answers"): the result
+ * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
+ * whole field) a session resource of its own, so a broad read is never
+ * refused whole by the store's bound of one resource; and an index of the
+ * units, each with its resource's URI and a line saying what it holds. The
+ * model is answered the index, the counts and the run's facts (its route,
+ * the helper class). A unit the store refuses alone is named in \`refused\`
+ * with the store's words, and the others are stored; an index the store
+ * refuses whole is stored in halves until each part is taken.
  */
 async function stored(result) {
-  const holds = \`\${result.logs.length} application logs, each with its header and its messages in order\`;
-  const answer = await mcp.call(
-    'WriteResource',
-    { kind: 'transfer', text: JSON.stringify(result), description: \`read-application-logs / \${holds}\`, mime_type: 'application/json' },
-    { session: 0 },
-  );
-  const text = answer.content
+  const facts = {};
+  const counts = {};
+  const units = [];
+  for (const [field, value] of Object.entries(result)) {
+    const kind = UNITS[field];
+    if (kind === undefined) {
+      if (value !== undefined) facts[field] = value;
+    } else if (kind.list) {
+      counts[field] = value.length;
+      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
+    } else if (value !== undefined) {
+      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
+    }
+  }
+  const entries = new Array(units.length);
+  let next = 0;
+  const lane = async (key) => {
+    while (next < units.length) {
+      const at = next;
+      next += 1;
+      const unit = units[at];
+      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
+      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
+    }
+  };
+  const lanes = [];
+  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
+  await Promise.all(lanes);
+  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
+  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
+  return {
+    ...facts,
+    counts,
+    stored: entries.length - refused.length,
+    ...(refused.length > 0 ? { refused } : {}),
+    resources: parts,
+    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
+  };
+}
+
+/**
+ * Writes the index of \`entries\` with \`head\` as one resource, or, when the
+ * store refuses it whole, its two halves the same way: the parts in order,
+ * each \`{ uri, holds }\`. A single entry the store refuses is an error.
+ */
+async function indexParts(entries, head, first = 0) {
+  const last = first + entries.length;
+  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
+  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
+  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
+  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
+  if (entries.length < 2) throw new Error(\`WriteResource refused the index of \${SCRIPT}'s result: \${written.refused}\`);
+  const half = Math.ceil(entries.length / 2);
+  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
+}
+
+/**
+ * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
+ * store's words when the store refuses it for its bound of one resource
+ * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
+ * error.
+ */
+async function writeResource(text, description, key) {
+  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const words = answer.content
     .filter((entry) => entry.type === 'text')
     .map((entry) => entry.text)
     .join('\\n');
-  if (answer.isError) throw new Error(\`WriteResource: \${text}\`);
-  const uri = JSON.parse(text).uri;
-  const facts = {};
-  for (const key of ['route', 'class_name', 'deleted', 'note']) if (result[key] !== undefined) facts[key] = result[key];
-  return {
-    ...facts,
-    resources: [{ uri, holds }],
-    next: [{ read: uri, for: 'the result as JSON: ReadResource with this uri' }],
-  };
+  if (!answer.isError) return { uri: JSON.parse(words).uri };
+  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
+  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
+  throw new Error(\`WriteResource: \${words}\`);
+}
+
+/** \`text\` on one line: its line breaks as blanks. */
+function oneLine(text) {
+  return String(text).split('\\r').join(' ').split('\\n').join(' ');
 }
 
 /** Whether \`text\` can stand inside a quoted literal: no quote, no control character, not empty, at most \`most\`. */
@@ -10319,7 +10395,7 @@ return stored({ logs, route: 'sql+helper-class', class_name: className, deleted:
  * @arg enhancement string The class enhancement's name (an enhancement implementation of a class); its code is in the include named after it, padded with = to 30 characters and followed by E.
  * @arg [package] string The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { resources, next, class_name, deleted }: the result is stored whole as one session resource, JSON { enhancement, include, lines, class_name, deleted }: the include's lines as READ REPORT read them, and the helper class, deleted. The answer names that resource in resources with a line saying what it holds, and next says to read it with ReadResource; the route and the helper class are answered beside.
+ * @returns { resources, next, counts, stored, refused?, enhancement, include, class_name, deleted }: the result, JSON { enhancement, include, lines, class_name, deleted }: the include's lines as READ REPORT read them, and the helper class, deleted. It is stored unit by unit, the include's lines a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
  * @calls CreateClass
  * @calls UpdateClass
  * @calls ActivateClass
@@ -10332,31 +10408,107 @@ return stored({ logs, route: 'sql+helper-class', class_name: className, deleted:
 
 // ---- the answer ------------------------------------------------------------
 
+/** The script, as its resources' descriptions name it. */
+const SCRIPT = 'read-class-enhancement';
+
+/** The units the result is stored in: the include's lines. */
+const UNITS = {
+  lines: {
+    list: false,
+    unit: () => 'lines',
+    holds: (lines) => \`the \${lines.length} lines of the class enhancement's include, as READ REPORT read them\`,
+  },
+};
+
 /**
- * The answer (the library README, "What a script answers"): the whole result
- * stored as one session resource, and to the model only what it holds and
- * how to read it, beside the run's facts (its route, the helper class).
+ * The answer (the library README, "What a script answers"): the result
+ * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
+ * whole field) a session resource of its own, so a broad read is never
+ * refused whole by the store's bound of one resource; and an index of the
+ * units, each with its resource's URI and a line saying what it holds. The
+ * model is answered the index, the counts and the run's facts (its route,
+ * the helper class). A unit the store refuses alone is named in \`refused\`
+ * with the store's words, and the others are stored; an index the store
+ * refuses whole is stored in halves until each part is taken.
  */
 async function stored(result) {
-  const holds = \`the \${result.lines.length} lines of include \${result.include} of class enhancement \${result.enhancement}\`;
-  const answer = await mcp.call(
-    'WriteResource',
-    { kind: 'transfer', text: JSON.stringify(result), description: \`read-class-enhancement / \${holds}\`, mime_type: 'application/json' },
-    { session: 0 },
-  );
-  const text = answer.content
+  const facts = {};
+  const counts = {};
+  const units = [];
+  for (const [field, value] of Object.entries(result)) {
+    const kind = UNITS[field];
+    if (kind === undefined) {
+      if (value !== undefined) facts[field] = value;
+    } else if (kind.list) {
+      counts[field] = value.length;
+      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
+    } else if (value !== undefined) {
+      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
+    }
+  }
+  const entries = new Array(units.length);
+  let next = 0;
+  const lane = async (key) => {
+    while (next < units.length) {
+      const at = next;
+      next += 1;
+      const unit = units[at];
+      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
+      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
+    }
+  };
+  const lanes = [];
+  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
+  await Promise.all(lanes);
+  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
+  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
+  return {
+    ...facts,
+    counts,
+    stored: entries.length - refused.length,
+    ...(refused.length > 0 ? { refused } : {}),
+    resources: parts,
+    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
+  };
+}
+
+/**
+ * Writes the index of \`entries\` with \`head\` as one resource, or, when the
+ * store refuses it whole, its two halves the same way: the parts in order,
+ * each \`{ uri, holds }\`. A single entry the store refuses is an error.
+ */
+async function indexParts(entries, head, first = 0) {
+  const last = first + entries.length;
+  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
+  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
+  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
+  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
+  if (entries.length < 2) throw new Error(\`WriteResource refused the index of \${SCRIPT}'s result: \${written.refused}\`);
+  const half = Math.ceil(entries.length / 2);
+  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
+}
+
+/**
+ * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
+ * store's words when the store refuses it for its bound of one resource
+ * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
+ * error.
+ */
+async function writeResource(text, description, key) {
+  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const words = answer.content
     .filter((entry) => entry.type === 'text')
     .map((entry) => entry.text)
     .join('\\n');
-  if (answer.isError) throw new Error(\`WriteResource: \${text}\`);
-  const uri = JSON.parse(text).uri;
-  const facts = {};
-  for (const key of ['route', 'class_name', 'deleted', 'note']) if (result[key] !== undefined) facts[key] = result[key];
-  return {
-    ...facts,
-    resources: [{ uri, holds }],
-    next: [{ read: uri, for: 'the result as JSON: ReadResource with this uri' }],
-  };
+  if (!answer.isError) return { uri: JSON.parse(words).uri };
+  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
+  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
+  throw new Error(\`WriteResource: \${words}\`);
+}
+
+/** \`text\` on one line: its line breaks as blanks. */
+function oneLine(text) {
+  return String(text).split('\\r').join(' ').split('\\n').join(' ');
 }
 
 /** Whether \`text\` holds only upper-case letters, digits, \`_\` and \`/\`, and is not empty. */
@@ -10501,7 +10653,7 @@ return stored({ enhancement, include, lines, class_name: className, deleted: tru
  * @arg [language] string The one-letter SAP language key of every document that names none.
  * @arg [package] string The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { resources, next, route?, class_name?, deleted? }: the result is stored whole as one session resource, JSON { documents: [{ id, object, language, type, version, state, lines } or { id, object, language, missing }], route, class_name?, deleted? }: each document as asked, in order; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state); route is sql or helper-class, and class_name the helper class, deleted. The answer names that resource in resources with a line saying what it holds, and next says to read it with ReadResource; the route and the helper class are answered beside.
+ * @returns { resources, next, counts, stored, refused?, route?, class_name?, deleted? }: the result, JSON { documents: [{ id, object, language, type, version, state, lines } or { id, object, language, missing }], route, class_name?, deleted? }: each document as asked, in order; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state); route is sql or helper-class, and class_name the helper class, deleted. It is stored unit by unit, each document a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
  * @calls CreateClass
  * @calls UpdateClass
  * @calls ActivateClass
@@ -10515,31 +10667,107 @@ return stored({ enhancement, include, lines, class_name: className, deleted: tru
 
 // ---- the answer ------------------------------------------------------------
 
+/** The script, as its resources' descriptions name it. */
+const SCRIPT = 'read-documentation';
+
+/** The units the result is stored in: one document, each. */
+const UNITS = {
+  documents: {
+    list: true,
+    unit: (document) => \`\${document.id} \${document.object} \${document.language}\`,
+    holds: (document) => \`document \${document.id} \${document.object}, language \${document.language}: \${document.lines === undefined ? \`missing, \${oneLine(document.missing ?? 'not read')}\` : \`\${document.lines.length} ITF lines\`}\`,
+  },
+};
+
 /**
- * The answer (the library README, "What a script answers"): the whole result
- * stored as one session resource, and to the model only what it holds and
- * how to read it, beside the run's facts (its route, the helper class).
+ * The answer (the library README, "What a script answers"): the result
+ * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
+ * whole field) a session resource of its own, so a broad read is never
+ * refused whole by the store's bound of one resource; and an index of the
+ * units, each with its resource's URI and a line saying what it holds. The
+ * model is answered the index, the counts and the run's facts (its route,
+ * the helper class). A unit the store refuses alone is named in \`refused\`
+ * with the store's words, and the others are stored; an index the store
+ * refuses whole is stored in halves until each part is taken.
  */
 async function stored(result) {
-  const holds = \`\${result.documents.length} documents as asked, each with its ITF lines or why it has none\`;
-  const answer = await mcp.call(
-    'WriteResource',
-    { kind: 'transfer', text: JSON.stringify(result), description: \`read-documentation / \${holds}\`, mime_type: 'application/json' },
-    { session: 0 },
-  );
-  const text = answer.content
+  const facts = {};
+  const counts = {};
+  const units = [];
+  for (const [field, value] of Object.entries(result)) {
+    const kind = UNITS[field];
+    if (kind === undefined) {
+      if (value !== undefined) facts[field] = value;
+    } else if (kind.list) {
+      counts[field] = value.length;
+      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
+    } else if (value !== undefined) {
+      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
+    }
+  }
+  const entries = new Array(units.length);
+  let next = 0;
+  const lane = async (key) => {
+    while (next < units.length) {
+      const at = next;
+      next += 1;
+      const unit = units[at];
+      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
+      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
+    }
+  };
+  const lanes = [];
+  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
+  await Promise.all(lanes);
+  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
+  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
+  return {
+    ...facts,
+    counts,
+    stored: entries.length - refused.length,
+    ...(refused.length > 0 ? { refused } : {}),
+    resources: parts,
+    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
+  };
+}
+
+/**
+ * Writes the index of \`entries\` with \`head\` as one resource, or, when the
+ * store refuses it whole, its two halves the same way: the parts in order,
+ * each \`{ uri, holds }\`. A single entry the store refuses is an error.
+ */
+async function indexParts(entries, head, first = 0) {
+  const last = first + entries.length;
+  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
+  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
+  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
+  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
+  if (entries.length < 2) throw new Error(\`WriteResource refused the index of \${SCRIPT}'s result: \${written.refused}\`);
+  const half = Math.ceil(entries.length / 2);
+  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
+}
+
+/**
+ * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
+ * store's words when the store refuses it for its bound of one resource
+ * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
+ * error.
+ */
+async function writeResource(text, description, key) {
+  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const words = answer.content
     .filter((entry) => entry.type === 'text')
     .map((entry) => entry.text)
     .join('\\n');
-  if (answer.isError) throw new Error(\`WriteResource: \${text}\`);
-  const uri = JSON.parse(text).uri;
-  const facts = {};
-  for (const key of ['route', 'class_name', 'deleted', 'note']) if (result[key] !== undefined) facts[key] = result[key];
-  return {
-    ...facts,
-    resources: [{ uri, holds }],
-    next: [{ read: uri, for: 'the result as JSON: ReadResource with this uri' }],
-  };
+  if (!answer.isError) return { uri: JSON.parse(words).uri };
+  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
+  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
+  throw new Error(\`WriteResource: \${words}\`);
+}
+
+/** \`text\` on one line: its line breaks as blanks. */
+function oneLine(text) {
+  return String(text).split('\\r').join(' ').split('\\n').join(' ');
 }
 
 /** Whether \`character\` is an upper-case letter or a digit. */
@@ -10871,7 +11099,7 @@ return stored({ documents, route: 'helper-class', class_name: className, deleted
  * @arg [language] string The one-letter SAP language key of the labels and fixed value texts (default the logon language).
  * @arg [package] string The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { resources, next, class_name, deleted }: the result is stored whole as one session resource, JSON { objects: [{ name, object_type?, description?, fields: [{ name, key?, data_element?, type?, length?, decimals?, include?, level?, text?, position, offset, domain?, check_table?, internal_type, internal_length, output_length, reference?, conversion_exit?, lowercase?, labels?, fixed_values? }], includes? } or { name, missing }], class_name, deleted }: per object its fields in order, the list's facts with the catalog's added (labels short, medium, long and heading; fixed values each { low, high?, text }); missing says why an object has no catalog. The answer names that resource in resources with a line saying what it holds, and next says to read it with ReadResource; the route and the helper class are answered beside.
+ * @returns { resources, next, counts, stored, refused?, class_name, deleted }: the result, JSON { objects: [{ name, object_type?, description?, fields: [{ name, key?, data_element?, type?, length?, decimals?, include?, level?, text?, position, offset, domain?, check_table?, internal_type, internal_length, output_length, reference?, conversion_exit?, lowercase?, labels?, fixed_values? }], includes? } or { name, missing }], class_name, deleted }: per object its fields in order, the list's facts with the catalog's added (labels short, medium, long and heading; fixed values each { low, high?, text }); missing says why an object has no catalog. It is stored unit by unit, each object's field catalog a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
  * @calls CreateClass
  * @calls UpdateClass
  * @calls ActivateClass
@@ -10885,31 +11113,107 @@ return stored({ documents, route: 'helper-class', class_name: className, deleted
 
 // ---- the answer ------------------------------------------------------------
 
+/** The script, as its resources' descriptions name it. */
+const SCRIPT = 'read-field-catalog';
+
+/** The units the result is stored in: one object's field catalog, each. */
+const UNITS = {
+  objects: {
+    list: true,
+    unit: (object) => object.name,
+    holds: (object) => \`the field catalog of \${object.name}: \${object.fields === undefined ? \`missing, \${oneLine(object.missing ?? 'not read')}\` : \`\${object.fields.length} fields\`}\`,
+  },
+};
+
 /**
- * The answer (the library README, "What a script answers"): the whole result
- * stored as one session resource, and to the model only what it holds and
- * how to read it, beside the run's facts (its route, the helper class).
+ * The answer (the library README, "What a script answers"): the result
+ * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
+ * whole field) a session resource of its own, so a broad read is never
+ * refused whole by the store's bound of one resource; and an index of the
+ * units, each with its resource's URI and a line saying what it holds. The
+ * model is answered the index, the counts and the run's facts (its route,
+ * the helper class). A unit the store refuses alone is named in \`refused\`
+ * with the store's words, and the others are stored; an index the store
+ * refuses whole is stored in halves until each part is taken.
  */
 async function stored(result) {
-  const holds = \`the field catalogs of \${result.objects.length} objects, each field with its offset, domain, check table, labels and fixed values\`;
-  const answer = await mcp.call(
-    'WriteResource',
-    { kind: 'transfer', text: JSON.stringify(result), description: \`read-field-catalog / \${holds}\`, mime_type: 'application/json' },
-    { session: 0 },
-  );
-  const text = answer.content
+  const facts = {};
+  const counts = {};
+  const units = [];
+  for (const [field, value] of Object.entries(result)) {
+    const kind = UNITS[field];
+    if (kind === undefined) {
+      if (value !== undefined) facts[field] = value;
+    } else if (kind.list) {
+      counts[field] = value.length;
+      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
+    } else if (value !== undefined) {
+      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
+    }
+  }
+  const entries = new Array(units.length);
+  let next = 0;
+  const lane = async (key) => {
+    while (next < units.length) {
+      const at = next;
+      next += 1;
+      const unit = units[at];
+      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
+      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
+    }
+  };
+  const lanes = [];
+  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
+  await Promise.all(lanes);
+  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
+  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
+  return {
+    ...facts,
+    counts,
+    stored: entries.length - refused.length,
+    ...(refused.length > 0 ? { refused } : {}),
+    resources: parts,
+    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
+  };
+}
+
+/**
+ * Writes the index of \`entries\` with \`head\` as one resource, or, when the
+ * store refuses it whole, its two halves the same way: the parts in order,
+ * each \`{ uri, holds }\`. A single entry the store refuses is an error.
+ */
+async function indexParts(entries, head, first = 0) {
+  const last = first + entries.length;
+  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
+  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
+  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
+  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
+  if (entries.length < 2) throw new Error(\`WriteResource refused the index of \${SCRIPT}'s result: \${written.refused}\`);
+  const half = Math.ceil(entries.length / 2);
+  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
+}
+
+/**
+ * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
+ * store's words when the store refuses it for its bound of one resource
+ * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
+ * error.
+ */
+async function writeResource(text, description, key) {
+  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const words = answer.content
     .filter((entry) => entry.type === 'text')
     .map((entry) => entry.text)
     .join('\\n');
-  if (answer.isError) throw new Error(\`WriteResource: \${text}\`);
-  const uri = JSON.parse(text).uri;
-  const facts = {};
-  for (const key of ['route', 'class_name', 'deleted', 'note']) if (result[key] !== undefined) facts[key] = result[key];
-  return {
-    ...facts,
-    resources: [{ uri, holds }],
-    next: [{ read: uri, for: 'the result as JSON: ReadResource with this uri' }],
-  };
+  if (!answer.isError) return { uri: JSON.parse(words).uri };
+  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
+  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
+  throw new Error(\`WriteResource: \${words}\`);
+}
+
+/** \`text\` on one line: its line breaks as blanks. */
+function oneLine(text) {
+  return String(text).split('\\r').join(' ').split('\\n').join(' ');
 }
 
 /** Whether \`text\` holds only upper-case letters, digits, \`_\` and \`/\`, and is not empty. */
@@ -11300,7 +11604,7 @@ return stored({
  * @arg [status] string The job status letters to keep: P scheduled, S released, Y ready, R active, F finished, A cancelled (for example FA).
  * @arg [package] string The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { resources, next, route?, class_name?, deleted? }: the result is stored whole as one session resource, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; route is sql+helper-class or helper-class; class_name is the helper class, deleted. The answer names that resource in resources with a line saying what it holds, and next says to read it with ReadResource; the route and the helper class are answered beside.
+ * @returns { resources, next, counts, stored, refused?, route?, class_name?, deleted? }: the result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; route is sql+helper-class or helper-class; class_name is the helper class, deleted. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
  * @calls CreateClass
  * @calls UpdateClass
  * @calls ActivateClass
@@ -11314,31 +11618,107 @@ return stored({
 
 // ---- the answer ------------------------------------------------------------
 
+/** The script, as its resources' descriptions name it. */
+const SCRIPT = 'read-job-logs';
+
+/** The units the result is stored in: one job with its log, each. */
+const UNITS = {
+  jobs: {
+    list: true,
+    unit: (job) => \`job \${job.name} \${job.count}\`,
+    holds: (job) => \`job \${job.name} \${job.count}, \${job.status}\${job.started === undefined ? '' : \`, started \${job.started}\`}: \${job.log === undefined ? \`no log, \${oneLine(job.missing ?? 'not read')}\` : \`\${job.log.length} log lines\`}\`,
+  },
+};
+
 /**
- * The answer (the library README, "What a script answers"): the whole result
- * stored as one session resource, and to the model only what it holds and
- * how to read it, beside the run's facts (its route, the helper class).
+ * The answer (the library README, "What a script answers"): the result
+ * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
+ * whole field) a session resource of its own, so a broad read is never
+ * refused whole by the store's bound of one resource; and an index of the
+ * units, each with its resource's URI and a line saying what it holds. The
+ * model is answered the index, the counts and the run's facts (its route,
+ * the helper class). A unit the store refuses alone is named in \`refused\`
+ * with the store's words, and the others are stored; an index the store
+ * refuses whole is stored in halves until each part is taken.
  */
 async function stored(result) {
-  const holds = \`\${result.jobs.length} jobs, each with its log lines or why its log was not read\`;
-  const answer = await mcp.call(
-    'WriteResource',
-    { kind: 'transfer', text: JSON.stringify(result), description: \`read-job-logs / \${holds}\`, mime_type: 'application/json' },
-    { session: 0 },
-  );
-  const text = answer.content
+  const facts = {};
+  const counts = {};
+  const units = [];
+  for (const [field, value] of Object.entries(result)) {
+    const kind = UNITS[field];
+    if (kind === undefined) {
+      if (value !== undefined) facts[field] = value;
+    } else if (kind.list) {
+      counts[field] = value.length;
+      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
+    } else if (value !== undefined) {
+      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
+    }
+  }
+  const entries = new Array(units.length);
+  let next = 0;
+  const lane = async (key) => {
+    while (next < units.length) {
+      const at = next;
+      next += 1;
+      const unit = units[at];
+      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
+      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
+    }
+  };
+  const lanes = [];
+  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
+  await Promise.all(lanes);
+  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
+  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
+  return {
+    ...facts,
+    counts,
+    stored: entries.length - refused.length,
+    ...(refused.length > 0 ? { refused } : {}),
+    resources: parts,
+    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
+  };
+}
+
+/**
+ * Writes the index of \`entries\` with \`head\` as one resource, or, when the
+ * store refuses it whole, its two halves the same way: the parts in order,
+ * each \`{ uri, holds }\`. A single entry the store refuses is an error.
+ */
+async function indexParts(entries, head, first = 0) {
+  const last = first + entries.length;
+  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
+  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
+  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
+  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
+  if (entries.length < 2) throw new Error(\`WriteResource refused the index of \${SCRIPT}'s result: \${written.refused}\`);
+  const half = Math.ceil(entries.length / 2);
+  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
+}
+
+/**
+ * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
+ * store's words when the store refuses it for its bound of one resource
+ * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
+ * error.
+ */
+async function writeResource(text, description, key) {
+  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const words = answer.content
     .filter((entry) => entry.type === 'text')
     .map((entry) => entry.text)
     .join('\\n');
-  if (answer.isError) throw new Error(\`WriteResource: \${text}\`);
-  const uri = JSON.parse(text).uri;
-  const facts = {};
-  for (const key of ['route', 'class_name', 'deleted', 'note']) if (result[key] !== undefined) facts[key] = result[key];
-  return {
-    ...facts,
-    resources: [{ uri, holds }],
-    next: [{ read: uri, for: 'the result as JSON: ReadResource with this uri' }],
-  };
+  if (!answer.isError) return { uri: JSON.parse(words).uri };
+  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
+  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
+  throw new Error(\`WriteResource: \${words}\`);
+}
+
+/** \`text\` on one line: its line breaks as blanks. */
+function oneLine(text) {
+  return String(text).split('\\r').join(' ').split('\\n').join(' ');
 }
 
 /** Whether \`text\` can stand inside a quoted literal: no quote, no control character, not empty, at most \`most\`. */
@@ -11698,7 +12078,7 @@ return stored({ jobs, route: 'sql+helper-class', class_name: className, deleted:
  * @arg texts object[] The texts, each { object, name, id, language? }: the text object (TEXT for a standard text), the text name (a * pattern finds every matching one), the text ID (ST for a standard text) and a one-letter SAP language key (absent: every language).
  * @arg [package] string The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { resources, next, route?, class_name?, deleted? }: the result is stored whole as one session resource, JSON { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read; route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted. The answer names that resource in resources with a line saying what it holds, and next says to read it with ReadResource; the route and the helper class are answered beside.
+ * @returns { resources, next, counts, stored, refused?, route?, class_name?, deleted? }: the result, JSON { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read; route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted. It is stored unit by unit, each text a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
  * @calls CreateClass
  * @calls UpdateClass
  * @calls ActivateClass
@@ -11712,31 +12092,107 @@ return stored({ jobs, route: 'sql+helper-class', class_name: className, deleted:
 
 // ---- the answer ------------------------------------------------------------
 
+/** The script, as its resources' descriptions name it. */
+const SCRIPT = 'read-sapscript-texts';
+
+/** The units the result is stored in: one text, each. */
+const UNITS = {
+  texts: {
+    list: true,
+    unit: (text) => \`\${text.object} \${text.name} \${text.id} \${text.language ?? '*'}\`,
+    holds: (text) => \`text \${text.object} \${text.name} \${text.id}\${text.language === undefined ? '' : \`, language \${text.language}\`}: \${text.lines === undefined ? \`missing, \${oneLine(text.missing ?? 'not read')}\` : \`\${text.lines.length} lines\`}\`,
+  },
+};
+
 /**
- * The answer (the library README, "What a script answers"): the whole result
- * stored as one session resource, and to the model only what it holds and
- * how to read it, beside the run's facts (its route, the helper class).
+ * The answer (the library README, "What a script answers"): the result
+ * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
+ * whole field) a session resource of its own, so a broad read is never
+ * refused whole by the store's bound of one resource; and an index of the
+ * units, each with its resource's URI and a line saying what it holds. The
+ * model is answered the index, the counts and the run's facts (its route,
+ * the helper class). A unit the store refuses alone is named in \`refused\`
+ * with the store's words, and the others are stored; an index the store
+ * refuses whole is stored in halves until each part is taken.
  */
 async function stored(result) {
-  const holds = \`\${result.texts.length} SAPscript texts, each with its header and lines or why it is missing\`;
-  const answer = await mcp.call(
-    'WriteResource',
-    { kind: 'transfer', text: JSON.stringify(result), description: \`read-sapscript-texts / \${holds}\`, mime_type: 'application/json' },
-    { session: 0 },
-  );
-  const text = answer.content
+  const facts = {};
+  const counts = {};
+  const units = [];
+  for (const [field, value] of Object.entries(result)) {
+    const kind = UNITS[field];
+    if (kind === undefined) {
+      if (value !== undefined) facts[field] = value;
+    } else if (kind.list) {
+      counts[field] = value.length;
+      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
+    } else if (value !== undefined) {
+      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
+    }
+  }
+  const entries = new Array(units.length);
+  let next = 0;
+  const lane = async (key) => {
+    while (next < units.length) {
+      const at = next;
+      next += 1;
+      const unit = units[at];
+      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
+      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
+    }
+  };
+  const lanes = [];
+  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
+  await Promise.all(lanes);
+  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
+  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
+  return {
+    ...facts,
+    counts,
+    stored: entries.length - refused.length,
+    ...(refused.length > 0 ? { refused } : {}),
+    resources: parts,
+    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
+  };
+}
+
+/**
+ * Writes the index of \`entries\` with \`head\` as one resource, or, when the
+ * store refuses it whole, its two halves the same way: the parts in order,
+ * each \`{ uri, holds }\`. A single entry the store refuses is an error.
+ */
+async function indexParts(entries, head, first = 0) {
+  const last = first + entries.length;
+  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
+  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
+  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
+  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
+  if (entries.length < 2) throw new Error(\`WriteResource refused the index of \${SCRIPT}'s result: \${written.refused}\`);
+  const half = Math.ceil(entries.length / 2);
+  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
+}
+
+/**
+ * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
+ * store's words when the store refuses it for its bound of one resource
+ * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
+ * error.
+ */
+async function writeResource(text, description, key) {
+  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const words = answer.content
     .filter((entry) => entry.type === 'text')
     .map((entry) => entry.text)
     .join('\\n');
-  if (answer.isError) throw new Error(\`WriteResource: \${text}\`);
-  const uri = JSON.parse(text).uri;
-  const facts = {};
-  for (const key of ['route', 'class_name', 'deleted', 'note']) if (result[key] !== undefined) facts[key] = result[key];
-  return {
-    ...facts,
-    resources: [{ uri, holds }],
-    next: [{ read: uri, for: 'the result as JSON: ReadResource with this uri' }],
-  };
+  if (!answer.isError) return { uri: JSON.parse(words).uri };
+  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
+  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
+  throw new Error(\`WriteResource: \${words}\`);
+}
+
+/** \`text\` on one line: its line breaks as blanks. */
+function oneLine(text) {
+  return String(text).split('\\r').join(' ').split('\\n').join(' ');
 }
 
 /** Whether \`text\` can stand inside a quoted literal: no quote, no control character, not empty, at most \`most\`. */
@@ -12066,7 +12522,7 @@ return stored({ texts: withMissing(texts), route: 'sql+helper-class', class_name
  * @arg requests string[] The transport requests or tasks.
  * @arg [package] string The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { resources, next, route?, class_name?, deleted? }: the result is stored whole as one session resource, JSON { requests: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }] } or { request, missing }], route, class_name?, deleted? }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; route is sql or helper-class, and class_name the helper class, deleted. The answer names that resource in resources with a line saying what it holds, and next says to read it with ReadResource; the route and the helper class are answered beside.
+ * @returns { resources, next, counts, stored, refused?, route?, class_name?, deleted? }: the result, JSON { requests: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }] } or { request, missing }], route, class_name?, deleted? }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; route is sql or helper-class, and class_name the helper class, deleted. It is stored unit by unit, each request's keys a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
  * @calls CreateClass
  * @calls UpdateClass
  * @calls ActivateClass
@@ -12080,31 +12536,107 @@ return stored({ texts: withMissing(texts), route: 'sql+helper-class', class_name
 
 // ---- the answer ------------------------------------------------------------
 
+/** The script, as its resources' descriptions name it. */
+const SCRIPT = 'read-transport-keys';
+
+/** The units the result is stored in: one request's table keys, each. */
+const UNITS = {
+  requests: {
+    list: true,
+    unit: (request) => \`request \${request.request}\`,
+    holds: (request) => \`the table keys of request \${request.request}: \${request.keys === undefined ? \`missing, \${oneLine(request.missing ?? 'not read')}\` : \`\${request.keys.length} keys\`}\`,
+  },
+};
+
 /**
- * The answer (the library README, "What a script answers"): the whole result
- * stored as one session resource, and to the model only what it holds and
- * how to read it, beside the run's facts (its route, the helper class).
+ * The answer (the library README, "What a script answers"): the result
+ * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
+ * whole field) a session resource of its own, so a broad read is never
+ * refused whole by the store's bound of one resource; and an index of the
+ * units, each with its resource's URI and a line saying what it holds. The
+ * model is answered the index, the counts and the run's facts (its route,
+ * the helper class). A unit the store refuses alone is named in \`refused\`
+ * with the store's words, and the others are stored; an index the store
+ * refuses whole is stored in halves until each part is taken.
  */
 async function stored(result) {
-  const holds = \`the table keys of \${result.requests.length} requests and their tasks, or why a request is missing\`;
-  const answer = await mcp.call(
-    'WriteResource',
-    { kind: 'transfer', text: JSON.stringify(result), description: \`read-transport-keys / \${holds}\`, mime_type: 'application/json' },
-    { session: 0 },
-  );
-  const text = answer.content
+  const facts = {};
+  const counts = {};
+  const units = [];
+  for (const [field, value] of Object.entries(result)) {
+    const kind = UNITS[field];
+    if (kind === undefined) {
+      if (value !== undefined) facts[field] = value;
+    } else if (kind.list) {
+      counts[field] = value.length;
+      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
+    } else if (value !== undefined) {
+      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
+    }
+  }
+  const entries = new Array(units.length);
+  let next = 0;
+  const lane = async (key) => {
+    while (next < units.length) {
+      const at = next;
+      next += 1;
+      const unit = units[at];
+      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
+      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
+    }
+  };
+  const lanes = [];
+  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
+  await Promise.all(lanes);
+  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
+  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
+  return {
+    ...facts,
+    counts,
+    stored: entries.length - refused.length,
+    ...(refused.length > 0 ? { refused } : {}),
+    resources: parts,
+    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
+  };
+}
+
+/**
+ * Writes the index of \`entries\` with \`head\` as one resource, or, when the
+ * store refuses it whole, its two halves the same way: the parts in order,
+ * each \`{ uri, holds }\`. A single entry the store refuses is an error.
+ */
+async function indexParts(entries, head, first = 0) {
+  const last = first + entries.length;
+  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
+  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
+  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
+  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
+  if (entries.length < 2) throw new Error(\`WriteResource refused the index of \${SCRIPT}'s result: \${written.refused}\`);
+  const half = Math.ceil(entries.length / 2);
+  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
+}
+
+/**
+ * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
+ * store's words when the store refuses it for its bound of one resource
+ * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
+ * error.
+ */
+async function writeResource(text, description, key) {
+  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const words = answer.content
     .filter((entry) => entry.type === 'text')
     .map((entry) => entry.text)
     .join('\\n');
-  if (answer.isError) throw new Error(\`WriteResource: \${text}\`);
-  const uri = JSON.parse(text).uri;
-  const facts = {};
-  for (const key of ['route', 'class_name', 'deleted', 'note']) if (result[key] !== undefined) facts[key] = result[key];
-  return {
-    ...facts,
-    resources: [{ uri, holds }],
-    next: [{ read: uri, for: 'the result as JSON: ReadResource with this uri' }],
-  };
+  if (!answer.isError) return { uri: JSON.parse(words).uri };
+  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
+  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
+  throw new Error(\`WriteResource: \${words}\`);
+}
+
+/** \`text\` on one line: its line breaks as blanks. */
+function oneLine(text) {
+  return String(text).split('\\r').join(' ').split('\\n').join(' ');
 }
 
 /** Whether \`text\` holds only upper-case letters and digits, and is not empty. */
@@ -12406,7 +12938,7 @@ return stored({ requests: answers, route: 'helper-class', class_name: className,
  * @arg [version] number A version to read (0 or 'active': the active one): its code for REPS and ENHO, its definition as text for DTED and DOMD.
  * @arg [package] string The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { resources, next, class_name, deleted, note? }: the result is stored whole as one session resource, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted }: the versions as the directory lists them (0 the active one), with a plain note when there is none; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; class_name is the helper class, deleted. The answer names that resource in resources with a line saying what it holds, and next says to read it with ReadResource; the route and the helper class are answered beside.
+ * @returns { resources, next, counts, stored, refused?, name, type, class_name, deleted, note? }: the result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted }: the versions as the directory lists them (0 the active one), with a plain note when there is none; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; class_name is the helper class, deleted. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
  * @calls CreateClass
  * @calls UpdateClass
  * @calls ActivateClass
@@ -12419,31 +12951,123 @@ return stored({ requests: answers, route: 'helper-class', class_name: className,
 
 // ---- the answer ------------------------------------------------------------
 
+/** The script, as its resources' descriptions name it. */
+const SCRIPT = 'read-version-history';
+
+/** The units the result is stored in: the version directory, each code read, the enhancement, the definition. */
+const UNITS = {
+  versions: {
+    list: false,
+    unit: () => 'versions',
+    holds: (versions) => \`the \${versions.length} versions the version directory lists\`,
+  },
+  code: {
+    list: true,
+    unit: (code) => (code.include === undefined ? \`hook \${code.hook} \${code.position ?? ''}\`.trimEnd() : \`include \${code.include}\`),
+    holds: (code) =>
+      \`\${code.include === undefined ? \`hook implementation \${code.hook}\` : \`include \${code.include}\`}, version \${code.version}: \${code.lines === undefined ? \`missing, \${oneLine(code.missing ?? 'not read')}\` : \`\${code.lines.length} lines\`}\`,
+  },
+  enhancement: {
+    list: false,
+    unit: () => 'enhancement',
+    holds: (enhancement) => \`what the enhancement implementation holds (\${oneLine(enhancement.tool ?? 'its tool')})\${enhancement.missing === undefined ? '' : \`: missing, \${oneLine(enhancement.missing ?? 'not read')}\`}\`,
+  },
+  definition: {
+    list: false,
+    unit: () => 'definition',
+    holds: (definition) => \`the definition of version \${definition.version}: \${definition.lines === undefined ? \`missing, \${oneLine(definition.missing ?? 'not read')}\` : \`\${definition.lines.length} lines of text\`}\`,
+  },
+};
+
 /**
- * The answer (the library README, "What a script answers"): the whole result
- * stored as one session resource, and to the model only what it holds and
- * how to read it, beside the run's facts (its route, the helper class).
+ * The answer (the library README, "What a script answers"): the result
+ * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
+ * whole field) a session resource of its own, so a broad read is never
+ * refused whole by the store's bound of one resource; and an index of the
+ * units, each with its resource's URI and a line saying what it holds. The
+ * model is answered the index, the counts and the run's facts (its route,
+ * the helper class). A unit the store refuses alone is named in \`refused\`
+ * with the store's words, and the others are stored; an index the store
+ * refuses whole is stored in halves until each part is taken.
  */
 async function stored(result) {
-  const holds = \`the \${result.versions.length} versions of \${result.type} \${result.name}\${result.code !== undefined || result.enhancement !== undefined || result.definition !== undefined ? ', with the content of the version asked' : ''}\`;
-  const answer = await mcp.call(
-    'WriteResource',
-    { kind: 'transfer', text: JSON.stringify(result), description: \`read-version-history / \${holds}\`, mime_type: 'application/json' },
-    { session: 0 },
-  );
-  const text = answer.content
+  const facts = {};
+  const counts = {};
+  const units = [];
+  for (const [field, value] of Object.entries(result)) {
+    const kind = UNITS[field];
+    if (kind === undefined) {
+      if (value !== undefined) facts[field] = value;
+    } else if (kind.list) {
+      counts[field] = value.length;
+      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
+    } else if (value !== undefined) {
+      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
+    }
+  }
+  const entries = new Array(units.length);
+  let next = 0;
+  const lane = async (key) => {
+    while (next < units.length) {
+      const at = next;
+      next += 1;
+      const unit = units[at];
+      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
+      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
+    }
+  };
+  const lanes = [];
+  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
+  await Promise.all(lanes);
+  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
+  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
+  return {
+    ...facts,
+    counts,
+    stored: entries.length - refused.length,
+    ...(refused.length > 0 ? { refused } : {}),
+    resources: parts,
+    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
+  };
+}
+
+/**
+ * Writes the index of \`entries\` with \`head\` as one resource, or, when the
+ * store refuses it whole, its two halves the same way: the parts in order,
+ * each \`{ uri, holds }\`. A single entry the store refuses is an error.
+ */
+async function indexParts(entries, head, first = 0) {
+  const last = first + entries.length;
+  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
+  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
+  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
+  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
+  if (entries.length < 2) throw new Error(\`WriteResource refused the index of \${SCRIPT}'s result: \${written.refused}\`);
+  const half = Math.ceil(entries.length / 2);
+  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
+}
+
+/**
+ * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
+ * store's words when the store refuses it for its bound of one resource
+ * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
+ * error.
+ */
+async function writeResource(text, description, key) {
+  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const words = answer.content
     .filter((entry) => entry.type === 'text')
     .map((entry) => entry.text)
     .join('\\n');
-  if (answer.isError) throw new Error(\`WriteResource: \${text}\`);
-  const uri = JSON.parse(text).uri;
-  const facts = {};
-  for (const key of ['route', 'class_name', 'deleted', 'note']) if (result[key] !== undefined) facts[key] = result[key];
-  return {
-    ...facts,
-    resources: [{ uri, holds }],
-    next: [{ read: uri, for: 'the result as JSON: ReadResource with this uri' }],
-  };
+  if (!answer.isError) return { uri: JSON.parse(words).uri };
+  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
+  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
+  throw new Error(\`WriteResource: \${words}\`);
+}
+
+/** \`text\` on one line: its line breaks as blanks. */
+function oneLine(text) {
+  return String(text).split('\\r').join(' ').split('\\n').join(' ');
 }
 
 /** The TADIR types taken for their version object type. */
@@ -13241,7 +13865,7 @@ return stored(answerOf(read.versions, read.code, read.enhancement, read.definiti
  * @arg [language] string The one-letter SAP language key of the message texts (default the logon language).
  * @arg [package] string The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { resources, next, route?, class_name?, deleted? }: the result is stored whole as one session resource, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text }] }], route, class_name?, deleted? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text); route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted. The answer names that resource in resources with a line saying what it holds, and next says to read it with ReadResource; the route and the helper class are answered beside.
+ * @returns { resources, next, counts, stored, refused?, route?, class_name?, deleted? }: the result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text }] }], route, class_name?, deleted? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text); route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
  * @calls HandlerCreate
  * @calls HandlerLock
  * @calls HandlerUpdate
@@ -13256,31 +13880,107 @@ return stored(answerOf(read.versions, read.code, read.enhancement, read.definiti
 
 // ---- the answer ------------------------------------------------------------
 
+/** The script, as its resources' descriptions name it. */
+const SCRIPT = 'read-application-logs';
+
+/** The units the result is stored in: one application log with its messages, each. */
+const UNITS = {
+  logs: {
+    list: true,
+    unit: (log) => \`log \${log.number}\`,
+    holds: (log) => \`application log \${log.number}, object \${log.object}\${log.subobject === '' ? '' : \` / \${log.subobject}\`}, \${log.time}: \${log.messages.length} messages\`,
+  },
+};
+
 /**
- * The answer (the library README, "What a script answers"): the whole result
- * stored as one session resource, and to the model only what it holds and
- * how to read it, beside the run's facts (its route, the helper class).
+ * The answer (the library README, "What a script answers"): the result
+ * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
+ * whole field) a session resource of its own, so a broad read is never
+ * refused whole by the store's bound of one resource; and an index of the
+ * units, each with its resource's URI and a line saying what it holds. The
+ * model is answered the index, the counts and the run's facts (its route,
+ * the helper class). A unit the store refuses alone is named in \`refused\`
+ * with the store's words, and the others are stored; an index the store
+ * refuses whole is stored in halves until each part is taken.
  */
 async function stored(result) {
-  const holds = \`\${result.logs.length} application logs, each with its header and its messages in order\`;
-  const answer = await mcp.call(
-    'WriteResource',
-    { kind: 'transfer', text: JSON.stringify(result), description: \`read-application-logs / \${holds}\`, mime_type: 'application/json' },
-    { session: 0 },
-  );
-  const text = answer.content
+  const facts = {};
+  const counts = {};
+  const units = [];
+  for (const [field, value] of Object.entries(result)) {
+    const kind = UNITS[field];
+    if (kind === undefined) {
+      if (value !== undefined) facts[field] = value;
+    } else if (kind.list) {
+      counts[field] = value.length;
+      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
+    } else if (value !== undefined) {
+      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
+    }
+  }
+  const entries = new Array(units.length);
+  let next = 0;
+  const lane = async (key) => {
+    while (next < units.length) {
+      const at = next;
+      next += 1;
+      const unit = units[at];
+      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
+      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
+    }
+  };
+  const lanes = [];
+  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
+  await Promise.all(lanes);
+  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
+  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
+  return {
+    ...facts,
+    counts,
+    stored: entries.length - refused.length,
+    ...(refused.length > 0 ? { refused } : {}),
+    resources: parts,
+    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
+  };
+}
+
+/**
+ * Writes the index of \`entries\` with \`head\` as one resource, or, when the
+ * store refuses it whole, its two halves the same way: the parts in order,
+ * each \`{ uri, holds }\`. A single entry the store refuses is an error.
+ */
+async function indexParts(entries, head, first = 0) {
+  const last = first + entries.length;
+  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
+  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
+  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
+  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
+  if (entries.length < 2) throw new Error(\`WriteResource refused the index of \${SCRIPT}'s result: \${written.refused}\`);
+  const half = Math.ceil(entries.length / 2);
+  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
+}
+
+/**
+ * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
+ * store's words when the store refuses it for its bound of one resource
+ * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
+ * error.
+ */
+async function writeResource(text, description, key) {
+  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const words = answer.content
     .filter((entry) => entry.type === 'text')
     .map((entry) => entry.text)
     .join('\\n');
-  if (answer.isError) throw new Error(\`WriteResource: \${text}\`);
-  const uri = JSON.parse(text).uri;
-  const facts = {};
-  for (const key of ['route', 'class_name', 'deleted', 'note']) if (result[key] !== undefined) facts[key] = result[key];
-  return {
-    ...facts,
-    resources: [{ uri, holds }],
-    next: [{ read: uri, for: 'the result as JSON: ReadResource with this uri' }],
-  };
+  if (!answer.isError) return { uri: JSON.parse(words).uri };
+  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
+  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
+  throw new Error(\`WriteResource: \${words}\`);
+}
+
+/** \`text\` on one line: its line breaks as blanks. */
+function oneLine(text) {
+  return String(text).split('\\r').join(' ').split('\\n').join(' ');
 }
 
 /** Whether \`text\` can stand inside a quoted literal: no quote, no control character, not empty, at most \`most\`. */
@@ -13664,7 +14364,7 @@ return stored({ logs, route: 'sql+helper-class', class_name: className, deleted:
  * @arg enhancement string The class enhancement's name (an enhancement implementation of a class); its code is in the include named after it, padded with = to 30 characters and followed by E.
  * @arg [package] string The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { resources, next, class_name, deleted }: the result is stored whole as one session resource, JSON { enhancement, include, lines, class_name, deleted }: the include's lines as READ REPORT read them, and the helper class, deleted. The answer names that resource in resources with a line saying what it holds, and next says to read it with ReadResource; the route and the helper class are answered beside.
+ * @returns { resources, next, counts, stored, refused?, enhancement, include, class_name, deleted }: the result, JSON { enhancement, include, lines, class_name, deleted }: the include's lines as READ REPORT read them, and the helper class, deleted. It is stored unit by unit, the include's lines a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
  * @calls HandlerCreate
  * @calls HandlerLock
  * @calls HandlerUpdate
@@ -13678,31 +14378,107 @@ return stored({ logs, route: 'sql+helper-class', class_name: className, deleted:
 
 // ---- the answer ------------------------------------------------------------
 
+/** The script, as its resources' descriptions name it. */
+const SCRIPT = 'read-class-enhancement';
+
+/** The units the result is stored in: the include's lines. */
+const UNITS = {
+  lines: {
+    list: false,
+    unit: () => 'lines',
+    holds: (lines) => \`the \${lines.length} lines of the class enhancement's include, as READ REPORT read them\`,
+  },
+};
+
 /**
- * The answer (the library README, "What a script answers"): the whole result
- * stored as one session resource, and to the model only what it holds and
- * how to read it, beside the run's facts (its route, the helper class).
+ * The answer (the library README, "What a script answers"): the result
+ * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
+ * whole field) a session resource of its own, so a broad read is never
+ * refused whole by the store's bound of one resource; and an index of the
+ * units, each with its resource's URI and a line saying what it holds. The
+ * model is answered the index, the counts and the run's facts (its route,
+ * the helper class). A unit the store refuses alone is named in \`refused\`
+ * with the store's words, and the others are stored; an index the store
+ * refuses whole is stored in halves until each part is taken.
  */
 async function stored(result) {
-  const holds = \`the \${result.lines.length} lines of include \${result.include} of class enhancement \${result.enhancement}\`;
-  const answer = await mcp.call(
-    'WriteResource',
-    { kind: 'transfer', text: JSON.stringify(result), description: \`read-class-enhancement / \${holds}\`, mime_type: 'application/json' },
-    { session: 0 },
-  );
-  const text = answer.content
+  const facts = {};
+  const counts = {};
+  const units = [];
+  for (const [field, value] of Object.entries(result)) {
+    const kind = UNITS[field];
+    if (kind === undefined) {
+      if (value !== undefined) facts[field] = value;
+    } else if (kind.list) {
+      counts[field] = value.length;
+      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
+    } else if (value !== undefined) {
+      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
+    }
+  }
+  const entries = new Array(units.length);
+  let next = 0;
+  const lane = async (key) => {
+    while (next < units.length) {
+      const at = next;
+      next += 1;
+      const unit = units[at];
+      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
+      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
+    }
+  };
+  const lanes = [];
+  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
+  await Promise.all(lanes);
+  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
+  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
+  return {
+    ...facts,
+    counts,
+    stored: entries.length - refused.length,
+    ...(refused.length > 0 ? { refused } : {}),
+    resources: parts,
+    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
+  };
+}
+
+/**
+ * Writes the index of \`entries\` with \`head\` as one resource, or, when the
+ * store refuses it whole, its two halves the same way: the parts in order,
+ * each \`{ uri, holds }\`. A single entry the store refuses is an error.
+ */
+async function indexParts(entries, head, first = 0) {
+  const last = first + entries.length;
+  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
+  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
+  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
+  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
+  if (entries.length < 2) throw new Error(\`WriteResource refused the index of \${SCRIPT}'s result: \${written.refused}\`);
+  const half = Math.ceil(entries.length / 2);
+  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
+}
+
+/**
+ * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
+ * store's words when the store refuses it for its bound of one resource
+ * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
+ * error.
+ */
+async function writeResource(text, description, key) {
+  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const words = answer.content
     .filter((entry) => entry.type === 'text')
     .map((entry) => entry.text)
     .join('\\n');
-  if (answer.isError) throw new Error(\`WriteResource: \${text}\`);
-  const uri = JSON.parse(text).uri;
-  const facts = {};
-  for (const key of ['route', 'class_name', 'deleted', 'note']) if (result[key] !== undefined) facts[key] = result[key];
-  return {
-    ...facts,
-    resources: [{ uri, holds }],
-    next: [{ read: uri, for: 'the result as JSON: ReadResource with this uri' }],
-  };
+  if (!answer.isError) return { uri: JSON.parse(words).uri };
+  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
+  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
+  throw new Error(\`WriteResource: \${words}\`);
+}
+
+/** \`text\` on one line: its line breaks as blanks. */
+function oneLine(text) {
+  return String(text).split('\\r').join(' ').split('\\n').join(' ');
 }
 
 /** Whether \`text\` holds only upper-case letters, digits, \`_\` and \`/\`, and is not empty. */
@@ -13866,7 +14642,7 @@ return stored({ enhancement, include, lines, class_name: className, deleted: tru
  * @arg [language] string The one-letter SAP language key of every document that names none.
  * @arg [package] string The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { resources, next, route?, class_name?, deleted? }: the result is stored whole as one session resource, JSON { documents: [{ id, object, language, type, version, state, lines } or { id, object, language, missing }], route, class_name?, deleted? }: each document as asked, in order; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state); route is sql or helper-class, and class_name the helper class, deleted. The answer names that resource in resources with a line saying what it holds, and next says to read it with ReadResource; the route and the helper class are answered beside.
+ * @returns { resources, next, counts, stored, refused?, route?, class_name?, deleted? }: the result, JSON { documents: [{ id, object, language, type, version, state, lines } or { id, object, language, missing }], route, class_name?, deleted? }: each document as asked, in order; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state); route is sql or helper-class, and class_name the helper class, deleted. It is stored unit by unit, each document a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
  * @calls HandlerCreate
  * @calls HandlerLock
  * @calls HandlerUpdate
@@ -13881,31 +14657,107 @@ return stored({ enhancement, include, lines, class_name: className, deleted: tru
 
 // ---- the answer ------------------------------------------------------------
 
+/** The script, as its resources' descriptions name it. */
+const SCRIPT = 'read-documentation';
+
+/** The units the result is stored in: one document, each. */
+const UNITS = {
+  documents: {
+    list: true,
+    unit: (document) => \`\${document.id} \${document.object} \${document.language}\`,
+    holds: (document) => \`document \${document.id} \${document.object}, language \${document.language}: \${document.lines === undefined ? \`missing, \${oneLine(document.missing ?? 'not read')}\` : \`\${document.lines.length} ITF lines\`}\`,
+  },
+};
+
 /**
- * The answer (the library README, "What a script answers"): the whole result
- * stored as one session resource, and to the model only what it holds and
- * how to read it, beside the run's facts (its route, the helper class).
+ * The answer (the library README, "What a script answers"): the result
+ * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
+ * whole field) a session resource of its own, so a broad read is never
+ * refused whole by the store's bound of one resource; and an index of the
+ * units, each with its resource's URI and a line saying what it holds. The
+ * model is answered the index, the counts and the run's facts (its route,
+ * the helper class). A unit the store refuses alone is named in \`refused\`
+ * with the store's words, and the others are stored; an index the store
+ * refuses whole is stored in halves until each part is taken.
  */
 async function stored(result) {
-  const holds = \`\${result.documents.length} documents as asked, each with its ITF lines or why it has none\`;
-  const answer = await mcp.call(
-    'WriteResource',
-    { kind: 'transfer', text: JSON.stringify(result), description: \`read-documentation / \${holds}\`, mime_type: 'application/json' },
-    { session: 0 },
-  );
-  const text = answer.content
+  const facts = {};
+  const counts = {};
+  const units = [];
+  for (const [field, value] of Object.entries(result)) {
+    const kind = UNITS[field];
+    if (kind === undefined) {
+      if (value !== undefined) facts[field] = value;
+    } else if (kind.list) {
+      counts[field] = value.length;
+      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
+    } else if (value !== undefined) {
+      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
+    }
+  }
+  const entries = new Array(units.length);
+  let next = 0;
+  const lane = async (key) => {
+    while (next < units.length) {
+      const at = next;
+      next += 1;
+      const unit = units[at];
+      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
+      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
+    }
+  };
+  const lanes = [];
+  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
+  await Promise.all(lanes);
+  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
+  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
+  return {
+    ...facts,
+    counts,
+    stored: entries.length - refused.length,
+    ...(refused.length > 0 ? { refused } : {}),
+    resources: parts,
+    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
+  };
+}
+
+/**
+ * Writes the index of \`entries\` with \`head\` as one resource, or, when the
+ * store refuses it whole, its two halves the same way: the parts in order,
+ * each \`{ uri, holds }\`. A single entry the store refuses is an error.
+ */
+async function indexParts(entries, head, first = 0) {
+  const last = first + entries.length;
+  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
+  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
+  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
+  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
+  if (entries.length < 2) throw new Error(\`WriteResource refused the index of \${SCRIPT}'s result: \${written.refused}\`);
+  const half = Math.ceil(entries.length / 2);
+  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
+}
+
+/**
+ * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
+ * store's words when the store refuses it for its bound of one resource
+ * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
+ * error.
+ */
+async function writeResource(text, description, key) {
+  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const words = answer.content
     .filter((entry) => entry.type === 'text')
     .map((entry) => entry.text)
     .join('\\n');
-  if (answer.isError) throw new Error(\`WriteResource: \${text}\`);
-  const uri = JSON.parse(text).uri;
-  const facts = {};
-  for (const key of ['route', 'class_name', 'deleted', 'note']) if (result[key] !== undefined) facts[key] = result[key];
-  return {
-    ...facts,
-    resources: [{ uri, holds }],
-    next: [{ read: uri, for: 'the result as JSON: ReadResource with this uri' }],
-  };
+  if (!answer.isError) return { uri: JSON.parse(words).uri };
+  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
+  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
+  throw new Error(\`WriteResource: \${words}\`);
+}
+
+/** \`text\` on one line: its line breaks as blanks. */
+function oneLine(text) {
+  return String(text).split('\\r').join(' ').split('\\n').join(' ');
 }
 
 /** Whether \`character\` is an upper-case letter or a digit. */
@@ -14251,7 +15103,7 @@ return stored({ documents, route: 'helper-class', class_name: className, deleted
  * @arg [language] string The one-letter SAP language key of the labels and fixed value texts (default the logon language).
  * @arg [package] string The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { resources, next, class_name, deleted }: the result is stored whole as one session resource, JSON { objects: [{ name, object_type?, description?, fields: [{ name, key?, data_element?, type?, length?, decimals?, include?, level?, text?, position, offset, domain?, check_table?, internal_type, internal_length, output_length, reference?, conversion_exit?, lowercase?, labels?, fixed_values? }], includes? } or { name, missing }], class_name, deleted }: per object its fields in order, the list's facts with the catalog's added (labels short, medium, long and heading; fixed values each { low, high?, text }); missing says why an object has no catalog. The answer names that resource in resources with a line saying what it holds, and next says to read it with ReadResource; the route and the helper class are answered beside.
+ * @returns { resources, next, counts, stored, refused?, class_name, deleted }: the result, JSON { objects: [{ name, object_type?, description?, fields: [{ name, key?, data_element?, type?, length?, decimals?, include?, level?, text?, position, offset, domain?, check_table?, internal_type, internal_length, output_length, reference?, conversion_exit?, lowercase?, labels?, fixed_values? }], includes? } or { name, missing }], class_name, deleted }: per object its fields in order, the list's facts with the catalog's added (labels short, medium, long and heading; fixed values each { low, high?, text }); missing says why an object has no catalog. It is stored unit by unit, each object's field catalog a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
  * @calls HandlerCreate
  * @calls HandlerLock
  * @calls HandlerUpdate
@@ -14266,31 +15118,107 @@ return stored({ documents, route: 'helper-class', class_name: className, deleted
 
 // ---- the answer ------------------------------------------------------------
 
+/** The script, as its resources' descriptions name it. */
+const SCRIPT = 'read-field-catalog';
+
+/** The units the result is stored in: one object's field catalog, each. */
+const UNITS = {
+  objects: {
+    list: true,
+    unit: (object) => object.name,
+    holds: (object) => \`the field catalog of \${object.name}: \${object.fields === undefined ? \`missing, \${oneLine(object.missing ?? 'not read')}\` : \`\${object.fields.length} fields\`}\`,
+  },
+};
+
 /**
- * The answer (the library README, "What a script answers"): the whole result
- * stored as one session resource, and to the model only what it holds and
- * how to read it, beside the run's facts (its route, the helper class).
+ * The answer (the library README, "What a script answers"): the result
+ * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
+ * whole field) a session resource of its own, so a broad read is never
+ * refused whole by the store's bound of one resource; and an index of the
+ * units, each with its resource's URI and a line saying what it holds. The
+ * model is answered the index, the counts and the run's facts (its route,
+ * the helper class). A unit the store refuses alone is named in \`refused\`
+ * with the store's words, and the others are stored; an index the store
+ * refuses whole is stored in halves until each part is taken.
  */
 async function stored(result) {
-  const holds = \`the field catalogs of \${result.objects.length} objects, each field with its offset, domain, check table, labels and fixed values\`;
-  const answer = await mcp.call(
-    'WriteResource',
-    { kind: 'transfer', text: JSON.stringify(result), description: \`read-field-catalog / \${holds}\`, mime_type: 'application/json' },
-    { session: 0 },
-  );
-  const text = answer.content
+  const facts = {};
+  const counts = {};
+  const units = [];
+  for (const [field, value] of Object.entries(result)) {
+    const kind = UNITS[field];
+    if (kind === undefined) {
+      if (value !== undefined) facts[field] = value;
+    } else if (kind.list) {
+      counts[field] = value.length;
+      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
+    } else if (value !== undefined) {
+      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
+    }
+  }
+  const entries = new Array(units.length);
+  let next = 0;
+  const lane = async (key) => {
+    while (next < units.length) {
+      const at = next;
+      next += 1;
+      const unit = units[at];
+      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
+      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
+    }
+  };
+  const lanes = [];
+  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
+  await Promise.all(lanes);
+  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
+  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
+  return {
+    ...facts,
+    counts,
+    stored: entries.length - refused.length,
+    ...(refused.length > 0 ? { refused } : {}),
+    resources: parts,
+    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
+  };
+}
+
+/**
+ * Writes the index of \`entries\` with \`head\` as one resource, or, when the
+ * store refuses it whole, its two halves the same way: the parts in order,
+ * each \`{ uri, holds }\`. A single entry the store refuses is an error.
+ */
+async function indexParts(entries, head, first = 0) {
+  const last = first + entries.length;
+  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
+  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
+  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
+  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
+  if (entries.length < 2) throw new Error(\`WriteResource refused the index of \${SCRIPT}'s result: \${written.refused}\`);
+  const half = Math.ceil(entries.length / 2);
+  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
+}
+
+/**
+ * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
+ * store's words when the store refuses it for its bound of one resource
+ * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
+ * error.
+ */
+async function writeResource(text, description, key) {
+  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const words = answer.content
     .filter((entry) => entry.type === 'text')
     .map((entry) => entry.text)
     .join('\\n');
-  if (answer.isError) throw new Error(\`WriteResource: \${text}\`);
-  const uri = JSON.parse(text).uri;
-  const facts = {};
-  for (const key of ['route', 'class_name', 'deleted', 'note']) if (result[key] !== undefined) facts[key] = result[key];
-  return {
-    ...facts,
-    resources: [{ uri, holds }],
-    next: [{ read: uri, for: 'the result as JSON: ReadResource with this uri' }],
-  };
+  if (!answer.isError) return { uri: JSON.parse(words).uri };
+  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
+  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
+  throw new Error(\`WriteResource: \${words}\`);
+}
+
+/** \`text\` on one line: its line breaks as blanks. */
+function oneLine(text) {
+  return String(text).split('\\r').join(' ').split('\\n').join(' ');
 }
 
 /** Whether \`text\` holds only upper-case letters, digits, \`_\` and \`/\`, and is not empty. */
@@ -14695,7 +15623,7 @@ return stored({
  * @arg [status] string The job status letters to keep: P scheduled, S released, Y ready, R active, F finished, A cancelled (for example FA).
  * @arg [package] string The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { resources, next, route?, class_name?, deleted? }: the result is stored whole as one session resource, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; route is sql+helper-class or helper-class; class_name is the helper class, deleted. The answer names that resource in resources with a line saying what it holds, and next says to read it with ReadResource; the route and the helper class are answered beside.
+ * @returns { resources, next, counts, stored, refused?, route?, class_name?, deleted? }: the result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; route is sql+helper-class or helper-class; class_name is the helper class, deleted. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
  * @calls HandlerCreate
  * @calls HandlerLock
  * @calls HandlerUpdate
@@ -14710,31 +15638,107 @@ return stored({
 
 // ---- the answer ------------------------------------------------------------
 
+/** The script, as its resources' descriptions name it. */
+const SCRIPT = 'read-job-logs';
+
+/** The units the result is stored in: one job with its log, each. */
+const UNITS = {
+  jobs: {
+    list: true,
+    unit: (job) => \`job \${job.name} \${job.count}\`,
+    holds: (job) => \`job \${job.name} \${job.count}, \${job.status}\${job.started === undefined ? '' : \`, started \${job.started}\`}: \${job.log === undefined ? \`no log, \${oneLine(job.missing ?? 'not read')}\` : \`\${job.log.length} log lines\`}\`,
+  },
+};
+
 /**
- * The answer (the library README, "What a script answers"): the whole result
- * stored as one session resource, and to the model only what it holds and
- * how to read it, beside the run's facts (its route, the helper class).
+ * The answer (the library README, "What a script answers"): the result
+ * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
+ * whole field) a session resource of its own, so a broad read is never
+ * refused whole by the store's bound of one resource; and an index of the
+ * units, each with its resource's URI and a line saying what it holds. The
+ * model is answered the index, the counts and the run's facts (its route,
+ * the helper class). A unit the store refuses alone is named in \`refused\`
+ * with the store's words, and the others are stored; an index the store
+ * refuses whole is stored in halves until each part is taken.
  */
 async function stored(result) {
-  const holds = \`\${result.jobs.length} jobs, each with its log lines or why its log was not read\`;
-  const answer = await mcp.call(
-    'WriteResource',
-    { kind: 'transfer', text: JSON.stringify(result), description: \`read-job-logs / \${holds}\`, mime_type: 'application/json' },
-    { session: 0 },
-  );
-  const text = answer.content
+  const facts = {};
+  const counts = {};
+  const units = [];
+  for (const [field, value] of Object.entries(result)) {
+    const kind = UNITS[field];
+    if (kind === undefined) {
+      if (value !== undefined) facts[field] = value;
+    } else if (kind.list) {
+      counts[field] = value.length;
+      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
+    } else if (value !== undefined) {
+      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
+    }
+  }
+  const entries = new Array(units.length);
+  let next = 0;
+  const lane = async (key) => {
+    while (next < units.length) {
+      const at = next;
+      next += 1;
+      const unit = units[at];
+      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
+      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
+    }
+  };
+  const lanes = [];
+  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
+  await Promise.all(lanes);
+  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
+  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
+  return {
+    ...facts,
+    counts,
+    stored: entries.length - refused.length,
+    ...(refused.length > 0 ? { refused } : {}),
+    resources: parts,
+    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
+  };
+}
+
+/**
+ * Writes the index of \`entries\` with \`head\` as one resource, or, when the
+ * store refuses it whole, its two halves the same way: the parts in order,
+ * each \`{ uri, holds }\`. A single entry the store refuses is an error.
+ */
+async function indexParts(entries, head, first = 0) {
+  const last = first + entries.length;
+  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
+  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
+  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
+  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
+  if (entries.length < 2) throw new Error(\`WriteResource refused the index of \${SCRIPT}'s result: \${written.refused}\`);
+  const half = Math.ceil(entries.length / 2);
+  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
+}
+
+/**
+ * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
+ * store's words when the store refuses it for its bound of one resource
+ * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
+ * error.
+ */
+async function writeResource(text, description, key) {
+  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const words = answer.content
     .filter((entry) => entry.type === 'text')
     .map((entry) => entry.text)
     .join('\\n');
-  if (answer.isError) throw new Error(\`WriteResource: \${text}\`);
-  const uri = JSON.parse(text).uri;
-  const facts = {};
-  for (const key of ['route', 'class_name', 'deleted', 'note']) if (result[key] !== undefined) facts[key] = result[key];
-  return {
-    ...facts,
-    resources: [{ uri, holds }],
-    next: [{ read: uri, for: 'the result as JSON: ReadResource with this uri' }],
-  };
+  if (!answer.isError) return { uri: JSON.parse(words).uri };
+  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
+  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
+  throw new Error(\`WriteResource: \${words}\`);
+}
+
+/** \`text\` on one line: its line breaks as blanks. */
+function oneLine(text) {
+  return String(text).split('\\r').join(' ').split('\\n').join(' ');
 }
 
 /** Whether \`text\` can stand inside a quoted literal: no quote, no control character, not empty, at most \`most\`. */
@@ -15108,7 +16112,7 @@ return stored({ jobs, route: 'sql+helper-class', class_name: className, deleted:
  * @arg texts object[] The texts, each { object, name, id, language? }: the text object (TEXT for a standard text), the text name (a * pattern finds every matching one), the text ID (ST for a standard text) and a one-letter SAP language key (absent: every language).
  * @arg [package] string The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { resources, next, route?, class_name?, deleted? }: the result is stored whole as one session resource, JSON { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read; route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted. The answer names that resource in resources with a line saying what it holds, and next says to read it with ReadResource; the route and the helper class are answered beside.
+ * @returns { resources, next, counts, stored, refused?, route?, class_name?, deleted? }: the result, JSON { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read; route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted. It is stored unit by unit, each text a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
  * @calls HandlerCreate
  * @calls HandlerLock
  * @calls HandlerUpdate
@@ -15123,31 +16127,107 @@ return stored({ jobs, route: 'sql+helper-class', class_name: className, deleted:
 
 // ---- the answer ------------------------------------------------------------
 
+/** The script, as its resources' descriptions name it. */
+const SCRIPT = 'read-sapscript-texts';
+
+/** The units the result is stored in: one text, each. */
+const UNITS = {
+  texts: {
+    list: true,
+    unit: (text) => \`\${text.object} \${text.name} \${text.id} \${text.language ?? '*'}\`,
+    holds: (text) => \`text \${text.object} \${text.name} \${text.id}\${text.language === undefined ? '' : \`, language \${text.language}\`}: \${text.lines === undefined ? \`missing, \${oneLine(text.missing ?? 'not read')}\` : \`\${text.lines.length} lines\`}\`,
+  },
+};
+
 /**
- * The answer (the library README, "What a script answers"): the whole result
- * stored as one session resource, and to the model only what it holds and
- * how to read it, beside the run's facts (its route, the helper class).
+ * The answer (the library README, "What a script answers"): the result
+ * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
+ * whole field) a session resource of its own, so a broad read is never
+ * refused whole by the store's bound of one resource; and an index of the
+ * units, each with its resource's URI and a line saying what it holds. The
+ * model is answered the index, the counts and the run's facts (its route,
+ * the helper class). A unit the store refuses alone is named in \`refused\`
+ * with the store's words, and the others are stored; an index the store
+ * refuses whole is stored in halves until each part is taken.
  */
 async function stored(result) {
-  const holds = \`\${result.texts.length} SAPscript texts, each with its header and lines or why it is missing\`;
-  const answer = await mcp.call(
-    'WriteResource',
-    { kind: 'transfer', text: JSON.stringify(result), description: \`read-sapscript-texts / \${holds}\`, mime_type: 'application/json' },
-    { session: 0 },
-  );
-  const text = answer.content
+  const facts = {};
+  const counts = {};
+  const units = [];
+  for (const [field, value] of Object.entries(result)) {
+    const kind = UNITS[field];
+    if (kind === undefined) {
+      if (value !== undefined) facts[field] = value;
+    } else if (kind.list) {
+      counts[field] = value.length;
+      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
+    } else if (value !== undefined) {
+      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
+    }
+  }
+  const entries = new Array(units.length);
+  let next = 0;
+  const lane = async (key) => {
+    while (next < units.length) {
+      const at = next;
+      next += 1;
+      const unit = units[at];
+      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
+      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
+    }
+  };
+  const lanes = [];
+  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
+  await Promise.all(lanes);
+  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
+  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
+  return {
+    ...facts,
+    counts,
+    stored: entries.length - refused.length,
+    ...(refused.length > 0 ? { refused } : {}),
+    resources: parts,
+    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
+  };
+}
+
+/**
+ * Writes the index of \`entries\` with \`head\` as one resource, or, when the
+ * store refuses it whole, its two halves the same way: the parts in order,
+ * each \`{ uri, holds }\`. A single entry the store refuses is an error.
+ */
+async function indexParts(entries, head, first = 0) {
+  const last = first + entries.length;
+  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
+  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
+  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
+  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
+  if (entries.length < 2) throw new Error(\`WriteResource refused the index of \${SCRIPT}'s result: \${written.refused}\`);
+  const half = Math.ceil(entries.length / 2);
+  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
+}
+
+/**
+ * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
+ * store's words when the store refuses it for its bound of one resource
+ * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
+ * error.
+ */
+async function writeResource(text, description, key) {
+  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const words = answer.content
     .filter((entry) => entry.type === 'text')
     .map((entry) => entry.text)
     .join('\\n');
-  if (answer.isError) throw new Error(\`WriteResource: \${text}\`);
-  const uri = JSON.parse(text).uri;
-  const facts = {};
-  for (const key of ['route', 'class_name', 'deleted', 'note']) if (result[key] !== undefined) facts[key] = result[key];
-  return {
-    ...facts,
-    resources: [{ uri, holds }],
-    next: [{ read: uri, for: 'the result as JSON: ReadResource with this uri' }],
-  };
+  if (!answer.isError) return { uri: JSON.parse(words).uri };
+  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
+  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
+  throw new Error(\`WriteResource: \${words}\`);
+}
+
+/** \`text\` on one line: its line breaks as blanks. */
+function oneLine(text) {
+  return String(text).split('\\r').join(' ').split('\\n').join(' ');
 }
 
 /** Whether \`text\` can stand inside a quoted literal: no quote, no control character, not empty, at most \`most\`. */
@@ -15491,7 +16571,7 @@ return stored({ texts: withMissing(texts), route: 'sql+helper-class', class_name
  * @arg requests string[] The transport requests or tasks.
  * @arg [package] string The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { resources, next, route?, class_name?, deleted? }: the result is stored whole as one session resource, JSON { requests: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }] } or { request, missing }], route, class_name?, deleted? }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; route is sql or helper-class, and class_name the helper class, deleted. The answer names that resource in resources with a line saying what it holds, and next says to read it with ReadResource; the route and the helper class are answered beside.
+ * @returns { resources, next, counts, stored, refused?, route?, class_name?, deleted? }: the result, JSON { requests: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }] } or { request, missing }], route, class_name?, deleted? }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; route is sql or helper-class, and class_name the helper class, deleted. It is stored unit by unit, each request's keys a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
  * @calls HandlerCreate
  * @calls HandlerLock
  * @calls HandlerUpdate
@@ -15506,31 +16586,107 @@ return stored({ texts: withMissing(texts), route: 'sql+helper-class', class_name
 
 // ---- the answer ------------------------------------------------------------
 
+/** The script, as its resources' descriptions name it. */
+const SCRIPT = 'read-transport-keys';
+
+/** The units the result is stored in: one request's table keys, each. */
+const UNITS = {
+  requests: {
+    list: true,
+    unit: (request) => \`request \${request.request}\`,
+    holds: (request) => \`the table keys of request \${request.request}: \${request.keys === undefined ? \`missing, \${oneLine(request.missing ?? 'not read')}\` : \`\${request.keys.length} keys\`}\`,
+  },
+};
+
 /**
- * The answer (the library README, "What a script answers"): the whole result
- * stored as one session resource, and to the model only what it holds and
- * how to read it, beside the run's facts (its route, the helper class).
+ * The answer (the library README, "What a script answers"): the result
+ * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
+ * whole field) a session resource of its own, so a broad read is never
+ * refused whole by the store's bound of one resource; and an index of the
+ * units, each with its resource's URI and a line saying what it holds. The
+ * model is answered the index, the counts and the run's facts (its route,
+ * the helper class). A unit the store refuses alone is named in \`refused\`
+ * with the store's words, and the others are stored; an index the store
+ * refuses whole is stored in halves until each part is taken.
  */
 async function stored(result) {
-  const holds = \`the table keys of \${result.requests.length} requests and their tasks, or why a request is missing\`;
-  const answer = await mcp.call(
-    'WriteResource',
-    { kind: 'transfer', text: JSON.stringify(result), description: \`read-transport-keys / \${holds}\`, mime_type: 'application/json' },
-    { session: 0 },
-  );
-  const text = answer.content
+  const facts = {};
+  const counts = {};
+  const units = [];
+  for (const [field, value] of Object.entries(result)) {
+    const kind = UNITS[field];
+    if (kind === undefined) {
+      if (value !== undefined) facts[field] = value;
+    } else if (kind.list) {
+      counts[field] = value.length;
+      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
+    } else if (value !== undefined) {
+      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
+    }
+  }
+  const entries = new Array(units.length);
+  let next = 0;
+  const lane = async (key) => {
+    while (next < units.length) {
+      const at = next;
+      next += 1;
+      const unit = units[at];
+      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
+      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
+    }
+  };
+  const lanes = [];
+  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
+  await Promise.all(lanes);
+  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
+  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
+  return {
+    ...facts,
+    counts,
+    stored: entries.length - refused.length,
+    ...(refused.length > 0 ? { refused } : {}),
+    resources: parts,
+    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
+  };
+}
+
+/**
+ * Writes the index of \`entries\` with \`head\` as one resource, or, when the
+ * store refuses it whole, its two halves the same way: the parts in order,
+ * each \`{ uri, holds }\`. A single entry the store refuses is an error.
+ */
+async function indexParts(entries, head, first = 0) {
+  const last = first + entries.length;
+  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
+  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
+  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
+  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
+  if (entries.length < 2) throw new Error(\`WriteResource refused the index of \${SCRIPT}'s result: \${written.refused}\`);
+  const half = Math.ceil(entries.length / 2);
+  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
+}
+
+/**
+ * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
+ * store's words when the store refuses it for its bound of one resource
+ * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
+ * error.
+ */
+async function writeResource(text, description, key) {
+  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const words = answer.content
     .filter((entry) => entry.type === 'text')
     .map((entry) => entry.text)
     .join('\\n');
-  if (answer.isError) throw new Error(\`WriteResource: \${text}\`);
-  const uri = JSON.parse(text).uri;
-  const facts = {};
-  for (const key of ['route', 'class_name', 'deleted', 'note']) if (result[key] !== undefined) facts[key] = result[key];
-  return {
-    ...facts,
-    resources: [{ uri, holds }],
-    next: [{ read: uri, for: 'the result as JSON: ReadResource with this uri' }],
-  };
+  if (!answer.isError) return { uri: JSON.parse(words).uri };
+  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
+  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
+  throw new Error(\`WriteResource: \${words}\`);
+}
+
+/** \`text\` on one line: its line breaks as blanks. */
+function oneLine(text) {
+  return String(text).split('\\r').join(' ').split('\\n').join(' ');
 }
 
 /** Whether \`text\` holds only upper-case letters and digits, and is not empty. */
@@ -15846,7 +17002,7 @@ return stored({ requests: answers, route: 'helper-class', class_name: className,
  * @arg [version] number A version to read (0 or 'active': the active one): its code for REPS and ENHO, its definition as text for DTED and DOMD.
  * @arg [package] string The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { resources, next, class_name, deleted, note? }: the result is stored whole as one session resource, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted }: the versions as the directory lists them (0 the active one), with a plain note when there is none; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; class_name is the helper class, deleted. The answer names that resource in resources with a line saying what it holds, and next says to read it with ReadResource; the route and the helper class are answered beside.
+ * @returns { resources, next, counts, stored, refused?, name, type, class_name, deleted, note? }: the result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted }: the versions as the directory lists them (0 the active one), with a plain note when there is none; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; class_name is the helper class, deleted. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
  * @calls HandlerCreate
  * @calls HandlerLock
  * @calls HandlerUpdate
@@ -15860,31 +17016,123 @@ return stored({ requests: answers, route: 'helper-class', class_name: className,
 
 // ---- the answer ------------------------------------------------------------
 
+/** The script, as its resources' descriptions name it. */
+const SCRIPT = 'read-version-history';
+
+/** The units the result is stored in: the version directory, each code read, the enhancement, the definition. */
+const UNITS = {
+  versions: {
+    list: false,
+    unit: () => 'versions',
+    holds: (versions) => \`the \${versions.length} versions the version directory lists\`,
+  },
+  code: {
+    list: true,
+    unit: (code) => (code.include === undefined ? \`hook \${code.hook} \${code.position ?? ''}\`.trimEnd() : \`include \${code.include}\`),
+    holds: (code) =>
+      \`\${code.include === undefined ? \`hook implementation \${code.hook}\` : \`include \${code.include}\`}, version \${code.version}: \${code.lines === undefined ? \`missing, \${oneLine(code.missing ?? 'not read')}\` : \`\${code.lines.length} lines\`}\`,
+  },
+  enhancement: {
+    list: false,
+    unit: () => 'enhancement',
+    holds: (enhancement) => \`what the enhancement implementation holds (\${oneLine(enhancement.tool ?? 'its tool')})\${enhancement.missing === undefined ? '' : \`: missing, \${oneLine(enhancement.missing ?? 'not read')}\`}\`,
+  },
+  definition: {
+    list: false,
+    unit: () => 'definition',
+    holds: (definition) => \`the definition of version \${definition.version}: \${definition.lines === undefined ? \`missing, \${oneLine(definition.missing ?? 'not read')}\` : \`\${definition.lines.length} lines of text\`}\`,
+  },
+};
+
 /**
- * The answer (the library README, "What a script answers"): the whole result
- * stored as one session resource, and to the model only what it holds and
- * how to read it, beside the run's facts (its route, the helper class).
+ * The answer (the library README, "What a script answers"): the result
+ * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
+ * whole field) a session resource of its own, so a broad read is never
+ * refused whole by the store's bound of one resource; and an index of the
+ * units, each with its resource's URI and a line saying what it holds. The
+ * model is answered the index, the counts and the run's facts (its route,
+ * the helper class). A unit the store refuses alone is named in \`refused\`
+ * with the store's words, and the others are stored; an index the store
+ * refuses whole is stored in halves until each part is taken.
  */
 async function stored(result) {
-  const holds = \`the \${result.versions.length} versions of \${result.type} \${result.name}\${result.code !== undefined || result.enhancement !== undefined || result.definition !== undefined ? ', with the content of the version asked' : ''}\`;
-  const answer = await mcp.call(
-    'WriteResource',
-    { kind: 'transfer', text: JSON.stringify(result), description: \`read-version-history / \${holds}\`, mime_type: 'application/json' },
-    { session: 0 },
-  );
-  const text = answer.content
+  const facts = {};
+  const counts = {};
+  const units = [];
+  for (const [field, value] of Object.entries(result)) {
+    const kind = UNITS[field];
+    if (kind === undefined) {
+      if (value !== undefined) facts[field] = value;
+    } else if (kind.list) {
+      counts[field] = value.length;
+      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
+    } else if (value !== undefined) {
+      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
+    }
+  }
+  const entries = new Array(units.length);
+  let next = 0;
+  const lane = async (key) => {
+    while (next < units.length) {
+      const at = next;
+      next += 1;
+      const unit = units[at];
+      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
+      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
+    }
+  };
+  const lanes = [];
+  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
+  await Promise.all(lanes);
+  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
+  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
+  return {
+    ...facts,
+    counts,
+    stored: entries.length - refused.length,
+    ...(refused.length > 0 ? { refused } : {}),
+    resources: parts,
+    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
+  };
+}
+
+/**
+ * Writes the index of \`entries\` with \`head\` as one resource, or, when the
+ * store refuses it whole, its two halves the same way: the parts in order,
+ * each \`{ uri, holds }\`. A single entry the store refuses is an error.
+ */
+async function indexParts(entries, head, first = 0) {
+  const last = first + entries.length;
+  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
+  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
+  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
+  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
+  if (entries.length < 2) throw new Error(\`WriteResource refused the index of \${SCRIPT}'s result: \${written.refused}\`);
+  const half = Math.ceil(entries.length / 2);
+  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
+}
+
+/**
+ * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
+ * store's words when the store refuses it for its bound of one resource
+ * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
+ * error.
+ */
+async function writeResource(text, description, key) {
+  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const words = answer.content
     .filter((entry) => entry.type === 'text')
     .map((entry) => entry.text)
     .join('\\n');
-  if (answer.isError) throw new Error(\`WriteResource: \${text}\`);
-  const uri = JSON.parse(text).uri;
-  const facts = {};
-  for (const key of ['route', 'class_name', 'deleted', 'note']) if (result[key] !== undefined) facts[key] = result[key];
-  return {
-    ...facts,
-    resources: [{ uri, holds }],
-    next: [{ read: uri, for: 'the result as JSON: ReadResource with this uri' }],
-  };
+  if (!answer.isError) return { uri: JSON.parse(words).uri };
+  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
+  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
+  throw new Error(\`WriteResource: \${words}\`);
+}
+
+/** \`text\` on one line: its line breaks as blanks. */
+function oneLine(text) {
+  return String(text).split('\\r').join(' ').split('\\n').join(' ');
 }
 
 /** The TADIR types taken for their version object type. */
@@ -17027,9 +18275,16 @@ it, takes its result from the console output, and deletes it at the end, also wh
 an error then says whether the class was deleted, and names it when it was not. The class runs as
 your user, so these scripts need the class write and run tools.
 
-Each stores its whole result as one resource of this session (JSON) and answers only its route and
-helper class, \`resources\` — that resource with one line saying what it holds — and \`next\` — read it
-with \`ReadResource\`.
+Each stores its result unit by unit — one job, one log, one document, one object, one request, one
+text, one version list or code read — each a resource of this session (JSON), so a broad read is
+never refused whole by the store's bound of one resource; and an index resource lists every unit as
+\`{ of, unit, holds, uri }\`: the result's field it belongs to, its name, one line saying what it holds,
+its resource. It answers only the index in \`resources\` (in parts, each listing its \`first\` to \`last\`
+unit, when the store refuses it whole), \`next\` — read it with \`ReadResource\`, then the units you
+need —, \`counts\` (the length of each list), \`stored\` (the units stored), and its route and helper
+class. A unit the store refuses alone (its bound, which the server's operator sets) is named in
+\`refused\` with the store's words, and in the index; the other units are stored. The result each
+section below describes is the units put back in their fields.
 
 ## read-class-enhancement
 

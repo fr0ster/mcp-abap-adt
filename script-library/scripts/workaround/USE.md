@@ -4,9 +4,16 @@ it, takes its result from the console output, and deletes it at the end, also wh
 an error then says whether the class was deleted, and names it when it was not. The class runs as
 your user, so these scripts need the class write and run tools.
 
-Each stores its whole result as one resource of this session (JSON) and answers only its route and
-helper class, `resources` — that resource with one line saying what it holds — and `next` — read it
-with `ReadResource`.
+Each stores its result unit by unit — one job, one log, one document, one object, one request, one
+text, one version list or code read — each a resource of this session (JSON), so a broad read is
+never refused whole by the store's bound of one resource; and an index resource lists every unit as
+`{ of, unit, holds, uri }`: the result's field it belongs to, its name, one line saying what it holds,
+its resource. It answers only the index in `resources` (in parts, each listing its `first` to `last`
+unit, when the store refuses it whole), `next` — read it with `ReadResource`, then the units you
+need —, `counts` (the length of each list), `stored` (the units stored), and its route and helper
+class. A unit the store refuses alone (its bound, which the server's operator sets) is named in
+`refused` with the store's words, and in the index; the other units are stored. The result each
+section below describes is the units put back in their fields.
 
 ## read-class-enhancement
 

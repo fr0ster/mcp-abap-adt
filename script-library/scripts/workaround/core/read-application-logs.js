@@ -17,7 +17,7 @@
  * @arg [language] string The one-letter SAP language key of the message texts (default the logon language).
  * @arg [package] string The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { resources, next, route?, class_name?, deleted? }: the result is stored whole as one session resource, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text }] }], route, class_name?, deleted? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text); route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted. The answer names that resource in resources with a line saying what it holds, and next says to read it with ReadResource; the route and the helper class are answered beside.
+ * @returns { resources, next, counts, stored, refused?, route?, class_name?, deleted? }: the result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text }] }], route, class_name?, deleted? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text); route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
  * @calls CreateClass
  * @calls UpdateClass
  * @calls ActivateClass
@@ -31,31 +31,107 @@
 
 // ---- the answer ------------------------------------------------------------
 
+/** The script, as its resources' descriptions name it. */
+const SCRIPT = 'read-application-logs';
+
+/** The units the result is stored in: one application log with its messages, each. */
+const UNITS = {
+  logs: {
+    list: true,
+    unit: (log) => `log ${log.number}`,
+    holds: (log) => `application log ${log.number}, object ${log.object}${log.subobject === '' ? '' : ` / ${log.subobject}`}, ${log.time}: ${log.messages.length} messages`,
+  },
+};
+
 /**
- * The answer (the library README, "What a script answers"): the whole result
- * stored as one session resource, and to the model only what it holds and
- * how to read it, beside the run's facts (its route, the helper class).
+ * The answer (the library README, "What a script answers"): the result
+ * stored unit by unit, each unit of `UNITS` (a member of a list field, or a
+ * whole field) a session resource of its own, so a broad read is never
+ * refused whole by the store's bound of one resource; and an index of the
+ * units, each with its resource's URI and a line saying what it holds. The
+ * model is answered the index, the counts and the run's facts (its route,
+ * the helper class). A unit the store refuses alone is named in `refused`
+ * with the store's words, and the others are stored; an index the store
+ * refuses whole is stored in halves until each part is taken.
  */
 async function stored(result) {
-  const holds = `${result.logs.length} application logs, each with its header and its messages in order`;
-  const answer = await mcp.call(
-    'WriteResource',
-    { kind: 'transfer', text: JSON.stringify(result), description: `read-application-logs / ${holds}`, mime_type: 'application/json' },
-    { session: 0 },
-  );
-  const text = answer.content
+  const facts = {};
+  const counts = {};
+  const units = [];
+  for (const [field, value] of Object.entries(result)) {
+    const kind = UNITS[field];
+    if (kind === undefined) {
+      if (value !== undefined) facts[field] = value;
+    } else if (kind.list) {
+      counts[field] = value.length;
+      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
+    } else if (value !== undefined) {
+      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
+    }
+  }
+  const entries = new Array(units.length);
+  let next = 0;
+  const lane = async (key) => {
+    while (next < units.length) {
+      const at = next;
+      next += 1;
+      const unit = units[at];
+      const written = await writeResource(JSON.stringify(unit.value), `${SCRIPT} / ${unit.holds}`, key);
+      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
+    }
+  };
+  const lanes = [];
+  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
+  await Promise.all(lanes);
+  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
+  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
+  return {
+    ...facts,
+    counts,
+    stored: entries.length - refused.length,
+    ...(refused.length > 0 ? { refused } : {}),
+    resources: parts,
+    next: parts.map((part) => ({ read: part.uri, for: `the units it lists, each with the URI of the resource holding it: ReadResource the ones you need` })),
+  };
+}
+
+/**
+ * Writes the index of `entries` with `head` as one resource, or, when the
+ * store refuses it whole, its two halves the same way: the parts in order,
+ * each `{ uri, holds }`. A single entry the store refuses is an error.
+ */
+async function indexParts(entries, head, first = 0) {
+  const last = first + entries.length;
+  const span = entries.length === 0 ? 'no unit' : `units ${first + 1} to ${last}`;
+  const holds = `the index of ${SCRIPT}'s result, ${span}: each unit with what it holds and the URI of its resource, or why the store refused it`;
+  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), `${SCRIPT} / ${holds}`, 0);
+  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
+  if (entries.length < 2) throw new Error(`WriteResource refused the index of ${SCRIPT}'s result: ${written.refused}`);
+  const half = Math.ceil(entries.length / 2);
+  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
+}
+
+/**
+ * Writes `text` as a session resource: `{ uri }`, or `{ refused }` with the
+ * store's words when the store refuses it for its bound of one resource
+ * (`resource_too_large`, the consumer's to raise). Any other refusal is an
+ * error.
+ */
+async function writeResource(text, description, key) {
+  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const words = answer.content
     .filter((entry) => entry.type === 'text')
     .map((entry) => entry.text)
     .join('\n');
-  if (answer.isError) throw new Error(`WriteResource: ${text}`);
-  const uri = JSON.parse(text).uri;
-  const facts = {};
-  for (const key of ['route', 'class_name', 'deleted', 'note']) if (result[key] !== undefined) facts[key] = result[key];
-  return {
-    ...facts,
-    resources: [{ uri, holds }],
-    next: [{ read: uri, for: 'the result as JSON: ReadResource with this uri' }],
-  };
+  if (!answer.isError) return { uri: JSON.parse(words).uri };
+  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
+  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
+  throw new Error(`WriteResource: ${words}`);
+}
+
+/** `text` on one line: its line breaks as blanks. */
+function oneLine(text) {
+  return String(text).split('\r').join(' ').split('\n').join(' ');
 }
 
 /** Whether `text` can stand inside a quoted literal: no quote, no control character, not empty, at most `most`. */

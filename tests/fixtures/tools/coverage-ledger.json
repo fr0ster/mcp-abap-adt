@@ -790,6 +790,34 @@
       "cloud": "src/__tests__/integration/coverage/reads.live.test.ts"
     }
   },
+  "GetObjectVersionDiff#access_control": {
+    "unit": "src/__tests__/unit/pins/versionKinds.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/objectVersionKinds.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/objectVersionKinds.live.test.ts"
+    }
+  },
+  "GetObjectVersionDiff#enhancement": {
+    "unit": "src/__tests__/unit/pins/versionKinds.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/objectVersionKinds.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/objectVersionKinds.live.test.ts"
+    }
+  },
+  "GetObjectVersionDiff#service_definition": {
+    "unit": "src/__tests__/unit/pins/versionKinds.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/objectVersionKinds.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/objectVersionKinds.live.test.ts"
+    }
+  },
+  "GetObjectVersionDiff#transformation": {
+    "unit": "src/__tests__/unit/pins/versionKinds.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/objectVersionKinds.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/objectVersionKinds.live.test.ts"
+    }
+  },
   "GetObjectVersionDiff#type_group": {
     "unit": "src/__tests__/unit/pins/typeGroup.pins.test.ts",
     "live": {
@@ -797,11 +825,67 @@
       "cloud": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
     }
   },
+  "GetObjectVersionSource#access_control": {
+    "unit": "src/__tests__/unit/pins/versionKinds.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/objectVersionKinds.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/objectVersionKinds.live.test.ts"
+    }
+  },
+  "GetObjectVersionSource#enhancement": {
+    "unit": "src/__tests__/unit/pins/versionKinds.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/objectVersionKinds.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/objectVersionKinds.live.test.ts"
+    }
+  },
+  "GetObjectVersionSource#service_definition": {
+    "unit": "src/__tests__/unit/pins/versionKinds.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/objectVersionKinds.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/objectVersionKinds.live.test.ts"
+    }
+  },
+  "GetObjectVersionSource#transformation": {
+    "unit": "src/__tests__/unit/pins/versionKinds.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/objectVersionKinds.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/objectVersionKinds.live.test.ts"
+    }
+  },
   "GetObjectVersionSource#type_group": {
     "unit": "src/__tests__/unit/pins/typeGroup.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/typeGroups.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
+    }
+  },
+  "GetObjectVersions#access_control": {
+    "unit": "src/__tests__/unit/pins/versionKinds.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/objectVersionKinds.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/objectVersionKinds.live.test.ts"
+    }
+  },
+  "GetObjectVersions#enhancement": {
+    "unit": "src/__tests__/unit/pins/versionKinds.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/objectVersionKinds.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/objectVersionKinds.live.test.ts"
+    }
+  },
+  "GetObjectVersions#service_definition": {
+    "unit": "src/__tests__/unit/pins/versionKinds.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/objectVersionKinds.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/objectVersionKinds.live.test.ts"
+    }
+  },
+  "GetObjectVersions#transformation": {
+    "unit": "src/__tests__/unit/pins/versionKinds.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/objectVersionKinds.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/objectVersionKinds.live.test.ts"
     }
   },
   "GetObjectVersions#type_group": {

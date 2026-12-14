@@ -10,16 +10,20 @@
  */
 
 import {
+  accessControlDocuments,
   behaviorDefinitionDocuments,
   classDocuments,
   ddlDocuments,
+  enhancementDocuments,
   functionModuleDocuments,
   interfaceDocuments,
   metadataExtensionDocuments,
   programDocuments,
+  serviceDefinitionDocuments,
   structureDocuments,
   tableDocuments,
   tableTypeDocuments,
+  transformationDocuments,
   typeGroupDocuments,
 } from '@mcp-abap-adt/adt-clients';
 import {
@@ -168,6 +172,31 @@ export function resolveVersionedObject(
     case 'type_group':
       return bound(client.getTypeGroup(resultsFor(typeGroupDocuments)), {
         typeGroupName: name,
+      });
+    case 'transformation':
+      return bound(
+        client.getTransformation(resultsFor(transformationDocuments)),
+        { transformationName: name },
+      );
+    case 'access_control':
+      return bound(
+        client.getAccessControl(resultsFor(accessControlDocuments)),
+        {
+          accessControlName: name,
+        },
+      );
+    case 'service_definition':
+      return bound(
+        client.getServiceDefinition(resultsFor(serviceDefinitionDocuments)),
+        { serviceDefinitionName: name },
+      );
+    case 'enhancement':
+      // The source code plugin (`ENHO/XHH`): the one enhancement subtype whose
+      // version feed and content SAP serves (measured on premise,
+      // 2026-12-14). Another subtype's read fails, and the tool names it.
+      return bound(client.getEnhancement(resultsFor(enhancementDocuments)), {
+        enhancementName: name,
+        enhancementType: 'enhoxhh',
       });
   }
 }

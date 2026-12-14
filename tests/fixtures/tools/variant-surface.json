@@ -337,7 +337,11 @@
           "ddl",
           "behavior_definition",
           "metadata_extension",
-          "type_group"
+          "type_group",
+          "transformation",
+          "access_control",
+          "service_definition",
+          "enhancement"
         ],
         "GetObjectVersions.object_type": [
           "class",
@@ -350,6 +354,10 @@
           "behavior_definition",
           "metadata_extension",
           "type_group",
+          "transformation",
+          "access_control",
+          "service_definition",
+          "enhancement",
           "table_type"
         ],
         "GetObjectVersionSource.object_type": [
@@ -362,7 +370,11 @@
           "ddl",
           "behavior_definition",
           "metadata_extension",
-          "type_group"
+          "type_group",
+          "transformation",
+          "access_control",
+          "service_definition",
+          "enhancement"
         ]
       },
       "argumentDescriptions": {
@@ -379,8 +391,8 @@
         "ActivateObjects": "Activates several ABAP repository objects of any type together in one activation, such as domains (DOMA), data elements (DTEL) and tables (TABL) at once.",
         "GetIncludesList": "[read-only] Reads every include (PROG) of an ABAP program (PROG) or include, with the includes each one includes, down to the last. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.",
         "GetObjectVersionDiff": "[read-only] Reads two versions of a class (CLAS), program (PROG), CDS view (DDLS) or other source object from its version history and compares them. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "GetObjectVersions": "[read-only] Reads the version history of an ABAP class (CLAS), program (PROG), interface (INTF), function module (FUGR), table (TABL), structure (TABL), CDS view (DDLS) or other versioned object. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "GetObjectVersionSource": "[read-only] Reads an older version of the source code of an ABAP class (CLAS), program (PROG), function module (FUGR), table (TABL), CDS view (DDLS) or other versioned object from its version history. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "GetObjectVersions": "[read-only] Reads the version history of an ABAP class (CLAS), program (PROG), interface (INTF), function module (FUGR), table (TABL), structure (TABL), CDS view (DDLS), transformation, access control, service definition (SRVD), enhancement (source code plugin) or other versioned object. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "GetObjectVersionSource": "[read-only] Reads an older version of the source code of an ABAP class (CLAS), program (PROG), function module (FUGR), table (TABL), CDS view (DDLS), transformation, access control, service definition (SRVD), enhancement (source code plugin) or other versioned object from its version history. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
         "GetWhereUsed": "[read-only] Reads where an ABAP class (CLAS), function module (FUGR), table (TABL) or other repository object is used: every object that uses, calls or references it. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives."
       },
       "properties": {
@@ -609,7 +621,11 @@
           "ddl",
           "behavior_definition",
           "metadata_extension",
-          "type_group"
+          "type_group",
+          "transformation",
+          "access_control",
+          "service_definition",
+          "enhancement"
         ],
         "GetObjectVersions.object_type": [
           "class",
@@ -622,6 +638,10 @@
           "behavior_definition",
           "metadata_extension",
           "type_group",
+          "transformation",
+          "access_control",
+          "service_definition",
+          "enhancement",
           "table_type"
         ],
         "GetObjectVersionSource.object_type": [
@@ -634,7 +654,11 @@
           "ddl",
           "behavior_definition",
           "metadata_extension",
-          "type_group"
+          "type_group",
+          "transformation",
+          "access_control",
+          "service_definition",
+          "enhancement"
         ]
       },
       "argumentDescriptions": {
@@ -648,8 +672,8 @@
       "descriptions": {
         "GetIncludesList": "[read-only] Reads every include (PROG) of an ABAP program (PROG) or include, with the includes each one includes, down to the last. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.",
         "GetObjectVersionDiff": "[read-only] Reads two versions of a class (CLAS), program (PROG), CDS view (DDLS) or other source object from its version history and compares them. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "GetObjectVersions": "[read-only] Reads the version history of an ABAP class (CLAS), program (PROG), interface (INTF), function module (FUGR), table (TABL), structure (TABL), CDS view (DDLS) or other versioned object. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "GetObjectVersionSource": "[read-only] Reads an older version of the source code of an ABAP class (CLAS), program (PROG), function module (FUGR), table (TABL), CDS view (DDLS) or other versioned object from its version history. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "GetObjectVersions": "[read-only] Reads the version history of an ABAP class (CLAS), program (PROG), interface (INTF), function module (FUGR), table (TABL), structure (TABL), CDS view (DDLS), transformation, access control, service definition (SRVD), enhancement (source code plugin) or other versioned object. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "GetObjectVersionSource": "[read-only] Reads an older version of the source code of an ABAP class (CLAS), program (PROG), function module (FUGR), table (TABL), CDS view (DDLS), transformation, access control, service definition (SRVD), enhancement (source code plugin) or other versioned object from its version history. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
         "GetWhereUsed": "[read-only] Reads where an ABAP class (CLAS), function module (FUGR), table (TABL) or other repository object is used: every object that uses, calls or references it. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives."
       },
       "properties": {
@@ -1738,7 +1762,11 @@
           "ddl",
           "behavior_definition",
           "metadata_extension",
-          "type_group"
+          "type_group",
+          "transformation",
+          "access_control",
+          "service_definition",
+          "enhancement"
         ],
         "GetObjectVersions.object_type": [
           "class",
@@ -1751,6 +1779,10 @@
           "behavior_definition",
           "metadata_extension",
           "type_group",
+          "transformation",
+          "access_control",
+          "service_definition",
+          "enhancement",
           "table_type"
         ],
         "GetObjectVersionSource.object_type": [
@@ -1763,7 +1795,11 @@
           "ddl",
           "behavior_definition",
           "metadata_extension",
-          "type_group"
+          "type_group",
+          "transformation",
+          "access_control",
+          "service_definition",
+          "enhancement"
         ]
       },
       "argumentDescriptions": {
@@ -1780,8 +1816,8 @@
         "ActivateObjects": "Activates several ABAP repository objects of any type together in one activation, such as domains (DOMA), data elements (DTEL) and tables (TABL) at once.",
         "GetIncludesList": "[read-only] Reads every include (PROG) of an ABAP program (PROG) or include, with the includes each one includes, down to the last. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.",
         "GetObjectVersionDiff": "[read-only] Reads two versions of a class (CLAS), program (PROG), CDS view (DDLS) or other source object from its version history and compares them. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "GetObjectVersions": "[read-only] Reads the version history of an ABAP class (CLAS), program (PROG), interface (INTF), function module (FUGR), table (TABL), structure (TABL), CDS view (DDLS) or other versioned object. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "GetObjectVersionSource": "[read-only] Reads an older version of the source code of an ABAP class (CLAS), program (PROG), function module (FUGR), table (TABL), CDS view (DDLS) or other versioned object from its version history. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "GetObjectVersions": "[read-only] Reads the version history of an ABAP class (CLAS), program (PROG), interface (INTF), function module (FUGR), table (TABL), structure (TABL), CDS view (DDLS), transformation, access control, service definition (SRVD), enhancement (source code plugin) or other versioned object. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "GetObjectVersionSource": "[read-only] Reads an older version of the source code of an ABAP class (CLAS), program (PROG), function module (FUGR), table (TABL), CDS view (DDLS), transformation, access control, service definition (SRVD), enhancement (source code plugin) or other versioned object from its version history. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
         "GetWhereUsed": "[read-only] Reads where an ABAP class (CLAS), function module (FUGR), table (TABL) or other repository object is used: every object that uses, calls or references it. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives."
       },
       "properties": {
@@ -2012,7 +2048,11 @@
           "ddl",
           "behavior_definition",
           "metadata_extension",
-          "type_group"
+          "type_group",
+          "transformation",
+          "access_control",
+          "service_definition",
+          "enhancement"
         ],
         "GetObjectVersions.object_type": [
           "class",
@@ -2025,6 +2065,10 @@
           "behavior_definition",
           "metadata_extension",
           "type_group",
+          "transformation",
+          "access_control",
+          "service_definition",
+          "enhancement",
           "table_type"
         ],
         "GetObjectVersionSource.object_type": [
@@ -2037,7 +2081,11 @@
           "ddl",
           "behavior_definition",
           "metadata_extension",
-          "type_group"
+          "type_group",
+          "transformation",
+          "access_control",
+          "service_definition",
+          "enhancement"
         ]
       },
       "argumentDescriptions": {
@@ -2051,8 +2099,8 @@
       "descriptions": {
         "GetIncludesList": "[read-only] Reads every include (PROG) of an ABAP program (PROG) or include, with the includes each one includes, down to the last. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.",
         "GetObjectVersionDiff": "[read-only] Reads two versions of a class (CLAS), program (PROG), CDS view (DDLS) or other source object from its version history and compares them. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "GetObjectVersions": "[read-only] Reads the version history of an ABAP class (CLAS), program (PROG), interface (INTF), function module (FUGR), table (TABL), structure (TABL), CDS view (DDLS) or other versioned object. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "GetObjectVersionSource": "[read-only] Reads an older version of the source code of an ABAP class (CLAS), program (PROG), function module (FUGR), table (TABL), CDS view (DDLS) or other versioned object from its version history. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "GetObjectVersions": "[read-only] Reads the version history of an ABAP class (CLAS), program (PROG), interface (INTF), function module (FUGR), table (TABL), structure (TABL), CDS view (DDLS), transformation, access control, service definition (SRVD), enhancement (source code plugin) or other versioned object. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "GetObjectVersionSource": "[read-only] Reads an older version of the source code of an ABAP class (CLAS), program (PROG), function module (FUGR), table (TABL), CDS view (DDLS), transformation, access control, service definition (SRVD), enhancement (source code plugin) or other versioned object from its version history. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
         "GetWhereUsed": "[read-only] Reads where an ABAP class (CLAS), function module (FUGR), table (TABL) or other repository object is used: every object that uses, calls or references it. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives."
       },
       "properties": {

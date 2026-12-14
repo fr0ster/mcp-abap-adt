@@ -1282,13 +1282,25 @@ export type AccessControlApi<
     IAccessControlConfig,
     ReturnType<R['metadata']>,
     'accessControlName'
+  > &
+  IAdtVersionable<
+    IAccessControlConfig,
+    ReturnType<R['versions']>,
+    ReturnType<R['versionSource']>,
+    'accessControlName'
   >;
 
 /** What the server calls on `getTransformation()`'s answer. */
 export type TransformationApi<
   R extends ITransformationResults,
   V extends AdtVariant,
-> = IAdtCreatable<ITransformationConfig, ReturnType<R['created']>>;
+> = IAdtCreatable<ITransformationConfig, ReturnType<R['created']>> &
+  IAdtVersionable<
+    ITransformationConfig,
+    ReturnType<R['versions']>,
+    ReturnType<R['versionSource']>,
+    'transformationName'
+  >;
 
 /** What the server calls on `getServiceDefinition()`'s answer. */
 export type ServiceDefinitionApi<
@@ -1327,7 +1339,13 @@ export type ServiceDefinitionApi<
     ReturnType<R['activation']>,
     'serviceDefinitionName'
   > &
-  IAdtLockable<IServiceDefinitionConfig, 'serviceDefinitionName'>;
+  IAdtLockable<IServiceDefinitionConfig, 'serviceDefinitionName'> &
+  IAdtVersionable<
+    IServiceDefinitionConfig,
+    ReturnType<R['versions']>,
+    ReturnType<R['versionSource']>,
+    'serviceDefinitionName'
+  >;
 
 /** What the server calls on `getAppendStructure()`'s answer. */
 export type AppendStructureApi<
@@ -1524,6 +1542,12 @@ export type EnhancementApi<
     IEnhancementConfig,
     ReturnType<R['metadata']>,
     'enhancementName' | 'enhancementType'
+  > &
+  IAdtVersionable<
+    IEnhancementConfig,
+    ReturnType<R['versions']>,
+    ReturnType<R['versionSource']>,
+    'enhancementName'
   >;
 
 /** A request status the listing selects: `D` modifiable, `R` released. */

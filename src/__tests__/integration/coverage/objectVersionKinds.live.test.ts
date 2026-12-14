@@ -1,0 +1,190 @@
+/**
+ * The version tools' kinds added on 2026-12-14, live, read only: the
+ * transformation, the access control, the service definition and the
+ * enhancement (a source code plugin, `ENHO/XHH`) — on both systems, each on
+ * an object the configuration names (`object_versions_read`, case
+ * `read_version_kinds`); a kind whose name is not set is skipped, naming the
+ * parameter. Each lists its versions, reads the newest and compares the
+ * oldest with it.
+ *
+ * A class enhancement (`ENHO/XH`) has no version history the tools read: the
+ * listing answers an error that names the subtype and the two includes that
+ * hold its code (`class_enhancement_name`).
+ */
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
+import { getTestCase } from '../helpers/configHelpers';
+import { type LiveAnswer, liveCall, liveSuite } from '../helpers/live';
+import { skipRunningTest } from '../helpers/runningTest';
+import { member, payloadOf, succeeded } from './ownObjects';
+
+/** The configured name of `param`; `undefined` when it is not set. */
+function nameOf(param: string): string | undefined {
+  const name = member(
+    getTestCase('object_versions_read', 'read_version_kinds')?.params,
+    param,
+  );
+  return typeof name === 'string' && name !== '' ? name : undefined;
+}
+
+const notSet = (param: string): string =>
+  `object_versions_read.test_cases[name=read_version_kinds].params.${param} is not set`;
+
+/** The versions a list answered (detail full): each one's contentUri, newest first. */
+function contentUris(answer: LiveAnswer): string[] {
+  const versions = member(payloadOf(answer), 'versions');
+  if (!Array.isArray(versions) || versions.length === 0) {
+    throw new Error(`no versions: ${answer.text}`);
+  }
+  return versions.map((version) => {
+    const uri = member(version, 'contentUri');
+    if (typeof uri !== 'string' || uri === '') {
+      throw new Error(`a version without contentUri: ${answer.text}`);
+    }
+    return uri;
+  });
+}
+
+/** The newest and the oldest of a listing's versions. */
+function newestAndOldest(answer: LiveAnswer): { to: string; from: string } {
+  const uris = contentUris(answer);
+  return { to: uris[0] ?? '', from: uris[uris.length - 1] ?? '' };
+}
+
+/** The source a version read answered: present and not empty. */
+function readSome(step: string, answer: LiveAnswer): void {
+  const source = member(payloadOf(succeeded(step, answer)), 'source');
+  assert.ok(typeof source === 'string' && source !== '', answer.text);
+}
+
+liveSuite(['onprem', 'cloud'], 'The version kinds added on 2026-12-14', () => {
+  it('a transformation: its versions, one version, two compared', async () => {
+    const name = nameOf('transformation_name');
+    if (name === undefined) {
+      skipRunningTest(notSet('transformation_name'));
+      return;
+    }
+    const listed = await liveCall('GetObjectVersions', {
+      object_type: 'transformation',
+      object_name: name,
+      detail: 'full',
+    });
+    const { to, from } = newestAndOldest(
+      succeeded('GetObjectVersions transformation', listed),
+    );
+    const read = await liveCall('GetObjectVersionSource', {
+      object_type: 'transformation',
+      content_uri: to,
+    });
+    readSome('GetObjectVersionSource transformation', read);
+    const diff = await liveCall('GetObjectVersionDiff', {
+      object_type: 'transformation',
+      content_uri_from: from,
+      content_uri_to: to,
+    });
+    succeeded('GetObjectVersionDiff transformation', diff);
+  });
+
+  it('an access control: its versions, one version, two compared', async () => {
+    const name = nameOf('access_control_name');
+    if (name === undefined) {
+      skipRunningTest(notSet('access_control_name'));
+      return;
+    }
+    const listed = await liveCall('GetObjectVersions', {
+      object_type: 'access_control',
+      object_name: name,
+      detail: 'full',
+    });
+    const { to, from } = newestAndOldest(
+      succeeded('GetObjectVersions access_control', listed),
+    );
+    const read = await liveCall('GetObjectVersionSource', {
+      object_type: 'access_control',
+      content_uri: to,
+    });
+    readSome('GetObjectVersionSource access_control', read);
+    const diff = await liveCall('GetObjectVersionDiff', {
+      object_type: 'access_control',
+      content_uri_from: from,
+      content_uri_to: to,
+    });
+    succeeded('GetObjectVersionDiff access_control', diff);
+  });
+
+  it('a service definition: its versions, one version, two compared', async () => {
+    const name = nameOf('service_definition_name');
+    if (name === undefined) {
+      skipRunningTest(notSet('service_definition_name'));
+      return;
+    }
+    const listed = await liveCall('GetObjectVersions', {
+      object_type: 'service_definition',
+      object_name: name,
+      detail: 'full',
+    });
+    const { to, from } = newestAndOldest(
+      succeeded('GetObjectVersions service_definition', listed),
+    );
+    const read = await liveCall('GetObjectVersionSource', {
+      object_type: 'service_definition',
+      content_uri: to,
+    });
+    readSome('GetObjectVersionSource service_definition', read);
+    const diff = await liveCall('GetObjectVersionDiff', {
+      object_type: 'service_definition',
+      content_uri_from: from,
+      content_uri_to: to,
+    });
+    succeeded('GetObjectVersionDiff service_definition', diff);
+  });
+
+  it('a source code plugin: its versions, one version, two compared', async () => {
+    const name = nameOf('enhancement_name');
+    if (name === undefined) {
+      skipRunningTest(notSet('enhancement_name'));
+      return;
+    }
+    const listed = await liveCall('GetObjectVersions', {
+      object_type: 'enhancement',
+      object_name: name,
+      detail: 'full',
+    });
+    const { to, from } = newestAndOldest(
+      succeeded('GetObjectVersions enhancement', listed),
+    );
+    const read = await liveCall('GetObjectVersionSource', {
+      object_type: 'enhancement',
+      content_uri: to,
+    });
+    readSome('GetObjectVersionSource enhancement', read);
+    const diff = await liveCall('GetObjectVersionDiff', {
+      object_type: 'enhancement',
+      content_uri_from: from,
+      content_uri_to: to,
+    });
+    succeeded('GetObjectVersionDiff enhancement', diff);
+  });
+
+  it('a class enhancement is named, with the includes that hold its code', async () => {
+    const name = nameOf('class_enhancement_name');
+    if (name === undefined) {
+      skipRunningTest(notSet('class_enhancement_name'));
+      return;
+    }
+    const refused = await liveCall('GetObjectVersions', {
+      object_type: 'enhancement',
+      object_name: name,
+    });
+    assert.equal(refused.isError, true, refused.text);
+    const upper = name.toUpperCase();
+    assert.ok(
+      refused.text.includes(`${upper} is a class enhancement (ENHO/XH)`),
+      refused.text,
+    );
+    assert.ok(
+      refused.text.includes(`${upper.padEnd(30, '=')}EIMP`),
+      refused.text,
+    );
+  });
+});

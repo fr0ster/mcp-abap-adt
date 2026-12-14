@@ -959,6 +959,13 @@ export const INCLUDES_PARENT_MAIN_TYPES = projected<
  * The kinds whose version sources SAP serves, each with its API: the
  * version tools' source and diff (GetObjectVersionSource,
  * GetObjectVersionDiff, Get<X>VersionSource, Get<X>VersionDiff).
+ *
+ * The transformation, the access control and the service definition: feed
+ * and content measured on premise (2026-12-14). An enhancement is read as a
+ * source code plugin (`ENHO/XHH`), the one subtype whose feed and content
+ * were measured. A class enhancement has no feed of its own: its
+ * code is in two program includes, and the tables list no version history
+ * for an include (`PROG/I`), nor for a function group or a service binding.
  */
 export const VERSION_SOURCE_ROUTES = {
   class: { api: 'class', operation: 'versions' },
@@ -971,6 +978,10 @@ export const VERSION_SOURCE_ROUTES = {
   behavior_definition: { api: 'behaviorDefinition', operation: 'versions' },
   metadata_extension: { api: 'metadataExtension', operation: 'versions' },
   type_group: { api: 'typeGroup', operation: 'versions' },
+  transformation: { api: 'transformation', operation: 'versions' },
+  access_control: { api: 'accessControl', operation: 'versions' },
+  service_definition: { api: 'serviceDefinition', operation: 'versions' },
+  enhancement: { api: 'enhancement', operation: 'versions' },
 } as const satisfies Readonly<Record<string, AdtNeed>>;
 
 /**
@@ -1007,6 +1018,10 @@ export const VERSIONED_KINDS = projected<
     'behavior_definition',
     'metadata_extension',
     'type_group',
+    'transformation',
+    'access_control',
+    'service_definition',
+    'enhancement',
     'table_type',
   ],
   cloud: [
@@ -1020,6 +1035,10 @@ export const VERSIONED_KINDS = projected<
     'behavior_definition',
     'metadata_extension',
     'type_group',
+    'transformation',
+    'access_control',
+    'service_definition',
+    'enhancement',
     'table_type',
   ],
 });
@@ -1040,6 +1059,10 @@ export const VERSION_SOURCE_KINDS = projected<
     'behavior_definition',
     'metadata_extension',
     'type_group',
+    'transformation',
+    'access_control',
+    'service_definition',
+    'enhancement',
   ],
   cloud: [
     'class',
@@ -1052,6 +1075,10 @@ export const VERSION_SOURCE_KINDS = projected<
     'behavior_definition',
     'metadata_extension',
     'type_group',
+    'transformation',
+    'access_control',
+    'service_definition',
+    'enhancement',
   ],
 });
 

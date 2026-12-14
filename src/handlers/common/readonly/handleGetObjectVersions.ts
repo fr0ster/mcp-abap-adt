@@ -35,6 +35,7 @@ import { DETAIL_SHAPE, levelOf } from '../../../lib/strategies/detail';
 import { asError } from '../../../lib/thrownValue';
 import { return_error, return_response } from '../../../lib/utils';
 import { byVariant } from '../../../lib/variantDefinition';
+import { whyNoEnhancementVersions } from './enhancementVersions';
 import { readVersions, resolveVersionedObject } from './resolveVersionedObject';
 
 /** The lists the version listing writes: what its description states. */
@@ -93,7 +94,7 @@ export const TOOL_DEFINITION = {
     description: toolDescription({
       tag: 'read-only',
       purpose: purpose(
-        'Reads the version history of an ABAP class, program, interface, function module, table, structure, CDS view or other versioned object.',
+        'Reads the version history of an ABAP class, program, interface, function module, table, structure, CDS view, transformation, access control, service definition, enhancement (source code plugin) or other versioned object.',
       ),
     }),
     inputSchema: objectVersionsSchema(variant),
@@ -204,6 +205,12 @@ export async function handleGetObjectVersions(
         }),
       });
     } catch (error) {
+      // An enhancement is read as a source code plugin; another subtype's
+      // read fails, and the tool names the subtype and where its history is.
+      if (object_type === 'enhancement') {
+        const why = await whyNoEnhancementVersions(connection, object_name);
+        if (why !== undefined) return return_error(new Error(why));
+      }
       return return_error(asError(error));
     }
   } catch (error) {

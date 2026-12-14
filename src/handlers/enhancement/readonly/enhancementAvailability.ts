@@ -25,6 +25,11 @@ export function notThroughAdt(name: string, type: string): string | undefined {
     : undefined;
 }
 
+/** Whether `type`, as the repository search answers it, is a class enhancement's. */
+export function isClassEnhancement(type: string): boolean {
+  return type === 'ENHO/XH';
+}
+
 /**
  * The subtype of an enhancement object (`ENHO/XHH`, `ENHS/XS`, …), read off
  * the repository search; `undefined` when the search does not name it.

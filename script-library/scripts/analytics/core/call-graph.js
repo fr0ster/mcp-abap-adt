@@ -7,7 +7,7 @@
  * instance reference is listed as unresolved.
  * @arg index string The URI of the corpus index the corpus script answered (index_uri).
  * @arg [development] string The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark.
- * @returns { graph_uri, nodes, edges, unresolved, resources, next }: the URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units }; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
+ * @returns { graph_uri, overview_uri, nodes, edges, unresolved, resources, next }: the URIs of the graph and of its overview, and counts. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, and outside_uri, the objects it calls but did not read, each with its slice (`<corpus> / call graph of <TYPE> <OBJECT>`: JSON { object, units, calls, called_by }, its calls and the calls to it, unresolved ones marked) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units }, whole; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
  * @calls ReadResource
  * @calls WriteResource
  * @set core
@@ -571,23 +571,106 @@ const saved = await call(
   0,
 );
 
+// The overview-first navigation: one small resource per object — the
+// calls from its units and the calls to them — and an overview listing
+// each object with its counts and the URI of its slice, so "who calls X"
+// is one read of a known URI, not a read of the whole graph.
+const objectOfUnit = (id) => (id.includes(' / ') ? id.slice(0, id.indexOf(' / ')) : id);
+const slices = new Map();
+const sliceOf = (object) => {
+  if (!slices.has(object)) slices.set(object, { object, in_corpus: false, units: 0, calls: [], called_by: [] });
+  return slices.get(object);
+};
+for (const node of graph.nodes) {
+  const slice = sliceOf(objectOfUnit(node.id));
+  slice.units += 1;
+  if (node.in_corpus !== false) slice.in_corpus = true;
+}
+for (const edge of graph.edges) {
+  sliceOf(objectOfUnit(edge.from)).calls.push(edge);
+  sliceOf(objectOfUnit(edge.to)).called_by.push(edge);
+}
+for (const each of unresolved) sliceOf(objectOfUnit(each.from)).calls.push({ ...each, unresolved: true });
+const sliceList = [...slices.values()].filter((slice) => slice.calls.length + slice.called_by.length > 0);
+const sliceUris = await inLanes(sliceList, async (slice, key) => {
+  const written = await call(
+    'WriteResource',
+    {
+      kind: 'transfer',
+      text: JSON.stringify({ corpus: index.corpus, graph_uri: saved.uri, ...slice }),
+      description: `${index.corpus} / call graph of ${slice.object}: its calls and its callers`,
+      mime_type: 'application/json',
+    },
+    key,
+  );
+  return written.uri;
+});
+const entries = sliceList.map((slice, at) => ({
+  object: slice.object,
+  units: slice.units,
+  calls: slice.calls.length,
+  called_by: slice.called_by.length,
+  uri: sliceUris[at],
+  in_corpus: slice.in_corpus,
+}));
+// What the corpus calls but did not read: listed apart, so the overview
+// stays the corpus's own objects.
+const outsideList = await call(
+  'WriteResource',
+  {
+    kind: 'transfer',
+    text: JSON.stringify({
+      corpus: index.corpus,
+      graph_uri: saved.uri,
+      objects: entries.filter((entry) => !entry.in_corpus).map(({ in_corpus, units, calls, ...entry }) => entry),
+    }),
+    description: `${index.corpus} / call graph outside the corpus: each object called, with the URI of its callers`,
+    mime_type: 'application/json',
+  },
+  0,
+);
+const overview = await call(
+  'WriteResource',
+  {
+    kind: 'transfer',
+    text: JSON.stringify({
+      corpus: index.corpus,
+      graph_uri: saved.uri,
+      outside_uri: outsideList.uri,
+      objects: entries.filter((entry) => entry.in_corpus).map(({ in_corpus, ...entry }) => entry),
+    }),
+    description: `${index.corpus} / call graph overview: each object with the URI of its calls and callers`,
+    mime_type: 'application/json',
+  },
+  0,
+);
+
 // The answer names what is stored and how to read it (README, "What a script answers").
 return {
   graph_uri: saved.uri,
+  overview_uri: overview.uri,
   nodes: graph.nodes.length,
   edges: graph.edges.length,
   unresolved: unresolved.length,
   resources: [
     {
+      uri: overview.uri,
+      holds: `the call graph overview, small: the ${entries.filter((entry) => entry.in_corpus).length} objects of the corpus, each with its units, calls and callers counted and the URI of its slice — its calls and the calls to it`,
+    },
+    {
+      uri: outsideList.uri,
+      holds: `the ${entries.filter((entry) => !entry.in_corpus).length} objects the corpus calls but did not read, each with its callers counted and the URI of its slice`,
+    },
+    {
       uri: saved.uri,
-      holds: `the call graph: ${graph.nodes.length} units, ${graph.edges.length} calls between them, ${unresolved.length} calls through an instance reference not resolved`,
+      holds: `the call graph, whole: ${graph.nodes.length} units, ${graph.edges.length} calls between them, ${unresolved.length} calls through an instance reference not resolved`,
     },
   ],
   next: [
-    { read: saved.uri, for: 'which unit calls which, each call with its kind and lines' },
+    { read: overview.uri, for: 'which object calls which: read it, then the slice of the one object you need (who calls it, what it calls), not the whole graph' },
     {
       run: `${LIBRARY}excerpt.js`,
-      args: { index: args.index, take: [{ unit: '<a unit id it names>' }] },
+      args: { index: args.index, take: [{ unit: '<a unit id it names>' }], format: 'lines' },
       for: 'the lines of a unit it names, each with its include and line, from the corpus — instead of reading the code again',
     },
   ],

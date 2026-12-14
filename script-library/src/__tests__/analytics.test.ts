@@ -392,6 +392,20 @@ for (const set of SETS) {
       );
       assert.deepEqual(toolsCalled(server), declared(set, 'call-graph'));
       assert.equal(JSON.stringify(answer).includes('ENDMETHOD'), false);
+      // The overview leads: each object with the URI of its slice, and the
+      // slice of the called class holds the call to it.
+      const overviewUri = stringOf(answer.overview_uri);
+      assert.equal(objectOf(listOf(answer.resources)[0]).uri, overviewUri);
+      const slices = listOf(resourceJson(server, overviewUri).objects).map(
+        objectOf,
+      );
+      const called = slices.find((each) => each.object === 'CLAS ZCL_FIX_B');
+      assert.deepEqual([called?.calls, called?.called_by], [0, 1]);
+      const slice = resourceJson(server, stringOf(called?.uri));
+      assert.deepEqual(
+        listOf(slice.called_by).map((edge) => objectOf(edge).from),
+        ['CLAS ZCL_FIX_A / method RUN'],
+      );
     });
   });
 
@@ -828,14 +842,15 @@ for (const set of SETS) {
       );
     });
 
-    it('a standard root has no development of its own: the root and its logical database read whole, what they call one step outside, nothing further', async () => {
+    it('a standard root has no development of its own: the root, its logical database and what the root calls read whole; what the called objects call is not read', async () => {
       const server = new FixtureServer();
       const answer = await corpusOf(set, server, {
         root: { type: 'PROG', name: 'RSTDROOT' },
         transports: [],
       });
       const index = resourceJson(server, stringOf(answer.index_uri));
-      // No package is the development: its own package's RSTDSIB is outside.
+      // No package is the development: its own package's RSTDSIB is outside
+      // it, read whole because the root calls it.
       assert.deepEqual(objectOf(index.development).packages, []);
       const flags = (name: string) => {
         const entry = entryOf(server, answer, name);
@@ -843,8 +858,14 @@ for (const set of SETS) {
       };
       assert.deepEqual(flags('RSTDROOT'), [0, true, false]);
       assert.deepEqual(flags('SAPDBZLDB'), [1, false, false]);
-      assert.deepEqual(flags('ZFG'), [1, false, true]);
-      assert.deepEqual(flags('RSTDSIB'), [1, false, true]);
+      assert.deepEqual(flags('ZFG'), [1, false, false]);
+      assert.deepEqual(flags('RSTDSIB'), [1, false, false]);
+      assert.ok(
+        server.described('FUGR ZFG / function Z_FM: full code') !== undefined,
+      );
+      assert.ok(
+        server.described('PROG RSTDSIB / form F: full code') !== undefined,
+      );
       // RSTDSIB is not followed: ZSUB, which it submits, is never reached.
       assert.deepEqual(
         listOf(index.objects)
@@ -855,7 +876,7 @@ for (const set of SETS) {
       );
       assert.deepEqual(index.by_depth, [
         { depth: 0, objects: 1, units: 1, boundary: 0 },
-        { depth: 1, objects: 3, units: 2, boundary: 2 },
+        { depth: 1, objects: 3, units: 5, boundary: 0 },
       ]);
       // The overview names each by its role.
       const overview = resourceJson(server, stringOf(answer.overview_uri));
@@ -865,16 +886,16 @@ for (const set of SETS) {
           .map((entry) => [entry.role, entry.object])
           .sort(),
         [
-          ['function group outside', 'FUGR/F ZFG'],
+          ['function group called', 'FUGR/F ZFG'],
           ['logical database', 'PROG/P SAPDBZLDB'],
-          ['program outside', 'PROG/P RSTDSIB'],
+          ['program called', 'PROG/P RSTDSIB'],
           ['root', 'PROG/P RSTDROOT'],
         ],
       );
       const zfg = listOf(overview.objects)
         .map(objectOf)
         .find((entry) => entry.object === 'FUGR/F ZFG');
-      assert.equal(zfg?.holds, 'outline only, from RSTDROOT by function Z_FM');
+      assert.equal(zfg?.holds, '2 units, from RSTDROOT by function Z_FM');
       assert.equal(zfg?.uri, entryOf(server, answer, 'ZFG').uri);
     });
 
@@ -1132,6 +1153,44 @@ for (const set of SETS) {
       });
     }
 
+    it('format lines: plain text, `# <unit>` and then `<INCLUDE>:<line> <text>`', async () => {
+      const server = new FixtureServer();
+      const index = stringOf(
+        (
+          await corpusOf(set, server, {
+            objects: [{ type: 'PROG', name: 'ZFIX_R' }],
+          })
+        ).index_uri,
+      );
+      const answer = objectOf(
+        await runScript(
+          codeOf(set, 'excerpt'),
+          {
+            index,
+            format: 'lines',
+            take: [
+              {
+                unit: 'PROG ZFIX_R / event START-OF-SELECTION',
+                from: 3,
+                to: 4,
+              },
+            ],
+          },
+          server,
+        ),
+      );
+      const stored = server.resources.get(stringOf(answer.excerpts_uri));
+      assert.equal(stored?.mimeType, 'text/plain');
+      assert.equal(
+        stored?.text,
+        [
+          '# PROG ZFIX_R / event START-OF-SELECTION',
+          "ZFIX_R_TOP:1   WRITE 'top'.",
+          'ZFIX_R_TOP:2   SUBMIT (lv_report).',
+        ].join('\n'),
+      );
+    });
+
     it('takes a unit’s lines by range, each mapped to its include and line through the segments', async () => {
       const {
         excerpts: found,
@@ -1322,7 +1381,7 @@ for (const set of SETS) {
       }
     });
 
-    it('takes only what the corpus read whole: an object it read as an outline, outside its scope, is no target', async () => {
+    it('takes only the corpus’s development: a standard object read to explain it is no target', async () => {
       const server = new FixtureServer();
       const corpus = await corpusOf(set, server, {
         root: { type: 'PROG', name: 'RSTDROOT' },
@@ -1335,8 +1394,9 @@ for (const set of SETS) {
         .flatMap((batch) => listOf(batch.objects))
         .map((each) => stringOf(objectOf(each).object_name))
         .sort();
-      // The root and its logical database; not ZFG or RSTDSIB, read as outlines.
-      assert.deepEqual(targets, ['RSTDROOT', 'SAPDBZLDB']);
+      // The root alone: ZFG, RSTDSIB and the logical database, read whole to
+      // explain it, are standard objects it calls.
+      assert.deepEqual(targets, ['RSTDROOT']);
     });
   });
 }

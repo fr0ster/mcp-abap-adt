@@ -8,15 +8,15 @@
  * @arg package string The package whose objects are read; give this, objects, transport, root or development.
  * @arg [objects] array Instead of package, the objects to read, each { type, name }: type CLAS, INTF, PROG or FUGR (or CLAS/OC, INTF/OI, PROG/P, FUGR/F).
  * @arg [transport] string Instead of package, a transport request (or task): its objects are the corpus — one development. An entry for a part of a class reads the class; one for a function module, its function group.
- * @arg [root] object Instead of package, the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root and its logical database, and what they call one step outside.
+ * @arg [root] object Instead of package, the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.
  * @arg [development] string The URI of a development (development.js's development_uri, or a corpus index with one). Alone: its objects are the corpus, with its modifications and enhancements. With root: the development the walk stays in. An object is inside when its package is in the hierarchy, or when it is in one of the requests and in the namespace.
  * @arg [packages] array With root and no development: the development's packages, each with its subpackages (default the root's main package; none for a standard root).
  * @arg [transports] array With root and no development: the development's transport requests (default those in the root's version history, where the set reads one).
  * @arg [namespace] string With root and no development: the development's namespace (default the root's: /NS/, Z or Y; none for standard).
- * @arg [depth] number With root: at most this many hops of references (0 reads the root alone); absent, the walk goes on inside the development until it finds no new object (for a standard root: the root, its logical database and one step outside them).
+ * @arg [depth] number With root: at most this many hops of references (0 reads the root alone); absent, the walk goes on inside the development until it finds no new object (for a standard root: the root, its logical database and what the root calls, and what the logical database calls as outlines).
  * @arg [subpackages] boolean With package: read its subpackages' objects too (default false).
  * @arg [name] string The corpus's name, which starts the description of its index, candidates and graphs (default DEVC <package>, or the first object).
- * @returns { index_uri, overview_uri, candidates_uri, objects, units, written, candidates, gaps, not_read, resources, next }: the URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready.
+ * @returns { index_uri, overview_uri, candidates_uri, objects, units, written, candidates, gaps, not_read, resources, next }: the URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready.
  * @calls GetPackageContents
  * @calls GetObjectOutline
  * @calls GetSourcePart
@@ -1893,8 +1893,20 @@ if (args.root !== undefined) {
   }
   development = await developmentArg(root);
   const rootKey = objectKey(root);
-  /** What belongs to the root and is read whole with it: its logical database (its includes are read with it). */
-  const ownOfRoot = (object) => object.via?.kind === 'logical-database' && object.via.from === rootKey;
+  /**
+   * A standard root with no development of its own (no package, no
+   * namespace): what it calls is what explaining it needs, so the objects
+   * the root calls are read whole too — and not followed: what they call is
+   * not read. Its logical database is read whole and followed one step, as
+   * any root's: what it calls is one step outside, as outlines.
+   */
+  const standardRoot =
+    args.development === undefined && development.packages.size === 0 && development.namespace === undefined;
+  /** Whether an object outside the development is read whole with the root: its logical database, and for a standard root what the root calls. */
+  const ownOfRoot = (object) =>
+    object.via?.from === rootKey && (object.via.kind === 'logical-database' || standardRoot);
+  /** Whether an object read with the root is followed: its logical database only. */
+  const followed = (object) => object.via?.kind === 'logical-database';
   const visited = new Set();
   const resolutions = new Map();
   let level = [{ ...root, via: null }];
@@ -1912,12 +1924,13 @@ if (args.root !== undefined) {
     const follow = depthLimit === undefined || depth < depthLimit;
     const read = await inLanes(level, async (object, key) => {
       const developed = depth === 0 || inside(development, object);
-      // The root's logical database outside the development is read whole
-      // with the root, and stays outside it (`own`): a standard object.
+      // The root's logical database outside the development (and, for a
+      // standard root, what the root calls) is read whole with the root, and
+      // stays outside it (`own`).
       const own = !developed && ownOfRoot(object);
       try {
         return developed || own
-          ? { item: object, depth, boundary: false, ...(own ? { own } : {}), ...(await readObject(object, key, follow)) }
+          ? { item: object, depth, boundary: false, ...(own ? { own } : {}), ...(await readObject(object, key, follow && (!own || followed(object)))) }
           : { item: object, depth, boundary: true, ...(await readBoundary(object, key)) };
       } catch (error) {
         return { item: object, depth, failed: String(error?.message ?? error) };
@@ -2088,6 +2101,7 @@ function roleOf(each) {
   if (args.root === undefined) return 'object';
   if (each.depth === 0) return 'root';
   if (each.item.via?.kind === 'logical-database' && each.depth === 1) return 'logical database';
+  if (each.own === true) return `${ROLES_BY_TYPE[each.item.type] ?? 'object'} called`;
   if (each.boundary !== true) return 'own';
   return `${ROLES_BY_TYPE[each.item.type] ?? 'object'} outside`;
 }
@@ -2107,10 +2121,13 @@ function holdsOf(each) {
   if (each.boundary === true && each.kind === undefined) return `outline only${reached}`;
   return `${each.object.units} units${reached}`;
 }
+/** The roles whose includes the overview names: the root's own code; a called object's are in its resource. */
+const INCLUDES_SHOWN = new Set(['root', 'logical database', 'own', 'object']);
 const overviewEntries = results.map((each) => {
-  const includes = includesOf(each);
+  const role = roleOf(each);
+  const includes = INCLUDES_SHOWN.has(role) ? includesOf(each) : [];
   return {
-    role: roleOf(each),
+    role,
     object: `${each.object.object_type} ${each.object.object_name}`,
     uri: each.object.uri,
     holds: holdsOf(each),

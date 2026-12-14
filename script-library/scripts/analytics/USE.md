@@ -9,6 +9,31 @@ resource with `ReadResource` when you need its content, or find one with `ListRe
 `query` (a resource of one object is described `<TYPE> <OBJECT> / <level> <PART>: <what>`, one of
 a whole analysed set `<name of the set> / <what>`).
 
+**Running the scripts from a script of your own.** `mcp.call` answers a tool's result, `{ content:
+[{ type: 'text', text }], isError? }`: the data is the JSON in `text`. `ReadResource` answers the
+resource with its metadata, `{ uri, description, kind, mime_type, bytes, text }`: a JSON resource's
+content is the JSON in that `text` again. A run tool answers the run, `{ handle, state, result,
+… }`: a script's answer is its `result`. Three helpers cover it (compact: `HandlerScriptRun` for
+`RunScript`):
+
+```js
+const data = (answer) => {
+  if (answer.isError) throw new Error(answer.content[0].text);
+  return JSON.parse(answer.content[0].text);
+};
+const read = async (uri) => {
+  const resource = data(await mcp.call('ReadResource', { uri }));
+  return resource.mime_type === 'application/json' ? JSON.parse(resource.text) : resource.text;
+};
+const run = async (script_uri, args) => {
+  const ran = data(await mcp.call('RunScript', { script_uri, args }));
+  if (ran.state !== 'finished') throw new Error(JSON.stringify(ran));
+  return ran.result;
+};
+// const answer = await run('<script_uri>', { … });   // a library script's answer
+// const overview = await read(answer.overview_uri);   // a resource it names
+```
+
 Every script spreads its independent calls over the run's session keys, `0` to
 `mcp.parallelCalls` − 1 — the server's bound of calls in flight per run — and takes no argument for
 it. An error of a tool ends the run with that error.
@@ -80,10 +105,11 @@ SAP once and kept in resources.
   - **A standard root** (no namespace: an SAP report or class) has no development of its own
     unless `packages`, `namespace` or `development` give one: SAP's packages are no development
     (a standard package such as a report's can hold hundreds of objects that call each other). So
-    the walk reads the root and its logical database whole, and what they call — its own
-    package's objects included — one step outside, as outlines; it goes no further. A report and
-    its includes, its logical database and the function groups, classes and programs it calls:
-    what explaining the report needs.
+    the walk reads the root and its logical database whole, and what the root calls — function
+    groups, classes, programs, its own package's included — whole too (`called`, outside the
+    development), each not followed: what a called object calls is not read. What the logical
+    database calls is one step outside, as outlines. A report and its includes, its logical
+    database, and the code of what it calls: what explaining the report needs.
   - **The development the walk stays in** (with `root`): `development`, the URI `development`
     answered, or else `packages`, `transports` and `namespace` (each optional), computed here as
     `development` computes them. An object is inside the development when its package is in the
@@ -164,8 +190,9 @@ It writes:
 - `<corpus> / corpus overview: the objects by role, each with the URI of its resource`, small, to
   read first: JSON `{ corpus, index_uri, candidates_uri, roles, objects }`, each object `{ role,
   object, uri, holds, includes? }` — `role` one of `root`, `logical database`, `own` (the
-  development's), `function group outside`, `class outside`, `interface outside`, `program
-  outside`, `object` (without `root`), `modification`, `foreign-modification`, `enhancement`;
+  development's), `function group called`, `class called`, `interface called`, `program called`
+  (read whole with a standard root), `function group outside`, `class outside`, `interface
+  outside`, `program outside` (outlines), `object` (without `root`), `modification`, `foreign-modification`, `enhancement`;
   `uri` its own resource (its outline and units, each unit with the URI of its full code); `holds`
   one line (its units, or outline only, and the reference that reached it); `includes` the
   includes its units are read from — so one object's code is one read of a known URI;
@@ -232,7 +259,12 @@ since its class is known at run time. The dynamic part of a call — a name held
 `(lv_name)` — is no edge; the statement's other calls are. A chain member's call is at the member's
 own line.
 
-It returns `{ graph_uri, nodes, edges, unresolved }`: the URI of the graph and its counts.
+It returns `{ graph_uri, overview_uri, nodes, edges, unresolved }`: the URIs of the graph and of
+its overview, and counts. Read the overview first: each object of the corpus with its units, its
+calls and its callers counted and the URI of its slice (and `outside_uri`, the objects it calls but
+did not read, each with its slice), `<corpus> / call graph of <TYPE> <OBJECT>: its calls and
+its callers` — JSON `{ object, units, calls, called_by }`, the edges from its units and to them
+(unresolved calls marked). "Who calls X" is one read of X's slice, not of the whole graph.
 
 It writes `<corpus> / call graph`: JSON `{ corpus, index_uri, nodes, edges, unresolved,
 incomplete_units }`. A node is a unit, `{ id, object_type, object_name, level, part, uri, in_corpus,
@@ -253,8 +285,10 @@ there. Use it to quote code already read: it reads only the corpus's resources, 
   - `pattern` — a text a line must hold, case ignored (plain text, never a pattern language). With
     `pattern` and neither `unit` nor `include`, every unit of the corpus is searched: the search of
     code already read.
+- **`format`** (optional): `json` (the default) or `lines` — plain text, the shortest to read or
+  quote: each excerpt a line `# <unit>`, then one line per line taken, `<INCLUDE>:<line> <text>`.
 - Example: `{ index: '<index_uri>', take: [{ unit: 'PROG ZMY_REPORT / event START-OF-SELECTION',
-  from: 1, to: 20 }, { pattern: 'BAPI_' }] }`.
+  from: 1, to: 20 }, { pattern: 'BAPI_' }] }`, or with `format: 'lines'`.
 
 A unit's lines are mapped to their include and line through the unit's segments, so a line of an
 event block read across an `INCLUDE` names the include it is in.
@@ -262,7 +296,8 @@ event block read across an `INCLUDE` names the include it is in.
 It returns `{ excerpts_uri, excerpts, lines }`: the URI of the excerpts and their counts.
 
 It writes `<corpus> / excerpts`: JSON `{ corpus, index_uri, excerpts }`, each excerpt
-`{ take, unit, lines }` and each line `{ unit_line, include, include_line, text }`.
+`{ take, unit, lines }` and each line `{ unit_line, include, include_line, text }`; with
+`format: 'lines'` the plain text instead.
 
 ## impact
 
@@ -271,9 +306,10 @@ reverse dependency graph. Use it before a change, to see what it may touch. It r
 the judgement of the impact stays with the reader.
 
 - **Targets**, one of two:
-  - `index` — a corpus index: the classes, interfaces and programs it read whole, and the function
-    modules of the function groups it read whole, are the targets — an object it read as an outline
-    alone, one step outside its scope, is not (its users are not the corpus's);
+  - `index` — a corpus index: the classes, interfaces and programs of its development, and the
+    function modules of its development's function groups, are the targets (with what its
+    development changes) — a standard object it read only to explain them, called or an outline
+    one step outside, is not (its users are not the corpus's);
   - `targets` — a list of `{ type, name }`, `type` one of `CLAS`, `INTF`, `PROG`, or `FUNC` for a
     function module (named `GROUP|FM`, or with `group`, or its group found by a search).
 - **The development** (optional): `development`, the URI `development` answered, or else

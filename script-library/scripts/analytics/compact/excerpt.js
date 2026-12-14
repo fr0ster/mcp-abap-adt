@@ -6,7 +6,8 @@
  * corpus — the search of code already read.
  * @arg index string The URI of the corpus index the corpus script answered (index_uri).
  * @arg take array What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (`CLAS ZCL_X / method RUN`); include, an include's name or URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored.
- * @returns { excerpts_uri, excerpts, lines, resources, next }: the URI of the excerpts resource and its counts. The resource is JSON { corpus, index_uri, excerpts }, each excerpt { take, unit, lines: [{ unit_line, include, include_line, text }] }; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
+ * @arg [format] string How the excerpts resource is written: json (the default) or lines — plain text, each excerpt a line `# <unit>` and then one line per line taken, `<INCLUDE>:<line> <text>` (`+<unit line> <text>` where no include is known), the shortest form to read or quote.
+ * @returns { excerpts_uri, excerpts, lines, resources, next }: the URI of the excerpts resource and its counts. The resource is JSON { corpus, index_uri, excerpts }, each excerpt { take, unit, lines: [{ unit_line, include, include_line, text }] }, or with format lines the plain text; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
  * @calls ReadResource
  * @calls WriteResource
  * @set compact
@@ -18,6 +19,8 @@ const parallel = mcp.parallelCalls;
 if (typeof args.index !== 'string') {
   throw new Error('index: the URI of a corpus index is required');
 }
+const format = args.format ?? 'json';
+if (format !== 'json' && format !== 'lines') throw new Error('format: json or lines');
 
 // ---- calls and resources -------------------------------------------------
 
@@ -139,13 +142,32 @@ for (const { take, units: read } of takes) {
   }
 }
 
+/** An include's name from the address a segment names (…/<name>/source/main), else the address as it is. */
+function includeName(address) {
+  const parts = String(address).split('/');
+  const at = parts.lastIndexOf('source');
+  return at > 0 ? decodeURIComponent(parts[at - 1]).toUpperCase() : String(address);
+}
+
+/** The excerpts as plain lines: `# <unit>`, then `<INCLUDE>:<line> <text>` per line taken. */
+const asLines = () =>
+  excerpts
+    .flatMap((each) => [
+      `# ${each.unit}`,
+      // A line no segment places keeps its unit line: `+<unit line>`.
+      ...each.lines.map((line) =>
+        line.include === undefined ? `+${line.unit_line} ${line.text}` : `${includeName(line.include)}:${line.include_line} ${line.text}`,
+      ),
+    ])
+    .join('\n');
+
 const saved = await call(
   'WriteResource',
   {
     kind: 'transfer',
-    text: JSON.stringify({ corpus: index.corpus, index_uri: args.index, excerpts }),
+    text: format === 'lines' ? asLines() : JSON.stringify({ corpus: index.corpus, index_uri: args.index, excerpts }),
     description: `${index.corpus} / excerpts`,
-    mime_type: 'application/json',
+    mime_type: format === 'lines' ? 'text/plain' : 'application/json',
   },
   0,
 );

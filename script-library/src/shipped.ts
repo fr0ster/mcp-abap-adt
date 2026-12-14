@@ -33,7 +33,7 @@ export const SHIPPED_SCRIPTS: readonly ShippedScript[] = [
  * instance reference is listed as unresolved.
  * @arg index string The URI of the corpus index the corpus script answered (index_uri).
  * @arg [development] string The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark.
- * @returns { graph_uri, nodes, edges, unresolved, resources, next }: the URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units }; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
+ * @returns { graph_uri, overview_uri, nodes, edges, unresolved, resources, next }: the URIs of the graph and of its overview, and counts. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, and outside_uri, the objects it calls but did not read, each with its slice (\`<corpus> / call graph of <TYPE> <OBJECT>\`: JSON { object, units, calls, called_by }, its calls and the calls to it, unresolved ones marked) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units }, whole; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
  * @calls ReadResource
  * @calls WriteResource
  * @set core
@@ -597,23 +597,106 @@ const saved = await call(
   0,
 );
 
+// The overview-first navigation: one small resource per object — the
+// calls from its units and the calls to them — and an overview listing
+// each object with its counts and the URI of its slice, so "who calls X"
+// is one read of a known URI, not a read of the whole graph.
+const objectOfUnit = (id) => (id.includes(' / ') ? id.slice(0, id.indexOf(' / ')) : id);
+const slices = new Map();
+const sliceOf = (object) => {
+  if (!slices.has(object)) slices.set(object, { object, in_corpus: false, units: 0, calls: [], called_by: [] });
+  return slices.get(object);
+};
+for (const node of graph.nodes) {
+  const slice = sliceOf(objectOfUnit(node.id));
+  slice.units += 1;
+  if (node.in_corpus !== false) slice.in_corpus = true;
+}
+for (const edge of graph.edges) {
+  sliceOf(objectOfUnit(edge.from)).calls.push(edge);
+  sliceOf(objectOfUnit(edge.to)).called_by.push(edge);
+}
+for (const each of unresolved) sliceOf(objectOfUnit(each.from)).calls.push({ ...each, unresolved: true });
+const sliceList = [...slices.values()].filter((slice) => slice.calls.length + slice.called_by.length > 0);
+const sliceUris = await inLanes(sliceList, async (slice, key) => {
+  const written = await call(
+    'WriteResource',
+    {
+      kind: 'transfer',
+      text: JSON.stringify({ corpus: index.corpus, graph_uri: saved.uri, ...slice }),
+      description: \`\${index.corpus} / call graph of \${slice.object}: its calls and its callers\`,
+      mime_type: 'application/json',
+    },
+    key,
+  );
+  return written.uri;
+});
+const entries = sliceList.map((slice, at) => ({
+  object: slice.object,
+  units: slice.units,
+  calls: slice.calls.length,
+  called_by: slice.called_by.length,
+  uri: sliceUris[at],
+  in_corpus: slice.in_corpus,
+}));
+// What the corpus calls but did not read: listed apart, so the overview
+// stays the corpus's own objects.
+const outsideList = await call(
+  'WriteResource',
+  {
+    kind: 'transfer',
+    text: JSON.stringify({
+      corpus: index.corpus,
+      graph_uri: saved.uri,
+      objects: entries.filter((entry) => !entry.in_corpus).map(({ in_corpus, units, calls, ...entry }) => entry),
+    }),
+    description: \`\${index.corpus} / call graph outside the corpus: each object called, with the URI of its callers\`,
+    mime_type: 'application/json',
+  },
+  0,
+);
+const overview = await call(
+  'WriteResource',
+  {
+    kind: 'transfer',
+    text: JSON.stringify({
+      corpus: index.corpus,
+      graph_uri: saved.uri,
+      outside_uri: outsideList.uri,
+      objects: entries.filter((entry) => entry.in_corpus).map(({ in_corpus, ...entry }) => entry),
+    }),
+    description: \`\${index.corpus} / call graph overview: each object with the URI of its calls and callers\`,
+    mime_type: 'application/json',
+  },
+  0,
+);
+
 // The answer names what is stored and how to read it (README, "What a script answers").
 return {
   graph_uri: saved.uri,
+  overview_uri: overview.uri,
   nodes: graph.nodes.length,
   edges: graph.edges.length,
   unresolved: unresolved.length,
   resources: [
     {
+      uri: overview.uri,
+      holds: \`the call graph overview, small: the \${entries.filter((entry) => entry.in_corpus).length} objects of the corpus, each with its units, calls and callers counted and the URI of its slice — its calls and the calls to it\`,
+    },
+    {
+      uri: outsideList.uri,
+      holds: \`the \${entries.filter((entry) => !entry.in_corpus).length} objects the corpus calls but did not read, each with its callers counted and the URI of its slice\`,
+    },
+    {
       uri: saved.uri,
-      holds: \`the call graph: \${graph.nodes.length} units, \${graph.edges.length} calls between them, \${unresolved.length} calls through an instance reference not resolved\`,
+      holds: \`the call graph, whole: \${graph.nodes.length} units, \${graph.edges.length} calls between them, \${unresolved.length} calls through an instance reference not resolved\`,
     },
   ],
   next: [
-    { read: saved.uri, for: 'which unit calls which, each call with its kind and lines' },
+    { read: overview.uri, for: 'which object calls which: read it, then the slice of the one object you need (who calls it, what it calls), not the whole graph' },
     {
       run: \`\${LIBRARY}excerpt.js\`,
-      args: { index: args.index, take: [{ unit: '<a unit id it names>' }] },
+      args: { index: args.index, take: [{ unit: '<a unit id it names>' }], format: 'lines' },
       for: 'the lines of a unit it names, each with its include and line, from the corpus — instead of reading the code again',
     },
   ],
@@ -634,15 +717,15 @@ return {
  * @arg package string The package whose objects are read; give this, objects, transport, root or development.
  * @arg [objects] array Instead of package, the objects to read, each { type, name }: type CLAS, INTF, PROG or FUGR (or CLAS/OC, INTF/OI, PROG/P, FUGR/F).
  * @arg [transport] string Instead of package, a transport request (or task): its objects are the corpus — one development. An entry for a part of a class reads the class; one for a function module, its function group.
- * @arg [root] object Instead of package, the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root and its logical database, and what they call one step outside.
+ * @arg [root] object Instead of package, the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.
  * @arg [development] string The URI of a development (development.js's development_uri, or a corpus index with one). Alone: its objects are the corpus, with its modifications and enhancements. With root: the development the walk stays in. An object is inside when its package is in the hierarchy, or when it is in one of the requests and in the namespace.
  * @arg [packages] array With root and no development: the development's packages, each with its subpackages (default the root's main package; none for a standard root).
  * @arg [transports] array With root and no development: the development's transport requests (default those in the root's version history, where the set reads one).
  * @arg [namespace] string With root and no development: the development's namespace (default the root's: /NS/, Z or Y; none for standard).
- * @arg [depth] number With root: at most this many hops of references (0 reads the root alone); absent, the walk goes on inside the development until it finds no new object (for a standard root: the root, its logical database and one step outside them).
+ * @arg [depth] number With root: at most this many hops of references (0 reads the root alone); absent, the walk goes on inside the development until it finds no new object (for a standard root: the root, its logical database and what the root calls, and what the logical database calls as outlines).
  * @arg [subpackages] boolean With package: read its subpackages' objects too (default false).
  * @arg [name] string The corpus's name, which starts the description of its index, candidates and graphs (default DEVC <package>, or the first object).
- * @returns { index_uri, overview_uri, candidates_uri, objects, units, written, candidates, gaps, not_read, resources, next }: the URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready.
+ * @returns { index_uri, overview_uri, candidates_uri, objects, units, written, candidates, gaps, not_read, resources, next }: the URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready.
  * @calls GetPackageContents
  * @calls GetObjectOutline
  * @calls GetSourcePart
@@ -2519,8 +2602,20 @@ if (args.root !== undefined) {
   }
   development = await developmentArg(root);
   const rootKey = objectKey(root);
-  /** What belongs to the root and is read whole with it: its logical database (its includes are read with it). */
-  const ownOfRoot = (object) => object.via?.kind === 'logical-database' && object.via.from === rootKey;
+  /**
+   * A standard root with no development of its own (no package, no
+   * namespace): what it calls is what explaining it needs, so the objects
+   * the root calls are read whole too — and not followed: what they call is
+   * not read. Its logical database is read whole and followed one step, as
+   * any root's: what it calls is one step outside, as outlines.
+   */
+  const standardRoot =
+    args.development === undefined && development.packages.size === 0 && development.namespace === undefined;
+  /** Whether an object outside the development is read whole with the root: its logical database, and for a standard root what the root calls. */
+  const ownOfRoot = (object) =>
+    object.via?.from === rootKey && (object.via.kind === 'logical-database' || standardRoot);
+  /** Whether an object read with the root is followed: its logical database only. */
+  const followed = (object) => object.via?.kind === 'logical-database';
   const visited = new Set();
   const resolutions = new Map();
   let level = [{ ...root, via: null }];
@@ -2538,12 +2633,13 @@ if (args.root !== undefined) {
     const follow = depthLimit === undefined || depth < depthLimit;
     const read = await inLanes(level, async (object, key) => {
       const developed = depth === 0 || inside(development, object);
-      // The root's logical database outside the development is read whole
-      // with the root, and stays outside it (\`own\`): a standard object.
+      // The root's logical database outside the development (and, for a
+      // standard root, what the root calls) is read whole with the root, and
+      // stays outside it (\`own\`).
       const own = !developed && ownOfRoot(object);
       try {
         return developed || own
-          ? { item: object, depth, boundary: false, ...(own ? { own } : {}), ...(await readObject(object, key, follow)) }
+          ? { item: object, depth, boundary: false, ...(own ? { own } : {}), ...(await readObject(object, key, follow && (!own || followed(object)))) }
           : { item: object, depth, boundary: true, ...(await readBoundary(object, key)) };
       } catch (error) {
         return { item: object, depth, failed: String(error?.message ?? error) };
@@ -2714,6 +2810,7 @@ function roleOf(each) {
   if (args.root === undefined) return 'object';
   if (each.depth === 0) return 'root';
   if (each.item.via?.kind === 'logical-database' && each.depth === 1) return 'logical database';
+  if (each.own === true) return \`\${ROLES_BY_TYPE[each.item.type] ?? 'object'} called\`;
   if (each.boundary !== true) return 'own';
   return \`\${ROLES_BY_TYPE[each.item.type] ?? 'object'} outside\`;
 }
@@ -2733,10 +2830,13 @@ function holdsOf(each) {
   if (each.boundary === true && each.kind === undefined) return \`outline only\${reached}\`;
   return \`\${each.object.units} units\${reached}\`;
 }
+/** The roles whose includes the overview names: the root's own code; a called object's are in its resource. */
+const INCLUDES_SHOWN = new Set(['root', 'logical database', 'own', 'object']);
 const overviewEntries = results.map((each) => {
-  const includes = includesOf(each);
+  const role = roleOf(each);
+  const includes = INCLUDES_SHOWN.has(role) ? includesOf(each) : [];
   return {
-    role: roleOf(each),
+    role,
     object: \`\${each.object.object_type} \${each.object.object_name}\`,
     uri: each.object.uri,
     holds: holdsOf(each),
@@ -4284,7 +4384,8 @@ return {
  * corpus — the search of code already read.
  * @arg index string The URI of the corpus index the corpus script answered (index_uri).
  * @arg take array What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (\`CLAS ZCL_X / method RUN\`); include, an include's name or URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored.
- * @returns { excerpts_uri, excerpts, lines, resources, next }: the URI of the excerpts resource and its counts. The resource is JSON { corpus, index_uri, excerpts }, each excerpt { take, unit, lines: [{ unit_line, include, include_line, text }] }; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
+ * @arg [format] string How the excerpts resource is written: json (the default) or lines — plain text, each excerpt a line \`# <unit>\` and then one line per line taken, \`<INCLUDE>:<line> <text>\` (\`+<unit line> <text>\` where no include is known), the shortest form to read or quote.
+ * @returns { excerpts_uri, excerpts, lines, resources, next }: the URI of the excerpts resource and its counts. The resource is JSON { corpus, index_uri, excerpts }, each excerpt { take, unit, lines: [{ unit_line, include, include_line, text }] }, or with format lines the plain text; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
  * @calls ReadResource
  * @calls WriteResource
  * @set core
@@ -4296,6 +4397,8 @@ const parallel = mcp.parallelCalls;
 if (typeof args.index !== 'string') {
   throw new Error('index: the URI of a corpus index is required');
 }
+const format = args.format ?? 'json';
+if (format !== 'json' && format !== 'lines') throw new Error('format: json or lines');
 
 // ---- calls and resources -------------------------------------------------
 
@@ -4417,13 +4520,32 @@ for (const { take, units: read } of takes) {
   }
 }
 
+/** An include's name from the address a segment names (…/<name>/source/main), else the address as it is. */
+function includeName(address) {
+  const parts = String(address).split('/');
+  const at = parts.lastIndexOf('source');
+  return at > 0 ? decodeURIComponent(parts[at - 1]).toUpperCase() : String(address);
+}
+
+/** The excerpts as plain lines: \`# <unit>\`, then \`<INCLUDE>:<line> <text>\` per line taken. */
+const asLines = () =>
+  excerpts
+    .flatMap((each) => [
+      \`# \${each.unit}\`,
+      // A line no segment places keeps its unit line: \`+<unit line>\`.
+      ...each.lines.map((line) =>
+        line.include === undefined ? \`+\${line.unit_line} \${line.text}\` : \`\${includeName(line.include)}:\${line.include_line} \${line.text}\`,
+      ),
+    ])
+    .join('\\n');
+
 const saved = await call(
   'WriteResource',
   {
     kind: 'transfer',
-    text: JSON.stringify({ corpus: index.corpus, index_uri: args.index, excerpts }),
+    text: format === 'lines' ? asLines() : JSON.stringify({ corpus: index.corpus, index_uri: args.index, excerpts }),
     description: \`\${index.corpus} / excerpts\`,
-    mime_type: 'application/json',
+    mime_type: format === 'lines' ? 'text/plain' : 'application/json',
   },
   0,
 );
@@ -4453,7 +4575,7 @@ return {
  * uses the objects of a corpus, or of a list of targets, and what uses
  * those, up to the full closure; each use with its using object, its
  * package, and the include, line and statement it is on.
- * @arg [index] string The URI of a corpus index (index_uri): the classes, interfaces, programs and function groups' function modules it read whole are the targets (an object it read as an outline alone, outside its scope, is not). Give this or targets.
+ * @arg [index] string The URI of a corpus index (index_uri): the classes, interfaces, programs and function groups' function modules of its development are the targets (a standard object it read only to explain them — called, or an outline one step outside — is not). Give this or targets.
  * @arg [targets] array Instead of index, the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search).
  * @arg [development] string The URI of the development the walk stays in (development.js's development_uri, or a corpus index with one); default the index's, else the one around the first target, from packages, transports and namespace. A user inside it is followed to the closure; a user outside it is shown with its call site, and its own users are not searched.
  * @arg [packages] array Without development: the development's packages, each with its subpackages (default the first target's main package; none for a standard target).
@@ -4864,9 +4986,11 @@ if (args.index !== undefined) {
   const index = JSON.parse((await call('ReadResource', { uri: args.index }, 0)).text);
   label = index.corpus;
   indexDevelopment = index.development;
-  // The objects the corpus read whole: one it read as an outline alone, one
-  // step outside its scope, is not a target — its users are not the corpus's.
-  const read = index.objects.filter((object) => object.boundary !== true || object.kind !== undefined);
+  // The corpus's own objects (in its development) and what its development
+  // changes: an object read only to explain them — a standard object it
+  // calls, read whole or as an outline — is no target; its users are not
+  // the corpus's.
+  const read = index.objects.filter((object) => object.in_development === true || object.kind !== undefined);
   const groups = read.filter((object) => object.object_type === 'FUGR/F');
   const groupData = await inLanes(groups, async (object, key) =>
     JSON.parse((await call('ReadResource', { uri: object.uri }, key)).text),
@@ -5122,7 +5246,7 @@ return {
  * instance reference is listed as unresolved.
  * @arg index string The URI of the corpus index the corpus script answered (index_uri).
  * @arg [development] string The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark.
- * @returns { graph_uri, nodes, edges, unresolved, resources, next }: the URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units }; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
+ * @returns { graph_uri, overview_uri, nodes, edges, unresolved, resources, next }: the URIs of the graph and of its overview, and counts. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, and outside_uri, the objects it calls but did not read, each with its slice (\`<corpus> / call graph of <TYPE> <OBJECT>\`: JSON { object, units, calls, called_by }, its calls and the calls to it, unresolved ones marked) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units }, whole; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
  * @calls ReadResource
  * @calls WriteResource
  * @set compact
@@ -5686,23 +5810,106 @@ const saved = await call(
   0,
 );
 
+// The overview-first navigation: one small resource per object — the
+// calls from its units and the calls to them — and an overview listing
+// each object with its counts and the URI of its slice, so "who calls X"
+// is one read of a known URI, not a read of the whole graph.
+const objectOfUnit = (id) => (id.includes(' / ') ? id.slice(0, id.indexOf(' / ')) : id);
+const slices = new Map();
+const sliceOf = (object) => {
+  if (!slices.has(object)) slices.set(object, { object, in_corpus: false, units: 0, calls: [], called_by: [] });
+  return slices.get(object);
+};
+for (const node of graph.nodes) {
+  const slice = sliceOf(objectOfUnit(node.id));
+  slice.units += 1;
+  if (node.in_corpus !== false) slice.in_corpus = true;
+}
+for (const edge of graph.edges) {
+  sliceOf(objectOfUnit(edge.from)).calls.push(edge);
+  sliceOf(objectOfUnit(edge.to)).called_by.push(edge);
+}
+for (const each of unresolved) sliceOf(objectOfUnit(each.from)).calls.push({ ...each, unresolved: true });
+const sliceList = [...slices.values()].filter((slice) => slice.calls.length + slice.called_by.length > 0);
+const sliceUris = await inLanes(sliceList, async (slice, key) => {
+  const written = await call(
+    'WriteResource',
+    {
+      kind: 'transfer',
+      text: JSON.stringify({ corpus: index.corpus, graph_uri: saved.uri, ...slice }),
+      description: \`\${index.corpus} / call graph of \${slice.object}: its calls and its callers\`,
+      mime_type: 'application/json',
+    },
+    key,
+  );
+  return written.uri;
+});
+const entries = sliceList.map((slice, at) => ({
+  object: slice.object,
+  units: slice.units,
+  calls: slice.calls.length,
+  called_by: slice.called_by.length,
+  uri: sliceUris[at],
+  in_corpus: slice.in_corpus,
+}));
+// What the corpus calls but did not read: listed apart, so the overview
+// stays the corpus's own objects.
+const outsideList = await call(
+  'WriteResource',
+  {
+    kind: 'transfer',
+    text: JSON.stringify({
+      corpus: index.corpus,
+      graph_uri: saved.uri,
+      objects: entries.filter((entry) => !entry.in_corpus).map(({ in_corpus, units, calls, ...entry }) => entry),
+    }),
+    description: \`\${index.corpus} / call graph outside the corpus: each object called, with the URI of its callers\`,
+    mime_type: 'application/json',
+  },
+  0,
+);
+const overview = await call(
+  'WriteResource',
+  {
+    kind: 'transfer',
+    text: JSON.stringify({
+      corpus: index.corpus,
+      graph_uri: saved.uri,
+      outside_uri: outsideList.uri,
+      objects: entries.filter((entry) => entry.in_corpus).map(({ in_corpus, ...entry }) => entry),
+    }),
+    description: \`\${index.corpus} / call graph overview: each object with the URI of its calls and callers\`,
+    mime_type: 'application/json',
+  },
+  0,
+);
+
 // The answer names what is stored and how to read it (README, "What a script answers").
 return {
   graph_uri: saved.uri,
+  overview_uri: overview.uri,
   nodes: graph.nodes.length,
   edges: graph.edges.length,
   unresolved: unresolved.length,
   resources: [
     {
+      uri: overview.uri,
+      holds: \`the call graph overview, small: the \${entries.filter((entry) => entry.in_corpus).length} objects of the corpus, each with its units, calls and callers counted and the URI of its slice — its calls and the calls to it\`,
+    },
+    {
+      uri: outsideList.uri,
+      holds: \`the \${entries.filter((entry) => !entry.in_corpus).length} objects the corpus calls but did not read, each with its callers counted and the URI of its slice\`,
+    },
+    {
       uri: saved.uri,
-      holds: \`the call graph: \${graph.nodes.length} units, \${graph.edges.length} calls between them, \${unresolved.length} calls through an instance reference not resolved\`,
+      holds: \`the call graph, whole: \${graph.nodes.length} units, \${graph.edges.length} calls between them, \${unresolved.length} calls through an instance reference not resolved\`,
     },
   ],
   next: [
-    { read: saved.uri, for: 'which unit calls which, each call with its kind and lines' },
+    { read: overview.uri, for: 'which object calls which: read it, then the slice of the one object you need (who calls it, what it calls), not the whole graph' },
     {
       run: \`\${LIBRARY}excerpt.js\`,
-      args: { index: args.index, take: [{ unit: '<a unit id it names>' }] },
+      args: { index: args.index, take: [{ unit: '<a unit id it names>' }], format: 'lines' },
       for: 'the lines of a unit it names, each with its include and line, from the corpus — instead of reading the code again',
     },
   ],
@@ -5723,15 +5930,15 @@ return {
  * @arg package string The package whose objects are read; give this, objects, transport, root or development.
  * @arg [objects] array Instead of package, the objects to read, each { type, name }: type CLAS, INTF, PROG or FUGR (or CLAS/OC, INTF/OI, PROG/P, FUGR/F).
  * @arg [transport] string Instead of package, a transport request (or task): its objects are the corpus — one development. An entry for a part of a class reads the class; one for a function module, its function group.
- * @arg [root] object Instead of package, the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root and its logical database, and what they call one step outside.
+ * @arg [root] object Instead of package, the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.
  * @arg [development] string The URI of a development (development.js's development_uri, or a corpus index with one). Alone: its objects are the corpus, with its modifications and enhancements. With root: the development the walk stays in. An object is inside when its package is in the hierarchy, or when it is in one of the requests and in the namespace.
  * @arg [packages] array With root and no development: the development's packages, each with its subpackages (default the root's main package; none for a standard root).
  * @arg [transports] array With root and no development: the development's transport requests (default those in the root's version history, where the set reads one).
  * @arg [namespace] string With root and no development: the development's namespace (default the root's: /NS/, Z or Y; none for standard).
- * @arg [depth] number With root: at most this many hops of references (0 reads the root alone); absent, the walk goes on inside the development until it finds no new object (for a standard root: the root, its logical database and one step outside them).
+ * @arg [depth] number With root: at most this many hops of references (0 reads the root alone); absent, the walk goes on inside the development until it finds no new object (for a standard root: the root, its logical database and what the root calls, and what the logical database calls as outlines).
  * @arg [subpackages] boolean With package: read its subpackages' objects too (default false).
  * @arg [name] string The corpus's name, which starts the description of its index, candidates and graphs (default DEVC <package>, or the first object).
- * @returns { index_uri, overview_uri, candidates_uri, objects, units, written, candidates, gaps, not_read, resources, next }: the URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready.
+ * @returns { index_uri, overview_uri, candidates_uri, objects, units, written, candidates, gaps, not_read, resources, next }: the URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready.
  * @calls HandlerGet
  * @calls HandlerGetPartial
  * @calls HandlerSystem
@@ -7540,8 +7747,20 @@ if (args.root !== undefined) {
   }
   development = await developmentArg(root);
   const rootKey = objectKey(root);
-  /** What belongs to the root and is read whole with it: its logical database (its includes are read with it). */
-  const ownOfRoot = (object) => object.via?.kind === 'logical-database' && object.via.from === rootKey;
+  /**
+   * A standard root with no development of its own (no package, no
+   * namespace): what it calls is what explaining it needs, so the objects
+   * the root calls are read whole too — and not followed: what they call is
+   * not read. Its logical database is read whole and followed one step, as
+   * any root's: what it calls is one step outside, as outlines.
+   */
+  const standardRoot =
+    args.development === undefined && development.packages.size === 0 && development.namespace === undefined;
+  /** Whether an object outside the development is read whole with the root: its logical database, and for a standard root what the root calls. */
+  const ownOfRoot = (object) =>
+    object.via?.from === rootKey && (object.via.kind === 'logical-database' || standardRoot);
+  /** Whether an object read with the root is followed: its logical database only. */
+  const followed = (object) => object.via?.kind === 'logical-database';
   const visited = new Set();
   const resolutions = new Map();
   let level = [{ ...root, via: null }];
@@ -7559,12 +7778,13 @@ if (args.root !== undefined) {
     const follow = depthLimit === undefined || depth < depthLimit;
     const read = await inLanes(level, async (object, key) => {
       const developed = depth === 0 || inside(development, object);
-      // The root's logical database outside the development is read whole
-      // with the root, and stays outside it (\`own\`): a standard object.
+      // The root's logical database outside the development (and, for a
+      // standard root, what the root calls) is read whole with the root, and
+      // stays outside it (\`own\`).
       const own = !developed && ownOfRoot(object);
       try {
         return developed || own
-          ? { item: object, depth, boundary: false, ...(own ? { own } : {}), ...(await readObject(object, key, follow)) }
+          ? { item: object, depth, boundary: false, ...(own ? { own } : {}), ...(await readObject(object, key, follow && (!own || followed(object)))) }
           : { item: object, depth, boundary: true, ...(await readBoundary(object, key)) };
       } catch (error) {
         return { item: object, depth, failed: String(error?.message ?? error) };
@@ -7735,6 +7955,7 @@ function roleOf(each) {
   if (args.root === undefined) return 'object';
   if (each.depth === 0) return 'root';
   if (each.item.via?.kind === 'logical-database' && each.depth === 1) return 'logical database';
+  if (each.own === true) return \`\${ROLES_BY_TYPE[each.item.type] ?? 'object'} called\`;
   if (each.boundary !== true) return 'own';
   return \`\${ROLES_BY_TYPE[each.item.type] ?? 'object'} outside\`;
 }
@@ -7754,10 +7975,13 @@ function holdsOf(each) {
   if (each.boundary === true && each.kind === undefined) return \`outline only\${reached}\`;
   return \`\${each.object.units} units\${reached}\`;
 }
+/** The roles whose includes the overview names: the root's own code; a called object's are in its resource. */
+const INCLUDES_SHOWN = new Set(['root', 'logical database', 'own', 'object']);
 const overviewEntries = results.map((each) => {
-  const includes = includesOf(each);
+  const role = roleOf(each);
+  const includes = INCLUDES_SHOWN.has(role) ? includesOf(each) : [];
   return {
-    role: roleOf(each),
+    role,
     object: \`\${each.object.object_type} \${each.object.object_name}\`,
     uri: each.object.uri,
     holds: holdsOf(each),
@@ -9259,7 +9483,8 @@ return {
  * corpus — the search of code already read.
  * @arg index string The URI of the corpus index the corpus script answered (index_uri).
  * @arg take array What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (\`CLAS ZCL_X / method RUN\`); include, an include's name or URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored.
- * @returns { excerpts_uri, excerpts, lines, resources, next }: the URI of the excerpts resource and its counts. The resource is JSON { corpus, index_uri, excerpts }, each excerpt { take, unit, lines: [{ unit_line, include, include_line, text }] }; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
+ * @arg [format] string How the excerpts resource is written: json (the default) or lines — plain text, each excerpt a line \`# <unit>\` and then one line per line taken, \`<INCLUDE>:<line> <text>\` (\`+<unit line> <text>\` where no include is known), the shortest form to read or quote.
+ * @returns { excerpts_uri, excerpts, lines, resources, next }: the URI of the excerpts resource and its counts. The resource is JSON { corpus, index_uri, excerpts }, each excerpt { take, unit, lines: [{ unit_line, include, include_line, text }] }, or with format lines the plain text; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
  * @calls ReadResource
  * @calls WriteResource
  * @set compact
@@ -9271,6 +9496,8 @@ const parallel = mcp.parallelCalls;
 if (typeof args.index !== 'string') {
   throw new Error('index: the URI of a corpus index is required');
 }
+const format = args.format ?? 'json';
+if (format !== 'json' && format !== 'lines') throw new Error('format: json or lines');
 
 // ---- calls and resources -------------------------------------------------
 
@@ -9392,13 +9619,32 @@ for (const { take, units: read } of takes) {
   }
 }
 
+/** An include's name from the address a segment names (…/<name>/source/main), else the address as it is. */
+function includeName(address) {
+  const parts = String(address).split('/');
+  const at = parts.lastIndexOf('source');
+  return at > 0 ? decodeURIComponent(parts[at - 1]).toUpperCase() : String(address);
+}
+
+/** The excerpts as plain lines: \`# <unit>\`, then \`<INCLUDE>:<line> <text>\` per line taken. */
+const asLines = () =>
+  excerpts
+    .flatMap((each) => [
+      \`# \${each.unit}\`,
+      // A line no segment places keeps its unit line: \`+<unit line>\`.
+      ...each.lines.map((line) =>
+        line.include === undefined ? \`+\${line.unit_line} \${line.text}\` : \`\${includeName(line.include)}:\${line.include_line} \${line.text}\`,
+      ),
+    ])
+    .join('\\n');
+
 const saved = await call(
   'WriteResource',
   {
     kind: 'transfer',
-    text: JSON.stringify({ corpus: index.corpus, index_uri: args.index, excerpts }),
+    text: format === 'lines' ? asLines() : JSON.stringify({ corpus: index.corpus, index_uri: args.index, excerpts }),
     description: \`\${index.corpus} / excerpts\`,
-    mime_type: 'application/json',
+    mime_type: format === 'lines' ? 'text/plain' : 'application/json',
   },
   0,
 );
@@ -9428,7 +9674,7 @@ return {
  * uses the objects of a corpus, or of a list of targets, and what uses
  * those, up to the full closure; each use with its using object, its
  * package, and the include, line and statement it is on.
- * @arg [index] string The URI of a corpus index (index_uri): the classes, interfaces, programs and function groups' function modules it read whole are the targets (an object it read as an outline alone, outside its scope, is not). Give this or targets.
+ * @arg [index] string The URI of a corpus index (index_uri): the classes, interfaces, programs and function groups' function modules of its development are the targets (a standard object it read only to explain them — called, or an outline one step outside — is not). Give this or targets.
  * @arg [targets] array Instead of index, the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search).
  * @arg [development] string The URI of the development the walk stays in (development.js's development_uri, or a corpus index with one); default the index's, else the one around the first target, from packages, transports and namespace. A user inside it is followed to the closure; a user outside it is shown with its call site, and its own users are not searched.
  * @arg [packages] array Without development: the development's packages, each with its subpackages (default the first target's main package; none for a standard target).
@@ -9793,9 +10039,11 @@ if (args.index !== undefined) {
   const index = JSON.parse((await call('ReadResource', { uri: args.index }, 0)).text);
   label = index.corpus;
   indexDevelopment = index.development;
-  // The objects the corpus read whole: one it read as an outline alone, one
-  // step outside its scope, is not a target — its users are not the corpus's.
-  const read = index.objects.filter((object) => object.boundary !== true || object.kind !== undefined);
+  // The corpus's own objects (in its development) and what its development
+  // changes: an object read only to explain them — a standard object it
+  // calls, read whole or as an outline — is no target; its users are not
+  // the corpus's.
+  const read = index.objects.filter((object) => object.in_development === true || object.kind !== undefined);
   const groups = read.filter((object) => object.object_type === 'FUGR/F');
   const groupData = await inLanes(groups, async (object, key) =>
     JSON.parse((await call('ReadResource', { uri: object.uri }, key)).text),
@@ -18093,6 +18341,31 @@ resource with \`ReadResource\` when you need its content, or find one with \`Lis
 \`query\` (a resource of one object is described \`<TYPE> <OBJECT> / <level> <PART>: <what>\`, one of
 a whole analysed set \`<name of the set> / <what>\`).
 
+**Running the scripts from a script of your own.** \`mcp.call\` answers a tool's result, \`{ content:
+[{ type: 'text', text }], isError? }\`: the data is the JSON in \`text\`. \`ReadResource\` answers the
+resource with its metadata, \`{ uri, description, kind, mime_type, bytes, text }\`: a JSON resource's
+content is the JSON in that \`text\` again. A run tool answers the run, \`{ handle, state, result,
+… }\`: a script's answer is its \`result\`. Three helpers cover it (compact: \`HandlerScriptRun\` for
+\`RunScript\`):
+
+\`\`\`js
+const data = (answer) => {
+  if (answer.isError) throw new Error(answer.content[0].text);
+  return JSON.parse(answer.content[0].text);
+};
+const read = async (uri) => {
+  const resource = data(await mcp.call('ReadResource', { uri }));
+  return resource.mime_type === 'application/json' ? JSON.parse(resource.text) : resource.text;
+};
+const run = async (script_uri, args) => {
+  const ran = data(await mcp.call('RunScript', { script_uri, args }));
+  if (ran.state !== 'finished') throw new Error(JSON.stringify(ran));
+  return ran.result;
+};
+// const answer = await run('<script_uri>', { … });   // a library script's answer
+// const overview = await read(answer.overview_uri);   // a resource it names
+\`\`\`
+
 Every script spreads its independent calls over the run's session keys, \`0\` to
 \`mcp.parallelCalls\` − 1 — the server's bound of calls in flight per run — and takes no argument for
 it. An error of a tool ends the run with that error.
@@ -18164,10 +18437,11 @@ SAP once and kept in resources.
   - **A standard root** (no namespace: an SAP report or class) has no development of its own
     unless \`packages\`, \`namespace\` or \`development\` give one: SAP's packages are no development
     (a standard package such as a report's can hold hundreds of objects that call each other). So
-    the walk reads the root and its logical database whole, and what they call — its own
-    package's objects included — one step outside, as outlines; it goes no further. A report and
-    its includes, its logical database and the function groups, classes and programs it calls:
-    what explaining the report needs.
+    the walk reads the root and its logical database whole, and what the root calls — function
+    groups, classes, programs, its own package's included — whole too (\`called\`, outside the
+    development), each not followed: what a called object calls is not read. What the logical
+    database calls is one step outside, as outlines. A report and its includes, its logical
+    database, and the code of what it calls: what explaining the report needs.
   - **The development the walk stays in** (with \`root\`): \`development\`, the URI \`development\`
     answered, or else \`packages\`, \`transports\` and \`namespace\` (each optional), computed here as
     \`development\` computes them. An object is inside the development when its package is in the
@@ -18248,8 +18522,9 @@ It writes:
 - \`<corpus> / corpus overview: the objects by role, each with the URI of its resource\`, small, to
   read first: JSON \`{ corpus, index_uri, candidates_uri, roles, objects }\`, each object \`{ role,
   object, uri, holds, includes? }\` — \`role\` one of \`root\`, \`logical database\`, \`own\` (the
-  development's), \`function group outside\`, \`class outside\`, \`interface outside\`, \`program
-  outside\`, \`object\` (without \`root\`), \`modification\`, \`foreign-modification\`, \`enhancement\`;
+  development's), \`function group called\`, \`class called\`, \`interface called\`, \`program called\`
+  (read whole with a standard root), \`function group outside\`, \`class outside\`, \`interface
+  outside\`, \`program outside\` (outlines), \`object\` (without \`root\`), \`modification\`, \`foreign-modification\`, \`enhancement\`;
   \`uri\` its own resource (its outline and units, each unit with the URI of its full code); \`holds\`
   one line (its units, or outline only, and the reference that reached it); \`includes\` the
   includes its units are read from — so one object's code is one read of a known URI;
@@ -18316,7 +18591,12 @@ since its class is known at run time. The dynamic part of a call — a name held
 \`(lv_name)\` — is no edge; the statement's other calls are. A chain member's call is at the member's
 own line.
 
-It returns \`{ graph_uri, nodes, edges, unresolved }\`: the URI of the graph and its counts.
+It returns \`{ graph_uri, overview_uri, nodes, edges, unresolved }\`: the URIs of the graph and of
+its overview, and counts. Read the overview first: each object of the corpus with its units, its
+calls and its callers counted and the URI of its slice (and \`outside_uri\`, the objects it calls but
+did not read, each with its slice), \`<corpus> / call graph of <TYPE> <OBJECT>: its calls and
+its callers\` — JSON \`{ object, units, calls, called_by }\`, the edges from its units and to them
+(unresolved calls marked). "Who calls X" is one read of X's slice, not of the whole graph.
 
 It writes \`<corpus> / call graph\`: JSON \`{ corpus, index_uri, nodes, edges, unresolved,
 incomplete_units }\`. A node is a unit, \`{ id, object_type, object_name, level, part, uri, in_corpus,
@@ -18337,8 +18617,10 @@ there. Use it to quote code already read: it reads only the corpus's resources, 
   - \`pattern\` — a text a line must hold, case ignored (plain text, never a pattern language). With
     \`pattern\` and neither \`unit\` nor \`include\`, every unit of the corpus is searched: the search of
     code already read.
+- **\`format\`** (optional): \`json\` (the default) or \`lines\` — plain text, the shortest to read or
+  quote: each excerpt a line \`# <unit>\`, then one line per line taken, \`<INCLUDE>:<line> <text>\`.
 - Example: \`{ index: '<index_uri>', take: [{ unit: 'PROG ZMY_REPORT / event START-OF-SELECTION',
-  from: 1, to: 20 }, { pattern: 'BAPI_' }] }\`.
+  from: 1, to: 20 }, { pattern: 'BAPI_' }] }\`, or with \`format: 'lines'\`.
 
 A unit's lines are mapped to their include and line through the unit's segments, so a line of an
 event block read across an \`INCLUDE\` names the include it is in.
@@ -18346,7 +18628,8 @@ event block read across an \`INCLUDE\` names the include it is in.
 It returns \`{ excerpts_uri, excerpts, lines }\`: the URI of the excerpts and their counts.
 
 It writes \`<corpus> / excerpts\`: JSON \`{ corpus, index_uri, excerpts }\`, each excerpt
-\`{ take, unit, lines }\` and each line \`{ unit_line, include, include_line, text }\`.
+\`{ take, unit, lines }\` and each line \`{ unit_line, include, include_line, text }\`; with
+\`format: 'lines'\` the plain text instead.
 
 ## impact
 
@@ -18355,9 +18638,10 @@ reverse dependency graph. Use it before a change, to see what it may touch. It r
 the judgement of the impact stays with the reader.
 
 - **Targets**, one of two:
-  - \`index\` — a corpus index: the classes, interfaces and programs it read whole, and the function
-    modules of the function groups it read whole, are the targets — an object it read as an outline
-    alone, one step outside its scope, is not (its users are not the corpus's);
+  - \`index\` — a corpus index: the classes, interfaces and programs of its development, and the
+    function modules of its development's function groups, are the targets (with what its
+    development changes) — a standard object it read only to explain them, called or an outline
+    one step outside, is not (its users are not the corpus's);
   - \`targets\` — a list of \`{ type, name }\`, \`type\` one of \`CLAS\`, \`INTF\`, \`PROG\`, or \`FUNC\` for a
     function module (named \`GROUP|FM\`, or with \`group\`, or its group found by a search).
 - **The development** (optional): \`development\`, the URI \`development\` answered, or else

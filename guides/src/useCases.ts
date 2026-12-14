@@ -62,7 +62,7 @@ const NESTED = { nestedRuns: true } as const;
  */
 const CHAIN: readonly Step[] = [
   {
-    text: 'Run the chain as one script of your own: it runs the library scripts in order, passes each one’s URI to the next, and returns only a short summary and the URIs.',
+    text: "Run the chain as one script of your own: it runs the library scripts in order, passes each one’s URI to the next, and returns only a short summary and the URIs. Inside it a tool answers `{ content: [{ text }] }`, its data the JSON in that text; a resource read answers `{ uri, mime_type, text, … }`, a JSON resource’s content the JSON in `text`; a run answers the run, the script’s value in `result`. So: `const data = (a) => JSON.parse(a.content[0].text);`, a resource `JSON.parse(data(await mcp.call('ReadResource', { uri })).text)`, a library script `data(await mcp.call('RunScript', { script_uri, args })).result` (compact: `HandlerScriptRun`).",
     needs: [CORPUS, NESTED],
     see: [{ scriptsGuide: true }],
   },
@@ -83,7 +83,7 @@ export const USE_CASES: readonly UseCase[] = [
     requires: [{ hint: 'program-include' }],
     steps: [
       {
-        text: 'Start with the corpus script from the program as its `root`: it reads the program, its includes and its logical database once into resources, with what they call one step further as outlines (a customer program: its whole development, to the closure). Read the overview it answers first, then the resource of the one object you need.',
+        text: 'Start with the corpus script from the program as its `root`: it reads the program, its includes, its logical database and the code of what the program calls once into resources (a customer program: its whole development, to the closure). Read the overview it answers first, then the resource of the one object you need.',
         needs: [CORPUS],
       },
       {

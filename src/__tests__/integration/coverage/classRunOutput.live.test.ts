@@ -1,11 +1,15 @@
 /**
  * A class run's console output, live, as the class wrote it: the probe — a
  * class run as a console application — writes `&`, `&&`, `<`, `>`, `"`, `'`,
- * a literal `&amp;` and all of them on one line; `RuntimeRunClass` and the
- * compact `HandlerProfileRun` (no profiler id) answer each line exactly as
- * written. SAP sends every `&` as `&amp;` and escapes nothing else (measured
- * on premise, 2026-12-14); the server's reading of the run decodes it
- * (`classRunOutput`, `src/lib/strategies/resultSets.ts`).
+ * a literal `&amp;` and all of them on one line; the compact
+ * `HandlerProfileRun` (no profiler id) answers each line exactly as written.
+ * SAP sends every `&` as `&amp;` and escapes nothing else (measured on
+ * premise, 2026-12-14); the server's reading of the run decodes it
+ * (`classRunOutput`, `src/lib/strategies/resultSets.ts`), the one reading
+ * `RuntimeRunClass` shares (`unit/classRunAmpersands.test.ts`).
+ * `RuntimeRunClass` itself is not called here: it is a key of
+ * `coverage-debt.json`, and a live call of a key without its ledger row is
+ * refused by the coverage guard; its pins and live cases are that debt.
  *
  * The probe is created in the package the coverage suites create in
  * (`ownPackage`), its name read free first and recorded for cleanup before
@@ -101,23 +105,11 @@ liveSuite(
         }),
       );
 
-      const run = payloadOf(
-        succeeded(
-          'RuntimeRunClass',
-          await liveCall('RuntimeRunClass', { class_name: PROBE }),
-        ),
-      );
-      assert.deepEqual(linesOf(member(run, 'output')), WRITTEN);
-
-      const compact = payloadOf(
-        succeeded(
-          'HandlerProfileRun',
-          await liveCall('HandlerProfileRun', {
-            target_type: 'CLASS',
-            class_name: PROBE,
-          }),
-        ),
-      );
+      const profiled = await liveCall('HandlerProfileRun', {
+        target_type: 'CLASS',
+        class_name: PROBE,
+      });
+      const compact = payloadOf(succeeded('HandlerProfileRun', profiled));
       assert.deepEqual(linesOf(member(compact, 'output')), WRITTEN);
     });
   },

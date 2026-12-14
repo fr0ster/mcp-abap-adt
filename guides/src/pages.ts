@@ -252,7 +252,7 @@ export function renderPage(links: Links, page: Page): string | undefined {
       ? []
       : [
           '',
-          `The library scripts' args, results and example runs: ${catalogs.join(', ')}.`,
+          `The library scripts' args, results and example runs: ${catalogs.join(', ')}. A library script hands its result over through resources: it stores the data in session resources and names them, each with what it holds, and the next steps.`,
         ]),
     ...(page.answer === undefined
       ? []

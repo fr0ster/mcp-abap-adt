@@ -200,7 +200,7 @@ export function scriptsGuide(
     '**One script per step.** Write one script that gathers everything the step needs (every read, every excerpt) and returns it in one answer. Do not run a script for a single read. A discovery or traversal is one script that follows the references itself, not a script per hop.',
     ...(library && uriRunnable(view, 'model')
       ? [
-          '**Library script first.** When a listed script fits, run it by its URI. A library script stores what it read in session resources and answers `resources`, each URI with a line saying what it holds, and `next`, the steps that read on — a resource to read, or a script to run with its arguments ready: follow those, and read nothing again by hand.',
+          '**Library script first.** When a listed script fits, run it by its URI. A library script hands its result over THROUGH RESOURCES: it stores what it read in session resources and answers `resources`, each URI with a line saying what it holds, and `next`, the steps that read on — a resource to read, or a script to run with its arguments ready: follow those, and read nothing again by hand.',
         ]
       : []),
     ...chainItem(view, served),

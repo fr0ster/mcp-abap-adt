@@ -2,6 +2,7 @@ import * as z from 'zod';
 import {
   purpose,
   scriptCallableTools,
+  scriptLibraryResult,
   scriptSavedRun,
   toolDescription,
 } from '../../lib/description';
@@ -15,7 +16,7 @@ const RUN_SCRIPT_PARTS = {
   purpose: purpose(
     "Runs JavaScript in QuickJS with access to the session's MCP tools, including resource tools when available.",
   ),
-  notes: [scriptCallableTools, scriptSavedRun],
+  notes: [scriptCallableTools, scriptSavedRun, scriptLibraryResult],
 } as const;
 
 /**

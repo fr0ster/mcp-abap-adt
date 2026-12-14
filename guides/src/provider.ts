@@ -694,7 +694,7 @@ export function guidesProvider(options: GuidesOptions = {}): ResourceProvider {
         ...(library === undefined
           ? []
           : [
-              'Run a chain of library scripts as one script of your own, where scripts may run scripts: it runs them in order by their URI, passes each URI on, and returns only a short summary and the URIs.',
+              'Run a chain of library scripts as one script of your own, where scripts may run scripts: it runs them in order by their URI, passes each URI on, and returns only a short summary and the URIs. A library script hands its result over through resources: it stores the data in session resources and names them, each with what it holds, and the next steps.',
             ]),
       ];
     },

@@ -176,6 +176,17 @@ describe('a page whose requirements are gone', () => {
     }
   });
 
+  it('the version-history workaround names its script, where the library serves it', async () => {
+    for (const set of [fullToolSet, compactSet]) {
+      const view = await viewOf(set);
+      const uri = workaroundUri('version-history');
+      const script = 'mcp-abap://library/development/read-version-history.js';
+      const text = withLibrary.read(uri, view)?.text ?? '';
+      assert.ok(text.includes(`\`${script}\``), text);
+      assert.equal(alone.read(uri, view)?.text.includes(script), false);
+    }
+  });
+
   it('is neither listed nor read: the helper class on a read-only server', async () => {
     const view = await viewOf(fullReadOnlyToolSet);
     const uri = workaroundUri('helper-class');

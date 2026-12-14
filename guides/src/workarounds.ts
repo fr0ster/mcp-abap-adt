@@ -34,6 +34,10 @@ const HELPER_CLASS = { workaround: 'helper-class' } as const;
 const READ_CLASS_ENHANCEMENT = {
   script: 'development/read-class-enhancement',
 } as const;
+/** The executable form of the version-history workaround: the library script. */
+const READ_VERSION_HISTORY = {
+  script: 'development/read-version-history',
+} as const;
 
 export const WORKAROUNDS: readonly Page[] = [
   {
@@ -176,6 +180,10 @@ export const WORKAROUNDS: readonly Page[] = [
         text: 'A class enhancement: its version list is under object type ENHO and its name. Its code is in two program includes, read as REPS: the name padded with = to 30 characters, then E (the declarations and hooks) and EIMP (the method bodies).',
         needs: [HELPER_CLASS],
         see: [READ_CLASS_ENHANCEMENT],
+      },
+      {
+        text: 'All of this in one script, which runs the function modules directly where a tool runs one and through a helper class where none does, and lists a deleted object as no versions:',
+        needs: [READ_VERSION_HISTORY],
       },
     ],
   },

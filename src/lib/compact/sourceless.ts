@@ -20,3 +20,21 @@ export const SOURCELESS: ReadonlySet<CompactObjectType> =
 export function isSourceless(type: CompactObjectType): boolean {
   return SOURCELESS.has(type);
 }
+
+/**
+ * The part `HandlerGet` reads when the call names none: the type's own
+ * document — its source, or, for a type read as its metadata document, that
+ * document (`metadata`), the read its source route would make. Without a
+ * type, `source`: the router then refuses the read for the missing type.
+ */
+export function defaultReadPart(
+  type: CompactObjectType | undefined,
+): 'source' | 'metadata' {
+  return type !== undefined && isSourceless(type) ? 'metadata' : 'source';
+}
+
+/** Whether `name`, an object type as a call states it, names a type with no source. */
+export function isSourcelessName(name: string): boolean {
+  const upper = name.toUpperCase();
+  return [...SOURCELESS].some((type) => type === upper);
+}

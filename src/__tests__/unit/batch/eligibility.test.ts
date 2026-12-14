@@ -157,7 +157,7 @@ describe('eligible', () => {
     });
   });
 
-  it('HandlerGet part contents is not eligible, UNIT_TEST/CDS_UNIT_TEST with run_id are; absent part reads as source', () => {
+  it('HandlerGet part contents is not eligible, UNIT_TEST/CDS_UNIT_TEST with run_id are; absent part reads as source, a package part as metadata', () => {
     const cls = { object_type: 'CLASS', class_name: 'CLAS_A' };
     assert.deepStrictEqual(eligible('HandlerGet', cls, 'http', 'compact'), {
       ok: true,
@@ -173,14 +173,15 @@ describe('eligible', () => {
       eligible('HandlerGet', { ...pkg, part: 'metadata' }, 'http', 'compact'),
       { ok: true },
     );
-    // A package has no source: the call is refused and sends nothing, so
-    // nothing admits it — absent part included, read as source.
-    for (const args of [pkg, { ...pkg, part: 'source' }]) {
-      assert.deepStrictEqual(eligible('HandlerGet', args, 'http', 'compact'), {
-        ok: false,
-        reason: 'arguments',
-      });
-    }
+    // A package has no source: part source is refused and sends nothing, so
+    // nothing admits it; an absent part reads its metadata, one request.
+    assert.deepStrictEqual(
+      eligible('HandlerGet', { ...pkg, part: 'source' }, 'http', 'compact'),
+      { ok: false, reason: 'arguments' },
+    );
+    assert.deepStrictEqual(eligible('HandlerGet', pkg, 'http', 'compact'), {
+      ok: true,
+    });
     assert.deepStrictEqual(
       eligible('HandlerGet', { ...pkg, part: 'contents' }, 'http', 'compact'),
       { ok: false, reason: 'arguments' },
@@ -745,6 +746,28 @@ describe('eligible by set', () => {
 
   it('an absent part of GetFunctionModule reads as source', () => {
     assert.equal(absentReadsAs('GetFunctionModule', 'part'), 'source');
+  });
+
+  it("an absent part of HandlerGet reads as its type's: metadata for a type with no source, else source", () => {
+    for (const type of [
+      'PACKAGE',
+      'domain',
+      'DATA_ELEMENT',
+      'FUNCTION_GROUP',
+      'TABLE_TYPE',
+    ]) {
+      assert.equal(
+        absentReadsAs('HandlerGet', 'part', { object_type: type }),
+        'metadata',
+        type,
+      );
+    }
+    assert.equal(
+      absentReadsAs('HandlerGet', 'part', { object_type: 'CLASS' }),
+      'source',
+    );
+    assert.equal(absentReadsAs('HandlerGet', 'part', {}), 'source');
+    assert.equal(absentReadsAs('HandlerGet', 'part'), 'source');
   });
 });
 

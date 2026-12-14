@@ -214,31 +214,38 @@ describe('compact HandlerGet: one part, one request', () => {
 
   for (const [object_type, names, parts] of SOURCELESS) {
     describe(format('%s has no source', object_type), () => {
-      for (const [_label, part] of [
-        ['source', { part: 'source' }],
-        ['absent', {}],
-      ] satisfies [string, Record<string, unknown>][]) {
-        it(
-          format(
-            'part %s is refused before any request, naming its parts',
-            _label,
+      it('part source is refused before any request, naming its parts', async () => {
+        const { sent, answer } = await run('document', {
+          object_type,
+          ...names,
+          part: 'source',
+        });
+        assert.deepStrictEqual(sent, []);
+        assert.equal(answer?.isError, true);
+        assert.ok(
+          textOf(answer).includes(
+            `part=source is not available for object_type=${object_type}. It offers: ${parts}.`,
           ),
-          async () => {
-            const { sent, answer } = await run('document', {
-              object_type,
-              ...names,
-              ...part,
-            });
-            assert.deepStrictEqual(sent, []);
-            assert.equal(answer?.isError, true);
-            assert.ok(
-              textOf(answer).includes(
-                `part=source is not available for object_type=${object_type}. It offers: ${parts}.`,
-              ),
-            );
-          },
         );
-      }
+      });
+
+      it('part absent reads its metadata: the one request part metadata sends, answered as metadata', async () => {
+        const absent = await run('document', {
+          object_type,
+          ...names,
+          ...(object_type === 'PACKAGE' ? { detail: 'medium' } : {}),
+        });
+        const metadata = await run('document', {
+          object_type,
+          ...names,
+          part: 'metadata',
+          ...(object_type === 'PACKAGE' ? { detail: 'medium' } : {}),
+        });
+        assert.equal(absent.sent.length, 1);
+        assert.deepStrictEqual(absent.sent, metadata.sent);
+        assert.notEqual(absent.answer?.isError, true);
+        assert.equal(jsonOf(absent.answer).part, 'metadata');
+      });
     });
   }
 

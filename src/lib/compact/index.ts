@@ -148,7 +148,12 @@ export {
   when,
 } from './memberTexts.js';
 export { COMPACT_METADATA_MEMBERS, COMPACT_SIZE_MEMBERS } from './readParts';
-export { isSourceless, SOURCELESS } from './sourceless.js';
+export {
+  defaultReadPart,
+  isSourceless,
+  isSourcelessName,
+  SOURCELESS,
+} from './sourceless.js';
 export {
   COMPACT_PARTIAL_ROWS,
   COMPACT_SOURCE_PART_ADT_TYPES,

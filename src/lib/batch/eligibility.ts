@@ -17,6 +17,7 @@
  */
 
 import * as path from 'node:path';
+import { isSourcelessName } from '../compact/sourceless.js';
 import type { ToolArgs, ToolArgValue } from '../handlers/interfaces.js';
 import { type JsonValue, jsonAt, jsonOf } from '../json';
 import { argMember, isArgList } from '../toolArgValue';
@@ -183,7 +184,8 @@ export function batchEntries(): BatchEntry[] {
 
 /**
  * What an absent argument reads as, per tool — the handler's own default:
- * `HandlerGet` reads `part ?? 'source'`, `HandlerLock` `action ?? 'lock'`, `RuntimeListFeeds`
+ * `HandlerGet` reads `part ?? 'source'` (`metadata` for a type with no
+ * source, `absentReadsAs` with the call's arguments), `HandlerLock` `action ?? 'lock'`, `RuntimeListFeeds`
  * `feed_type ?? 'descriptors'`, the unit-test start tools `runner ?? 'async'`.
  */
 const ABSENT_READS_AS: Readonly<Record<string, Record<string, string>>> = {
@@ -198,11 +200,22 @@ const ABSENT_READS_AS: Readonly<Record<string, Record<string, string>>> = {
   RuntimeListFeeds: { feed_type: 'descriptors' },
 };
 
-/** What `tool`'s absent `argument` reads as, or `undefined` when nothing is assumed. */
+/**
+ * What `tool`'s absent `argument` reads as, or `undefined` when nothing is
+ * assumed. With the call's `args`, `HandlerGet`'s `part` is its type's
+ * (`defaultReadPart`): `metadata` for a type with no source.
+ */
 export function absentReadsAs(
   tool: string,
   argument: string,
+  args?: ToolArgs,
 ): string | undefined {
+  if (tool === 'HandlerGet' && argument === 'part' && args !== undefined) {
+    const type = args.object_type;
+    return typeof type === 'string' && isSourcelessName(type)
+      ? 'metadata'
+      : 'source';
+  }
   return ABSENT_READS_AS[tool]?.[argument];
 }
 
@@ -251,7 +264,9 @@ export function whenHolds(
   for (const rule of when ?? []) {
     const given = statedArgument(args, rule.argument);
     const assumed =
-      given === undefined ? absentReadsAs(tool, rule.argument) : undefined;
+      given === undefined
+        ? absentReadsAs(tool, rule.argument, args)
+        : undefined;
     const present = given !== undefined || assumed !== undefined;
     if (rule.present !== undefined && present !== rule.present) {
       return false;

@@ -10,6 +10,7 @@ import {
   COMPACT_READ,
   compactGetParts,
   compactGetSchemaWithNamesFor,
+  defaultReadPart,
   HANDLER_GET_DRAFT_TYPES,
   routedListing,
   subResourceRefusal,
@@ -260,6 +261,73 @@ function routeAddressPart(
   return ADDRESS_ROUTES[read.target].call(context, read.args);
 }
 
+/** An argument of `HandlerGet` that names an object. */
+type NameArgument = Extract<keyof HandlerGetArgs, `${string}_name`>;
+
+/**
+ * The argument that names the object, per type `HandlerGet` reads by its
+ * name. `object_name` names it as well — the name the write, lock and
+ * delete tools take —, so a read takes the name either way.
+ */
+const NAME_ARGUMENT: Readonly<
+  Partial<Record<CompactObjectType, NameArgument>>
+> = {
+  PACKAGE: 'package_name',
+  DOMAIN: 'domain_name',
+  DATA_ELEMENT: 'data_element_name',
+  TABLE: 'table_name',
+  STRUCTURE: 'structure_name',
+  TABLE_TYPE: 'table_type_name',
+  DDL: 'ddl_name',
+  SERVICE_DEFINITION: 'service_definition_name',
+  SERVICE_BINDING: 'service_binding_name',
+  CLASS: 'class_name',
+  LOCAL_TEST_CLASS: 'class_name',
+  LOCAL_TYPES: 'class_name',
+  LOCAL_DEFINITIONS: 'class_name',
+  LOCAL_MACROS: 'class_name',
+  PROGRAM: 'program_name',
+  INCLUDE: 'include_name',
+  TYPE_GROUP: 'type_group_name',
+  INTERFACE: 'interface_name',
+  FUNCTION_GROUP: 'function_group_name',
+  FUNCTION_MODULE: 'function_module_name',
+  BEHAVIOR_DEFINITION: 'behavior_definition_name',
+  BEHAVIOR_IMPLEMENTATION: 'behavior_implementation_name',
+  METADATA_EXTENSION: 'metadata_extension_name',
+  TABLE_SETTINGS: 'table_name',
+  PROGRAM_TEXT_ELEMENTS: 'program_name',
+  FUNCTION_GROUP_TEXT_ELEMENTS: 'function_group_name',
+  CLASS_TEXT_ELEMENTS: 'class_name',
+};
+
+/**
+ * The arguments with `object_name` given as the type's own name argument
+ * (`NAME_ARGUMENT`) where that is not given; the same name in both is
+ * taken, two different ones refused. A type named otherwise (a transport's
+ * number, a run id) is left as it is. Nothing is sent.
+ */
+function namedByObjectName<A extends HandlerGetArgs>(
+  args: A,
+): { ok: true; args: A } | { ok: false; refusal: string } {
+  const type = args.object_type;
+  const name = args.object_name;
+  if (type === undefined || name === undefined) return { ok: true, args };
+  const own = NAME_ARGUMENT[type];
+  if (own === undefined) return { ok: true, args };
+  const given = args[own];
+  if (given === undefined || given === '') {
+    return { ok: true, args: { ...args, [own]: name } };
+  }
+  if (given !== name) {
+    return {
+      ok: false,
+      refusal: `object_name names ${name}, ${own} names ${String(given)}: give the name once`,
+    };
+  }
+  return { ok: true, args };
+}
+
 /**
  * The shape of a function module's name: `function_module_name` as
  * `GROUP|MODULE`, or the module's name with `function_group_name`, or the
@@ -351,7 +419,7 @@ export async function handleHandlerGet(
   } else {
     args = { ...given, object_type: undefined };
   }
-  const part = args.part ?? 'source';
+  const part = args.part ?? defaultReadPart(args.object_type);
   return compactAnswer(
     await dispatchHandlerGet(context, args, part),
     getOperation(args.object_type, part),
@@ -384,7 +452,12 @@ async function dispatchHandlerGet(
   }
   const hasSource = hasSourcePart(args.object_type);
 
-  let read = { ...args, object_type: args.object_type };
+  const aliased = namedByObjectName({
+    ...args,
+    object_type: args.object_type,
+  });
+  if (!aliased.ok) return return_error(new Error(aliased.refusal));
+  let read = aliased.args;
   if (
     args.object_type === 'FUNCTION_MODULE' &&
     (part === 'source' ||
@@ -489,7 +562,7 @@ function handlerGetRules(variant: AbapSystemKind) {
     } else {
       read = { ...given, object_type: undefined };
     }
-    const part = read.part ?? 'source';
+    const part = read.part ?? defaultReadPart(read.object_type);
     if (
       part === 'object_structure' ||
       part === 'node_structure' ||
@@ -511,7 +584,12 @@ function handlerGetRules(variant: AbapSystemKind) {
       refuse('object_type is required', 'object_type');
       return;
     }
-    let routed = { ...read, object_type: objectType };
+    const aliased = namedByObjectName({ ...read, object_type: objectType });
+    if (!aliased.ok) {
+      refuse(aliased.refusal, 'object_name');
+      return;
+    }
+    let routed = aliased.args;
     if (
       objectType === 'FUNCTION_MODULE' &&
       (part === 'source' ||

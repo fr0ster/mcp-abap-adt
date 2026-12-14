@@ -1,7 +1,8 @@
 /**
  * Repository reads, pinned on each variant on `recordingConnection` with
  * real adt-clients code: a transaction, an object's structure, a package
- * and a behavior implementation's metadata and source. SAP's answers are
+ * and a behavior implementation's metadata and source; compact HandlerGet's
+ * package read by object_name with no part (its metadata). SAP's answers are
  * the documents the corpus captured, or a minimal one where it has none.
  */
 import { describe } from 'node:test';
@@ -104,6 +105,27 @@ describe('onprem', () => {
         },
       ],
     },
+    // HandlerGet names a package by object_name too, and with no part
+    // reads what a package has instead of a source: its metadata, the
+    // same one request as GetPackage.
+    {
+      tool: 'HandlerGet',
+      variant: 'onprem',
+      stand: 'recording',
+      args: { object_type: 'PACKAGE', object_name: 'ZMCP_SHR_PKG' },
+      answers: PACKAGE,
+      expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/packages/zmcp_shr_pkg?version=active',
+          headers: {
+            Accept:
+              'application/vnd.sap.adt.packages.v2+xml, application/vnd.sap.adt.packages.v1+xml',
+          },
+          body: undefined,
+        },
+      ],
+    },
     {
       tool: 'GetBehaviorImplementation',
       variant: 'onprem',
@@ -191,6 +213,27 @@ describe('cloud', () => {
       variant: 'cloud',
       stand: 'recording',
       args: { package_name: 'ZMCP_SHR_PKG' },
+      answers: PACKAGE,
+      expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/packages/zmcp_shr_pkg?version=active',
+          headers: {
+            Accept:
+              'application/vnd.sap.adt.packages.v2+xml, application/vnd.sap.adt.packages.v1+xml',
+          },
+          body: undefined,
+        },
+      ],
+    },
+    // HandlerGet names a package by object_name too, and with no part
+    // reads what a package has instead of a source: its metadata, the
+    // same one request as GetPackage.
+    {
+      tool: 'HandlerGet',
+      variant: 'cloud',
+      stand: 'recording',
+      args: { object_type: 'PACKAGE', object_name: 'ZMCP_SHR_PKG' },
       answers: PACKAGE,
       expected: [
         {

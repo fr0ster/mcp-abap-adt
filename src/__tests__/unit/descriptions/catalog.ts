@@ -1,7 +1,10 @@
 /**
  * The served tool catalogs, as a client's `tools/list` returns them: name,
  * description (with the sentence appended at registration), parameter
- * names and the search texts of `_meta`, per set, from a `BaseMcpServer` with a batch owner.
+ * names and the search texts of `_meta`, per set, from a `BaseMcpServer` with a batch owner
+ * and the resource providers every launcher registers, so the guide tools
+ * (FindGuide, ReadGuide, FindTool) are in every catalog, as a launched
+ * binary lists them.
  */
 import { InMemoryBackgroundRuns } from '@mcp-abap-adt/background-runs-memory';
 import { compactModifyEntries } from '@mcp-abap-adt/compact-modify';
@@ -11,6 +14,7 @@ import {
 } from '@mcp-abap-adt/compact-readonly-entries';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { launcherResourceProviders } from '../../../../server-runtime/src/resourceProviders';
 import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
 import { InstanceBatch } from '../../../lib/batch/InstanceBatch';
 import type { ToolSetKind } from '../../../lib/config/binaries';
@@ -84,6 +88,8 @@ class CatalogServer extends BaseMcpServer {
       backgroundRuns: new InMemoryBackgroundRuns(),
       // As the launchers: every set offers script runs; the catalog starts none.
       scriptRunOwner: listingScriptRunOwner(),
+      // As the launchers: the guides and the script library.
+      resourceProviders: launcherResourceProviders({}),
     });
     this.registerHandlers(registry);
   }

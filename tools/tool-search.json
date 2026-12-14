@@ -5524,5 +5524,50 @@
       "described resource"
     ],
     "semantic": "Save a QuickJS script once, with an optional description, and receive the URI that runs it again with other arguments."
+  },
+  "FindGuide": {
+    "keywords": [
+      "guide",
+      "find guide",
+      "use case",
+      "how to",
+      "where to start",
+      "tool hint",
+      "workaround",
+      "library script",
+      "ready script",
+      "analysis",
+      "impact of a change",
+      "debugging",
+      "multi-step task"
+    ],
+    "semantic": "Find the use case, tool hints, workarounds and ready library scripts for a task from a few words of it, before a multi-step task."
+  },
+  "ReadGuide": {
+    "keywords": [
+      "guide",
+      "read guide",
+      "use case",
+      "tool hint",
+      "workaround",
+      "library catalog",
+      "tool schema",
+      "guide page"
+    ],
+    "semantic": "Read one guide page this server offers: a use case, a tool hint, a workaround, a library catalog or a script-only tool's schema."
+  },
+  "FindTool": {
+    "keywords": [
+      "find tool",
+      "which tool",
+      "tool for",
+      "pick a tool",
+      "tool by action",
+      "tool by object",
+      "tool hint",
+      "script-only tool",
+      "tool search"
+    ],
+    "semantic": "Find the tools for an action, an object, a use case or a few words, with what each is for and the tool hint that lists it."
   }
 }

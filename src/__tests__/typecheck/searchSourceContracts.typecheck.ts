@@ -2,11 +2,9 @@
  * `npm run test:check` compiles this file: `SearchSource`'s two strategy
  * contracts and the shipped strategies are exported from
  * `@mcp-abap-adt/lib/embeddable` (DO22, DO24), and an embedder's own
- * strategies type-check against them as `EmbeddableMcpServer`'s and
- * `HandlerExporter`'s options.
+ * strategies type-check against them as `HandlerExporter`'s options.
  */
 import {
-  type EmbeddableMcpServerOptions,
   type LineMatchStrategy,
   type SapAnswerDecision,
   type SapAnswerPlace,
@@ -31,12 +29,12 @@ export const lineMatch: LineMatchStrategy = {
   }),
 };
 
-export const serverOptions: Pick<
-  EmbeddableMcpServerOptions,
-  'sapAnswerStrategy' | 'lineMatchStrategy'
-> = { sapAnswerStrategy: sapAnswers, lineMatchStrategy: lineMatch };
-
 export const exporterOptions: HandlerExporterOptions = {
+  sapAnswerStrategy: sapAnswers,
+  lineMatchStrategy: lineMatch,
+};
+
+export const shipped: HandlerExporterOptions = {
   sapAnswerStrategy: skipSapAnswers,
   lineMatchStrategy: substringLineMatch,
 };

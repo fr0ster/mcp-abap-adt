@@ -11936,9 +11936,9 @@ return { requests: answers, route: 'helper-class', class_name: className, delete
     set: 'core',
     name: 'read-version-history',
     code: `/**
- * @summary Reads the version history ADT does not serve (a data element, a
- * domain, a package, a view, a message class, an enhancement implementation,
- * …): SVRS_GET_VERSION_DIRECTORY_46 lists the versions and, when asked, one
+ * @summary Reads the version history ADT does not serve (a package, a view,
+ * a message class, an enhancement implementation, a data element or a domain
+ * where the version tools list none, …): SVRS_GET_VERSION_DIRECTORY_46 lists the versions and, when asked, one
  * version's code is read — a program include (REPS) with
  * SVRS_GET_REPS_FROM_OBJECT; an enhancement implementation (ENHO), any
  * version, the way SAP's own version compare reads it
@@ -14946,9 +14946,9 @@ return { requests: answers, route: 'helper-class', class_name: className, delete
     set: 'compact',
     name: 'read-version-history',
     code: `/**
- * @summary Reads the version history ADT does not serve (a data element, a
- * domain, a package, a view, a message class, an enhancement implementation,
- * …): SVRS_GET_VERSION_DIRECTORY_46 lists the versions and, when asked, one
+ * @summary Reads the version history ADT does not serve (a package, a view,
+ * a message class, an enhancement implementation, a data element or a domain
+ * where the version tools list none, …): SVRS_GET_VERSION_DIRECTORY_46 lists the versions and, when asked, one
  * version's code is read — a program include (REPS) with
  * SVRS_GET_REPS_FROM_OBJECT; an enhancement implementation (ENHO), any
  * version, the way SAP's own version compare reads it
@@ -15955,8 +15955,8 @@ It returns \`{ enhancement, include, lines, class_name, deleted }\`: the include
 
 ## read-version-history
 
-Answers: the version history ADT does not serve — a data element, a domain, a package, a view, a
-table, a message class, an enhancement implementation — as the version directory lists it, and,
+Answers: the version history ADT does not serve — a package, a view, a table, a message class,
+an enhancement implementation, a data element or a domain where the version tools list none — as the version directory lists it, and,
 for a program include or an enhancement implementation, one version's code. Use it when the
 version tools refuse the object type or list versions whose content SAP refuses.
 

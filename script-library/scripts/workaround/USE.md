@@ -30,8 +30,8 @@ It returns `{ enhancement, include, lines, class_name, deleted }`: the include's
 
 ## read-version-history
 
-Answers: the version history ADT does not serve — a data element, a domain, a package, a view, a
-table, a message class, an enhancement implementation — as the version directory lists it, and,
+Answers: the version history ADT does not serve — a package, a view, a table, a message class,
+an enhancement implementation, a data element or a domain where the version tools list none — as the version directory lists it, and,
 for a program include or an enhancement implementation, one version's code. Use it when the
 version tools refuse the object type or list versions whose content SAP refuses.
 

@@ -256,11 +256,11 @@ export const WORKAROUNDS: readonly Page[] = [
     name: 'version-history',
     title: 'Read the version history ADT does not serve',
     summary:
-      'Read the versions of an object whose history ADT does not serve (a data element, a domain, a package, a view, a message class, text elements, an enhancement other than a source code plugin, an older version of a class enhancement) with the version function modules, through a helper class.',
+      'Read the versions of an object whose history ADT does not serve (a package, a view, a message class, text elements, an enhancement other than a source code plugin, an older version of a class enhancement; a data element or a domain where the version tools do not list it) with the version function modules, through a helper class.',
     requires: [HELPER_CLASS],
     steps: [
       {
-        text: "The version tools read the history ADT serves. For a data element, a domain or a package SAP lists the versions and refuses their content; a view, a message class and text elements have no version list there. A class enhancement has no history of its own there: on premise the version tools answer, for object_type enhancement, the version lists of its two program includes (…E the declarations and hooks, …EIMP the method bodies), and read each version with object_type include. SAP keeps only the active form of those includes, so the enhancement's own older versions, and an enhancement of another subtype, are read here.",
+        text: "The version tools read the history ADT serves. On premise they list a data element's and a domain's versions; SAP refuses those versions' content, and a package's too. A view, a message class and text elements have no version list there. A class enhancement has no history of its own there: on premise the version tools answer, for object_type enhancement, the version lists of its two program includes (…E the declarations and hooks, …EIMP the method bodies), and read each version with object_type include. SAP keeps only the active form of those includes, so the enhancement's own older versions, and an enhancement of another subtype, are read here.",
         see: [VERSIONS],
       },
       {

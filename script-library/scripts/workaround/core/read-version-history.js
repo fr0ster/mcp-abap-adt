@@ -1,7 +1,7 @@
 /**
- * @summary Reads the version history ADT does not serve (a data element, a
- * domain, a package, a view, a message class, an enhancement implementation,
- * …): SVRS_GET_VERSION_DIRECTORY_46 lists the versions and, when asked, one
+ * @summary Reads the version history ADT does not serve (a package, a view,
+ * a message class, an enhancement implementation, a data element or a domain
+ * where the version tools list none, …): SVRS_GET_VERSION_DIRECTORY_46 lists the versions and, when asked, one
  * version's code is read — a program include (REPS) with
  * SVRS_GET_REPS_FROM_OBJECT; an enhancement implementation (ENHO), any
  * version, the way SAP's own version compare reads it

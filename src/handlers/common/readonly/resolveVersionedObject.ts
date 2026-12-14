@@ -288,10 +288,10 @@ const LIST_ONLY_OBJECT: Readonly<Record<VersionListKind, string>> = {
  * What GetObjectVersionSource and GetObjectVersionDiff answer for a kind
  * whose version list alone ADT serves: SAP refuses a version's content
  * (403 `ExceptionActionNotSupported`, measured on premise 2026-12-14), so
- * nothing is sent; the guide reads what the version function modules give.
+ * nothing is sent; the guide names the version reads ADT does not serve.
  */
 export function versionContentRefused(kind: VersionListKind): string {
-  return `SAP serves the version list of ${LIST_ONLY_OBJECT[kind]} (GetObjectVersions) and refuses its versions' content through ADT: there is no version source to read or compare. What SAP's version function modules read beyond the list: guide workaround/version-history (script workaround/read-version-history).`;
+  return `SAP serves the version list of ${LIST_ONLY_OBJECT[kind]} (GetObjectVersions) and refuses its versions' content through ADT: there is no version source to read or compare. The version reads ADT does not serve: guide workaround/version-history.`;
 }
 
 /**

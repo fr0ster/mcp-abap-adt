@@ -29,10 +29,14 @@ const mockGetClass = mock.fn<(...args: any[]) => any>();
 const mockGetTable = mock.fn<(...args: any[]) => any>();
 const mockGetFunctionModule = mock.fn<(...args: any[]) => any>();
 
-mock.method(clients, 'createAdtClient', () => ({
-  getClass: mockGetClass,
-  getTable: mockGetTable,
-  getFunctionModule: mockGetFunctionModule,
+// The version tools take the declared variant's client, tagged with it.
+mock.method(clients, 'adtClientOf', () => ({
+  variant: 'onprem',
+  client: {
+    getClass: mockGetClass,
+    getTable: mockGetTable,
+    getFunctionModule: mockGetFunctionModule,
+  },
 }));
 
 const ctx = { connection: {}, logger: undefined } as any;

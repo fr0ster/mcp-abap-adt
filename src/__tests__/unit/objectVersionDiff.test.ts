@@ -32,9 +32,13 @@ let mockGetClass = mock.fn<(...args: any[]) => any>();
 // The declared variant the boundary checks a type argument against.
 // The declared variant: the kind stated, read by the real variantOf.
 stateSystemKind('onprem');
-mock.method(clients, 'createAdtClient', () => ({
-  // This case's mock, read when the client is asked.
-  getClass: (...args: any[]) => mockGetClass(...args),
+// The version tools take the declared variant's client, tagged with it.
+mock.method(clients, 'adtClientOf', () => ({
+  variant: 'onprem',
+  client: {
+    // This case's mock, read when the client is asked.
+    getClass: (...args: any[]) => mockGetClass(...args),
+  },
 }));
 
 const ctx = { connection: {}, logger: undefined } as any;

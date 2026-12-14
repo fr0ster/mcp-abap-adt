@@ -427,18 +427,208 @@ for (const set of SETS) {
       ]);
     });
 
+    it('a BAdI implementation: each implementation with its BAdI, class, flags and filter values, read field by field', async () => {
+      const server = new ClassRunServer(
+        set,
+        undefined,
+        [
+          ...DIRECTORY,
+          'RVH:TBADI_IMPL',
+          'RVH:Cspot;ZSPOT',
+          'RVH:Wimplementations',
+          'RVH:DSPOT_NAME=ZSPOT',
+          'RVH:DBADI_NAME=ZBADI',
+          'RVH:DIMPL_NAME=ZIMPL',
+          'RVH:DIMPL_CLASS=ZCL_IMPL',
+          'RVH:DACTIVE=X',
+          'RVH:DFILTER_VALUES#=1',
+          'RVH:Wimplementations.filter_values',
+          'RVH:DFILTER_NAME=COUNTRY',
+          'RVH:DVALUE=DE',
+          'RVH:END',
+        ].join('\n'),
+      );
+      const answer = answerObject(
+        await runScript(
+          code(),
+          { name: ENH, type: 'ENHO', version: 2 },
+          server,
+        ),
+      );
+      assert.deepEqual(answer.enhancement, {
+        tool: 'BADI_IMPL',
+        spot: 'ZSPOT',
+        implementations: [
+          {
+            spot_name: 'ZSPOT',
+            badi_name: 'ZBADI',
+            impl_name: 'ZIMPL',
+            impl_class: 'ZCL_IMPL',
+            active: true,
+            is_default: false,
+            filter_values_count: 1,
+            filter_values: [{ filter_name: 'COUNTRY', value: 'DE' }],
+          },
+        ],
+      });
+      const source = server.sources[0] ?? '';
+      for (const fragment of [
+        "enhancement_object->get_data( EXPORTING version = 'A' IMPORTING data = badi_data ).",
+        'METHODS write_row IMPORTING kind TYPE string row TYPE any out TYPE REF TO if_oo_adt_classrun_out.',
+        'description ?= cl_abap_typedescr=>describe_by_data( row ).',
+      ]) {
+        assert.ok(source.includes(fragment), fragment);
+      }
+    });
+
+    it('an interface enhancement: its methods with their parameters, attributes and events; a function group enhancement: each function with its parameters by kind', async () => {
+      const interfaceServer = new ClassRunServer(
+        set,
+        undefined,
+        [
+          ...DIRECTORY,
+          'RVH:TINTFENH',
+          'RVH:Cinterface;IF_X',
+          'RVH:Wattributes',
+          'RVH:DCMPNAME=ATTR',
+          'RVH:Wmethods',
+          'RVH:DMETHNAME=RUN',
+          'RVH:DENHPARAMS#=1',
+          'RVH:Wmethods.parameters',
+          'RVH:DSCONAME=IV_X',
+          'RVH:Wevents',
+          'RVH:DEVENTNAME=DONE',
+          'RVH:END',
+        ].join('\n'),
+      );
+      const intf = answerObject(
+        await runScript(
+          code(),
+          { name: ENH, type: 'ENHO', version: 0 },
+          interfaceServer,
+        ),
+      );
+      assert.deepEqual(intf.enhancement, {
+        tool: 'INTFENH',
+        interface: 'IF_X',
+        attributes: [{ cmpname: 'ATTR' }],
+        methods: [
+          {
+            methname: 'RUN',
+            enhparams_count: 1,
+            parameters: [{ sconame: 'IV_X' }],
+          },
+        ],
+        events: [{ eventname: 'DONE' }],
+      });
+      const fugrServer = new ClassRunServer(
+        set,
+        undefined,
+        [
+          ...DIRECTORY,
+          'RVH:TFUGRENH',
+          'RVH:Cfunction_group;ZFG',
+          'RVH:Wfunctions',
+          'RVH:DFUBA=Z_RUN',
+          'RVH:Wfunctions.importing',
+          'RVH:DPARAMETER=IV_NEW',
+          'RVH:Wfunctions.tables',
+          'RVH:DPARAMETER=ET_ROWS',
+          'RVH:END',
+        ].join('\n'),
+      );
+      const fugr = answerObject(
+        await runScript(
+          code(),
+          { name: ENH, type: 'ENHO', version: 0 },
+          fugrServer,
+        ),
+      );
+      assert.deepEqual(fugr.enhancement, {
+        tool: 'FUGRENH',
+        function_group: 'ZFG',
+        functions: [
+          {
+            fuba: 'Z_RUN',
+            importing: [{ parameter: 'IV_NEW' }],
+            tables: [{ parameter: 'ET_ROWS' }],
+          },
+        ],
+      });
+      const source = fugrServer.sources[0] ?? '';
+      for (const table of [
+        'enhimport_visual',
+        'enhexport_visual',
+        'enhchange_visual',
+        'enhtables_visual',
+      ]) {
+        assert.ok(
+          source.includes(
+            `LOOP AT fugr_function-${table} INTO fugr_parameter.`,
+          ),
+          table,
+        );
+      }
+    });
+
+    it('a Web Dynpro enhancement: its controllers with their new code, line by line, and its views', async () => {
+      const server = new ClassRunServer(
+        set,
+        undefined,
+        [
+          ...DIRECTORY,
+          'RVH:TWDYENH',
+          'RVH:Ccomponent;ZWD',
+          'RVH:Wcontrollers',
+          'RVH:DCONTROLLER_NAME=V_MAIN',
+          'RVH:DCTLR_COMPO_ENHANCEMENTS#=1',
+          'RVH:Wcontrollers.code',
+          'RVH:DCTLR_COMPO_NAME=WDDOINIT',
+          'RVH:DCODE_BODY+=METHOD _pre .\r',
+          'RVH:DCODE_BODY+=ENDMETHOD.',
+          'RVH:Wviews',
+          'RVH:DVIEW_NAME=V_MAIN',
+          'RVH:END',
+        ].join('\n'),
+      );
+      const answer = answerObject(
+        await runScript(
+          code(),
+          { name: ENH, type: 'ENHO', version: 0 },
+          server,
+        ),
+      );
+      assert.deepEqual(answer.enhancement, {
+        tool: 'WDYENH',
+        component: 'ZWD',
+        controllers: [
+          {
+            controller_name: 'V_MAIN',
+            ctlr_compo_enhancements_count: 1,
+            code: [
+              {
+                ctlr_compo_name: 'WDDOINIT',
+                code_body: ['METHOD _pre .', 'ENDMETHOD.'],
+              },
+            ],
+          },
+        ],
+        views: [{ view_name: 'V_MAIN' }],
+      });
+    });
+
     it('another enhancement tool is named, with a plain statement that its content is not read yet; a refused version says why', async () => {
       const other = new ClassRunServer(
         set,
         undefined,
-        [...DIRECTORY, 'RVH:TBADI_IMPL', 'RVH:END'].join('\n'),
+        [...DIRECTORY, 'RVH:TWDYCONF', 'RVH:END'].join('\n'),
       );
       const answer = answerObject(
         await runScript(code(), { name: ENH, type: 'ENHO', version: 0 }, other),
       );
       assert.deepEqual(answer.enhancement, {
-        tool: 'BADI_IMPL',
-        note: 'The script does not render a BADI_IMPL enhancement yet: its versions are listed, its content is not read.',
+        tool: 'WDYCONF',
+        note: 'The script does not render a WDYCONF enhancement yet: its versions are listed, its content is not read.',
       });
       assert.deepEqual(answer.code, []);
       const refusedVersion = new ClassRunServer(

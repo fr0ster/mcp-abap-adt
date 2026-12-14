@@ -7,7 +7,11 @@
  * version, the way SAP's own version compare reads it
  * (CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then GET_DATA): a class
  * enhancement's E and EIMP includes and a summary of what it adds, a hook
- * implementation's sources by position. No tool runs a function module, so
+ * implementation's sources by position, a BAdI implementation's BAdIs,
+ * classes, flags and filter values, an interface enhancement's methods,
+ * attributes and events, a function group enhancement's parameters per
+ * function module, a Web Dynpro enhancement's controllers, new code and
+ * views. No tool runs a function module, so
  * all of it runs inside a temporary helper class it creates in $TMP, runs
  * and deletes at the end, also when a step failed. The executable form of
  * the version-history workaround.
@@ -16,7 +20,7 @@
  * @arg [version] number A version to read the code of (0 or 'active': the active one): only for REPS and ENHO.
  * @arg [package] string The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, class_name, deleted }: the versions as the directory lists them (0 the active one), with a plain note when there is none; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces); class_name is the helper class, deleted.
+ * @returns { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, class_name, deleted }: the versions as the directory lists them (0 the active one), with a plain note when there is none; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; class_name is the helper class, deleted.
  * @calls CreateClass
  * @calls UpdateClass
  * @calls ActivateClass
@@ -79,7 +83,7 @@ const versionText = String(version ?? 0).padStart(5, '0');
 const declarations = `${name.padEnd(30, '=')}E`;
 const implementations = `${name.padEnd(30, '=')}EIMP`;
 /** The ENHO tools the script renders. */
-const RENDERED = ['CLASENH', 'HOOK_IMPL'];
+const RENDERED = ['CLASENH', 'HOOK_IMPL', 'BADI_IMPL', 'INTFENH', 'FUGRENH', 'WDYENH'];
 
 const pkg = String(args.package ?? '$TMP').toUpperCase();
 const transport = args.transport === undefined ? {} : { transport_request: String(args.transport).toUpperCase() };
@@ -177,6 +181,14 @@ function methodKeys(table, kind) {
   ];
 }
 
+/** A function group enhancement's parameter tables per function, by kind. */
+const FUGR_PARAMETERS = {
+  importing: 'enhimport_visual',
+  exporting: 'enhexport_visual',
+  changing: 'enhchange_visual',
+  tables: 'enhtables_visual',
+};
+
 /**
  * The ABAP that reads one version of an enhancement implementation the way
  * SAP's own version compare does (ENH_ENHO_COMPARE_VERSIONS):
@@ -208,6 +220,20 @@ function enhancementRead() {
     '    DATA hook_impls TYPE enh_hook_impl_it.',
     '    DATA hook TYPE enh_hook_impl.',
     '    DATA refused TYPE REF TO cx_root.',
+    '    DATA badi_data TYPE enh_badi_main.',
+    '    DATA badi_implementation TYPE enh_badi_impl_data.',
+    '    DATA badi_filter_value TYPE enh_badiimpl_filter_value.',
+    '    DATA interface_method TYPE enhmeth.',
+    '    DATA method_parameter TYPE enhmethparam.',
+    '    DATA interface_event TYPE enhevent_data.',
+    '    DATA fugr_data TYPE enhfugrdata.',
+    '    DATA fugr_function TYPE enhfugrfuncdata.',
+    '    DATA fugr_parameter TYPE rsfbpara.',
+    '    DATA wdy_data TYPE enhwdyn.',
+    '    DATA wdy_controller TYPE enhwdyc.',
+    '    DATA wdy_component TYPE wdy_ctlr_compo.',
+    '    DATA wdy_code TYPE wdy_enh_new_code.',
+    '    DATA wdy_view TYPE enhwdyv.',
     '    FIELD-SYMBOLS <new_method> TYPE any.',
     '    FIELD-SYMBOLS <component> TYPE any.',
     '    TRY.',
@@ -262,16 +288,118 @@ function enhancementRead() {
     `                out->write( |${MARK}L{ source_line }| ).`,
     '              ENDLOOP.',
     '            ENDLOOP.',
+    "          WHEN 'BADI_IMPL'.",
+    "            enhancement_object->get_data( EXPORTING version = 'A' IMPORTING data = badi_data ).",
+    `            out->write( |${MARK}Cspot;{ badi_data-spot_name }| ).`,
+    '            LOOP AT badi_data-impl_data INTO badi_implementation.',
+    '              write_row( kind = `implementations` row = badi_implementation out = out ).',
+    '              LOOP AT badi_implementation-filter_values INTO badi_filter_value.',
+    '                write_row( kind = `implementations.filter_values` row = badi_filter_value out = out ).',
+    '              ENDLOOP.',
+    '            ENDLOOP.',
+    "          WHEN 'INTFENH'.",
+    "            enhancement_object->get_data( EXPORTING version = 'A' IMPORTING data = class_data ).",
+    `            out->write( |${MARK}Cinterface;{ class_data-clsname }| ).`,
+    '            LOOP AT class_data-enh_attributes INTO attribute.',
+    '              write_row( kind = `attributes` row = attribute out = out ).',
+    '            ENDLOOP.',
+    '            LOOP AT class_data-enh_methodes INTO interface_method.',
+    '              write_row( kind = `methods` row = interface_method out = out ).',
+    '              LOOP AT interface_method-enhparams INTO method_parameter.',
+    '                write_row( kind = `methods.parameters` row = method_parameter out = out ).',
+    '              ENDLOOP.',
+    '            ENDLOOP.',
+    '            LOOP AT class_data-enh_events INTO interface_event.',
+    '              write_row( kind = `events` row = interface_event out = out ).',
+    '            ENDLOOP.',
+    "          WHEN 'FUGRENH'.",
+    "            enhancement_object->get_data( EXPORTING version = 'A' IMPORTING data = fugr_data ).",
+    `            out->write( |${MARK}Cfunction_group;{ fugr_data-fugr }| ).`,
+    '            LOOP AT fugr_data-enh_fubas INTO fugr_function.',
+    '              write_row( kind = `functions` row = fugr_function out = out ).',
+    ...Object.entries(FUGR_PARAMETERS).flatMap(([kind, table]) => [
+      `              LOOP AT fugr_function-${table} INTO fugr_parameter.`,
+      `                write_row( kind = \`functions.${kind}\` row = fugr_parameter out = out ).`,
+      '              ENDLOOP.',
+    ]),
+    '            ENDLOOP.',
+    "          WHEN 'WDYENH'.",
+    "            enhancement_object->get_data( EXPORTING version = 'A' IMPORTING data = wdy_data ).",
+    `            out->write( |${MARK}Ccomponent;{ wdy_data-component_name }| ).`,
+    '            LOOP AT wdy_data-controller_data INTO wdy_controller.',
+    '              write_row( kind = `controllers` row = wdy_controller out = out ).',
+    '              LOOP AT wdy_controller-controller_components INTO wdy_component.',
+    '                write_row( kind = `controllers.components` row = wdy_component out = out ).',
+    '              ENDLOOP.',
+    '              LOOP AT wdy_controller-ctlr_compo_enhancements INTO wdy_code.',
+    '                write_row( kind = `controllers.code` row = wdy_code out = out ).',
+    '              ENDLOOP.',
+    '            ENDLOOP.',
+    '            LOOP AT wdy_data-view_data INTO wdy_view.',
+    '              write_row( kind = `views` row = wdy_view out = out ).',
+    '            ENDLOOP.',
     '        ENDCASE.',
     '      CATCH cx_root INTO refused.',
     `        out->write( |${MARK}REFUSED { refused->get_text( ) }| ).`,
     '    ENDTRY.',
   ];
 }
+/**
+ * The helper class's own method: one row of an enhancement's data, each
+ * elementary component that is not initial as a `D<name>=<value>` line (a
+ * text holding line breaks as one `D<name>+=<line>` per line), each table as
+ * its row count (`D<name>#=<n>`); structures, references and binary values
+ * are left out. Read through RTTI, so a component SAP adds in a later
+ * release is written too.
+ */
+const WRITE_ROW = [
+  '  METHOD write_row.',
+  '    DATA description TYPE REF TO cl_abap_structdescr.',
+  '    DATA component TYPE abap_compdescr.',
+  '    DATA text TYPE string.',
+  '    DATA pieces TYPE STANDARD TABLE OF string WITH EMPTY KEY.',
+  '    DATA piece TYPE string.',
+  '    FIELD-SYMBOLS <value> TYPE any.',
+  '    FIELD-SYMBOLS <rows> TYPE ANY TABLE.',
+  '    description ?= cl_abap_typedescr=>describe_by_data( row ).',
+  `    out->write( |${MARK}W{ kind }| ).`,
+  '    LOOP AT description->components INTO component.',
+  '      ASSIGN COMPONENT component-name OF STRUCTURE row TO <value>.',
+  '      IF sy-subrc <> 0.',
+  '        CONTINUE.',
+  '      ENDIF.',
+  '      CASE component-type_kind.',
+  '        WHEN cl_abap_typedescr=>typekind_table.',
+  '          ASSIGN <value> TO <rows>.',
+  `          out->write( |${MARK}D{ component-name }#={ lines( <rows> ) }| ).`,
+  '        WHEN cl_abap_typedescr=>typekind_struct1 OR cl_abap_typedescr=>typekind_struct2',
+  '          OR cl_abap_typedescr=>typekind_xstring OR cl_abap_typedescr=>typekind_hex',
+  '          OR cl_abap_typedescr=>typekind_dref OR cl_abap_typedescr=>typekind_oref.',
+  '          CONTINUE.',
+  '        WHEN OTHERS.',
+  '          IF <value> IS INITIAL.',
+  '            CONTINUE.',
+  '          ENDIF.',
+  '          text = |{ <value> }|.',
+  '          IF text CS cl_abap_char_utilities=>newline.',
+  '            SPLIT text AT cl_abap_char_utilities=>newline INTO TABLE pieces.',
+  '            LOOP AT pieces INTO piece.',
+  `              out->write( |${MARK}D{ component-name }+={ piece }| ).`,
+  '            ENDLOOP.',
+  '          ELSE.',
+  `            out->write( |${MARK}D{ component-name }={ text }| ).`,
+  '          ENDIF.',
+  '      ENDCASE.',
+  '    ENDLOOP.',
+  '  ENDMETHOD.',
+];
+
 const source = [
   `CLASS ${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.`,
   '  PUBLIC SECTION.',
   '    INTERFACES if_oo_adt_classrun.',
+  '  PRIVATE SECTION.',
+  '    METHODS write_row IMPORTING kind TYPE string row TYPE any out TYPE REF TO if_oo_adt_classrun_out.',
   'ENDCLASS.',
   '',
   `CLASS ${lower} IMPLEMENTATION.`,
@@ -307,6 +435,7 @@ const source = [
   ...(type === 'ENHO' && version !== undefined ? enhancementRead() : includes.flatMap(includeRead)),
   `    out->write( |${MARK}END| ).`,
   '  ENDMETHOD.',
+  ...WRITE_ROW,
   'ENDCLASS.',
 ].join('\n');
 
@@ -335,12 +464,34 @@ const SUMMARY_LIST = {
   new: 'new_methods',
 };
 
+/**
+ * A `<NAME>=<value>` line into `target`: the name in lower case; `<NAME>#`
+ * a table's row count (`<name>_count`), `<NAME>+` one line of a text that
+ * held line breaks (`<name>`, a list).
+ */
+function fieldInto(target, text) {
+  const equals = text.indexOf('=');
+  if (equals === -1) return;
+  const name = text.slice(0, equals).toLowerCase();
+  const value = text.slice(equals + 1);
+  if (name.endsWith('#')) {
+    target[`${name.slice(0, -1)}_count`] = Number(value);
+  } else if (name.endsWith('+')) {
+    const key = name.slice(0, -1);
+    target[key] = target[key] ?? [];
+    target[key].push(value.endsWith('\r') ? value.slice(0, -1) : value);
+  } else {
+    target[name] = value;
+  }
+}
+
 /** The versions, the code and the enhancement the class wrote; a FAILED mark or no END mark is an error. */
 function readOutput(output) {
   const versions = [];
   const code = [];
   let current;
   let enhancement;
+  let row;
   let ended = false;
   for (const raw of String(output).split('\n')) {
     const at = raw.indexOf(MARK);
@@ -359,11 +510,30 @@ function readOutput(output) {
       }
     } else if (rest.startsWith('REFUSED')) {
       enhancement = { missing: rest.slice(7).trim() };
-    } else if (rest.startsWith('C') && enhancement?.tool === 'CLASENH') {
+    } else if (rest.startsWith('C') && enhancement !== undefined) {
       const [kind, item] = rest.slice(1).split(';');
       const value = String(item ?? '').trim();
-      if (kind === 'class') enhancement.class = value;
+      if (enhancement.tool !== 'CLASENH') enhancement[kind] = value;
+      else if (kind === 'class') enhancement.class = value;
       else if (SUMMARY_LIST[kind] !== undefined) enhancement[SUMMARY_LIST[kind]].push(value);
+    } else if (rest.startsWith('W') && enhancement !== undefined) {
+      row = {};
+      const kind = rest.slice(1).trim();
+      const dot = kind.indexOf('.');
+      if (dot === -1) {
+        enhancement[kind] = enhancement[kind] ?? [];
+        enhancement[kind].push(row);
+      } else {
+        const parents = enhancement[kind.slice(0, dot)] ?? [];
+        const parent = parents[parents.length - 1];
+        if (parent !== undefined) {
+          const child = kind.slice(dot + 1);
+          parent[child] = parent[child] ?? [];
+          parent[child].push(row);
+        }
+      }
+    } else if (rest.startsWith('D') && row !== undefined) {
+      fieldInto(row, rest.slice(1));
     } else if (rest.startsWith('K') && enhancement?.tool === 'CLASENH') {
       const [types, events, interfaces] = rest.slice(1).split(';');
       enhancement.types = Number(types);
@@ -398,6 +568,13 @@ function readOutput(output) {
     }
   }
   if (!ended) throw new Error('the helper class wrote no end mark: its output is incomplete');
+  // A BAdI implementation's flags are written only when set: absent is off.
+  if (enhancement?.tool === 'BADI_IMPL') {
+    for (const implementation of enhancement.implementations ?? []) {
+      implementation.active = implementation.active === 'X';
+      implementation.is_default = implementation.is_default === 'X';
+    }
+  }
   return { versions, code, enhancement };
 }
 

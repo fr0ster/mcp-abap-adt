@@ -187,8 +187,10 @@ describe("lib's read and write handler barrels", () => {
     // under the caller's lock, `parsedEditsOf` and `updateUnderHandle`, for
     // compact `HandlerUpdatePartial` (111).
     // 26.6.0: where a package lock lives, `packageLockSession`, for compact's
-    // `HandlerLock` PACKAGE (112).
-    assert.equal(write.length, 112);
+    // `HandlerLock` PACKAGE (112). 26.6.0: the activation's objects with a
+    // function module's group from the repository search, for compact
+    // `HandlerActivate` (113).
+    assert.equal(write.length, 113);
   });
 
   it('share not one symbol', () => {

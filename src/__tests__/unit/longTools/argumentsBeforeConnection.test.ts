@@ -113,7 +113,7 @@ const CASES: readonly Case[] = [
   [
     'HandlerGet',
     { object_type: 'FUNCTION_MODULE' },
-    'FUNCTION_MODULE is named GROUP|MODULE, or with function_group_name: the function group and the module are both required',
+    'FUNCTION_MODULE is named GROUP|MODULE, with function_group_name, or alone: the module is required, and a group given is not blank',
   ],
   [
     'HandlerGet',

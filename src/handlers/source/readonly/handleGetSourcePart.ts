@@ -18,7 +18,11 @@
  */
 
 import * as z from 'zod';
-import { answerThrown, type McpResult } from '../../../lib/answer';
+import {
+  answerFailure,
+  answerThrown,
+  type McpResult,
+} from '../../../lib/answer';
 import {
   purpose,
   sourcePartTargets,
@@ -45,6 +49,7 @@ import type {
   SourceObject,
   Target,
 } from '../../../lib/sourceParts/types';
+import { moduleGroupOf } from '../../../lib/strategies/functionModuleGroup';
 import {
   type ExpandedSourcePart,
   GetSourcePartSchema,
@@ -77,7 +82,9 @@ function sourceObjectOf(args: GetSourcePartArgs): SourceObject | Error {
   const name = args.object_name.toUpperCase();
   if (args.object_type === 'FUGR/FF') {
     if (args.function_group === undefined || args.function_group === '') {
-      return new Error('function_group is required with object_type FUGR/FF');
+      return new Error(
+        'function_group is required with object_type FUGR/FF: the repository search named none',
+      );
     }
     return {
       type: 'FUGR/FF',
@@ -381,8 +388,21 @@ async function readSourcePart(
 
 export async function handleGetSourcePart(
   context: HandlerContext,
-  args: GetSourcePartArgs,
+  given: GetSourcePartArgs,
 ) {
+  // A function module without its group: at the group SAP's repository
+  // search names (one search).
+  let args = given;
+  if (given.object_type === 'FUGR/FF' && !given.function_group?.trim()) {
+    const found = await moduleGroupOf(context, given.object_name, undefined);
+    if (!found.ok) {
+      return withStructuredFailure(answerFailure(found.getError()), {
+        object_type: given.object_type,
+        object_name: given.object_name.toUpperCase() || null,
+      });
+    }
+    args = { ...given, function_group: found.getResult().value };
+  }
   const object = sourceObjectOf(args);
   const target =
     object instanceof Error

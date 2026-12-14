@@ -14,6 +14,7 @@ import {
   activationPlan,
   compactActivatableTypes,
   handleActivateObjectOnce,
+  withModuleParents,
 } from '@mcp-abap-adt/lib/handlers/write';
 import { return_error } from '@mcp-abap-adt/lib/utils';
 import type * as z from 'zod';
@@ -21,29 +22,28 @@ import type * as z from 'zod';
 /**
  * A function module is activated in a group activation addressed under its
  * function group (`FUGR/FF` with the group as `parentName`): the group comes
- * from `object_name` as `GROUP|MODULE` or from `function_group_name`, as
- * HandlerGet takes a function module. Without it the call is refused before
- * anything is sent — a group activation named only by the module addresses a
- * group of the module's name, which SAP answers about an object nobody meant.
- * Both may be given when they name the same group.
+ * from `object_name` as `GROUP|MODULE`, from `function_group_name`, as
+ * HandlerGet takes a function module, or — the module named alone — from
+ * SAP's repository search, one search before anything else is sent
+ * (`withModuleParents`). Both may be given when they name the same group.
  */
 function functionModuleReference(
   objectName: string,
   functionGroupName: string | undefined,
-): { name: string; parentName: string } | string {
+): { name: string; parentName?: string } | string {
   const separate = (functionGroupName ?? '').trim().toUpperCase();
   const segments = objectName.split('|');
   const named = segments.length > 1;
   const [first = '', second = ''] = named ? segments : ['', objectName];
   const group = named ? first.trim().toUpperCase() : separate;
   const module = second.trim().toUpperCase();
-  if (segments.length > 2 || !group || !module) {
-    return 'FUNCTION_MODULE is named GROUP|MODULE in object_name, or with function_group_name: the function group and the module are both required; nothing was sent';
+  if (segments.length > 2 || (named && !group) || !module) {
+    return 'FUNCTION_MODULE is named GROUP|MODULE in object_name, with function_group_name, or alone: the module is required, and a group given is not blank; nothing was sent';
   }
   if (named && separate && separate !== group) {
     return `object_name names group ${group}, function_group_name names ${separate}: give the group once; nothing was sent`;
   }
-  return { name: module, parentName: group };
+  return group === '' ? { name: module } : { name: module, parentName: group };
 }
 
 export const TOOL_DEFINITION = {
@@ -125,10 +125,11 @@ export async function handleHandlerActivate(
           }
         : { name: args.object_name.toUpperCase() };
   if (typeof reference === 'string') return return_error(reference);
-  const plan = activationPlan(
-    [{ ...reference, type: COMPACT_ACTIVATE_ROUTES[member] }],
-    variant,
-  );
+  const parented = await withModuleParents(context, [
+    { ...reference, type: COMPACT_ACTIVATE_ROUTES[member] },
+  ]);
+  if ('failed' in parented) return parented.failed;
+  const plan = activationPlan(parented.objects, variant);
   if (typeof plan === 'string') return return_error(plan);
   return activatePlanOnce(context, plan, args.preaudit);
 }

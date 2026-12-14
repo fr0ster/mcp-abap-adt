@@ -286,16 +286,17 @@ describe('a lower-case value is a friendly name, an upper-case one a code, main 
         const byUpper = await run(send, variant, 'STRU');
         assert.ok(byName.requests.length > 0);
         assert.deepStrictEqual(byUpper.requests, byName.requests);
-        // A function module names its group; without one both are refused
-        // naming the same code, and nothing is sent.
+        // A function module without its group: both read as FUGR/FF, so
+        // both send the same repository search for its group.
         const funcName = await run(send, variant, 'func');
         const funcUpper = await run(send, variant, 'FUNC');
-        assert.deepStrictEqual(funcUpper.requests, []);
+        assert.equal(funcUpper.requests.length, 1);
         assert.ok(
-          funcUpper.answered.includes(
-            'objects[].parentName is required for ZV (FUGR/FF)',
+          JSON.stringify(funcUpper.requests).includes(
+            'search?operation=quickSearch&query=ZV&objectType=FUNC',
           ),
         );
+        assert.deepStrictEqual(funcUpper.requests, funcName.requests);
         assert.deepStrictEqual(funcUpper.answered, funcName.answered);
       },
     );

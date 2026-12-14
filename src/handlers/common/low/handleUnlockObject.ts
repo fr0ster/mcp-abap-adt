@@ -38,7 +38,7 @@ import {
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import { UNLOCK_KINDS, type UnlockKind } from '../../../lib/adtProjections';
 import { acceptedOf } from '../../../lib/adtTypeCode';
-import { answer } from '../../../lib/answer';
+import { answer, answerFailure } from '../../../lib/answer';
 import {
   createAdtClient,
   createOnPremAdtClient,
@@ -54,7 +54,10 @@ import {
   currentRequestSignal,
   throwIfRequestAborted,
 } from '../../../lib/requestSignal';
-import { inCheckedGroupOn } from '../../../lib/strategies/functionModuleGroup';
+import {
+  inCheckedGroupOn,
+  withModuleGroup,
+} from '../../../lib/strategies/functionModuleGroup';
 import { terseWrite } from '../../../lib/strategies/projections';
 import { resultsFor } from '../../../lib/strategies/resultSets';
 import { return_error } from '../../../lib/utils';
@@ -72,7 +75,9 @@ export const TOOL_DEFINITION = {
   inputSchema: z.object({
     object_name: z
       .string()
-      .describe('Object name. For function modules, use format GROUP|FM_NAME'),
+      .describe(
+        'Object name. A function module as GROUP|FM_NAME, or its name alone: then the group the repository search names.',
+      ),
     object_type: z
       .enum([
         'class',
@@ -140,7 +145,15 @@ export async function unlockObject(
   signal?: AbortSignal,
 ) {
   const { connection, logger } = context;
-  const { object_name, object_type, lock_handle } = args;
+  // A function module named alone: under the group the repository search
+  // names (one search), as GROUP|MODULE.
+  const grouped = await withModuleGroup(
+    context,
+    { ...args, object_name: args.object_name ?? '' },
+    args.object_type === 'function_module' && Boolean(args.object_name),
+  );
+  if (!grouped.ok) return answerFailure(grouped.getError());
+  const { object_name, object_type, lock_handle } = grouped.getResult().value;
 
   if (!object_name || !object_type || !lock_handle) {
     return return_error(

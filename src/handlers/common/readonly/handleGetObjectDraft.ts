@@ -7,13 +7,14 @@ import * as z from 'zod';
  */
 import type { ProjectionVariant } from '../../../lib/adtProjections';
 import { acceptedOf } from '../../../lib/adtTypeCode';
-import { answer, answerCaught } from '../../../lib/answer';
+import { answer, answerCaught, answerFailure } from '../../../lib/answer';
 import { createAdtClient, variantOf } from '../../../lib/clients';
 import { purpose, toolDescription } from '../../../lib/description';
 import { draftOf } from '../../../lib/draft/draftOf';
 import { DRAFT_TYPES, draftRuleOf } from '../../../lib/draft/draftTypes';
 import { readDraftEtags } from '../../../lib/draft/readDraftEtags';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { moduleGroupOf } from '../../../lib/strategies/functionModuleGroup';
 import { return_error, return_response } from '../../../lib/utils';
 import { byVariant } from '../../../lib/variantDefinition';
 
@@ -42,7 +43,9 @@ function objectDraftSchema(variant: ProjectionVariant) {
     function_group_name: z
       .string()
       .optional()
-      .describe('The function group of a FUNCTION_MODULE (required for it).'),
+      .describe(
+        'The function group of a FUNCTION_MODULE. Optional: without it, the group the repository search names is read.',
+      ),
   });
 }
 
@@ -66,11 +69,12 @@ export async function handleGetObjectDraft(
   }
   const name = args.object_name.trim().toUpperCase();
   if (name === '') return return_error(new Error('object_name is required'));
-  const group = args.function_group_name?.trim().toUpperCase() ?? '';
-  if (type === 'FUNCTION_MODULE' && group === '') {
-    return return_error(
-      new Error('function_group_name is required for a FUNCTION_MODULE'),
-    );
+  let group = '';
+  if (type === 'FUNCTION_MODULE') {
+    // Without a group, the one SAP's repository search names (one search).
+    const found = await moduleGroupOf(context, name, args.function_group_name);
+    if (!found.ok) return answerFailure(found.getError());
+    group = found.getResult().value;
   }
   const read = await readDraftEtags(
     createAdtClient(connection, logger),

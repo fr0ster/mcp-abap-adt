@@ -18,6 +18,10 @@
  * cleanup before it; everything is deleted in reverse creation order and
  * read absent after (the module by a repository search: its read answers
  * no `404` while it is absent).
+ *
+ * A module named alone (2026-12-14): read, listed where used and written at
+ * the group the repository search names — group A —, and a name the search
+ * does not know is refused after the search alone.
  */
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
@@ -386,6 +390,88 @@ liveSuite(
           code: undefined,
           keys: [['FL', '110']],
         },
+      );
+    });
+
+    it('a module named alone is read, listed where used and written at the group the search names', async () => {
+      const read = succeeded(
+        'GetFunctionModule alone',
+        await livePrepare('GetFunctionModule', {
+          function_module_name: MODULE,
+        }),
+      );
+      const payload = JSON.parse(read.text);
+      assertEquals(member(payload, 'function_group_name'), GROUP_A);
+      // The source its own group reads.
+      const own = succeeded(
+        'GetFunctionModule A before',
+        await livePrepare('GetFunctionModule', {
+          function_group_name: GROUP_A,
+          function_module_name: MODULE,
+        }),
+      );
+      assertEquals(
+        String(member(payload, 'source')),
+        String(member(JSON.parse(own.text), 'source')),
+      );
+      const used = succeeded(
+        'GetWhereUsed alone',
+        await livePrepare('GetWhereUsed', {
+          object_name: MODULE,
+          object_type: 'function_module',
+          detail: 'medium',
+        }),
+      );
+      // SAP's list names the module under the searched group (it has no users).
+      assert.ok(
+        used.text.includes(GROUP_A) && used.text.includes(MODULE),
+        used.text,
+      );
+      succeeded(
+        'UpdateFunctionModule alone',
+        await livePrepare('UpdateFunctionModule', {
+          function_module_name: MODULE,
+          source_code: sourceWith(OTHER),
+          activate: true,
+          ...onRequest(),
+        }),
+      );
+      const after = succeeded(
+        'GetFunctionModule A after',
+        await livePrepare('GetFunctionModule', {
+          function_group_name: GROUP_A,
+          function_module_name: MODULE,
+        }),
+      );
+      assertEquals(
+        markersIn(String(member(JSON.parse(after.text), 'source'))),
+        [OTHER],
+      );
+      // Back to a source of the other cases.
+      succeeded(
+        'UpdateFunctionModule A back',
+        await livePrepare('UpdateFunctionModule', {
+          function_group_name: GROUP_A,
+          function_module_name: MODULE,
+          source_code: sourceWith(FIRST),
+          activate: true,
+          ...onRequest(),
+        }),
+      );
+    });
+
+    it('a module named alone that the search does not know is refused after the search alone', async () => {
+      const answer = await livePrepare('GetFunctionModule', {
+        function_module_name: ABSENT,
+      });
+      assert.equal(answer.isError, true);
+      const payload = JSON.parse(answer.text);
+      assertEquals(
+        {
+          code: member(payload, 'code'),
+          step: member(payload, 'step'),
+        },
+        { code: 'FUNCTION_MODULE_NOT_FOUND', step: 'find function group' },
       );
     });
   },

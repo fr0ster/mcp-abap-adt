@@ -22,6 +22,21 @@ import { stateSystemKind } from '../helpers/systemKind';
         }),
     }),
     getUtils: () => ({
+      // The repository search names a function module's group.
+      search: () =>
+        Promise.resolve({
+          ok: true,
+          getResult: () => ({
+            value: [
+              {
+                name: 'Z_AC_FM01',
+                type: 'FUGR/FF',
+                uri: '/sap/bc/adt/functions/groups/zac_fgr01/fmodules/z_ac_fm01',
+                description: '',
+              },
+            ],
+          }),
+        }),
       // The discovery a group activation reads first: runs are offered.
       discovery: () =>
         Promise.resolve({
@@ -125,9 +140,10 @@ describe('ActivateObjectLow and the address it was given', () => {
   /**
    * A function module's reference names its group (`IAdtCodedReference`,
    * adt-clients 39): without `parentName` — a `uri` is no address the
-   * group request reads — it is refused before anything is sent.
+   * group request reads — the group SAP's repository search names is its
+   * parent.
    */
-  it('refuses a function module without its group, sending nothing', async () => {
+  it('activates a function module without its group under the group the search names', async () => {
     const result = await handleActivateObject(context, {
       objects: [
         { name: 'Z_AC_FM01', type: 'FUGR/FF', uri: '/sap/bc/adt/x' },
@@ -135,12 +151,18 @@ describe('ActivateObjectLow and the address it was given', () => {
       ],
     } as never);
 
-    assert.equal(toClient, undefined);
-    assert.equal(result.isError, true);
-    assert.ok(
-      result.content[0].text.includes(
-        'objects[].parentName is required for Z_AC_FM01 (FUGR/FF): the name of the object it belongs to; nothing was sent',
-      ),
+    // What reaches the client: the module under the searched group (the run's
+    // status read after it is not this fake's).
+    assert.ok(result !== undefined);
+    assert.deepStrictEqual(
+      (toClient as { name: string; parentName?: string }[]).map((o) => [
+        o.name,
+        o.parentName,
+      ]),
+      [
+        ['Z_AC_FM01', 'ZAC_FGR01'],
+        ['ZCL_B', undefined],
+      ],
     );
   });
 

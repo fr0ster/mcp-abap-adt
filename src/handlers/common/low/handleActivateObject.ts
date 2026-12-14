@@ -96,7 +96,7 @@ import {
   SINGLE_ACTIVATION,
   SINGLE_ACTIVATION_NAMES,
   SINGLE_ACTIVATION_ROUTES,
-  type TYPE_NAMES,
+  TYPE_NAMES,
   type TypeName,
 } from '../../../lib/adtProjections';
 import {
@@ -107,7 +107,7 @@ import {
   namesItsParent,
   notAccepted,
 } from '../../../lib/adtTypeCode';
-import { answer, type McpResult } from '../../../lib/answer';
+import { answer, answerFailure, type McpResult } from '../../../lib/answer';
 import {
   createAdtClient,
   createOnPremAdtClient,
@@ -133,7 +133,10 @@ import {
   detailOf,
   levelOf,
 } from '../../../lib/strategies/detail';
-import { checkModuleReferences } from '../../../lib/strategies/functionModuleGroup';
+import {
+  checkModuleReferences,
+  moduleGroupOf,
+} from '../../../lib/strategies/functionModuleGroup';
 import { projectActivation } from '../../../lib/strategies/projections';
 import type { AdtReading } from '../../../lib/strategies/reading';
 import { ourUtils, resultsFor } from '../../../lib/strategies/resultSets';
@@ -641,6 +644,64 @@ function activateSingle(
  * this handler serves `ActivateObjectLow` (its own definition) and
  * `ActivateObjects` (`handleActivateObjects`).
  */
+/** The type of a function module as a reference names it: its code, or a name standing for it (`TYPE_NAMES`). */
+const MODULE_TYPES: ReadonlySet<string> = new Set(
+  [
+    'FUGR/FF',
+    ...Object.entries(TYPE_NAMES)
+      .filter(([, code]) => code === 'FUGR/FF')
+      .map(([name]) => name),
+  ].map((type) => type.toUpperCase()),
+);
+
+/**
+ * The objects of an activation, each named upper-case, with a function
+ * module given without its group (no `parentName`) under the group SAP's
+ * repository search names: one search each, before anything else is sent;
+ * the first failed search is the call's answer.
+ */
+export async function withModuleParents(
+  context: HandlerContext,
+  objects: readonly {
+    readonly type: string;
+    readonly name: string;
+    readonly uri?: string | undefined;
+    readonly parentName?: string | undefined;
+  }[],
+): Promise<
+  | { readonly failed: McpResult }
+  | {
+      readonly objects: {
+        type: string;
+        name: string;
+        uri?: string;
+        parentName?: string;
+      }[];
+    }
+> {
+  const named: {
+    type: string;
+    name: string;
+    uri?: string;
+    parentName?: string;
+  }[] = [];
+  for (const obj of objects) {
+    let parentName = obj.parentName;
+    if (!parentName && MODULE_TYPES.has(obj.type.toUpperCase())) {
+      const found = await moduleGroupOf(context, obj.name, undefined);
+      if (!found.ok) return { failed: answerFailure(found.getError()) };
+      parentName = found.getResult().value;
+    }
+    named.push({
+      type: obj.type,
+      name: obj.name.toUpperCase(),
+      ...(obj.uri ? { uri: obj.uri } : {}),
+      ...(parentName ? { parentName } : {}),
+    });
+  }
+  return { objects: named };
+}
+
 export async function handleActivateObject(
   context: HandlerContext,
   params: ActivateObjectArgs,
@@ -687,13 +748,13 @@ export async function handleActivateObject(
   //
   // Neither is invented when absent: an object the client can address from a
   // name is unaffected, which is every case that worked before.
-  const activationObjects = args.objects.map((obj) => ({
-    type: obj.type,
-    name: obj.name.toUpperCase(),
-    ...(obj.uri ? { uri: obj.uri } : {}),
-    ...(obj.parentName ? { parentName: obj.parentName } : {}),
-  }));
-
+  //
+  // A function module given without its group (no `parentName`) is
+  // activated under the group SAP's repository search names
+  // (`withModuleParents`).
+  const parented = await withModuleParents(context, args.objects);
+  if ('failed' in parented) return parented.failed;
+  const activationObjects = parented.objects;
   const plan = activationPlan(activationObjects, variantOf(connection));
   const runShown = answerAt(runAnswers(activationObjects), levelOf(args));
   if (typeof plan === 'string') return return_error(new Error(plan));
@@ -970,7 +1031,7 @@ export async function handleActivateObjectOnce(
   context: HandlerContext,
   params: ActivateObjectArgs,
 ) {
-  const { connection, logger } = context;
+  const { connection } = context;
   const args = params;
   if (
     !args.objects ||
@@ -983,13 +1044,9 @@ export async function handleActivateObjectOnce(
       ),
     );
   }
-  const activationObjects = args.objects.map((obj) => ({
-    type: obj.type,
-    name: obj.name.toUpperCase(),
-    ...(obj.uri ? { uri: obj.uri } : {}),
-    ...(obj.parentName ? { parentName: obj.parentName } : {}),
-  }));
-  const plan = activationPlan(activationObjects, variantOf(connection));
+  const parented = await withModuleParents(context, args.objects);
+  if ('failed' in parented) return parented.failed;
+  const plan = activationPlan(parented.objects, variantOf(connection));
   if (typeof plan === 'string') return return_error(new Error(plan));
   return activatePlanOnce(context, plan, args.preaudit);
 }

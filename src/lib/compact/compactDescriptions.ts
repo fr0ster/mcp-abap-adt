@@ -176,7 +176,7 @@ const READ_TOKENS: Tokens<ReadMember> = {
   INTERFACE: 'INTERFACE(interface_name*)',
   FUNCTION_GROUP: 'FUNCTION_GROUP(function_group_name*)',
   FUNCTION_MODULE:
-    'FUNCTION_MODULE(function_module_name* as GROUP|MODULE, or function_module_name* with function_group_name*)',
+    'FUNCTION_MODULE(function_module_name* as GROUP|MODULE, with function_group_name*, or alone)',
   BEHAVIOR_DEFINITION: 'BEHAVIOR_DEFINITION(behavior_definition_name*)',
   BEHAVIOR_IMPLEMENTATION:
     'BEHAVIOR_IMPLEMENTATION(behavior_implementation_name*)',
@@ -558,7 +558,10 @@ type CheckMember = (typeof COMPACT_CHECK.onprem)[number];
 export function checkToken(member: CheckMember): string {
   return objectNamed<CheckMember>(
     member,
-    { FUNCTION_MODULE: 'FUNCTION_MODULE(object_name* as GROUP|MODULE)' },
+    {
+      FUNCTION_MODULE:
+        'FUNCTION_MODULE(object_name* as GROUP|MODULE, or alone)',
+    },
     'object_name*',
   );
 }
@@ -589,7 +592,7 @@ export function deletionCheckToken(member: DeletionCheckMember): string {
   return member === 'CDS_UNIT_TEST'
     ? 'CDS_UNIT_TEST (its test class)'
     : member === 'FUNCTION_MODULE'
-      ? 'FUNCTION_MODULE (object_name GROUP|MODULE)'
+      ? 'FUNCTION_MODULE (object_name GROUP|MODULE, or alone)'
       : member;
 }
 
@@ -625,7 +628,7 @@ type ActivateMember = (typeof COMPACT_ACTIVATE.onprem)[number];
  */
 export function activateToken(member: ActivateMember): string {
   return member === 'FUNCTION_MODULE'
-    ? 'FUNCTION_MODULE(object_name* as GROUP|MODULE, or object_name* with function_group_name*)'
+    ? 'FUNCTION_MODULE(object_name* as GROUP|MODULE, with function_group_name*, or alone)'
     : member;
 }
 

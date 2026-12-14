@@ -103,7 +103,10 @@ import {
   detailOf,
   levelOf,
 } from '../../../lib/strategies/detail';
-import { checkModuleReferences } from '../../../lib/strategies/functionModuleGroup';
+import {
+  checkModuleReferences,
+  groupedModuleName,
+} from '../../../lib/strategies/functionModuleGroup';
 import { whereUsedScopeTypesOf } from '../../../lib/strategies/metadataFields';
 import type { AdtReading } from '../../../lib/strategies/reading';
 import { ourUtils } from '../../../lib/strategies/resultSets';
@@ -544,7 +547,7 @@ function whereUsedFields(variant: ProjectionVariant) {
       .string()
       .optional()
       .describe(
-        "Name of the ABAP object (with object_type; or give objects). For function modules the name MUST be in the form 'GROUP|FM_NAME' (function group name, pipe, function module name).",
+        "Name of the ABAP object (with object_type; or give objects). A function module as 'GROUP|FM_NAME' (function group, pipe, module) or its name alone: then the group the repository search names.",
       ),
     object_type: z
       .string()
@@ -558,7 +561,7 @@ function whereUsedFields(variant: ProjectionVariant) {
             object_name: z
               .string()
               .describe(
-                "Name of the ABAP object; a function module as 'GROUP|FM_NAME'",
+                "Name of the ABAP object; a function module as 'GROUP|FM_NAME' or its name alone",
               ),
             object_type: z
               .string()
@@ -1592,6 +1595,47 @@ async function refusedModule(
     : answerFailure(refused.getError(), WHERE_USED_CONTEXT);
 }
 
+/**
+ * The targets with every function module addressed under its group: a
+ * module named alone (no `|`) gets the group SAP's repository search names,
+ * one search each, and is named `GROUP|MODULE` from then on; `checked` are
+ * the targets whose group the caller gave, which the group check reads
+ * (`refusedModule`) — a searched group is SAP's own and is not read again.
+ * The first failed search is the call's answer.
+ */
+async function groupedTargets(
+  context: HandlerContext,
+  targets: readonly WhereUsedArgs[],
+): Promise<
+  | { readonly answer: McpResult }
+  | { readonly targets: WhereUsedArgs[]; readonly checked: WhereUsedArgs[] }
+> {
+  const grouped: WhereUsedArgs[] = [];
+  const checked: WhereUsedArgs[] = [];
+  for (const target of targets) {
+    const name = target?.object_name;
+    const type = target?.object_type;
+    if (
+      !name ||
+      !type ||
+      name.includes('|') ||
+      whereUsedCodeOf(context.connection, type) !== 'FUGR/FF'
+    ) {
+      grouped.push(target);
+      checked.push(target);
+      continue;
+    }
+    const named = await groupedModuleName(context, name);
+    if (!named.ok) {
+      return {
+        answer: answerFailure(named.getError(), WHERE_USED_CONTEXT),
+      };
+    }
+    grouped.push({ ...target, object_name: named.getResult().value });
+  }
+  return { targets: grouped, checked };
+}
+
 /** One answer of the batched version: an object's, or the one that ended the call. */
 const onlyAnswer = (outcome: WhereUsedOutcome): McpResult =>
   'ended' in outcome ? outcome.ended : outcome.answers[0];
@@ -1674,21 +1718,24 @@ async function answeredGetWhereUsed(
   // The schema holds the rule: one object, or a non-empty `objects`.
   const listed = args?.objects;
   if (listed === undefined) {
-    const refused = await refusedModule(context, [args]);
+    const grouped = await groupedTargets(context, [args]);
+    if ('answer' in grouped) return grouped.answer;
+    const refused = await refusedModule(context, grouped.checked);
     if (refused !== undefined) return refused;
+    const one = grouped.targets[0] ?? args;
     // `in_object` reads its code lines after the usages: the single call.
     if (
-      !args?.object_name ||
-      !args?.object_type ||
-      !readsScope(args) ||
-      args.in_object !== undefined
+      !one?.object_name ||
+      !one?.object_type ||
+      !readsScope(one) ||
+      one.in_object !== undefined
     ) {
-      return whereUsedOf(context, args);
+      return whereUsedOf(context, one);
     }
     return withSequentialFallback<McpResult>(
       context,
-      async () => onlyAnswer(await whereUsedInEnvelopes(context, [args], args)),
-      () => whereUsedOf(context, args),
+      async () => onlyAnswer(await whereUsedInEnvelopes(context, [one], one)),
+      () => whereUsedOf(context, one),
     );
   }
   if (args.in_object !== undefined) {
@@ -1702,9 +1749,20 @@ async function answeredGetWhereUsed(
     container: o?.container,
   }));
   const { objects: _list, ...rest } = args;
-  const targets: WhereUsedArgs[] = objects.map((o) => ({ ...rest, ...o }));
-  const refused = await refusedModule(context, targets);
+  const grouped = await groupedTargets(
+    context,
+    objects.map((o) => ({ ...rest, ...o })),
+  );
+  if ('answer' in grouped) return grouped.answer;
+  const refused = await refusedModule(context, grouped.checked);
   if (refused !== undefined) return refused;
+  const targets = grouped.targets;
+  // A module named alone answers under its GROUP|MODULE name.
+  targets.forEach((target, at) => {
+    const object = objects[at];
+    if (object !== undefined && target.object_name !== undefined)
+      object.object_name = target.object_name;
+  });
   return withSequentialFallback<McpResult>(
     context,
     async () => {

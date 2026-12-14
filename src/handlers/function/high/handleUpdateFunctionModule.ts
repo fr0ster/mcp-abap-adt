@@ -28,13 +28,20 @@ import {
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { IAdtError, IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
-import { answer, unlessCredentialFailure } from '../../../lib/answer';
+import {
+  answer,
+  answerFailure,
+  unlessCredentialFailure,
+} from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import { updateTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { judgedActivation } from '../../../lib/strategies/activationJudged';
 import { detailOf } from '../../../lib/strategies/detail';
-import { checkFunctionModuleGroup } from '../../../lib/strategies/functionModuleGroup';
+import {
+  checkFunctionModuleGroup,
+  withFunctionGroupName,
+} from '../../../lib/strategies/functionModuleGroup';
 import { analyseLock } from '../../../lib/strategies/lockAnswer';
 import { project, terseWrite } from '../../../lib/strategies/projections';
 import type { AdtReading } from '../../../lib/strategies/reading';
@@ -57,7 +64,10 @@ export const TOOL_DEFINITION = {
   inputSchema: z.object({
     function_group_name: z
       .string()
-      .describe('Function group name containing the function module.'),
+      .optional()
+      .describe(
+        'Function group name containing the function module. Optional: without it, the group the repository search names.',
+      ),
     function_module_name: z
       .string()
       .describe('Function module name. Function module must already exist.'),
@@ -86,8 +96,16 @@ type UpdateFunctionModuleArgs = z.output<typeof TOOL_DEFINITION.inputSchema>;
 
 export async function handleUpdateFunctionModule(
   context: HandlerContext,
-  args: UpdateFunctionModuleArgs,
+  given: UpdateFunctionModuleArgs,
 ) {
+  // Without a group, the one SAP's repository search names (one search).
+  const grouped = await withFunctionGroupName(
+    context,
+    given,
+    given.function_module_name,
+  );
+  if (!grouped.ok) return answerFailure(grouped.getError());
+  const args = grouped.getResult().value;
   const { connection, logger } = context;
 
   if (!args.function_module_name || args.function_module_name.length > 30) {

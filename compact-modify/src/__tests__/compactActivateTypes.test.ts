@@ -199,24 +199,30 @@ describe('HandlerActivate and the type it was given', () => {
    * **A right type code is not a right address.** A function module's ADT
    * address is built under its function GROUP: given only the module's name,
    * a group activation would address a group by that name, a confident
-   * request for an object that does not exist. So the group is required —
-   * as `GROUP|MODULE` or `function_group_name` — and without it the call is
-   * refused before anything is sent.
+   * request for an object that does not exist. So the group is the one
+   * given — as `GROUP|MODULE` or `function_group_name` — or the one SAP's
+   * repository search names; a search that names none ends the call, and
+   * nothing is planned.
    */
-  it('refuses a function module from a name alone, naming what settles it', async () => {
+  it('takes a function module by its name alone: the repository search names its group first', async () => {
     sent = undefined;
     planned = undefined;
+    const before = connection.requests.length;
 
     const answered = await handleHandlerActivate(context, {
       object_name: 'Z_AC_FM01',
       object_type: 'FUNCTION_MODULE',
     });
 
+    const searched = connection.requests.slice(before);
+    assert.equal(searched.length, 1);
     assert.ok(
-      JSON.stringify(answered).includes(
-        'FUNCTION_MODULE is named GROUP|MODULE in object_name, or with function_group_name',
+      searched[0]?.url.startsWith(
+        '/sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=Z_AC_FM01&objectType=FUNC',
       ),
+      searched[0]?.url,
     );
+    assert.equal(answered.isError, true);
     assert.equal(sent, undefined);
     assert.equal(planned, undefined);
   });

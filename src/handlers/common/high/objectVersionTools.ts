@@ -21,7 +21,7 @@ import type {
   VersionedKind,
   VersionSourceKind,
 } from '../../../lib/adtProjections';
-import type { McpResult } from '../../../lib/answer';
+import { answerFailure, type McpResult } from '../../../lib/answer';
 import { adtClientOf } from '../../../lib/clients';
 import {
   toolDescription,
@@ -34,6 +34,7 @@ import type {
   ToolArgs,
   ToolDefinition,
 } from '../../../lib/handlers/interfaces';
+import { moduleGroupOf } from '../../../lib/strategies/functionModuleGroup';
 import { asError } from '../../../lib/thrownValue';
 import { return_error, return_response } from '../../../lib/utils';
 import {
@@ -188,6 +189,19 @@ function objectOf(row: VersionedTypeRow<VersionedKind>): string {
   return `${article} ${row.label}${row.aside === undefined ? '' : `, ${row.aside}`}`;
 }
 
+/**
+ * A function module's group, optional: one instance for every build of the
+ * tools, as the tools' other fields are plain values (an optional field
+ * carries its own `unwrap`, so a field built per call would make two builds
+ * of one definition differ).
+ */
+const FUNCTION_GROUP_FIELD = z
+  .string()
+  .optional()
+  .describe(
+    'Owning function group name. Optional: without it, the group the repository search names is read.',
+  );
+
 function buildVersionsTool(
   row: VersionedTypeRow<VersionedKind>,
 ): ObjectVersionToolEntry {
@@ -199,9 +213,7 @@ function buildVersionsTool(
     isFm
       ? {
           ...named,
-          function_group_name: z
-            .string()
-            .describe('Owning function group name (required).'),
+          function_group_name: FUNCTION_GROUP_FIELD,
         }
       : named,
   );
@@ -220,9 +232,12 @@ function buildVersionsTool(
       if (!name) {
         return return_error(new Error(`${row.nameParam} is required`));
       }
-      const functionGroupName = isFm ? args?.function_group_name : undefined;
+      let functionGroupName = isFm ? args?.function_group_name : undefined;
       if (isFm && !functionGroupName) {
-        return return_error(new Error('function_group_name is required'));
+        // Without a group, the one SAP's repository search names (one search).
+        const found = await moduleGroupOf(context, String(name), undefined);
+        if (!found.ok) return answerFailure(found.getError());
+        functionGroupName = found.getResult().value;
       }
 
       const client = adtClientOf(connection, logger);

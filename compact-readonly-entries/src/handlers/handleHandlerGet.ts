@@ -19,11 +19,13 @@ import {
 } from '@mcp-abap-adt/lib/compact-shared';
 import type { ToolArgs, ToolResultLike } from '@mcp-abap-adt/lib/handlers';
 import {
+  answerFailure,
   compactAnswer,
   compactGetOutputSchema,
   defineTool,
   getOperation,
   type HandlerContext,
+  moduleGroupOf,
   schemaOn as schemaOnVariant,
   structuredGetRoute,
   type ToolDefinition,
@@ -259,15 +261,17 @@ function routeAddressPart(
 }
 
 /**
- * A function module is read at its group, given in the arguments:
- * `function_module_name` as `GROUP|MODULE`, or the module's name with
- * `function_group_name`. Both may be given when they name the same group.
- * Answers the arguments with the module and its group apart, or the
- * refusal — tagged, so nothing of the caller's arguments reads as an answer.
+ * The shape of a function module's name: `function_module_name` as
+ * `GROUP|MODULE`, or the module's name with `function_group_name`, or the
+ * module's name alone. Both may be given when they name the same group.
+ * Answers the module and the group it states (`undefined` when none), or
+ * the refusal; nothing is sent.
  */
-function functionModuleArgs<A extends HandlerGetArgs>(
-  args: A,
-): { ok: true; args: A } | { ok: false; refusal: string } {
+function functionModuleShape(
+  args: HandlerGetArgs,
+):
+  | { ok: true; module: string; group: string | undefined }
+  | { ok: false; refusal: string } {
   const given =
     typeof args.function_module_name === 'string'
       ? args.function_module_name.trim()
@@ -281,11 +285,11 @@ function functionModuleArgs<A extends HandlerGetArgs>(
   const [first = '', second = ''] = named ? segments : ['', given];
   const group = named ? first.trim().toUpperCase() : separate;
   const module = second.trim();
-  if (segments.length > 2 || !group || !module) {
+  if (segments.length > 2 || (named && !group) || !module) {
     return {
       ok: false,
       refusal:
-        'FUNCTION_MODULE is named GROUP|MODULE, or with function_group_name: the function group and the module are both required',
+        'FUNCTION_MODULE is named GROUP|MODULE, with function_group_name, or alone: the module is required, and a group given is not blank',
     };
   }
   if (named && separate && separate !== group) {
@@ -294,12 +298,32 @@ function functionModuleArgs<A extends HandlerGetArgs>(
       refusal: `function_module_name names group ${group}, function_group_name names ${separate}: give the group once`,
     };
   }
+  return { ok: true, module, group: group === '' ? undefined : group };
+}
+
+/**
+ * A function module is read at its group (`functionModuleShape`): the group
+ * the caller states, else the one SAP's repository search names (one
+ * search). Answers the arguments with the module and its group apart, or
+ * the refusal — tagged, so nothing of the caller's arguments reads as an
+ * answer.
+ */
+async function functionModuleArgs<A extends HandlerGetArgs>(
+  context: HandlerContext,
+  args: A,
+): Promise<
+  { ok: true; args: A } | { ok: false; refusal: string | ToolResultLike }
+> {
+  const shape = functionModuleShape(args);
+  if (!shape.ok) return shape;
+  const found = await moduleGroupOf(context, shape.module, shape.group);
+  if (!found.ok) return { ok: false, refusal: answerFailure(found.getError()) };
   return {
     ok: true,
     args: {
       ...args,
-      function_module_name: module,
-      function_group_name: group,
+      function_module_name: shape.module,
+      function_group_name: found.getResult().value,
     },
   };
 }
@@ -368,8 +392,12 @@ async function dispatchHandlerGet(
       part === 'draft' ||
       part === 'size')
   ) {
-    const named = functionModuleArgs(read);
-    if (!named.ok) return return_error(new Error(named.refusal));
+    const named = await functionModuleArgs(context, read);
+    if (!named.ok) {
+      return typeof named.refusal === 'string'
+        ? return_error(new Error(named.refusal))
+        : named.refusal;
+    }
     read = named.args;
   }
 
@@ -491,12 +519,20 @@ function handlerGetRules(variant: AbapSystemKind) {
         part === 'draft' ||
         part === 'size')
     ) {
-      const named = functionModuleArgs(routed);
-      if (!named.ok) {
-        refuse(named.refusal, 'function_module_name');
+      // The shape alone: a module named without its group is read at the
+      // group the search names, when the call runs.
+      const shape = functionModuleShape(routed);
+      if (!shape.ok) {
+        refuse(shape.refusal, 'function_module_name');
         return;
       }
-      routed = named.args;
+      routed = {
+        ...routed,
+        function_module_name: shape.module,
+        ...(shape.group === undefined
+          ? {}
+          : { function_group_name: shape.group }),
+      };
     }
     const hasSource = hasSourcePart(objectType);
     if (part === 'size') {

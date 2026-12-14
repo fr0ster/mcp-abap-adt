@@ -745,7 +745,7 @@ describe('HandlerActivate: a function module and a behaviour implementation', ()
   for (const variant of VARIANTS) {
     it(
       format(
-        'a function module without its group is refused, nothing sent (%s)',
+        'a function module without its group: the repository search first, nothing else when it names none (%s)',
         variant,
       ),
       async () => {
@@ -754,12 +754,14 @@ describe('HandlerActivate: a function module and a behaviour implementation', ()
           { connection },
           { object_type: 'FUNCTION_MODULE', object_name: 'Z_FM_A' },
         );
+        assert.equal(connection.requests.length, 1);
         assert.ok(
-          textOf(answered).includes(
-            'FUNCTION_MODULE is named GROUP|MODULE in object_name, or with function_group_name',
+          connection.requests[0]?.url.startsWith(
+            '/sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=Z_FM_A&objectType=FUNC',
           ),
+          connection.requests[0]?.url,
         );
-        assert.deepStrictEqual(connection.requests, []);
+        assert.equal(answered.isError, true);
       },
     );
   }

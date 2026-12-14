@@ -263,7 +263,7 @@ describe('activation codes that need a parent are servable through the schema', 
   for (const [_argument, variant, value, offering] of cases) {
     it(
       format(
-        '%s on %s, %s without parentName: refused naming it, nothing sent',
+        '%s on %s, %s without parentName: a function module searched for its group first, any other refused naming it, nothing sent',
         _argument,
         variant,
         value,
@@ -275,6 +275,23 @@ describe('activation codes that need a parent are servable through the schema', 
           value,
           undefined,
         );
+        if (
+          value === 'FUGR/FF' ||
+          Object.entries(TYPE_NAMES).some(
+            ([name, code]) => name === value && code === 'FUGR/FF',
+          )
+        ) {
+          // The repository search alone: it names no module here.
+          assert.equal(urls.length, 1, urls.join('\n'));
+          assert.ok(
+            urls[0]?.startsWith(
+              '/sap/bc/adt/repository/informationsystem/search?operation=quickSearch&',
+            ),
+            urls[0],
+          );
+          assert.ok(urls[0]?.includes('objectType=FUNC'), urls[0]);
+          return;
+        }
         assert.deepStrictEqual(urls, []);
         assert.ok(answered.includes('objects[].parentName is required for'));
       },

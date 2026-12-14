@@ -1,5 +1,7 @@
 import * as z from 'zod';
+import { answerFailure } from '../../../lib/answer';
 import { purpose, toolDescription } from '../../../lib/description';
+import { groupedModuleName } from '../../../lib/strategies/functionModuleGroup';
 
 /**
  * GetObjectVersions Handler - read-only version history of an ABAP object.
@@ -259,12 +261,24 @@ export async function handleGetObjectVersions(
     }
 
     const client = adtClientOf(connection, logger);
+    // A function module named alone: at the group SAP's repository search
+    // names (one search), as GROUP|MODULE.
+    let named = object_name;
+    if (
+      object_type === 'function_module' &&
+      !function_group_name?.trim() &&
+      !object_name.includes('|')
+    ) {
+      const grouped = await groupedModuleName(context, object_name);
+      if (!grouped.ok) return answerFailure(grouped.getError());
+      named = grouped.getResult().value;
+    }
     let resolved: ReturnType<typeof resolveVersionedObject>;
     try {
       resolved = resolveVersionedObject(
         client,
         object_type,
-        object_name,
+        named,
         function_group_name,
       );
     } catch (e) {

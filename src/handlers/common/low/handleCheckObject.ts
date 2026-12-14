@@ -39,13 +39,16 @@ import {
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import { CHECK_KINDS, type CheckKind } from '../../../lib/adtProjections';
 import { acceptedOf } from '../../../lib/adtTypeCode';
-import { answer } from '../../../lib/answer';
+import { answer, answerFailure } from '../../../lib/answer';
 import { createAdtClient, variantOf } from '../../../lib/clients';
 import { checkTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { analyseCheckTool } from '../../../lib/strategies/checkRun';
 import { detailOf } from '../../../lib/strategies/detail';
-import { inCheckedGroupOn } from '../../../lib/strategies/functionModuleGroup';
+import {
+  inCheckedGroupOn,
+  withModuleGroup,
+} from '../../../lib/strategies/functionModuleGroup';
 import { project, terseCheck } from '../../../lib/strategies/projections';
 import { resultsFor } from '../../../lib/strategies/resultSets';
 import { return_error } from '../../../lib/utils';
@@ -126,7 +129,20 @@ export async function checkObject(
   args: Omit<CheckObjectArgs, 'object_type'> & { object_type: CheckKind },
 ) {
   const { connection, logger } = context;
-  const { object_name, object_type, version = 'active', source_code } = args;
+  // A function module named alone: under the group the repository search
+  // names (one search), as GROUP|MODULE.
+  const grouped = await withModuleGroup(
+    context,
+    { ...args, object_name: args.object_name ?? '' },
+    args.object_type === 'function_module' && Boolean(args.object_name),
+  );
+  if (!grouped.ok) return answerFailure(grouped.getError());
+  const {
+    object_name,
+    object_type,
+    version = 'active',
+    source_code,
+  } = grouped.getResult().value;
 
   if (!object_name || !object_type) {
     return return_error(new Error('object_name and object_type are required'));

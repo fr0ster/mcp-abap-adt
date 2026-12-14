@@ -25,7 +25,11 @@ import {
   sourcePartRefusalAnswer,
   writableIncludeOf,
 } from '@mcp-abap-adt/lib/compact-shared';
-import type { HandlerContext } from '@mcp-abap-adt/lib/handlers';
+import {
+  answerFailure,
+  type HandlerContext,
+  moduleGroupOf,
+} from '@mcp-abap-adt/lib/handlers';
 import {
   type EditArg,
   parsedEditsOf,
@@ -80,17 +84,10 @@ export async function handleHandlerUpdatePartial(
   const type = COMPACT_SOURCE_PART_ADT_TYPES[args.object_type];
   let object: Parameters<typeof updateUnderHandle>[1]['object'];
   if (type === 'FUGR/FF') {
-    // The schema requires the group with a function module.
-    if (args.function_group_name === undefined) {
-      return return_error(
-        new Error('function_group_name is required for a function module'),
-      );
-    }
-    object = {
-      type,
-      name,
-      group: args.function_group_name.toUpperCase(),
-    };
+    // The group given, else the one SAP's repository search names.
+    const found = await moduleGroupOf(context, name, args.function_group_name);
+    if (!found.ok) return answerFailure(found.getError());
+    object = { type, name, group: found.getResult().value };
   } else {
     object = { type, name };
   }

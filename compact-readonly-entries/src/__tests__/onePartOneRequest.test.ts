@@ -330,12 +330,18 @@ describe('compact HandlerGet: one part, one request', () => {
       });
     });
 
+    it('no group: the repository search names it first', async () => {
+      const { sent } = await run('document', {
+        object_type: 'FUNCTION_MODULE',
+        function_module_name: 'FM_A',
+      });
+      assert.equal(
+        sent[0],
+        'GET /sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=FM_A&objectType=FUNC',
+      );
+    });
+
     for (const [_label, names, words] of [
-      [
-        'no group',
-        { function_module_name: 'FM_A' },
-        'FUNCTION_MODULE is named GROUP|MODULE, or with function_group_name',
-      ],
       [
         'two groups',
         { function_module_name: 'FUGR_A|FM_A', function_group_name: 'FUGR_B' },
@@ -344,12 +350,12 @@ describe('compact HandlerGet: one part, one request', () => {
       [
         'an empty half',
         { function_module_name: '|FM_A' },
-        'FUNCTION_MODULE is named GROUP|MODULE, or with function_group_name',
+        'FUNCTION_MODULE is named GROUP|MODULE, with function_group_name, or alone',
       ],
       [
         'more than one |',
         { function_module_name: 'FUGR_A|FM_A|EXTRA' },
-        'FUNCTION_MODULE is named GROUP|MODULE, or with function_group_name',
+        'FUNCTION_MODULE is named GROUP|MODULE, with function_group_name, or alone',
       ],
     ] satisfies [string, Record<string, unknown>, string][]) {
       it(format('%s: refused before any request', _label), async () => {

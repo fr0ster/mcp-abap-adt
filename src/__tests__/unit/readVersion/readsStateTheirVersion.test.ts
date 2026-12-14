@@ -316,7 +316,6 @@ const NO_OBJECT_READ: Readonly<Record<string, string>> = {
   RunATC: 'runs ATC or reads its findings',
   RunCdsUnitTest: 'runs ABAP Unit or reads a run',
   RunFunctionGroupUnitTest: 'runs ABAP Unit or reads a run',
-  RunFunctionModuleUnitTest: 'runs ABAP Unit or reads a run',
   RunProgramUnitTest: 'runs ABAP Unit or reads a run',
   RuntimeAnalyzeProfilerTrace:
     'reads or runs runtime dumps, traces, feeds or messages',
@@ -490,6 +489,13 @@ function requiredOf(
   const listed = listedJson(schema);
   for (const name of declaredRequired(schema)) {
     args[name] = sampleOf(listed.properties?.[name]);
+  }
+  // A function module's group is optional (the repository search names it
+  // when absent): the sample names it, so its reads are the object's.
+  if (listed.properties?.function_group_name !== undefined) {
+    args.function_group_name ??= sampleOf(
+      listed.properties.function_group_name,
+    );
   }
   return args;
 }

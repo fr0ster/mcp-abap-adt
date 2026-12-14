@@ -126,7 +126,10 @@ export function activationParentDescription(
     codes === undefined || codes.includes(FUNCTION_GROUP_TEXTS)
       ? ' With PROG/PX, the function group whose text elements are activated.'
       : '';
-  return `The function group the object belongs to; its address is built from it. Required for ${codesWithNames(parented, codes === undefined ? ACTIVATION_NAMES[variant] : [])}.${texts}`;
+  const module = parented.includes('FUGR/FF')
+    ? ' A function module (FUGR/FF) may leave it out: then the group the repository search names.'
+    : '';
+  return `The function group the object belongs to; its address is built from it. Required for ${codesWithNames(parented, codes === undefined ? ACTIVATION_NAMES[variant] : [])}.${module}${texts}`;
 }
 
 /** One object of a group request, as a tool's argument names it. */

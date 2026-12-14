@@ -142,19 +142,32 @@ describe('compact covers what the low set did', () => {
     );
   }
 
-  it('a function module is named GROUP|MODULE for validate and check', async () => {
-    for (const tool of ['HandlerValidate', 'HandlerCheckRun']) {
-      const answered = await call(tool, {
-        object_type: 'FUNCTION_MODULE',
-        object_name: 'FM_A',
-        // A validation states a description (SAP answers 400 without one):
-        // given, so the name's form is what is refused.
-        ...(tool === 'HandlerValidate' ? { description: 'Text' } : {}),
-      });
-      assert.equal(answered.isError, true);
-      assert.ok(answered.text.includes('GROUP|FM_NAME'));
-      assert.equal(answered.sent, 0);
-    }
+  it('a new function module is named GROUP|MODULE for validate; check takes it alone and searches its group', async () => {
+    // A validation names a module that does not exist yet: its group is the
+    // caller's.
+    const validated = await call('HandlerValidate', {
+      object_type: 'FUNCTION_MODULE',
+      object_name: 'FM_A',
+      // A validation states a description (SAP answers 400 without one):
+      // given, so the name's form is what is refused.
+      description: 'Text',
+    });
+    assert.equal(validated.isError, true);
+    assert.ok(validated.text.includes('GROUP|FM_NAME'));
+    assert.equal(validated.sent, 0);
+    // A check reads an existing module: the repository search first.
+    const connection = recordingConnection();
+    await call(
+      'HandlerCheckRun',
+      { object_type: 'FUNCTION_MODULE', object_name: 'FM_A' },
+      connection,
+    );
+    assert.ok(
+      connection.requests[0]?.url.startsWith(
+        '/sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=FM_A&objectType=FUNC',
+      ),
+      connection.requests[0]?.url,
+    );
   });
 
   it('HandlerCreate FUNCTION_GROUP sends no read-back after the interface 400 — the 400 is the answer', async () => {
@@ -211,7 +224,7 @@ describe('compact covers what the low set did', () => {
   it('HandlerActivate no longer names a low tool', async () => {
     const answered = await call('HandlerActivate', {
       object_type: 'FUNCTION_MODULE',
-      object_name: 'FM_A',
+      object_name: 'FM_A/B|C|D',
     }).catch((error: Error) => ({ text: error.message }));
     assert.ok(answered.text.includes('function_group_name'));
     assert.doesNotMatch(answered.text, /\w+Low\b/);

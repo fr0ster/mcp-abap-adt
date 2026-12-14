@@ -208,7 +208,7 @@ describe('UpdateSourcePart: refused before any request', () => {
     assert.deepStrictEqual(connection.requests, []);
   });
 
-  it('a function module without its group: refused, nothing sent', async () => {
+  it('a function module without its group: the repository search first, nothing else when it names none', async () => {
     const connection = connectionOn('onprem');
     const answer = await call(connection, {
       ...CALL,
@@ -217,7 +217,13 @@ describe('UpdateSourcePart: refused before any request', () => {
       include: '/sap/bc/adt/functions/groups/zfg/fmodules/z_fm/source/main',
     });
     assert.equal(answer.isError, true);
-    assert.deepStrictEqual(connection.requests, []);
+    assert.equal(connection.requests.length, 1);
+    assert.ok(
+      connection.requests[0]?.url.startsWith(
+        '/sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=Z_FM&objectType=FUNC',
+      ),
+      connection.requests[0]?.url,
+    );
   });
 
   it('a transport_request outside the allowed requests: request_not_allowed, nothing sent', async () => {

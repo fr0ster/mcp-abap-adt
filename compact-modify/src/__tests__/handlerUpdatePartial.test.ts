@@ -660,14 +660,6 @@ describe('HandlerUpdatePartial: the schema', () => {
     ['without lock_handle', { lock_handle: undefined }],
     ['with a blank lock_handle', { lock_handle: '  ' }],
     [
-      'a function module without function_group_name',
-      {
-        object_type: 'FUNCTION_MODULE',
-        object_name: 'z_fm',
-        include: `${FM_URL}/source/main`,
-      },
-    ],
-    [
       'a part edit without its lines',
       { edits: [{ relative_to: 'part', diff: CHANGE_LINE_3.diff }] },
     ],
@@ -686,6 +678,20 @@ describe('HandlerUpdatePartial: the schema', () => {
       assert.deepStrictEqual(ours.sent, []);
     });
   }
+
+  it('a function module without function_group_name passes the schema: its group comes from the repository search', () => {
+    for (const variant of ['onprem', 'cloud'] as const) {
+      const schema = schemaOn(TOOL_DEFINITION, variant);
+      const parsed = schema.safeParse(
+        callOf(CLASS_ROW, {
+          object_type: 'FUNCTION_MODULE',
+          object_name: 'z_fm',
+          include: `${FM_URL}/source/main`,
+        }),
+      );
+      assert.equal(parsed.success, true, variant);
+    }
+  });
 
   it('names lock_handle required and takes no activate, on both variants', () => {
     for (const variant of ['onprem', 'cloud'] as const) {

@@ -158,7 +158,7 @@ describe('GetSourcePart: refused before any request', () => {
     });
   }
 
-  it('a function module without its group: refused, nothing sent', async () => {
+  it('a function module without its group: the repository search first, nothing else when it names none', async () => {
     const connection = recordingConnection();
     declareSystemKind(connection, 'onprem');
     const answer = await call(connection, {
@@ -167,7 +167,13 @@ describe('GetSourcePart: refused before any request', () => {
       targets: [{ address: { type: 'FUGR/FF', name: 'Z_FG_RUN' } }],
     });
     assert.equal(answer.isError, true);
-    assert.deepStrictEqual(connection.requests, []);
+    assert.equal(connection.requests.length, 1);
+    assert.ok(
+      connection.requests[0]?.url.startsWith(
+        '/sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=Z_FG_RUN&objectType=FUNC',
+      ),
+      connection.requests[0]?.url,
+    );
   });
 });
 

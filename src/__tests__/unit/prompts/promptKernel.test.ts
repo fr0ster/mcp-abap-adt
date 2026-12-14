@@ -202,14 +202,14 @@ describe('renderInstruction', () => {
       ['function_module_name', { from: 'user', value: 'SOME_MODULE' }],
     ]);
     const names = step.stillToFill.map(({ name }) => name);
-    assert.ok(names.includes('function_group_name'));
+    assert.ok(names.includes('source_code'));
     assert.ok(!names.includes('function_module_name'));
     const text = renderInstruction({
       headline: 'Update the FUNCTION_MODULE "SOME_MODULE".',
       steps: [step],
       notes: [],
     });
-    const description = tool.inputSchema.shape.function_group_name?.description;
+    const description = tool.inputSchema.shape.source_code?.description;
     assert.ok(description);
     assert.ok(
       text.includes(
@@ -220,7 +220,7 @@ describe('renderInstruction', () => {
           .join(', ')}.`,
       ),
     );
-    assert.ok(text.includes(`function_group_name (${description})`));
+    assert.ok(text.includes(`source_code (${description})`));
   });
 });
 
@@ -312,13 +312,13 @@ describe('requiredArguments', () => {
     assert.ok(!names.includes('wait'));
   });
 
-  it("names UpdateFunctionModule's function_group_name with its description", () => {
+  it("names UpdateFunctionModule's source_code with its description", () => {
     const tool = toolOf(fullOnprem, 'UpdateFunctionModule');
     const found = requiredArguments(tool).find(
-      ({ name }) => name === 'function_group_name',
+      ({ name }) => name === 'source_code',
     );
     assert.ok(found);
-    const description = tool.inputSchema.shape.function_group_name?.description;
+    const description = tool.inputSchema.shape.source_code?.description;
     assert.ok(description);
     assert.equal(found.description, description);
   });

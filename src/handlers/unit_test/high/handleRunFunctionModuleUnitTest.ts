@@ -12,12 +12,15 @@ import { RUNNER_FIELD, SCOPE_FIELD, WAIT_FIELD } from '../shared/runner';
  * read on premise and on the cloud).
  */
 
-import { answer } from '../../../lib/answer';
+import { answer, answerFailure } from '../../../lib/answer';
 import { toolDescription } from '../../../lib/description';
 import { unitTestRun } from '../../../lib/description/runs';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { detailOf } from '../../../lib/strategies/detail';
-import { inCheckedGroup } from '../../../lib/strategies/functionModuleGroup';
+import {
+  inCheckedGroup,
+  moduleGroupOf,
+} from '../../../lib/strategies/functionModuleGroup';
 import { return_error } from '../../../lib/utils';
 import { runnerOf, runnerWaitOf, scopeOf } from '../shared/runner';
 import { projectSync, runTestsSync } from '../shared/runSync';
@@ -39,7 +42,7 @@ export const TOOL_DEFINITION = {
       .string()
       .optional()
       .describe(
-        'Function group holding the function module; required by runner sync.',
+        'Function group holding the function module, used by runner sync; without it, the group the repository search names.',
       ),
     runner: RUNNER_FIELD,
     wait: WAIT_FIELD,
@@ -87,14 +90,15 @@ async function answeredRunFunctionModuleUnitTest(
   const detail = detailOf(args);
   const runOptions = { scope: scopeOf(args.scope) };
   if (runner === 'sync') {
-    const functionGroupName = args.function_group_name;
-    if (!functionGroupName) {
-      return return_error(
-        new Error(
-          'function_group_name is required with runner sync: the synchronous run addresses the module under its function group',
-        ),
-      );
-    }
+    // The synchronous run addresses the module under its group: the one
+    // given, else the one SAP's repository search names (one search).
+    const found = await moduleGroupOf(
+      context,
+      args.function_module_name,
+      args.function_group_name,
+    );
+    if (!found.ok) return answerFailure(found.getError());
+    const functionGroupName = found.getResult().value;
     return answer(
       { tool: 'RunFunctionModuleUnitTest', detail },
       () =>

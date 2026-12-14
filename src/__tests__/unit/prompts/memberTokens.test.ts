@@ -106,7 +106,7 @@ describe('a token names its member with the arguments it takes', () => {
     assert.equal(activateToken('CLASS'), 'CLASS');
     assert.equal(
       activateToken('FUNCTION_MODULE'),
-      'FUNCTION_MODULE(object_name* as GROUP|MODULE, or object_name* with function_group_name*)',
+      'FUNCTION_MODULE(object_name* as GROUP|MODULE, with function_group_name*, or alone)',
     );
   });
 });

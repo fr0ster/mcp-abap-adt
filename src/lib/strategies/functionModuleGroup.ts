@@ -39,6 +39,8 @@
  * the group it states differs (measured).
  */
 
+import { utilDocuments } from '@mcp-abap-adt/adt-clients';
+import { analyseException, utilSearchHits } from '@mcp-abap-adt/adt-strategies';
 import type {
   IAdtError,
   IAdtFailure,
@@ -61,7 +63,12 @@ import {
 import { readFunctionModuleMetadata } from './metadataReads';
 import { type AdtReading, parseStructure } from './reading';
 import { withStep } from './step';
-import { failed, type StepError, type StepResponse } from './stepResponse';
+import {
+  failed,
+  type StepError,
+  type StepResponse,
+  succeeded,
+} from './stepResponse';
 
 /** The step a group check's failure arose at. */
 export const GROUP_CHECK_STEP = 'check function group';
@@ -292,5 +299,194 @@ export async function checkModuleReferences(
     context,
     () => checkInEnvelopes(context, modules),
     () => checkOneByOne(context, modules),
+  );
+}
+
+/** The step a group search's failure arose at. */
+export const GROUP_SEARCH_STEP = 'find function group';
+
+/** The code of the refusal: the repository search names no such module. */
+export const FUNCTION_MODULE_NOT_FOUND = 'FUNCTION_MODULE_NOT_FOUND';
+
+/** The address segment before a function module's group in its ADT URI. */
+const GROUPS_SEGMENT = '/functions/groups/';
+
+/**
+ * The group a function module hit's ADT URI names —
+ * `…/functions/groups/<group>/fmodules/<module>` —, upper-cased and
+ * decoded; `undefined` when the URI is not one. Plain code, no pattern.
+ */
+export function groupOfModuleUri(uri: string): string | undefined {
+  const at = uri.indexOf(GROUPS_SEGMENT);
+  if (at < 0) return undefined;
+  const rest = uri.slice(at + GROUPS_SEGMENT.length);
+  const end = rest.indexOf('/');
+  if (end <= 0 || !rest.slice(end).startsWith('/fmodules/')) return undefined;
+  return decodeURIComponent(rest.slice(0, end)).toUpperCase();
+}
+
+/**
+ * The function group holding `module`, as SAP's repository search names it:
+ * one quick search for the module's exact name with the function module
+ * search name (`FUNC`, its code `FUGR/FF`). The quick search matches the name as given — a name
+ * without `*` finds that name alone (measured on premise, 2026-12-14) —, and
+ * a hit's URI names the group (`groupOfModuleUri`). SAP's failure as it
+ * came; a refusal of ours, {@link FUNCTION_MODULE_NOT_FOUND}, when the
+ * search names no function module of that name. Every failure carries
+ * {@link GROUP_SEARCH_STEP}.
+ */
+export async function searchedGroupOn(
+  client: IServerAdtClient,
+  module: string,
+): Promise<StepResponse<string>> {
+  const name = module.trim().toUpperCase();
+  const answered = await client
+    .getUtils({ ...utilDocuments, search: utilSearchHits })
+    .search(
+      { query: name, objectType: MODULE_SEARCH_TYPE },
+      {
+        analyse: analyseException,
+      },
+    );
+  if (!answered.ok) {
+    return failed(
+      withStep(answered.getError(), GROUP_SEARCH_STEP),
+      'groupSearch',
+    );
+  }
+  for (const hit of answered.getResult().value) {
+    if (hit.name.toUpperCase() !== name || hit.uri === undefined) continue;
+    const group = groupOfModuleUri(hit.uri);
+    if (group !== undefined) return succeeded(group, 'groupSearch');
+  }
+  return failed(
+    withStep(
+      {
+        origin: 'refusal',
+        code: FUNCTION_MODULE_NOT_FOUND,
+        message: `SAP's repository search names no function module ${name}, so its function group is not known; only the search was sent. Give the module's function group, or check the name.`,
+      },
+      GROUP_SEARCH_STEP,
+    ),
+    'groupSearch',
+  );
+}
+
+/**
+ * The search name of a function module: `FUNC`, the alias of its code
+ * `FUGR/FF` in the object types list of every variant.
+ */
+const MODULE_SEARCH_TYPE = 'FUNC';
+
+/** The group search on the context's client (`searchedGroupOn`). */
+export function searchedGroup(
+  context: HandlerContext,
+  module: string,
+): Promise<StepResponse<string>> {
+  return searchedGroupOn(
+    createAdtClient(context.connection, context.logger),
+    module,
+  );
+}
+
+/**
+ * The group of a function module the caller named: `given` when it is
+ * stated (not blank), else the one the repository search names
+ * (`searchedGroup`). A tool that takes a function module takes it with or
+ * without its group: the group the caller gives is checked against the
+ * module's metadata as before; the group the search names is SAP's own.
+ */
+export async function moduleGroupOf(
+  context: HandlerContext,
+  module: string,
+  given: string | undefined,
+): Promise<StepResponse<string>> {
+  if (given !== undefined && given.trim() !== '') {
+    return succeeded(given.trim().toUpperCase(), 'groupGiven');
+  }
+  return searchedGroup(context, module);
+}
+
+/**
+ * A function module's name as a tool takes it, `GROUP|MODULE` or the module
+ * alone: its group (`undefined` when the name gives none) and its module.
+ * More than one `|`, or an empty part, is not a module name: `undefined`.
+ */
+export function splitModuleName(
+  name: string,
+): { readonly group: string | undefined; readonly module: string } | undefined {
+  const parts = name.split('|');
+  if (parts.length === 1) {
+    const module = parts[0]?.trim() ?? '';
+    return module === '' ? undefined : { group: undefined, module };
+  }
+  const [group, module] = parts;
+  if (parts.length !== 2 || !group?.trim() || !module?.trim()) return undefined;
+  return { group: group.trim(), module: module.trim() };
+}
+
+/**
+ * `GROUP|MODULE` for a function module named with or without its group: as
+ * given when it names one, else with the group the repository search names.
+ */
+export async function groupedModuleName(
+  context: HandlerContext,
+  name: string,
+): Promise<StepResponse<string>> {
+  const split = splitModuleName(name);
+  if (split === undefined) return succeeded(name, 'groupGiven');
+  const group = await moduleGroupOf(context, split.module, split.group);
+  if (!group.ok) return group;
+  return succeeded(
+    `${group.getResult().value}|${split.module.toUpperCase()}`,
+    'groupGiven',
+  );
+}
+
+/**
+ * `args` with a function module's `object_name` named `GROUP|MODULE`: as
+ * given unless `isModule` and the name gives no group, else with the group
+ * the repository search names (`groupedModuleName`). The search's failure
+ * as it came.
+ */
+export async function withModuleGroup<
+  A extends { readonly object_name: string },
+>(
+  context: HandlerContext,
+  args: A,
+  isModule: boolean,
+): Promise<StepResponse<A>> {
+  if (!isModule || args.object_name.includes('|')) {
+    return succeeded(args, 'groupGiven');
+  }
+  const named = await groupedModuleName(context, args.object_name);
+  if (!named.ok) return named;
+  return succeeded(
+    { ...args, object_name: named.getResult().value },
+    'groupGiven',
+  );
+}
+
+/**
+ * `args` with `function_group_name` stated: as given when the caller named
+ * the group, else the group the repository search names for `module` (one
+ * search, `moduleGroupOf`). Without a module name nothing is searched:
+ * `args` as given, for the tool's own refusal.
+ */
+export async function withFunctionGroupName<
+  A extends { readonly function_group_name?: string | undefined },
+>(
+  context: HandlerContext,
+  args: A,
+  module: string | undefined,
+): Promise<StepResponse<A>> {
+  if (args.function_group_name?.trim() || !module?.trim()) {
+    return succeeded(args, 'groupGiven');
+  }
+  const found = await moduleGroupOf(context, module, undefined);
+  if (!found.ok) return found;
+  return succeeded(
+    { ...args, function_group_name: found.getResult().value },
+    'groupGiven',
   );
 }

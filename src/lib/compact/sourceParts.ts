@@ -141,7 +141,9 @@ export function handlerGetPartialDefinitionFor(
       ),
       function_group_name: nonBlankText(
         'function_group_name must not be blank',
-      ).describe('Enclosing function group. Required for a function module.'),
+      ).describe(
+        'Enclosing function group of a function module; without it, the group the repository search names.',
+      ),
       version: SOURCE_PART_SHAPE.version,
       targets: SOURCE_PART_SHAPE.targets
         .min(1)
@@ -170,15 +172,6 @@ export function handlerGetPartialDefinitionFor(
           args.targets.length !== 1
         ) {
           refuse('a line range requires exactly one target', 'targets');
-        }
-        if (
-          args.object_type === 'FUNCTION_MODULE' &&
-          args.function_group_name === undefined
-        ) {
-          refuse(
-            'function_group_name is required for a function module',
-            'function_group_name',
-          );
         }
         return;
       }
@@ -290,61 +283,50 @@ export function handlerUpdatePartialDefinitionFor(
   values: readonly string[] = COMPACT_PARTIAL_TYPES,
 ) {
   const members = COMPACT_PARTIAL_TYPES.filter((type) => values.includes(type));
-  const inputSchema = z
-    .object({
-      object_type: z
-        .enum(members)
-        .describe('ABAP object type, as the part was read.'),
-      object_name: requiredText('object_name is required').describe(
-        'ABAP object name, as the part was read.',
+  const inputSchema = z.object({
+    object_type: z
+      .enum(members)
+      .describe('ABAP object type, as the part was read.'),
+    object_name: requiredText('object_name is required').describe(
+      'ABAP object name, as the part was read.',
+    ),
+    function_group_name: nonBlankText(
+      'function_group_name must not be blank',
+    ).describe(
+      'Enclosing function group of a function module; without it, the group the repository search names.',
+    ),
+    include: z
+      .string()
+      .describe(
+        "The include HandlerGetPartial gave the part in (its include): of a class its main source or a local include; of an interface, a program or a function module its own source; of an include the include; of a function group one of its includes. A program's include and a function module are written under their own type.",
       ),
-      function_group_name: nonBlankText(
-        'function_group_name must not be blank',
-      ).describe('Enclosing function group. Required for a function module.'),
-      include: z
-        .string()
-        .describe(
-          "The include HandlerGetPartial gave the part in (its include): of a class its main source or a local include; of an interface, a program or a function module its own source; of an include the include; of a function group one of its includes. A program's include and a function module are written under their own type.",
-        ),
-      source_hash: z
-        .string()
-        .describe(
-          'The source_hash of the version the diff rests on: as HandlerGetPartial gave it, or as this tool gave it after a change not yet activated.',
-        ),
-      version: z
-        .enum(['active', 'inactive'])
-        .default('active')
-        .optional()
-        .describe(
-          "The version the diff rests on: active (default), or inactive for one's own unactivated change.",
-        ),
-      edits: z
-        .array(editField())
-        .describe('The edits to apply, at least one, each to its own place.'),
-      lock_handle: requiredText(
-        'lock_handle is required: lock the object first and pass the handle the lock gave.',
-      ).describe(
-        "The handle of the lock held on the include's object: the class for any of its includes; the program, interface, include or function module for its own source; for an include of a function group the include, locked as FUNCTION_INCLUDE with its function_group_name.",
+    source_hash: z
+      .string()
+      .describe(
+        'The source_hash of the version the diff rests on: as HandlerGetPartial gave it, or as this tool gave it after a change not yet activated.',
       ),
-      transport_request: z
-        .string()
-        .optional()
-        .describe(
-          'Transport request number, not a task. Required for transportable packages.',
-        ),
-    })
-    .superRefine((args, ctx) => {
-      if (
-        args.object_type === 'FUNCTION_MODULE' &&
-        args.function_group_name === undefined
-      ) {
-        ctx.addIssue({
-          code: 'custom',
-          message: 'function_group_name is required for a function module',
-          path: ['function_group_name'],
-        });
-      }
-    });
+    version: z
+      .enum(['active', 'inactive'])
+      .default('active')
+      .optional()
+      .describe(
+        "The version the diff rests on: active (default), or inactive for one's own unactivated change.",
+      ),
+    edits: z
+      .array(editField())
+      .describe('The edits to apply, at least one, each to its own place.'),
+    lock_handle: requiredText(
+      'lock_handle is required: lock the object first and pass the handle the lock gave.',
+    ).describe(
+      "The handle of the lock held on the include's object: the class for any of its includes; the program, interface, include or function module for its own source; for an include of a function group the include, locked as FUNCTION_INCLUDE with its function_group_name.",
+    ),
+    transport_request: z
+      .string()
+      .optional()
+      .describe(
+        'Transport request number, not a task. Required for transportable packages.',
+      ),
+  });
   return {
     description: toolDescription({
       purpose: pairsPurpose(

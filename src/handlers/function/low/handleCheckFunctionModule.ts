@@ -17,13 +17,16 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
 
 import { functionModuleDocuments } from '@mcp-abap-adt/adt-clients';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
-import { answer } from '../../../lib/answer';
+import { answer, answerFailure } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import { checkTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { analyseCheckTool } from '../../../lib/strategies/checkRun';
 import { detailOf } from '../../../lib/strategies/detail';
-import { inCheckedGroup } from '../../../lib/strategies/functionModuleGroup';
+import {
+  inCheckedGroup,
+  withFunctionGroupName,
+} from '../../../lib/strategies/functionModuleGroup';
 import { project, terseCheck } from '../../../lib/strategies/projections';
 import { resultsFor } from '../../../lib/strategies/resultSets';
 import { return_error } from '../../../lib/utils';
@@ -36,7 +39,12 @@ export const TOOL_DEFINITION = {
     object: 'an ABAP function module of a function group',
   }),
   inputSchema: z.object({
-    function_group_name: z.string().describe('Function group name'),
+    function_group_name: z
+      .string()
+      .optional()
+      .describe(
+        'Function group name. Optional: without it, the group the repository search names.',
+      ),
     function_module_name: z.string().describe('Function module name'),
     version: z
       .enum(['active', 'inactive'])
@@ -52,8 +60,16 @@ type CheckFunctionModuleArgs = z.output<typeof TOOL_DEFINITION.inputSchema>;
 
 export async function handleCheckFunctionModule(
   context: HandlerContext,
-  args: CheckFunctionModuleArgs,
+  given: CheckFunctionModuleArgs,
 ) {
+  // Without a group, the one SAP's repository search names (one search).
+  const grouped = await withFunctionGroupName(
+    context,
+    given,
+    given.function_module_name,
+  );
+  if (!grouped.ok) return answerFailure(grouped.getError());
+  const args = grouped.getResult().value;
   const { connection, logger } = context;
   const { function_group_name, function_module_name, version } = args;
 

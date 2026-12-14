@@ -324,7 +324,7 @@ describe('Run* tools with runner sync: one request, the finished result', () => 
     assert.equal(connection.requests.length, 1);
   });
 
-  it('a function module with runner sync and no function group is refused before any request', async () => {
+  it('a function module with runner sync and no function group: the repository search first, nothing else when it names none', async () => {
     const connection = recordingConnection();
 
     const result: any = await handleRunFunctionModuleUnitTest(
@@ -333,10 +333,12 @@ describe('Run* tools with runner sync: one request, the finished result', () => 
     );
 
     assert.equal(result.isError, true);
+    assert.equal(connection.requests.length, 1);
     assert.ok(
-      result.content[0].text.includes('function_group_name is required'),
+      connection.requests[0]?.url.startsWith(
+        '/sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=Z_FM_X&objectType=FUNC',
+      ),
     );
-    assert.equal(connection.requests.length, 0);
   });
 
   for (const [_name, call, args] of [

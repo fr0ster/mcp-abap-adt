@@ -34,6 +34,7 @@ export {
   type GroupActivation,
   handleActivateObject,
   handleActivateObjectOnce,
+  withModuleParents,
 } from '../../handlers/common/low/handleActivateObject.js';
 export {
   chainCreateRefusal,

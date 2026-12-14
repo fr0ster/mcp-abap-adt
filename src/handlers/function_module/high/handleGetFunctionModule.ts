@@ -1,7 +1,7 @@
 import { functionModuleDocuments, wireItself } from '@mcp-abap-adt/adt-clients';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import * as z from 'zod';
-import { answer } from '../../../lib/answer';
+import { answer, answerFailure } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import {
   purpose,
@@ -26,6 +26,7 @@ import {
 import {
   inCheckedGroupOn,
   inGroupStated,
+  moduleGroupOf,
 } from '../../../lib/strategies/functionModuleGroup';
 import { readFunctionModuleMetadata } from '../../../lib/strategies/metadataReads';
 import type { AdtReading } from '../../../lib/strategies/reading';
@@ -48,7 +49,10 @@ export const TOOL_DEFINITION = {
     function_module_name: z.string().describe('Function module name.'),
     function_group_name: z
       .string()
-      .describe('Function group containing the function module.'),
+      .optional()
+      .describe(
+        'Function group containing the function module. Optional: without it, the group the repository search names is read.',
+      ),
     part: READ_PART_SIZED_FIELD,
     version: READ_VERSION_FIELD,
     ...SOURCE_RANGE_SHAPE,
@@ -67,12 +71,17 @@ export async function handleGetFunctionModule(
     function_group_name,
     version = 'active',
   } = args;
-  if (!function_module_name || !function_group_name)
-    return return_error(
-      new Error('function_module_name and function_group_name are required'),
-    );
+  if (!function_module_name)
+    return return_error(new Error('function_module_name is required'));
+  // Without a group, the one SAP's repository search names (one search).
+  const group = await moduleGroupOf(
+    context,
+    function_module_name,
+    function_group_name,
+  );
+  if (!group.ok) return answerFailure(group.getError());
   const functionModuleName = function_module_name.toUpperCase();
-  const functionGroupName = function_group_name.toUpperCase();
+  const functionGroupName = group.getResult().value;
   const client = createAdtClient(connection, logger);
   const obj = client.getFunctionModule(resultsFor(functionModuleDocuments));
 

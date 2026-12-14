@@ -35,7 +35,7 @@ import {
 } from '@mcp-abap-adt/adt-clients';
 import { LOCK_KINDS, type LockKind } from '../../../lib/adtProjections';
 import { acceptedOf } from '../../../lib/adtTypeCode';
-import { answer } from '../../../lib/answer';
+import { answer, answerFailure } from '../../../lib/answer';
 import {
   createAdtClient,
   createOnPremAdtClient,
@@ -44,7 +44,10 @@ import {
 import { purpose, toolDescription } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { connectionForPackageLock } from '../../../lib/packageSessions';
-import { inCheckedGroupOn } from '../../../lib/strategies/functionModuleGroup';
+import {
+  inCheckedGroupOn,
+  withModuleGroup,
+} from '../../../lib/strategies/functionModuleGroup';
 import {
   analyseLock,
   analysePublicationLockAnswer,
@@ -71,7 +74,9 @@ export const TOOL_DEFINITION = {
   inputSchema: z.object({
     object_name: z
       .string()
-      .describe('Object name. For function modules, use format GROUP|FM_NAME'),
+      .describe(
+        'Object name. A function module as GROUP|FM_NAME, or its name alone: then the group the repository search names.',
+      ),
     object_type: z
       .enum([
         'class',
@@ -158,7 +163,8 @@ export function lockRequest(
     const named = groupMemberOf(object_name);
     if (named === undefined) {
       return {
-        refused: 'Function module name must be in format GROUP|FM_NAME',
+        refused:
+          'Function module name must be GROUP|FM_NAME or the module name alone',
       } as const;
     }
     [functionGroupName, functionModuleName] = named;
@@ -330,7 +336,15 @@ export async function lockObjectAnswering<A>(
   shown: (lockHandle: string) => A,
   locked: (lockHandle: string) => void = () => undefined,
 ) {
-  const request = lockRequest(context, args);
+  // A function module named alone: under the group the repository search
+  // names (one search), as GROUP|MODULE.
+  const grouped = await withModuleGroup(
+    context,
+    { ...args, object_name: args.object_name ?? '' },
+    args.object_type === 'function_module',
+  );
+  if (!grouped.ok) return answerFailure(grouped.getError());
+  const request = lockRequest(context, grouped.getResult().value);
   if ('refused' in request) return return_error(new Error(request.refused));
   return answer(
     { tool, detail: 'terse' },

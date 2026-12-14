@@ -251,7 +251,10 @@ describe('HandlerDeletionCheck is the one deletion check', () => {
 
   for (const [args, words] of [
     [{ object_type: 'CLASS' }, 'object_name is required'],
-    [{ object_type: 'FUNCTION_MODULE', object_name: 'Z_FM_A' }, 'GROUP|MODULE'],
+    [
+      { object_type: 'FUNCTION_MODULE', object_name: '|Z_FM_A' },
+      'GROUP|MODULE',
+    ],
     [
       { object_type: 'LOCAL_TYPES', object_name: 'ZCL_A' },
       'Unsupported deletion check for object_type: LOCAL_TYPES',
@@ -264,6 +267,17 @@ describe('HandlerDeletionCheck is the one deletion check', () => {
       assert.ok(textOf(answered.answer).includes(words));
     });
   }
+
+  it('a function module named alone: the repository search for its group first', async () => {
+    const answered = await check('pending', {
+      object_type: 'FUNCTION_MODULE',
+      object_name: 'Z_FM_A',
+    });
+    assert.equal(
+      answered.sent[0]?.url,
+      '/sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=Z_FM_A&objectType=FUNC',
+    );
+  });
 
   it('names no other tool', () => {
     assert.doesNotMatch(TOOL_DEFINITION.description, /Handler[A-Z]/);

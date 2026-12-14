@@ -536,7 +536,7 @@ const GET_PROPERTIES = {
     .string()
     .optional()
     .describe(
-      'Function module name: GROUP|MODULE, its function group first, or the module alone with function_group_name.',
+      'Function module name: GROUP|MODULE, its function group first; or the module alone, with function_group_name or without it: then the group the repository search names.',
     ),
   function_group_name: z
     .string()
@@ -1756,7 +1756,7 @@ const lifecycleObjectSchema = <const M extends readonly string[]>(
     .string()
     .optional()
     .describe(
-      'Object name. A function module is named GROUP|MODULE, its function group first.',
+      'Object name. A function module is named GROUP|MODULE, its function group first, or alone: then the group the repository search names.',
     ),
 });
 
@@ -1765,7 +1765,7 @@ const VALIDATE_PROPERTIES = {
     .string()
     .optional()
     .describe(
-      'Required object name. For SERVICE_BINDING this is the service binding name; a function module is named GROUP|MODULE.',
+      'Required object name. For SERVICE_BINDING this is the service binding name; a function module is named GROUP|MODULE, or alone: then the group the repository search names.',
     ),
   package_name: z
     .string()
@@ -1966,7 +1966,7 @@ function lockObject<const M extends readonly LockMember[]>(members: M) {
     // A function include is named alone, its group beside it.
     object_name: members.some((member) => member === 'FUNCTION_INCLUDE')
       ? lifecycle.object_name.describe(
-          'Object name. A function module is named GROUP|MODULE, its function group first; a function include by the include alone, its function group in function_group_name.',
+          'Object name. A function module is named GROUP|MODULE, its function group first, or alone: then the group the repository search names; a function include by the include alone, its function group in function_group_name.',
         )
       : lifecycle.object_name,
     ...LOCK_PROPERTIES,
@@ -2136,7 +2136,7 @@ function activateProperties<const M extends readonly ActivateMember[]>(
       .string()
       .optional()
       .describe(
-        'Object name (single form). A function module is named GROUP|MODULE, its function group first, or the module alone with function_group_name.',
+        'Object name (single form). A function module is named GROUP|MODULE, its function group first; or the module alone, with function_group_name or without it: then the group the repository search names.',
       ),
     function_group_name: z
       .string()
@@ -2488,7 +2488,7 @@ function systemProperties(
         said(actions, {
           search_object: "object name or mask (e.g. 'MARA*').",
           where_used:
-            "name of the object (with object_type), a function module as 'GROUP|FM_NAME'.",
+            "name of the object (with object_type), a function module as 'GROUP|FM_NAME' or its name alone.",
         }),
       ),
     object_type: z
@@ -2539,7 +2539,7 @@ function systemProperties(
           object_name: z
             .string()
             .describe(
-              "Name of the ABAP object; a function module as 'GROUP|FM_NAME'",
+              "Name of the ABAP object; a function module as 'GROUP|FM_NAME' or its name alone",
             ),
           object_type: z
             .string()

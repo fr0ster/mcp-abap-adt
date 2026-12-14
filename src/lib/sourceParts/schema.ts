@@ -54,7 +54,12 @@ const TARGET_FIELD = z.union([
 export const SOURCE_PART_SHAPE = {
   object_type: z.enum(SOURCE_PART_TYPES),
   object_name: z.string(),
-  function_group: z.string().optional().describe('Required for FUGR/FF.'),
+  function_group: z
+    .string()
+    .optional()
+    .describe(
+      'The function group of a FUGR/FF; without it, the group the repository search names.',
+    ),
   version: READ_VERSION_FIELD,
   targets: z
     .array(TARGET_FIELD)

@@ -12,11 +12,12 @@
 import type * as z from 'zod';
 import { COMPACT_DELETION_CHECK, supported } from '../../../lib/adtProjections';
 import { acceptedOf } from '../../../lib/adtTypeCode';
-import { answer } from '../../../lib/answer';
+import { answer, answerFailure } from '../../../lib/answer';
 import { createAdtClient, variantOf } from '../../../lib/clients';
 import type { compactDeletionCheckSchema } from '../../../lib/compact/compactSchemas';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { analyseDeletion } from '../../../lib/strategies/deletionRefusal';
+import { groupedModuleName } from '../../../lib/strategies/functionModuleGroup';
 import {
   project,
   terseDeletionCheck,
@@ -56,11 +57,16 @@ export async function handleDeletionCheck(
   let name = objectName.toUpperCase();
   let group: string | undefined;
   if (member === 'FUNCTION_MODULE') {
-    // A function module is named under its group: GROUP|MODULE.
-    const [g, m] = name.split('|');
+    // A function module is named under its group, GROUP|MODULE, or alone:
+    // then under the group the repository search names (one search).
+    const grouped = await groupedModuleName(context, name);
+    if (!grouped.ok) return answerFailure(grouped.getError());
+    const [g, m] = grouped.getResult().value.split('|');
     if (!g || !m) {
       return return_error(
-        new Error('A function module is named GROUP|MODULE, its group first'),
+        new Error(
+          'A function module is named GROUP|MODULE, its group first, or alone',
+        ),
       );
     }
     group = g.trim();

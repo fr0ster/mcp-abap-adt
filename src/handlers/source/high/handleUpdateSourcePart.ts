@@ -13,6 +13,7 @@
 
 import * as z from 'zod';
 import type { ProjectionVariant } from '../../../lib/adtProjections';
+import { answerFailure } from '../../../lib/answer';
 import {
   purpose,
   sourcePartUpdate,
@@ -33,6 +34,7 @@ import {
 } from '../../../lib/sourceParts/schema';
 import type { SourceObject } from '../../../lib/sourceParts/types';
 import { DETAIL_SHAPE, detailOf } from '../../../lib/strategies/detail';
+import { moduleGroupOf } from '../../../lib/strategies/functionModuleGroup';
 import { return_error } from '../../../lib/utils';
 import { byVariant } from '../../../lib/variantDefinition';
 
@@ -123,7 +125,15 @@ export async function handleUpdateSourcePart(
 ) {
   const legacy = legacyRefusal(context);
   if (legacy !== undefined) return legacy;
-  const object = sourceObjectOf(args);
+  // A function module without its group: the group SAP's repository search
+  // names (one search).
+  let group = args.function_group;
+  if (args.object_type === 'FUGR/FF' && !group?.trim()) {
+    const found = await moduleGroupOf(context, args.object_name, undefined);
+    if (!found.ok) return answerFailure(found.getError());
+    group = found.getResult().value;
+  }
+  const object = sourceObjectOf({ ...args, function_group: group });
   if (object instanceof Error) return return_error(object);
   const edits = parsedEditsOf(args.edits.map(editOf));
   if (!Array.isArray(edits)) return refusalAnswer(edits);

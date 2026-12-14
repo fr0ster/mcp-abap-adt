@@ -182,7 +182,7 @@
   {
     "group": "readonly",
     "name": "GetFunctionModule",
-    "inputs": "function_module_name*, function_group_name*, part, version",
+    "inputs": "function_module_name*, function_group_name, part, version",
     "available_in": "cloud, onprem"
   },
   {
@@ -350,7 +350,7 @@
   {
     "group": "high",
     "name": "ActivateFunctionModule",
-    "inputs": "function_module_name*, function_group_name*, detail",
+    "inputs": "function_module_name*, function_group_name, detail",
     "available_in": "cloud, onprem"
   },
   {
@@ -1022,19 +1022,19 @@
   {
     "group": "high",
     "name": "GetFunctionModule",
-    "inputs": "function_module_name*, function_group_name*, version",
+    "inputs": "function_module_name*, function_group_name, version",
     "available_in": "cloud, onprem"
   },
   {
     "group": "high",
     "name": "UpdateFunctionModule",
-    "inputs": "function_group_name*, function_module_name*, source_code*, transport_request, activate, detail",
+    "inputs": "function_group_name, function_module_name*, source_code*, transport_request, activate, detail",
     "available_in": "cloud, onprem"
   },
   {
     "group": "high",
     "name": "DeleteFunctionModule",
-    "inputs": "function_module_name*, function_group_name*, transport_request, detail",
+    "inputs": "function_module_name*, function_group_name, transport_request, detail",
     "available_in": "cloud, onprem"
   },
   {
@@ -1268,7 +1268,7 @@
   {
     "group": "high",
     "name": "GetFunctionModuleVersions",
-    "inputs": "function_module_name*, function_group_name*",
+    "inputs": "function_module_name*, function_group_name",
     "available_in": "cloud, onprem"
   },
   {
@@ -2036,7 +2036,7 @@
   {
     "group": "readonly",
     "name": "GetFunctionModuleVersions",
-    "inputs": "function_module_name*, function_group_name*",
+    "inputs": "function_module_name*, function_group_name",
     "available_in": "cloud, onprem"
   },
   {

@@ -7,7 +7,7 @@
  * trace of a patch) is dropped; one of a request in the system that is not
  * the development's is listed at the boundary as a foreign modification.
  * @arg [root] object The object the development is around, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module); give this or packages.
- * @arg [packages] array The development's packages, each with its subpackages (default the root's main package).
+ * @arg [packages] array The development's packages, each with its subpackages (default the root's main package; none for a standard root: SAP's packages are no development).
  * @arg [transports] array The development's transport requests (default those in the root's version history, where the set reads one).
  * @arg [namespace] string The development's namespace (default the root's: /NS/, Z or Y; none for standard).
  * @arg [name] string The development's name, which starts its resource's description (default the root, else the first package).
@@ -284,9 +284,11 @@ async function developmentOf(root, given) {
   let packages;
   if (Array.isArray(given?.packages)) {
     packages = await hierarchyOf(given.packages.map((name) => String(name).toUpperCase()));
-  } else if (root.package !== undefined) {
+  } else if (root.package !== undefined && namespace !== undefined) {
     packages = await hierarchyOf([await mainPackageOf(root.package)]);
   } else {
+    // A standard root (no namespace) has no development of its own: SAP's
+    // packages are not one, so none is taken and no standard object is inside.
     packages = new Set();
   }
   const transports = Array.isArray(given?.transports)

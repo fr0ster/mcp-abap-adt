@@ -178,23 +178,48 @@ for (const set of SETS) {
         ),
         [stringOf(index.candidates_uri), `${CORPUS} / dynamic call candidates`],
       ];
+      const overviewUri = stringOf(answer.overview_uri);
       const written = [...server.resources.values()]
-        .filter((resource) => resource.uri !== indexUri)
+        .filter(
+          (resource) =>
+            resource.uri !== indexUri && resource.uri !== overviewUri,
+        )
         .map((resource) => [resource.uri, resource.description ?? '']);
       assert.deepEqual(listed.sort(), written.sort());
       assert.equal(answer.written, listed.length);
-      // The answer names what it read and what each of its two resources
-      // holds, and the next scripts with their arguments ready.
-      assert.ok(
-        listOf(answer.read).some(
-          (each) =>
-            typeof each === 'string' && each.startsWith('CLAS/OC ZCL_FIX_A: '),
-        ),
-        JSON.stringify(answer.read),
-      );
+      // The answer carries counts, its resources and the next steps only:
+      // what it read is in the overview and the index, not in the answer.
+      assert.equal(answer.read, undefined);
+      assert.equal(answer.by_depth, undefined);
       assert.deepEqual(
         listOf(answer.resources).map((each) => objectOf(each).uri),
-        [indexUri, answer.candidates_uri],
+        [overviewUri, indexUri, answer.candidates_uri],
+      );
+      // The overview names each object read with the URI of its own
+      // resource, the one the index names for it.
+      assert.equal(
+        server.resources.get(overviewUri)?.description,
+        `${CORPUS} / corpus overview: the objects by role, each with the URI of its resource`,
+      );
+      const overview = resourceJson(server, overviewUri);
+      assert.deepEqual(
+        listOf(overview.objects)
+          .map(objectOf)
+          .map((entry) => [entry.object, entry.uri])
+          .sort(),
+        objects
+          .map(objectOf)
+          .map((entry) => [
+            `${stringOf(entry.object_type)} ${stringOf(entry.object_name)}`,
+            entry.uri,
+          ])
+          .sort(),
+      );
+      assert.equal(
+        listOf(answer.next)
+          .map(objectOf)
+          .some((step) => step.read === overviewUri),
+        true,
       );
       const excerptStep = listOf(answer.next)
         .map(objectOf)
@@ -695,10 +720,14 @@ for (const set of SETS) {
         'ZROOT',
         'ZSUB',
       ]);
-      assert.deepEqual(answer.by_depth, [
-        { depth: 0, objects: 1, units: 2, boundary: 0 },
-        { depth: 1, objects: 4, units: 3, boundary: 2 },
-      ]);
+      assert.equal(answer.by_depth, undefined);
+      assert.deepEqual(
+        resourceJson(server, stringOf(answer.index_uri)).by_depth,
+        [
+          { depth: 0, objects: 1, units: 2, boundary: 0 },
+          { depth: 1, objects: 4, units: 5, boundary: 1 },
+        ],
+      );
       // The walk's five, and what the development changes: the modified
       // include, and on core the enhancement it reads.
       // and the enhancements of its requests and packages (read on core).
@@ -772,8 +801,13 @@ for (const set of SETS) {
       assert.deepEqual(flags('ZSUB'), [true, false]);
       // Another package, in the namespace but in none of the requests.
       assert.deepEqual(flags('ZOTHER'), [false, true]);
-      // A standard package.
-      assert.deepEqual(flags('SAPDBZLDB'), [false, true]);
+      // A standard package, but the root's logical database: read whole with
+      // the root (its units are resources), and still not the development's.
+      assert.deepEqual(flags('SAPDBZLDB'), [false, false]);
+      assert.ok(
+        server.described('PROG SAPDBZLDB / form PUT_PERNR: full code') !==
+          undefined,
+      );
       const index = resourceJson(server, stringOf(answer.index_uri));
       assert.deepEqual(objectOf(index.development).packages, [
         'ZFIX_MAIN',
@@ -791,6 +825,51 @@ for (const set of SETS) {
           each.description?.startsWith('PROG ZOTHER / form'),
         ),
         false,
+      );
+    });
+
+    it('a standard root has no development of its own: the root and its logical database read whole, what they call one step outside, nothing further', async () => {
+      const server = new FixtureServer();
+      const answer = await corpusOf(set, server, {
+        root: { type: 'PROG', name: 'RSTDROOT' },
+        transports: [],
+      });
+      const index = resourceJson(server, stringOf(answer.index_uri));
+      // No package is the development: its own package's RSTDSIB is outside.
+      assert.deepEqual(objectOf(index.development).packages, []);
+      const flags = (name: string) => {
+        const entry = entryOf(server, answer, name);
+        return [entry.depth, entry.in_development, entry.boundary];
+      };
+      assert.deepEqual(flags('RSTDROOT'), [0, true, false]);
+      assert.deepEqual(flags('SAPDBZLDB'), [1, false, false]);
+      assert.deepEqual(flags('ZFG'), [1, false, true]);
+      assert.deepEqual(flags('RSTDSIB'), [1, false, true]);
+      // RSTDSIB is not followed: ZSUB, which it submits, is never reached.
+      assert.deepEqual(
+        listOf(index.objects)
+          .map(objectOf)
+          .map((entry) => entry.object_name)
+          .sort(),
+        ['RSTDROOT', 'RSTDSIB', 'SAPDBZLDB', 'ZFG'],
+      );
+      assert.deepEqual(index.by_depth, [
+        { depth: 0, objects: 1, units: 1, boundary: 0 },
+        { depth: 1, objects: 3, units: 2, boundary: 2 },
+      ]);
+      // The overview names each by its role.
+      const overview = resourceJson(server, stringOf(answer.overview_uri));
+      assert.deepEqual(
+        listOf(overview.objects)
+          .map(objectOf)
+          .map((entry) => [entry.role, entry.object])
+          .sort(),
+        [
+          ['function group outside', 'FUGR/F ZFG'],
+          ['logical database', 'PROG/P SAPDBZLDB'],
+          ['program outside', 'PROG/P RSTDSIB'],
+          ['root', 'PROG/P RSTDROOT'],
+        ],
       );
     });
 
@@ -814,13 +893,17 @@ for (const set of SETS) {
         'ZROOT',
         'ZSUB',
       ]);
-      assert.deepEqual(answer.by_depth, [
-        { depth: 0, objects: 1, units: 2, boundary: 0 },
-        { depth: 1, objects: 4, units: 3, boundary: 2 },
-        { depth: 2, objects: 1, units: 1, boundary: 0 },
-        { depth: 3, objects: 2, units: 1, boundary: 1 },
-        { depth: 4, objects: 1, units: 0, boundary: 1 },
-      ]);
+      assert.equal(answer.by_depth, undefined);
+      assert.deepEqual(
+        resourceJson(server, stringOf(answer.index_uri)).by_depth,
+        [
+          { depth: 0, objects: 1, units: 2, boundary: 0 },
+          { depth: 1, objects: 4, units: 5, boundary: 1 },
+          { depth: 2, objects: 1, units: 1, boundary: 0 },
+          { depth: 3, objects: 2, units: 1, boundary: 1 },
+          { depth: 4, objects: 1, units: 0, boundary: 1 },
+        ],
+      );
       // In a request of the development and in its namespace: inside.
       const deep = entryOf(server, answer, 'ZCL_DEEP');
       assert.deepEqual([deep.in_development, deep.boundary], [true, false]);
@@ -851,11 +934,15 @@ for (const set of SETS) {
         'ZROOT',
         'ZSUB',
       ]);
-      assert.deepEqual(answer.by_depth, [
-        { depth: 0, objects: 1, units: 2, boundary: 0 },
-        { depth: 1, objects: 4, units: 3, boundary: 2 },
-        { depth: 2, objects: 1, units: 1, boundary: 0 },
-      ]);
+      assert.equal(answer.by_depth, undefined);
+      assert.deepEqual(
+        resourceJson(server, stringOf(answer.index_uri)).by_depth,
+        [
+          { depth: 0, objects: 1, units: 2, boundary: 0 },
+          { depth: 1, objects: 4, units: 5, boundary: 1 },
+          { depth: 2, objects: 1, units: 1, boundary: 0 },
+        ],
+      );
       // Compact also names the enhancement it cannot read.
       // The development's enhancements no hook read answered are gaps too.
       assert.equal(answer.gaps, set === 'core' ? 3 : 5);
@@ -887,10 +974,8 @@ for (const set of SETS) {
         .filter((node) => node.boundary === true)
         .map((node) => stringOf(node.id))
         .sort();
-      assert.deepEqual(boundary, [
-        'PROG SAPDBZLDB / form PUT_PERNR',
-        'PROG ZOTHER / form F',
-      ]);
+      // The root's logical database is read whole with it: no boundary node.
+      assert.deepEqual(boundary, ['PROG ZOTHER / form F']);
       const uses = listOf(
         (
           await graphOf(
@@ -1161,7 +1246,8 @@ for (const set of SETS) {
         ),
         false,
       );
-      assert.deepEqual(answer.by_depth, [
+      assert.equal(answer.by_depth, undefined);
+      assert.deepEqual(graph.by_depth, [
         { depth: 1, targets: 1, users: 1 },
         { depth: 2, targets: 1, users: 1 },
       ]);
@@ -1370,6 +1456,30 @@ function memberOf(list: JsonValue | undefined, name: string): JsonObject {
 
 for (const set of SETS) {
   describe(`analytics/${set}/development.js: the development, its members and its marks`, () => {
+    it('a standard root has no development of its own: no package, so no member, whatever its package holds', async () => {
+      const server = new FixtureServer();
+      const answer = objectOf(
+        await runScript(
+          codeOf(set, 'development'),
+          { root: { type: 'PROG', name: 'RSTDROOT' }, transports: [] },
+          server,
+        ),
+      );
+      const resource = resourceJson(server, stringOf(answer.development_uri));
+      assert.deepEqual(objectOf(resource.development).packages, []);
+      assert.deepEqual(listOf(resource.members), []);
+      // No package of the standard hierarchy was read for it.
+      assert.equal(
+        server.calls.some(
+          (call) =>
+            call.name === 'GetPackage' ||
+            (call.name === 'HandlerGet' &&
+              JSON.stringify(call.args).includes('SAP_STD')),
+        ),
+        false,
+      );
+    });
+
     it('with SQL: lists members by kind; a mark of a request not in the system dropped, of another development at the boundary, of a task of its request counted; the requests checked in one read of E070', async () => {
       const server = new FixtureServer();
       server.sql = true;

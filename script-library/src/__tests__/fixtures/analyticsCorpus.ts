@@ -516,6 +516,39 @@ export const WALK: readonly FixtureObject[] = [
       ),
     ),
   ),
+  // A standard report: its logical database is ZLDB; it calls Z_FM and
+  // performs into RSTDSIB, a report of its own package, which submits ZSUB.
+  inPackage(
+    'SAP_STD',
+    walked(
+      'PROG/P',
+      'RSTDROOT',
+      only(
+        'PROG/PE',
+        'START-OF-SELECTION',
+        [],
+        [
+          'START-OF-SELECTION.',
+          "  CALL FUNCTION 'Z_FM'.",
+          '  PERFORM f IN PROGRAM rstdsib.',
+        ].join('\n'),
+      ),
+      'ZLDB',
+    ),
+  ),
+  inPackage(
+    'SAP_STD',
+    walked(
+      'PROG/P',
+      'RSTDSIB',
+      only(
+        'PROG/PU',
+        'F',
+        [],
+        ['FORM f.', '  SUBMIT zsub AND RETURN.', 'ENDFORM.'].join('\n'),
+      ),
+    ),
+  ),
 ];
 
 /** The units the corpus reads: every one but a method's definition. */

@@ -6,11 +6,11 @@
  * @arg [index] string The URI of a corpus index (index_uri): its classes, interfaces, programs and its function groups' function modules are the targets. Give this or targets.
  * @arg [targets] array Instead of index, the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search).
  * @arg [development] string The URI of the development the walk stays in (development.js's development_uri, or a corpus index with one); default the index's, else the one around the first target, from packages, transports and namespace. A user inside it is followed to the closure; a user outside it is shown with its call site, and its own users are not searched.
- * @arg [packages] array Without development: the development's packages, each with its subpackages (default the first target's main package).
+ * @arg [packages] array Without development: the development's packages, each with its subpackages (default the first target's main package; none for a standard target).
  * @arg [transports] array Without development: the development's transport requests (default those in the first target's version history, where the set reads one).
  * @arg [namespace] string Without development: the development's namespace (default the first target's).
- * @arg [depth] number At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found.
- * @returns { graph_uri, targets, users, edges, gaps, by_depth, resources, next }: the URI of the graph resource and its counts. The graph is JSON { targets, nodes, edges, gaps }, each edge { target, user, package, include, line, statement }; read it with ReadResource. The judgement of the impact is the reader's. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
+ * @arg [depth] number At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed).
+ * @returns { graph_uri, targets, users, edges, gaps, boundary, resources, next }: the URI of the graph resource and its counts. The graph is JSON { targets, development, nodes, edges, gaps, by_depth } (by_depth: the targets and users of each hop), each edge { target, user, package, include, line, statement }; read it with ReadResource. The judgement of the impact is the reader's. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
  * @calls ReadResource
  * @calls HandlerSystem
  * @calls HandlerGet
@@ -263,9 +263,11 @@ async function developmentOf(root, given) {
   let packages;
   if (Array.isArray(given?.packages)) {
     packages = await hierarchyOf(given.packages.map((name) => String(name).toUpperCase()));
-  } else if (root.package !== undefined) {
+  } else if (root.package !== undefined && namespace !== undefined) {
     packages = await hierarchyOf([await mainPackageOf(root.package)]);
   } else {
+    // A standard root (no namespace) has no development of its own: SAP's
+    // packages are not one, so none is taken and no standard object is inside.
     packages = new Set();
   }
   const transports = Array.isArray(given?.transports)
@@ -572,6 +574,7 @@ const graph = {
   nodes: [...nodes.values()],
   edges,
   gaps: [...gaps, ...developmentGaps],
+  by_depth: byDepth,
 };
 const saved = await call(
   'WriteResource',
@@ -592,7 +595,6 @@ return {
   edges: edges.length,
   gaps: graph.gaps.length,
   boundary: [...nodes.values()].filter((node) => node.boundary).length,
-  by_depth: byDepth,
   resources: [
     {
       uri: saved.uri,

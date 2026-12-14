@@ -634,15 +634,15 @@ return {
  * @arg package string The package whose objects are read; give this, objects, transport, root or development.
  * @arg [objects] array Instead of package, the objects to read, each { type, name }: type CLAS, INTF, PROG or FUGR (or CLAS/OC, INTF/OI, PROG/P, FUGR/F).
  * @arg [transport] string Instead of package, a transport request (or task): its objects are the corpus — one development. An entry for a part of a class reads the class; one for a function module, its function group.
- * @arg [root] object Instead of package, the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it, then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces, a report's logical database), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed.
+ * @arg [root] object Instead of package, the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root and its logical database, and what they call one step outside.
  * @arg [development] string The URI of a development (development.js's development_uri, or a corpus index with one). Alone: its objects are the corpus, with its modifications and enhancements. With root: the development the walk stays in. An object is inside when its package is in the hierarchy, or when it is in one of the requests and in the namespace.
- * @arg [packages] array With root and no development: the development's packages, each with its subpackages (default the root's main package).
+ * @arg [packages] array With root and no development: the development's packages, each with its subpackages (default the root's main package; none for a standard root).
  * @arg [transports] array With root and no development: the development's transport requests (default those in the root's version history, where the set reads one).
  * @arg [namespace] string With root and no development: the development's namespace (default the root's: /NS/, Z or Y; none for standard).
- * @arg [depth] number With root: at most this many hops of references (0 reads the root alone); absent, the walk goes on inside the development until it finds no new object.
+ * @arg [depth] number With root: at most this many hops of references (0 reads the root alone); absent, the walk goes on inside the development until it finds no new object (for a standard root: the root, its logical database and one step outside them).
  * @arg [subpackages] boolean With package: read its subpackages' objects too (default false).
  * @arg [name] string The corpus's name, which starts the description of its index, candidates and graphs (default DEVC <package>, or the first object).
- * @returns { index_uri, candidates_uri, objects, units, written, candidates, gaps, not_read, read, resources, next }, with root also by_depth (objects and units read at each hop): the URI of the corpus index and of the dynamic-call candidates, and counts. Each object in the index carries its hop from the root (0 outside root) and its package. The code is in resources; read the index with ReadResource. Beside the counts (written: the resources written), read lists each object read with its units, resources the index and the candidates with a line saying what each holds, and next the steps that read on — excerpt, the graphs and impact with their arguments ready, or the index to read.
+ * @returns { index_uri, overview_uri, candidates_uri, objects, units, written, candidates, gaps, not_read, resources, next }: the URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready.
  * @calls GetPackageContents
  * @calls GetObjectOutline
  * @calls GetSourcePart
@@ -1791,9 +1791,11 @@ async function developmentOf(root, given) {
   let packages;
   if (Array.isArray(given?.packages)) {
     packages = await hierarchyOf(given.packages.map((name) => String(name).toUpperCase()));
-  } else if (root.package !== undefined) {
+  } else if (root.package !== undefined && namespace !== undefined) {
     packages = await hierarchyOf([await mainPackageOf(root.package)]);
   } else {
+    // A standard root (no namespace) has no development of its own: SAP's
+    // packages are not one, so none is taken and no standard object is inside.
     packages = new Set();
   }
   const transports = Array.isArray(given?.transports)
@@ -2516,6 +2518,9 @@ if (args.root !== undefined) {
     if (known !== undefined) root = { ...root, package: known };
   }
   development = await developmentArg(root);
+  const rootKey = objectKey(root);
+  /** What belongs to the root and is read whole with it: its logical database (its includes are read with it). */
+  const ownOfRoot = (object) => object.via?.kind === 'logical-database' && object.via.from === rootKey;
   const visited = new Set();
   const resolutions = new Map();
   let level = [{ ...root, via: null }];
@@ -2532,10 +2537,13 @@ if (args.root !== undefined) {
     }
     const follow = depthLimit === undefined || depth < depthLimit;
     const read = await inLanes(level, async (object, key) => {
-      const within = depth === 0 || inside(development, object);
+      const developed = depth === 0 || inside(development, object);
+      // The root's logical database outside the development is read whole
+      // with the root, and stays outside it (\`own\`): a standard object.
+      const own = !developed && ownOfRoot(object);
       try {
-        return within
-          ? { item: object, depth, boundary: false, ...(await readObject(object, key, follow)) }
+        return developed || own
+          ? { item: object, depth, boundary: false, ...(own ? { own } : {}), ...(await readObject(object, key, follow)) }
           : { item: object, depth, boundary: true, ...(await readBoundary(object, key)) };
       } catch (error) {
         return { item: object, depth, failed: String(error?.message ?? error) };
@@ -2601,7 +2609,7 @@ if (args.root !== undefined) {
   // What the development changes in standard objects: its modifications,
   // read by their marks, and its enhancement implementations.
   results.push(...(await readModifications()).filter((each) => each !== undefined));
-  const boundaries = results.filter((each) => each.boundary && each.kind === undefined).map((each) => each.item);
+  const boundaries = results.filter((each) => (each.boundary || each.own) && each.kind === undefined).map((each) => each.item);
   const enhancements = (await readEnhancements(boundaries)).filter((each) => each !== undefined);
   results.push(...enhancements);
   results.push(
@@ -2675,7 +2683,7 @@ const indexUri = await write(
       ...each.object,
       depth: each.depth,
       package: each.item.package ?? looked.get(objectKey(each.item)) ?? null,
-      in_development: each.boundary !== true,
+      in_development: each.boundary !== true && each.own !== true,
       boundary: each.boundary === true,
       ...(each.kind === undefined ? {} : { kind: each.kind, changes: each.changes }),
       ...(each.implementation === undefined ? {} : { implementation: each.implementation }),
@@ -2696,28 +2704,72 @@ const indexUri = await write(
   0,
 );
 
-// The answer names what is stored and how to read it (README, "What a script
-// answers"): the objects read, so none is read again by hand; the two
-// resources and what each holds; the next scripts with their arguments.
+// The overview: a table of contents of the corpus, small enough to read
+// whole — each object by its role, with the URI of its own resource and one
+// line on what it holds — so one object's code is one read of a known URI,
+// not a scan of the index.
+const ROLES_BY_TYPE = { 'FUGR/F': 'function group', 'CLAS/OC': 'class', 'INTF/OI': 'interface', 'PROG/P': 'program' };
+function roleOf(each) {
+  if (each.kind !== undefined) return each.kind;
+  if (args.root === undefined) return 'object';
+  if (each.depth === 0) return 'root';
+  if (each.item.via?.kind === 'logical-database' && each.depth === 1) return 'logical database';
+  if (each.boundary !== true) return 'own';
+  return \`\${ROLES_BY_TYPE[each.item.type] ?? 'object'} outside\`;
+}
+/** The includes an object's units are read from, in their order. */
+const includesOf = (each) => [...new Set(each.units.flatMap((unit) => (unit.segments ?? []).map((segment) => segment.include)))];
+function holdsOf(each) {
+  const via = each.item.via;
+  const reached = via ? \`, reached from \${via.from} by \${via.kind} \${via.name}\` : '';
+  if (each.boundary === true && each.kind === undefined) {
+    return \`outline only (outside the development, not followed)\${reached}\`;
+  }
+  return \`\${each.object.units} units, each with the URI of its full code\${reached}\`;
+}
+const overviewEntries = results.map((each) => {
+  const includes = includesOf(each);
+  return {
+    role: roleOf(each),
+    object: \`\${each.object.object_type} \${each.object.object_name}\`,
+    uri: each.object.uri,
+    holds: holdsOf(each),
+    ...(includes.length > 1 ? { includes } : {}),
+  };
+});
+const roleCounts = {};
+for (const entry of overviewEntries) roleCounts[entry.role] = (roleCounts[entry.role] ?? 0) + 1;
+const overviewUri = await write(
+  JSON.stringify({ corpus, index_uri: indexUri, candidates_uri: candidatesUri, roles: roleCounts, objects: overviewEntries }),
+  \`\${corpus} / corpus overview: the objects by role, each with the URI of its resource\`,
+  'application/json',
+  0,
+);
+const rootEntry = overviewEntries.find((entry) => entry.role === 'root');
+
+// The answer names only what the next step needs (README, "What a script
+// answers"): the counts, the resources with a line on each, the next steps
+// with their arguments ready. What was read, object by object and hop by
+// hop, is in the overview and the index.
 return {
   index_uri: indexUri,
+  overview_uri: overviewUri,
   candidates_uri: candidatesUri,
   objects: results.length,
   units: units.length,
-  // The number of resources written, one per unit, its outline and the two above.
+  // The resources the index lists: one per unit, one per object, and the candidates.
   written: resources,
   candidates: candidates.length,
   gaps: gaps.length,
   not_read: notRead.length,
-  ...(args.root !== undefined ? { by_depth: byDepth } : {}),
-  read: results.map(
-    (each) =>
-      \`\${each.object.object_type} \${each.object.object_name}: \${each.object.units} units\${each.boundary === true ? ', outline only (boundary)' : ''}\`,
-  ),
   resources: [
     {
+      uri: overviewUri,
+      holds: \`the corpus overview, small: the \${results.length} objects by role (\${Object.entries(roleCounts).map(([role, count]) => \`\${count} \${role}\`).join(', ')}), each with the URI of its own resource — its outline and its units, each unit with the URI of its full code\`,
+    },
+    {
       uri: indexUri,
-      holds: \`the corpus index: the \${results.length} objects read, each with its package, hop and units, every unit with the URI of its full code and its include and lines; \${gaps.length} gaps, \${notRead.length} not read\`,
+      holds: \`the corpus index, the whole record: every object with its package, hop and units, every unit with its include and lines\${args.root !== undefined ? ', the development and the objects read at each hop' : ''}; \${gaps.length} gaps, \${notRead.length} not read\`,
     },
     {
       uri: candidatesUri,
@@ -2726,14 +2778,24 @@ return {
   ],
   next: [
     {
+      read: overviewUri,
+      for: 'what is in the corpus: each object by role with the URI of its resource; read one object from there, not the whole index',
+    },
+    ...(rootEntry !== undefined
+      ? [{ read: rootEntry.uri, for: \`the root \${rootEntry.object}: its outline and its units, each with the URI of its full code\` }]
+      : []),
+    {
       run: \`\${LIBRARY}excerpt.js\`,
       args: { index: indexUri, take: [{ pattern: '<a text the lines hold>' }] },
-      for: 'the lines of a unit, an include or a text, each with its include and line — instead of reading the code again',
+      for: 'the lines that hold a name or a text, each with its unit, include and line — to find a thing without reading the code whole',
     },
-    { run: \`\${LIBRARY}call-graph.js\`, args: { index: indexUri }, for: 'which unit calls which' },
+    {
+      run: \`\${LIBRARY}call-graph.js\`,
+      args: { index: indexUri },
+      for: 'which unit calls which; for who calls one unit, filter the graph’s edges by \`to\` inside a script instead of reading it whole',
+    },
     { run: \`\${LIBRARY}dependency-graph.js\`, args: { index: indexUri }, for: 'which object uses which' },
     { run: \`\${LIBRARY}impact.js\`, args: { index: indexUri }, for: 'what uses the corpus objects' },
-    { read: indexUri, for: 'which unit holds which code, and the URI of each unit to read whole' },
   ],
 };
 `,
@@ -3319,7 +3381,7 @@ return {
  * trace of a patch) is dropped; one of a request in the system that is not
  * the development's is listed at the boundary as a foreign modification.
  * @arg [root] object The object the development is around, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module); give this or packages.
- * @arg [packages] array The development's packages, each with its subpackages (default the root's main package).
+ * @arg [packages] array The development's packages, each with its subpackages (default the root's main package; none for a standard root: SAP's packages are no development).
  * @arg [transports] array The development's transport requests (default those in the root's version history, where the set reads one).
  * @arg [namespace] string The development's namespace (default the root's: /NS/, Z or Y; none for standard).
  * @arg [name] string The development's name, which starts its resource's description (default the root, else the first package).
@@ -3632,9 +3694,11 @@ async function developmentOf(root, given) {
   let packages;
   if (Array.isArray(given?.packages)) {
     packages = await hierarchyOf(given.packages.map((name) => String(name).toUpperCase()));
-  } else if (root.package !== undefined) {
+  } else if (root.package !== undefined && namespace !== undefined) {
     packages = await hierarchyOf([await mainPackageOf(root.package)]);
   } else {
+    // A standard root (no namespace) has no development of its own: SAP's
+    // packages are not one, so none is taken and no standard object is inside.
     packages = new Set();
   }
   const transports = Array.isArray(given?.transports)
@@ -4386,11 +4450,11 @@ return {
  * @arg [index] string The URI of a corpus index (index_uri): its classes, interfaces, programs and its function groups' function modules are the targets. Give this or targets.
  * @arg [targets] array Instead of index, the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search).
  * @arg [development] string The URI of the development the walk stays in (development.js's development_uri, or a corpus index with one); default the index's, else the one around the first target, from packages, transports and namespace. A user inside it is followed to the closure; a user outside it is shown with its call site, and its own users are not searched.
- * @arg [packages] array Without development: the development's packages, each with its subpackages (default the first target's main package).
+ * @arg [packages] array Without development: the development's packages, each with its subpackages (default the first target's main package; none for a standard target).
  * @arg [transports] array Without development: the development's transport requests (default those in the first target's version history, where the set reads one).
  * @arg [namespace] string Without development: the development's namespace (default the first target's).
- * @arg [depth] number At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found.
- * @returns { graph_uri, targets, users, edges, gaps, by_depth, resources, next }: the URI of the graph resource and its counts. The graph is JSON { targets, nodes, edges, gaps }, each edge { target, user, package, include, line, statement }; read it with ReadResource. The judgement of the impact is the reader's. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
+ * @arg [depth] number At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed).
+ * @returns { graph_uri, targets, users, edges, gaps, boundary, resources, next }: the URI of the graph resource and its counts. The graph is JSON { targets, development, nodes, edges, gaps, by_depth } (by_depth: the targets and users of each hop), each edge { target, user, package, include, line, statement }; read it with ReadResource. The judgement of the impact is the reader's. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
  * @calls ReadResource
  * @calls GetWhereUsed
  * @calls DescribeByList
@@ -4677,9 +4741,11 @@ async function developmentOf(root, given) {
   let packages;
   if (Array.isArray(given?.packages)) {
     packages = await hierarchyOf(given.packages.map((name) => String(name).toUpperCase()));
-  } else if (root.package !== undefined) {
+  } else if (root.package !== undefined && namespace !== undefined) {
     packages = await hierarchyOf([await mainPackageOf(root.package)]);
   } else {
+    // A standard root (no namespace) has no development of its own: SAP's
+    // packages are not one, so none is taken and no standard object is inside.
     packages = new Set();
   }
   const transports = Array.isArray(given?.transports)
@@ -4998,6 +5064,7 @@ const graph = {
   nodes: [...nodes.values()],
   edges,
   gaps: [...gaps, ...developmentGaps],
+  by_depth: byDepth,
 };
 const saved = await call(
   'WriteResource',
@@ -5018,7 +5085,6 @@ return {
   edges: edges.length,
   gaps: graph.gaps.length,
   boundary: [...nodes.values()].filter((node) => node.boundary).length,
-  by_depth: byDepth,
   resources: [
     {
       uri: saved.uri,
@@ -5648,15 +5714,15 @@ return {
  * @arg package string The package whose objects are read; give this, objects, transport, root or development.
  * @arg [objects] array Instead of package, the objects to read, each { type, name }: type CLAS, INTF, PROG or FUGR (or CLAS/OC, INTF/OI, PROG/P, FUGR/F).
  * @arg [transport] string Instead of package, a transport request (or task): its objects are the corpus — one development. An entry for a part of a class reads the class; one for a function module, its function group.
- * @arg [root] object Instead of package, the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it, then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces, a report's logical database), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed.
+ * @arg [root] object Instead of package, the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root and its logical database, and what they call one step outside.
  * @arg [development] string The URI of a development (development.js's development_uri, or a corpus index with one). Alone: its objects are the corpus, with its modifications and enhancements. With root: the development the walk stays in. An object is inside when its package is in the hierarchy, or when it is in one of the requests and in the namespace.
- * @arg [packages] array With root and no development: the development's packages, each with its subpackages (default the root's main package).
+ * @arg [packages] array With root and no development: the development's packages, each with its subpackages (default the root's main package; none for a standard root).
  * @arg [transports] array With root and no development: the development's transport requests (default those in the root's version history, where the set reads one).
  * @arg [namespace] string With root and no development: the development's namespace (default the root's: /NS/, Z or Y; none for standard).
- * @arg [depth] number With root: at most this many hops of references (0 reads the root alone); absent, the walk goes on inside the development until it finds no new object.
+ * @arg [depth] number With root: at most this many hops of references (0 reads the root alone); absent, the walk goes on inside the development until it finds no new object (for a standard root: the root, its logical database and one step outside them).
  * @arg [subpackages] boolean With package: read its subpackages' objects too (default false).
  * @arg [name] string The corpus's name, which starts the description of its index, candidates and graphs (default DEVC <package>, or the first object).
- * @returns { index_uri, candidates_uri, objects, units, written, candidates, gaps, not_read, read, resources, next }, with root also by_depth (objects and units read at each hop): the URI of the corpus index and of the dynamic-call candidates, and counts. Each object in the index carries its hop from the root (0 outside root) and its package. The code is in resources; read the index with ReadResource. Beside the counts (written: the resources written), read lists each object read with its units, resources the index and the candidates with a line saying what each holds, and next the steps that read on — excerpt, the graphs and impact with their arguments ready, or the index to read.
+ * @returns { index_uri, overview_uri, candidates_uri, objects, units, written, candidates, gaps, not_read, resources, next }: the URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready.
  * @calls HandlerGet
  * @calls HandlerGetPartial
  * @calls HandlerSystem
@@ -6778,9 +6844,11 @@ async function developmentOf(root, given) {
   let packages;
   if (Array.isArray(given?.packages)) {
     packages = await hierarchyOf(given.packages.map((name) => String(name).toUpperCase()));
-  } else if (root.package !== undefined) {
+  } else if (root.package !== undefined && namespace !== undefined) {
     packages = await hierarchyOf([await mainPackageOf(root.package)]);
   } else {
+    // A standard root (no namespace) has no development of its own: SAP's
+    // packages are not one, so none is taken and no standard object is inside.
     packages = new Set();
   }
   const transports = Array.isArray(given?.transports)
@@ -7462,6 +7530,9 @@ if (args.root !== undefined) {
     if (known !== undefined) root = { ...root, package: known };
   }
   development = await developmentArg(root);
+  const rootKey = objectKey(root);
+  /** What belongs to the root and is read whole with it: its logical database (its includes are read with it). */
+  const ownOfRoot = (object) => object.via?.kind === 'logical-database' && object.via.from === rootKey;
   const visited = new Set();
   const resolutions = new Map();
   let level = [{ ...root, via: null }];
@@ -7478,10 +7549,13 @@ if (args.root !== undefined) {
     }
     const follow = depthLimit === undefined || depth < depthLimit;
     const read = await inLanes(level, async (object, key) => {
-      const within = depth === 0 || inside(development, object);
+      const developed = depth === 0 || inside(development, object);
+      // The root's logical database outside the development is read whole
+      // with the root, and stays outside it (\`own\`): a standard object.
+      const own = !developed && ownOfRoot(object);
       try {
-        return within
-          ? { item: object, depth, boundary: false, ...(await readObject(object, key, follow)) }
+        return developed || own
+          ? { item: object, depth, boundary: false, ...(own ? { own } : {}), ...(await readObject(object, key, follow)) }
           : { item: object, depth, boundary: true, ...(await readBoundary(object, key)) };
       } catch (error) {
         return { item: object, depth, failed: String(error?.message ?? error) };
@@ -7547,7 +7621,7 @@ if (args.root !== undefined) {
   // What the development changes in standard objects: its modifications,
   // read by their marks, and its enhancement implementations.
   results.push(...(await readModifications()).filter((each) => each !== undefined));
-  const boundaries = results.filter((each) => each.boundary && each.kind === undefined).map((each) => each.item);
+  const boundaries = results.filter((each) => (each.boundary || each.own) && each.kind === undefined).map((each) => each.item);
   const enhancements = (await readEnhancements(boundaries)).filter((each) => each !== undefined);
   results.push(...enhancements);
   results.push(
@@ -7621,7 +7695,7 @@ const indexUri = await write(
       ...each.object,
       depth: each.depth,
       package: each.item.package ?? looked.get(objectKey(each.item)) ?? null,
-      in_development: each.boundary !== true,
+      in_development: each.boundary !== true && each.own !== true,
       boundary: each.boundary === true,
       ...(each.kind === undefined ? {} : { kind: each.kind, changes: each.changes }),
       ...(each.implementation === undefined ? {} : { implementation: each.implementation }),
@@ -7642,28 +7716,72 @@ const indexUri = await write(
   0,
 );
 
-// The answer names what is stored and how to read it (README, "What a script
-// answers"): the objects read, so none is read again by hand; the two
-// resources and what each holds; the next scripts with their arguments.
+// The overview: a table of contents of the corpus, small enough to read
+// whole — each object by its role, with the URI of its own resource and one
+// line on what it holds — so one object's code is one read of a known URI,
+// not a scan of the index.
+const ROLES_BY_TYPE = { 'FUGR/F': 'function group', 'CLAS/OC': 'class', 'INTF/OI': 'interface', 'PROG/P': 'program' };
+function roleOf(each) {
+  if (each.kind !== undefined) return each.kind;
+  if (args.root === undefined) return 'object';
+  if (each.depth === 0) return 'root';
+  if (each.item.via?.kind === 'logical-database' && each.depth === 1) return 'logical database';
+  if (each.boundary !== true) return 'own';
+  return \`\${ROLES_BY_TYPE[each.item.type] ?? 'object'} outside\`;
+}
+/** The includes an object's units are read from, in their order. */
+const includesOf = (each) => [...new Set(each.units.flatMap((unit) => (unit.segments ?? []).map((segment) => segment.include)))];
+function holdsOf(each) {
+  const via = each.item.via;
+  const reached = via ? \`, reached from \${via.from} by \${via.kind} \${via.name}\` : '';
+  if (each.boundary === true && each.kind === undefined) {
+    return \`outline only (outside the development, not followed)\${reached}\`;
+  }
+  return \`\${each.object.units} units, each with the URI of its full code\${reached}\`;
+}
+const overviewEntries = results.map((each) => {
+  const includes = includesOf(each);
+  return {
+    role: roleOf(each),
+    object: \`\${each.object.object_type} \${each.object.object_name}\`,
+    uri: each.object.uri,
+    holds: holdsOf(each),
+    ...(includes.length > 1 ? { includes } : {}),
+  };
+});
+const roleCounts = {};
+for (const entry of overviewEntries) roleCounts[entry.role] = (roleCounts[entry.role] ?? 0) + 1;
+const overviewUri = await write(
+  JSON.stringify({ corpus, index_uri: indexUri, candidates_uri: candidatesUri, roles: roleCounts, objects: overviewEntries }),
+  \`\${corpus} / corpus overview: the objects by role, each with the URI of its resource\`,
+  'application/json',
+  0,
+);
+const rootEntry = overviewEntries.find((entry) => entry.role === 'root');
+
+// The answer names only what the next step needs (README, "What a script
+// answers"): the counts, the resources with a line on each, the next steps
+// with their arguments ready. What was read, object by object and hop by
+// hop, is in the overview and the index.
 return {
   index_uri: indexUri,
+  overview_uri: overviewUri,
   candidates_uri: candidatesUri,
   objects: results.length,
   units: units.length,
-  // The number of resources written, one per unit, its outline and the two above.
+  // The resources the index lists: one per unit, one per object, and the candidates.
   written: resources,
   candidates: candidates.length,
   gaps: gaps.length,
   not_read: notRead.length,
-  ...(args.root !== undefined ? { by_depth: byDepth } : {}),
-  read: results.map(
-    (each) =>
-      \`\${each.object.object_type} \${each.object.object_name}: \${each.object.units} units\${each.boundary === true ? ', outline only (boundary)' : ''}\`,
-  ),
   resources: [
     {
+      uri: overviewUri,
+      holds: \`the corpus overview, small: the \${results.length} objects by role (\${Object.entries(roleCounts).map(([role, count]) => \`\${count} \${role}\`).join(', ')}), each with the URI of its own resource — its outline and its units, each unit with the URI of its full code\`,
+    },
+    {
       uri: indexUri,
-      holds: \`the corpus index: the \${results.length} objects read, each with its package, hop and units, every unit with the URI of its full code and its include and lines; \${gaps.length} gaps, \${notRead.length} not read\`,
+      holds: \`the corpus index, the whole record: every object with its package, hop and units, every unit with its include and lines\${args.root !== undefined ? ', the development and the objects read at each hop' : ''}; \${gaps.length} gaps, \${notRead.length} not read\`,
     },
     {
       uri: candidatesUri,
@@ -7672,14 +7790,24 @@ return {
   ],
   next: [
     {
+      read: overviewUri,
+      for: 'what is in the corpus: each object by role with the URI of its resource; read one object from there, not the whole index',
+    },
+    ...(rootEntry !== undefined
+      ? [{ read: rootEntry.uri, for: \`the root \${rootEntry.object}: its outline and its units, each with the URI of its full code\` }]
+      : []),
+    {
       run: \`\${LIBRARY}excerpt.js\`,
       args: { index: indexUri, take: [{ pattern: '<a text the lines hold>' }] },
-      for: 'the lines of a unit, an include or a text, each with its include and line — instead of reading the code again',
+      for: 'the lines that hold a name or a text, each with its unit, include and line — to find a thing without reading the code whole',
     },
-    { run: \`\${LIBRARY}call-graph.js\`, args: { index: indexUri }, for: 'which unit calls which' },
+    {
+      run: \`\${LIBRARY}call-graph.js\`,
+      args: { index: indexUri },
+      for: 'which unit calls which; for who calls one unit, filter the graph’s edges by \`to\` inside a script instead of reading it whole',
+    },
     { run: \`\${LIBRARY}dependency-graph.js\`, args: { index: indexUri }, for: 'which object uses which' },
     { run: \`\${LIBRARY}impact.js\`, args: { index: indexUri }, for: 'what uses the corpus objects' },
-    { read: indexUri, for: 'which unit holds which code, and the URI of each unit to read whole' },
   ],
 };
 `,
@@ -8265,7 +8393,7 @@ return {
  * trace of a patch) is dropped; one of a request in the system that is not
  * the development's is listed at the boundary as a foreign modification.
  * @arg [root] object The object the development is around, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module); give this or packages.
- * @arg [packages] array The development's packages, each with its subpackages (default the root's main package).
+ * @arg [packages] array The development's packages, each with its subpackages (default the root's main package; none for a standard root: SAP's packages are no development).
  * @arg [transports] array The development's transport requests (default those in the root's version history, where the set reads one).
  * @arg [namespace] string The development's namespace (default the root's: /NS/, Z or Y; none for standard).
  * @arg [name] string The development's name, which starts its resource's description (default the root, else the first package).
@@ -8542,9 +8670,11 @@ async function developmentOf(root, given) {
   let packages;
   if (Array.isArray(given?.packages)) {
     packages = await hierarchyOf(given.packages.map((name) => String(name).toUpperCase()));
-  } else if (root.package !== undefined) {
+  } else if (root.package !== undefined && namespace !== undefined) {
     packages = await hierarchyOf([await mainPackageOf(root.package)]);
   } else {
+    // A standard root (no namespace) has no development of its own: SAP's
+    // packages are not one, so none is taken and no standard object is inside.
     packages = new Set();
   }
   const transports = Array.isArray(given?.transports)
@@ -9286,11 +9416,11 @@ return {
  * @arg [index] string The URI of a corpus index (index_uri): its classes, interfaces, programs and its function groups' function modules are the targets. Give this or targets.
  * @arg [targets] array Instead of index, the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search).
  * @arg [development] string The URI of the development the walk stays in (development.js's development_uri, or a corpus index with one); default the index's, else the one around the first target, from packages, transports and namespace. A user inside it is followed to the closure; a user outside it is shown with its call site, and its own users are not searched.
- * @arg [packages] array Without development: the development's packages, each with its subpackages (default the first target's main package).
+ * @arg [packages] array Without development: the development's packages, each with its subpackages (default the first target's main package; none for a standard target).
  * @arg [transports] array Without development: the development's transport requests (default those in the first target's version history, where the set reads one).
  * @arg [namespace] string Without development: the development's namespace (default the first target's).
- * @arg [depth] number At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found.
- * @returns { graph_uri, targets, users, edges, gaps, by_depth, resources, next }: the URI of the graph resource and its counts. The graph is JSON { targets, nodes, edges, gaps }, each edge { target, user, package, include, line, statement }; read it with ReadResource. The judgement of the impact is the reader's. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
+ * @arg [depth] number At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed).
+ * @returns { graph_uri, targets, users, edges, gaps, boundary, resources, next }: the URI of the graph resource and its counts. The graph is JSON { targets, development, nodes, edges, gaps, by_depth } (by_depth: the targets and users of each hop), each edge { target, user, package, include, line, statement }; read it with ReadResource. The judgement of the impact is the reader's. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
  * @calls ReadResource
  * @calls HandlerSystem
  * @calls HandlerGet
@@ -9543,9 +9673,11 @@ async function developmentOf(root, given) {
   let packages;
   if (Array.isArray(given?.packages)) {
     packages = await hierarchyOf(given.packages.map((name) => String(name).toUpperCase()));
-  } else if (root.package !== undefined) {
+  } else if (root.package !== undefined && namespace !== undefined) {
     packages = await hierarchyOf([await mainPackageOf(root.package)]);
   } else {
+    // A standard root (no namespace) has no development of its own: SAP's
+    // packages are not one, so none is taken and no standard object is inside.
     packages = new Set();
   }
   const transports = Array.isArray(given?.transports)
@@ -9852,6 +9984,7 @@ const graph = {
   nodes: [...nodes.values()],
   edges,
   gaps: [...gaps, ...developmentGaps],
+  by_depth: byDepth,
 };
 const saved = await call(
   'WriteResource',
@@ -9872,7 +10005,6 @@ return {
   edges: edges.length,
   gaps: graph.gaps.length,
   boundary: [...nodes.values()].filter((node) => node.boundary).length,
-  by_depth: byDepth,
   resources: [
     {
       uri: saved.uri,

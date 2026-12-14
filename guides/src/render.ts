@@ -19,6 +19,7 @@ import {
   type ExampleValue,
 } from './compactExamples.js';
 import type { GroupTool } from './compactGroups.js';
+import { SCRIPT_EXAMPLES } from './scriptExamples.js';
 
 /** The fields a compact tool dispatches on, as its schemas name them. */
 export const DISPATCH_FIELDS = [
@@ -108,8 +109,18 @@ function argumentList(entries: readonly string[]): string {
   return entries.length === 0 ? '{}' : `{ ${entries.join(', ')} }`;
 }
 
-/** A script's call of `tool` with its required arguments named. */
+/**
+ * A script's call of `tool`: with its example's arguments where
+ * `SCRIPT_EXAMPLES` has one (a tool whose required list alone is refused)
+ * or, for a compact tool, its first example (`COMPACT_EXAMPLES`); else with
+ * its required arguments named.
+ */
 export function scriptCall(tool: ViewTool): string {
+  const example =
+    SCRIPT_EXAMPLES[tool.name] ?? COMPACT_EXAMPLES[tool.name]?.[0];
+  if (example !== undefined) {
+    return `mcp.call('${tool.name}', ${written(example)})`;
+  }
   return `mcp.call('${tool.name}', ${argumentList(requiredOf(tool.inputSchema))})`;
 }
 

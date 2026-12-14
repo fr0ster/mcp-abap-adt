@@ -129,6 +129,12 @@ call from a script, its arguments (type, required, values, description) and, whe
 output schema, its result fields. The tiny tool hints link each tool's page; core and compact have
 no such pages, since their model lists the schemas itself.
 
+A call from a script is shown with arguments the tool takes as shown: a tool that takes one of two
+forms (one object or a list, a script by URI or as text, a write naming at least one thing) has an
+example of one form (`guides/src/scriptExamples.ts`), a compact tool its first example; any other
+tool its required arguments. A unit test runs every shown call of the core, tiny and compact sets
+through the tool's registered schema and its own rules.
+
 ## The script library
 
 The library comes from `@mcp-abap-adt/script-library` ([its README](../../script-library/README.md)):

@@ -39,7 +39,7 @@ on instead of saying what they say.
 | `mcp-abap://guide/tool-search` | Each allowed tool's search keywords and semantic text. |
 | `mcp-abap://guide/tools/<group>` | A tool hint, one per object class, the same groups on every binary: `class-interface`, `program-include`, `function`, `cds`, `ddic`, `rap`, `package`, `transport`, `search`, `debugger`, `runtime-trace`, `scripts-resources`. |
 | `mcp-abap://guide/usecase/<group>/<name>` | A use case, grouped like the library: `analytics` (`explain-report`, `change-impact`, `where-used`), `development` (`change-activate`, `create-rap`, `run-class-or-fm`), `support` (`debug`, `dump-analysis`, `trace-profile`). |
-| `mcp-abap://guide/workaround/<name>` | A workaround for what no tool does but a script can: `helper-class`, `run-sequence`, `customizing`, `logs`, `version-history`. |
+| `mcp-abap://guide/workaround/<name>` | A workaround for what no tool does but a script can: `helper-class`, `run-sequence`, `customizing`, `logs`, `texts`, `field-catalog`, `transport-keys`, `version-history`. |
 
 - **A tool hint** is a short handwritten text on how to work with that object class's tools — what
   to read in parts, what to activate together, the usual pitfalls — followed by the tools this
@@ -59,7 +59,11 @@ on instead of saying what they say.
 - **A workaround** covers what ADT offers no tool for: a helper class that calls standard function
   modules — code no tool runs (a function module, a report with selection values), a sequence of
   runs that must share state, customizing values standard logic computes, application log messages
-  and job logs, and the version history ADT does not serve (`version-history`: data elements,
+  and job logs (`logs`; the library scripts `workaround/read-application-logs.js` and
+  `workaround/read-job-logs.js`), documentation, message long texts and SAPscript texts (`texts`;
+  `read-documentation.js`, `read-sapscript-texts.js`), what a field list does not state — offsets,
+  labels, fixed values — (`field-catalog`; `read-field-catalog.js`), the table keys of a transport
+  request (`transport-keys`; `read-transport-keys.js`), and the version history ADT does not serve (`version-history`: data elements,
   domains, packages, views, message classes, text elements, enhancements other than a source code
   plugin and the older versions of a class enhancement — on premise the version tools list a class
   enhancement's two includes and read their current code —, through
@@ -67,7 +71,10 @@ on instead of saying what they say.
   the library script `workaround/read-version-history.js` does it in one run). It needs a class to be created and run, so a read-only binary serves none. Where a
   tool already covers the work — a table read (the data hints name the SQL read, customizing kept
   in plain tables included), short dumps, text elements, system messages, the SAP Gateway error
-  log — there is no workaround; the tool hint names it.
+  log — there is no workaround; the tool hint names it. The data tools are off by default, though,
+  so a workaround script that needs table rows (log, job and text headers, documentation lines,
+  transport keys) reads them with the SQL read where it is served and else selects them inside its
+  helper class; no workaround page prescribes the SQL read.
 - **The `scripts` guide** is the script hint. It names the run tools of the binary (`RunScript`,
   `RunScripts`; compact `HandlerScriptRun`, `HandlerScriptRuns`) and `WriteScript` only where the
   model has them, the session keys a script may use (`{ session: n }`, n from 0 to the bound minus
@@ -471,11 +478,16 @@ tools of this server, stopping at the first failed step.
 
 ### workaround
 
-Two scripts, each in a core and a compact version: `read-class-enhancement`, the worked example of
+Eight scripts, each in a core and a compact version: `read-class-enhancement`, the worked example of
 the helper-class workaround (`mcp-abap://guide/workaround/helper-class` names it where the library
-serves it), and `read-version-history`, the executable form of the version-history workaround
-(`mcp-abap://guide/workaround/version-history` names it where the library serves it). They call the
-class write tools, so they are listed only where those are served.
+serves it); `read-version-history`, the executable form of the version-history workaround
+(`mcp-abap://guide/workaround/version-history` names it where the library serves it);
+`read-application-logs` and `read-job-logs` (named by `workaround/logs`), `read-documentation` and
+`read-sapscript-texts` (`workaround/texts`), `read-field-catalog` (`workaround/field-catalog`) and
+`read-transport-keys` (`workaround/transport-keys`), each named by its workaround where the library
+serves it. They call the class write tools, so they are listed only where those are served; a
+script that reads table rows uses the SQL read where it is served (`[GetSqlQuery]`, compact
+`[HandlerGetData]`) and otherwise selects them in its helper class.
 `mcp-abap://library/workaround` carries the text below.
 
 Scripts that do what no tool of this server does, the way the workaround guides describe: each
@@ -566,6 +578,143 @@ It returns `{ name, type, versions, note?, code?, enhancement?, class_name, dele
   for a function group enhancement `function_group` and `functions` (each with its parameters by
   kind); for a Web Dynpro enhancement `component`, `controllers` (each with `code`) and `views`;
   `missing` with SAP's words when the version cannot be read.
+
+#### read-documentation
+
+Answers: object documentation and message long texts — SE61 documents such as a data element's, a
+function module's or a class's documentation, and a message's long text — which no tool reads. Each
+document's newest active version, line by line in SAP's ITF.
+
+With the SQL read served (the data tools on), it reads the document tables (`DOKHL` for the versions
+and their state, `DOKTL` for the lines; both reads side by side) and creates nothing. Without it, it
+calls `DOCU_GET` for each document inside a temporary class (`ZCL_TMP_RDO_<8 hex digits>`, in `$TMP`
+by default), runs it and deletes it at the end, also when a step failed. Either way the version is
+the newest active one (state `A` or `O`), as `DOCU_GET` picks it; a document with no active version
+is answered `missing`.
+
+- **`documents`** (optional): each `{ id, object, language?, type? }` — `id` the document class (`DE`
+  data element, `FU` function module, `CL` class, `NA` message long text, …), `object` its name as
+  SE61 keeps it, `language` a one-letter SAP language key, `type` `E` or `T`.
+- **`messages`** (optional): message long texts, each `{ class, number, language? }`; read as the
+  document `NA` `<class><number>`.
+- **`language`** (optional): the one-letter SAP language key of every document that names none.
+- **`package`**, **`transport`** (optional): where the helper class is created, when one is needed.
+- Example: `{ language: 'E', documents: [{ id: 'DE', object: 'ZMY_DATA_ELEMENT' }], messages: [{ class: 'ZMY_MESSAGES', number: 1 }] }`.
+
+It returns `{ documents, route, class_name?, deleted? }`: each document as asked, in order —
+`{ id, object, language, type, version, state, lines }`, each line its paragraph format (two
+characters) and its text, or `{ id, object, language, missing }` with the reason. `route` is `sql`
+or `helper-class`.
+
+#### read-job-logs
+
+Answers: background jobs (SM37) and their job logs, which no tool reads.
+
+The jobs come from the job table `TBTCO` — with the SQL read where it is served (no class is created
+when no job matches), else selected by the helper class itself. Each job's log is read with
+`BP_JOBLOG_READ` inside a temporary class (`ZCL_TMP_RJL_<8 hex digits>`, in `$TMP` by default), run
+once for all the jobs and deleted at the end, also when a step failed.
+
+- **`jobs`** (optional): each `{ name, count }`, as SM37 shows them.
+- **`name`** (optional): a job name, or a pattern with `*`. Give `jobs` or `name`.
+- **`from`**, **`to`** (optional): the start dates, `YYYY-MM-DD`.
+- **`user`** (optional): the user who scheduled the job.
+- **`status`** (optional): the status letters to keep: `P` scheduled, `S` released, `Y` ready, `R`
+  active, `F` finished, `A` cancelled.
+- **`package`**, **`transport`** (optional): where the helper class is created.
+- Example: `{ name: 'Z_NIGHTLY*', from: '2026-12-01', status: 'A' }`.
+
+It returns `{ jobs, route, class_name?, deleted? }`: each job `{ name, count, status, started?,
+ended?, user, client }` with `log` — each line `{ time, type, message, text }`, the message as
+`ID/number` — or `missing` with the reason its log was not read.
+
+#### read-application-logs
+
+Answers: application logs (SLG1), which no tool reads — their messages are stored compressed.
+
+The headers come from the log table `BALHDR` — with the SQL read where it is served (no class is
+created when no log matches), else selected by the helper class itself. All their messages are read
+with one call of `BAPI_APPLICATIONLOG_GETDETAIL` for the whole list, inside a temporary class
+(`ZCL_TMP_RAL_<8 hex digits>`, in `$TMP` by default), deleted at the end, also when a step failed. A
+message whose text the BAPI leaves empty is built from its class, number and variables.
+
+- **`lognumbers`** (optional): the log numbers (leading zeros may be left out).
+- **`object`** (optional): the log object. Give `lognumbers` or `object`.
+- **`subobject`**, **`external_id`** (optional): the subobject and the external number, each a value
+  or a pattern with `*`.
+- **`from`**, **`to`** (optional): the log dates, `YYYY-MM-DD`.
+- **`user`** (optional): the user who wrote the log.
+- **`language`** (optional): the one-letter SAP language key of the message texts.
+- **`package`**, **`transport`** (optional): where the helper class is created.
+- Example: `{ object: 'ZMY_OBJECT', from: '2026-12-14' }`.
+
+It returns `{ logs, route, class_name?, deleted? }`: each log `{ number, object, subobject,
+external_id, time, user, transaction, program, message_count }` with its `messages` in order, each
+`{ type, message, text }`.
+
+#### read-field-catalog
+
+Answers: what the resolved field list of a table, a structure or a database view does not state —
+each field's offset, domain, check table, internal type and lengths, conversion exit, labels and
+fixed values — added to that list.
+
+The field list comes from `GetDdicFields` (compact: `HandlerGet` part `fields`) where it is served,
+one read per object side by side with the helper class. The rest comes from `DDIF_FIELDINFO_GET`
+with `DO_NOT_WRITE = 'X'` (so it writes nothing), a field's fixed values from a second call for that
+field, inside a temporary class (`ZCL_TMP_RFD_<8 hex digits>`, in `$TMP` by default), deleted at the
+end, also when a step failed. An object whose list is not read gets the catalog's own facts.
+
+- **`objects`**: the tables, structures or database views.
+- **`language`** (optional): the one-letter SAP language key of the labels and fixed value texts.
+- **`package`**, **`transport`** (optional): where the helper class is created.
+- Example: `{ objects: ['ZMY_TABLE', 'ZMY_STRUCTURE'] }`.
+
+It returns `{ objects, class_name, deleted }`: each object `{ name, object_type?, description?,
+fields, includes? }`, a field with the list's facts (`key`, `data_element`, `type`, `length`,
+`decimals`, `include`, `level`, `text`) and the catalog's (`position`, `offset`, `domain`,
+`check_table`, `internal_type`, `internal_length`, `output_length`, `reference`, `conversion_exit`,
+`lowercase`, `labels` short, medium, long and heading, `fixed_values` each `{ low, high?, text }`);
+or `{ name, missing }`.
+
+#### read-transport-keys
+
+Answers: the table keys of transport requests (`E071K`) — which entries of a table, a view or a
+customizing object a request carries — which no tool reads: the transport tools name such an entry,
+never its keys. A request is read with its tasks.
+
+With the SQL read served it reads the request tables (`E070`, `E071K`; both reads side by side) and
+creates nothing. Without it, the same two SELECTs run inside a temporary class
+(`ZCL_TMP_RTK_<8 hex digits>`, in `$TMP` by default), deleted at the end, also when a step failed.
+
+- **`requests`**: the transport requests or tasks.
+- **`package`**, **`transport`** (optional): where the helper class is created, when one is needed.
+- Example: `{ requests: ['<request>'] }`.
+
+It returns `{ requests, route, class_name?, deleted? }`: each request as asked, `{ request, keys }`,
+each key `{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }`
+(`task` names the task it sits in, `key` is the table key, `*` a generic one), or
+`{ request, missing }`.
+
+#### read-sapscript-texts
+
+Answers: SAPscript texts — standard texts (SO10) and the long texts of documents and master data —
+which no tool reads: their lines are stored compressed.
+
+Each text is read with `READ_TEXT`, its header too, inside a temporary class
+(`ZCL_TMP_RST_<8 hex digits>`, in `$TMP` by default), deleted at the end, also when a step failed. A
+text named with a `*` pattern, or without its language, is first looked up in the text headers
+(`STXH`) with the SQL read where it is served (no class is created when none matches), else by the
+helper class itself.
+
+- **`texts`**: each `{ object, name, id, language? }` — the text object (`TEXT` for a standard
+  text), the text name (a `*` pattern finds every matching one), the text ID (`ST` for a standard
+  text) and a one-letter SAP language key (absent: every language).
+- **`package`**, **`transport`** (optional): where the helper class is created.
+- Example: `{ texts: [{ object: 'TEXT', name: 'ZMY_TEXT*', id: 'ST', language: 'E' }] }`.
+
+It returns `{ texts, route, class_name?, deleted? }`: each text `{ object, name, id, language,
+title?, changed_by?, changed_on?, lines }`, each line its paragraph format (two characters) and its
+text; or, for a text asked for by its full key, `{ …, missing }`.
 
 ## On our binaries
 

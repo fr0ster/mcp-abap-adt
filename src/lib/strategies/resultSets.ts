@@ -541,7 +541,29 @@ const traceScheduling = {
 export const ourClassExecutor = {
   ...classExecutorDocuments,
   ...traceScheduling,
+  run: classRunOutput,
 };
+
+/**
+ * A class run's console output as the class wrote it. Measured on premise
+ * (SAP_BASIS 816, 2026-12-14, raw body): `POST /sap/bc/adt/oo/classrun/{name}`
+ * answers `text/plain` with every `&` the class wrote sent as `&amp;`, and
+ * nothing else escaped — `<`, `>`, `"` and `'` arrive as written, and a
+ * written `&amp;` arrives as `&amp;amp;`. adt-clients answers the body as it
+ * came (`classExecutorDocuments.run` is `rawDocument`); reading it is ours.
+ * Both runs read through it: the plain one and the one under the profiler.
+ */
+export function classRunOutput(answer: IAdtWireResponse): string {
+  return decodeClassRunAmpersands(rawOf(answer));
+}
+
+/**
+ * Each `&amp;` is one `&`, read left to right: `&amp;amp;` is the `&amp;`
+ * the class wrote. Nothing else is touched, because SAP escapes nothing else.
+ */
+export function decodeClassRunAmpersands(text: string): string {
+  return text.split('&amp;').join('&');
+}
 export const ourProgramExecutor = {
   ...programExecutorDocuments,
   ...traceScheduling,

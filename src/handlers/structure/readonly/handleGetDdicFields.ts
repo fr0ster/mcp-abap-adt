@@ -28,6 +28,7 @@ import {
   type IStructureElementInfo,
   readStructureElementInfo,
 } from '@mcp-abap-adt/adt-strategies';
+import type { AdtUtilityCode } from '@mcp-abap-adt/interfaces-adt';
 import * as z from 'zod';
 import { answer, type McpResult } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
@@ -54,12 +55,15 @@ export const TOOL_DEFINITION = {
 
 type GetDdicFieldsArgs = z.output<typeof TOOL_DEFINITION.inputSchema>;
 
-/** The object kinds whose element info is a field list. */
-const FIELD_LIST_KINDS: ReadonlySet<string> = new Set([
+/** The object kinds whose element info is a field list: ADT type codes. */
+const FIELD_LIST_CODES = [
   'TABL/DT',
   'TABL/DS',
   'VIEW/DV',
-]);
+] as const satisfies readonly AdtUtilityCode[];
+
+/** The same kinds, compared with a code as SAP sent it. */
+const FIELD_LIST_KINDS: ReadonlySet<string> = new Set<string>(FIELD_LIST_CODES);
 
 /** A component's or object's type code, known or as SAP sent it. */
 function codeOf(object: {

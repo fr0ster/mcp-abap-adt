@@ -165,7 +165,7 @@ pinCases([
     expected: [
       {
         method: 'GET',
-        url: DOMAIN_FEED,
+        url: '/sap/bc/adt/ddic/domains/zpin/versions',
         headers: { Accept: 'application/atom+xml;type=feed' },
         body: undefined,
       },
@@ -181,7 +181,7 @@ pinCases([
     expected: [
       {
         method: 'GET',
-        url: DATA_ELEMENT_FEED,
+        url: '/sap/bc/adt/ddic/dataelements/zpin/versions',
         headers: { Accept: 'application/atom+xml;type=feed' },
         body: undefined,
       },
@@ -195,6 +195,31 @@ pinCases([
     args: {
       object_type: 'domain',
       content_uri: `${DOMAIN_FEED}/20260101000000/00001/content`,
+    },
+    refusal: 'answer',
+    expected: 'none',
+    ran: refusesContent('a domain'),
+  },
+  {
+    tool: 'GetObjectVersionSource',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      object_type: 'data_element',
+      content_uri: `${DATA_ELEMENT_FEED}/20260101000000/00001/content`,
+    },
+    refusal: 'answer',
+    expected: 'none',
+    ran: refusesContent('a data element'),
+  },
+  {
+    tool: 'GetObjectVersionDiff',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      object_type: 'domain',
+      content_uri_from: `${DOMAIN_FEED}/20260101000000/00001/content`,
+      content_uri_to: `${DOMAIN_FEED}/20260102000000/00002/content`,
     },
     refusal: 'answer',
     expected: 'none',

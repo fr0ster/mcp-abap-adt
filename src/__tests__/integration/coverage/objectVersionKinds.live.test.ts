@@ -6,8 +6,8 @@
  * on-premise table alone lists their versions) — each on an object the
  * configuration names (`object_versions_read`, case `read_version_kinds`).
  * A data element and a domain (adt-clients 49.3.0), on premise: their
- * versions listed, and a version's source refused naming the guide (SAP
- * refuses the content);
+ * versions listed, and a version's source and a diff refused naming the
+ * guide (SAP refuses the content);
  * a kind whose name is not set is skipped, naming the parameter. Each lists
  * its versions, reads the newest and compares the oldest with it.
  *
@@ -173,6 +173,19 @@ liveSuite(['onprem', 'cloud'], 'The version kinds added on 2026-12-14', () => {
   });
 });
 
+/** The answer that SAP refuses a list-only kind's version content, naming the guide. */
+function refusesContent(answer: LiveAnswer, object: string): void {
+  assert.equal(answer.isError, true, answer.text);
+  assert.ok(
+    answer.text.includes(`SAP serves the version list of ${object}`),
+    answer.text,
+  );
+  assert.ok(
+    answer.text.includes('guide workaround/version-history'),
+    answer.text,
+  );
+}
+
 /** The configured class enhancement and its two includes; `undefined` when not set. */
 function classEnhancement():
   | { upper: string; declarations: string; implementations: string }
@@ -272,39 +285,59 @@ liveSuite(
       succeeded('GetObjectVersionDiff service_binding', diff);
     });
 
-    for (const [kind, param, object] of [
-      ['data_element', 'data_element_name', 'a data element'],
-      ['domain', 'domain_name', 'a domain'],
-    ] as const) {
-      it(`${object}: its versions; a version's source is refused, naming the guide`, async () => {
-        const name = nameOf(param);
-        if (name === undefined) {
-          skipRunningTest(notSet(param));
-          return;
-        }
-        const listed = await liveCall('GetObjectVersions', {
-          object_type: kind,
-          object_name: name,
-          detail: 'full',
-        });
-        const { to } = newestAndOldest(
-          succeeded(`GetObjectVersions ${kind}`, listed),
-        );
-        const read = await liveCall('GetObjectVersionSource', {
-          object_type: kind,
-          content_uri: to,
-        });
-        assert.equal(read.isError, true, read.text);
-        assert.ok(
-          read.text.includes(`SAP serves the version list of ${object}`),
-          read.text,
-        );
-        assert.ok(
-          read.text.includes('guide workaround/version-history'),
-          read.text,
-        );
+    it("a data element: its versions; a version's source is refused, naming the guide", async () => {
+      const name = nameOf('data_element_name');
+      if (name === undefined) {
+        skipRunningTest(notSet('data_element_name'));
+        return;
+      }
+      const listed = await liveCall('GetObjectVersions', {
+        object_type: 'data_element',
+        object_name: name,
+        detail: 'full',
       });
-    }
+      const { to, from } = newestAndOldest(
+        succeeded('GetObjectVersions data_element', listed),
+      );
+      const read = await liveCall('GetObjectVersionSource', {
+        object_type: 'data_element',
+        content_uri: to,
+      });
+      refusesContent(read, 'a data element');
+      const diff = await liveCall('GetObjectVersionDiff', {
+        object_type: 'data_element',
+        content_uri_from: from,
+        content_uri_to: to,
+      });
+      refusesContent(diff, 'a data element');
+    });
+
+    it("a domain: its versions; a version's source is refused, naming the guide", async () => {
+      const name = nameOf('domain_name');
+      if (name === undefined) {
+        skipRunningTest(notSet('domain_name'));
+        return;
+      }
+      const listed = await liveCall('GetObjectVersions', {
+        object_type: 'domain',
+        object_name: name,
+        detail: 'full',
+      });
+      const { to, from } = newestAndOldest(
+        succeeded('GetObjectVersions domain', listed),
+      );
+      const read = await liveCall('GetObjectVersionSource', {
+        object_type: 'domain',
+        content_uri: to,
+      });
+      refusesContent(read, 'a domain');
+      const diff = await liveCall('GetObjectVersionDiff', {
+        object_type: 'domain',
+        content_uri_from: from,
+        content_uri_to: to,
+      });
+      refusesContent(diff, 'a domain');
+    });
 
     it('a class enhancement: the version lists of its two includes, a version of each read as an include', async () => {
       const enhancement = classEnhancement();

@@ -6,7 +6,8 @@
  * literals.
  *
  * - `scanUnitFile`: every `pinCases([...])` row of a file, its key, its
- *   variant, whether it counts for its key (a `refusal` row does not), and
+ *   variant, whether it counts for its key (a `refusal` row does not, but
+ *   for a key taken only to refuse, `REFUSES_ONLY`), and
  *   each problem of its shape or its place.
  * - `scanLiveFile`: every `liveCall('<tool>', { … })`, its key, the systems
  *   its `liveSuite` names, and each problem of its place.
@@ -38,6 +39,7 @@ import {
   isTypelessPart,
   keyOf,
   OPERATIONAL_ARGUMENTS,
+  REFUSES_ONLY,
   readerOf,
   requiredKeys,
   SENDS_NOTHING,
@@ -494,7 +496,10 @@ function expectedProblems(
 ): { problems: Problem[]; counts: boolean } {
   const problems: Problem[] = [];
   const refusalText = literalText(refusal);
-  let counts = refusal === undefined;
+  // A key taken only to refuse stands for itself in its refusal row.
+  const refusesOnly = key !== undefined && REFUSES_ONLY.has(key);
+  let counts =
+    refusal === undefined || (refusesOnly && refusalText === 'answer');
   if (expected !== undefined && ts.isArrayLiteralExpression(expected)) {
     if (expected.elements.length === 0) problems.push('expected-empty');
     for (const request of expected.elements) {
@@ -522,7 +527,7 @@ function expectedProblems(
   }
   const text = literalText(expected);
   if (text === 'none') {
-    if (key === undefined || !SENDS_NOTHING.has(key)) {
+    if (key === undefined || !(SENDS_NOTHING.has(key) || refusesOnly)) {
       problems.push('none-not-allowed');
     }
   } else if (text === 'nothing-sent') {

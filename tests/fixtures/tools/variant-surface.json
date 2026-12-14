@@ -345,7 +345,9 @@
           "enhancement",
           "include",
           "function_group",
-          "service_binding"
+          "service_binding",
+          "domain",
+          "data_element"
         ],
         "GetObjectVersions.object_type": [
           "class",
@@ -365,7 +367,9 @@
           "include",
           "function_group",
           "service_binding",
-          "table_type"
+          "table_type",
+          "domain",
+          "data_element"
         ],
         "GetObjectVersionSource.object_type": [
           "class",
@@ -384,7 +388,9 @@
           "enhancement",
           "include",
           "function_group",
-          "service_binding"
+          "service_binding",
+          "domain",
+          "data_element"
         ]
       },
       "argumentDescriptions": {
@@ -392,9 +398,9 @@
         "ActivateObjects.preaudit": "Request pre-audit before activation. Default: true. Sent as preauditRequested on both paths, single-object activation and group activation. With true a system may answer the objects still inactive and activate nothing; sending them again with false is the next call. These codes and kinds (either case) and names (lower case) take single-object activation: CLAS/OC, PROG/P, INTF/OI, FUGR/F, TABL/DT, TABL/DS, DDLS/DF, DOMA/DD, DTEL/DE, BDEF/BDO, DDLX/EX, function_group, ddl, data_element, behavior_definition, metadata_extension, class, program, functiongroup, interface, table, structure, domain, dataelement, view, stru. So does a main type or a search name standing for one of these codes; any other call is a group activation.",
         "GetIncludesList.object_type": "[read-only] ADT object type of the parent. Supported: PROG/P, PROG/I, FUGR/F, CLAS/OC. A main type, the part of a code before its slash, stands for its code when exactly one listed code has it. In upper case, a search name of the system's object types list stands for the listed code its list item has (e.g. STRU for TABL/DS).",
         "GetIncludesList.objects[].object_type": "ADT object type. Supported: PROG/P, PROG/I, FUGR/F, CLAS/OC. A main type, the part of a code before its slash, stands for its code when exactly one listed code has it. In upper case, a search name of the system's object types list stands for the listed code its list item has (e.g. STRU for TABL/DS).",
-        "GetObjectVersionDiff.object_type": "Object type (the same value the version history was read with).",
+        "GetObjectVersionDiff.object_type": "Object type (the same value the version history was read with). A domain or a data element: SAP refuses its versions' content, and the answer says where to read more.",
         "GetObjectVersions.object_type": "Object type. An enhancement is read as a source code plugin; for a class enhancement the version lists of its two includes are answered, each version's source read as an include.",
-        "GetObjectVersionSource.object_type": "Object type (the same value the version history was read with).",
+        "GetObjectVersionSource.object_type": "Object type (the same value the version history was read with). A domain or a data element: SAP refuses its versions' content, and the answer says where to read more.",
         "GetWhereUsed.object_type": "Type of the ABAP object: an ADT type code (either case), or a name standing for one (in brackets after it): CLAS/OC (class), INTF/OI (interface), PROG/P (program), PROG/I (include), FUGR/F (functiongroup), FUGR/FF (function, functionmodule, function_module, func), DEVC/K (package), DDLS/DF (view), VIEW/DV (dbview), TABL/DT (table), TABL/DS (structure, stru), TTYP/DA, DOMA/DD (domain), DTEL/DE (dataelement), DCLS/DL, BDEF/BDO, DDLX/EX, SRVD/SRV, SRVB/SVB, DSFD/SCF, DSFI/SFI, XSLT/VT, MSAG/N, FTG2/FT, AUTH, ENHO/XHH, ENHO/XHB, ENHS/XSB, TYPE/DG, PROG/PX. A function module is named as object_name says. PROG/PX is a program's or a function group's text elements; container says which. A name is written in lower case: view is a CDS view (DDLS/DF). A value in upper case is a code, a main type or a search name of the system's object types list first, so VIEW is the dictionary views (VIEW/DV); it is a name only when it is none of these (CLASS is class). A main type, the part of a code before its slash, stands for its code when exactly one listed code has it. In upper case, a search name of the system's object types list stands for the listed code its list item has (e.g. STRU for TABL/DS)."
       },
       "descriptions": {
@@ -639,7 +645,9 @@
           "enhancement",
           "include",
           "function_group",
-          "service_binding"
+          "service_binding",
+          "domain",
+          "data_element"
         ],
         "GetObjectVersions.object_type": [
           "class",
@@ -659,7 +667,9 @@
           "include",
           "function_group",
           "service_binding",
-          "table_type"
+          "table_type",
+          "domain",
+          "data_element"
         ],
         "GetObjectVersionSource.object_type": [
           "class",
@@ -678,15 +688,17 @@
           "enhancement",
           "include",
           "function_group",
-          "service_binding"
+          "service_binding",
+          "domain",
+          "data_element"
         ]
       },
       "argumentDescriptions": {
         "GetIncludesList.object_type": "[read-only] ADT object type of the parent. Supported: PROG/P, PROG/I, FUGR/F, CLAS/OC. A main type, the part of a code before its slash, stands for its code when exactly one listed code has it. In upper case, a search name of the system's object types list stands for the listed code its list item has (e.g. STRU for TABL/DS).",
         "GetIncludesList.objects[].object_type": "ADT object type. Supported: PROG/P, PROG/I, FUGR/F, CLAS/OC. A main type, the part of a code before its slash, stands for its code when exactly one listed code has it. In upper case, a search name of the system's object types list stands for the listed code its list item has (e.g. STRU for TABL/DS).",
-        "GetObjectVersionDiff.object_type": "Object type (the same value the version history was read with).",
+        "GetObjectVersionDiff.object_type": "Object type (the same value the version history was read with). A domain or a data element: SAP refuses its versions' content, and the answer says where to read more.",
         "GetObjectVersions.object_type": "Object type. An enhancement is read as a source code plugin; for a class enhancement the version lists of its two includes are answered, each version's source read as an include.",
-        "GetObjectVersionSource.object_type": "Object type (the same value the version history was read with).",
+        "GetObjectVersionSource.object_type": "Object type (the same value the version history was read with). A domain or a data element: SAP refuses its versions' content, and the answer says where to read more.",
         "GetWhereUsed.object_type": "Type of the ABAP object: an ADT type code (either case), or a name standing for one (in brackets after it): CLAS/OC (class), INTF/OI (interface), PROG/P (program), PROG/I (include), FUGR/F (functiongroup), FUGR/FF (function, functionmodule, function_module, func), DEVC/K (package), DDLS/DF (view), VIEW/DV (dbview), TABL/DT (table), TABL/DS (structure, stru), TTYP/DA, DOMA/DD (domain), DTEL/DE (dataelement), DCLS/DL, BDEF/BDO, DDLX/EX, SRVD/SRV, SRVB/SVB, DSFD/SCF, DSFI/SFI, XSLT/VT, MSAG/N, FTG2/FT, AUTH, ENHO/XHH, ENHO/XHB, ENHS/XSB, TYPE/DG, PROG/PX. A function module is named as object_name says. PROG/PX is a program's or a function group's text elements; container says which. A name is written in lower case: view is a CDS view (DDLS/DF). A value in upper case is a code, a main type or a search name of the system's object types list first, so VIEW is the dictionary views (VIEW/DV); it is a name only when it is none of these (CLASS is class). A main type, the part of a code before its slash, stands for its code when exactly one listed code has it. In upper case, a search name of the system's object types list stands for the listed code its list item has (e.g. STRU for TABL/DS)."
       },
       "descriptions": {

@@ -297,6 +297,21 @@ export const SENDS_NOTHING: ReadonlySet<CoverageKey> = new Set([
 ]);
 
 /**
+ * The keys a tool takes only to refuse, sending nothing: their pin is a
+ * refusal (`refusal: 'answer'`, `expected: 'none'`, `ran` asserting the
+ * words) and it stands for the key. A domain's and a data element's
+ * version content, which SAP refuses (403 `ExceptionActionNotSupported`,
+ * measured on premise 2026-12-14): the source and diff tools take the two
+ * kinds only to say so (`VERSION_LIST_KINDS`).
+ */
+export const REFUSES_ONLY: ReadonlySet<CoverageKey> = new Set([
+  'GetObjectVersionSource#domain',
+  'GetObjectVersionSource#data_element',
+  'GetObjectVersionDiff#domain',
+  'GetObjectVersionDiff#data_element',
+]);
+
+/**
  * The full deletes that empty a part and keep their object (each writes its
  * class include empty, `DeleteUnitTest` the test include), per their
  * handlers.

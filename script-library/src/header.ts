@@ -8,7 +8,8 @@
  *  * @arg <name> <type> <description>   (one per arg; none is fine;
  *                                       `[name]` marks an optional one)
  *  * @returns What the script returns.
- *  * @calls <tool>                      (one per tool it calls)
+ *  * @calls <tool>                      (one per tool it calls; `[tool]`
+ *                                       marks one it calls only where served)
  *  * @set core|compact
  *  * @group <group>
  *  *\/
@@ -34,6 +35,11 @@ export interface ScriptHeader {
   readonly returns: string;
   /** The tools the script calls: tool names only, never a value. */
   readonly calls: readonly string[];
+  /**
+   * Written `[tool]`: a tool the script calls only where it is served, and
+   * does without elsewhere; the catalog does not hide the script for it.
+   */
+  readonly callsWhenServed: readonly string[];
   readonly set: 'core' | 'compact';
   readonly group: string;
 }
@@ -118,8 +124,9 @@ function argOf(text: string): ScriptArg | undefined {
 
 /**
  * The header of `code`, or the tags it is missing: a required tag absent
- * or empty, a `@set` other than `core` or `compact`, an `@arg` without a
- * name, a type or a description (named `arg`). A file without a leading
+ * or empty, no `@calls` but `[tool]` ones or a `[]` (named `calls`), a
+ * `@set` other than `core` or `compact`, an `@arg` without a name, a type
+ * or a description (named `arg`). A file without a leading
  * block misses every required tag. A single tag given twice keeps its
  * first.
  */
@@ -134,9 +141,19 @@ export function parseHeader(
   const group = first('group');
   const setText = first('set');
   const set = setText === 'core' || setText === 'compact' ? setText : undefined;
-  const calls = tags
-    .filter((tag) => tag.name === 'calls' && tag.text !== '')
-    .map((tag) => tag.text);
+  const calls: string[] = [];
+  const callsWhenServed: string[] = [];
+  let badCall = false;
+  for (const tag of tags) {
+    if (tag.name !== 'calls' || tag.text === '') continue;
+    if (tag.text.startsWith('[') && tag.text.endsWith(']')) {
+      const tool = tag.text.slice(1, -1);
+      if (tool === '') badCall = true;
+      else callsWhenServed.push(tool);
+    } else {
+      calls.push(tag.text);
+    }
+  }
   const args: ScriptArg[] = [];
   let badArg = false;
   for (const tag of tags) {
@@ -148,12 +165,12 @@ export function parseHeader(
   const present: Readonly<Record<(typeof REQUIRED)[number], boolean>> = {
     summary: summary !== '',
     returns: returns !== '',
-    calls: calls.length > 0,
+    calls: calls.length > 0 && !badCall,
     set: set !== undefined,
     group: group !== '',
   };
   const missing: string[] = REQUIRED.filter((tag) => !present[tag]);
   if (badArg) missing.push('arg');
   if (missing.length > 0 || set === undefined) return { missing };
-  return { summary, args, returns, calls, set, group };
+  return { summary, args, returns, calls, callsWhenServed, set, group };
 }

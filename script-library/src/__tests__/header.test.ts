@@ -47,6 +47,7 @@ describe('parseHeader', () => {
       ],
       returns: 'The URI of the index resource and the counts.',
       calls: ['GetClass', 'GetPackageContents'],
+      callsWhenServed: [],
       set: 'core',
       group: 'analytics',
     });
@@ -115,6 +116,33 @@ describe('parseHeader', () => {
     assert.deepEqual(
       parseHeader(FULL.replace('@arg parallel number', '@arg [] number')),
       { missing: ['arg'] },
+    );
+  });
+
+  it('reads a tool in brackets as one called only where served, and needs one called always', () => {
+    const parsed = parseHeader(
+      FULL.replace(
+        ' * @calls GetClass',
+        ' * @calls GetClass\n * @calls [GetSqlQuery]',
+      ),
+    );
+    assert.ok(!('missing' in parsed));
+    assert.deepEqual(parsed.calls, ['GetClass', 'GetPackageContents']);
+    assert.deepEqual(parsed.callsWhenServed, ['GetSqlQuery']);
+    assert.deepEqual(
+      parseHeader(
+        FULL.replace(' * @calls GetClass', ' * @calls [GetClass]').replace(
+          ' * @calls GetPackageContents',
+          ' * @calls [GetPackageContents]',
+        ),
+      ),
+      { missing: ['calls'] },
+    );
+    assert.deepEqual(
+      parseHeader(
+        FULL.replace(' * @calls GetClass', ' * @calls GetClass\n * @calls []'),
+      ),
+      { missing: ['calls'] },
     );
   });
 

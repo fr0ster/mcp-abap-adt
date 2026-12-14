@@ -350,6 +350,43 @@ describe('the script library: the example follows the view', () => {
   });
 });
 
+describe('the script library: a tool called only where served', () => {
+  const code = [
+    '/**',
+    ' * @summary Reads a scope.',
+    ' * @returns A resource URI.',
+    ' * @calls GetClass',
+    ' * @calls [GetSqlQuery]',
+    ' * @set core',
+    ' * @group gd',
+    ' */',
+    "await mcp.call('GetClass', {});",
+  ].join('\n');
+  const header = parseHeader(code);
+  assert.ok(!('missing' in header));
+  const own = scriptLibraryProvider({
+    scripts: [{ group: 'gd', set: 'core', name: 'd', header, code }],
+    useTexts: {},
+  });
+
+  it('keeps the script where the tool is not served, and names the tool where it is', async () => {
+    const without = own.read('mcp-abap://library/gd', await viewOf())?.text;
+    assert.ok(without !== undefined);
+    assert.ok(without.includes('## d'), without);
+    assert.equal(without.includes('GetSqlQuery'), false, without);
+
+    const withData = own.read(
+      'mcp-abap://library/gd',
+      await viewOf({ dataTools: true }),
+    )?.text;
+    assert.ok(withData !== undefined);
+    assert.ok(
+      withData.includes('- Also calls, where served: `GetSqlQuery`'),
+      withData,
+    );
+  });
+});
+
 describe('the script library: a nested run of a hidden URI keeps lib’s precedence', () => {
   /** The answer of a nested `RunScript` of a hidden `a` at `nestingDepth`. */
   async function nestedRunOfHidden(

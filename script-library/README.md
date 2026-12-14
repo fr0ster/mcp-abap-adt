@@ -78,7 +78,7 @@ code, and `parseHeader(code)` returns the header or the tags it misses.
 | `@summary` | What the script answers. Required. |
 | `@arg <name> <type> <description>` | One per arg; none is fine. `[name]` marks an optional arg: the catalog says so, and its example run leaves it out. |
 | `@returns` | What the script returns. Required. |
-| `@calls <tool>` | One per tool the script calls; a tool name only. Required. |
+| `@calls <tool>` | One per tool the script calls; a tool name only. Required, at least one plain. `[tool]` marks a tool the script calls only where it is served and does without elsewhere: the catalog does not hide the script for it, and names it where it is served. |
 | `@set core\|compact` | The set of tools the script is written for. Required. |
 | `@group` | The group it belongs to. Required. |
 

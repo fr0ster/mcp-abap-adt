@@ -147,7 +147,7 @@ export function scriptUri(script: LibraryScript): string {
 
 /**
  * Whether `view` may see `script`: of the view's set, every tool it calls
- * a script's tool, and runnable by its URI by the model or by a script. A
+ * (not a `[tool]` it calls only where served) a script's tool, and runnable by its URI by the model or by a script. A
  * value the access decision denies (a type, an action) is refused at the
  * call, and the script ends with that error: the catalog checks tools
  * only (owner, 2026-12-13).
@@ -210,8 +210,25 @@ function scriptBlock(
     ...args,
     `- Returns: ${header.returns}`,
     `- Calls: ${header.calls.map((tool) => `\`${tool}\``).join(', ')}`,
+    ...whenServed(header.callsWhenServed, view),
     exampleLine(script, view),
   ].join('\n');
+}
+
+/**
+ * The tools a script calls only where served, those the view serves: the
+ * script does without the others, and the catalog names none of them.
+ */
+function whenServed(
+  tools: readonly string[],
+  view: ProviderView,
+): readonly string[] {
+  const served = tools.filter((tool) => view.scriptTools.has(tool));
+  return served.length === 0
+    ? []
+    : [
+        `- Also calls, where served: ${served.map((tool) => `\`${tool}\``).join(', ')}`,
+      ];
 }
 
 /**

@@ -129,6 +129,8 @@ export interface Served {
   readonly parallelCalls?: number;
   /** The owner's nesting depth: the view's `nestingDepth`. */
   readonly nestingDepth?: number;
+  /** The binary's `--enable-data-tools`: the SQL and table reads served. */
+  readonly dataTools?: boolean;
 }
 
 /** A provider stand that hands out the view its instance built. */
@@ -156,7 +158,7 @@ export function serverOf(served: Served = {}): {
   const registry = registryOf(
     served.set ?? fullToolSet,
     'stdio',
-    { dataTools: false },
+    { dataTools: served.dataTools === true },
     (served.denied ?? []).map((entry) => parseDeniedEntry(entry, 'test')),
     served.scriptOnly === undefined
       ? undefined

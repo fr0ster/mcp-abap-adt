@@ -54,6 +54,11 @@ describe('the shipped scripts’ headers', () => {
       core: await viewOf(),
       compact: await viewOf({ set: compactSet }),
     };
+    // A `[tool]` is checked where everything is served: data tools on.
+    const fullViews = {
+      core: await viewOf({ dataTools: true }),
+      compact: await viewOf({ set: compactSet, dataTools: true }),
+    };
     for (const script of SHIPPED_SCRIPTS) {
       const header = parseHeader(script.code);
       assert.ok(!('missing' in header));
@@ -61,6 +66,12 @@ describe('the shipped scripts’ headers', () => {
         assert.ok(
           views[script.set].scriptTools.has(tool),
           `${script.group}/${script.set}/${script.name}.js calls ${tool}`,
+        );
+      }
+      for (const tool of header.callsWhenServed) {
+        assert.ok(
+          fullViews[script.set].scriptTools.has(tool),
+          `${script.group}/${script.set}/${script.name}.js calls ${tool} where served`,
         );
       }
     }

@@ -147,6 +147,10 @@ function oneLine(value: JsonValue | undefined): boolean {
 export function answerContractRefusal(
   answer: JsonValue | undefined,
 ): string | undefined {
+  const storedIn = memberOf(answer, 'stored_in');
+  if (!oneLine(storedIn) || !String(storedIn).startsWith('Stored in ')) {
+    return 'stored_in is not a one-line sentence starting "Stored in "';
+  }
   const resources = memberOf(answer, 'resources');
   if (!Array.isArray(resources) || resources.length === 0) {
     return 'resources lists no resource';

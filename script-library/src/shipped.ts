@@ -33,7 +33,7 @@ export const SHIPPED_SCRIPTS: readonly ShippedScript[] = [
  * instance reference is listed as unresolved.
  * @arg index string The URI of the corpus index the corpus script answered (index_uri).
  * @arg [development] string The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark.
- * @returns { graph_uri, overview_uri, nodes, edges, unresolved, resources, next }: the URIs of the graph and of its overview, and counts. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, and outside_uri, the objects it calls but did not read, each with its slice (\`<corpus> / call graph of <TYPE> <OBJECT>\`: JSON { object, units, calls, called_by }, its calls and the calls to it, unresolved ones marked) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units }, whole; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
+ * @returns { graph_uri, overview_uri, nodes, edges, unresolved, stored_in, resources, next }: the URIs of the graph and of its overview, and counts. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, and outside_uri, the objects it calls but did not read, each with its slice (\`<corpus> / call graph of <TYPE> <OBJECT>\`: JSON { object, units, calls, called_by }, its calls and the calls to it, unresolved ones marked) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units }, whole; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
  * @calls ReadResource
  * @calls WriteResource
  * @set core
@@ -678,6 +678,7 @@ return {
   nodes: graph.nodes.length,
   edges: graph.edges.length,
   unresolved: unresolved.length,
+  stored_in: \`Stored in 3 resources of this session; read \${overview.uri} first.\`,
   resources: [
     {
       uri: overview.uri,
@@ -719,7 +720,7 @@ return {
  * interface the classes implement, and an index for excerpt.
  * @arg classes array The class names to read, e.g. ["ZCL_A", "ZCL_B"].
  * @arg [name] string The name of the set, which starts the description of its index (default CLAS <first class> and N more).
- * @returns { resources, next, not_read? }: resources lists every resource written, each { uri, holds } with one line saying what it holds — per class its overview first, then its definition, its method implementations, its local and test classes, its units for excerpt —, then the interfaces and the index; next says to read each class's overview and to find lines with excerpt. not_read names a class that could not be read, with SAP's words. The overview is plain text; every declaration in it carries its line in the definition resource, and every unit of code the URI of its resource.
+ * @returns { stored_in, resources, next, not_read? }: resources lists every resource written, each { uri, holds } with one line saying what it holds — per class its overview first, then its definition, its method implementations, its local and test classes, its units for excerpt —, then the interfaces and the index; next says to read each class's overview and to find lines with excerpt. not_read names a class that could not be read, with SAP's words. The overview is plain text; every declaration in it carries its line in the definition resource, and every unit of code the URI of its resource.
  * @calls GetClass
  * @calls GetLocalDefinitions
  * @calls GetLocalTypes
@@ -1656,20 +1657,22 @@ const indexUri = await write(
 );
 
 // The answer: the resources, each class's overview first, and the next steps.
+const listed = [
+  ...written.flatMap((each) => each.resources),
+  ...interfaceList
+    .filter((each) => each.failed === undefined)
+    .map((each) => ({
+      uri: interfaceUris.get(each.name),
+      holds: \`INTF \${each.name}: its full source, \${each.lines.length} lines; implemented by \${(implementers.get(each.name) ?? []).join(', ')}\`,
+    })),
+  {
+    uri: indexUri,
+    holds: \`the index of the \${written.length} classes: each with the URI of its overview and of its units (what excerpt reads), the interfaces, the classes not read\`,
+  },
+];
 return {
-  resources: [
-    ...written.flatMap((each) => each.resources),
-    ...interfaceList
-      .filter((each) => each.failed === undefined)
-      .map((each) => ({
-        uri: interfaceUris.get(each.name),
-        holds: \`INTF \${each.name}: its full source, \${each.lines.length} lines; implemented by \${(implementers.get(each.name) ?? []).join(', ')}\`,
-      })),
-    {
-      uri: indexUri,
-      holds: \`the index of the \${written.length} classes: each with the URI of its overview and of its units (what excerpt reads), the interfaces, the classes not read\`,
-    },
-  ],
+  stored_in: \`Stored in \${listed.length} resources of this session; read \${indexUri} first.\`,
+  resources: listed,
   next: [
     ...written.map((each) => ({
       read: each.overviewUri,
@@ -1707,7 +1710,7 @@ return {
  * @arg [depth] number With root: at most this many hops of references (0 reads the root alone); absent, the walk goes on inside the development until it finds no new object (for a standard root: the root, its logical database and what the root calls, and what the logical database calls as outlines).
  * @arg [subpackages] boolean With package: read its subpackages' objects too (default false).
  * @arg [name] string The corpus's name, which starts the description of its index, candidates and graphs (default DEVC <package>, or the first object).
- * @returns { index_uri, overview_uri, candidates_uri, objects, units, written, candidates, gaps, not_read, resources, next }: the URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready.
+ * @returns { index_uri, overview_uri, candidates_uri, objects, units, written, candidates, gaps, not_read, stored_in, resources, next }: the URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready.
  * @calls GetPackageContents
  * @calls GetObjectOutline
  * @calls GetSourcePart
@@ -3850,6 +3853,7 @@ return {
   candidates: candidates.length,
   gaps: gaps.length,
   not_read: notRead.length,
+  stored_in: \`Stored in 3 resources of this session; read \${overviewUri} first.\`,
   resources: [
     {
       uri: overviewUri,
@@ -3901,7 +3905,7 @@ return {
  * variable (a dynamic call) is no edge.
  * @arg index string The URI of the corpus index the corpus script answered (index_uri).
  * @arg [development] string The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark.
- * @returns { graph_uri, nodes, edges, resources, next }: the URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units }; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
+ * @returns { graph_uri, nodes, edges, stored_in, resources, next }: the URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units }; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
  * @calls ReadResource
  * @calls WriteResource
  * @set core
@@ -4439,6 +4443,7 @@ return {
   graph_uri: saved.uri,
   nodes: graph.nodes.length,
   edges: graph.edges.length,
+  stored_in: \`Stored in 1 resources of this session; read \${saved.uri} first.\`,
   resources: [
     {
       uri: saved.uri,
@@ -4473,7 +4478,7 @@ return {
  * @arg [transports] array The development's transport requests (default those in the root's version history, where the set reads one).
  * @arg [namespace] string The development's namespace (default the root's: /NS/, Z or Y; none for standard).
  * @arg [name] string The development's name, which starts its resource's description (default the root, else the first package).
- * @returns { development_uri, members, boundary, markers, dropped_requests, gaps, resources, next }: the URI of the development resource and its counts — members by kind (own, enhancement, modification), foreign modifications at the boundary, the marks found, counted and dropped by rule (not in the system, another development's), and the requests whose standard objects carry no counted modification (a patch: one entry per request, not a gap per object). The resource is JSON { name, development, members, boundary, markers, dropped_requests, requests_checked, request_entries, gaps }; give its URI to corpus, impact or a graph as development. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
+ * @returns { development_uri, members, boundary, markers, dropped_requests, gaps, stored_in, resources, next }: the URI of the development resource and its counts — members by kind (own, enhancement, modification), foreign modifications at the boundary, the marks found, counted and dropped by rule (not in the system, another development's), and the requests whose standard objects carry no counted modification (a patch: one entry per request, not a gap per object). The resource is JSON { name, development, members, boundary, markers, dropped_requests, requests_checked, request_entries, gaps }; give its URI to corpus, impact or a graph as development. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
  * @calls GetPackageContents
  * @calls GetPackage
  * @calls ReadTransportObjects
@@ -5332,6 +5337,7 @@ return {
   markers,
   dropped_requests: droppedRequests.length,
   gaps: gaps.length,
+  stored_in: \`Stored in 1 resources of this session; read \${saved.uri} first.\`,
   resources: [
     {
       uri: saved.uri,
@@ -5367,7 +5373,7 @@ return {
  * @arg index string The URI of the corpus index the corpus script answered (index_uri).
  * @arg take array What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (\`CLAS ZCL_X / method RUN\`); include, an include's name or URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored.
  * @arg [format] string How the excerpts resource is written: json (the default) or lines — plain text, each excerpt a line \`# <unit>\` and then one line per line taken, \`<INCLUDE>:<line> <text>\` (\`+<unit line> <text>\` where no include is known), the shortest form to read or quote.
- * @returns { excerpts_uri, excerpts, lines, resources, next }: the URI of the excerpts resource and its counts. The resource is JSON { corpus, index_uri, excerpts }, each excerpt { take, unit, lines: [{ unit_line, include, include_line, text }] }, or with format lines the plain text; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
+ * @returns { excerpts_uri, excerpts, lines, stored_in, resources, next }: the URI of the excerpts resource and its counts. The resource is JSON { corpus, index_uri, excerpts }, each excerpt { take, unit, lines: [{ unit_line, include, include_line, text }] }, or with format lines the plain text; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
  * @calls ReadResource
  * @calls WriteResource
  * @set core
@@ -5538,6 +5544,7 @@ return {
   excerpts_uri: saved.uri,
   excerpts: excerpts.length,
   lines: lineCount,
+  stored_in: \`Stored in 1 resources of this session; read \${saved.uri} first.\`,
   resources: [
     {
       uri: saved.uri,
@@ -5564,7 +5571,7 @@ return {
  * @arg [transports] array Without development: the development's transport requests (default those in the first target's version history, where the set reads one).
  * @arg [namespace] string Without development: the development's namespace (default the first target's).
  * @arg [depth] number At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed).
- * @returns { graph_uri, targets, users, edges, gaps, boundary, resources, next }: the URI of the graph resource and its counts. The graph is JSON { targets, development, nodes, edges, gaps, by_depth } (by_depth: the targets and users of each hop), each edge { target, user, package, include, line, statement }; read it with ReadResource. The judgement of the impact is the reader's. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
+ * @returns { graph_uri, targets, users, edges, gaps, boundary, stored_in, resources, next }: the URI of the graph resource and its counts. The graph is JSON { targets, development, nodes, edges, gaps, by_depth } (by_depth: the targets and users of each hop), each edge { target, user, package, include, line, statement }; read it with ReadResource. The judgement of the impact is the reader's. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
  * @calls ReadResource
  * @calls GetWhereUsed
  * @calls DescribeByList
@@ -6200,6 +6207,7 @@ return {
   edges: edges.length,
   gaps: graph.gaps.length,
   boundary: [...nodes.values()].filter((node) => node.boundary).length,
+  stored_in: \`Stored in 1 resources of this session; read \${saved.uri} first.\`,
   resources: [
     {
       uri: saved.uri,
@@ -6228,7 +6236,7 @@ return {
  * instance reference is listed as unresolved.
  * @arg index string The URI of the corpus index the corpus script answered (index_uri).
  * @arg [development] string The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark.
- * @returns { graph_uri, overview_uri, nodes, edges, unresolved, resources, next }: the URIs of the graph and of its overview, and counts. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, and outside_uri, the objects it calls but did not read, each with its slice (\`<corpus> / call graph of <TYPE> <OBJECT>\`: JSON { object, units, calls, called_by }, its calls and the calls to it, unresolved ones marked) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units }, whole; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
+ * @returns { graph_uri, overview_uri, nodes, edges, unresolved, stored_in, resources, next }: the URIs of the graph and of its overview, and counts. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, and outside_uri, the objects it calls but did not read, each with its slice (\`<corpus> / call graph of <TYPE> <OBJECT>\`: JSON { object, units, calls, called_by }, its calls and the calls to it, unresolved ones marked) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units }, whole; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
  * @calls ReadResource
  * @calls WriteResource
  * @set compact
@@ -6873,6 +6881,7 @@ return {
   nodes: graph.nodes.length,
   edges: graph.edges.length,
   unresolved: unresolved.length,
+  stored_in: \`Stored in 3 resources of this session; read \${overview.uri} first.\`,
   resources: [
     {
       uri: overview.uri,
@@ -6914,7 +6923,7 @@ return {
  * interface the classes implement, and an index for excerpt.
  * @arg classes array The class names to read, e.g. ["ZCL_A", "ZCL_B"].
  * @arg [name] string The name of the set, which starts the description of its index (default CLAS <first class> and N more).
- * @returns { resources, next, not_read? }: resources lists every resource written, each { uri, holds } with one line saying what it holds — per class its overview first, then its definition, its method implementations, its local and test classes, its units for excerpt —, then the interfaces and the index; next says to read each class's overview and to find lines with excerpt. not_read names a class that could not be read, with SAP's words. The overview is plain text; every declaration in it carries its line in the definition resource, and every unit of code the URI of its resource.
+ * @returns { stored_in, resources, next, not_read? }: resources lists every resource written, each { uri, holds } with one line saying what it holds — per class its overview first, then its definition, its method implementations, its local and test classes, its units for excerpt —, then the interfaces and the index; next says to read each class's overview and to find lines with excerpt. not_read names a class that could not be read, with SAP's words. The overview is plain text; every declaration in it carries its line in the definition resource, and every unit of code the URI of its resource.
  * @calls HandlerGet
  * @calls HandlerGetPartial
  * @calls WriteResource
@@ -7846,20 +7855,22 @@ const indexUri = await write(
 );
 
 // The answer: the resources, each class's overview first, and the next steps.
+const listed = [
+  ...written.flatMap((each) => each.resources),
+  ...interfaceList
+    .filter((each) => each.failed === undefined)
+    .map((each) => ({
+      uri: interfaceUris.get(each.name),
+      holds: \`INTF \${each.name}: its full source, \${each.lines.length} lines; implemented by \${(implementers.get(each.name) ?? []).join(', ')}\`,
+    })),
+  {
+    uri: indexUri,
+    holds: \`the index of the \${written.length} classes: each with the URI of its overview and of its units (what excerpt reads), the interfaces, the classes not read\`,
+  },
+];
 return {
-  resources: [
-    ...written.flatMap((each) => each.resources),
-    ...interfaceList
-      .filter((each) => each.failed === undefined)
-      .map((each) => ({
-        uri: interfaceUris.get(each.name),
-        holds: \`INTF \${each.name}: its full source, \${each.lines.length} lines; implemented by \${(implementers.get(each.name) ?? []).join(', ')}\`,
-      })),
-    {
-      uri: indexUri,
-      holds: \`the index of the \${written.length} classes: each with the URI of its overview and of its units (what excerpt reads), the interfaces, the classes not read\`,
-    },
-  ],
+  stored_in: \`Stored in \${listed.length} resources of this session; read \${indexUri} first.\`,
+  resources: listed,
   next: [
     ...written.map((each) => ({
       read: each.overviewUri,
@@ -7897,7 +7908,7 @@ return {
  * @arg [depth] number With root: at most this many hops of references (0 reads the root alone); absent, the walk goes on inside the development until it finds no new object (for a standard root: the root, its logical database and what the root calls, and what the logical database calls as outlines).
  * @arg [subpackages] boolean With package: read its subpackages' objects too (default false).
  * @arg [name] string The corpus's name, which starts the description of its index, candidates and graphs (default DEVC <package>, or the first object).
- * @returns { index_uri, overview_uri, candidates_uri, objects, units, written, candidates, gaps, not_read, resources, next }: the URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready.
+ * @returns { index_uri, overview_uri, candidates_uri, objects, units, written, candidates, gaps, not_read, stored_in, resources, next }: the URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready.
  * @calls HandlerGet
  * @calls HandlerGetPartial
  * @calls HandlerSystem
@@ -9972,6 +9983,7 @@ return {
   candidates: candidates.length,
   gaps: gaps.length,
   not_read: notRead.length,
+  stored_in: \`Stored in 3 resources of this session; read \${overviewUri} first.\`,
   resources: [
     {
       uri: overviewUri,
@@ -10023,7 +10035,7 @@ return {
  * variable (a dynamic call) is no edge.
  * @arg index string The URI of the corpus index the corpus script answered (index_uri).
  * @arg [development] string The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark.
- * @returns { graph_uri, nodes, edges, resources, next }: the URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units }; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
+ * @returns { graph_uri, nodes, edges, stored_in, resources, next }: the URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units }; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
  * @calls ReadResource
  * @calls WriteResource
  * @set compact
@@ -10561,6 +10573,7 @@ return {
   graph_uri: saved.uri,
   nodes: graph.nodes.length,
   edges: graph.edges.length,
+  stored_in: \`Stored in 1 resources of this session; read \${saved.uri} first.\`,
   resources: [
     {
       uri: saved.uri,
@@ -10595,7 +10608,7 @@ return {
  * @arg [transports] array The development's transport requests (default those in the root's version history, where the set reads one).
  * @arg [namespace] string The development's namespace (default the root's: /NS/, Z or Y; none for standard).
  * @arg [name] string The development's name, which starts its resource's description (default the root, else the first package).
- * @returns { development_uri, members, boundary, markers, dropped_requests, gaps, resources, next }: the URI of the development resource and its counts — members by kind (own, enhancement, modification), foreign modifications at the boundary, the marks found, counted and dropped by rule (not in the system, another development's), and the requests whose standard objects carry no counted modification (a patch: one entry per request, not a gap per object). The resource is JSON { name, development, members, boundary, markers, dropped_requests, requests_checked, request_entries, gaps }; give its URI to corpus, impact or a graph as development. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
+ * @returns { development_uri, members, boundary, markers, dropped_requests, gaps, stored_in, resources, next }: the URI of the development resource and its counts — members by kind (own, enhancement, modification), foreign modifications at the boundary, the marks found, counted and dropped by rule (not in the system, another development's), and the requests whose standard objects carry no counted modification (a patch: one entry per request, not a gap per object). The resource is JSON { name, development, members, boundary, markers, dropped_requests, requests_checked, request_entries, gaps }; give its URI to corpus, impact or a graph as development. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
  * @calls HandlerGet
  * @calls HandlerSystem
  * @calls WriteResource
@@ -11408,6 +11421,7 @@ return {
   markers,
   dropped_requests: droppedRequests.length,
   gaps: gaps.length,
+  stored_in: \`Stored in 1 resources of this session; read \${saved.uri} first.\`,
   resources: [
     {
       uri: saved.uri,
@@ -11443,7 +11457,7 @@ return {
  * @arg index string The URI of the corpus index the corpus script answered (index_uri).
  * @arg take array What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (\`CLAS ZCL_X / method RUN\`); include, an include's name or URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored.
  * @arg [format] string How the excerpts resource is written: json (the default) or lines — plain text, each excerpt a line \`# <unit>\` and then one line per line taken, \`<INCLUDE>:<line> <text>\` (\`+<unit line> <text>\` where no include is known), the shortest form to read or quote.
- * @returns { excerpts_uri, excerpts, lines, resources, next }: the URI of the excerpts resource and its counts. The resource is JSON { corpus, index_uri, excerpts }, each excerpt { take, unit, lines: [{ unit_line, include, include_line, text }] }, or with format lines the plain text; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
+ * @returns { excerpts_uri, excerpts, lines, stored_in, resources, next }: the URI of the excerpts resource and its counts. The resource is JSON { corpus, index_uri, excerpts }, each excerpt { take, unit, lines: [{ unit_line, include, include_line, text }] }, or with format lines the plain text; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
  * @calls ReadResource
  * @calls WriteResource
  * @set compact
@@ -11614,6 +11628,7 @@ return {
   excerpts_uri: saved.uri,
   excerpts: excerpts.length,
   lines: lineCount,
+  stored_in: \`Stored in 1 resources of this session; read \${saved.uri} first.\`,
   resources: [
     {
       uri: saved.uri,
@@ -11640,7 +11655,7 @@ return {
  * @arg [transports] array Without development: the development's transport requests (default those in the first target's version history, where the set reads one).
  * @arg [namespace] string Without development: the development's namespace (default the first target's).
  * @arg [depth] number At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed).
- * @returns { graph_uri, targets, users, edges, gaps, boundary, resources, next }: the URI of the graph resource and its counts. The graph is JSON { targets, development, nodes, edges, gaps, by_depth } (by_depth: the targets and users of each hop), each edge { target, user, package, include, line, statement }; read it with ReadResource. The judgement of the impact is the reader's. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
+ * @returns { graph_uri, targets, users, edges, gaps, boundary, stored_in, resources, next }: the URI of the graph resource and its counts. The graph is JSON { targets, development, nodes, edges, gaps, by_depth } (by_depth: the targets and users of each hop), each edge { target, user, package, include, line, statement }; read it with ReadResource. The judgement of the impact is the reader's. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
  * @calls ReadResource
  * @calls HandlerSystem
  * @calls HandlerGet
@@ -12230,6 +12245,7 @@ return {
   edges: edges.length,
   gaps: graph.gaps.length,
   boundary: [...nodes.values()].filter((node) => node.boundary).length,
+  stored_in: \`Stored in 1 resources of this session; read \${saved.uri} first.\`,
   resources: [
     {
       uri: saved.uri,
@@ -12268,7 +12284,7 @@ return {
  * @arg [language] string The one-letter SAP language key of the message texts (default the logon language).
  * @arg [package] string The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { resources, next, counts, stored, refused?, route?, class_name?, deleted? }: the result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text }] }], route, class_name?, deleted? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text); route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
+ * @returns { stored_in, resources, next, counts, stored, refused?, route?, class_name?, deleted? }: the result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text }] }], route, class_name?, deleted? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text); route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
  * @calls CreateClass
  * @calls UpdateClass
  * @calls ActivateClass
@@ -12341,6 +12357,7 @@ async function stored(result) {
     counts,
     stored: entries.length - refused.length,
     ...(refused.length > 0 ? { refused } : {}),
+    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
     resources: parts,
     next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
   };
@@ -12752,7 +12769,7 @@ return stored({ logs, route: 'sql+helper-class', class_name: className, deleted:
  * @arg enhancement string The class enhancement's name (an enhancement implementation of a class); its code is in the include named after it, padded with = to 30 characters and followed by E.
  * @arg [package] string The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { resources, next, counts, stored, refused?, enhancement, include, class_name, deleted }: the result, JSON { enhancement, include, lines, class_name, deleted }: the include's lines as READ REPORT read them, and the helper class, deleted. It is stored unit by unit, the include's lines a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
+ * @returns { stored_in, resources, next, counts, stored, refused?, enhancement, include, class_name, deleted }: the result, JSON { enhancement, include, lines, class_name, deleted }: the include's lines as READ REPORT read them, and the helper class, deleted. It is stored unit by unit, the include's lines a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
  * @calls CreateClass
  * @calls UpdateClass
  * @calls ActivateClass
@@ -12824,6 +12841,7 @@ async function stored(result) {
     counts,
     stored: entries.length - refused.length,
     ...(refused.length > 0 ? { refused } : {}),
+    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
     resources: parts,
     next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
   };
@@ -13010,7 +13028,7 @@ return stored({ enhancement, include, lines, class_name: className, deleted: tru
  * @arg [language] string The one-letter SAP language key of every document that names none.
  * @arg [package] string The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { resources, next, counts, stored, refused?, route?, class_name?, deleted? }: the result, JSON { documents: [{ id, object, language, type, version, state, lines } or { id, object, language, missing }], route, class_name?, deleted? }: each document as asked, in order; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state); route is sql or helper-class, and class_name the helper class, deleted. It is stored unit by unit, each document a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
+ * @returns { stored_in, resources, next, counts, stored, refused?, route?, class_name?, deleted? }: the result, JSON { documents: [{ id, object, language, type, version, state, lines } or { id, object, language, missing }], route, class_name?, deleted? }: each document as asked, in order; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state); route is sql or helper-class, and class_name the helper class, deleted. It is stored unit by unit, each document a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
  * @calls CreateClass
  * @calls UpdateClass
  * @calls ActivateClass
@@ -13083,6 +13101,7 @@ async function stored(result) {
     counts,
     stored: entries.length - refused.length,
     ...(refused.length > 0 ? { refused } : {}),
+    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
     resources: parts,
     next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
   };
@@ -13456,7 +13475,7 @@ return stored({ documents, route: 'helper-class', class_name: className, deleted
  * @arg [language] string The one-letter SAP language key of the labels and fixed value texts (default the logon language).
  * @arg [package] string The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { resources, next, counts, stored, refused?, class_name, deleted }: the result, JSON { objects: [{ name, object_type?, description?, fields: [{ name, key?, data_element?, type?, length?, decimals?, include?, level?, text?, position, offset, domain?, check_table?, internal_type, internal_length, output_length, reference?, conversion_exit?, lowercase?, labels?, fixed_values? }], includes? } or { name, missing }], class_name, deleted }: per object its fields in order, the list's facts with the catalog's added (labels short, medium, long and heading; fixed values each { low, high?, text }); missing says why an object has no catalog. It is stored unit by unit, each object's field catalog a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
+ * @returns { stored_in, resources, next, counts, stored, refused?, class_name, deleted }: the result, JSON { objects: [{ name, object_type?, description?, fields: [{ name, key?, data_element?, type?, length?, decimals?, include?, level?, text?, position, offset, domain?, check_table?, internal_type, internal_length, output_length, reference?, conversion_exit?, lowercase?, labels?, fixed_values? }], includes? } or { name, missing }], class_name, deleted }: per object its fields in order, the list's facts with the catalog's added (labels short, medium, long and heading; fixed values each { low, high?, text }); missing says why an object has no catalog. It is stored unit by unit, each object's field catalog a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
  * @calls CreateClass
  * @calls UpdateClass
  * @calls ActivateClass
@@ -13529,6 +13548,7 @@ async function stored(result) {
     counts,
     stored: entries.length - refused.length,
     ...(refused.length > 0 ? { refused } : {}),
+    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
     resources: parts,
     next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
   };
@@ -13961,7 +13981,7 @@ return stored({
  * @arg [status] string The job status letters to keep: P scheduled, S released, Y ready, R active, F finished, A cancelled (for example FA).
  * @arg [package] string The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { resources, next, counts, stored, refused?, route?, class_name?, deleted? }: the result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; route is sql+helper-class or helper-class; class_name is the helper class, deleted. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
+ * @returns { stored_in, resources, next, counts, stored, refused?, route?, class_name?, deleted? }: the result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; route is sql+helper-class or helper-class; class_name is the helper class, deleted. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
  * @calls CreateClass
  * @calls UpdateClass
  * @calls ActivateClass
@@ -14034,6 +14054,7 @@ async function stored(result) {
     counts,
     stored: entries.length - refused.length,
     ...(refused.length > 0 ? { refused } : {}),
+    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
     resources: parts,
     next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
   };
@@ -14435,7 +14456,7 @@ return stored({ jobs, route: 'sql+helper-class', class_name: className, deleted:
  * @arg texts object[] The texts, each { object, name, id, language? }: the text object (TEXT for a standard text), the text name (a * pattern finds every matching one), the text ID (ST for a standard text) and a one-letter SAP language key (absent: every language).
  * @arg [package] string The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { resources, next, counts, stored, refused?, route?, class_name?, deleted? }: the result, JSON { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read; route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted. It is stored unit by unit, each text a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
+ * @returns { stored_in, resources, next, counts, stored, refused?, route?, class_name?, deleted? }: the result, JSON { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read; route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted. It is stored unit by unit, each text a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
  * @calls CreateClass
  * @calls UpdateClass
  * @calls ActivateClass
@@ -14508,6 +14529,7 @@ async function stored(result) {
     counts,
     stored: entries.length - refused.length,
     ...(refused.length > 0 ? { refused } : {}),
+    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
     resources: parts,
     next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
   };
@@ -14879,7 +14901,7 @@ return stored({ texts: withMissing(texts), route: 'sql+helper-class', class_name
  * @arg requests string[] The transport requests or tasks.
  * @arg [package] string The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { resources, next, counts, stored, refused?, route?, class_name?, deleted? }: the result, JSON { requests: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }] } or { request, missing }], route, class_name?, deleted? }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; route is sql or helper-class, and class_name the helper class, deleted. It is stored unit by unit, each request's keys a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
+ * @returns { stored_in, resources, next, counts, stored, refused?, route?, class_name?, deleted? }: the result, JSON { requests: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }] } or { request, missing }], route, class_name?, deleted? }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; route is sql or helper-class, and class_name the helper class, deleted. It is stored unit by unit, each request's keys a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
  * @calls CreateClass
  * @calls UpdateClass
  * @calls ActivateClass
@@ -14952,6 +14974,7 @@ async function stored(result) {
     counts,
     stored: entries.length - refused.length,
     ...(refused.length > 0 ? { refused } : {}),
+    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
     resources: parts,
     next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
   };
@@ -15295,7 +15318,7 @@ return stored({ requests: answers, route: 'helper-class', class_name: className,
  * @arg [version] number A version to read (0 or 'active': the active one): its code for REPS and ENHO, its definition as text for DTED and DOMD.
  * @arg [package] string The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { resources, next, counts, stored, refused?, name, type, class_name, deleted, note? }: the result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted }: the versions as the directory lists them (0 the active one), with a plain note when there is none; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; class_name is the helper class, deleted. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
+ * @returns { stored_in, resources, next, counts, stored, refused?, name, type, class_name, deleted, note? }: the result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted }: the versions as the directory lists them (0 the active one), with a plain note when there is none; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; class_name is the helper class, deleted. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
  * @calls CreateClass
  * @calls UpdateClass
  * @calls ActivateClass
@@ -15383,6 +15406,7 @@ async function stored(result) {
     counts,
     stored: entries.length - refused.length,
     ...(refused.length > 0 ? { refused } : {}),
+    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
     resources: parts,
     next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
   };
@@ -16222,7 +16246,7 @@ return stored(answerOf(read.versions, read.code, read.enhancement, read.definiti
  * @arg [language] string The one-letter SAP language key of the message texts (default the logon language).
  * @arg [package] string The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { resources, next, counts, stored, refused?, route?, class_name?, deleted? }: the result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text }] }], route, class_name?, deleted? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text); route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
+ * @returns { stored_in, resources, next, counts, stored, refused?, route?, class_name?, deleted? }: the result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text }] }], route, class_name?, deleted? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text); route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
  * @calls HandlerCreate
  * @calls HandlerLock
  * @calls HandlerUpdate
@@ -16296,6 +16320,7 @@ async function stored(result) {
     counts,
     stored: entries.length - refused.length,
     ...(refused.length > 0 ? { refused } : {}),
+    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
     resources: parts,
     next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
   };
@@ -16721,7 +16746,7 @@ return stored({ logs, route: 'sql+helper-class', class_name: className, deleted:
  * @arg enhancement string The class enhancement's name (an enhancement implementation of a class); its code is in the include named after it, padded with = to 30 characters and followed by E.
  * @arg [package] string The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { resources, next, counts, stored, refused?, enhancement, include, class_name, deleted }: the result, JSON { enhancement, include, lines, class_name, deleted }: the include's lines as READ REPORT read them, and the helper class, deleted. It is stored unit by unit, the include's lines a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
+ * @returns { stored_in, resources, next, counts, stored, refused?, enhancement, include, class_name, deleted }: the result, JSON { enhancement, include, lines, class_name, deleted }: the include's lines as READ REPORT read them, and the helper class, deleted. It is stored unit by unit, the include's lines a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
  * @calls HandlerCreate
  * @calls HandlerLock
  * @calls HandlerUpdate
@@ -16794,6 +16819,7 @@ async function stored(result) {
     counts,
     stored: entries.length - refused.length,
     ...(refused.length > 0 ? { refused } : {}),
+    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
     resources: parts,
     next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
   };
@@ -16999,7 +17025,7 @@ return stored({ enhancement, include, lines, class_name: className, deleted: tru
  * @arg [language] string The one-letter SAP language key of every document that names none.
  * @arg [package] string The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { resources, next, counts, stored, refused?, route?, class_name?, deleted? }: the result, JSON { documents: [{ id, object, language, type, version, state, lines } or { id, object, language, missing }], route, class_name?, deleted? }: each document as asked, in order; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state); route is sql or helper-class, and class_name the helper class, deleted. It is stored unit by unit, each document a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
+ * @returns { stored_in, resources, next, counts, stored, refused?, route?, class_name?, deleted? }: the result, JSON { documents: [{ id, object, language, type, version, state, lines } or { id, object, language, missing }], route, class_name?, deleted? }: each document as asked, in order; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state); route is sql or helper-class, and class_name the helper class, deleted. It is stored unit by unit, each document a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
  * @calls HandlerCreate
  * @calls HandlerLock
  * @calls HandlerUpdate
@@ -17073,6 +17099,7 @@ async function stored(result) {
     counts,
     stored: entries.length - refused.length,
     ...(refused.length > 0 ? { refused } : {}),
+    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
     resources: parts,
     next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
   };
@@ -17460,7 +17487,7 @@ return stored({ documents, route: 'helper-class', class_name: className, deleted
  * @arg [language] string The one-letter SAP language key of the labels and fixed value texts (default the logon language).
  * @arg [package] string The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { resources, next, counts, stored, refused?, class_name, deleted }: the result, JSON { objects: [{ name, object_type?, description?, fields: [{ name, key?, data_element?, type?, length?, decimals?, include?, level?, text?, position, offset, domain?, check_table?, internal_type, internal_length, output_length, reference?, conversion_exit?, lowercase?, labels?, fixed_values? }], includes? } or { name, missing }], class_name, deleted }: per object its fields in order, the list's facts with the catalog's added (labels short, medium, long and heading; fixed values each { low, high?, text }); missing says why an object has no catalog. It is stored unit by unit, each object's field catalog a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
+ * @returns { stored_in, resources, next, counts, stored, refused?, class_name, deleted }: the result, JSON { objects: [{ name, object_type?, description?, fields: [{ name, key?, data_element?, type?, length?, decimals?, include?, level?, text?, position, offset, domain?, check_table?, internal_type, internal_length, output_length, reference?, conversion_exit?, lowercase?, labels?, fixed_values? }], includes? } or { name, missing }], class_name, deleted }: per object its fields in order, the list's facts with the catalog's added (labels short, medium, long and heading; fixed values each { low, high?, text }); missing says why an object has no catalog. It is stored unit by unit, each object's field catalog a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
  * @calls HandlerCreate
  * @calls HandlerLock
  * @calls HandlerUpdate
@@ -17534,6 +17561,7 @@ async function stored(result) {
     counts,
     stored: entries.length - refused.length,
     ...(refused.length > 0 ? { refused } : {}),
+    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
     resources: parts,
     next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
   };
@@ -17980,7 +18008,7 @@ return stored({
  * @arg [status] string The job status letters to keep: P scheduled, S released, Y ready, R active, F finished, A cancelled (for example FA).
  * @arg [package] string The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { resources, next, counts, stored, refused?, route?, class_name?, deleted? }: the result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; route is sql+helper-class or helper-class; class_name is the helper class, deleted. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
+ * @returns { stored_in, resources, next, counts, stored, refused?, route?, class_name?, deleted? }: the result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; route is sql+helper-class or helper-class; class_name is the helper class, deleted. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
  * @calls HandlerCreate
  * @calls HandlerLock
  * @calls HandlerUpdate
@@ -18054,6 +18082,7 @@ async function stored(result) {
     counts,
     stored: entries.length - refused.length,
     ...(refused.length > 0 ? { refused } : {}),
+    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
     resources: parts,
     next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
   };
@@ -18469,7 +18498,7 @@ return stored({ jobs, route: 'sql+helper-class', class_name: className, deleted:
  * @arg texts object[] The texts, each { object, name, id, language? }: the text object (TEXT for a standard text), the text name (a * pattern finds every matching one), the text ID (ST for a standard text) and a one-letter SAP language key (absent: every language).
  * @arg [package] string The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { resources, next, counts, stored, refused?, route?, class_name?, deleted? }: the result, JSON { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read; route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted. It is stored unit by unit, each text a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
+ * @returns { stored_in, resources, next, counts, stored, refused?, route?, class_name?, deleted? }: the result, JSON { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read; route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted. It is stored unit by unit, each text a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
  * @calls HandlerCreate
  * @calls HandlerLock
  * @calls HandlerUpdate
@@ -18543,6 +18572,7 @@ async function stored(result) {
     counts,
     stored: entries.length - refused.length,
     ...(refused.length > 0 ? { refused } : {}),
+    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
     resources: parts,
     next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
   };
@@ -18928,7 +18958,7 @@ return stored({ texts: withMissing(texts), route: 'sql+helper-class', class_name
  * @arg requests string[] The transport requests or tasks.
  * @arg [package] string The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { resources, next, counts, stored, refused?, route?, class_name?, deleted? }: the result, JSON { requests: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }] } or { request, missing }], route, class_name?, deleted? }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; route is sql or helper-class, and class_name the helper class, deleted. It is stored unit by unit, each request's keys a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
+ * @returns { stored_in, resources, next, counts, stored, refused?, route?, class_name?, deleted? }: the result, JSON { requests: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }] } or { request, missing }], route, class_name?, deleted? }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; route is sql or helper-class, and class_name the helper class, deleted. It is stored unit by unit, each request's keys a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
  * @calls HandlerCreate
  * @calls HandlerLock
  * @calls HandlerUpdate
@@ -19002,6 +19032,7 @@ async function stored(result) {
     counts,
     stored: entries.length - refused.length,
     ...(refused.length > 0 ? { refused } : {}),
+    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
     resources: parts,
     next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
   };
@@ -19359,7 +19390,7 @@ return stored({ requests: answers, route: 'helper-class', class_name: className,
  * @arg [version] number A version to read (0 or 'active': the active one): its code for REPS and ENHO, its definition as text for DTED and DOMD.
  * @arg [package] string The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { resources, next, counts, stored, refused?, name, type, class_name, deleted, note? }: the result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted }: the versions as the directory lists them (0 the active one), with a plain note when there is none; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; class_name is the helper class, deleted. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
+ * @returns { stored_in, resources, next, counts, stored, refused?, name, type, class_name, deleted, note? }: the result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted }: the versions as the directory lists them (0 the active one), with a plain note when there is none; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; class_name is the helper class, deleted. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
  * @calls HandlerCreate
  * @calls HandlerLock
  * @calls HandlerUpdate
@@ -19448,6 +19479,7 @@ async function stored(result) {
     counts,
     stored: entries.length - refused.length,
     ...(refused.length > 0 ? { refused } : {}),
+    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
     resources: parts,
     next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
   };

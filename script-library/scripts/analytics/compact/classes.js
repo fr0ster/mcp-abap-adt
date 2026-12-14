@@ -10,7 +10,7 @@
  * interface the classes implement, and an index for excerpt.
  * @arg classes array The class names to read, e.g. ["ZCL_A", "ZCL_B"].
  * @arg [name] string The name of the set, which starts the description of its index (default CLAS <first class> and N more).
- * @returns { resources, next, not_read? }: resources lists every resource written, each { uri, holds } with one line saying what it holds — per class its overview first, then its definition, its method implementations, its local and test classes, its units for excerpt —, then the interfaces and the index; next says to read each class's overview and to find lines with excerpt. not_read names a class that could not be read, with SAP's words. The overview is plain text; every declaration in it carries its line in the definition resource, and every unit of code the URI of its resource.
+ * @returns { stored_in, resources, next, not_read? }: resources lists every resource written, each { uri, holds } with one line saying what it holds — per class its overview first, then its definition, its method implementations, its local and test classes, its units for excerpt —, then the interfaces and the index; next says to read each class's overview and to find lines with excerpt. not_read names a class that could not be read, with SAP's words. The overview is plain text; every declaration in it carries its line in the definition resource, and every unit of code the URI of its resource.
  * @calls HandlerGet
  * @calls HandlerGetPartial
  * @calls WriteResource
@@ -942,20 +942,22 @@ const indexUri = await write(
 );
 
 // The answer: the resources, each class's overview first, and the next steps.
+const listed = [
+  ...written.flatMap((each) => each.resources),
+  ...interfaceList
+    .filter((each) => each.failed === undefined)
+    .map((each) => ({
+      uri: interfaceUris.get(each.name),
+      holds: `INTF ${each.name}: its full source, ${each.lines.length} lines; implemented by ${(implementers.get(each.name) ?? []).join(', ')}`,
+    })),
+  {
+    uri: indexUri,
+    holds: `the index of the ${written.length} classes: each with the URI of its overview and of its units (what excerpt reads), the interfaces, the classes not read`,
+  },
+];
 return {
-  resources: [
-    ...written.flatMap((each) => each.resources),
-    ...interfaceList
-      .filter((each) => each.failed === undefined)
-      .map((each) => ({
-        uri: interfaceUris.get(each.name),
-        holds: `INTF ${each.name}: its full source, ${each.lines.length} lines; implemented by ${(implementers.get(each.name) ?? []).join(', ')}`,
-      })),
-    {
-      uri: indexUri,
-      holds: `the index of the ${written.length} classes: each with the URI of its overview and of its units (what excerpt reads), the interfaces, the classes not read`,
-    },
-  ],
+  stored_in: `Stored in ${listed.length} resources of this session; read ${indexUri} first.`,
+  resources: listed,
   next: [
     ...written.map((each) => ({
       read: each.overviewUri,

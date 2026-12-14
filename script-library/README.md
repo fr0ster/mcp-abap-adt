@@ -59,8 +59,9 @@ Everything is decided from the server's `ProviderView` when it is asked:
 ## What a script answers
 
 A library script keeps what it reads and finds out of the model's context: it stores its results
-in session resources (`WriteResource`) and answers only
+in session resources (`WriteResource`), so its result is handed over THROUGH RESOURCES, and answers only
 
+- `stored_in`: one sentence saying so, "Stored in N resources of this session; read <URI> first." (a workaround's `stored` is its count of units);
 - `resources`: each resource it wrote, `{ uri, holds }`, `holds` one line saying what it holds;
 - `next`: the steps that read on, each `{ read: <uri>, for }` (a resource to read) or
   `{ run: <script URI>, args, for }` (a library script to run, its arguments ready, a value in

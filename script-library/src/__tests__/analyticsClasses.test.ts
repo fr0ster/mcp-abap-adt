@@ -158,6 +158,7 @@ for (const set of SETS) {
         'next',
         'not_read',
         'resources',
+        'stored_in',
       ]);
       const next = listOf(answer.next).map(objectOf);
       assert.deepEqual(

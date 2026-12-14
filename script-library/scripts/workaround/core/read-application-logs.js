@@ -17,7 +17,7 @@
  * @arg [language] string The one-letter SAP language key of the message texts (default the logon language).
  * @arg [package] string The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { resources, next, counts, stored, refused?, route?, class_name?, deleted? }: the result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text }] }], route, class_name?, deleted? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text); route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
+ * @returns { stored_in, resources, next, counts, stored, refused?, route?, class_name?, deleted? }: the result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text }] }], route, class_name?, deleted? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text); route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
  * @calls CreateClass
  * @calls UpdateClass
  * @calls ActivateClass
@@ -90,6 +90,7 @@ async function stored(result) {
     counts,
     stored: entries.length - refused.length,
     ...(refused.length > 0 ? { refused } : {}),
+    stored_in: `Stored in ${entries.length - refused.length + parts.length} resources of this session; read ${parts[0].uri} first.`,
     resources: parts,
     next: parts.map((part) => ({ read: part.uri, for: `the units it lists, each with the URI of the resource holding it: ReadResource the ones you need` })),
   };

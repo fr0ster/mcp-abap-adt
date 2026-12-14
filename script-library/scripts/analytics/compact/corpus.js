@@ -16,7 +16,7 @@
  * @arg [depth] number With root: at most this many hops of references (0 reads the root alone); absent, the walk goes on inside the development until it finds no new object (for a standard root: the root, its logical database and what the root calls, and what the logical database calls as outlines).
  * @arg [subpackages] boolean With package: read its subpackages' objects too (default false).
  * @arg [name] string The corpus's name, which starts the description of its index, candidates and graphs (default DEVC <package>, or the first object).
- * @returns { index_uri, overview_uri, candidates_uri, objects, units, written, candidates, gaps, not_read, resources, next }: the URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready.
+ * @returns { index_uri, overview_uri, candidates_uri, objects, units, written, candidates, gaps, not_read, stored_in, resources, next }: the URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready.
  * @calls HandlerGet
  * @calls HandlerGetPartial
  * @calls HandlerSystem
@@ -2091,6 +2091,7 @@ return {
   candidates: candidates.length,
   gaps: gaps.length,
   not_read: notRead.length,
+  stored_in: `Stored in 3 resources of this session; read ${overviewUri} first.`,
   resources: [
     {
       uri: overviewUri,

@@ -10,7 +10,7 @@
  * @arg [transports] array Without development: the development's transport requests (default those in the first target's version history, where the set reads one).
  * @arg [namespace] string Without development: the development's namespace (default the first target's).
  * @arg [depth] number At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed).
- * @returns { graph_uri, targets, users, edges, gaps, boundary, resources, next }: the URI of the graph resource and its counts. The graph is JSON { targets, development, nodes, edges, gaps, by_depth } (by_depth: the targets and users of each hop), each edge { target, user, package, include, line, statement }; read it with ReadResource. The judgement of the impact is the reader's. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
+ * @returns { graph_uri, targets, users, edges, gaps, boundary, stored_in, resources, next }: the URI of the graph resource and its counts. The graph is JSON { targets, development, nodes, edges, gaps, by_depth } (by_depth: the targets and users of each hop), each edge { target, user, package, include, line, statement }; read it with ReadResource. The judgement of the impact is the reader's. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
  * @calls ReadResource
  * @calls GetWhereUsed
  * @calls DescribeByList
@@ -646,6 +646,7 @@ return {
   edges: edges.length,
   gaps: graph.gaps.length,
   boundary: [...nodes.values()].filter((node) => node.boundary).length,
+  stored_in: `Stored in 1 resources of this session; read ${saved.uri} first.`,
   resources: [
     {
       uri: saved.uri,

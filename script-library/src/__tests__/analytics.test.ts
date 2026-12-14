@@ -350,6 +350,7 @@ for (const set of SETS) {
         'next',
         'nodes',
         'resources',
+        'stored_in',
       ]);
       // The one resource is the graph, said in one line what it holds.
       assert.deepEqual(
@@ -1211,6 +1212,7 @@ for (const set of SETS) {
         'lines',
         'next',
         'resources',
+        'stored_in',
       ]);
       assert.deepEqual(listOf(answer.next), [
         {

@@ -14,8 +14,9 @@
  * `NUMBER_RANGE_INTERVAL_LIST`, `DATE_CONVERT_TO_FACTORYDATE`,
  * `CONVERT_TO_LOCAL_CURRENCY`; `SVRS_GET_VERSION_DIRECTORY_46`,
  * `SVRS_GET_REPS_FROM_OBJECT`, `SVRS_GET_VERSION_REPS_40`,
- * `SVRS_GET_VERSION_ENHO_40`, `CL_ENH_FACTORY=>GET_ENHANCEMENT`
- * with `versno` and `get_eimp_include` (on premise, 2026-12-14).
+ * `CL_ENH_FACTORY=>GET_ENHANCEMENT` with `versno`, `IF_ENH_OBJECT~GET_DATA`,
+ * `CL_ENH_TOOL_CLASS=>GET_ENHINCINX_AND_EINCLUDE`,
+ * `CL_ENH_TOOL_HOOK_IMPL->GET_HOOK_IMPLS` (on premise, 2026-12-14).
  */
 import type { Page } from './pages.js';
 import {
@@ -178,7 +179,7 @@ export const WORKAROUNDS: readonly Page[] = [
         needs: [HELPER_CLASS],
       },
       {
-        text: 'A class enhancement: its version list is under object type ENHO and its name. Its active code is in two program includes, read as REPS: the name padded with = to 30 characters, then E (the declarations and hooks) and EIMP (the method bodies). SAP keeps only the active form of those includes; an older version is in SVRS_GET_VERSION_ENHO_40 as an ABAP data cluster, so a helper class reads it: CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then get_eimp_include for its method bodies.',
+        text: "An enhancement implementation: its version list is under object type ENHO and its name. Read one version, the active one or an older one, as SAP's own version compare does: CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then GET_DATA of its tool. A class enhancement's data (ENHCLASSMETHDATA) holds its attributes, its pre-, post- and overwrite methods and its new methods, and its method bodies (EIMP); CL_ENH_TOOL_CLASS=>GET_ENHINCINX_AND_EINCLUDE builds its E include (declarations and hooks) from that data and writes nothing. A hook implementation's GET_HOOK_IMPLS gives each implementation's spot, position and source. SAP keeps only the active form of the E and EIMP program includes.",
         needs: [HELPER_CLASS],
         see: [READ_CLASS_ENHANCEMENT],
       },

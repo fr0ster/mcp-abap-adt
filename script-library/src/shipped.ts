@@ -18068,8 +18068,9 @@ export const SHIPPED_USE_TEXTS: readonly ShippedUseText[] = [
 writes what it finds to resources of this session, and answers only what to read next: its counts,
 \`resources\` — each resource it wrote with one line saying what it holds — and \`next\` — the steps
 that read on, each a resource to read (\`read\`) or a script to run (\`run\`) with its arguments ready
-(\`args\`), and what it is for. The corpus also answers \`read\`, each object it read with its units:
-those are in resources, so read them with \`excerpt\` or from the index, never again from SAP. Read a
+(\`args\`), and what it is for. The corpus also writes an overview — each object it read by its role,
+with the URI of its own resource —: read the overview, then the one object's resource you need, or
+find lines with \`excerpt\`; never read the code again from SAP. Read a
 resource with \`ReadResource\` when you need its content, or find one with \`ListResources\` and a
 \`query\` (a resource of one object is described \`<TYPE> <OBJECT> / <level> <PART>: <what>\`, one of
 a whole analysed set \`<name of the set> / <what>\`).
@@ -18088,7 +18089,9 @@ development: \`corpus\` and \`impact\` take its URI as \`development\`.
   \`transports\` and \`namespace\` (each optional). By default the packages are the root's main package
   (the top package above the root's package, below its structure package) with all subpackages,
   the requests those of the root's version history (core; compact reads none — give them as
-  \`transports\`), the namespace the root's (\`/NS/\`, \`Z\`, \`Y\`; standard SAP has none).
+  \`transports\`), the namespace the root's (\`/NS/\`, \`Z\`, \`Y\`; standard SAP has none). A standard
+  root (no namespace) has no package by default either: SAP's packages are no development, so
+  without \`packages\` its development has no member.
 - **Members**, each with its kind and the requests that list it:
   - \`own\` — an object of the package hierarchy (one read of the packages' contents), or one of the
     requests in the namespace (an object merely locked with the development's is not);
@@ -18137,6 +18140,16 @@ SAP once and kept in resources.
     the full closure, and exactly one step outside it**: an object outside the development is read
     as its outline alone (its elements and the signatures its outline answers — what an edge to it
     needs), marked a boundary, and nothing it uses is followed. \`depth\` (optional) stops it earlier.
+    The root's logical database belongs to the root: it is read whole with it (its units are
+    resources) and its own calls are followed one step, though it stays outside the development
+    (\`in_development: false\`).
+  - **A standard root** (no namespace: an SAP report or class) has no development of its own
+    unless \`packages\`, \`namespace\` or \`development\` give one: SAP's packages are no development
+    (a standard package such as a report's can hold hundreds of objects that call each other). So
+    the walk reads the root and its logical database whole, and what they call — its own
+    package's objects included — one step outside, as outlines; it goes no further. A report and
+    its includes, its logical database and the function groups, classes and programs it calls:
+    what explaining the report needs.
   - **The development the walk stays in** (with \`root\`): \`development\`, the URI \`development\`
     answered, or else \`packages\`, \`transports\` and \`namespace\` (each optional), computed here as
     \`development\` computes them. An object is inside the development when its package is in the
@@ -18192,9 +18205,12 @@ that holds an \`INCLUDE\` is read across it, piece by piece. A function group's 
 and a program's include named \`…TOP\`, is read too, as the object's \`declarations\` unit: its types,
 constants and data. A program's logical database is read from its metadata.
 
-It returns \`{ index_uri, candidates_uri, objects, units, resources, candidates, gaps, not_read }\`:
-the URI of the corpus index, the URI of the dynamic-call candidates, and counts; with \`root\` also
-\`by_depth\`, the objects and units read at each hop.
+It returns \`{ index_uri, overview_uri, candidates_uri, objects, units, written, candidates, gaps,
+not_read, resources, next }\`: the URIs of the corpus index, of its overview and of the dynamic-call
+candidates, counts, \`resources\` (the three, each with a line saying what it holds) and \`next\` (the
+overview and the root's own resource to read, \`excerpt\`, the graphs and \`impact\` with their
+arguments ready). What it read, object by object and hop by hop, is not in the answer: it is in
+the overview and the index.
 
 It writes:
 
@@ -18211,6 +18227,14 @@ It writes:
   whose target is known only at run time;
 - \`<TYPE> <OBJECT> / object <OBJECT>: outline, outside the development\` for each boundary object
   (with \`root\`): its elements and declarations, no unit;
+- \`<corpus> / corpus overview: the objects by role, each with the URI of its resource\`, small, to
+  read first: JSON \`{ corpus, index_uri, candidates_uri, roles, objects }\`, each object \`{ role,
+  object, uri, holds, includes? }\` — \`role\` one of \`root\`, \`logical database\`, \`own\` (the
+  development's), \`function group outside\`, \`class outside\`, \`interface outside\`, \`program
+  outside\`, \`object\` (without \`root\`), \`modification\`, \`foreign-modification\`, \`enhancement\`;
+  \`uri\` its own resource (its outline and units, each unit with the URI of its full code); \`holds\`
+  one line (its units, or outline only, and the reference that reached it); \`includes\` the
+  includes its units are read from — so one object's code is one read of a known URI;
 - \`<corpus> / corpus index\`: JSON listing each object's resource with its URI and description, its
   count of units, its **package**, its **hop** from the root (0 outside \`root\`), and
   **\`in_development\`** and **\`boundary\`** — so the scope and the edge of the development can be
@@ -18334,11 +18358,13 @@ the lines it uses the target on, each with its include and line, read by SAP's o
 includes, function modules, structures, tables, table types, data elements, CDS views — are the
 next hop's targets; each is asked once.
 
-It returns \`{ graph_uri, targets, users, edges, gaps, by_depth }\`: the URI of the graph and its
-counts, the targets and users of each hop.
+It returns \`{ graph_uri, targets, users, edges, gaps, boundary }\`: the URI of the graph and its
+counts. A standard first target has no development of its own unless \`packages\`, \`namespace\` or
+\`development\` give one: its direct users are shown and not followed.
 
 It writes \`<targets> / reverse dependency graph\`, \`<targets>\` the corpus's name or the first target:
-JSON \`{ targets, development, nodes, edges, gaps }\`. A node is \`{ id, type, name, package, depth,
+JSON \`{ targets, development, nodes, edges, gaps, by_depth }\` (\`by_depth\`: the targets and users
+of each hop). A node is \`{ id, type, name, package, depth,
 in_development, boundary }\`; an edge is
 \`{ target, user, package, include, line, statement }\`, one per line a user uses a target on (a use
 not in code has no include, line or statement); a gap is a where-used SAP refused.

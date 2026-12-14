@@ -66,8 +66,10 @@ in session resources (`WriteResource`) and answers only
   `{ run: <script URI>, args, for }` (a library script to run, its arguments ready, a value in
   angle brackets the caller's), `for` one line saying what the step gives;
 - the data the next step needs, and nothing else: counts, the URIs a chain passes on (`index_uri`,
-  `graph_uri`, …), the route a workaround took and its helper class; the corpus also its `read`
-  list, each object it read with its units, so none is read again by hand.
+  `graph_uri`, …), the route a workaround took and its helper class. What a script read, object
+  by object, is in its resources, not in the answer: the corpus writes a small overview (each
+  object by role with the URI of its own resource) beside its full index, so none is read again
+  by hand and no index is read whole to find one object.
 
 There is no size limit of ours, but the store has one per resource (the server operator's
 `--resource-max-mb`): a result that can grow with what it reads is split by its natural unit (a

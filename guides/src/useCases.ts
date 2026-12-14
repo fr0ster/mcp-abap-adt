@@ -83,7 +83,7 @@ export const USE_CASES: readonly UseCase[] = [
     requires: [{ hint: 'program-include' }],
     steps: [
       {
-        text: 'Start with the corpus script from the program as its `root`: it reads the program and every object it reaches statically, to the full closure, once into resources; bound it with `depth` only when the closure is too large.',
+        text: 'Start with the corpus script from the program as its `root`: it reads the program, its includes and its logical database once into resources, with what they call one step further as outlines (a customer program: its whole development, to the closure). Read the overview it answers first, then the resource of the one object you need.',
         needs: [CORPUS],
       },
       {

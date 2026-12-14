@@ -62,7 +62,7 @@ on instead of saying what they say.
   and job logs, and the version history ADT does not serve (`version-history`: data elements,
   domains, packages, views, message classes, text elements and class enhancements, through
   `SVRS_GET_VERSION_DIRECTORY_46`, `SVRS_GET_REPS_FROM_OBJECT` and `SVRS_GET_VERSION_REPS_40`;
-  the library script `development/read-version-history.js` does it in one run). It needs a class to be created and run, so a read-only binary serves none. Where a
+  the library script `workaround/read-version-history.js` does it in one run). It needs a class to be created and run, so a read-only binary serves none. Where a
   tool already covers the work — a table read (the data hints name the SQL read, customizing kept
   in plain tables included), short dumps, text elements, system messages, the SAP Gateway error
   log — there is no workaround; the tool hint names it.
@@ -128,9 +128,9 @@ A script is shown only where every tool it calls is a tool scripts may call on t
 where it can be run by its URI ([Access restrictions](ACCESS_RESTRICTIONS.md#script-library)). Every
 script ends with the error of a tool that answers one.
 
-The groups are the use cases' groups: `analytics`, `development` and `support`. Today `analytics`
-and `development` hold scripts; `support` holds only its intro, and a group with no script is not
-listed.
+The groups are the use cases' groups, `analytics`, `development` and `support`, and `workaround`,
+which holds the scripts of the workaround guides. Today `analytics` and `workaround` hold scripts;
+`development` and `support` hold only their intro, and a group with no script is not listed.
 
 ### analytics
 
@@ -457,15 +457,26 @@ the reverse graph name their own includes and lines.
 
 ### development
 
+No script yet. `mcp-abap://library/development` carries the text below and is listed once the group
+holds a script.
+
+Scripts that change ABAP objects: create, write, check, activate and test, each step through the
+tools of this server, stopping at the first failed step.
+
+### workaround
+
 Two scripts, each in a core and a compact version: `read-class-enhancement`, the worked example of
 the helper-class workaround (`mcp-abap://guide/workaround/helper-class` names it where the library
 serves it), and `read-version-history`, the executable form of the version-history workaround
 (`mcp-abap://guide/workaround/version-history` names it where the library serves it). They call the
 class write tools, so they are listed only where those are served.
-`mcp-abap://library/development` carries the text below.
+`mcp-abap://library/workaround` carries the text below.
 
-Scripts that change ABAP objects: create, write, check, activate and test, each step through the
-tools of this server, stopping at the first failed step.
+Scripts that do what no tool of this server does, the way the workaround guides describe: each
+creates a temporary class in `$TMP` (or the package given) implementing `if_oo_adt_classrun`, runs
+it, takes its result from the console output, and deletes it at the end, also when a step failed —
+an error then says whether the class was deleted, and names it when it was not. The class runs as
+your user, so these scripts need the class write and run tools.
 
 #### read-class-enhancement
 

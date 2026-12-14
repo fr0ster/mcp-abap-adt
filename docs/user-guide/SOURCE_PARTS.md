@@ -316,7 +316,7 @@ Each object is written under its own type:
 | `PROGRAM` (on premise) | the program's main source only | `PROGRAM` |
 | `INCLUDE` (on premise) | the program include | `INCLUDE` |
 | `FUNCTION_GROUP` | the group's function includes only | `FUNCTION_INCLUDE`: `object_name` the include alone, `function_group_name` its group |
-| `FUNCTION_MODULE` | the function module | `FUNCTION_MODULE`: `object_name` `GROUP|MODULE` |
+| `FUNCTION_MODULE` | the function module | `FUNCTION_MODULE`: `object_name` `GROUP|MODULE`, or the module alone (its group from the repository search) |
 
 A program's include sent as `PROGRAM`, or a function module sent as
 `FUNCTION_GROUP`, is `include_not_member`: send it under its own type, which

@@ -50,7 +50,7 @@ per request.
 - `structure_name` — Structure name.
 - `table_type_name` — Table type name.
 - `ddl_name` — DDL source name.
-- `function_module_name` — Function module name: GROUP|MODULE, its function group first, or the module alone with function_group_name.
+- `function_module_name` — Function module name: GROUP|MODULE, its function group first; or the module alone, with function_group_name or without it: then the group the repository search names.
 - `function_group_name` — Function group name (FUNCTION_GROUP; FUNCTION_MODULE given as the module's name).
 - `behavior_definition_name` — Behavior definition name.
 - `behavior_implementation_name` — Behavior implementation name.
@@ -97,7 +97,7 @@ per request.
 - `structure_name` — Structure name.
 - `table_type_name` — Table type name.
 - `ddl_name` — DDL source name.
-- `function_module_name` — Function module name: GROUP|MODULE, its function group first, or the module alone with function_group_name.
+- `function_module_name` — Function module name: GROUP|MODULE, its function group first; or the module alone, with function_group_name or without it: then the group the repository search names.
 - `function_group_name` — Function group name (FUNCTION_GROUP; FUNCTION_MODULE given as the module's name).
 - `behavior_definition_name` — Behavior definition name.
 - `behavior_implementation_name` — Behavior implementation name.
@@ -133,7 +133,7 @@ per request.
 
 - `object_type` (required) — ABAP object type. For a function module outline, browse its function group.
 - `object_name` (required) — ABAP object name.
-- `function_group_name` — Enclosing function group. Required for a function module.
+- `function_group_name` — Enclosing function group of a function module; without it, the group the repository search names.
 - `version` — "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
 - `targets` — Outline addresses or refs (copy refs verbatim); omit targets to browse the outline, omit view, filters and pagination with targets, and select one target for a range.
 - `start_line` — First element-relative line.
@@ -172,7 +172,7 @@ per request.
 - `max_hits` — search_source: the most hits of the whole answer; reached, the scan stops reading the next objects. Absent, no limit: every object is read and every hit answered.
 - `answer` — search_source: what each hit is answered as: lines (the default at detail terse), snippets (the default at medium and full) or objects.
 - `version` — search_source: the version every source is read at (default active).
-- `object_name` — search_object: object name or mask (e.g. 'MARA*'). where_used: name of the object (with object_type), a function module as 'GROUP|FM_NAME'.
+- `object_name` — search_object: object name or mask (e.g. 'MARA*'). where_used: name of the object (with object_type), a function module as 'GROUP|FM_NAME' or its name alone.
 - `object_type` — search_object: Optional: restrict the search to one type: a name of the system's object types list — a main type (e.g. CLAS, DEVC, TABL), an alias of one subtype (e.g. STRU for structures, DTAB for database tables, FUNC for function modules) or a group — or an ADT type code, which stands for the name that selects it (e.g. TABL/DS for STRU, FUGR/FF for FUNC, ENHO/XHH for ENHO), either case; or a name standing for a code, written in lower case (e.g. class, structure, table, function), read as its code: view is a CDS view (DDLS), dbview a dictionary view (VIEW). A value in upper case is a search name or a code first, so VIEW is the dictionary views; it is a name only when it is neither (CLASS is class). where_used: Type of the ABAP object: an ADT type code (either case), or a name standing for one (in brackets after it): CLAS/OC (class), INTF/OI (interface), PROG/P (program), PROG/I (include), FUGR/F (functiongroup), FUGR/FF (function, functionmodule, function_module, func), DEVC/K (package), DDLS/DF (view), VIEW/DV (dbview), TABL/DT (table), TABL/DS (structure, stru), TTYP/DA, DOMA/DD (domain), DTEL/DE (dataelement), DCLS/DL, BDEF/BDO, DDLX/EX, SRVD/SRV, SRVB/SVB, DSFD/SCF, DSFI/SFI, XSLT/VT, MSAG/N, FTG2/FT, AUTH, ENHO/XHH, ENHO/XHB, ENHS/XSB, TYPE/DG, PROG/PX. A function module is named as object_name says. PROG/PX is a program's or a function group's text elements; container says which. A name is written in lower case: view is a CDS view (DDLS/DF). A value in upper case is a code, a main type or a search name of the system's object types list first, so VIEW is the dictionary views (VIEW/DV); it is a name only when it is none of these (CLASS is class). A main type, the part of a code before its slash, stands for its code when exactly one listed code has it. In upper case, a search name of the system's object types list stands for the listed code its list item has (e.g. STRU for TABL/DS).
 - `container` — where_used: with object_type PROG/PX, required: whose text elements they are, program or function_group; taken by PROG/PX alone.
 - `maxResults` — search_object: most results to read; absent, SAP gives at most 200.
@@ -245,7 +245,7 @@ per request.
 **Parameters:**
 
 - `object_type` (required) — Object type. Supported: CLASS, PROGRAM, INTERFACE, FUNCTION_GROUP, FUNCTION_MODULE, TABLE, STRUCTURE, TABLE_TYPE, DDL, DOMAIN, DATA_ELEMENT, PACKAGE, BEHAVIOR_DEFINITION, METADATA_EXTENSION.
-- `object_name` (required) — Object name. A function module is named GROUP|MODULE, its function group first.
+- `object_name` (required) — Object name. A function module is named GROUP|MODULE, its function group first, or alone: then the group the repository search names.
 - `version` — Version to syntax-check.
 - `source_code` — Source to check instead of the saved one; nothing is saved. CLASS, STRUCTURE and DDL only.
 
@@ -260,7 +260,7 @@ per request.
 **Parameters:**
 
 - `object_type` (required) — Object type. Supported: PACKAGE, DOMAIN, DATA_ELEMENT, TABLE, STRUCTURE, TABLE_TYPE, DDL, SERVICE_DEFINITION, SERVICE_BINDING, CLASS, CDS_UNIT_TEST, PROGRAM, INCLUDE, INTERFACE, FUNCTION_GROUP, FUNCTION_MODULE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION.
-- `object_name` (required) — Object name. A function module is named GROUP|MODULE, its function group first.
+- `object_name` (required) — Object name. A function module is named GROUP|MODULE, its function group first, or alone: then the group the repository search names.
 
 ### HandlerUnitTestStatus
 
@@ -640,7 +640,7 @@ per request.
 
 - `object_type` (required) — ABAP object type, as the part was read.
 - `object_name` (required) — ABAP object name, as the part was read.
-- `function_group_name` — Enclosing function group. Required for a function module.
+- `function_group_name` — Enclosing function group of a function module; without it, the group the repository search names.
 - `include` (required) — The include HandlerGetPartial gave the part in (its include): of a class its main source or a local include; of an interface, a program or a function module its own source; of an include the include; of a function group one of its includes. A program's include and a function module are written under their own type.
 - `source_hash` (required) — The source_hash of the version the diff rests on: as HandlerGetPartial gave it, or as this tool gave it after a change not yet activated.
 - `version` — The version the diff rests on: active (default), or inactive for one's own unactivated change.
@@ -654,7 +654,7 @@ per request.
 
 - `object_type` (required) — ABAP object type, as the part was read.
 - `object_name` (required) — ABAP object name, as the part was read.
-- `function_group_name` — Enclosing function group. Required for a function module.
+- `function_group_name` — Enclosing function group of a function module; without it, the group the repository search names.
 - `include` (required) — The include HandlerGetPartial gave the part in (its include): of a class its main source or a local include; of an interface, a program or a function module its own source; of an include the include; of a function group one of its includes. A program's include and a function module are written under their own type.
 - `source_hash` (required) — The source_hash of the version the diff rests on: as HandlerGetPartial gave it, or as this tool gave it after a change not yet activated.
 - `version` — The version the diff rests on: active (default), or inactive for one's own unactivated change.
@@ -730,10 +730,10 @@ per request.
 **Parameters:**
 
 - `object_type` — ABAP object type for routed compact operation. Names the object's type in the single form.
-- `object_name` — Object name (single form). A function module is named GROUP|MODULE, its function group first, or the module alone with function_group_name.
+- `object_name` — Object name (single form). A function module is named GROUP|MODULE, its function group first; or the module alone, with function_group_name or without it: then the group the repository search names.
 - `function_group_name` — A function module's function group (single form, FUNCTION_MODULE).
 - `object_adt_type` — ADT object type code (e.g. CLAS/OC, PROG/P) of the object (single form).
-- `parentName` — With object_adt_type (single form): The function group the object belongs to; its address is built from it. Required for FUGR/FF (function, functionmodule, function_module, func), FUGR/I. With PROG/PX, the function group whose text elements are activated.
+- `parentName` — With object_adt_type (single form): The function group the object belongs to; its address is built from it. Required for FUGR/FF (function, functionmodule, function_module, func), FUGR/I. A function module (FUGR/FF) may leave it out: then the group the repository search names. With PROG/PX, the function group whose text elements are activated.
 - `objects` — The objects activated together (list form).
 - `preaudit` — Run pre-audit checks before activation.
 
@@ -742,10 +742,10 @@ per request.
 **Parameters (`cloud`):**
 
 - `object_type` — ABAP object type for routed compact operation. Names the object's type in the single form.
-- `object_name` — Object name (single form). A function module is named GROUP|MODULE, its function group first, or the module alone with function_group_name.
+- `object_name` — Object name (single form). A function module is named GROUP|MODULE, its function group first; or the module alone, with function_group_name or without it: then the group the repository search names.
 - `function_group_name` — A function module's function group (single form, FUNCTION_MODULE).
 - `object_adt_type` — ADT object type code (e.g. CLAS/OC, PROG/P) of the object (single form).
-- `parentName` — With object_adt_type (single form): The function group the object belongs to; its address is built from it. Required for FUGR/FF (function, functionmodule, function_module, func), FUGR/I. With PROG/PX, the function group whose text elements are activated.
+- `parentName` — With object_adt_type (single form): The function group the object belongs to; its address is built from it. Required for FUGR/FF (function, functionmodule, function_module, func), FUGR/I. A function module (FUGR/FF) may leave it out: then the group the repository search names. With PROG/PX, the function group whose text elements are activated.
 - `objects` — The objects activated together (list form).
 - `preaudit` — Run pre-audit checks before activation.
 
@@ -803,7 +803,7 @@ per request.
 **Parameters:**
 
 - `object_type` (required) — Object type. Supported: CLASS, PROGRAM, INCLUDE, TYPE_GROUP, INTERFACE, FUNCTION_GROUP, FUNCTION_MODULE, FUNCTION_INCLUDE, TABLE, STRUCTURE, TABLE_TYPE, DDL, DOMAIN, DATA_ELEMENT, PACKAGE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, SERVICE_DEFINITION, SERVICE_BINDING, TABLE_SETTINGS, PROGRAM_TEXT_ELEMENTS, FUNCTION_GROUP_TEXT_ELEMENTS, CLASS_TEXT_ELEMENTS.
-- `object_name` (required) — Object name. A function module is named GROUP|MODULE, its function group first; a function include by the include alone, its function group in function_group_name.
+- `object_name` (required) — Object name. A function module is named GROUP|MODULE, its function group first, or alone: then the group the repository search names; a function include by the include alone, its function group in function_group_name.
 - `action` — lock (default): lock the object for editing; unlock: release the lock lock_handle names.
 - `lock_handle` — unlock: the lock handle the lock gave.
 - `super_package` — PACKAGE: accepted for compatibility; the lock uses the package's name.
@@ -814,7 +814,7 @@ per request.
 **Parameters (`cloud`):**
 
 - `object_type` (required) — Object type. Supported: CLASS, INTERFACE, FUNCTION_GROUP, FUNCTION_MODULE, FUNCTION_INCLUDE, TABLE, STRUCTURE, TABLE_TYPE, DDL, DOMAIN, DATA_ELEMENT, PACKAGE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, SERVICE_DEFINITION, SERVICE_BINDING, TABLE_SETTINGS, FUNCTION_GROUP_TEXT_ELEMENTS, CLASS_TEXT_ELEMENTS.
-- `object_name` (required) — Object name. A function module is named GROUP|MODULE, its function group first; a function include by the include alone, its function group in function_group_name.
+- `object_name` (required) — Object name. A function module is named GROUP|MODULE, its function group first, or alone: then the group the repository search names; a function include by the include alone, its function group in function_group_name.
 - `action` — lock (default): lock the object for editing; unlock: release the lock lock_handle names.
 - `lock_handle` — unlock: the lock handle the lock gave.
 - `super_package` — PACKAGE: accepted for compatibility; the lock uses the package's name.

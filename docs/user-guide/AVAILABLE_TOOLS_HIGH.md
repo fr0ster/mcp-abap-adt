@@ -1075,7 +1075,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Source:** `src/handlers/common/high/objectVersionTools.ts`
 
 **Parameters:**
-- `function_group_name` (string, required) - Owning function group name (required).
+- `function_group_name` (string, optional) - Owning function group name. Optional: without it, the group the repository search names is read.
 - `function_module_name` (string, required) - ABAP function module name.
 
 ---
@@ -1735,7 +1735,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 **Parameters:**
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
-- `function_group_name` (string, required) - Function group name.
+- `function_group_name` (string, optional) - Function group name. Optional: without it, the group the repository search names.
 - `function_module_name` (string, required) - Function module name.
 
 ---
@@ -1832,7 +1832,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Parameters:**
 - `activate` (boolean, optional) - Activate function module after source update. Default: false. Set to true to activate immediately.
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
-- `function_group_name` (string, required) - Function group name containing the function module.
+- `function_group_name` (string, optional) - Function group name containing the function module. Optional: without it, the group the repository search names.
 - `function_module_name` (string, required) - Function module name. Function module must already exist.
 - `source_code` (string, required) - Complete ABAP function module source code, from FUNCTION to ENDFUNCTION.
 - `transport_request` (string, optional) - Transport request number, not a task. Required for transportable function modules.
@@ -1933,7 +1933,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 **Parameters:**
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
-- `function_group_name` (string, required) - FunctionGroup name containing the function module.
+- `function_group_name` (string, optional) - FunctionGroup name containing the function module. Optional: without it, the group the repository search names.
 - `function_module_name` (string, required) - FunctionModule name.
 - `transport_request` (string, optional) - Transport request number, not a task. Required for transportable objects. Optional for local objects.
 
@@ -1950,7 +1950,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Parameters:**
 - `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
 - `envelope_handle` (string, optional) - Open read envelope handle.
-- `function_group_name` (string, required) - Function group containing the function module.
+- `function_group_name` (string, optional) - Function group containing the function module. Optional: without it, the group the repository search names is read.
 - `function_module_name` (string, required) - Function module name.
 - `part` (string, optional (default: source), one of: `source`, `metadata`, `size`) - The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...), "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
 - `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
@@ -2727,7 +2727,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `activate` (boolean, optional (default: false))
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 - `edits` (array, required) - At least one edit.
-- `function_group` (string, optional) - Required for FUGR/FF.
+- `function_group` (string, optional) - The function group of a FUGR/FF; without it, the group the repository search names.
 - `include` (string, required)
 - `object_name` (string, required)
 - `object_type` (string, required, one of: `CLAS/OC`, `INTF/OI`, `PROG/P`, `PROG/I`, `FUGR/F`, `FUGR/FF`)
@@ -2741,7 +2741,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `activate` (boolean, optional (default: false))
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 - `edits` (array, required) - At least one edit.
-- `function_group` (string, optional) - Required for FUGR/FF.
+- `function_group` (string, optional) - The function group of a FUGR/FF; without it, the group the repository search names.
 - `include` (string, required)
 - `object_name` (string, required)
 - `object_type` (string, required, one of: `CLAS/OC`, `INTF/OI`, `FUGR/F`, `FUGR/FF`)
@@ -3577,7 +3577,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 **Parameters:**
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
-- `function_group_name` (string, optional) - Function group holding the function module; required by runner sync.
+- `function_group_name` (string, optional) - Function group holding the function module, used by runner sync; without it, the group the repository search names.
 - `function_module_name` (string, required) - Function module whose function group the tests run for.
 - `runner` (string, optional (default: async), one of: `async`, `sync`) - async (default): starts the run; wait decides whether the call returns the result once the run finished or the run_id right after the start; suited to long suites. sync: one request that returns the finished result, called with wait left out.
 - `scope` (object, optional) - Which tests the run covers, sent with either runner. Foreign tests are test classes linked to the object by an ABAP Doc @testing relation (a function module's tests are often linked so). With runner sync they execute only with foreign_tests true: with the defaults (foreign_tests false, add_foreign_tests_as_preview true) SAP lists them as a preview, unexecuted. Runner async executes them with the defaults as well.

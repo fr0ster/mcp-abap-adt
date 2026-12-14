@@ -265,7 +265,8 @@ Compact `HandlerGet` is one request per part, in batch mode and outside it alike
 DOMAIN, DATA_ELEMENT, FUNCTION_GROUP and TABLE_TYPE have a metadata document and no source: `source` (and an
 absent `part`) is refused before anything is sent, naming the parts the type has. A function module
 is read at the group its arguments name — `function_module_name` as `GROUP|MODULE`, or with
-`function_group_name`. `node_structure` of a package (`DEVC/K`) is one request: SAP answers an
+`function_group_name` — or, named alone, at the group SAP's repository search names (one search
+first). `node_structure` of a package (`DEVC/K`) is one request: SAP answers an
 empty package and a package that does not exist with the same blank body, and that answer is the
 empty listing with `blank` stating both readings — `part: metadata` of the package tells them
 apart. `urls` (up to five requests, each built from an earlier answer) and `contents` (the package

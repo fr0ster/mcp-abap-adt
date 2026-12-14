@@ -1,5 +1,9 @@
 Scripts that analyse ABAP code without bringing it into the conversation. Each reads what it needs,
-writes what it finds to resources of this session, and answers only URIs and counts: read a
+writes what it finds to resources of this session, and answers only what to read next: its counts,
+`resources` — each resource it wrote with one line saying what it holds — and `next` — the steps
+that read on, each a resource to read (`read`) or a script to run (`run`) with its arguments ready
+(`args`), and what it is for. The corpus also answers `read`, each object it read with its units:
+those are in resources, so read them with `excerpt` or from the index, never again from SAP. Read a
 resource with `ReadResource` when you need its content, or find one with `ListResources` and a
 `query` (a resource of one object is described `<TYPE> <OBJECT> / <level> <PART>: <what>`, one of
 a whole analysed set `<name of the set> / <what>`).

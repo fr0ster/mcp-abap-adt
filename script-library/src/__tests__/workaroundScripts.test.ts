@@ -19,6 +19,43 @@ import { shippedLibrary } from '../index';
 import { FixtureServer } from './fixtures/analyticsCorpus';
 import { overlapOnDistinctKeys, runScript } from './quickjsRun';
 
+/**
+ * A workaround script's run, its result read where the answer says
+ * (`runScript` checks the answer against the contract): the script stores
+ * its whole result as one resource and answers its URI, with the route and
+ * the helper class beside; the result is that resource's JSON.
+ */
+async function runStored(
+  script: string,
+  args: JsonObject,
+  server: FixtureServer,
+  bound?: number,
+): Promise<JsonValue | undefined> {
+  const answer = await runScript(script, args, server, bound);
+  assert.ok(
+    answer !== null && typeof answer === 'object' && !Array.isArray(answer),
+  );
+  const listed = answer.resources;
+  assert.ok(Array.isArray(listed) && listed.length === 1);
+  const entry = listed[0];
+  assert.ok(
+    entry !== null && typeof entry === 'object' && !Array.isArray(entry),
+  );
+  const uri = entry.uri;
+  assert.ok(typeof uri === 'string');
+  const stored = server.resources.get(uri);
+  assert.ok(stored !== undefined, `${uri} is stored`);
+  const result: JsonValue = JSON.parse(stored.text);
+  // The facts beside the URI are the result's own.
+  assert.ok(
+    result !== null && typeof result === 'object' && !Array.isArray(result),
+  );
+  for (const key of ['route', 'class_name', 'deleted']) {
+    assert.deepEqual(answer[key], result[key], key);
+  }
+  return result;
+}
+
 const SETS = ['core', 'compact'] as const;
 type SetName = (typeof SETS)[number];
 
@@ -108,6 +145,10 @@ class ClassRunServer extends FixtureServer {
         ? refused('locked by another user')
         : ok({ success: true });
     }
+    // The resource tools: where a script stores its result.
+    if (name === 'WriteResource' || name === 'ReadResource') {
+      return super.answer(name, args);
+    }
     return refused(`${name}: not a tool of the fake`);
   }
 }
@@ -127,7 +168,7 @@ for (const set of SETS) {
   describe(`workaround/${set}/read-class-enhancement.js`, () => {
     it('creates the helper class, writes its READ REPORT of the include, activates and runs it, answers the lines, and deletes it', async () => {
       const server = new ClassRunServer(set, undefined, OUTPUT);
-      const answer = await runScript(
+      const answer = await runStored(
         codeOf(set, 'read-class-enhancement'),
         { enhancement: 'zenh_x' },
         server,
@@ -171,6 +212,8 @@ for (const set of SETS) {
         step.activate,
         step.run,
         step.delete,
+        // The result is stored once the class is gone.
+        'WriteResource',
       ]);
       const deleted = server.calls.find((call) => call.name === step.delete);
       assert.equal(field(deleted?.args ?? null, 'class_name'), className);
@@ -190,7 +233,7 @@ for (const set of SETS) {
     it('a failed step still deletes the class, and says so in its error', async () => {
       const server = new ClassRunServer(set, 'activate', OUTPUT);
       await assert.rejects(
-        runScript(
+        runStored(
           codeOf(set, 'read-class-enhancement'),
           { enhancement: 'ZENH_X' },
           server,
@@ -214,7 +257,7 @@ for (const set of SETS) {
     it('a delete that fails is an error naming the class left behind', async () => {
       const server = new ClassRunServer(set, 'delete', OUTPUT);
       await assert.rejects(
-        runScript(
+        runStored(
           codeOf(set, 'read-class-enhancement'),
           { enhancement: 'ZENH_X' },
           server,
@@ -226,7 +269,7 @@ for (const set of SETS) {
     it('an include READ REPORT does not find is an error; a name that is not plain is refused before any call', async () => {
       const missing = new ClassRunServer(set, undefined, 'RCE:MISSING 4');
       await assert.rejects(
-        runScript(
+        runStored(
           codeOf(set, 'read-class-enhancement'),
           { enhancement: 'ZENH_X' },
           missing,
@@ -235,7 +278,7 @@ for (const set of SETS) {
       );
       const bad = new ClassRunServer(set, undefined, OUTPUT);
       await assert.rejects(
-        runScript(
+        runStored(
           codeOf(set, 'read-class-enhancement'),
           { enhancement: "ZX' INTO x." },
           bad,
@@ -314,7 +357,7 @@ for (const set of SETS) {
         CLASS_ENHANCEMENT_OUTPUT,
       );
       const answer = answerObject(
-        await runScript(
+        await runStored(
           code(),
           { name: 'zenh_x', type: 'enho', version: 2 },
           server,
@@ -391,6 +434,8 @@ for (const set of SETS) {
         step.activate,
         step.run,
         step.delete,
+        // The result is stored once the class is gone.
+        'WriteResource',
       ]);
     });
 
@@ -410,7 +455,7 @@ for (const set of SETS) {
         ].join('\n'),
       );
       const answer = answerObject(
-        await runScript(
+        await runStored(
           code(),
           { name: ENH, type: 'ENHO', version: 'active' },
           server,
@@ -461,7 +506,7 @@ for (const set of SETS) {
         ].join('\n'),
       );
       const answer = answerObject(
-        await runScript(
+        await runStored(
           code(),
           { name: ENH, type: 'ENHO', version: 2 },
           server,
@@ -514,7 +559,7 @@ for (const set of SETS) {
         ].join('\n'),
       );
       const intf = answerObject(
-        await runScript(
+        await runStored(
           code(),
           { name: ENH, type: 'ENHO', version: 0 },
           interfaceServer,
@@ -550,7 +595,7 @@ for (const set of SETS) {
         ].join('\n'),
       );
       const fugr = answerObject(
-        await runScript(
+        await runStored(
           code(),
           { name: ENH, type: 'ENHO', version: 0 },
           fugrServer,
@@ -604,7 +649,7 @@ for (const set of SETS) {
         ].join('\n'),
       );
       const answer = answerObject(
-        await runScript(
+        await runStored(
           code(),
           { name: ENH, type: 'ENHO', version: 0 },
           server,
@@ -636,7 +681,7 @@ for (const set of SETS) {
         [...DIRECTORY, 'RVH:TWDYCONF', 'RVH:END'].join('\n'),
       );
       const answer = answerObject(
-        await runScript(code(), { name: ENH, type: 'ENHO', version: 0 }, other),
+        await runStored(code(), { name: ENH, type: 'ENHO', version: 0 }, other),
       );
       assert.deepEqual(answer.enhancement, {
         tool: 'WDYCONF',
@@ -653,7 +698,7 @@ for (const set of SETS) {
         ].join('\n'),
       );
       const refusedAnswer = answerObject(
-        await runScript(
+        await runStored(
           code(),
           { name: ENH, type: 'ENHO', version: 9 },
           refusedVersion,
@@ -677,7 +722,7 @@ for (const set of SETS) {
         ].join('\n'),
       );
       const answer = answerObject(
-        await runScript(
+        await runStored(
           code(),
           { name: include, type: 'REPS', version: 2 },
           server,
@@ -700,7 +745,7 @@ for (const set of SETS) {
         'RVH:V00001;K900001;DEVELOPER;20250101;101010\nRVH:END',
       );
       const answer = answerObject(
-        await runScript(code(), { name: 'ZDE_X', type: 'DTEL' }, server),
+        await runStored(code(), { name: 'ZDE_X', type: 'DTEL' }, server),
       );
       assert.equal(answer.type, 'DTED');
       assert.equal(answer.code, undefined);
@@ -760,7 +805,7 @@ for (const set of SETS) {
         ].join('\n'),
       );
       const answer = answerObject(
-        await runScript(
+        await runStored(
           code(),
           { name: 'ZDE_X', type: 'DTEL', version: 2 },
           server,
@@ -798,7 +843,14 @@ for (const set of SETS) {
         server.calls
           .map((call) => call.name)
           .filter((name) => name !== 'HandlerLock'),
-        [step.create, step.update, step.activate, step.run, step.delete],
+        [
+          step.create,
+          step.update,
+          step.activate,
+          step.run,
+          step.delete,
+          'WriteResource',
+        ],
       );
     });
 
@@ -853,7 +905,7 @@ for (const set of SETS) {
         ].join('\n'),
       );
       const answer = answerObject(
-        await runScript(
+        await runStored(
           code(),
           { name: 'ZDOM_X', type: 'DOMA', version: 'active' },
           server,
@@ -901,7 +953,7 @@ for (const set of SETS) {
           [...DIRECTORY, output, 'RVH:END'].join('\n'),
         );
         const answer = answerObject(
-          await runScript(
+          await runStored(
             code(),
             { name: 'ZDE_X', type: 'DTED', version: asked },
             server,
@@ -915,7 +967,7 @@ for (const set of SETS) {
         [...DIRECTORY, 'RVH:END'].join('\n'),
       );
       const answer = answerObject(
-        await runScript(code(), { name: 'ZDOM_X', type: 'DOMD' }, server),
+        await runStored(code(), { name: 'ZDOM_X', type: 'DOMD' }, server),
       );
       assert.equal(answer.definition, undefined);
       assert.equal(
@@ -927,7 +979,7 @@ for (const set of SETS) {
     it('an object the directory has no version of is an empty list with a plain note, not an error', async () => {
       const server = new ClassRunServer(set, undefined, 'RVH:END');
       const answer = answerObject(
-        await runScript(
+        await runStored(
           code(),
           { name: ENH, type: 'ENHO', version: 0 },
           server,
@@ -950,7 +1002,7 @@ for (const set of SETS) {
         CLASS_ENHANCEMENT_OUTPUT,
       );
       await assert.rejects(
-        runScript(code(), { name: ENH, type: 'ENHO' }, server),
+        runStored(code(), { name: ENH, type: 'ENHO' }, server),
         /syntax error.*the helper class ZCL_TMP_RVH_[0-9A-F]{8} was deleted/,
       );
       assert.ok(server.calls.some((call) => call.name === step.delete));
@@ -963,7 +1015,7 @@ for (const set of SETS) {
     it('an output without its end mark is an error, the class deleted', async () => {
       const server = new ClassRunServer(set, undefined, DIRECTORY.join('\n'));
       await assert.rejects(
-        runScript(code(), { name: ENH, type: 'ENHO' }, server),
+        runStored(code(), { name: ENH, type: 'ENHO' }, server),
         /wrote no end mark.*was deleted/,
       );
     });
@@ -980,7 +1032,7 @@ for (const set of SETS) {
         [{ name: 'Z'.repeat(31), type: 'ENHO' }, /at most 30/],
       ] as const) {
         const server = new ClassRunServer(set, undefined, '');
-        await assert.rejects(runScript(code(), args, server), words);
+        await assert.rejects(runStored(code(), args, server), words);
         assert.deepEqual(server.calls, []);
       }
     });
@@ -1159,7 +1211,7 @@ for (const set of SETS) {
         }
         return [];
       });
-      const answer = answerObject(await runScript(code(), ARGS, server));
+      const answer = answerObject(await runStored(code(), ARGS, server));
       assert.deepEqual(answer, {
         documents: [
           {
@@ -1225,7 +1277,7 @@ for (const set of SETS) {
         ].join('\n'),
         undefined,
       );
-      const answer = answerObject(await runScript(code(), ARGS, server));
+      const answer = answerObject(await runStored(code(), ARGS, server));
       const className = String(answer.class_name);
       assert.ok(
         className.startsWith('ZCL_TMP_RDO_') && className.length === 20,
@@ -1283,7 +1335,7 @@ for (const set of SETS) {
         undefined,
       );
       await assert.rejects(
-        runScript(code(), ARGS, failing),
+        runStored(code(), ARGS, failing),
         /syntax error.*the helper class ZCL_TMP_RDO_[0-9A-F]{8} was deleted/,
       );
       const refusals: Array<[JsonObject, RegExp]> = [
@@ -1304,7 +1356,7 @@ for (const set of SETS) {
       ];
       for (const [args, words] of refusals) {
         const server = new WorkaroundServer(set, undefined, '', () => []);
-        await assert.rejects(runScript(code(), args, server), words);
+        await assert.rejects(runStored(code(), args, server), words);
         assert.deepEqual(server.calls, []);
       }
     });
@@ -1348,7 +1400,7 @@ for (const set of SETS) {
         () => [JOB, { ...JOB, JOBNAME: 'ZXJOB' }],
       );
       const answer = answerObject(
-        await runScript(
+        await runStored(
           code(),
           { name: 'Z_J*', from: '2026-12-14', status: 'fa' },
           server,
@@ -1414,7 +1466,7 @@ for (const set of SETS) {
         undefined,
       );
       const answer = answerObject(
-        await runScript(
+        await runStored(
           code(),
           { jobs: [{ name: 'Z_JOB', count: '12345678' }] },
           server,
@@ -1434,7 +1486,7 @@ for (const set of SETS) {
     it('no job found by SQL creates no class; what it cannot take is refused before any call', async () => {
       const none = new WorkaroundServer(set, undefined, '', () => []);
       assert.deepEqual(
-        answerObject(await runScript(code(), { name: 'ZNONE*' }, none)),
+        answerObject(await runStored(code(), { name: 'ZNONE*' }, none)),
         { jobs: [], route: 'sql' },
       );
       assert.deepEqual(classSteps(none), []);
@@ -1451,7 +1503,7 @@ for (const set of SETS) {
       ];
       for (const [args, words] of refusals) {
         const server = new WorkaroundServer(set, undefined, '', () => []);
-        await assert.rejects(runScript(code(), args, server), words);
+        await assert.rejects(runStored(code(), args, server), words);
         assert.deepEqual(server.calls, []);
       }
     });
@@ -1496,7 +1548,7 @@ for (const set of SETS) {
         () => [HEADER],
       );
       const answer = answerObject(
-        await runScript(code(), { lognumbers: ['42'] }, server),
+        await runStored(code(), { lognumbers: ['42'] }, server),
       );
       assert.deepEqual(
         { ...answer, class_name: undefined },
@@ -1546,7 +1598,7 @@ for (const set of SETS) {
         undefined,
       );
       const answer = answerObject(
-        await runScript(
+        await runStored(
           code(),
           { object: 'zobj', subobject: 'S*', from: '2026-12-14' },
           server,
@@ -1576,7 +1628,7 @@ for (const set of SETS) {
         () => [HEADER],
       );
       await assert.rejects(
-        runScript(code(), { lognumbers: ['42'] }, refusing),
+        runStored(code(), { lognumbers: ['42'] }, refusing),
         /BAPI_APPLICATIONLOG_GETDETAIL refused: S&\/115 No logs found.*was deleted/,
       );
     });
@@ -1584,7 +1636,7 @@ for (const set of SETS) {
     it('no log found by SQL creates no class; what it cannot take is refused before any call', async () => {
       const none = new WorkaroundServer(set, undefined, '', () => []);
       assert.deepEqual(
-        answerObject(await runScript(code(), { object: 'ZOBJ' }, none)),
+        answerObject(await runStored(code(), { object: 'ZOBJ' }, none)),
         { logs: [], route: 'sql' },
       );
       assert.deepEqual(classSteps(none), []);
@@ -1595,7 +1647,7 @@ for (const set of SETS) {
       ];
       for (const [args, words] of refusals) {
         const server = new WorkaroundServer(set, undefined, '', () => []);
-        await assert.rejects(runScript(code(), args, server), words);
+        await assert.rejects(runStored(code(), args, server), words);
         assert.deepEqual(server.calls, []);
       }
     });
@@ -1666,7 +1718,7 @@ for (const set of SETS) {
         T1: LIST,
       });
       const answer = answerObject(
-        await runScript(
+        await runStored(
           code(),
           { objects: ['t1', 'S2', 'ZNONE'], language: 'e' },
           server,
@@ -1791,7 +1843,7 @@ for (const set of SETS) {
         T1: LIST,
       });
       await assert.rejects(
-        runScript(code(), { objects: ['T1'] }, failing),
+        runStored(code(), { objects: ['T1'] }, failing),
         /syntax error.*the helper class ZCL_TMP_RFD_[0-9A-F]{8} was deleted/,
       );
       const refusals: Array<[JsonObject, RegExp]> = [
@@ -1801,7 +1853,7 @@ for (const set of SETS) {
       ];
       for (const [args, words] of refusals) {
         const server = new WorkaroundServer(set, undefined, '', undefined);
-        await assert.rejects(runScript(code(), args, server), words);
+        await assert.rejects(runStored(code(), args, server), words);
         assert.deepEqual(server.calls, []);
       }
     });
@@ -1887,7 +1939,7 @@ for (const set of SETS) {
             ],
       );
       const answer = answerObject(
-        await runScript(
+        await runStored(
           code(),
           { requests: ['k900001', 'K900002', 'K999999'] },
           server,
@@ -1935,7 +1987,7 @@ for (const set of SETS) {
         undefined,
       );
       const answer = answerObject(
-        await runScript(code(), { requests: ['K900001'] }, server),
+        await runStored(code(), { requests: ['K900001'] }, server),
       );
       assert.deepEqual(
         { ...answer, class_name: undefined },
@@ -1959,7 +2011,7 @@ for (const set of SETS) {
     it('what it cannot take is refused before any call; an output without its end mark is an error, the class deleted', async () => {
       for (const args of [{ requests: [] }, { requests: ["K9'"] }]) {
         const server = new WorkaroundServer(set, undefined, '', () => []);
-        await assert.rejects(runScript(code(), args, server), /requests/);
+        await assert.rejects(runStored(code(), args, server), /requests/);
         assert.deepEqual(server.calls, []);
       }
       const cut = new WorkaroundServer(
@@ -1969,7 +2021,7 @@ for (const set of SETS) {
         undefined,
       );
       await assert.rejects(
-        runScript(code(), { requests: ['K900001'] }, cut),
+        runStored(code(), { requests: ['K900001'] }, cut),
         /wrote no end mark.*was deleted/,
       );
     });
@@ -1994,7 +2046,7 @@ for (const set of SETS) {
         () => [],
       );
       const answer = answerObject(
-        await runScript(
+        await runStored(
           code(),
           {
             texts: [{ object: 'text', name: 'ZNAME', id: 'st', language: 'e' }],
@@ -2053,7 +2105,7 @@ for (const set of SETS) {
         { object: 'TEXT', name: 'Z_*', id: 'ST' },
         { object: 'TEXT', name: 'ZMISSING', id: 'ST', language: 'D' },
       ];
-      const answer = answerObject(await runScript(code(), { texts }, server));
+      const answer = answerObject(await runStored(code(), { texts }, server));
       assert.deepEqual(answer.texts, [
         {
           object: 'TEXT',
@@ -2082,7 +2134,7 @@ for (const set of SETS) {
         ['RST:X4;TEXT;ST;D;00000000;;Z_A1', 'RST:H', 'RST:END'].join('\n'),
         undefined,
       );
-      const read = answerObject(await runScript(code(), { texts }, withoutSql));
+      const read = answerObject(await runStored(code(), { texts }, withoutSql));
       assert.deepEqual(read.texts, [
         {
           object: 'TEXT',
@@ -2109,7 +2161,7 @@ for (const set of SETS) {
       const none = new WorkaroundServer(set, undefined, '', () => []);
       assert.deepEqual(
         answerObject(
-          await runScript(
+          await runStored(
             code(),
             { texts: [{ object: 'TEXT', name: 'Z*', id: 'ST' }] },
             none,
@@ -2132,7 +2184,7 @@ for (const set of SETS) {
       ];
       for (const [args, words] of refusals) {
         const server = new WorkaroundServer(set, undefined, '', () => []);
-        await assert.rejects(runScript(code(), args, server), words);
+        await assert.rejects(runStored(code(), args, server), words);
         assert.deepEqual(server.calls, []);
       }
     });

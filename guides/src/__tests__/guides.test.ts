@@ -341,6 +341,9 @@ describe('fixed words name a tool only where the caller has it', () => {
   it('the scripts guide offers a run by URI only where the caller may run one', async () => {
     const open = textOf(await core(), 'scripts');
     assert.ok(open.includes('**Library script first.**'));
+    // The answer contract of a library script: what is stored, what next.
+    assert.ok(open.includes('answers `resources`'), open);
+    assert.ok(open.includes('and `next`'), open);
     assert.ok(open.includes("mcp.call('RunScript', { script_uri"));
     const text = textOf(await core({ denied: ['ReadResource'] }), 'scripts');
     assert.equal(text.includes('Library script first'), false, text);

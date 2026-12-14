@@ -158,6 +158,17 @@ The groups are the use cases' groups, `analytics`, `development` and `support`, 
 which holds the scripts of the workaround guides. Today `analytics` and `workaround` hold scripts;
 `development` and `support` hold only their intro, and a group with no script is not listed.
 
+### What a script answers
+
+A library script stores what it reads and finds in session resources and answers only `resources`
+(each resource it wrote, `{ uri, holds }`, `holds` one line saying what it holds), `next` (the steps
+that read on: `{ read: <uri>, for }`, or `{ run: <script URI>, args, for }` with the arguments
+ready) and the data the next step needs — counts, the URIs a chain passes on, a workaround's route
+and helper class, the corpus's `read` list of the objects it read. A result of any size goes to a
+resource; no limit of ours applies. The scripts guide says the same to the model, and the
+library's unit tests check every shipped script's answer against it
+([the library README](../../script-library/README.md#what-a-script-answers)).
+
 ### analytics
 
 Six scripts: `development`, `corpus`, `dependency-graph`, `call-graph`, `excerpt` and `impact`, each in a core and a compact version
@@ -165,7 +176,11 @@ Six scripts: `development`, `corpus`, `dependency-graph`, `call-graph`, `excerpt
 `mcp-abap://library/analytics` carries the text below.
 
 Scripts that analyse ABAP code without bringing it into the conversation. Each reads what it needs,
-writes what it finds to resources of this session, and answers only URIs and counts: read a
+writes what it finds to resources of this session, and answers only what to read next: its counts,
+`resources` — each resource it wrote with one line saying what it holds — and `next` — the steps
+that read on, each a resource to read (`read`) or a script to run (`run`) with its arguments ready
+(`args`), and what it is for. The corpus also answers `read`, each object it read with its units:
+those are in resources, so read them with `excerpt` or from the index, never again from SAP. Read a
 resource with `ReadResource` when you need its content, or find one with `ListResources` and a
 `query` (a resource of one object is described `<TYPE> <OBJECT> / <level> <PART>: <what>`, one of
 a whole analysed set `<name of the set> / <what>`).
@@ -509,6 +524,10 @@ creates a temporary class in `$TMP` (or the package given) implementing `if_oo_a
 it, takes its result from the console output, and deletes it at the end, also when a step failed —
 an error then says whether the class was deleted, and names it when it was not. The class runs as
 your user, so these scripts need the class write and run tools.
+
+Each stores its whole result as one resource of this session (JSON) and answers only its route and
+helper class, `resources` — that resource with one line saying what it holds — and `next` — read it
+with `ReadResource`.
 
 #### read-class-enhancement
 

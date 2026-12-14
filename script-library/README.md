@@ -56,6 +56,23 @@ Everything is decided from the server's `ProviderView` when it is asked:
   `mcp.parallelCalls` and spreads its calls over session keys `0 … mcp.parallelCalls - 1`; it
   takes no argument for it.
 
+## What a script answers
+
+A library script keeps what it reads and finds out of the model's context: it stores its results
+in session resources (`WriteResource`) and answers only
+
+- `resources`: each resource it wrote, `{ uri, holds }`, `holds` one line saying what it holds;
+- `next`: the steps that read on, each `{ read: <uri>, for }` (a resource to read) or
+  `{ run: <script URI>, args, for }` (a library script to run, its arguments ready, a value in
+  angle brackets the caller's), `for` one line saying what the step gives;
+- the data the next step needs, and nothing else: counts, the URIs a chain passes on (`index_uri`,
+  `graph_uri`, …), the route a workaround took and its helper class; the corpus also its `read`
+  list, each object it read with its units, so none is read again by hand.
+
+There is no size limit of ours: a result of any size goes to a resource. The library's unit tests
+check every run of a shipped script against this contract (`answerContractRefusal`,
+`src/__tests__/quickjsRun.ts`).
+
 ## The header
 
 Every script starts with a `/** … */` block whose `@` lines describe it. They are read by plain

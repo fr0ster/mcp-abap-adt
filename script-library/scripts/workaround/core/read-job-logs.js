@@ -14,16 +14,46 @@
  * @arg [status] string The job status letters to keep: P scheduled, S released, Y ready, R active, F finished, A cancelled (for example FA).
  * @arg [package] string The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; route is sql+helper-class or helper-class; class_name is the helper class, deleted.
+ * @returns { resources, next, route?, class_name?, deleted? }: the result is stored whole as one session resource, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; route is sql+helper-class or helper-class; class_name is the helper class, deleted. The answer names that resource in resources with a line saying what it holds, and next says to read it with ReadResource; the route and the helper class are answered beside.
  * @calls CreateClass
  * @calls UpdateClass
  * @calls ActivateClass
  * @calls RuntimeRunClass
  * @calls DeleteClass
  * @calls [GetSqlQuery]
+ * @calls WriteResource
  * @set core
  * @group workaround
  */
+
+// ---- the answer ------------------------------------------------------------
+
+/**
+ * The answer (the library README, "What a script answers"): the whole result
+ * stored as one session resource, and to the model only what it holds and
+ * how to read it, beside the run's facts (its route, the helper class).
+ */
+async function stored(result) {
+  const holds = `${result.jobs.length} jobs, each with its log lines or why its log was not read`;
+  const answer = await mcp.call(
+    'WriteResource',
+    { kind: 'transfer', text: JSON.stringify(result), description: `read-job-logs / ${holds}`, mime_type: 'application/json' },
+    { session: 0 },
+  );
+  const text = answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\n');
+  if (answer.isError) throw new Error(`WriteResource: ${text}`);
+  const uri = JSON.parse(text).uri;
+  const facts = {};
+  for (const key of ['route', 'class_name', 'deleted', 'note']) if (result[key] !== undefined) facts[key] = result[key];
+  return {
+    ...facts,
+    resources: [{ uri, holds }],
+    next: [{ read: uri, for: 'the result as JSON: ReadResource with this uri' }],
+  };
+}
 
 /** Whether `text` can stand inside a quoted literal: no quote, no control character, not empty, at most `most`. */
 function literalText(text, most) {
@@ -354,7 +384,7 @@ const rows = await sqlRows(`SELECT ${COLUMNS} FROM tbtco WHERE ${conditionParts(
 const className = helperName('RJL');
 if (rows === undefined) {
   const jobs = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads job logs', (output) => readOutput(output, undefined));
-  return { jobs: jobs.filter(wanted), route: 'helper-class', class_name: className, deleted: true };
+  return stored({ jobs: jobs.filter(wanted), route: 'helper-class', class_name: className, deleted: true });
 }
 const listed = rows
   .map((row) => {
@@ -362,6 +392,6 @@ const listed = rows
     return { name: answer.name, count: answer.count, client: answer.client, answer };
   })
   .filter((job) => wanted(job.answer));
-if (listed.length === 0) return { jobs: [], route: 'sql' };
+if (listed.length === 0) return stored({ jobs: [], route: 'sql' });
 const jobs = await inHelperClass(className, helperSource(className, listed), 'Temporary: reads job logs', (output) => readOutput(output, listed));
-return { jobs, route: 'sql+helper-class', class_name: className, deleted: true };
+return stored({ jobs, route: 'sql+helper-class', class_name: className, deleted: true });

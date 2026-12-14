@@ -9,16 +9,46 @@
  * @arg requests string[] The transport requests or tasks.
  * @arg [package] string The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { requests: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }] } or { request, missing }], route, class_name?, deleted? }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; route is sql or helper-class, and class_name the helper class, deleted.
+ * @returns { resources, next, route?, class_name?, deleted? }: the result is stored whole as one session resource, JSON { requests: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }] } or { request, missing }], route, class_name?, deleted? }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; route is sql or helper-class, and class_name the helper class, deleted. The answer names that resource in resources with a line saying what it holds, and next says to read it with ReadResource; the route and the helper class are answered beside.
  * @calls CreateClass
  * @calls UpdateClass
  * @calls ActivateClass
  * @calls RuntimeRunClass
  * @calls DeleteClass
  * @calls [GetSqlQuery]
+ * @calls WriteResource
  * @set core
  * @group workaround
  */
+
+// ---- the answer ------------------------------------------------------------
+
+/**
+ * The answer (the library README, "What a script answers"): the whole result
+ * stored as one session resource, and to the model only what it holds and
+ * how to read it, beside the run's facts (its route, the helper class).
+ */
+async function stored(result) {
+  const holds = `the table keys of ${result.requests.length} requests and their tasks, or why a request is missing`;
+  const answer = await mcp.call(
+    'WriteResource',
+    { kind: 'transfer', text: JSON.stringify(result), description: `read-transport-keys / ${holds}`, mime_type: 'application/json' },
+    { session: 0 },
+  );
+  const text = answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\n');
+  if (answer.isError) throw new Error(`WriteResource: ${text}`);
+  const uri = JSON.parse(text).uri;
+  const facts = {};
+  for (const key of ['route', 'class_name', 'deleted', 'note']) if (result[key] !== undefined) facts[key] = result[key];
+  return {
+    ...facts,
+    resources: [{ uri, holds }],
+    next: [{ read: uri, for: 'the result as JSON: ReadResource with this uri' }],
+  };
+}
 
 /** Whether `text` holds only upper-case letters and digits, and is not empty. */
 function plainNumber(text) {
@@ -282,7 +312,7 @@ function readOutput(output) {
 }
 
 const read = await bySql();
-if (read !== undefined) return { requests: read, route: 'sql' };
+if (read !== undefined) return stored({ requests: read, route: 'sql' });
 const className = helperName('RTK');
 const answers = await inHelperClass(className, helperSource(className), 'Temporary: reads transport keys', readOutput);
-return { requests: answers, route: 'helper-class', class_name: className, deleted: true };
+return stored({ requests: answers, route: 'helper-class', class_name: className, deleted: true });

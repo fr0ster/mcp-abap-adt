@@ -14,6 +14,7 @@ import type {
   JsonObject,
   JsonValue,
 } from '../../../script-runs/src/runner/wire';
+import { shippedLibrary } from '../index';
 import type { FixtureServer } from './fixtures/analyticsCorpus';
 
 type Call = Extract<ChildToParent, { type: 'call' }>;
@@ -103,7 +104,91 @@ export async function runScript(
   if (end.type === 'failed') {
     throw new Error(`the script failed: ${end.error.message}`);
   }
+  // Every run of a shipped script is checked against the answer contract.
+  if (SHIPPED_CODE.has(script)) {
+    const refusal = answerContractRefusal(end.result);
+    if (refusal !== undefined) {
+      throw new Error(`the answer breaks the contract: ${refusal}`);
+    }
+  }
   return end.result;
+}
+
+/** The code of every shipped script: a run of one is checked against the contract. */
+const SHIPPED_CODE = new Set(shippedLibrary().scripts.map((each) => each.code));
+
+/** A member of a JSON object, or `undefined`. */
+function memberOf(
+  value: JsonValue | undefined,
+  key: string,
+): JsonValue | undefined {
+  return value !== null &&
+    value !== undefined &&
+    typeof value === 'object' &&
+    !Array.isArray(value)
+    ? value[key]
+    : undefined;
+}
+
+/** Whether `value` is a non-empty one-line text. */
+function oneLine(value: JsonValue | undefined): boolean {
+  return typeof value === 'string' && value !== '' && !value.includes('\n');
+}
+
+/**
+ * What breaks the library's answer contract in `answer` (the library
+ * README, "What a script answers"), or `undefined`: an object whose
+ * `resources` lists at least one resource, each `{ uri, holds }` — a
+ * session or provider URI and one line saying what it holds —, and whose
+ * `next` lists the steps that read on, each `{ read, for }` naming a listed
+ * or earlier resource or `{ run, args, for }` naming a library script with
+ * its arguments as an object.
+ */
+export function answerContractRefusal(
+  answer: JsonValue | undefined,
+): string | undefined {
+  const resources = memberOf(answer, 'resources');
+  if (!Array.isArray(resources) || resources.length === 0) {
+    return 'resources lists no resource';
+  }
+  for (const resource of resources) {
+    const uri = memberOf(resource, 'uri');
+    if (typeof uri !== 'string' || !uri.startsWith('mcp-abap://')) {
+      return `a resource without its URI: ${JSON.stringify(resource)}`;
+    }
+    if (!oneLine(memberOf(resource, 'holds'))) {
+      return `resource ${uri} says in no line what it holds`;
+    }
+  }
+  const next = memberOf(answer, 'next');
+  if (!Array.isArray(next) || next.length === 0) return 'next names no step';
+  for (const step of next) {
+    if (!oneLine(memberOf(step, 'for'))) {
+      return `a next step says not what it is for: ${JSON.stringify(step)}`;
+    }
+    const read = memberOf(step, 'read');
+    const run = memberOf(step, 'run');
+    if ((read === undefined) === (run === undefined)) {
+      return `a next step names neither or both of read and run: ${JSON.stringify(step)}`;
+    }
+    if (read !== undefined) {
+      if (typeof read !== 'string' || !read.startsWith('mcp-abap://')) {
+        return `a next read names no resource: ${JSON.stringify(step)}`;
+      }
+      continue;
+    }
+    const args = memberOf(step, 'args');
+    if (
+      typeof run !== 'string' ||
+      !run.startsWith('mcp-abap://library/') ||
+      args === null ||
+      typeof args !== 'object' ||
+      Array.isArray(args)
+    ) {
+      return `a next run names no library script with its arguments: ${JSON.stringify(step)}`;
+    }
+  }
+  return undefined;
 }
 
 /** Whether two recorded calls were in flight together on distinct keys. */

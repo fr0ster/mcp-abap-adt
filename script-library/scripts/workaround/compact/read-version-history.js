@@ -25,16 +25,46 @@
  * @arg [version] number A version to read (0 or 'active': the active one): its code for REPS and ENHO, its definition as text for DTED and DOMD.
  * @arg [package] string The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted }: the versions as the directory lists them (0 the active one), with a plain note when there is none; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; class_name is the helper class, deleted.
+ * @returns { resources, next, class_name, deleted, note? }: the result is stored whole as one session resource, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted }: the versions as the directory lists them (0 the active one), with a plain note when there is none; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; class_name is the helper class, deleted. The answer names that resource in resources with a line saying what it holds, and next says to read it with ReadResource; the route and the helper class are answered beside.
  * @calls HandlerCreate
  * @calls HandlerLock
  * @calls HandlerUpdate
  * @calls HandlerActivate
  * @calls HandlerProfileRun
  * @calls HandlerDelete
+ * @calls WriteResource
  * @set compact
  * @group workaround
  */
+
+// ---- the answer ------------------------------------------------------------
+
+/**
+ * The answer (the library README, "What a script answers"): the whole result
+ * stored as one session resource, and to the model only what it holds and
+ * how to read it, beside the run's facts (its route, the helper class).
+ */
+async function stored(result) {
+  const holds = `the ${result.versions.length} versions of ${result.type} ${result.name}${result.code !== undefined || result.enhancement !== undefined || result.definition !== undefined ? ', with the content of the version asked' : ''}`;
+  const answer = await mcp.call(
+    'WriteResource',
+    { kind: 'transfer', text: JSON.stringify(result), description: `read-version-history / ${holds}`, mime_type: 'application/json' },
+    { session: 0 },
+  );
+  const text = answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\n');
+  if (answer.isError) throw new Error(`WriteResource: ${text}`);
+  const uri = JSON.parse(text).uri;
+  const facts = {};
+  for (const key of ['route', 'class_name', 'deleted', 'note']) if (result[key] !== undefined) facts[key] = result[key];
+  return {
+    ...facts,
+    resources: [{ uri, holds }],
+    next: [{ read: uri, for: 'the result as JSON: ReadResource with this uri' }],
+  };
+}
 
 /** The TADIR types taken for their version object type. */
 const VERSION_TYPE_OF = { DTEL: 'DTED', DOMA: 'DOMD', VIEW: 'VIED', TABL: 'TABD', MSAG: 'MSAD' };
@@ -825,4 +855,4 @@ if (failure !== undefined) {
 if (deleteFailure !== undefined) {
   throw new Error(`the helper class ${className} could not be deleted: ${deleteFailure?.message ?? deleteFailure}`);
 }
-return answerOf(read.versions, read.code, read.enhancement, read.definition);
+return stored(answerOf(read.versions, read.code, read.enhancement, read.definition));

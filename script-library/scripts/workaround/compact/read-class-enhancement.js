@@ -8,16 +8,46 @@
  * @arg enhancement string The class enhancement's name (an enhancement implementation of a class); its code is in the include named after it, padded with = to 30 characters and followed by E.
  * @arg [package] string The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { enhancement, include, lines, class_name, deleted }: the include's lines as READ REPORT read them, and the helper class, deleted.
+ * @returns { resources, next, class_name, deleted }: the result is stored whole as one session resource, JSON { enhancement, include, lines, class_name, deleted }: the include's lines as READ REPORT read them, and the helper class, deleted. The answer names that resource in resources with a line saying what it holds, and next says to read it with ReadResource; the route and the helper class are answered beside.
  * @calls HandlerCreate
  * @calls HandlerLock
  * @calls HandlerUpdate
  * @calls HandlerActivate
  * @calls HandlerProfileRun
  * @calls HandlerDelete
+ * @calls WriteResource
  * @set compact
  * @group workaround
  */
+
+// ---- the answer ------------------------------------------------------------
+
+/**
+ * The answer (the library README, "What a script answers"): the whole result
+ * stored as one session resource, and to the model only what it holds and
+ * how to read it, beside the run's facts (its route, the helper class).
+ */
+async function stored(result) {
+  const holds = `the ${result.lines.length} lines of include ${result.include} of class enhancement ${result.enhancement}`;
+  const answer = await mcp.call(
+    'WriteResource',
+    { kind: 'transfer', text: JSON.stringify(result), description: `read-class-enhancement / ${holds}`, mime_type: 'application/json' },
+    { session: 0 },
+  );
+  const text = answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\n');
+  if (answer.isError) throw new Error(`WriteResource: ${text}`);
+  const uri = JSON.parse(text).uri;
+  const facts = {};
+  for (const key of ['route', 'class_name', 'deleted', 'note']) if (result[key] !== undefined) facts[key] = result[key];
+  return {
+    ...facts,
+    resources: [{ uri, holds }],
+    next: [{ read: uri, for: 'the result as JSON: ReadResource with this uri' }],
+  };
+}
 
 /** Whether `text` holds only upper-case letters, digits, `_` and `/`, and is not empty. */
 function plainName(text) {
@@ -160,4 +190,4 @@ if (failure !== undefined) {
 if (deleteFailure !== undefined) {
   throw new Error(`the helper class ${className} could not be deleted: ${deleteFailure?.message ?? deleteFailure}`);
 }
-return { enhancement, include, lines, class_name: className, deleted: true };
+return stored({ enhancement, include, lines, class_name: className, deleted: true });

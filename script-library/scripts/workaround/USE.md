@@ -4,6 +4,10 @@ it, takes its result from the console output, and deletes it at the end, also wh
 an error then says whether the class was deleted, and names it when it was not. The class runs as
 your user, so these scripts need the class write and run tools.
 
+Each stores its whole result as one resource of this session (JSON) and answers only its route and
+helper class, `resources` — that resource with one line saying what it holds — and `next` — read it
+with `ReadResource`.
+
 ## read-class-enhancement
 
 Answers: the code of a class enhancement (an enhancement implementation of a class: its pre-,

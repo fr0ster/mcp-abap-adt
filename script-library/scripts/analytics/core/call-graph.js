@@ -7,12 +7,15 @@
  * instance reference is listed as unresolved.
  * @arg index string The URI of the corpus index the corpus script answered (index_uri).
  * @arg [development] string The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark.
- * @returns { graph_uri, nodes, edges, unresolved }: the URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units }; read it with ReadResource.
+ * @returns { graph_uri, nodes, edges, unresolved, resources, next }: the URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units }; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
  * @calls ReadResource
  * @calls WriteResource
  * @set core
  * @group analytics
  */
+
+/** The analytics library, whose scripts an answer names as next steps. */
+const LIBRARY = 'mcp-abap://library/analytics/';
 
 /** The session keys the script uses: 0 .. mcp.parallelCalls - 1, the run's bound. */
 const parallel = mcp.parallelCalls;
@@ -568,9 +571,24 @@ const saved = await call(
   0,
 );
 
+// The answer names what is stored and how to read it (README, "What a script answers").
 return {
   graph_uri: saved.uri,
   nodes: graph.nodes.length,
   edges: graph.edges.length,
   unresolved: unresolved.length,
+  resources: [
+    {
+      uri: saved.uri,
+      holds: `the call graph: ${graph.nodes.length} units, ${graph.edges.length} calls between them, ${unresolved.length} calls through an instance reference not resolved`,
+    },
+  ],
+  next: [
+    { read: saved.uri, for: 'which unit calls which, each call with its kind and lines' },
+    {
+      run: `${LIBRARY}excerpt.js`,
+      args: { index: args.index, take: [{ unit: '<a unit id it names>' }] },
+      for: 'the lines of a unit it names, each with its include and line, from the corpus — instead of reading the code again',
+    },
+  ],
 };

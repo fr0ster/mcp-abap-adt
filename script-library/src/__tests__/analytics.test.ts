@@ -182,7 +182,25 @@ for (const set of SETS) {
         .filter((resource) => resource.uri !== indexUri)
         .map((resource) => [resource.uri, resource.description ?? '']);
       assert.deepEqual(listed.sort(), written.sort());
-      assert.equal(answer.resources, listed.length);
+      assert.equal(answer.written, listed.length);
+      // The answer names what it read and what each of its two resources
+      // holds, and the next scripts with their arguments ready.
+      assert.ok(
+        listOf(answer.read).some(
+          (each) =>
+            typeof each === 'string' && each.startsWith('CLAS/OC ZCL_FIX_A: '),
+        ),
+        JSON.stringify(answer.read),
+      );
+      assert.deepEqual(
+        listOf(answer.resources).map((each) => objectOf(each).uri),
+        [indexUri, answer.candidates_uri],
+      );
+      const excerptStep = listOf(answer.next)
+        .map(objectOf)
+        .find((step) => step.run === 'mcp-abap://library/analytics/excerpt.js');
+      assert.ok(excerptStep !== undefined);
+      assert.equal(objectOf(excerptStep.args).index, indexUri);
       assert.ok(
         server.described(
           'CLAS ZCL_FIX_A / object ZCL_FIX_A: outline and units',
@@ -304,8 +322,15 @@ for (const set of SETS) {
       assert.deepEqual(Object.keys(answer).sort(), [
         'edges',
         'graph_uri',
+        'next',
         'nodes',
+        'resources',
       ]);
+      // The one resource is the graph, said in one line what it holds.
+      assert.deepEqual(
+        listOf(answer.resources).map((each) => objectOf(each).uri),
+        [answer.graph_uri],
+      );
     });
   });
 
@@ -1035,6 +1060,14 @@ for (const set of SETS) {
         'excerpts',
         'excerpts_uri',
         'lines',
+        'next',
+        'resources',
+      ]);
+      assert.deepEqual(listOf(answer.next), [
+        {
+          read: answer.excerpts_uri,
+          for: 'the lines taken, to quote with their include and line',
+        },
       ]);
     });
 

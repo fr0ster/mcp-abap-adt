@@ -11,7 +11,7 @@
  * @arg [language] string The one-letter SAP language key of the labels and fixed value texts (default the logon language).
  * @arg [package] string The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { objects: [{ name, object_type?, description?, fields: [{ name, key?, data_element?, type?, length?, decimals?, include?, level?, text?, position, offset, domain?, check_table?, internal_type, internal_length, output_length, reference?, conversion_exit?, lowercase?, labels?, fixed_values? }], includes? } or { name, missing }], class_name, deleted }: per object its fields in order, the list's facts with the catalog's added (labels short, medium, long and heading; fixed values each { low, high?, text }); missing says why an object has no catalog.
+ * @returns { resources, next, class_name, deleted }: the result is stored whole as one session resource, JSON { objects: [{ name, object_type?, description?, fields: [{ name, key?, data_element?, type?, length?, decimals?, include?, level?, text?, position, offset, domain?, check_table?, internal_type, internal_length, output_length, reference?, conversion_exit?, lowercase?, labels?, fixed_values? }], includes? } or { name, missing }], class_name, deleted }: per object its fields in order, the list's facts with the catalog's added (labels short, medium, long and heading; fixed values each { low, high?, text }); missing says why an object has no catalog. The answer names that resource in resources with a line saying what it holds, and next says to read it with ReadResource; the route and the helper class are answered beside.
  * @calls HandlerCreate
  * @calls HandlerLock
  * @calls HandlerUpdate
@@ -19,9 +19,39 @@
  * @calls HandlerProfileRun
  * @calls HandlerDelete
  * @calls [HandlerGet]
+ * @calls WriteResource
  * @set compact
  * @group workaround
  */
+
+// ---- the answer ------------------------------------------------------------
+
+/**
+ * The answer (the library README, "What a script answers"): the whole result
+ * stored as one session resource, and to the model only what it holds and
+ * how to read it, beside the run's facts (its route, the helper class).
+ */
+async function stored(result) {
+  const holds = `the field catalogs of ${result.objects.length} objects, each field with its offset, domain, check table, labels and fixed values`;
+  const answer = await mcp.call(
+    'WriteResource',
+    { kind: 'transfer', text: JSON.stringify(result), description: `read-field-catalog / ${holds}`, mime_type: 'application/json' },
+    { session: 0 },
+  );
+  const text = answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\n');
+  if (answer.isError) throw new Error(`WriteResource: ${text}`);
+  const uri = JSON.parse(text).uri;
+  const facts = {};
+  for (const key of ['route', 'class_name', 'deleted', 'note']) if (result[key] !== undefined) facts[key] = result[key];
+  return {
+    ...facts,
+    resources: [{ uri, holds }],
+    next: [{ read: uri, for: 'the result as JSON: ReadResource with this uri' }],
+  };
+}
 
 /** Whether `text` holds only upper-case letters, digits, `_` and `/`, and is not empty. */
 function plainName(text) {
@@ -398,8 +428,8 @@ const [lists, catalogs] = await Promise.all([
   fieldLists(),
   inHelperClass(className, helperSource(className), 'Temporary: reads a field catalog', readOutput),
 ]);
-return {
+return stored({
   objects: names.map((name, at) => objectOf(name, lists[at], catalogs[at])),
   class_name: className,
   deleted: true,
-};
+});

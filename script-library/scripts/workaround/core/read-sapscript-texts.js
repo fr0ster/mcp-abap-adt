@@ -9,16 +9,46 @@
  * @arg texts object[] The texts, each { object, name, id, language? }: the text object (TEXT for a standard text), the text name (a * pattern finds every matching one), the text ID (ST for a standard text) and a one-letter SAP language key (absent: every language).
  * @arg [package] string The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read; route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted.
+ * @returns { resources, next, route?, class_name?, deleted? }: the result is stored whole as one session resource, JSON { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read; route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted. The answer names that resource in resources with a line saying what it holds, and next says to read it with ReadResource; the route and the helper class are answered beside.
  * @calls CreateClass
  * @calls UpdateClass
  * @calls ActivateClass
  * @calls RuntimeRunClass
  * @calls DeleteClass
  * @calls [GetSqlQuery]
+ * @calls WriteResource
  * @set core
  * @group workaround
  */
+
+// ---- the answer ------------------------------------------------------------
+
+/**
+ * The answer (the library README, "What a script answers"): the whole result
+ * stored as one session resource, and to the model only what it holds and
+ * how to read it, beside the run's facts (its route, the helper class).
+ */
+async function stored(result) {
+  const holds = `${result.texts.length} SAPscript texts, each with its header and lines or why it is missing`;
+  const answer = await mcp.call(
+    'WriteResource',
+    { kind: 'transfer', text: JSON.stringify(result), description: `read-sapscript-texts / ${holds}`, mime_type: 'application/json' },
+    { session: 0 },
+  );
+  const text = answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\n');
+  if (answer.isError) throw new Error(`WriteResource: ${text}`);
+  const uri = JSON.parse(text).uri;
+  const facts = {};
+  for (const key of ['route', 'class_name', 'deleted', 'note']) if (result[key] !== undefined) facts[key] = result[key];
+  return {
+    ...facts,
+    resources: [{ uri, holds }],
+    next: [{ read: uri, for: 'the result as JSON: ReadResource with this uri' }],
+  };
+}
 
 /** Whether `text` can stand inside a quoted literal: no quote, no control character, not empty, at most `most`. */
 function literalText(text, most) {
@@ -316,17 +346,17 @@ function withMissing(texts) {
 if (exact) {
   const className = helperName('RST');
   const texts = await inHelperClass(className, helperSource(className, keys), 'Temporary: reads SAPscript texts', readOutput);
-  return { texts, route: 'helper-class', class_name: className, deleted: true };
+  return stored({ texts, route: 'helper-class', class_name: className, deleted: true });
 }
 const rows = await sqlRows(`SELECT tdobject, tdname, tdid, tdspras FROM stxh WHERE ${conditionParts().join(' ')}`, keys.length, 0);
 const className = helperName('RST');
 if (rows === undefined) {
   const texts = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads SAPscript texts', readOutput);
-  return { texts: withMissing(texts.filter(wanted)), route: 'helper-class', class_name: className, deleted: true };
+  return stored({ texts: withMissing(texts.filter(wanted)), route: 'helper-class', class_name: className, deleted: true });
 }
 const listed = rows
   .map((row) => ({ object: cell(row, 'TDOBJECT'), name: cell(row, 'TDNAME'), id: cell(row, 'TDID'), language: cell(row, 'TDSPRAS') }))
   .filter(wanted);
-if (listed.length === 0) return { texts: withMissing([]), route: 'sql' };
+if (listed.length === 0) return stored({ texts: withMissing([]), route: 'sql' });
 const texts = await inHelperClass(className, helperSource(className, listed), 'Temporary: reads SAPscript texts', readOutput);
-return { texts: withMissing(texts), route: 'sql+helper-class', class_name: className, deleted: true };
+return stored({ texts: withMissing(texts), route: 'sql+helper-class', class_name: className, deleted: true });

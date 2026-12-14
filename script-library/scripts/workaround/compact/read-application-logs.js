@@ -17,7 +17,7 @@
  * @arg [language] string The one-letter SAP language key of the message texts (default the logon language).
  * @arg [package] string The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text }] }], route, class_name?, deleted? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text); route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted.
+ * @returns { resources, next, route?, class_name?, deleted? }: the result is stored whole as one session resource, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text }] }], route, class_name?, deleted? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text); route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted. The answer names that resource in resources with a line saying what it holds, and next says to read it with ReadResource; the route and the helper class are answered beside.
  * @calls HandlerCreate
  * @calls HandlerLock
  * @calls HandlerUpdate
@@ -25,9 +25,39 @@
  * @calls HandlerProfileRun
  * @calls HandlerDelete
  * @calls [HandlerGetData]
+ * @calls WriteResource
  * @set compact
  * @group workaround
  */
+
+// ---- the answer ------------------------------------------------------------
+
+/**
+ * The answer (the library README, "What a script answers"): the whole result
+ * stored as one session resource, and to the model only what it holds and
+ * how to read it, beside the run's facts (its route, the helper class).
+ */
+async function stored(result) {
+  const holds = `${result.logs.length} application logs, each with its header and its messages in order`;
+  const answer = await mcp.call(
+    'WriteResource',
+    { kind: 'transfer', text: JSON.stringify(result), description: `read-application-logs / ${holds}`, mime_type: 'application/json' },
+    { session: 0 },
+  );
+  const text = answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\n');
+  if (answer.isError) throw new Error(`WriteResource: ${text}`);
+  const uri = JSON.parse(text).uri;
+  const facts = {};
+  for (const key of ['route', 'class_name', 'deleted', 'note']) if (result[key] !== undefined) facts[key] = result[key];
+  return {
+    ...facts,
+    resources: [{ uri, holds }],
+    next: [{ read: uri, for: 'the result as JSON: ReadResource with this uri' }],
+  };
+}
 
 /** Whether `text` can stand inside a quoted literal: no quote, no control character, not empty, at most `most`. */
 function literalText(text, most) {
@@ -386,11 +416,11 @@ const rows = await sqlRows(`SELECT ${COLUMNS} FROM balhdr WHERE ${conditionParts
 const className = helperName('RAL');
 if (rows === undefined) {
   const logs = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads application logs', (output) => readOutput(output, undefined));
-  return { logs: logs.filter(wanted), route: 'helper-class', class_name: className, deleted: true };
+  return stored({ logs: logs.filter(wanted), route: 'helper-class', class_name: className, deleted: true });
 }
 const listed = rows
   .map((row) => logOf(cell(row, 'LOGNUMBER'), cell(row, 'OBJECT'), cell(row, 'SUBOBJECT'), cell(row, 'EXTNUMBER'), cell(row, 'ALDATE'), cell(row, 'ALTIME'), cell(row, 'ALUSER'), cell(row, 'ALTCODE'), cell(row, 'ALPROG'), cell(row, 'MSG_CNT_AL')))
   .filter(wanted);
-if (listed.length === 0) return { logs: [], route: 'sql' };
+if (listed.length === 0) return stored({ logs: [], route: 'sql' });
 const logs = await inHelperClass(className, helperSource(className, listed), 'Temporary: reads application logs', (output) => readOutput(output, listed));
-return { logs, route: 'sql+helper-class', class_name: className, deleted: true };
+return stored({ logs, route: 'sql+helper-class', class_name: className, deleted: true });

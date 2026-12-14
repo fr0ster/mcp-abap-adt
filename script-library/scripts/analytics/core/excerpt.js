@@ -6,7 +6,7 @@
  * corpus — the search of code already read.
  * @arg index string The URI of the corpus index the corpus script answered (index_uri).
  * @arg take array What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (`CLAS ZCL_X / method RUN`); include, an include's name or URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored.
- * @returns { excerpts_uri, excerpts, lines }: the URI of the excerpts resource and its counts. The resource is JSON { corpus, index_uri, excerpts }, each excerpt { take, unit, lines: [{ unit_line, include, include_line, text }] }; read it with ReadResource.
+ * @returns { excerpts_uri, excerpts, lines, resources, next }: the URI of the excerpts resource and its counts. The resource is JSON { corpus, index_uri, excerpts }, each excerpt { take, unit, lines: [{ unit_line, include, include_line, text }] }; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
  * @calls ReadResource
  * @calls WriteResource
  * @set core
@@ -150,8 +150,17 @@ const saved = await call(
   0,
 );
 
+// The answer names what is stored and how to read it (README, "What a script answers").
+const lineCount = excerpts.reduce((sum, each) => sum + each.lines.length, 0);
 return {
   excerpts_uri: saved.uri,
   excerpts: excerpts.length,
-  lines: excerpts.reduce((sum, each) => sum + each.lines.length, 0),
+  lines: lineCount,
+  resources: [
+    {
+      uri: saved.uri,
+      holds: `${excerpts.length} excerpts, ${lineCount} lines, each line with its unit line, include and include line`,
+    },
+  ],
+  next: [{ read: saved.uri, for: 'the lines taken, to quote with their include and line' }],
 };

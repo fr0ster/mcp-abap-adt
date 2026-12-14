@@ -33,12 +33,15 @@ export const SHIPPED_SCRIPTS: readonly ShippedScript[] = [
  * instance reference is listed as unresolved.
  * @arg index string The URI of the corpus index the corpus script answered (index_uri).
  * @arg [development] string The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark.
- * @returns { graph_uri, nodes, edges, unresolved }: the URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units }; read it with ReadResource.
+ * @returns { graph_uri, nodes, edges, unresolved, resources, next }: the URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units }; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
  * @calls ReadResource
  * @calls WriteResource
  * @set core
  * @group analytics
  */
+
+/** The analytics library, whose scripts an answer names as next steps. */
+const LIBRARY = 'mcp-abap://library/analytics/';
 
 /** The session keys the script uses: 0 .. mcp.parallelCalls - 1, the run's bound. */
 const parallel = mcp.parallelCalls;
@@ -594,11 +597,26 @@ const saved = await call(
   0,
 );
 
+// The answer names what is stored and how to read it (README, "What a script answers").
 return {
   graph_uri: saved.uri,
   nodes: graph.nodes.length,
   edges: graph.edges.length,
   unresolved: unresolved.length,
+  resources: [
+    {
+      uri: saved.uri,
+      holds: \`the call graph: \${graph.nodes.length} units, \${graph.edges.length} calls between them, \${unresolved.length} calls through an instance reference not resolved\`,
+    },
+  ],
+  next: [
+    { read: saved.uri, for: 'which unit calls which, each call with its kind and lines' },
+    {
+      run: \`\${LIBRARY}excerpt.js\`,
+      args: { index: args.index, take: [{ unit: '<a unit id it names>' }] },
+      for: 'the lines of a unit it names, each with its include and line, from the corpus — instead of reading the code again',
+    },
+  ],
 };
 `,
   },
@@ -624,7 +642,7 @@ return {
  * @arg [depth] number With root: at most this many hops of references (0 reads the root alone); absent, the walk goes on inside the development until it finds no new object.
  * @arg [subpackages] boolean With package: read its subpackages' objects too (default false).
  * @arg [name] string The corpus's name, which starts the description of its index, candidates and graphs (default DEVC <package>, or the first object).
- * @returns { index_uri, candidates_uri, objects, units, resources, candidates, gaps, not_read }, with root also by_depth (objects and units read at each hop): the URI of the corpus index and of the dynamic-call candidates, and counts. Each object in the index carries its hop from the root (0 outside root) and its package. The code is in resources; read the index with ReadResource.
+ * @returns { index_uri, candidates_uri, objects, units, written, candidates, gaps, not_read, read, resources, next }, with root also by_depth (objects and units read at each hop): the URI of the corpus index and of the dynamic-call candidates, and counts. Each object in the index carries its hop from the root (0 outside root) and its package. The code is in resources; read the index with ReadResource. Beside the counts (written: the resources written), read lists each object read with its units, resources the index and the candidates with a line saying what each holds, and next the steps that read on — excerpt, the graphs and impact with their arguments ready, or the index to read.
  * @calls GetPackageContents
  * @calls GetObjectOutline
  * @calls GetSourcePart
@@ -642,6 +660,9 @@ return {
  * @set core
  * @group analytics
  */
+
+/** The analytics library, whose scripts an answer names as next steps. */
+const LIBRARY = 'mcp-abap://library/analytics/';
 
 /** The session keys the script uses: 0 .. mcp.parallelCalls - 1, the run's bound. */
 const parallel = mcp.parallelCalls;
@@ -2675,16 +2696,45 @@ const indexUri = await write(
   0,
 );
 
+// The answer names what is stored and how to read it (README, "What a script
+// answers"): the objects read, so none is read again by hand; the two
+// resources and what each holds; the next scripts with their arguments.
 return {
   index_uri: indexUri,
   candidates_uri: candidatesUri,
   objects: results.length,
   units: units.length,
-  resources,
+  // The number of resources written, one per unit, its outline and the two above.
+  written: resources,
   candidates: candidates.length,
   gaps: gaps.length,
   not_read: notRead.length,
   ...(args.root !== undefined ? { by_depth: byDepth } : {}),
+  read: results.map(
+    (each) =>
+      \`\${each.object.object_type} \${each.object.object_name}: \${each.object.units} units\${each.boundary === true ? ', outline only (boundary)' : ''}\`,
+  ),
+  resources: [
+    {
+      uri: indexUri,
+      holds: \`the corpus index: the \${results.length} objects read, each with its package, hop and units, every unit with the URI of its full code and its include and lines; \${gaps.length} gaps, \${notRead.length} not read\`,
+    },
+    {
+      uri: candidatesUri,
+      holds: \`\${candidates.length} dynamic call candidates: calls whose target is known only at run time, each with its unit and line\`,
+    },
+  ],
+  next: [
+    {
+      run: \`\${LIBRARY}excerpt.js\`,
+      args: { index: indexUri, take: [{ pattern: '<a text the lines hold>' }] },
+      for: 'the lines of a unit, an include or a text, each with its include and line — instead of reading the code again',
+    },
+    { run: \`\${LIBRARY}call-graph.js\`, args: { index: indexUri }, for: 'which unit calls which' },
+    { run: \`\${LIBRARY}dependency-graph.js\`, args: { index: indexUri }, for: 'which object uses which' },
+    { run: \`\${LIBRARY}impact.js\`, args: { index: indexUri }, for: 'what uses the corpus objects' },
+    { read: indexUri, for: 'which unit holds which code, and the URI of each unit to read whole' },
+  ],
 };
 `,
   },
@@ -2701,12 +2751,15 @@ return {
  * variable (a dynamic call) is no edge.
  * @arg index string The URI of the corpus index the corpus script answered (index_uri).
  * @arg [development] string The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark.
- * @returns { graph_uri, nodes, edges }: the URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units }; read it with ReadResource.
+ * @returns { graph_uri, nodes, edges, resources, next }: the URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units }; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
  * @calls ReadResource
  * @calls WriteResource
  * @set core
  * @group analytics
  */
+
+/** The analytics library, whose scripts an answer names as next steps. */
+const LIBRARY = 'mcp-abap://library/analytics/';
 
 /** The session keys the script uses: 0 .. mcp.parallelCalls - 1, the run's bound. */
 const parallel = mcp.parallelCalls;
@@ -3231,7 +3284,26 @@ const saved = await call(
   0,
 );
 
-return { graph_uri: saved.uri, nodes: graph.nodes.length, edges: graph.edges.length };
+// The answer names what is stored and how to read it (README, "What a script answers").
+return {
+  graph_uri: saved.uri,
+  nodes: graph.nodes.length,
+  edges: graph.edges.length,
+  resources: [
+    {
+      uri: saved.uri,
+      holds: \`the dependency graph: \${graph.nodes.length} objects, \${graph.edges.length} uses between them, each with its kinds and sites\`,
+    },
+  ],
+  next: [
+    { read: saved.uri, for: 'which object uses which, and how' },
+    {
+      run: \`\${LIBRARY}excerpt.js\`,
+      args: { index: args.index, take: [{ unit: '<a unit id it names>' }] },
+      for: 'the lines of a unit it names, each with its include and line, from the corpus — instead of reading the code again',
+    },
+  ],
+};
 `,
   },
   {
@@ -3251,7 +3323,7 @@ return { graph_uri: saved.uri, nodes: graph.nodes.length, edges: graph.edges.len
  * @arg [transports] array The development's transport requests (default those in the root's version history, where the set reads one).
  * @arg [namespace] string The development's namespace (default the root's: /NS/, Z or Y; none for standard).
  * @arg [name] string The development's name, which starts its resource's description (default the root, else the first package).
- * @returns { development_uri, members, boundary, markers, dropped_requests, gaps }: the URI of the development resource and its counts — members by kind (own, enhancement, modification), foreign modifications at the boundary, the marks found, counted and dropped by rule (not in the system, another development's), and the requests whose standard objects carry no counted modification (a patch: one entry per request, not a gap per object). The resource is JSON { name, development, members, boundary, markers, dropped_requests, requests_checked, request_entries, gaps }; give its URI to corpus, impact or a graph as development.
+ * @returns { development_uri, members, boundary, markers, dropped_requests, gaps, resources, next }: the URI of the development resource and its counts — members by kind (own, enhancement, modification), foreign modifications at the boundary, the marks found, counted and dropped by rule (not in the system, another development's), and the requests whose standard objects carry no counted modification (a patch: one entry per request, not a gap per object). The resource is JSON { name, development, members, boundary, markers, dropped_requests, requests_checked, request_entries, gaps }; give its URI to corpus, impact or a graph as development. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
  * @calls GetPackageContents
  * @calls GetPackage
  * @calls ReadTransportObjects
@@ -3264,6 +3336,9 @@ return { graph_uri: saved.uri, nodes: graph.nodes.length, edges: graph.edges.len
  * @set core
  * @group analytics
  */
+
+/** The analytics library, whose scripts an answer names as next steps. */
+const LIBRARY = 'mcp-abap://library/analytics/';
 
 /** The session keys the script uses: 0 .. mcp.parallelCalls - 1, the run's bound. */
 const parallel = mcp.parallelCalls;
@@ -4097,6 +4172,7 @@ const saved = await call(
   0,
 );
 
+// The answer names what is stored and how to read it (README, "What a script answers").
 return {
   development_uri: saved.uri,
   members: byKind,
@@ -4104,6 +4180,25 @@ return {
   markers,
   dropped_requests: droppedRequests.length,
   gaps: gaps.length,
+  resources: [
+    {
+      uri: saved.uri,
+      holds: \`the development: its packages, requests and namespace, its members by kind (\${Object.entries(byKind).map(([kind, count]) => \`\${count} \${kind}\`).join(', ')}), \${boundary.length} at its boundary, \${gaps.length} gaps\`,
+    },
+  ],
+  next: [
+    {
+      run: \`\${LIBRARY}corpus.js\`,
+      args: { development: saved.uri },
+      for: 'the code of its members, read once into resources',
+    },
+    {
+      run: \`\${LIBRARY}impact.js\`,
+      args: { development: saved.uri, targets: [{ type: '<type>', name: '<name>' }] },
+      for: 'what inside and at the edge of the development uses a target',
+    },
+    { read: saved.uri, for: 'its members, each with its kind and package' },
+  ],
 };
 `,
   },
@@ -4119,7 +4214,7 @@ return {
  * corpus — the search of code already read.
  * @arg index string The URI of the corpus index the corpus script answered (index_uri).
  * @arg take array What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (\`CLAS ZCL_X / method RUN\`); include, an include's name or URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored.
- * @returns { excerpts_uri, excerpts, lines }: the URI of the excerpts resource and its counts. The resource is JSON { corpus, index_uri, excerpts }, each excerpt { take, unit, lines: [{ unit_line, include, include_line, text }] }; read it with ReadResource.
+ * @returns { excerpts_uri, excerpts, lines, resources, next }: the URI of the excerpts resource and its counts. The resource is JSON { corpus, index_uri, excerpts }, each excerpt { take, unit, lines: [{ unit_line, include, include_line, text }] }; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
  * @calls ReadResource
  * @calls WriteResource
  * @set core
@@ -4263,10 +4358,19 @@ const saved = await call(
   0,
 );
 
+// The answer names what is stored and how to read it (README, "What a script answers").
+const lineCount = excerpts.reduce((sum, each) => sum + each.lines.length, 0);
 return {
   excerpts_uri: saved.uri,
   excerpts: excerpts.length,
-  lines: excerpts.reduce((sum, each) => sum + each.lines.length, 0),
+  lines: lineCount,
+  resources: [
+    {
+      uri: saved.uri,
+      holds: \`\${excerpts.length} excerpts, \${lineCount} lines, each line with its unit line, include and include line\`,
+    },
+  ],
+  next: [{ read: saved.uri, for: 'the lines taken, to quote with their include and line' }],
 };
 `,
   },
@@ -4286,7 +4390,7 @@ return {
  * @arg [transports] array Without development: the development's transport requests (default those in the first target's version history, where the set reads one).
  * @arg [namespace] string Without development: the development's namespace (default the first target's).
  * @arg [depth] number At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found.
- * @returns { graph_uri, targets, users, edges, gaps, by_depth }: the URI of the graph resource and its counts. The graph is JSON { targets, nodes, edges, gaps }, each edge { target, user, package, include, line, statement }; read it with ReadResource. The judgement of the impact is the reader's.
+ * @returns { graph_uri, targets, users, edges, gaps, by_depth, resources, next }: the URI of the graph resource and its counts. The graph is JSON { targets, nodes, edges, gaps }, each edge { target, user, package, include, line, statement }; read it with ReadResource. The judgement of the impact is the reader's. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
  * @calls ReadResource
  * @calls GetWhereUsed
  * @calls DescribeByList
@@ -4906,6 +5010,7 @@ const saved = await call(
   0,
 );
 
+// The answer names what is stored and how to read it (README, "What a script answers").
 return {
   graph_uri: saved.uri,
   targets: roots.length,
@@ -4914,6 +5019,18 @@ return {
   gaps: graph.gaps.length,
   boundary: [...nodes.values()].filter((node) => node.boundary).length,
   by_depth: byDepth,
+  resources: [
+    {
+      uri: saved.uri,
+      holds: \`the reverse dependency graph: \${roots.length} targets, \${nodes.size - roots.length} users, \${edges.length} uses, each { target, user, package, include, line, statement }\`,
+    },
+  ],
+  next: [
+    {
+      read: saved.uri,
+      for: 'every use of a target with its line and statement — the where-used lists are not read again',
+    },
+  ],
 };
 `,
   },
@@ -4930,12 +5047,15 @@ return {
  * instance reference is listed as unresolved.
  * @arg index string The URI of the corpus index the corpus script answered (index_uri).
  * @arg [development] string The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark.
- * @returns { graph_uri, nodes, edges, unresolved }: the URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units }; read it with ReadResource.
+ * @returns { graph_uri, nodes, edges, unresolved, resources, next }: the URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units }; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
  * @calls ReadResource
  * @calls WriteResource
  * @set compact
  * @group analytics
  */
+
+/** The analytics library, whose scripts an answer names as next steps. */
+const LIBRARY = 'mcp-abap://library/analytics/';
 
 /** The session keys the script uses: 0 .. mcp.parallelCalls - 1, the run's bound. */
 const parallel = mcp.parallelCalls;
@@ -5491,11 +5611,26 @@ const saved = await call(
   0,
 );
 
+// The answer names what is stored and how to read it (README, "What a script answers").
 return {
   graph_uri: saved.uri,
   nodes: graph.nodes.length,
   edges: graph.edges.length,
   unresolved: unresolved.length,
+  resources: [
+    {
+      uri: saved.uri,
+      holds: \`the call graph: \${graph.nodes.length} units, \${graph.edges.length} calls between them, \${unresolved.length} calls through an instance reference not resolved\`,
+    },
+  ],
+  next: [
+    { read: saved.uri, for: 'which unit calls which, each call with its kind and lines' },
+    {
+      run: \`\${LIBRARY}excerpt.js\`,
+      args: { index: args.index, take: [{ unit: '<a unit id it names>' }] },
+      for: 'the lines of a unit it names, each with its include and line, from the corpus — instead of reading the code again',
+    },
+  ],
 };
 `,
   },
@@ -5521,7 +5656,7 @@ return {
  * @arg [depth] number With root: at most this many hops of references (0 reads the root alone); absent, the walk goes on inside the development until it finds no new object.
  * @arg [subpackages] boolean With package: read its subpackages' objects too (default false).
  * @arg [name] string The corpus's name, which starts the description of its index, candidates and graphs (default DEVC <package>, or the first object).
- * @returns { index_uri, candidates_uri, objects, units, resources, candidates, gaps, not_read }, with root also by_depth (objects and units read at each hop): the URI of the corpus index and of the dynamic-call candidates, and counts. Each object in the index carries its hop from the root (0 outside root) and its package. The code is in resources; read the index with ReadResource.
+ * @returns { index_uri, candidates_uri, objects, units, written, candidates, gaps, not_read, read, resources, next }, with root also by_depth (objects and units read at each hop): the URI of the corpus index and of the dynamic-call candidates, and counts. Each object in the index carries its hop from the root (0 outside root) and its package. The code is in resources; read the index with ReadResource. Beside the counts (written: the resources written), read lists each object read with its units, resources the index and the candidates with a line saying what each holds, and next the steps that read on — excerpt, the graphs and impact with their arguments ready, or the index to read.
  * @calls HandlerGet
  * @calls HandlerGetPartial
  * @calls HandlerSystem
@@ -5531,6 +5666,9 @@ return {
  * @set compact
  * @group analytics
  */
+
+/** The analytics library, whose scripts an answer names as next steps. */
+const LIBRARY = 'mcp-abap://library/analytics/';
 
 /** The session keys the script uses: 0 .. mcp.parallelCalls - 1, the run's bound. */
 const parallel = mcp.parallelCalls;
@@ -7504,16 +7642,45 @@ const indexUri = await write(
   0,
 );
 
+// The answer names what is stored and how to read it (README, "What a script
+// answers"): the objects read, so none is read again by hand; the two
+// resources and what each holds; the next scripts with their arguments.
 return {
   index_uri: indexUri,
   candidates_uri: candidatesUri,
   objects: results.length,
   units: units.length,
-  resources,
+  // The number of resources written, one per unit, its outline and the two above.
+  written: resources,
   candidates: candidates.length,
   gaps: gaps.length,
   not_read: notRead.length,
   ...(args.root !== undefined ? { by_depth: byDepth } : {}),
+  read: results.map(
+    (each) =>
+      \`\${each.object.object_type} \${each.object.object_name}: \${each.object.units} units\${each.boundary === true ? ', outline only (boundary)' : ''}\`,
+  ),
+  resources: [
+    {
+      uri: indexUri,
+      holds: \`the corpus index: the \${results.length} objects read, each with its package, hop and units, every unit with the URI of its full code and its include and lines; \${gaps.length} gaps, \${notRead.length} not read\`,
+    },
+    {
+      uri: candidatesUri,
+      holds: \`\${candidates.length} dynamic call candidates: calls whose target is known only at run time, each with its unit and line\`,
+    },
+  ],
+  next: [
+    {
+      run: \`\${LIBRARY}excerpt.js\`,
+      args: { index: indexUri, take: [{ pattern: '<a text the lines hold>' }] },
+      for: 'the lines of a unit, an include or a text, each with its include and line — instead of reading the code again',
+    },
+    { run: \`\${LIBRARY}call-graph.js\`, args: { index: indexUri }, for: 'which unit calls which' },
+    { run: \`\${LIBRARY}dependency-graph.js\`, args: { index: indexUri }, for: 'which object uses which' },
+    { run: \`\${LIBRARY}impact.js\`, args: { index: indexUri }, for: 'what uses the corpus objects' },
+    { read: indexUri, for: 'which unit holds which code, and the URI of each unit to read whole' },
+  ],
 };
 `,
   },
@@ -7530,12 +7697,15 @@ return {
  * variable (a dynamic call) is no edge.
  * @arg index string The URI of the corpus index the corpus script answered (index_uri).
  * @arg [development] string The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark.
- * @returns { graph_uri, nodes, edges }: the URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units }; read it with ReadResource.
+ * @returns { graph_uri, nodes, edges, resources, next }: the URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units }; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
  * @calls ReadResource
  * @calls WriteResource
  * @set compact
  * @group analytics
  */
+
+/** The analytics library, whose scripts an answer names as next steps. */
+const LIBRARY = 'mcp-abap://library/analytics/';
 
 /** The session keys the script uses: 0 .. mcp.parallelCalls - 1, the run's bound. */
 const parallel = mcp.parallelCalls;
@@ -8060,7 +8230,26 @@ const saved = await call(
   0,
 );
 
-return { graph_uri: saved.uri, nodes: graph.nodes.length, edges: graph.edges.length };
+// The answer names what is stored and how to read it (README, "What a script answers").
+return {
+  graph_uri: saved.uri,
+  nodes: graph.nodes.length,
+  edges: graph.edges.length,
+  resources: [
+    {
+      uri: saved.uri,
+      holds: \`the dependency graph: \${graph.nodes.length} objects, \${graph.edges.length} uses between them, each with its kinds and sites\`,
+    },
+  ],
+  next: [
+    { read: saved.uri, for: 'which object uses which, and how' },
+    {
+      run: \`\${LIBRARY}excerpt.js\`,
+      args: { index: args.index, take: [{ unit: '<a unit id it names>' }] },
+      for: 'the lines of a unit it names, each with its include and line, from the corpus — instead of reading the code again',
+    },
+  ],
+};
 `,
   },
   {
@@ -8080,7 +8269,7 @@ return { graph_uri: saved.uri, nodes: graph.nodes.length, edges: graph.edges.len
  * @arg [transports] array The development's transport requests (default those in the root's version history, where the set reads one).
  * @arg [namespace] string The development's namespace (default the root's: /NS/, Z or Y; none for standard).
  * @arg [name] string The development's name, which starts its resource's description (default the root, else the first package).
- * @returns { development_uri, members, boundary, markers, dropped_requests, gaps }: the URI of the development resource and its counts — members by kind (own, enhancement, modification), foreign modifications at the boundary, the marks found, counted and dropped by rule (not in the system, another development's), and the requests whose standard objects carry no counted modification (a patch: one entry per request, not a gap per object). The resource is JSON { name, development, members, boundary, markers, dropped_requests, requests_checked, request_entries, gaps }; give its URI to corpus, impact or a graph as development.
+ * @returns { development_uri, members, boundary, markers, dropped_requests, gaps, resources, next }: the URI of the development resource and its counts — members by kind (own, enhancement, modification), foreign modifications at the boundary, the marks found, counted and dropped by rule (not in the system, another development's), and the requests whose standard objects carry no counted modification (a patch: one entry per request, not a gap per object). The resource is JSON { name, development, members, boundary, markers, dropped_requests, requests_checked, request_entries, gaps }; give its URI to corpus, impact or a graph as development. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
  * @calls HandlerGet
  * @calls HandlerSystem
  * @calls WriteResource
@@ -8088,6 +8277,9 @@ return { graph_uri: saved.uri, nodes: graph.nodes.length, edges: graph.edges.len
  * @set compact
  * @group analytics
  */
+
+/** The analytics library, whose scripts an answer names as next steps. */
+const LIBRARY = 'mcp-abap://library/analytics/';
 
 /** The session keys the script uses: 0 .. mcp.parallelCalls - 1, the run's bound. */
 const parallel = mcp.parallelCalls;
@@ -8880,6 +9072,7 @@ const saved = await call(
   0,
 );
 
+// The answer names what is stored and how to read it (README, "What a script answers").
 return {
   development_uri: saved.uri,
   members: byKind,
@@ -8887,6 +9080,25 @@ return {
   markers,
   dropped_requests: droppedRequests.length,
   gaps: gaps.length,
+  resources: [
+    {
+      uri: saved.uri,
+      holds: \`the development: its packages, requests and namespace, its members by kind (\${Object.entries(byKind).map(([kind, count]) => \`\${count} \${kind}\`).join(', ')}), \${boundary.length} at its boundary, \${gaps.length} gaps\`,
+    },
+  ],
+  next: [
+    {
+      run: \`\${LIBRARY}corpus.js\`,
+      args: { development: saved.uri },
+      for: 'the code of its members, read once into resources',
+    },
+    {
+      run: \`\${LIBRARY}impact.js\`,
+      args: { development: saved.uri, targets: [{ type: '<type>', name: '<name>' }] },
+      for: 'what inside and at the edge of the development uses a target',
+    },
+    { read: saved.uri, for: 'its members, each with its kind and package' },
+  ],
 };
 `,
   },
@@ -8902,7 +9114,7 @@ return {
  * corpus — the search of code already read.
  * @arg index string The URI of the corpus index the corpus script answered (index_uri).
  * @arg take array What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (\`CLAS ZCL_X / method RUN\`); include, an include's name or URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored.
- * @returns { excerpts_uri, excerpts, lines }: the URI of the excerpts resource and its counts. The resource is JSON { corpus, index_uri, excerpts }, each excerpt { take, unit, lines: [{ unit_line, include, include_line, text }] }; read it with ReadResource.
+ * @returns { excerpts_uri, excerpts, lines, resources, next }: the URI of the excerpts resource and its counts. The resource is JSON { corpus, index_uri, excerpts }, each excerpt { take, unit, lines: [{ unit_line, include, include_line, text }] }; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
  * @calls ReadResource
  * @calls WriteResource
  * @set compact
@@ -9046,10 +9258,19 @@ const saved = await call(
   0,
 );
 
+// The answer names what is stored and how to read it (README, "What a script answers").
+const lineCount = excerpts.reduce((sum, each) => sum + each.lines.length, 0);
 return {
   excerpts_uri: saved.uri,
   excerpts: excerpts.length,
-  lines: excerpts.reduce((sum, each) => sum + each.lines.length, 0),
+  lines: lineCount,
+  resources: [
+    {
+      uri: saved.uri,
+      holds: \`\${excerpts.length} excerpts, \${lineCount} lines, each line with its unit line, include and include line\`,
+    },
+  ],
+  next: [{ read: saved.uri, for: 'the lines taken, to quote with their include and line' }],
 };
 `,
   },
@@ -9069,7 +9290,7 @@ return {
  * @arg [transports] array Without development: the development's transport requests (default those in the first target's version history, where the set reads one).
  * @arg [namespace] string Without development: the development's namespace (default the first target's).
  * @arg [depth] number At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found.
- * @returns { graph_uri, targets, users, edges, gaps, by_depth }: the URI of the graph resource and its counts. The graph is JSON { targets, nodes, edges, gaps }, each edge { target, user, package, include, line, statement }; read it with ReadResource. The judgement of the impact is the reader's.
+ * @returns { graph_uri, targets, users, edges, gaps, by_depth, resources, next }: the URI of the graph resource and its counts. The graph is JSON { targets, nodes, edges, gaps }, each edge { target, user, package, include, line, statement }; read it with ReadResource. The judgement of the impact is the reader's. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
  * @calls ReadResource
  * @calls HandlerSystem
  * @calls HandlerGet
@@ -9643,6 +9864,7 @@ const saved = await call(
   0,
 );
 
+// The answer names what is stored and how to read it (README, "What a script answers").
 return {
   graph_uri: saved.uri,
   targets: roots.length,
@@ -9651,6 +9873,18 @@ return {
   gaps: graph.gaps.length,
   boundary: [...nodes.values()].filter((node) => node.boundary).length,
   by_depth: byDepth,
+  resources: [
+    {
+      uri: saved.uri,
+      holds: \`the reverse dependency graph: \${roots.length} targets, \${nodes.size - roots.length} users, \${edges.length} uses, each { target, user, package, include, line, statement }\`,
+    },
+  ],
+  next: [
+    {
+      read: saved.uri,
+      for: 'every use of a target with its line and statement — the where-used lists are not read again',
+    },
+  ],
 };
 `,
   },
@@ -9677,16 +9911,46 @@ return {
  * @arg [language] string The one-letter SAP language key of the message texts (default the logon language).
  * @arg [package] string The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text }] }], route, class_name?, deleted? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text); route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted.
+ * @returns { resources, next, route?, class_name?, deleted? }: the result is stored whole as one session resource, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text }] }], route, class_name?, deleted? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text); route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted. The answer names that resource in resources with a line saying what it holds, and next says to read it with ReadResource; the route and the helper class are answered beside.
  * @calls CreateClass
  * @calls UpdateClass
  * @calls ActivateClass
  * @calls RuntimeRunClass
  * @calls DeleteClass
  * @calls [GetSqlQuery]
+ * @calls WriteResource
  * @set core
  * @group workaround
  */
+
+// ---- the answer ------------------------------------------------------------
+
+/**
+ * The answer (the library README, "What a script answers"): the whole result
+ * stored as one session resource, and to the model only what it holds and
+ * how to read it, beside the run's facts (its route, the helper class).
+ */
+async function stored(result) {
+  const holds = \`\${result.logs.length} application logs, each with its header and its messages in order\`;
+  const answer = await mcp.call(
+    'WriteResource',
+    { kind: 'transfer', text: JSON.stringify(result), description: \`read-application-logs / \${holds}\`, mime_type: 'application/json' },
+    { session: 0 },
+  );
+  const text = answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\\n');
+  if (answer.isError) throw new Error(\`WriteResource: \${text}\`);
+  const uri = JSON.parse(text).uri;
+  const facts = {};
+  for (const key of ['route', 'class_name', 'deleted', 'note']) if (result[key] !== undefined) facts[key] = result[key];
+  return {
+    ...facts,
+    resources: [{ uri, holds }],
+    next: [{ read: uri, for: 'the result as JSON: ReadResource with this uri' }],
+  };
+}
 
 /** Whether \`text\` can stand inside a quoted literal: no quote, no control character, not empty, at most \`most\`. */
 function literalText(text, most) {
@@ -10031,14 +10295,14 @@ const rows = await sqlRows(\`SELECT \${COLUMNS} FROM balhdr WHERE \${conditionPa
 const className = helperName('RAL');
 if (rows === undefined) {
   const logs = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads application logs', (output) => readOutput(output, undefined));
-  return { logs: logs.filter(wanted), route: 'helper-class', class_name: className, deleted: true };
+  return stored({ logs: logs.filter(wanted), route: 'helper-class', class_name: className, deleted: true });
 }
 const listed = rows
   .map((row) => logOf(cell(row, 'LOGNUMBER'), cell(row, 'OBJECT'), cell(row, 'SUBOBJECT'), cell(row, 'EXTNUMBER'), cell(row, 'ALDATE'), cell(row, 'ALTIME'), cell(row, 'ALUSER'), cell(row, 'ALTCODE'), cell(row, 'ALPROG'), cell(row, 'MSG_CNT_AL')))
   .filter(wanted);
-if (listed.length === 0) return { logs: [], route: 'sql' };
+if (listed.length === 0) return stored({ logs: [], route: 'sql' });
 const logs = await inHelperClass(className, helperSource(className, listed), 'Temporary: reads application logs', (output) => readOutput(output, listed));
-return { logs, route: 'sql+helper-class', class_name: className, deleted: true };
+return stored({ logs, route: 'sql+helper-class', class_name: className, deleted: true });
 `,
   },
   {
@@ -10055,15 +10319,45 @@ return { logs, route: 'sql+helper-class', class_name: className, deleted: true }
  * @arg enhancement string The class enhancement's name (an enhancement implementation of a class); its code is in the include named after it, padded with = to 30 characters and followed by E.
  * @arg [package] string The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { enhancement, include, lines, class_name, deleted }: the include's lines as READ REPORT read them, and the helper class, deleted.
+ * @returns { resources, next, class_name, deleted }: the result is stored whole as one session resource, JSON { enhancement, include, lines, class_name, deleted }: the include's lines as READ REPORT read them, and the helper class, deleted. The answer names that resource in resources with a line saying what it holds, and next says to read it with ReadResource; the route and the helper class are answered beside.
  * @calls CreateClass
  * @calls UpdateClass
  * @calls ActivateClass
  * @calls RuntimeRunClass
  * @calls DeleteClass
+ * @calls WriteResource
  * @set core
  * @group workaround
  */
+
+// ---- the answer ------------------------------------------------------------
+
+/**
+ * The answer (the library README, "What a script answers"): the whole result
+ * stored as one session resource, and to the model only what it holds and
+ * how to read it, beside the run's facts (its route, the helper class).
+ */
+async function stored(result) {
+  const holds = \`the \${result.lines.length} lines of include \${result.include} of class enhancement \${result.enhancement}\`;
+  const answer = await mcp.call(
+    'WriteResource',
+    { kind: 'transfer', text: JSON.stringify(result), description: \`read-class-enhancement / \${holds}\`, mime_type: 'application/json' },
+    { session: 0 },
+  );
+  const text = answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\\n');
+  if (answer.isError) throw new Error(\`WriteResource: \${text}\`);
+  const uri = JSON.parse(text).uri;
+  const facts = {};
+  for (const key of ['route', 'class_name', 'deleted', 'note']) if (result[key] !== undefined) facts[key] = result[key];
+  return {
+    ...facts,
+    resources: [{ uri, holds }],
+    next: [{ read: uri, for: 'the result as JSON: ReadResource with this uri' }],
+  };
+}
 
 /** Whether \`text\` holds only upper-case letters, digits, \`_\` and \`/\`, and is not empty. */
 function plainName(text) {
@@ -10187,7 +10481,7 @@ if (failure !== undefined) {
 if (deleteFailure !== undefined) {
   throw new Error(\`the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`);
 }
-return { enhancement, include, lines, class_name: className, deleted: true };
+return stored({ enhancement, include, lines, class_name: className, deleted: true });
 `,
   },
   {
@@ -10207,16 +10501,46 @@ return { enhancement, include, lines, class_name: className, deleted: true };
  * @arg [language] string The one-letter SAP language key of every document that names none.
  * @arg [package] string The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { documents: [{ id, object, language, type, version, state, lines } or { id, object, language, missing }], route, class_name?, deleted? }: each document as asked, in order; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state); route is sql or helper-class, and class_name the helper class, deleted.
+ * @returns { resources, next, route?, class_name?, deleted? }: the result is stored whole as one session resource, JSON { documents: [{ id, object, language, type, version, state, lines } or { id, object, language, missing }], route, class_name?, deleted? }: each document as asked, in order; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state); route is sql or helper-class, and class_name the helper class, deleted. The answer names that resource in resources with a line saying what it holds, and next says to read it with ReadResource; the route and the helper class are answered beside.
  * @calls CreateClass
  * @calls UpdateClass
  * @calls ActivateClass
  * @calls RuntimeRunClass
  * @calls DeleteClass
  * @calls [GetSqlQuery]
+ * @calls WriteResource
  * @set core
  * @group workaround
  */
+
+// ---- the answer ------------------------------------------------------------
+
+/**
+ * The answer (the library README, "What a script answers"): the whole result
+ * stored as one session resource, and to the model only what it holds and
+ * how to read it, beside the run's facts (its route, the helper class).
+ */
+async function stored(result) {
+  const holds = \`\${result.documents.length} documents as asked, each with its ITF lines or why it has none\`;
+  const answer = await mcp.call(
+    'WriteResource',
+    { kind: 'transfer', text: JSON.stringify(result), description: \`read-documentation / \${holds}\`, mime_type: 'application/json' },
+    { session: 0 },
+  );
+  const text = answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\\n');
+  if (answer.isError) throw new Error(\`WriteResource: \${text}\`);
+  const uri = JSON.parse(text).uri;
+  const facts = {};
+  for (const key of ['route', 'class_name', 'deleted', 'note']) if (result[key] !== undefined) facts[key] = result[key];
+  return {
+    ...facts,
+    resources: [{ uri, holds }],
+    next: [{ read: uri, for: 'the result as JSON: ReadResource with this uri' }],
+  };
+}
 
 /** Whether \`character\` is an upper-case letter or a digit. */
 function letterOrDigit(character) {
@@ -10524,10 +10848,10 @@ function readOutput(output) {
 }
 
 const read = await bySql();
-if (read !== undefined) return { documents: read, route: 'sql' };
+if (read !== undefined) return stored({ documents: read, route: 'sql' });
 const className = helperName('RDO');
 const documents = await inHelperClass(className, helperSource(className), 'Temporary: reads documentation', readOutput);
-return { documents, route: 'helper-class', class_name: className, deleted: true };
+return stored({ documents, route: 'helper-class', class_name: className, deleted: true });
 `,
   },
   {
@@ -10547,16 +10871,46 @@ return { documents, route: 'helper-class', class_name: className, deleted: true 
  * @arg [language] string The one-letter SAP language key of the labels and fixed value texts (default the logon language).
  * @arg [package] string The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { objects: [{ name, object_type?, description?, fields: [{ name, key?, data_element?, type?, length?, decimals?, include?, level?, text?, position, offset, domain?, check_table?, internal_type, internal_length, output_length, reference?, conversion_exit?, lowercase?, labels?, fixed_values? }], includes? } or { name, missing }], class_name, deleted }: per object its fields in order, the list's facts with the catalog's added (labels short, medium, long and heading; fixed values each { low, high?, text }); missing says why an object has no catalog.
+ * @returns { resources, next, class_name, deleted }: the result is stored whole as one session resource, JSON { objects: [{ name, object_type?, description?, fields: [{ name, key?, data_element?, type?, length?, decimals?, include?, level?, text?, position, offset, domain?, check_table?, internal_type, internal_length, output_length, reference?, conversion_exit?, lowercase?, labels?, fixed_values? }], includes? } or { name, missing }], class_name, deleted }: per object its fields in order, the list's facts with the catalog's added (labels short, medium, long and heading; fixed values each { low, high?, text }); missing says why an object has no catalog. The answer names that resource in resources with a line saying what it holds, and next says to read it with ReadResource; the route and the helper class are answered beside.
  * @calls CreateClass
  * @calls UpdateClass
  * @calls ActivateClass
  * @calls RuntimeRunClass
  * @calls DeleteClass
  * @calls [GetDdicFields]
+ * @calls WriteResource
  * @set core
  * @group workaround
  */
+
+// ---- the answer ------------------------------------------------------------
+
+/**
+ * The answer (the library README, "What a script answers"): the whole result
+ * stored as one session resource, and to the model only what it holds and
+ * how to read it, beside the run's facts (its route, the helper class).
+ */
+async function stored(result) {
+  const holds = \`the field catalogs of \${result.objects.length} objects, each field with its offset, domain, check table, labels and fixed values\`;
+  const answer = await mcp.call(
+    'WriteResource',
+    { kind: 'transfer', text: JSON.stringify(result), description: \`read-field-catalog / \${holds}\`, mime_type: 'application/json' },
+    { session: 0 },
+  );
+  const text = answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\\n');
+  if (answer.isError) throw new Error(\`WriteResource: \${text}\`);
+  const uri = JSON.parse(text).uri;
+  const facts = {};
+  for (const key of ['route', 'class_name', 'deleted', 'note']) if (result[key] !== undefined) facts[key] = result[key];
+  return {
+    ...facts,
+    resources: [{ uri, holds }],
+    next: [{ read: uri, for: 'the result as JSON: ReadResource with this uri' }],
+  };
+}
 
 /** Whether \`text\` holds only upper-case letters, digits, \`_\` and \`/\`, and is not empty. */
 function plainName(text) {
@@ -10919,11 +11273,11 @@ const [lists, catalogs] = await Promise.all([
   fieldLists(),
   inHelperClass(className, helperSource(className), 'Temporary: reads a field catalog', readOutput),
 ]);
-return {
+return stored({
   objects: names.map((name, at) => objectOf(name, lists[at], catalogs[at])),
   class_name: className,
   deleted: true,
-};
+});
 `,
   },
   {
@@ -10946,16 +11300,46 @@ return {
  * @arg [status] string The job status letters to keep: P scheduled, S released, Y ready, R active, F finished, A cancelled (for example FA).
  * @arg [package] string The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; route is sql+helper-class or helper-class; class_name is the helper class, deleted.
+ * @returns { resources, next, route?, class_name?, deleted? }: the result is stored whole as one session resource, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; route is sql+helper-class or helper-class; class_name is the helper class, deleted. The answer names that resource in resources with a line saying what it holds, and next says to read it with ReadResource; the route and the helper class are answered beside.
  * @calls CreateClass
  * @calls UpdateClass
  * @calls ActivateClass
  * @calls RuntimeRunClass
  * @calls DeleteClass
  * @calls [GetSqlQuery]
+ * @calls WriteResource
  * @set core
  * @group workaround
  */
+
+// ---- the answer ------------------------------------------------------------
+
+/**
+ * The answer (the library README, "What a script answers"): the whole result
+ * stored as one session resource, and to the model only what it holds and
+ * how to read it, beside the run's facts (its route, the helper class).
+ */
+async function stored(result) {
+  const holds = \`\${result.jobs.length} jobs, each with its log lines or why its log was not read\`;
+  const answer = await mcp.call(
+    'WriteResource',
+    { kind: 'transfer', text: JSON.stringify(result), description: \`read-job-logs / \${holds}\`, mime_type: 'application/json' },
+    { session: 0 },
+  );
+  const text = answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\\n');
+  if (answer.isError) throw new Error(\`WriteResource: \${text}\`);
+  const uri = JSON.parse(text).uri;
+  const facts = {};
+  for (const key of ['route', 'class_name', 'deleted', 'note']) if (result[key] !== undefined) facts[key] = result[key];
+  return {
+    ...facts,
+    resources: [{ uri, holds }],
+    next: [{ read: uri, for: 'the result as JSON: ReadResource with this uri' }],
+  };
+}
 
 /** Whether \`text\` can stand inside a quoted literal: no quote, no control character, not empty, at most \`most\`. */
 function literalText(text, most) {
@@ -11286,7 +11670,7 @@ const rows = await sqlRows(\`SELECT \${COLUMNS} FROM tbtco WHERE \${conditionPar
 const className = helperName('RJL');
 if (rows === undefined) {
   const jobs = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads job logs', (output) => readOutput(output, undefined));
-  return { jobs: jobs.filter(wanted), route: 'helper-class', class_name: className, deleted: true };
+  return stored({ jobs: jobs.filter(wanted), route: 'helper-class', class_name: className, deleted: true });
 }
 const listed = rows
   .map((row) => {
@@ -11294,9 +11678,9 @@ const listed = rows
     return { name: answer.name, count: answer.count, client: answer.client, answer };
   })
   .filter((job) => wanted(job.answer));
-if (listed.length === 0) return { jobs: [], route: 'sql' };
+if (listed.length === 0) return stored({ jobs: [], route: 'sql' });
 const jobs = await inHelperClass(className, helperSource(className, listed), 'Temporary: reads job logs', (output) => readOutput(output, listed));
-return { jobs, route: 'sql+helper-class', class_name: className, deleted: true };
+return stored({ jobs, route: 'sql+helper-class', class_name: className, deleted: true });
 `,
   },
   {
@@ -11314,16 +11698,46 @@ return { jobs, route: 'sql+helper-class', class_name: className, deleted: true }
  * @arg texts object[] The texts, each { object, name, id, language? }: the text object (TEXT for a standard text), the text name (a * pattern finds every matching one), the text ID (ST for a standard text) and a one-letter SAP language key (absent: every language).
  * @arg [package] string The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read; route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted.
+ * @returns { resources, next, route?, class_name?, deleted? }: the result is stored whole as one session resource, JSON { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read; route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted. The answer names that resource in resources with a line saying what it holds, and next says to read it with ReadResource; the route and the helper class are answered beside.
  * @calls CreateClass
  * @calls UpdateClass
  * @calls ActivateClass
  * @calls RuntimeRunClass
  * @calls DeleteClass
  * @calls [GetSqlQuery]
+ * @calls WriteResource
  * @set core
  * @group workaround
  */
+
+// ---- the answer ------------------------------------------------------------
+
+/**
+ * The answer (the library README, "What a script answers"): the whole result
+ * stored as one session resource, and to the model only what it holds and
+ * how to read it, beside the run's facts (its route, the helper class).
+ */
+async function stored(result) {
+  const holds = \`\${result.texts.length} SAPscript texts, each with its header and lines or why it is missing\`;
+  const answer = await mcp.call(
+    'WriteResource',
+    { kind: 'transfer', text: JSON.stringify(result), description: \`read-sapscript-texts / \${holds}\`, mime_type: 'application/json' },
+    { session: 0 },
+  );
+  const text = answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\\n');
+  if (answer.isError) throw new Error(\`WriteResource: \${text}\`);
+  const uri = JSON.parse(text).uri;
+  const facts = {};
+  for (const key of ['route', 'class_name', 'deleted', 'note']) if (result[key] !== undefined) facts[key] = result[key];
+  return {
+    ...facts,
+    resources: [{ uri, holds }],
+    next: [{ read: uri, for: 'the result as JSON: ReadResource with this uri' }],
+  };
+}
 
 /** Whether \`text\` can stand inside a quoted literal: no quote, no control character, not empty, at most \`most\`. */
 function literalText(text, most) {
@@ -11621,20 +12035,20 @@ function withMissing(texts) {
 if (exact) {
   const className = helperName('RST');
   const texts = await inHelperClass(className, helperSource(className, keys), 'Temporary: reads SAPscript texts', readOutput);
-  return { texts, route: 'helper-class', class_name: className, deleted: true };
+  return stored({ texts, route: 'helper-class', class_name: className, deleted: true });
 }
 const rows = await sqlRows(\`SELECT tdobject, tdname, tdid, tdspras FROM stxh WHERE \${conditionParts().join(' ')}\`, keys.length, 0);
 const className = helperName('RST');
 if (rows === undefined) {
   const texts = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads SAPscript texts', readOutput);
-  return { texts: withMissing(texts.filter(wanted)), route: 'helper-class', class_name: className, deleted: true };
+  return stored({ texts: withMissing(texts.filter(wanted)), route: 'helper-class', class_name: className, deleted: true });
 }
 const listed = rows
   .map((row) => ({ object: cell(row, 'TDOBJECT'), name: cell(row, 'TDNAME'), id: cell(row, 'TDID'), language: cell(row, 'TDSPRAS') }))
   .filter(wanted);
-if (listed.length === 0) return { texts: withMissing([]), route: 'sql' };
+if (listed.length === 0) return stored({ texts: withMissing([]), route: 'sql' });
 const texts = await inHelperClass(className, helperSource(className, listed), 'Temporary: reads SAPscript texts', readOutput);
-return { texts: withMissing(texts), route: 'sql+helper-class', class_name: className, deleted: true };
+return stored({ texts: withMissing(texts), route: 'sql+helper-class', class_name: className, deleted: true });
 `,
   },
   {
@@ -11652,16 +12066,46 @@ return { texts: withMissing(texts), route: 'sql+helper-class', class_name: class
  * @arg requests string[] The transport requests or tasks.
  * @arg [package] string The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { requests: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }] } or { request, missing }], route, class_name?, deleted? }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; route is sql or helper-class, and class_name the helper class, deleted.
+ * @returns { resources, next, route?, class_name?, deleted? }: the result is stored whole as one session resource, JSON { requests: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }] } or { request, missing }], route, class_name?, deleted? }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; route is sql or helper-class, and class_name the helper class, deleted. The answer names that resource in resources with a line saying what it holds, and next says to read it with ReadResource; the route and the helper class are answered beside.
  * @calls CreateClass
  * @calls UpdateClass
  * @calls ActivateClass
  * @calls RuntimeRunClass
  * @calls DeleteClass
  * @calls [GetSqlQuery]
+ * @calls WriteResource
  * @set core
  * @group workaround
  */
+
+// ---- the answer ------------------------------------------------------------
+
+/**
+ * The answer (the library README, "What a script answers"): the whole result
+ * stored as one session resource, and to the model only what it holds and
+ * how to read it, beside the run's facts (its route, the helper class).
+ */
+async function stored(result) {
+  const holds = \`the table keys of \${result.requests.length} requests and their tasks, or why a request is missing\`;
+  const answer = await mcp.call(
+    'WriteResource',
+    { kind: 'transfer', text: JSON.stringify(result), description: \`read-transport-keys / \${holds}\`, mime_type: 'application/json' },
+    { session: 0 },
+  );
+  const text = answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\\n');
+  if (answer.isError) throw new Error(\`WriteResource: \${text}\`);
+  const uri = JSON.parse(text).uri;
+  const facts = {};
+  for (const key of ['route', 'class_name', 'deleted', 'note']) if (result[key] !== undefined) facts[key] = result[key];
+  return {
+    ...facts,
+    resources: [{ uri, holds }],
+    next: [{ read: uri, for: 'the result as JSON: ReadResource with this uri' }],
+  };
+}
 
 /** Whether \`text\` holds only upper-case letters and digits, and is not empty. */
 function plainNumber(text) {
@@ -11925,10 +12369,10 @@ function readOutput(output) {
 }
 
 const read = await bySql();
-if (read !== undefined) return { requests: read, route: 'sql' };
+if (read !== undefined) return stored({ requests: read, route: 'sql' });
 const className = helperName('RTK');
 const answers = await inHelperClass(className, helperSource(className), 'Temporary: reads transport keys', readOutput);
-return { requests: answers, route: 'helper-class', class_name: className, deleted: true };
+return stored({ requests: answers, route: 'helper-class', class_name: className, deleted: true });
 `,
   },
   {
@@ -11962,15 +12406,45 @@ return { requests: answers, route: 'helper-class', class_name: className, delete
  * @arg [version] number A version to read (0 or 'active': the active one): its code for REPS and ENHO, its definition as text for DTED and DOMD.
  * @arg [package] string The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted }: the versions as the directory lists them (0 the active one), with a plain note when there is none; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; class_name is the helper class, deleted.
+ * @returns { resources, next, class_name, deleted, note? }: the result is stored whole as one session resource, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted }: the versions as the directory lists them (0 the active one), with a plain note when there is none; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; class_name is the helper class, deleted. The answer names that resource in resources with a line saying what it holds, and next says to read it with ReadResource; the route and the helper class are answered beside.
  * @calls CreateClass
  * @calls UpdateClass
  * @calls ActivateClass
  * @calls RuntimeRunClass
  * @calls DeleteClass
+ * @calls WriteResource
  * @set core
  * @group workaround
  */
+
+// ---- the answer ------------------------------------------------------------
+
+/**
+ * The answer (the library README, "What a script answers"): the whole result
+ * stored as one session resource, and to the model only what it holds and
+ * how to read it, beside the run's facts (its route, the helper class).
+ */
+async function stored(result) {
+  const holds = \`the \${result.versions.length} versions of \${result.type} \${result.name}\${result.code !== undefined || result.enhancement !== undefined || result.definition !== undefined ? ', with the content of the version asked' : ''}\`;
+  const answer = await mcp.call(
+    'WriteResource',
+    { kind: 'transfer', text: JSON.stringify(result), description: \`read-version-history / \${holds}\`, mime_type: 'application/json' },
+    { session: 0 },
+  );
+  const text = answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\\n');
+  if (answer.isError) throw new Error(\`WriteResource: \${text}\`);
+  const uri = JSON.parse(text).uri;
+  const facts = {};
+  for (const key of ['route', 'class_name', 'deleted', 'note']) if (result[key] !== undefined) facts[key] = result[key];
+  return {
+    ...facts,
+    resources: [{ uri, holds }],
+    next: [{ read: uri, for: 'the result as JSON: ReadResource with this uri' }],
+  };
+}
 
 /** The TADIR types taken for their version object type. */
 const VERSION_TYPE_OF = { DTEL: 'DTED', DOMA: 'DOMD', VIEW: 'VIED', TABL: 'TABD', MSAG: 'MSAD' };
@@ -12741,7 +13215,7 @@ if (failure !== undefined) {
 if (deleteFailure !== undefined) {
   throw new Error(\`the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`);
 }
-return answerOf(read.versions, read.code, read.enhancement, read.definition);
+return stored(answerOf(read.versions, read.code, read.enhancement, read.definition));
 `,
   },
   {
@@ -12767,7 +13241,7 @@ return answerOf(read.versions, read.code, read.enhancement, read.definition);
  * @arg [language] string The one-letter SAP language key of the message texts (default the logon language).
  * @arg [package] string The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text }] }], route, class_name?, deleted? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text); route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted.
+ * @returns { resources, next, route?, class_name?, deleted? }: the result is stored whole as one session resource, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text }] }], route, class_name?, deleted? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text); route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted. The answer names that resource in resources with a line saying what it holds, and next says to read it with ReadResource; the route and the helper class are answered beside.
  * @calls HandlerCreate
  * @calls HandlerLock
  * @calls HandlerUpdate
@@ -12775,9 +13249,39 @@ return answerOf(read.versions, read.code, read.enhancement, read.definition);
  * @calls HandlerProfileRun
  * @calls HandlerDelete
  * @calls [HandlerGetData]
+ * @calls WriteResource
  * @set compact
  * @group workaround
  */
+
+// ---- the answer ------------------------------------------------------------
+
+/**
+ * The answer (the library README, "What a script answers"): the whole result
+ * stored as one session resource, and to the model only what it holds and
+ * how to read it, beside the run's facts (its route, the helper class).
+ */
+async function stored(result) {
+  const holds = \`\${result.logs.length} application logs, each with its header and its messages in order\`;
+  const answer = await mcp.call(
+    'WriteResource',
+    { kind: 'transfer', text: JSON.stringify(result), description: \`read-application-logs / \${holds}\`, mime_type: 'application/json' },
+    { session: 0 },
+  );
+  const text = answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\\n');
+  if (answer.isError) throw new Error(\`WriteResource: \${text}\`);
+  const uri = JSON.parse(text).uri;
+  const facts = {};
+  for (const key of ['route', 'class_name', 'deleted', 'note']) if (result[key] !== undefined) facts[key] = result[key];
+  return {
+    ...facts,
+    resources: [{ uri, holds }],
+    next: [{ read: uri, for: 'the result as JSON: ReadResource with this uri' }],
+  };
+}
 
 /** Whether \`text\` can stand inside a quoted literal: no quote, no control character, not empty, at most \`most\`. */
 function literalText(text, most) {
@@ -13136,14 +13640,14 @@ const rows = await sqlRows(\`SELECT \${COLUMNS} FROM balhdr WHERE \${conditionPa
 const className = helperName('RAL');
 if (rows === undefined) {
   const logs = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads application logs', (output) => readOutput(output, undefined));
-  return { logs: logs.filter(wanted), route: 'helper-class', class_name: className, deleted: true };
+  return stored({ logs: logs.filter(wanted), route: 'helper-class', class_name: className, deleted: true });
 }
 const listed = rows
   .map((row) => logOf(cell(row, 'LOGNUMBER'), cell(row, 'OBJECT'), cell(row, 'SUBOBJECT'), cell(row, 'EXTNUMBER'), cell(row, 'ALDATE'), cell(row, 'ALTIME'), cell(row, 'ALUSER'), cell(row, 'ALTCODE'), cell(row, 'ALPROG'), cell(row, 'MSG_CNT_AL')))
   .filter(wanted);
-if (listed.length === 0) return { logs: [], route: 'sql' };
+if (listed.length === 0) return stored({ logs: [], route: 'sql' });
 const logs = await inHelperClass(className, helperSource(className, listed), 'Temporary: reads application logs', (output) => readOutput(output, listed));
-return { logs, route: 'sql+helper-class', class_name: className, deleted: true };
+return stored({ logs, route: 'sql+helper-class', class_name: className, deleted: true });
 `,
   },
   {
@@ -13160,16 +13664,46 @@ return { logs, route: 'sql+helper-class', class_name: className, deleted: true }
  * @arg enhancement string The class enhancement's name (an enhancement implementation of a class); its code is in the include named after it, padded with = to 30 characters and followed by E.
  * @arg [package] string The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { enhancement, include, lines, class_name, deleted }: the include's lines as READ REPORT read them, and the helper class, deleted.
+ * @returns { resources, next, class_name, deleted }: the result is stored whole as one session resource, JSON { enhancement, include, lines, class_name, deleted }: the include's lines as READ REPORT read them, and the helper class, deleted. The answer names that resource in resources with a line saying what it holds, and next says to read it with ReadResource; the route and the helper class are answered beside.
  * @calls HandlerCreate
  * @calls HandlerLock
  * @calls HandlerUpdate
  * @calls HandlerActivate
  * @calls HandlerProfileRun
  * @calls HandlerDelete
+ * @calls WriteResource
  * @set compact
  * @group workaround
  */
+
+// ---- the answer ------------------------------------------------------------
+
+/**
+ * The answer (the library README, "What a script answers"): the whole result
+ * stored as one session resource, and to the model only what it holds and
+ * how to read it, beside the run's facts (its route, the helper class).
+ */
+async function stored(result) {
+  const holds = \`the \${result.lines.length} lines of include \${result.include} of class enhancement \${result.enhancement}\`;
+  const answer = await mcp.call(
+    'WriteResource',
+    { kind: 'transfer', text: JSON.stringify(result), description: \`read-class-enhancement / \${holds}\`, mime_type: 'application/json' },
+    { session: 0 },
+  );
+  const text = answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\\n');
+  if (answer.isError) throw new Error(\`WriteResource: \${text}\`);
+  const uri = JSON.parse(text).uri;
+  const facts = {};
+  for (const key of ['route', 'class_name', 'deleted', 'note']) if (result[key] !== undefined) facts[key] = result[key];
+  return {
+    ...facts,
+    resources: [{ uri, holds }],
+    next: [{ read: uri, for: 'the result as JSON: ReadResource with this uri' }],
+  };
+}
 
 /** Whether \`text\` holds only upper-case letters, digits, \`_\` and \`/\`, and is not empty. */
 function plainName(text) {
@@ -13312,7 +13846,7 @@ if (failure !== undefined) {
 if (deleteFailure !== undefined) {
   throw new Error(\`the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`);
 }
-return { enhancement, include, lines, class_name: className, deleted: true };
+return stored({ enhancement, include, lines, class_name: className, deleted: true });
 `,
   },
   {
@@ -13332,7 +13866,7 @@ return { enhancement, include, lines, class_name: className, deleted: true };
  * @arg [language] string The one-letter SAP language key of every document that names none.
  * @arg [package] string The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { documents: [{ id, object, language, type, version, state, lines } or { id, object, language, missing }], route, class_name?, deleted? }: each document as asked, in order; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state); route is sql or helper-class, and class_name the helper class, deleted.
+ * @returns { resources, next, route?, class_name?, deleted? }: the result is stored whole as one session resource, JSON { documents: [{ id, object, language, type, version, state, lines } or { id, object, language, missing }], route, class_name?, deleted? }: each document as asked, in order; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state); route is sql or helper-class, and class_name the helper class, deleted. The answer names that resource in resources with a line saying what it holds, and next says to read it with ReadResource; the route and the helper class are answered beside.
  * @calls HandlerCreate
  * @calls HandlerLock
  * @calls HandlerUpdate
@@ -13340,9 +13874,39 @@ return { enhancement, include, lines, class_name: className, deleted: true };
  * @calls HandlerProfileRun
  * @calls HandlerDelete
  * @calls [HandlerGetData]
+ * @calls WriteResource
  * @set compact
  * @group workaround
  */
+
+// ---- the answer ------------------------------------------------------------
+
+/**
+ * The answer (the library README, "What a script answers"): the whole result
+ * stored as one session resource, and to the model only what it holds and
+ * how to read it, beside the run's facts (its route, the helper class).
+ */
+async function stored(result) {
+  const holds = \`\${result.documents.length} documents as asked, each with its ITF lines or why it has none\`;
+  const answer = await mcp.call(
+    'WriteResource',
+    { kind: 'transfer', text: JSON.stringify(result), description: \`read-documentation / \${holds}\`, mime_type: 'application/json' },
+    { session: 0 },
+  );
+  const text = answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\\n');
+  if (answer.isError) throw new Error(\`WriteResource: \${text}\`);
+  const uri = JSON.parse(text).uri;
+  const facts = {};
+  for (const key of ['route', 'class_name', 'deleted', 'note']) if (result[key] !== undefined) facts[key] = result[key];
+  return {
+    ...facts,
+    resources: [{ uri, holds }],
+    next: [{ read: uri, for: 'the result as JSON: ReadResource with this uri' }],
+  };
+}
 
 /** Whether \`character\` is an upper-case letter or a digit. */
 function letterOrDigit(character) {
@@ -13664,10 +14228,10 @@ function readOutput(output) {
 }
 
 const read = await bySql();
-if (read !== undefined) return { documents: read, route: 'sql' };
+if (read !== undefined) return stored({ documents: read, route: 'sql' });
 const className = helperName('RDO');
 const documents = await inHelperClass(className, helperSource(className), 'Temporary: reads documentation', readOutput);
-return { documents, route: 'helper-class', class_name: className, deleted: true };
+return stored({ documents, route: 'helper-class', class_name: className, deleted: true });
 `,
   },
   {
@@ -13687,7 +14251,7 @@ return { documents, route: 'helper-class', class_name: className, deleted: true 
  * @arg [language] string The one-letter SAP language key of the labels and fixed value texts (default the logon language).
  * @arg [package] string The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { objects: [{ name, object_type?, description?, fields: [{ name, key?, data_element?, type?, length?, decimals?, include?, level?, text?, position, offset, domain?, check_table?, internal_type, internal_length, output_length, reference?, conversion_exit?, lowercase?, labels?, fixed_values? }], includes? } or { name, missing }], class_name, deleted }: per object its fields in order, the list's facts with the catalog's added (labels short, medium, long and heading; fixed values each { low, high?, text }); missing says why an object has no catalog.
+ * @returns { resources, next, class_name, deleted }: the result is stored whole as one session resource, JSON { objects: [{ name, object_type?, description?, fields: [{ name, key?, data_element?, type?, length?, decimals?, include?, level?, text?, position, offset, domain?, check_table?, internal_type, internal_length, output_length, reference?, conversion_exit?, lowercase?, labels?, fixed_values? }], includes? } or { name, missing }], class_name, deleted }: per object its fields in order, the list's facts with the catalog's added (labels short, medium, long and heading; fixed values each { low, high?, text }); missing says why an object has no catalog. The answer names that resource in resources with a line saying what it holds, and next says to read it with ReadResource; the route and the helper class are answered beside.
  * @calls HandlerCreate
  * @calls HandlerLock
  * @calls HandlerUpdate
@@ -13695,9 +14259,39 @@ return { documents, route: 'helper-class', class_name: className, deleted: true 
  * @calls HandlerProfileRun
  * @calls HandlerDelete
  * @calls [HandlerGet]
+ * @calls WriteResource
  * @set compact
  * @group workaround
  */
+
+// ---- the answer ------------------------------------------------------------
+
+/**
+ * The answer (the library README, "What a script answers"): the whole result
+ * stored as one session resource, and to the model only what it holds and
+ * how to read it, beside the run's facts (its route, the helper class).
+ */
+async function stored(result) {
+  const holds = \`the field catalogs of \${result.objects.length} objects, each field with its offset, domain, check table, labels and fixed values\`;
+  const answer = await mcp.call(
+    'WriteResource',
+    { kind: 'transfer', text: JSON.stringify(result), description: \`read-field-catalog / \${holds}\`, mime_type: 'application/json' },
+    { session: 0 },
+  );
+  const text = answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\\n');
+  if (answer.isError) throw new Error(\`WriteResource: \${text}\`);
+  const uri = JSON.parse(text).uri;
+  const facts = {};
+  for (const key of ['route', 'class_name', 'deleted', 'note']) if (result[key] !== undefined) facts[key] = result[key];
+  return {
+    ...facts,
+    resources: [{ uri, holds }],
+    next: [{ read: uri, for: 'the result as JSON: ReadResource with this uri' }],
+  };
+}
 
 /** Whether \`text\` holds only upper-case letters, digits, \`_\` and \`/\`, and is not empty. */
 function plainName(text) {
@@ -14074,11 +14668,11 @@ const [lists, catalogs] = await Promise.all([
   fieldLists(),
   inHelperClass(className, helperSource(className), 'Temporary: reads a field catalog', readOutput),
 ]);
-return {
+return stored({
   objects: names.map((name, at) => objectOf(name, lists[at], catalogs[at])),
   class_name: className,
   deleted: true,
-};
+});
 `,
   },
   {
@@ -14101,7 +14695,7 @@ return {
  * @arg [status] string The job status letters to keep: P scheduled, S released, Y ready, R active, F finished, A cancelled (for example FA).
  * @arg [package] string The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; route is sql+helper-class or helper-class; class_name is the helper class, deleted.
+ * @returns { resources, next, route?, class_name?, deleted? }: the result is stored whole as one session resource, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; route is sql+helper-class or helper-class; class_name is the helper class, deleted. The answer names that resource in resources with a line saying what it holds, and next says to read it with ReadResource; the route and the helper class are answered beside.
  * @calls HandlerCreate
  * @calls HandlerLock
  * @calls HandlerUpdate
@@ -14109,9 +14703,39 @@ return {
  * @calls HandlerProfileRun
  * @calls HandlerDelete
  * @calls [HandlerGetData]
+ * @calls WriteResource
  * @set compact
  * @group workaround
  */
+
+// ---- the answer ------------------------------------------------------------
+
+/**
+ * The answer (the library README, "What a script answers"): the whole result
+ * stored as one session resource, and to the model only what it holds and
+ * how to read it, beside the run's facts (its route, the helper class).
+ */
+async function stored(result) {
+  const holds = \`\${result.jobs.length} jobs, each with its log lines or why its log was not read\`;
+  const answer = await mcp.call(
+    'WriteResource',
+    { kind: 'transfer', text: JSON.stringify(result), description: \`read-job-logs / \${holds}\`, mime_type: 'application/json' },
+    { session: 0 },
+  );
+  const text = answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\\n');
+  if (answer.isError) throw new Error(\`WriteResource: \${text}\`);
+  const uri = JSON.parse(text).uri;
+  const facts = {};
+  for (const key of ['route', 'class_name', 'deleted', 'note']) if (result[key] !== undefined) facts[key] = result[key];
+  return {
+    ...facts,
+    resources: [{ uri, holds }],
+    next: [{ read: uri, for: 'the result as JSON: ReadResource with this uri' }],
+  };
+}
 
 /** Whether \`text\` can stand inside a quoted literal: no quote, no control character, not empty, at most \`most\`. */
 function literalText(text, most) {
@@ -14456,7 +15080,7 @@ const rows = await sqlRows(\`SELECT \${COLUMNS} FROM tbtco WHERE \${conditionPar
 const className = helperName('RJL');
 if (rows === undefined) {
   const jobs = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads job logs', (output) => readOutput(output, undefined));
-  return { jobs: jobs.filter(wanted), route: 'helper-class', class_name: className, deleted: true };
+  return stored({ jobs: jobs.filter(wanted), route: 'helper-class', class_name: className, deleted: true });
 }
 const listed = rows
   .map((row) => {
@@ -14464,9 +15088,9 @@ const listed = rows
     return { name: answer.name, count: answer.count, client: answer.client, answer };
   })
   .filter((job) => wanted(job.answer));
-if (listed.length === 0) return { jobs: [], route: 'sql' };
+if (listed.length === 0) return stored({ jobs: [], route: 'sql' });
 const jobs = await inHelperClass(className, helperSource(className, listed), 'Temporary: reads job logs', (output) => readOutput(output, listed));
-return { jobs, route: 'sql+helper-class', class_name: className, deleted: true };
+return stored({ jobs, route: 'sql+helper-class', class_name: className, deleted: true });
 `,
   },
   {
@@ -14484,7 +15108,7 @@ return { jobs, route: 'sql+helper-class', class_name: className, deleted: true }
  * @arg texts object[] The texts, each { object, name, id, language? }: the text object (TEXT for a standard text), the text name (a * pattern finds every matching one), the text ID (ST for a standard text) and a one-letter SAP language key (absent: every language).
  * @arg [package] string The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read; route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted.
+ * @returns { resources, next, route?, class_name?, deleted? }: the result is stored whole as one session resource, JSON { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read; route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted. The answer names that resource in resources with a line saying what it holds, and next says to read it with ReadResource; the route and the helper class are answered beside.
  * @calls HandlerCreate
  * @calls HandlerLock
  * @calls HandlerUpdate
@@ -14492,9 +15116,39 @@ return { jobs, route: 'sql+helper-class', class_name: className, deleted: true }
  * @calls HandlerProfileRun
  * @calls HandlerDelete
  * @calls [HandlerGetData]
+ * @calls WriteResource
  * @set compact
  * @group workaround
  */
+
+// ---- the answer ------------------------------------------------------------
+
+/**
+ * The answer (the library README, "What a script answers"): the whole result
+ * stored as one session resource, and to the model only what it holds and
+ * how to read it, beside the run's facts (its route, the helper class).
+ */
+async function stored(result) {
+  const holds = \`\${result.texts.length} SAPscript texts, each with its header and lines or why it is missing\`;
+  const answer = await mcp.call(
+    'WriteResource',
+    { kind: 'transfer', text: JSON.stringify(result), description: \`read-sapscript-texts / \${holds}\`, mime_type: 'application/json' },
+    { session: 0 },
+  );
+  const text = answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\\n');
+  if (answer.isError) throw new Error(\`WriteResource: \${text}\`);
+  const uri = JSON.parse(text).uri;
+  const facts = {};
+  for (const key of ['route', 'class_name', 'deleted', 'note']) if (result[key] !== undefined) facts[key] = result[key];
+  return {
+    ...facts,
+    resources: [{ uri, holds }],
+    next: [{ read: uri, for: 'the result as JSON: ReadResource with this uri' }],
+  };
+}
 
 /** Whether \`text\` can stand inside a quoted literal: no quote, no control character, not empty, at most \`most\`. */
 function literalText(text, most) {
@@ -14806,20 +15460,20 @@ function withMissing(texts) {
 if (exact) {
   const className = helperName('RST');
   const texts = await inHelperClass(className, helperSource(className, keys), 'Temporary: reads SAPscript texts', readOutput);
-  return { texts, route: 'helper-class', class_name: className, deleted: true };
+  return stored({ texts, route: 'helper-class', class_name: className, deleted: true });
 }
 const rows = await sqlRows(\`SELECT tdobject, tdname, tdid, tdspras FROM stxh WHERE \${conditionParts().join(' ')}\`, keys.length, 0);
 const className = helperName('RST');
 if (rows === undefined) {
   const texts = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads SAPscript texts', readOutput);
-  return { texts: withMissing(texts.filter(wanted)), route: 'helper-class', class_name: className, deleted: true };
+  return stored({ texts: withMissing(texts.filter(wanted)), route: 'helper-class', class_name: className, deleted: true });
 }
 const listed = rows
   .map((row) => ({ object: cell(row, 'TDOBJECT'), name: cell(row, 'TDNAME'), id: cell(row, 'TDID'), language: cell(row, 'TDSPRAS') }))
   .filter(wanted);
-if (listed.length === 0) return { texts: withMissing([]), route: 'sql' };
+if (listed.length === 0) return stored({ texts: withMissing([]), route: 'sql' });
 const texts = await inHelperClass(className, helperSource(className, listed), 'Temporary: reads SAPscript texts', readOutput);
-return { texts: withMissing(texts), route: 'sql+helper-class', class_name: className, deleted: true };
+return stored({ texts: withMissing(texts), route: 'sql+helper-class', class_name: className, deleted: true });
 `,
   },
   {
@@ -14837,7 +15491,7 @@ return { texts: withMissing(texts), route: 'sql+helper-class', class_name: class
  * @arg requests string[] The transport requests or tasks.
  * @arg [package] string The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { requests: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }] } or { request, missing }], route, class_name?, deleted? }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; route is sql or helper-class, and class_name the helper class, deleted.
+ * @returns { resources, next, route?, class_name?, deleted? }: the result is stored whole as one session resource, JSON { requests: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }] } or { request, missing }], route, class_name?, deleted? }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; route is sql or helper-class, and class_name the helper class, deleted. The answer names that resource in resources with a line saying what it holds, and next says to read it with ReadResource; the route and the helper class are answered beside.
  * @calls HandlerCreate
  * @calls HandlerLock
  * @calls HandlerUpdate
@@ -14845,9 +15499,39 @@ return { texts: withMissing(texts), route: 'sql+helper-class', class_name: class
  * @calls HandlerProfileRun
  * @calls HandlerDelete
  * @calls [HandlerGetData]
+ * @calls WriteResource
  * @set compact
  * @group workaround
  */
+
+// ---- the answer ------------------------------------------------------------
+
+/**
+ * The answer (the library README, "What a script answers"): the whole result
+ * stored as one session resource, and to the model only what it holds and
+ * how to read it, beside the run's facts (its route, the helper class).
+ */
+async function stored(result) {
+  const holds = \`the table keys of \${result.requests.length} requests and their tasks, or why a request is missing\`;
+  const answer = await mcp.call(
+    'WriteResource',
+    { kind: 'transfer', text: JSON.stringify(result), description: \`read-transport-keys / \${holds}\`, mime_type: 'application/json' },
+    { session: 0 },
+  );
+  const text = answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\\n');
+  if (answer.isError) throw new Error(\`WriteResource: \${text}\`);
+  const uri = JSON.parse(text).uri;
+  const facts = {};
+  for (const key of ['route', 'class_name', 'deleted', 'note']) if (result[key] !== undefined) facts[key] = result[key];
+  return {
+    ...facts,
+    resources: [{ uri, holds }],
+    next: [{ read: uri, for: 'the result as JSON: ReadResource with this uri' }],
+  };
+}
 
 /** Whether \`text\` holds only upper-case letters and digits, and is not empty. */
 function plainNumber(text) {
@@ -15125,10 +15809,10 @@ function readOutput(output) {
 }
 
 const read = await bySql();
-if (read !== undefined) return { requests: read, route: 'sql' };
+if (read !== undefined) return stored({ requests: read, route: 'sql' });
 const className = helperName('RTK');
 const answers = await inHelperClass(className, helperSource(className), 'Temporary: reads transport keys', readOutput);
-return { requests: answers, route: 'helper-class', class_name: className, deleted: true };
+return stored({ requests: answers, route: 'helper-class', class_name: className, deleted: true });
 `,
   },
   {
@@ -15162,16 +15846,46 @@ return { requests: answers, route: 'helper-class', class_name: className, delete
  * @arg [version] number A version to read (0 or 'active': the active one): its code for REPS and ENHO, its definition as text for DTED and DOMD.
  * @arg [package] string The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted }: the versions as the directory lists them (0 the active one), with a plain note when there is none; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; class_name is the helper class, deleted.
+ * @returns { resources, next, class_name, deleted, note? }: the result is stored whole as one session resource, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted }: the versions as the directory lists them (0 the active one), with a plain note when there is none; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; class_name is the helper class, deleted. The answer names that resource in resources with a line saying what it holds, and next says to read it with ReadResource; the route and the helper class are answered beside.
  * @calls HandlerCreate
  * @calls HandlerLock
  * @calls HandlerUpdate
  * @calls HandlerActivate
  * @calls HandlerProfileRun
  * @calls HandlerDelete
+ * @calls WriteResource
  * @set compact
  * @group workaround
  */
+
+// ---- the answer ------------------------------------------------------------
+
+/**
+ * The answer (the library README, "What a script answers"): the whole result
+ * stored as one session resource, and to the model only what it holds and
+ * how to read it, beside the run's facts (its route, the helper class).
+ */
+async function stored(result) {
+  const holds = \`the \${result.versions.length} versions of \${result.type} \${result.name}\${result.code !== undefined || result.enhancement !== undefined || result.definition !== undefined ? ', with the content of the version asked' : ''}\`;
+  const answer = await mcp.call(
+    'WriteResource',
+    { kind: 'transfer', text: JSON.stringify(result), description: \`read-version-history / \${holds}\`, mime_type: 'application/json' },
+    { session: 0 },
+  );
+  const text = answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\\n');
+  if (answer.isError) throw new Error(\`WriteResource: \${text}\`);
+  const uri = JSON.parse(text).uri;
+  const facts = {};
+  for (const key of ['route', 'class_name', 'deleted', 'note']) if (result[key] !== undefined) facts[key] = result[key];
+  return {
+    ...facts,
+    resources: [{ uri, holds }],
+    next: [{ read: uri, for: 'the result as JSON: ReadResource with this uri' }],
+  };
+}
 
 /** The TADIR types taken for their version object type. */
 const VERSION_TYPE_OF = { DTEL: 'DTED', DOMA: 'DOMD', VIEW: 'VIED', TABL: 'TABD', MSAG: 'MSAD' };
@@ -15962,7 +16676,7 @@ if (failure !== undefined) {
 if (deleteFailure !== undefined) {
   throw new Error(\`the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`);
 }
-return answerOf(read.versions, read.code, read.enhancement, read.definition);
+return stored(answerOf(read.versions, read.code, read.enhancement, read.definition));
 `,
   },
 ];
@@ -15971,7 +16685,11 @@ export const SHIPPED_USE_TEXTS: readonly ShippedUseText[] = [
   {
     group: 'analytics',
     text: `Scripts that analyse ABAP code without bringing it into the conversation. Each reads what it needs,
-writes what it finds to resources of this session, and answers only URIs and counts: read a
+writes what it finds to resources of this session, and answers only what to read next: its counts,
+\`resources\` — each resource it wrote with one line saying what it holds — and \`next\` — the steps
+that read on, each a resource to read (\`read\`) or a script to run (\`run\`) with its arguments ready
+(\`args\`), and what it is for. The corpus also answers \`read\`, each object it read with its units:
+those are in resources, so read them with \`excerpt\` or from the index, never again from SAP. Read a
 resource with \`ReadResource\` when you need its content, or find one with \`ListResources\` and a
 \`query\` (a resource of one object is described \`<TYPE> <OBJECT> / <level> <PART>: <what>\`, one of
 a whole analysed set \`<name of the set> / <what>\`).
@@ -16308,6 +17026,10 @@ creates a temporary class in \`$TMP\` (or the package given) implementing \`if_o
 it, takes its result from the console output, and deletes it at the end, also when a step failed —
 an error then says whether the class was deleted, and names it when it was not. The class runs as
 your user, so these scripts need the class write and run tools.
+
+Each stores its whole result as one resource of this session (JSON) and answers only its route and
+helper class, \`resources\` — that resource with one line saying what it holds — and \`next\` — read it
+with \`ReadResource\`.
 
 ## read-class-enhancement
 

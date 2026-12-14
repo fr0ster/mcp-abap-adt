@@ -10,7 +10,7 @@
  * @arg [transports] array Without development: the development's transport requests (default those in the first target's version history, where the set reads one).
  * @arg [namespace] string Without development: the development's namespace (default the first target's).
  * @arg [depth] number At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found.
- * @returns { graph_uri, targets, users, edges, gaps, by_depth }: the URI of the graph resource and its counts. The graph is JSON { targets, nodes, edges, gaps }, each edge { target, user, package, include, line, statement }; read it with ReadResource. The judgement of the impact is the reader's.
+ * @returns { graph_uri, targets, users, edges, gaps, by_depth, resources, next }: the URI of the graph resource and its counts. The graph is JSON { targets, nodes, edges, gaps }, each edge { target, user, package, include, line, statement }; read it with ReadResource. The judgement of the impact is the reader's. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
  * @calls ReadResource
  * @calls HandlerSystem
  * @calls HandlerGet
@@ -584,6 +584,7 @@ const saved = await call(
   0,
 );
 
+// The answer names what is stored and how to read it (README, "What a script answers").
 return {
   graph_uri: saved.uri,
   targets: roots.length,
@@ -592,4 +593,16 @@ return {
   gaps: graph.gaps.length,
   boundary: [...nodes.values()].filter((node) => node.boundary).length,
   by_depth: byDepth,
+  resources: [
+    {
+      uri: saved.uri,
+      holds: `the reverse dependency graph: ${roots.length} targets, ${nodes.size - roots.length} users, ${edges.length} uses, each { target, user, package, include, line, statement }`,
+    },
+  ],
+  next: [
+    {
+      read: saved.uri,
+      for: 'every use of a target with its line and statement — the where-used lists are not read again',
+    },
+  ],
 };

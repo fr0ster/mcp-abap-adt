@@ -11,7 +11,7 @@
  * @arg [transports] array The development's transport requests (default those in the root's version history, where the set reads one).
  * @arg [namespace] string The development's namespace (default the root's: /NS/, Z or Y; none for standard).
  * @arg [name] string The development's name, which starts its resource's description (default the root, else the first package).
- * @returns { development_uri, members, boundary, markers, dropped_requests, gaps }: the URI of the development resource and its counts — members by kind (own, enhancement, modification), foreign modifications at the boundary, the marks found, counted and dropped by rule (not in the system, another development's), and the requests whose standard objects carry no counted modification (a patch: one entry per request, not a gap per object). The resource is JSON { name, development, members, boundary, markers, dropped_requests, requests_checked, request_entries, gaps }; give its URI to corpus, impact or a graph as development.
+ * @returns { development_uri, members, boundary, markers, dropped_requests, gaps, resources, next }: the URI of the development resource and its counts — members by kind (own, enhancement, modification), foreign modifications at the boundary, the marks found, counted and dropped by rule (not in the system, another development's), and the requests whose standard objects carry no counted modification (a patch: one entry per request, not a gap per object). The resource is JSON { name, development, members, boundary, markers, dropped_requests, requests_checked, request_entries, gaps }; give its URI to corpus, impact or a graph as development. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
  * @calls GetPackageContents
  * @calls GetPackage
  * @calls ReadTransportObjects
@@ -24,6 +24,9 @@
  * @set core
  * @group analytics
  */
+
+/** The analytics library, whose scripts an answer names as next steps. */
+const LIBRARY = 'mcp-abap://library/analytics/';
 
 /** The session keys the script uses: 0 .. mcp.parallelCalls - 1, the run's bound. */
 const parallel = mcp.parallelCalls;
@@ -857,6 +860,7 @@ const saved = await call(
   0,
 );
 
+// The answer names what is stored and how to read it (README, "What a script answers").
 return {
   development_uri: saved.uri,
   members: byKind,
@@ -864,4 +868,23 @@ return {
   markers,
   dropped_requests: droppedRequests.length,
   gaps: gaps.length,
+  resources: [
+    {
+      uri: saved.uri,
+      holds: `the development: its packages, requests and namespace, its members by kind (${Object.entries(byKind).map(([kind, count]) => `${count} ${kind}`).join(', ')}), ${boundary.length} at its boundary, ${gaps.length} gaps`,
+    },
+  ],
+  next: [
+    {
+      run: `${LIBRARY}corpus.js`,
+      args: { development: saved.uri },
+      for: 'the code of its members, read once into resources',
+    },
+    {
+      run: `${LIBRARY}impact.js`,
+      args: { development: saved.uri, targets: [{ type: '<type>', name: '<name>' }] },
+      for: 'what inside and at the edge of the development uses a target',
+    },
+    { read: saved.uri, for: 'its members, each with its kind and package' },
+  ],
 };

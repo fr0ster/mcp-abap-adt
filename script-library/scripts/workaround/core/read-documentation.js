@@ -11,16 +11,46 @@
  * @arg [language] string The one-letter SAP language key of every document that names none.
  * @arg [package] string The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).
  * @arg [transport] string The transport request for a package that is not local.
- * @returns { documents: [{ id, object, language, type, version, state, lines } or { id, object, language, missing }], route, class_name?, deleted? }: each document as asked, in order; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state); route is sql or helper-class, and class_name the helper class, deleted.
+ * @returns { resources, next, route?, class_name?, deleted? }: the result is stored whole as one session resource, JSON { documents: [{ id, object, language, type, version, state, lines } or { id, object, language, missing }], route, class_name?, deleted? }: each document as asked, in order; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state); route is sql or helper-class, and class_name the helper class, deleted. The answer names that resource in resources with a line saying what it holds, and next says to read it with ReadResource; the route and the helper class are answered beside.
  * @calls CreateClass
  * @calls UpdateClass
  * @calls ActivateClass
  * @calls RuntimeRunClass
  * @calls DeleteClass
  * @calls [GetSqlQuery]
+ * @calls WriteResource
  * @set core
  * @group workaround
  */
+
+// ---- the answer ------------------------------------------------------------
+
+/**
+ * The answer (the library README, "What a script answers"): the whole result
+ * stored as one session resource, and to the model only what it holds and
+ * how to read it, beside the run's facts (its route, the helper class).
+ */
+async function stored(result) {
+  const holds = `${result.documents.length} documents as asked, each with its ITF lines or why it has none`;
+  const answer = await mcp.call(
+    'WriteResource',
+    { kind: 'transfer', text: JSON.stringify(result), description: `read-documentation / ${holds}`, mime_type: 'application/json' },
+    { session: 0 },
+  );
+  const text = answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\n');
+  if (answer.isError) throw new Error(`WriteResource: ${text}`);
+  const uri = JSON.parse(text).uri;
+  const facts = {};
+  for (const key of ['route', 'class_name', 'deleted', 'note']) if (result[key] !== undefined) facts[key] = result[key];
+  return {
+    ...facts,
+    resources: [{ uri, holds }],
+    next: [{ read: uri, for: 'the result as JSON: ReadResource with this uri' }],
+  };
+}
 
 /** Whether `character` is an upper-case letter or a digit. */
 function letterOrDigit(character) {
@@ -328,7 +358,7 @@ function readOutput(output) {
 }
 
 const read = await bySql();
-if (read !== undefined) return { documents: read, route: 'sql' };
+if (read !== undefined) return stored({ documents: read, route: 'sql' });
 const className = helperName('RDO');
 const documents = await inHelperClass(className, helperSource(className), 'Temporary: reads documentation', readOutput);
-return { documents, route: 'helper-class', class_name: className, deleted: true };
+return stored({ documents, route: 'helper-class', class_name: className, deleted: true });

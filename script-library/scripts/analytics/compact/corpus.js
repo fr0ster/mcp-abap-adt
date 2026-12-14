@@ -16,7 +16,7 @@
  * @arg [depth] number With root: at most this many hops of references (0 reads the root alone); absent, the walk goes on inside the development until it finds no new object.
  * @arg [subpackages] boolean With package: read its subpackages' objects too (default false).
  * @arg [name] string The corpus's name, which starts the description of its index, candidates and graphs (default DEVC <package>, or the first object).
- * @returns { index_uri, candidates_uri, objects, units, resources, candidates, gaps, not_read }, with root also by_depth (objects and units read at each hop): the URI of the corpus index and of the dynamic-call candidates, and counts. Each object in the index carries its hop from the root (0 outside root) and its package. The code is in resources; read the index with ReadResource.
+ * @returns { index_uri, candidates_uri, objects, units, written, candidates, gaps, not_read, read, resources, next }, with root also by_depth (objects and units read at each hop): the URI of the corpus index and of the dynamic-call candidates, and counts. Each object in the index carries its hop from the root (0 outside root) and its package. The code is in resources; read the index with ReadResource. Beside the counts (written: the resources written), read lists each object read with its units, resources the index and the candidates with a line saying what each holds, and next the steps that read on — excerpt, the graphs and impact with their arguments ready, or the index to read.
  * @calls HandlerGet
  * @calls HandlerGetPartial
  * @calls HandlerSystem
@@ -26,6 +26,9 @@
  * @set compact
  * @group analytics
  */
+
+/** The analytics library, whose scripts an answer names as next steps. */
+const LIBRARY = 'mcp-abap://library/analytics/';
 
 /** The session keys the script uses: 0 .. mcp.parallelCalls - 1, the run's bound. */
 const parallel = mcp.parallelCalls;
@@ -1999,14 +2002,43 @@ const indexUri = await write(
   0,
 );
 
+// The answer names what is stored and how to read it (README, "What a script
+// answers"): the objects read, so none is read again by hand; the two
+// resources and what each holds; the next scripts with their arguments.
 return {
   index_uri: indexUri,
   candidates_uri: candidatesUri,
   objects: results.length,
   units: units.length,
-  resources,
+  // The number of resources written, one per unit, its outline and the two above.
+  written: resources,
   candidates: candidates.length,
   gaps: gaps.length,
   not_read: notRead.length,
   ...(args.root !== undefined ? { by_depth: byDepth } : {}),
+  read: results.map(
+    (each) =>
+      `${each.object.object_type} ${each.object.object_name}: ${each.object.units} units${each.boundary === true ? ', outline only (boundary)' : ''}`,
+  ),
+  resources: [
+    {
+      uri: indexUri,
+      holds: `the corpus index: the ${results.length} objects read, each with its package, hop and units, every unit with the URI of its full code and its include and lines; ${gaps.length} gaps, ${notRead.length} not read`,
+    },
+    {
+      uri: candidatesUri,
+      holds: `${candidates.length} dynamic call candidates: calls whose target is known only at run time, each with its unit and line`,
+    },
+  ],
+  next: [
+    {
+      run: `${LIBRARY}excerpt.js`,
+      args: { index: indexUri, take: [{ pattern: '<a text the lines hold>' }] },
+      for: 'the lines of a unit, an include or a text, each with its include and line — instead of reading the code again',
+    },
+    { run: `${LIBRARY}call-graph.js`, args: { index: indexUri }, for: 'which unit calls which' },
+    { run: `${LIBRARY}dependency-graph.js`, args: { index: indexUri }, for: 'which object uses which' },
+    { run: `${LIBRARY}impact.js`, args: { index: indexUri }, for: 'what uses the corpus objects' },
+    { read: indexUri, for: 'which unit holds which code, and the URI of each unit to read whole' },
+  ],
 };

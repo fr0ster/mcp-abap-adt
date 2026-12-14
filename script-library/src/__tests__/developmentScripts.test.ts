@@ -258,19 +258,31 @@ const VERSIONS = [
   },
 ];
 
+/** The directory lines the helper class writes for VERSIONS. */
+const DIRECTORY = [
+  'RVH:V00000;;DEVELOPER;20250402;175919',
+  'RVH:V00002;K900002;DEVELOPER;20250625;152910',
+];
+
 const ENH = 'ZENH_X';
 const E = `${ENH.padEnd(30, '=')}E`;
 const EIMP = `${ENH.padEnd(30, '=')}EIMP`;
 
-/** What the helper class writes for the two versions and both includes. */
-const HISTORY_OUTPUT = [
-  'RVH:V00000;;DEVELOPER;20250402;175919',
-  'RVH:V00002;K900002;DEVELOPER;20250625;152910',
+/** What the helper class writes for a class enhancement's version. */
+const CLASS_ENHANCEMENT_OUTPUT = [
+  ...DIRECTORY,
+  'RVH:TCLASENH',
   `RVH:I${E}`,
   'RVH:LENHANCEMENT 1 .',
   'RVH:LENDENHANCEMENT.',
   `RVH:I${EIMP}`,
-  'RVH:MISSING no such version (sy-subrc 1)',
+  'RVH:LMETHOD x.',
+  'RVH:LENDMETHOD.',
+  'RVH:Cclass;CL_X',
+  'RVH:Cattribute;%_ZENH_X',
+  'RVH:Cpost;HANDLE',
+  'RVH:Cnew;NEW_ONE',
+  'RVH:K0;1;2',
   'RVH:END',
 ].join('\n');
 
@@ -287,12 +299,16 @@ for (const set of SETS) {
     const code = () => codeOf(set, 'read-version-history');
     const step = STEP[set];
 
-    it('the helper class lists the versions and reads both includes of a class enhancement, and is deleted', async () => {
-      const server = new ClassRunServer(set, undefined, HISTORY_OUTPUT);
+    it('a class enhancement, any version: its E include built from that version, its EIMP and a summary, read through the enhancement API in the helper class, which is deleted', async () => {
+      const server = new ClassRunServer(
+        set,
+        undefined,
+        CLASS_ENHANCEMENT_OUTPUT,
+      );
       const answer = answerObject(
         await runScript(
           code(),
-          { name: 'zenh_x', type: 'enho', version: 'active' },
+          { name: 'zenh_x', type: 'enho', version: 2 },
           server,
         ),
       );
@@ -310,15 +326,27 @@ for (const set of SETS) {
           code: [
             {
               include: E,
-              version: 0,
+              version: 2,
               lines: ['ENHANCEMENT 1 .', 'ENDENHANCEMENT.'],
             },
             {
               include: EIMP,
-              version: 0,
-              missing: 'no such version (sy-subrc 1)',
+              version: 2,
+              lines: ['METHOD x.', 'ENDMETHOD.'],
             },
           ],
+          enhancement: {
+            tool: 'CLASENH',
+            class: 'CL_X',
+            attributes: ['%_ZENH_X'],
+            pre_methods: [],
+            post_methods: ['HANDLE'],
+            overwrite_methods: [],
+            new_methods: ['NEW_ONE'],
+            types: 0,
+            events: 1,
+            interfaces: 2,
+          },
           class_name: undefined,
           deleted: true,
         },
@@ -327,13 +355,20 @@ for (const set of SETS) {
       for (const fragment of [
         "DATA objname TYPE vrsd-objname VALUE 'ZENH_X'.",
         "DATA objtype TYPE vrsd-objtype VALUE 'ENHO'.",
-        "DATA versno TYPE vrsd-versno VALUE '00000'.",
+        "DATA versno TYPE vrsd-versno VALUE '00002'.",
         "CALL FUNCTION 'SVRS_GET_VERSION_DIRECTORY_46'",
-        `include_name = '${E}'.`,
-        `include_name = '${EIMP}'.`,
-        "CALL FUNCTION 'SVRS_GET_REPS_FROM_OBJECT'",
+        "DATA enhancement_name TYPE enhname VALUE 'ZENH_X'.",
+        'cl_enh_factory=>get_enhancement( enhancement_id = enhancement_name versno = versno',
+        "enhancement_object->get_data( EXPORTING version = 'A' IMPORTING data = class_data ).",
+        'cl_enh_tool_class=>get_enhincinx_and_einclude(',
+        "hook_impls = hook_tool->get_hook_impls( version = 'A' ).",
       ]) {
         assert.ok(source.includes(fragment), fragment);
+      }
+      assert.equal(source.includes('SVRS_GET_REPS_FROM_OBJECT'), false);
+      assert.equal(source.includes('SVRS_GET_VERSION_ENHO_40'), false);
+      for (const line of source.split('\n')) {
+        assert.ok(line.length <= 255, line);
       }
       const order = server.calls
         .map((call) => call.name)
@@ -347,68 +382,94 @@ for (const set of SETS) {
       ]);
     });
 
-    it('an older class enhancement version: its stored data against the active one, its method bodies from the enhancement API, its declarations include missing', async () => {
-      for (const [hashes, same] of [
-        ['0;AAA;AAA', true],
-        ['0;AAA;BBB', false],
-      ] as const) {
-        const server = new ClassRunServer(
-          set,
-          undefined,
-          [
-            'RVH:V00000;;DEVELOPER;20250402;175919',
-            'RVH:V00002;K900002;DEVELOPER;20250625;152910',
-            `RVH:S${hashes}`,
-            `RVH:I${E}`,
-            "RVH:MISSING SAP keeps only the active form of this include (REPS version 0); an older version is generated from the enhancement's data",
-            `RVH:I${EIMP}`,
-            'RVH:LMETHOD x.',
-            'RVH:LENDMETHOD.',
-            'RVH:END',
-          ].join('\n'),
-        );
-        const answer = answerObject(
-          await runScript(
-            code(),
-            { name: ENH, type: 'ENHO', version: 2 },
-            server,
-          ),
-        );
-        assert.equal(answer.same_as_active, same);
-        assert.deepEqual(answer.code, [
-          {
-            include: E,
-            version: 2,
-            missing:
-              "SAP keeps only the active form of this include (REPS version 0); an older version is generated from the enhancement's data",
-          },
-          { include: EIMP, version: 2, lines: ['METHOD x.', 'ENDMETHOD.'] },
-        ]);
-        assert.equal(answer.deleted, true);
-        const source = server.sources[0] ?? '';
-        for (const fragment of [
-          "CALL FUNCTION 'SVRS_GET_VERSION_ENHO_40'",
-          "DATA versno TYPE vrsd-versno VALUE '00002'.",
-          "DATA active_versno TYPE vrsd-versno VALUE '00000'.",
-          'cl_enh_factory=>get_enhancement( enhancement_id = enhancement_name versno = versno',
-          "get_eimp_include( version = 'A' )",
-        ]) {
-          assert.ok(source.includes(fragment), fragment);
-        }
-        assert.equal(source.includes('SVRS_GET_REPS_FROM_OBJECT'), false);
-      }
-    });
-
-    it('an older version SVRS does not have: no comparison, the method bodies missing', async () => {
+    it('a hook implementation: each implementation by spot and position, with its source', async () => {
       const server = new ClassRunServer(
         set,
         undefined,
         [
-          'RVH:V00000;;DEVELOPER;20250402;175919',
-          'RVH:S1;;',
-          `RVH:I${E}`,
-          'RVH:MISSING SAP keeps only the active form',
-          `RVH:I${EIMP}`,
+          ...DIRECTORY,
+          'RVH:THOOK_IMPL',
+          'RVH:HFUGR ZFG;SAPLZFG',
+          'RVH:P1;ZSPOT;\\PR:SAPLZFG\\ME:RUN\\SE:END\\EI',
+          'RVH:L  me->refresh( ).',
+          'RVH:P2;ZSPOT;\\PR:SAPLZFG\\ME:STOP\\SE:BEGIN\\EI',
+          'RVH:L',
+          'RVH:END',
+        ].join('\n'),
+      );
+      const answer = answerObject(
+        await runScript(
+          code(),
+          { name: ENH, type: 'ENHO', version: 'active' },
+          server,
+        ),
+      );
+      assert.deepEqual(answer.enhancement, {
+        tool: 'HOOK_IMPL',
+        enhanced: 'FUGR ZFG',
+        program: 'SAPLZFG',
+      });
+      assert.deepEqual(answer.code, [
+        {
+          hook: 1,
+          spot: 'ZSPOT',
+          position: '\\PR:SAPLZFG\\ME:RUN\\SE:END\\EI',
+          version: 0,
+          lines: ['  me->refresh( ).'],
+        },
+        {
+          hook: 2,
+          spot: 'ZSPOT',
+          position: '\\PR:SAPLZFG\\ME:STOP\\SE:BEGIN\\EI',
+          version: 0,
+          lines: [''],
+        },
+      ]);
+    });
+
+    it('another enhancement tool is named, with a plain statement that its content is not read yet; a refused version says why', async () => {
+      const other = new ClassRunServer(
+        set,
+        undefined,
+        [...DIRECTORY, 'RVH:TBADI_IMPL', 'RVH:END'].join('\n'),
+      );
+      const answer = answerObject(
+        await runScript(code(), { name: ENH, type: 'ENHO', version: 0 }, other),
+      );
+      assert.deepEqual(answer.enhancement, {
+        tool: 'BADI_IMPL',
+        note: 'The script does not render a BADI_IMPL enhancement yet: its versions are listed, its content is not read.',
+      });
+      assert.deepEqual(answer.code, []);
+      const refusedVersion = new ClassRunServer(
+        set,
+        undefined,
+        [
+          ...DIRECTORY,
+          'RVH:REFUSED Access to Enhancement Refused',
+          'RVH:END',
+        ].join('\n'),
+      );
+      const refusedAnswer = answerObject(
+        await runScript(
+          code(),
+          { name: ENH, type: 'ENHO', version: 9 },
+          refusedVersion,
+        ),
+      );
+      assert.deepEqual(refusedAnswer.enhancement, {
+        missing: 'Access to Enhancement Refused',
+      });
+    });
+
+    it('a program include: one version read with SVRS_GET_REPS_FROM_OBJECT, a version it lacks answered missing', async () => {
+      const include = `${'ZPROG'.padEnd(30, '=')}E`;
+      const server = new ClassRunServer(
+        set,
+        undefined,
+        [
+          ...DIRECTORY,
+          `RVH:I${include}`,
           'RVH:MISSING no such version (sy-subrc 1)',
           'RVH:END',
         ].join('\n'),
@@ -416,18 +477,21 @@ for (const set of SETS) {
       const answer = answerObject(
         await runScript(
           code(),
-          { name: ENH, type: 'ENHO', version: 9 },
+          { name: include, type: 'REPS', version: 2 },
           server,
         ),
       );
-      assert.equal(answer.same_as_active, undefined);
       assert.deepEqual(answer.code, [
-        { include: E, version: 9, missing: 'SAP keeps only the active form' },
-        { include: EIMP, version: 9, missing: 'no such version (sy-subrc 1)' },
+        { include, version: 2, missing: 'no such version (sy-subrc 1)' },
       ]);
+      assert.equal(answer.enhancement, undefined);
+      const source = server.sources[0] ?? '';
+      assert.ok(source.includes("CALL FUNCTION 'SVRS_GET_REPS_FROM_OBJECT'"));
+      assert.ok(source.includes(`include_name = '${include}'.`));
+      assert.equal(source.includes('cl_enh_factory'), false);
     });
 
-    it('a type is taken for its version object type; without a version no include is read', async () => {
+    it('a type is taken for its version object type; without a version no code is read', async () => {
       const server = new ClassRunServer(
         set,
         undefined,
@@ -450,6 +514,7 @@ for (const set of SETS) {
       const source = server.sources[0] ?? '';
       assert.ok(source.includes("VALUE 'DTED'."));
       assert.equal(source.includes('SVRS_GET_REPS_FROM_OBJECT'), false);
+      assert.equal(source.includes('cl_enh_factory'), false);
     });
 
     it('an object the directory has no version of is an empty list with a plain note, not an error', async () => {
@@ -463,6 +528,7 @@ for (const set of SETS) {
       );
       assert.deepEqual(answer.versions, []);
       assert.equal(answer.code, undefined);
+      assert.equal(answer.enhancement, undefined);
       assert.ok(
         String(answer.note).includes(`lists no version of ENHO ${ENH}`),
         String(answer.note),
@@ -471,7 +537,11 @@ for (const set of SETS) {
     });
 
     it('a failed step still deletes the class, and says so', async () => {
-      const server = new ClassRunServer(set, 'activate', HISTORY_OUTPUT);
+      const server = new ClassRunServer(
+        set,
+        'activate',
+        CLASS_ENHANCEMENT_OUTPUT,
+      );
       await assert.rejects(
         runScript(code(), { name: ENH, type: 'ENHO' }, server),
         /syntax error.*the helper class ZCL_TMP_RVH_[0-9A-F]{8} was deleted/,
@@ -484,11 +554,7 @@ for (const set of SETS) {
     });
 
     it('an output without its end mark is an error, the class deleted', async () => {
-      const server = new ClassRunServer(
-        set,
-        undefined,
-        'RVH:V00000;;DEVELOPER;20250402;175919',
-      );
+      const server = new ClassRunServer(set, undefined, DIRECTORY.join('\n'));
       await assert.rejects(
         runScript(code(), { name: ENH, type: 'ENHO' }, server),
         /wrote no end mark.*was deleted/,

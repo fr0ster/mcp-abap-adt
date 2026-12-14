@@ -511,9 +511,15 @@ it when it was not. The class runs as your user. Its `main`:
   `GET_DATA`. A class enhancement gives its `E` include (declarations and hooks), built from that
   version's data by `CL_ENH_TOOL_CLASS=>GET_ENHINCINX_AND_EINCLUDE`, which writes nothing; its
   `EIMP` include (method bodies); and a summary of what it adds. A hook implementation gives each
-  implementation's spot, position and source. Any other enhancement tool (a BAdI implementation, a
-  function group or Web Dynpro enhancement) is named, with a plain statement that the script does
-  not read its content yet.
+  implementation's spot, position and source. A BAdI implementation gives its spot and each
+  implementation: BAdI definition, implementing class, `active` and `is_default`, filter values. An
+  interface enhancement gives its added attributes, methods with their parameters, and events. A
+  function group enhancement gives each function module with the parameters it adds, by kind
+  (`importing`, `exporting`, `changing`, `tables`). A Web Dynpro enhancement gives its controllers
+  with their new code (`code_body`, line by line) and its views. These rows are read field by field
+  (RTTI): every component that is set, a table as its row count (`<name>_count`). Any other tool (a
+  Web Dynpro configuration enhancement) is named, with a plain statement that the script does not
+  read its content yet.
 
 - **`name`**: the object's name as the version directory keeps it; an enhancement implementation by
   its own name.
@@ -536,7 +542,11 @@ It returns `{ name, type, versions, note?, code?, enhancement?, class_name, dele
 - `enhancement`: the enhancement's tool; for a class enhancement, its summary (`class`,
   `attributes`, `pre_methods`, `post_methods`, `overwrite_methods`, `new_methods`, and the counts of
   `types`, `events` and `interfaces`); for a hook implementation, the object it enhances and its
-  program; `missing` with SAP's words when the version cannot be read.
+  program; for a BAdI implementation `spot` and `implementations` (each with `filter_values`); for
+  an interface enhancement `interface`, `attributes`, `methods` (each with `parameters`), `events`;
+  for a function group enhancement `function_group` and `functions` (each with its parameters by
+  kind); for a Web Dynpro enhancement `component`, `controllers` (each with `code`) and `views`;
+  `missing` with SAP's words when the version cannot be read.
 
 ## On our binaries
 

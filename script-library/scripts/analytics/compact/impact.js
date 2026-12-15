@@ -511,40 +511,23 @@ if (args.index !== undefined) {
 const reaches = (depth) => depthLimit === undefined || depth <= depthLimit;
 
 /**
- * The users of every target of `level`: { queried, gaps }, `queried` each
- * target with its query, in the level's order. The level is cut into as
- * many contiguous chunks as there are keys for it, one where-used call per
- * chunk, the chunks' calls side by side on the keys from the top: where
- * the destination has no communication batch the server reads a call's
- * targets one after the other, so one call per key divides that. A failed
- * call is a gap per target of its chunk, never a throw.
+ * The users of every target of `level`, in one where-used call on the last
+ * key: { queries, gaps }; a failed call is a gap per target, never a throw.
  */
 async function whereUsedOf(level) {
-  const width = Math.min(parallel, level.length);
-  const chunks = [];
-  for (let at = 0; at < width; at += 1) {
-    chunks.push(level.slice(Math.floor((at * level.length) / width), Math.floor(((at + 1) * level.length) / width)));
+  try {
+    const answer = await call(
+      'HandlerSystem',
+        { action: 'where_used', objects: level.map((target) => ({ object_type: target.object_type, object_name: target.object_name })), detail: 'medium' },
+      lastKey,
+    );
+    return { queries: answer.queries, gaps: [] };
+  } catch (error) {
+    return {
+      queries: [],
+      gaps: level.map((target) => ({ target: targetKey(target), code: 'where_used_failed', message: String(error?.message ?? error) })),
+    };
   }
-  const answered = await inLanes(
-    chunks,
-    async (chunk, key) => {
-      try {
-        const answer = await call(
-          'HandlerSystem',
-          { action: 'where_used', objects: chunk.map((target) => ({ object_type: target.object_type, object_name: target.object_name })), detail: 'medium' },
-          key,
-        );
-        return { queried: chunk.map((target, at) => ({ target, query: answer.queries[at] })), gaps: [] };
-      } catch (error) {
-        return {
-          queried: [],
-          gaps: chunk.map((target) => ({ target: targetKey(target), code: 'where_used_failed', message: String(error?.message ?? error) })),
-        };
-      }
-    },
-    true,
-  );
-  return { queried: answered.flatMap((each) => each.queried), gaps: answered.flatMap((each) => each.gaps) };
 }
 
 // Hop 1's where-used needs the targets alone, not the development: it is
@@ -637,10 +620,11 @@ let level = roots;
 let depth = 1;
 let asked = firstAsked;
 while (asked !== undefined) {
-  const { queried, gaps: unanswered } = await asked;
+  const { queries, gaps: unanswered } = await asked;
   gaps.push(...unanswered);
   const pairs = [];
-  queried.forEach(({ target, query }) => {
+  queries.forEach((query, at) => {
+    const target = level[at];
     for (const error of query.errors ?? []) {
       gaps.push({ target: targetKey(target), code: error.code, message: error.message });
     }

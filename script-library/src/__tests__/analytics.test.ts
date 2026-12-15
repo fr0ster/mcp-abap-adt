@@ -1366,7 +1366,7 @@ for (const set of SETS) {
       ]);
     });
 
-    it('takes a corpus’s objects as the targets, the hop’s where-used cut into one call per key, every target asked once', async () => {
+    it('takes a corpus’s objects as the targets, one where-used call per hop for them all', async () => {
       const server = new FixtureServer();
       const index = await indexOn(set, server);
       const { graph, description } = await impactOf(server, {
@@ -1374,12 +1374,10 @@ for (const set of SETS) {
         depth: 1,
       });
       assert.equal(description, `${CORPUS} / reverse dependency graph`);
-      // Three targets, sixteen keys: three calls of one target each.
       const batches = batchCalls(server);
-      assert.equal(batches.length, 3);
+      assert.equal(batches.length, 1);
       assert.deepEqual(
-        batches
-          .flatMap((batch) => listOf(batch.objects))
+        listOf(batches[0]?.objects)
           .map((each) => stringOf(objectOf(each).object_name))
           .sort(),
         ['ZCL_FIX_A', 'ZCL_FIX_B', 'ZFIX_P'],

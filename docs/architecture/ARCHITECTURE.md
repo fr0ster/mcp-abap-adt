@@ -692,7 +692,7 @@ call is one long session (26.5.1): its runs end when that server closes or at
 | **Responsibility** | Authorization proxy between MCP clients and remote MCP servers on BTP |
 | **Architectural relationship** | Fully independent -- can proxy to ANY MCP server, not just mcp-abap-adt |
 | **Runtime role** | Intercepts requests, obtains JWT via XSUAA, forwards authenticated requests |
-| **Transport modes** | `stdio`, `streamable-http`, `sse` |
+| **What it is on the wire** | A transparent HTTP/HTTPS proxy: it forwards each request as it came and only fills in the headers (the authorization) when they are needed. It has no MCP transport modes of its own |
 | **Dependencies** | `@mcp-abap-adt/auth-broker`, `@mcp-abap-adt/auth-providers`, `@mcp-abap-adt/auth-stores`, `@mcp-abap-adt/interfaces-adt`, `-auth`, `-auth-sap`, `-utils`, `@modelcontextprotocol/sdk`, `axios` |
 
 The proxy is **not** part of the main server's runtime. It is a standalone utility for scenarios where MCP clients (Cline, Copilot, Cursor) cannot perform BTP authentication directly.
@@ -760,7 +760,7 @@ graph TD
     Stores["@mcp-abap-adt/auth-stores<br/>(IServiceKeyStore, ISessionStore)"]
     SAP["SAP ABAP System<br/>(ADT REST API)"]
 
-    Client -->|"MCP protocol<br/>(stdio/http/sse)"| Proxy
+    Client -->|"HTTP/HTTPS<br/>(headers filled in when needed)"| Proxy
     Client -->|"MCP protocol<br/>(stdio/http)"| Server
     Proxy -->|"Authenticated HTTP"| Server
     Server --> Registry

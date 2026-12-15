@@ -1,10 +1,8 @@
 /**
  * @script read-field-catalog
- * @description Reads the field catalog of tables, structures and database
- * views (offsets, domains, check tables, internal types, labels, fixed
- * values) through a temporary helper class it deletes. Returns the index of
- * the stored result with counts and the helper class; stores each object's
- * catalog in a session resource.
+ * @description Reads the field catalog of tables, structures and views
+ * (offsets, domains, labels, fixed values); stores each in a session resource,
+ * returns the index.
  * @input {
  *   "type": "object",
  *   "description": "Reads the field catalog of tables, structures and database views: each field's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed values — what the resolved field list of HandlerGet (part fields) does not state — added to that list. The field list comes from HandlerGet (part fields) where it is served, read for every object side by side; the rest from DDIF_FIELDINFO_GET with DO_NOT_WRITE (it writes nothing), called inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed.",

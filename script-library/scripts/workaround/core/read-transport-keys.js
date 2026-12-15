@@ -1,9 +1,7 @@
 /**
  * @script read-transport-keys
- * @description Reads the table keys of transport requests and their tasks
- * (E071K), through the SQL read or a temporary helper class it deletes.
- * Returns the index of the stored result with counts, the route and the
- * helper class; stores each request's keys in a session resource.
+ * @description Reads the table keys (E071K) of transport requests and tasks;
+ * stores them in session resources, returns the index and counts.
  * @input {
  *   "type": "object",
  *   "description": "Reads the table keys of transport requests (E071K: which entries of a table, a view or a customizing object a request carries), which no tool reads — the transport tools name such an entry, never its keys. A request is read with its tasks. With the SQL read served it reads the request tables (E070, E071K) and creates nothing; else the same SELECT runs inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed.",

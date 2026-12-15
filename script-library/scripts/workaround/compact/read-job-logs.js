@@ -1,9 +1,7 @@
 /**
  * @script read-job-logs
- * @description Reads background jobs (SM37) and their job logs, through the
- * SQL read or a temporary helper class it deletes. Returns the index of the
- * stored result with counts, the route and the helper class; stores each job
- * with its log in a session resource.
+ * @description Reads background jobs (SM37) with their logs; stores each in a
+ * session resource, returns the index and counts.
  * @input {
  *   "type": "object",
  *   "description": "Reads background jobs (SM37) and their job logs, which no tool reads: the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named; then each job's log lines with BP_JOBLOG_READ, inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. The job list is read with the SQL read where the server serves it (no class is created when no job matches), else by the helper class itself.",

@@ -26,11 +26,9 @@ export const SHIPPED_SCRIPTS: readonly ShippedScript[] = [
     name: 'call-graph',
     code: `/**
  * @script call-graph
- * @description Builds the call graph of a corpus from the code its resources
- * hold: which unit calls which (PERFORM, CALL FUNCTION with a literal name,
- * static and own method calls; a dynamic call is no edge). Returns the URIs
- * of the graph and of its overview, with counts; stores the graph, its
- * overview and a slice per object in session resources.
+ * @description Builds the call graph of a corpus: which unit calls which.
+ * Stores it in session resources; returns the URIs of the graph and its
+ * overview, with counts.
  * @input {
  *   "type": "object",
  *   "description": "Builds the call graph of a corpus: which unit calls which — PERFORM, CALL FUNCTION with a literal name, static method calls and the calls of a class's own methods — read from the code of its units — and a report's GET <node> event fed by its logical database's PUT_<node> form. A target held in a variable (a dynamic call) is no edge; a call through an instance reference is listed as unresolved.",
@@ -731,11 +729,8 @@ return {
     name: 'classes',
     code: `/**
  * @script classes
- * @description Reads classes and stores each one, structured, in session
- * resources: an overview per class, its definition, method implementations,
- * local and test classes, the interfaces it implements, and an index for
- * excerpt. Returns the resources it wrote, each with what it holds, and the
- * next steps; stores resources.
+ * @description Reads classes, each structured, into session resources. Returns
+ * the URIs written, what each holds, and the next steps.
  * @input {
  *   "type": "object",
  *   "description": "Reads classes and stores each one, structured, in resources of this session: an overview per class — its description, package, superclass, interfaces, friends, aliases, attributes, constants, types, events and methods with their declarations and visibility, its local and test classes, and which of the other given classes it uses and is used by — each line pointing to the resource that holds its code; a resource for the class definition, one for each method implementation, one for each local class, local interface and test class, one for each interface the classes implement, and an index for excerpt.",
@@ -1729,19 +1724,19 @@ return {
     name: 'corpus',
     code: `/**
  * @script corpus
- * @description Reads the ABAP code of a package, a list of objects, a
- * transport, a development, or everything a root object reaches, unit by
- * unit. Returns the URIs of the corpus index, its overview and the
- * dynamic-call candidates, with counts; stores the code in session resources.
+ * @description Reads ABAP code unit by unit — from a root object, a package, a
+ * transport, a list of objects or a development; stores it in session resources
+ * and returns the URIs of the index, its overview and the dynamic-call
+ * candidates.
  * @input {
  *   "type": "object",
  *   "description": "Reads the ABAP code of a package, of a list of objects, or of everything a root object reaches by its static references, unit by unit into resources: the code of each method (a local class's too), event block, FORM and function module, a resource per object with its outline and the list of its units, the dynamic-call candidates, and an index of the objects.",
  *   "properties": {
- *     "package": {"type": "string", "description": "The package whose objects are read; give this, objects, transport, root or development."},
- *     "objects": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"]}, "description": "Instead of package, the objects to read, each { type, name }: type CLAS, INTF, PROG or FUGR (or CLAS/OC, INTF/OI, PROG/P, FUGR/F)."},
- *     "transport": {"type": "string", "description": "Instead of package, a transport request (or task): its objects are the corpus — one development. An entry for a part of a class reads the class; one for a function module, its function group."},
- *     "root": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"], "description": "Instead of package, the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read."},
- *     "development": {"type": "string", "description": "The URI of a development (development.js's development_uri, or a corpus index with one). Alone: its objects are the corpus, with its modifications and enhancements. With root: the development the walk stays in. An object is inside when its package is in the hierarchy, or when it is in one of the requests and in the namespace."},
+ *     "package": {"type": "string", "description": "With package: the package whose objects are read (the mode: give package, objects, transport, root or development)."},
+ *     "objects": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"]}, "description": "With objects: the objects to read, each { type, name }: type CLAS, INTF, PROG or FUGR (or CLAS/OC, INTF/OI, PROG/P, FUGR/F)."},
+ *     "transport": {"type": "string", "description": "With transport: a transport request (or task): its objects are the corpus — one development. An entry for a part of a class reads the class; one for a function module, its function group."},
+ *     "root": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"], "description": "With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read."},
+ *     "development": {"type": "string", "description": "With development: the URI of a development (development.js's development_uri, or a corpus index with one). Alone: its objects are the corpus, with its modifications and enhancements. With root: the development the walk stays in. An object is inside when its package is in the hierarchy, or when it is in one of the requests and in the namespace."},
  *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With root and no development: the development's packages, each with its subpackages (default the root's main package; none for a standard root)."},
  *     "transports": {"type": "array", "items": {"type": "string"}, "description": "With root and no development: the development's transport requests (default those in the root's version history, where the set reads one)."},
  *     "namespace": {"type": "string", "description": "With root and no development: the development's namespace (default the root's: /NS/, Z or Y; none for standard)."},
@@ -3957,9 +3952,8 @@ return {
     name: 'dependency-graph',
     code: `/**
  * @script dependency-graph
- * @description Builds the dependency graph of a corpus from its resources:
- * which object uses which. Returns the URI of the graph, with counts; stores
- * the graph in a session resource.
+ * @description Builds the dependency graph of a corpus: which object uses
+ * which. Stores it in a session resource and returns its URI, with counts.
  * @input {
  *   "type": "object",
  *   "description": "Builds the dependency graph of a corpus: which object uses which, read from the code of its units and the declarations of its outlines — static method calls and attributes, NEW, CAST, CREATE OBJECT … TYPE, TYPE REF TO, CALL FUNCTION with a literal name, SUBMIT, PERFORM … IN PROGRAM, INCLUDE, INHERITING FROM and INTERFACES. A target held in a variable (a dynamic call) is no edge.",
@@ -4543,16 +4537,15 @@ return {
     name: 'development',
     code: `/**
  * @script development
- * @description Computes a development: its packages, namespace, transport
- * requests and members (own objects, enhancement implementations,
- * modifications of standard sources). Returns the URI of the development
- * resource, with counts; stores it in a session resource.
+ * @description Computes a development (packages, namespace, transports,
+ * members) from a root or packages; stores it in a session resource, returns
+ * its URI.
  * @input {
  *   "type": "object",
  *   "description": "Computes a development and writes it as a resource: its packages, namespace and transport requests, and its members — its own objects, its enhancement implementations, and the standard sources it modifies, each modification a block the Modification Assistant marked with one of its requests. A mark whose request is not in the system (a trace of a patch) is dropped; one of a request in the system that is not the development's is listed at the boundary as a foreign modification.",
  *   "properties": {
- *     "root": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"], "description": "The object the development is around, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module); give this or packages."},
- *     "packages": {"type": "array", "items": {"type": "string"}, "description": "The development's packages, each with its subpackages (default the root's main package; none for a standard root: SAP's packages are no development)."},
+ *     "root": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"], "description": "With root: the object the development is around, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module); give this or packages."},
+ *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With packages (or beside root): the development's packages, each with its subpackages (default the root's main package; none for a standard root: SAP's packages are no development)."},
  *     "transports": {"type": "array", "items": {"type": "string"}, "description": "The development's transport requests (default those in the root's version history, where the set reads one)."},
  *     "namespace": {"type": "string", "description": "The development's namespace (default the root's: /NS/, Z or Y; none for standard)."},
  *     "name": {"type": "string", "description": "The development's name, which starts its resource's description (default the root, else the first package)."}
@@ -5462,9 +5455,8 @@ return {
     name: 'excerpt',
     code: `/**
  * @script excerpt
- * @description Takes excerpts of a corpus's code from its resources alone, by
- * unit, include, line range or text, never reading SAP again. Returns the URI
- * of the excerpts, with counts; stores them in a session resource.
+ * @description Excerpts a corpus's stored code by unit, include, line range or
+ * text; reads no SAP. Stores them in a session resource, returns its URI.
  * @input {
  *   "type": "object",
  *   "description": "Takes excerpts of a corpus's code from its resources alone, never reading SAP again: the lines of a unit or of an include by range, or every line that holds a text, each line with its include and its line there. With a text and neither unit nor include it searches every unit of the corpus — the search of code already read.",
@@ -5675,15 +5667,14 @@ return {
     name: 'impact',
     code: `/**
  * @script impact
- * @description Builds the reverse dependency graph of a corpus or of targets:
- * what uses them, up to the closure, each use with its call site. Returns the
- * URI of the graph, with counts; stores it in a session resource.
+ * @description Reverse dependency graph of a corpus or targets: what uses them,
+ * with call sites. Stores it in a session resource, returns its URI.
  * @input {
  *   "type": "object",
  *   "description": "The reverse dependency graph — the impact of a development: what uses the objects of a corpus, or of a list of targets, and what uses those, up to the full closure; each use with its using object, its package, and the include, line and statement it is on.",
  *   "properties": {
- *     "index": {"type": "string", "description": "The URI of a corpus index (index_uri): the classes, interfaces, programs and function groups' function modules of its development are the targets (a standard object it read only to explain them — called, or an outline one step outside — is not). Give this or targets."},
- *     "targets": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"]}, "description": "Instead of index, the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search)."},
+ *     "index": {"type": "string", "description": "With index: the URI of a corpus index (index_uri): the classes, interfaces, programs and function groups' function modules of its development are the targets (a standard object it read only to explain them — called, or an outline one step outside — is not). Give this or targets."},
+ *     "targets": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"]}, "description": "With targets: the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search)."},
  *     "development": {"type": "string", "description": "The URI of the development the walk stays in (development.js's development_uri, or a corpus index with one); default the index's, else the one around the first target, from packages, transports and namespace. A user inside it is followed to the closure; a user outside it is shown with its call site, and its own users are not searched."},
  *     "packages": {"type": "array", "items": {"type": "string"}, "description": "Without development: the development's packages, each with its subpackages (default the first target's main package; none for a standard target)."},
  *     "transports": {"type": "array", "items": {"type": "string"}, "description": "Without development: the development's transport requests (default those in the first target's version history, where the set reads one)."},
@@ -6365,11 +6356,9 @@ return {
     name: 'call-graph',
     code: `/**
  * @script call-graph
- * @description Builds the call graph of a corpus from the code its resources
- * hold: which unit calls which (PERFORM, CALL FUNCTION with a literal name,
- * static and own method calls; a dynamic call is no edge). Returns the URIs
- * of the graph and of its overview, with counts; stores the graph, its
- * overview and a slice per object in session resources.
+ * @description Builds the call graph of a corpus: which unit calls which.
+ * Stores it in session resources; returns the URIs of the graph and its
+ * overview, with counts.
  * @input {
  *   "type": "object",
  *   "description": "Builds the call graph of a corpus: which unit calls which — PERFORM, CALL FUNCTION with a literal name, static method calls and the calls of a class's own methods — read from the code of its units — and a report's GET <node> event fed by its logical database's PUT_<node> form. A target held in a variable (a dynamic call) is no edge; a call through an instance reference is listed as unresolved.",
@@ -7070,11 +7059,8 @@ return {
     name: 'classes',
     code: `/**
  * @script classes
- * @description Reads classes and stores each one, structured, in session
- * resources: an overview per class, its definition, method implementations,
- * local and test classes, the interfaces it implements, and an index for
- * excerpt. Returns the resources it wrote, each with what it holds, and the
- * next steps; stores resources.
+ * @description Reads classes, each structured, into session resources. Returns
+ * the URIs written, what each holds, and the next steps.
  * @input {
  *   "type": "object",
  *   "description": "Reads classes and stores each one, structured, in resources of this session: an overview per class — its description, package, superclass, interfaces, friends, aliases, attributes, constants, types, events and methods with their declarations and visibility, its local and test classes, and which of the other given classes it uses and is used by — each line pointing to the resource that holds its code; a resource for the class definition, one for each method implementation, one for each local class, local interface and test class, one for each interface the classes implement, and an index for excerpt.",
@@ -8063,19 +8049,19 @@ return {
     name: 'corpus',
     code: `/**
  * @script corpus
- * @description Reads the ABAP code of a package, a list of objects, a
- * transport, a development, or everything a root object reaches, unit by
- * unit. Returns the URIs of the corpus index, its overview and the
- * dynamic-call candidates, with counts; stores the code in session resources.
+ * @description Reads ABAP code unit by unit — from a root object, a package, a
+ * transport, a list of objects or a development; stores it in session resources
+ * and returns the URIs of the index, its overview and the dynamic-call
+ * candidates.
  * @input {
  *   "type": "object",
  *   "description": "Reads the ABAP code of a package, of a list of objects, or of everything a root object reaches by its static references, unit by unit into resources: the code of each method (a local class's too), event block, FORM and function module, a resource per object with its outline and the list of its units, the dynamic-call candidates, and an index of the objects.",
  *   "properties": {
- *     "package": {"type": "string", "description": "The package whose objects are read; give this, objects, transport, root or development."},
- *     "objects": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"]}, "description": "Instead of package, the objects to read, each { type, name }: type CLAS, INTF, PROG or FUGR (or CLAS/OC, INTF/OI, PROG/P, FUGR/F)."},
- *     "transport": {"type": "string", "description": "Instead of package, a transport request (or task): its objects are the corpus — one development. An entry for a part of a class reads the class; one for a function module, its function group."},
- *     "root": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"], "description": "Instead of package, the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read."},
- *     "development": {"type": "string", "description": "The URI of a development (development.js's development_uri, or a corpus index with one). Alone: its objects are the corpus, with its modifications and enhancements. With root: the development the walk stays in. An object is inside when its package is in the hierarchy, or when it is in one of the requests and in the namespace."},
+ *     "package": {"type": "string", "description": "With package: the package whose objects are read (the mode: give package, objects, transport, root or development)."},
+ *     "objects": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"]}, "description": "With objects: the objects to read, each { type, name }: type CLAS, INTF, PROG or FUGR (or CLAS/OC, INTF/OI, PROG/P, FUGR/F)."},
+ *     "transport": {"type": "string", "description": "With transport: a transport request (or task): its objects are the corpus — one development. An entry for a part of a class reads the class; one for a function module, its function group."},
+ *     "root": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"], "description": "With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read."},
+ *     "development": {"type": "string", "description": "With development: the URI of a development (development.js's development_uri, or a corpus index with one). Alone: its objects are the corpus, with its modifications and enhancements. With root: the development the walk stays in. An object is inside when its package is in the hierarchy, or when it is in one of the requests and in the namespace."},
  *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With root and no development: the development's packages, each with its subpackages (default the root's main package; none for a standard root)."},
  *     "transports": {"type": "array", "items": {"type": "string"}, "description": "With root and no development: the development's transport requests (default those in the root's version history, where the set reads one)."},
  *     "namespace": {"type": "string", "description": "With root and no development: the development's namespace (default the root's: /NS/, Z or Y; none for standard)."},
@@ -10223,9 +10209,8 @@ return {
     name: 'dependency-graph',
     code: `/**
  * @script dependency-graph
- * @description Builds the dependency graph of a corpus from its resources:
- * which object uses which. Returns the URI of the graph, with counts; stores
- * the graph in a session resource.
+ * @description Builds the dependency graph of a corpus: which object uses
+ * which. Stores it in a session resource and returns its URI, with counts.
  * @input {
  *   "type": "object",
  *   "description": "Builds the dependency graph of a corpus: which object uses which, read from the code of its units and the declarations of its outlines — static method calls and attributes, NEW, CAST, CREATE OBJECT … TYPE, TYPE REF TO, CALL FUNCTION with a literal name, SUBMIT, PERFORM … IN PROGRAM, INCLUDE, INHERITING FROM and INTERFACES. A target held in a variable (a dynamic call) is no edge.",
@@ -10809,16 +10794,15 @@ return {
     name: 'development',
     code: `/**
  * @script development
- * @description Computes a development: its packages, namespace, transport
- * requests and members (own objects, enhancement implementations,
- * modifications of standard sources). Returns the URI of the development
- * resource, with counts; stores it in a session resource.
+ * @description Computes a development (packages, namespace, transports,
+ * members) from a root or packages; stores it in a session resource, returns
+ * its URI.
  * @input {
  *   "type": "object",
  *   "description": "Computes a development and writes it as a resource: its packages, namespace and transport requests, and its members — its own objects, its enhancement implementations, and the standard sources it modifies, each modification a block the Modification Assistant marked with one of its requests. A mark whose request is not in the system (a trace of a patch) is dropped; one of a request in the system that is not the development's is listed at the boundary as a foreign modification.",
  *   "properties": {
- *     "root": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"], "description": "The object the development is around, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module); give this or packages."},
- *     "packages": {"type": "array", "items": {"type": "string"}, "description": "The development's packages, each with its subpackages (default the root's main package; none for a standard root: SAP's packages are no development)."},
+ *     "root": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"], "description": "With root: the object the development is around, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module); give this or packages."},
+ *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With packages (or beside root): the development's packages, each with its subpackages (default the root's main package; none for a standard root: SAP's packages are no development)."},
  *     "transports": {"type": "array", "items": {"type": "string"}, "description": "The development's transport requests (default those in the root's version history, where the set reads one)."},
  *     "namespace": {"type": "string", "description": "The development's namespace (default the root's: /NS/, Z or Y; none for standard)."},
  *     "name": {"type": "string", "description": "The development's name, which starts its resource's description (default the root, else the first package)."}
@@ -11682,9 +11666,8 @@ return {
     name: 'excerpt',
     code: `/**
  * @script excerpt
- * @description Takes excerpts of a corpus's code from its resources alone, by
- * unit, include, line range or text, never reading SAP again. Returns the URI
- * of the excerpts, with counts; stores them in a session resource.
+ * @description Excerpts a corpus's stored code by unit, include, line range or
+ * text; reads no SAP. Stores them in a session resource, returns its URI.
  * @input {
  *   "type": "object",
  *   "description": "Takes excerpts of a corpus's code from its resources alone, never reading SAP again: the lines of a unit or of an include by range, or every line that holds a text, each line with its include and its line there. With a text and neither unit nor include it searches every unit of the corpus — the search of code already read.",
@@ -11895,15 +11878,14 @@ return {
     name: 'impact',
     code: `/**
  * @script impact
- * @description Builds the reverse dependency graph of a corpus or of targets:
- * what uses them, up to the closure, each use with its call site. Returns the
- * URI of the graph, with counts; stores it in a session resource.
+ * @description Reverse dependency graph of a corpus or targets: what uses them,
+ * with call sites. Stores it in a session resource, returns its URI.
  * @input {
  *   "type": "object",
  *   "description": "The reverse dependency graph — the impact of a development: what uses the objects of a corpus, or of a list of targets, and what uses those, up to the full closure; each use with its using object, its package, and the include, line and statement it is on.",
  *   "properties": {
- *     "index": {"type": "string", "description": "The URI of a corpus index (index_uri): the classes, interfaces, programs and function groups' function modules of its development are the targets (a standard object it read only to explain them — called, or an outline one step outside — is not). Give this or targets."},
- *     "targets": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"]}, "description": "Instead of index, the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search)."},
+ *     "index": {"type": "string", "description": "With index: the URI of a corpus index (index_uri): the classes, interfaces, programs and function groups' function modules of its development are the targets (a standard object it read only to explain them — called, or an outline one step outside — is not). Give this or targets."},
+ *     "targets": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"]}, "description": "With targets: the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search)."},
  *     "development": {"type": "string", "description": "The URI of the development the walk stays in (development.js's development_uri, or a corpus index with one); default the index's, else the one around the first target, from packages, transports and namespace. A user inside it is followed to the closure; a user outside it is shown with its call site, and its own users are not searched."},
  *     "packages": {"type": "array", "items": {"type": "string"}, "description": "Without development: the development's packages, each with its subpackages (default the first target's main package; none for a standard target)."},
  *     "transports": {"type": "array", "items": {"type": "string"}, "description": "Without development: the development's transport requests (default those in the first target's version history, where the set reads one)."},
@@ -12539,10 +12521,8 @@ return {
     name: 'read-application-logs',
     code: `/**
  * @script read-application-logs
- * @description Reads application logs (SLG1) with their messages, through the
- * SQL read or a temporary helper class it deletes. Returns the index of the
- * stored result with counts, the route and the helper class; stores each log
- * in a session resource.
+ * @description Reads application logs (SLG1) with messages; stores each in a
+ * session resource, returns the index and counts.
  * @input {
  *   "type": "object",
  *   "description": "Reads application logs (SLG1), which no tool reads: the log headers from the log table BALHDR, by log object, subobject, external number (a * pattern), date and user, or by log number; then all their messages with one call of BAPI_APPLICATIONLOG_GETDETAIL for the whole list, inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. The headers are read with the SQL read where the server serves it (no class is created when no log matches), else by the helper class itself.",
@@ -13052,10 +13032,8 @@ return stored({ logs, route: 'sql+helper-class', class_name: className, deleted:
     name: 'read-class-enhancement',
     code: `/**
  * @script read-class-enhancement
- * @description Reads the code of a class enhancement through a temporary
- * helper class it deletes. Returns the index of the stored result with
- * counts, the include and the helper class; stores the include's lines in a
- * session resource.
+ * @description Reads a class enhancement's code via a temporary helper class;
+ * stores the include in a session resource, returns the index.
  * @input {
  *   "type": "object",
  *   "description": "Reads the code of a class enhancement — which no tool reads — through a temporary helper class: creates it, writes its main method to READ REPORT the enhancement's include and write each line out, activates it, runs it, takes the lines from its console output, and deletes it at the end, also when a step failed. The worked example of the helper-class workaround.",
@@ -13330,10 +13308,8 @@ return stored({ enhancement, include, lines, class_name: className, deleted: tru
     name: 'read-documentation',
     code: `/**
  * @script read-documentation
- * @description Reads object documentation and message long texts (SE61) in
- * SAP's ITF, through the SQL read or a temporary helper class it deletes.
- * Returns the index of the stored result with counts, the route and the
- * helper class; stores each document in a session resource.
+ * @description Reads object documentation and message long texts (SE61); stores
+ * each in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
  *   "description": "Reads object documentation and message long texts (SE61 documents: a data element's, a function module's, a class's, a message's long text, …), which no tool reads: each document's newest active version, line by line in SAP's ITF. With the SQL read served it reads the document tables (DOKHL, DOKTL) and creates nothing; else it calls DOCU_GET for each document inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed.",
@@ -13797,11 +13773,9 @@ return stored({ documents, route: 'helper-class', class_name: className, deleted
     name: 'read-field-catalog',
     code: `/**
  * @script read-field-catalog
- * @description Reads the field catalog of tables, structures and database
- * views (offsets, domains, check tables, internal types, labels, fixed
- * values) through a temporary helper class it deletes. Returns the index of
- * the stored result with counts and the helper class; stores each object's
- * catalog in a session resource.
+ * @description Reads the field catalog of tables, structures and views
+ * (offsets, domains, labels, fixed values); stores each in a session resource,
+ * returns the index.
  * @input {
  *   "type": "object",
  *   "description": "Reads the field catalog of tables, structures and database views: each field's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed values — what the resolved field list of GetDdicFields does not state — added to that list. The field list comes from GetDdicFields where it is served, read for every object side by side; the rest from DDIF_FIELDINFO_GET with DO_NOT_WRITE (it writes nothing), called inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed.",
@@ -14319,10 +14293,8 @@ return stored({
     name: 'read-job-logs',
     code: `/**
  * @script read-job-logs
- * @description Reads background jobs (SM37) and their job logs, through the
- * SQL read or a temporary helper class it deletes. Returns the index of the
- * stored result with counts, the route and the helper class; stores each job
- * with its log in a session resource.
+ * @description Reads background jobs (SM37) with their logs; stores each in a
+ * session resource, returns the index and counts.
  * @input {
  *   "type": "object",
  *   "description": "Reads background jobs (SM37) and their job logs, which no tool reads: the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named; then each job's log lines with BP_JOBLOG_READ, inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. The job list is read with the SQL read where the server serves it (no class is created when no job matches), else by the helper class itself.",
@@ -14819,10 +14791,8 @@ return stored({ jobs, route: 'sql+helper-class', class_name: className, deleted:
     name: 'read-sapscript-texts',
     code: `/**
  * @script read-sapscript-texts
- * @description Reads SAPscript texts (standard texts, long texts) with their
- * headers and lines, through a temporary helper class it deletes. Returns the
- * index of the stored result with counts, the route and the helper class;
- * stores each text in a session resource.
+ * @description Reads SAPscript texts with headers and lines; stores each in a
+ * session resource, returns the index and counts.
  * @input {
  *   "type": "object",
  *   "description": "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which no tool reads: each text's header and lines with READ_TEXT, inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. A text named with a * pattern, or without its language, is first looked up in the text headers (STXH) with the SQL read where the server serves it (no class is created when none matches), else by the helper class itself.",
@@ -15284,10 +15254,8 @@ return stored({ texts: withMissing(texts), route: 'sql+helper-class', class_name
     name: 'read-transport-keys',
     code: `/**
  * @script read-transport-keys
- * @description Reads the table keys of transport requests and their tasks
- * (E071K), through the SQL read or a temporary helper class it deletes.
- * Returns the index of the stored result with counts, the route and the
- * helper class; stores each request's keys in a session resource.
+ * @description Reads the table keys (E071K) of transport requests and tasks;
+ * stores them in session resources, returns the index and counts.
  * @input {
  *   "type": "object",
  *   "description": "Reads the table keys of transport requests (E071K: which entries of a table, a view or a customizing object a request carries), which no tool reads — the transport tools name such an entry, never its keys. A request is read with its tasks. With the SQL read served it reads the request tables (E070, E071K) and creates nothing; else the same SELECT runs inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed.",
@@ -15705,11 +15673,8 @@ return stored({ requests: answers, route: 'helper-class', class_name: className,
     name: 'read-version-history',
     code: `/**
  * @script read-version-history
- * @description Reads the version history ADT does not serve and, when asked,
- * one version's code or definition, through a temporary helper class it
- * deletes. Returns the index of the stored result with counts, the object and
- * the helper class; stores the version list and each code entry in session
- * resources.
+ * @description Reads the version history ADT does not serve and, on request,
+ * one version's code; stores it in session resources, returns the index.
  * @input {
  *   "type": "object",
  *   "description": "Reads the version history ADT does not serve (a package, a view, a message class, an enhancement implementation, a data element or a domain where the version tools list none, …): SVRS_GET_VERSION_DIRECTORY_46 lists the versions and, when asked, one version's code is read — a program include (REPS) with SVRS_GET_REPS_FROM_OBJECT; an enhancement implementation (ENHO), any version, the way SAP's own version compare reads it (CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then GET_DATA): a class enhancement's E and EIMP includes and a summary of what it adds, a hook implementation's sources by position, a BAdI implementation's BAdIs, classes, flags and filter values, an interface enhancement's methods, attributes and events, a function group enhancement's parameters per function module, a Web Dynpro enhancement's controllers, new code and views; a data element (DTED) or a domain (DOMD), any version, with SVRS_GET_VERSION_DTED_40 / SVRS_GET_VERSION_DOMD_40, rendered as text: a data element's domain, type, length, decimals and texts by language (description, short, medium, long and heading labels), a domain's type, length, decimals, conversion exit, value table, descriptions and fixed values with their texts. No tool runs a function module, so all of it runs inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. The executable form of the version-history workaround.",
@@ -16650,10 +16615,8 @@ return stored(answerOf(read.versions, read.code, read.enhancement, read.definiti
     name: 'read-application-logs',
     code: `/**
  * @script read-application-logs
- * @description Reads application logs (SLG1) with their messages, through the
- * SQL read or a temporary helper class it deletes. Returns the index of the
- * stored result with counts, the route and the helper class; stores each log
- * in a session resource.
+ * @description Reads application logs (SLG1) with messages; stores each in a
+ * session resource, returns the index and counts.
  * @input {
  *   "type": "object",
  *   "description": "Reads application logs (SLG1), which no tool reads: the log headers from the log table BALHDR, by log object, subobject, external number (a * pattern), date and user, or by log number; then all their messages with one call of BAPI_APPLICATIONLOG_GETDETAIL for the whole list, inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. The headers are read with the SQL read where the server serves it (no class is created when no log matches), else by the helper class itself.",
@@ -17178,10 +17141,8 @@ return stored({ logs, route: 'sql+helper-class', class_name: className, deleted:
     name: 'read-class-enhancement',
     code: `/**
  * @script read-class-enhancement
- * @description Reads the code of a class enhancement through a temporary
- * helper class it deletes. Returns the index of the stored result with
- * counts, the include and the helper class; stores the include's lines in a
- * session resource.
+ * @description Reads a class enhancement's code via a temporary helper class;
+ * stores the include in a session resource, returns the index.
  * @input {
  *   "type": "object",
  *   "description": "Reads the code of a class enhancement — which no tool reads — through a temporary helper class: creates it, writes its main method to READ REPORT the enhancement's include and write each line out, activates it, runs it, takes the lines from its console output, and deletes it at the end, also when a step failed. The worked example of the helper-class workaround.",
@@ -17476,10 +17437,8 @@ return stored({ enhancement, include, lines, class_name: className, deleted: tru
     name: 'read-documentation',
     code: `/**
  * @script read-documentation
- * @description Reads object documentation and message long texts (SE61) in
- * SAP's ITF, through the SQL read or a temporary helper class it deletes.
- * Returns the index of the stored result with counts, the route and the
- * helper class; stores each document in a session resource.
+ * @description Reads object documentation and message long texts (SE61); stores
+ * each in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
  *   "description": "Reads object documentation and message long texts (SE61 documents: a data element's, a function module's, a class's, a message's long text, …), which no tool reads: each document's newest active version, line by line in SAP's ITF. With the SQL read served it reads the document tables (DOKHL, DOKTL) and creates nothing; else it calls DOCU_GET for each document inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed.",
@@ -17958,11 +17917,9 @@ return stored({ documents, route: 'helper-class', class_name: className, deleted
     name: 'read-field-catalog',
     code: `/**
  * @script read-field-catalog
- * @description Reads the field catalog of tables, structures and database
- * views (offsets, domains, check tables, internal types, labels, fixed
- * values) through a temporary helper class it deletes. Returns the index of
- * the stored result with counts and the helper class; stores each object's
- * catalog in a session resource.
+ * @description Reads the field catalog of tables, structures and views
+ * (offsets, domains, labels, fixed values); stores each in a session resource,
+ * returns the index.
  * @input {
  *   "type": "object",
  *   "description": "Reads the field catalog of tables, structures and database views: each field's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed values — what the resolved field list of HandlerGet (part fields) does not state — added to that list. The field list comes from HandlerGet (part fields) where it is served, read for every object side by side; the rest from DDIF_FIELDINFO_GET with DO_NOT_WRITE (it writes nothing), called inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed.",
@@ -18495,10 +18452,8 @@ return stored({
     name: 'read-job-logs',
     code: `/**
  * @script read-job-logs
- * @description Reads background jobs (SM37) and their job logs, through the
- * SQL read or a temporary helper class it deletes. Returns the index of the
- * stored result with counts, the route and the helper class; stores each job
- * with its log in a session resource.
+ * @description Reads background jobs (SM37) with their logs; stores each in a
+ * session resource, returns the index and counts.
  * @input {
  *   "type": "object",
  *   "description": "Reads background jobs (SM37) and their job logs, which no tool reads: the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named; then each job's log lines with BP_JOBLOG_READ, inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. The job list is read with the SQL read where the server serves it (no class is created when no job matches), else by the helper class itself.",
@@ -19010,10 +18965,8 @@ return stored({ jobs, route: 'sql+helper-class', class_name: className, deleted:
     name: 'read-sapscript-texts',
     code: `/**
  * @script read-sapscript-texts
- * @description Reads SAPscript texts (standard texts, long texts) with their
- * headers and lines, through a temporary helper class it deletes. Returns the
- * index of the stored result with counts, the route and the helper class;
- * stores each text in a session resource.
+ * @description Reads SAPscript texts with headers and lines; stores each in a
+ * session resource, returns the index and counts.
  * @input {
  *   "type": "object",
  *   "description": "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which no tool reads: each text's header and lines with READ_TEXT, inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. A text named with a * pattern, or without its language, is first looked up in the text headers (STXH) with the SQL read where the server serves it (no class is created when none matches), else by the helper class itself.",
@@ -19490,10 +19443,8 @@ return stored({ texts: withMissing(texts), route: 'sql+helper-class', class_name
     name: 'read-transport-keys',
     code: `/**
  * @script read-transport-keys
- * @description Reads the table keys of transport requests and their tasks
- * (E071K), through the SQL read or a temporary helper class it deletes.
- * Returns the index of the stored result with counts, the route and the
- * helper class; stores each request's keys in a session resource.
+ * @description Reads the table keys (E071K) of transport requests and tasks;
+ * stores them in session resources, returns the index and counts.
  * @input {
  *   "type": "object",
  *   "description": "Reads the table keys of transport requests (E071K: which entries of a table, a view or a customizing object a request carries), which no tool reads — the transport tools name such an entry, never its keys. A request is read with its tasks. With the SQL read served it reads the request tables (E070, E071K) and creates nothing; else the same SELECT runs inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed.",
@@ -19926,11 +19877,8 @@ return stored({ requests: answers, route: 'helper-class', class_name: className,
     name: 'read-version-history',
     code: `/**
  * @script read-version-history
- * @description Reads the version history ADT does not serve and, when asked,
- * one version's code or definition, through a temporary helper class it
- * deletes. Returns the index of the stored result with counts, the object and
- * the helper class; stores the version list and each code entry in session
- * resources.
+ * @description Reads the version history ADT does not serve and, on request,
+ * one version's code; stores it in session resources, returns the index.
  * @input {
  *   "type": "object",
  *   "description": "Reads the version history ADT does not serve (a package, a view, a message class, an enhancement implementation, a data element or a domain where the version tools list none, …): SVRS_GET_VERSION_DIRECTORY_46 lists the versions and, when asked, one version's code is read — a program include (REPS) with SVRS_GET_REPS_FROM_OBJECT; an enhancement implementation (ENHO), any version, the way SAP's own version compare reads it (CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then GET_DATA): a class enhancement's E and EIMP includes and a summary of what it adds, a hook implementation's sources by position, a BAdI implementation's BAdIs, classes, flags and filter values, an interface enhancement's methods, attributes and events, a function group enhancement's parameters per function module, a Web Dynpro enhancement's controllers, new code and views; a data element (DTED) or a domain (DOMD), any version, with SVRS_GET_VERSION_DTED_40 / SVRS_GET_VERSION_DOMD_40, rendered as text: a data element's domain, type, length, decimals and texts by language (description, short, medium, long and heading labels), a domain's type, length, decimals, conversion exit, value table, descriptions and fixed values with their texts. No tool runs a function module, so all of it runs inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. The executable form of the version-history workaround.",

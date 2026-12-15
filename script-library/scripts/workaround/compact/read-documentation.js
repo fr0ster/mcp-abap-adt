@@ -1,9 +1,7 @@
 /**
  * @script read-documentation
- * @description Reads object documentation and message long texts (SE61) in
- * SAP's ITF, through the SQL read or a temporary helper class it deletes.
- * Returns the index of the stored result with counts, the route and the
- * helper class; stores each document in a session resource.
+ * @description Reads object documentation and message long texts (SE61); stores
+ * each in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
  *   "description": "Reads object documentation and message long texts (SE61 documents: a data element's, a function module's, a class's, a message's long text, …), which no tool reads: each document's newest active version, line by line in SAP's ITF. With the SQL read served it reads the document tables (DOKHL, DOKTL) and creates nothing; else it calls DOCU_GET for each document inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed.",

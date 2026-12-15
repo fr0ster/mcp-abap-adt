@@ -1,9 +1,7 @@
 /**
  * @script read-class-enhancement
- * @description Reads the code of a class enhancement through a temporary
- * helper class it deletes. Returns the index of the stored result with
- * counts, the include and the helper class; stores the include's lines in a
- * session resource.
+ * @description Reads a class enhancement's code via a temporary helper class;
+ * stores the include in a session resource, returns the index.
  * @input {
  *   "type": "object",
  *   "description": "Reads the code of a class enhancement — which no tool reads — through a temporary helper class: creates it, writes its main method to READ REPORT the enhancement's include and write each line out, activates it, runs it, takes the lines from its console output, and deletes it at the end, also when a step failed. The worked example of the helper-class workaround.",

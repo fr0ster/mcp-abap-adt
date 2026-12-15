@@ -1,9 +1,7 @@
 /**
  * @script read-application-logs
- * @description Reads application logs (SLG1) with their messages, through the
- * SQL read or a temporary helper class it deletes. Returns the index of the
- * stored result with counts, the route and the helper class; stores each log
- * in a session resource.
+ * @description Reads application logs (SLG1) with messages; stores each in a
+ * session resource, returns the index and counts.
  * @input {
  *   "type": "object",
  *   "description": "Reads application logs (SLG1), which no tool reads: the log headers from the log table BALHDR, by log object, subobject, external number (a * pattern), date and user, or by log number; then all their messages with one call of BAPI_APPLICATIONLOG_GETDETAIL for the whole list, inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. The headers are read with the SQL read where the server serves it (no class is created when no log matches), else by the helper class itself.",

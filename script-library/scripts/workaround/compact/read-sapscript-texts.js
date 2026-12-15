@@ -1,9 +1,7 @@
 /**
  * @script read-sapscript-texts
- * @description Reads SAPscript texts (standard texts, long texts) with their
- * headers and lines, through a temporary helper class it deletes. Returns the
- * index of the stored result with counts, the route and the helper class;
- * stores each text in a session resource.
+ * @description Reads SAPscript texts with headers and lines; stores each in a
+ * session resource, returns the index and counts.
  * @input {
  *   "type": "object",
  *   "description": "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which no tool reads: each text's header and lines with READ_TEXT, inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. A text named with a * pattern, or without its language, is first looked up in the text headers (STXH) with the SQL read where the server serves it (no class is created when none matches), else by the helper class itself.",

@@ -119,11 +119,7 @@ describe('parseScriptHeader', () => {
       assert.ok(parsed !== undefined && 'problems' in parsed);
       return parsed.problems;
     };
-    assert.ok(
-      problemsOf('{"type": "object",')
-        .at(0)
-        ?.startsWith('@input is not JSON: '),
-    );
+    assert.deepEqual(problemsOf('{"type": "object",'), ['@input is not JSON']);
     assert.deepEqual(problemsOf('[1]'), ['@input is not a JSON object']);
     assert.deepEqual(
       problemsOf(

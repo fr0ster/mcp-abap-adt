@@ -31,7 +31,12 @@
  * it. Each line's leading `*` and white space are dropped; the block ends
  * at the first `*\/`, so the header's text never holds one.
  */
-import { isJsonObject, type JsonObject, type JsonValue, jsonOf } from '../json';
+import {
+  isJsonObject,
+  type JsonObject,
+  type JsonValue,
+  parseJson,
+} from '../json';
 import {
   membersText,
   readSchema,
@@ -142,16 +147,9 @@ function jsonTag(
   name: string,
   text: string,
 ): { readonly json: JsonObject } | { readonly problem: string } {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text);
-  } catch (error) {
-    return {
-      problem: `@${name} is not JSON: ${error instanceof Error ? error.message : 'unreadable'}`,
-    };
-  }
-  const json = jsonOf(parsed);
-  if (json === undefined || !isJsonObject(json)) {
+  const json = parseJson(text);
+  if (json === undefined) return { problem: `@${name} is not JSON` };
+  if (!isJsonObject(json)) {
     return { problem: `@${name} is not a JSON object` };
   }
   return { json };

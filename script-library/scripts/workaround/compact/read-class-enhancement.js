@@ -17,7 +17,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { class?, found_by?, enhancements, not_found?, includes: [{ enhancement, include, lines } or { enhancement, include, missing }], class_name?, deleted? }: with class, the class and how its enhancements were found (sql or class); enhancements the class enhancements read, in name order; not_found those with no include; each include in name order (E, EIMP, EM001, …) with its lines as READ REPORT read them, or why it was missing; the helper class, deleted (absent when SQL found no class enhancement and no class was created). It is stored unit by unit, each include a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the number of includes, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+ *   "description": "The result, JSON { class?, found_by?, enhancements, absent?, includes: [{ enhancement, include, lines } or { enhancement, include, missing }], class_name?, deleted? }: with class, the class and how its enhancements were found (sql or class); enhancements the class enhancements read, in name order; absent those with no include; each include in name order (E, EIMP, EM001, …) with its lines as READ REPORT read them, or why it was missing; the helper class, deleted (absent when SQL found no class enhancement and no class was created). It is stored unit by unit, each include a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the number of includes, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -28,7 +28,7 @@
  *     "class": {"type": "string"},
  *     "found_by": {"enum": ["sql", "class"]},
  *     "enhancements": {"type": "array"},
- *     "not_found": {"type": "array"},
+ *     "absent": {"type": "array"},
  *     "note": {"type": "string"},
  *     "class_name": {"type": "string"},
  *     "deleted": {"type": "boolean"}
@@ -418,7 +418,7 @@ const notFound = read.enhancements.filter((name) => !read.includes.some((include
 return stored({
   ...(enhanced === undefined ? {} : { class: enhanced, found_by: found === undefined ? 'class' : 'sql' }),
   enhancements: read.enhancements,
-  ...(notFound.length > 0 ? { not_found: notFound } : {}),
+  ...(notFound.length > 0 ? { absent: notFound } : {}),
   ...(enhanced !== undefined && read.enhancements.length === 0 ? { note: 'the class has no active class enhancement' } : {}),
   includes: read.includes,
   class_name: className,

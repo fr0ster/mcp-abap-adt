@@ -13,12 +13,12 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "Resources lists every resource written, each { uri, holds } with one line saying what it holds — per class its overview first, then its definition, its method implementations, its local and test classes, its units for excerpt —, then the interfaces and the index; next says to read each class's overview and to find lines with excerpt. not_read names a class that could not be read, with SAP's words. The overview is plain text; every declaration in it carries its line in the definition resource, and every unit of code the URI of its resource.",
+ *   "description": "Resources lists every resource written, each { uri, holds } with one line saying what it holds — per class its overview first, then its definition, its method implementations, its local and test classes, its units for excerpt —, then the interfaces and the index; next says to read each class's overview and to find lines with excerpt. unread names a class that could not be read, with SAP's words. The overview is plain text; every declaration in it carries its line in the definition resource, and every unit of code the URI of its resource.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
  *     "next": {"type": "array"},
- *     "not_read": {"type": "array"}
+ *     "unread": {"type": "array"}
  *   },
  *   "required": ["stored_in", "resources", "next"]
  * }
@@ -947,10 +947,10 @@ const indexUri = await write(
     })),
     interfaces: interfaceList.map((each) => ({
       interface: each.name,
-      ...(each.failed === undefined ? { uri: interfaceUris.get(each.name) } : { not_read: each.failed }),
+      ...(each.failed === undefined ? { uri: interfaceUris.get(each.name) } : { unread: each.failed }),
       implemented_by: implementers.get(each.name) ?? [],
     })),
-    not_read: notRead,
+    unread: notRead,
   }),
   `${setName} / corpus index`,
   'application/json',
@@ -985,5 +985,5 @@ return {
       for: 'the lines of the classes that hold a name or a text, each with its unit, include and line — to find a use without reading the code whole',
     },
   ],
-  ...(notRead.length > 0 ? { not_read: notRead } : {}),
+  ...(notRead.length > 0 ? { unread: notRead } : {}),
 };

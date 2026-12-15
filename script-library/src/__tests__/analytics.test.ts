@@ -232,7 +232,7 @@ for (const set of SETS) {
         ) !== undefined,
       );
       // The table has no units of code: it is named among those not read.
-      assert.ok(JSON.stringify(index.not_read).includes('ZFIX_T'));
+      assert.ok(JSON.stringify(index.unread).includes('ZFIX_T'));
     });
 
     it('lists the dynamic call as a candidate: its unit, line and statement kind', async () => {
@@ -1075,7 +1075,7 @@ for (const set of SETS) {
         server.resources.get(stringOf(answer.index_uri))?.description,
         `TRANSPORT ${TRANSPORT} / corpus index`,
       );
-      const notRead = JSON.stringify(index.not_read);
+      const notRead = JSON.stringify(index.unread);
       assert.ok(notRead.includes('ZFIX_T'), notRead);
       assert.ok(notRead.includes('ZFIX_P_TOP'), notRead);
     });

@@ -1,7 +1,7 @@
 /**
  * @script read-version-history
- * @description Reads the version history ADT does not serve and, on request,
- * one version's code; stores it in session resources, returns the index.
+ * @description Reads an object's version history from SAP's version directory
+ * and, on request, one version's code; stores it in session resources, returns the index.
  * @input {
  *   "type": "object",
  *   "description": "Reads the version history ADT does not serve (a package, a view, a message class, an enhancement implementation, a data element or a domain where the version tools list none, …): SVRS_GET_VERSION_DIRECTORY_46 lists the versions and, when asked, one version's code is read — a program include (REPS) with SVRS_GET_REPS_FROM_OBJECT; an enhancement implementation (ENHO), any version, the way SAP's own version compare reads it (CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then GET_DATA): a class enhancement's E and EIMP includes and a summary of what it adds, a hook implementation's sources by position, a BAdI implementation's BAdIs, classes, flags and filter values, an interface enhancement's methods, attributes and events, a function group enhancement's parameters per function module, a Web Dynpro enhancement's controllers, new code and views; a data element (DTED) or a domain (DOMD), any version, with SVRS_GET_VERSION_DTED_40 / SVRS_GET_VERSION_DOMD_40, rendered as text: a data element's domain, type, length, decimals and texts by language (description, short, medium, long and heading labels), a domain's type, length, decimals, conversion exit, value table, descriptions and fixed values with their texts. No tool runs a function module, so all of it runs inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. The executable form of the version-history workaround.",

@@ -180,7 +180,7 @@ an array's items spelled out, an enum's values), `?` after an optional one, the 
 `@output`, as on the interface line). For example:
 
 ```
-- mcp-abap://library/analytics/excerpt.js: Excerpts a corpus's stored code by unit, include, line range or text, reading no SAP; stores them in a session resource, returns its URI.
+- mcp-abap://library/analytics/excerpt.js: Excerpts a corpus's stored code by unit, include, line range or text, from the stored resources alone; stores them in a session resource, returns its URI.
   args: index: string, take: { unit?: string, include?: string, from?: integer, to?: integer, pattern?: string }[], format?: "json"|"lines"
   returns: { excerpts_uri: string, excerpts: integer, lines: integer, stored_in: string, resources, next }
 ```
@@ -391,7 +391,7 @@ and a program's include named `…TOP`, is read too, as the object's `declaratio
 constants and data. A program's logical database is read from its metadata.
 
 It returns `{ index_uri, overview_uri, candidates_uri, objects, units, written, candidates, gaps,
-not_read, resources, next }`: the URIs of the corpus index, of its overview and of the dynamic-call
+unread, resources, next }`: the URIs of the corpus index, of its overview and of the dynamic-call
 candidates, counts, `resources` (the three, each with a line saying what it holds) and `next` (the
 overview and the root's own resource to read, `excerpt`, the graphs and `impact` with their
 arguments ready). What it read, object by object and hop by hop, is not in the answer: it is in
@@ -672,9 +672,9 @@ class was deleted, and names it when it was not. The class runs as your user.
 - **`transport`** (optional): the transport request for a package that is not local.
 - Example: `{ enhancement: 'ZMY_CLASS_ENHANCEMENT' }`, or `{ class: 'ZCL_MY_CLASS' }`.
 
-It returns `{ class?, found_by?, enhancements, not_found?, note?, includes, class_name?, deleted? }`:
+It returns `{ class?, found_by?, enhancements, absent?, note?, includes, class_name?, deleted? }`:
 each include as `{ enhancement, include, lines }` (its lines as `READ REPORT` read them) or
-`{ enhancement, include, missing }`, in name order; `not_found` names an enhancement with no
+`{ enhancement, include, missing }`, in name order; `absent` names an enhancement with no
 include; with `class`, `found_by` says whether SQL or the helper class found the enhancements, and
 `note` says when the class has none. An enhancement given by name with no include is an error.
 

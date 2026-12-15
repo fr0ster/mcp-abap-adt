@@ -12,10 +12,10 @@
  *     "objects": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"]}, "description": "With objects: the objects to read, each { type, name }: type CLAS, INTF, PROG or FUGR (or CLAS/OC, INTF/OI, PROG/P, FUGR/F)."},
  *     "transport": {"type": "string", "description": "With transport: a transport request (or task): its objects are the corpus — one development. An entry for a part of a class reads the class; one for a function module, its function group."},
  *     "root": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"], "description": "With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read."},
- *     "development": {"type": "string", "description": "With development: the URI of a development (development.js's development_uri, or a corpus index with one). Alone: its objects are the corpus, with its modifications and enhancements. With root: the development the walk stays in. An object is inside when its package is in the hierarchy, or when it is in one of the requests and in the namespace."},
- *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With root and no development: the development's packages, each with its subpackages (default the root's main package; none for a standard root)."},
- *     "transports": {"type": "array", "items": {"type": "string"}, "description": "With root and no development: the development's transport requests (default those in the root's version history, where the set reads one)."},
- *     "namespace": {"type": "string", "description": "With root and no development: the development's namespace (default the root's: /NS/, Z or Y; none for standard)."},
+ *     "development": {"type": "string", "description": "With development: the URI of a development (development.js's development_uri, or a corpus index with one). Alone: its objects are the corpus, with its modifications and enhancements. With root: the development the walk stays in — or a scope (packages, transports, namespace) in its place. An object is inside when its package is in the hierarchy, or when it is in one of the requests and in the namespace."},
+ *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With root and a scope: the development's packages, each with its subpackages (default the root's main package; none for a standard root)."},
+ *     "transports": {"type": "array", "items": {"type": "string"}, "description": "With root and a scope: the development's transport requests (default those in the root's version history, where the set reads one)."},
+ *     "namespace": {"type": "string", "description": "With root and a scope: the development's namespace (default the root's: /NS/, Z or Y; none for standard)."},
  *     "depth": {"type": "integer", "description": "With root: at most this many hops of references (0 reads the root alone); absent, the walk goes on inside the development until it finds no new object (for a standard root: the root, its logical database and what the root calls, and what the logical database calls as outlines)."},
  *     "subpackages": {"type": "boolean", "description": "With package: read its subpackages' objects too (default false)."},
  *     "name": {"type": "string", "description": "The corpus's name, which starts the description of its index, candidates and graphs (default DEVC <package>, or the first object)."}
@@ -34,12 +34,12 @@
  *     "written": {"type": "integer"},
  *     "candidates": {"type": "integer"},
  *     "gaps": {"type": "integer"},
- *     "not_read": {"type": "integer"},
+ *     "unread": {"type": "integer"},
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
  *     "next": {"type": "array"}
  *   },
- *   "required": ["index_uri", "overview_uri", "candidates_uri", "objects", "units", "written", "candidates", "gaps", "not_read", "stored_in", "resources", "next"]
+ *   "required": ["index_uri", "overview_uri", "candidates_uri", "objects", "units", "written", "candidates", "gaps", "unread", "stored_in", "resources", "next"]
  * }
  * @calls HandlerGet
  * @calls HandlerGetPartial
@@ -2039,7 +2039,7 @@ const indexUri = await write(
         : {}),
     ...(development !== undefined ? { markers, dropped_requests: droppedRequests } : {}),
     candidates_uri: candidatesUri,
-    not_read: notRead,
+    unread: notRead,
     gaps,
   }),
   `${corpus} / corpus index`,
@@ -2114,7 +2114,7 @@ return {
   written: resources,
   candidates: candidates.length,
   gaps: gaps.length,
-  not_read: notRead.length,
+  unread: notRead.length,
   stored_in: `Stored in 3 resources of this session; read ${overviewUri} first.`,
   resources: [
     {

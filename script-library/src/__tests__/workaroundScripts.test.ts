@@ -2527,7 +2527,7 @@ for (const set of SETS) {
           class: 'ZCL_X',
           found_by: 'sql',
           enhancements: ['ZENH_A', 'ZENH_B'],
-          not_found: ['ZENH_B'],
+          absent: ['ZENH_B'],
           includes: [
             {
               enhancement: 'ZENH_A',

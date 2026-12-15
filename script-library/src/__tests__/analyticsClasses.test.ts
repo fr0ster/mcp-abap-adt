@@ -156,9 +156,9 @@ for (const set of SETS) {
       assert.equal(resources.length, server.resources.size);
       assert.deepEqual(Object.keys(answer).sort(), [
         'next',
-        'not_read',
         'resources',
         'stored_in',
+        'unread',
       ]);
       const next = listOf(answer.next).map(objectOf);
       assert.deepEqual(
@@ -168,7 +168,7 @@ for (const set of SETS) {
       const excerpt = next.find((step) => step.run !== undefined);
       assert.equal(excerpt?.run, 'mcp-abap://library/analytics/excerpt.js');
       // A class SAP does not have is named with SAP's words; the others are read.
-      assert.deepEqual(answer.not_read, [
+      assert.deepEqual(answer.unread, [
         {
           class: 'ZCL_FIX_MISSING',
           error: 'Resource CLASS zcl_fix_missing does not exist.',

@@ -169,7 +169,7 @@ and a program's include named `…TOP`, is read too, as the object's `declaratio
 constants and data. A program's logical database is read from its metadata.
 
 It returns `{ index_uri, overview_uri, candidates_uri, objects, units, written, candidates, gaps,
-not_read, resources, next }`: the URIs of the corpus index, of its overview and of the dynamic-call
+unread, resources, next }`: the URIs of the corpus index, of its overview and of the dynamic-call
 candidates, counts, `resources` (the three, each with a line saying what it holds) and `next` (the
 overview and the root's own resource to read, `excerpt`, the graphs and `impact` with their
 arguments ready). What it read, object by object and hop by hop, is not in the answer: it is in
@@ -382,10 +382,10 @@ macros and the test classes —, once each; then each interface the classes impl
 
 Its declarations are cut by plain code from the statement SAP's outline places each element on: a
 chain's member, a structure from its `BEGIN OF` to its `END OF`. A class SAP does not answer is named
-in `not_read` with SAP's words; an include a class lacks (SAP's 404) is no gap, another refusal is
+in `unread` with SAP's words; an include a class lacks (SAP's 404) is no gap, another refusal is
 one in its overview.
 
-It returns `{ resources, next, not_read? }`: every resource it wrote with a line saying what it
+It returns `{ resources, next, unread? }`: every resource it wrote with a line saying what it
 holds — each class's overview first, then its other resources —, then the interfaces and the index;
 `next` reads each overview and runs `excerpt` on the index.
 

@@ -742,12 +742,12 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "Resources lists every resource written, each { uri, holds } with one line saying what it holds — per class its overview first, then its definition, its method implementations, its local and test classes, its units for excerpt —, then the interfaces and the index; next says to read each class's overview and to find lines with excerpt. not_read names a class that could not be read, with SAP's words. The overview is plain text; every declaration in it carries its line in the definition resource, and every unit of code the URI of its resource.",
+ *   "description": "Resources lists every resource written, each { uri, holds } with one line saying what it holds — per class its overview first, then its definition, its method implementations, its local and test classes, its units for excerpt —, then the interfaces and the index; next says to read each class's overview and to find lines with excerpt. unread names a class that could not be read, with SAP's words. The overview is plain text; every declaration in it carries its line in the definition resource, and every unit of code the URI of its resource.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
  *     "next": {"type": "array"},
- *     "not_read": {"type": "array"}
+ *     "unread": {"type": "array"}
  *   },
  *   "required": ["stored_in", "resources", "next"]
  * }
@@ -1676,10 +1676,10 @@ const indexUri = await write(
     })),
     interfaces: interfaceList.map((each) => ({
       interface: each.name,
-      ...(each.failed === undefined ? { uri: interfaceUris.get(each.name) } : { not_read: each.failed }),
+      ...(each.failed === undefined ? { uri: interfaceUris.get(each.name) } : { unread: each.failed }),
       implemented_by: implementers.get(each.name) ?? [],
     })),
-    not_read: notRead,
+    unread: notRead,
   }),
   \`\${setName} / corpus index\`,
   'application/json',
@@ -1714,7 +1714,7 @@ return {
       for: 'the lines of the classes that hold a name or a text, each with its unit, include and line — to find a use without reading the code whole',
     },
   ],
-  ...(notRead.length > 0 ? { not_read: notRead } : {}),
+  ...(notRead.length > 0 ? { unread: notRead } : {}),
 };
 `,
   },
@@ -1736,10 +1736,10 @@ return {
  *     "objects": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"]}, "description": "With objects: the objects to read, each { type, name }: type CLAS, INTF, PROG or FUGR (or CLAS/OC, INTF/OI, PROG/P, FUGR/F)."},
  *     "transport": {"type": "string", "description": "With transport: a transport request (or task): its objects are the corpus — one development. An entry for a part of a class reads the class; one for a function module, its function group."},
  *     "root": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"], "description": "With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read."},
- *     "development": {"type": "string", "description": "With development: the URI of a development (development.js's development_uri, or a corpus index with one). Alone: its objects are the corpus, with its modifications and enhancements. With root: the development the walk stays in. An object is inside when its package is in the hierarchy, or when it is in one of the requests and in the namespace."},
- *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With root and no development: the development's packages, each with its subpackages (default the root's main package; none for a standard root)."},
- *     "transports": {"type": "array", "items": {"type": "string"}, "description": "With root and no development: the development's transport requests (default those in the root's version history, where the set reads one)."},
- *     "namespace": {"type": "string", "description": "With root and no development: the development's namespace (default the root's: /NS/, Z or Y; none for standard)."},
+ *     "development": {"type": "string", "description": "With development: the URI of a development (development.js's development_uri, or a corpus index with one). Alone: its objects are the corpus, with its modifications and enhancements. With root: the development the walk stays in — or a scope (packages, transports, namespace) in its place. An object is inside when its package is in the hierarchy, or when it is in one of the requests and in the namespace."},
+ *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With root and a scope: the development's packages, each with its subpackages (default the root's main package; none for a standard root)."},
+ *     "transports": {"type": "array", "items": {"type": "string"}, "description": "With root and a scope: the development's transport requests (default those in the root's version history, where the set reads one)."},
+ *     "namespace": {"type": "string", "description": "With root and a scope: the development's namespace (default the root's: /NS/, Z or Y; none for standard)."},
  *     "depth": {"type": "integer", "description": "With root: at most this many hops of references (0 reads the root alone); absent, the walk goes on inside the development until it finds no new object (for a standard root: the root, its logical database and what the root calls, and what the logical database calls as outlines)."},
  *     "subpackages": {"type": "boolean", "description": "With package: read its subpackages' objects too (default false)."},
  *     "name": {"type": "string", "description": "The corpus's name, which starts the description of its index, candidates and graphs (default DEVC <package>, or the first object)."}
@@ -1758,12 +1758,12 @@ return {
  *     "written": {"type": "integer"},
  *     "candidates": {"type": "integer"},
  *     "gaps": {"type": "integer"},
- *     "not_read": {"type": "integer"},
+ *     "unread": {"type": "integer"},
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
  *     "next": {"type": "array"}
  *   },
- *   "required": ["index_uri", "overview_uri", "candidates_uri", "objects", "units", "written", "candidates", "gaps", "not_read", "stored_in", "resources", "next"]
+ *   "required": ["index_uri", "overview_uri", "candidates_uri", "objects", "units", "written", "candidates", "gaps", "unread", "stored_in", "resources", "next"]
  * }
  * @calls GetPackageContents
  * @calls GetObjectOutline
@@ -3831,7 +3831,7 @@ const indexUri = await write(
         : {}),
     ...(development !== undefined ? { markers, dropped_requests: droppedRequests } : {}),
     candidates_uri: candidatesUri,
-    not_read: notRead,
+    unread: notRead,
     gaps,
   }),
   \`\${corpus} / corpus index\`,
@@ -3906,7 +3906,7 @@ return {
   written: resources,
   candidates: candidates.length,
   gaps: gaps.length,
-  not_read: notRead.length,
+  unread: notRead.length,
   stored_in: \`Stored in 3 resources of this session; read \${overviewUri} first.\`,
   resources: [
     {
@@ -5456,7 +5456,7 @@ return {
     code: `/**
  * @script excerpt
  * @description Excerpts a corpus's stored code by unit, include, line range or
- * text, reading no SAP; stores them in a session resource, returns its URI.
+ * text, from the stored resources alone; stores them in a session resource, returns its URI.
  * @input {
  *   "type": "object",
  *   "description": "Takes excerpts of a corpus's code from its resources alone, never reading SAP again: the lines of a unit or of an include by range, or every line that holds a text, each line with its include and its line there. With a text and neither unit nor include it searches every unit of the corpus — the search of code already read.",
@@ -5675,10 +5675,10 @@ return {
  *   "properties": {
  *     "index": {"type": "string", "description": "With index: the URI of a corpus index (index_uri): the classes, interfaces, programs and function groups' function modules of its development are the targets (a standard object it read only to explain them — called, or an outline one step outside — is not). Give this or targets."},
  *     "targets": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"]}, "description": "With targets: the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search)."},
- *     "development": {"type": "string", "description": "The URI of the development the walk stays in (development.js's development_uri, or a corpus index with one); default the index's, else the one around the first target, from packages, transports and namespace. A user inside it is followed to the closure; a user outside it is shown with its call site, and its own users are not searched."},
- *     "packages": {"type": "array", "items": {"type": "string"}, "description": "Without development: the development's packages, each with its subpackages (default the first target's main package; none for a standard target)."},
- *     "transports": {"type": "array", "items": {"type": "string"}, "description": "Without development: the development's transport requests (default those in the first target's version history, where the set reads one)."},
- *     "namespace": {"type": "string", "description": "Without development: the development's namespace (default the first target's)."},
+ *     "development": {"type": "string", "description": "The URI of the development the walk stays in (development.js's development_uri, or a corpus index with one); default the index's, else the one around the first target, from packages, transports and namespace — the scope, given in its place. A user inside it is followed to the closure; a user outside it is shown with its call site, and its own users are not searched."},
+ *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With a scope: the development's packages, each with its subpackages (default the first target's main package; none for a standard target)."},
+ *     "transports": {"type": "array", "items": {"type": "string"}, "description": "With a scope: the development's transport requests (default those in the first target's version history, where the set reads one)."},
+ *     "namespace": {"type": "string", "description": "With a scope: the development's namespace (default the first target's)."},
  *     "depth": {"type": "integer", "description": "At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed)."}
  *   },
  *   "anyOf": [{"required": ["index"]}, {"required": ["targets"]}]
@@ -7072,12 +7072,12 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "Resources lists every resource written, each { uri, holds } with one line saying what it holds — per class its overview first, then its definition, its method implementations, its local and test classes, its units for excerpt —, then the interfaces and the index; next says to read each class's overview and to find lines with excerpt. not_read names a class that could not be read, with SAP's words. The overview is plain text; every declaration in it carries its line in the definition resource, and every unit of code the URI of its resource.",
+ *   "description": "Resources lists every resource written, each { uri, holds } with one line saying what it holds — per class its overview first, then its definition, its method implementations, its local and test classes, its units for excerpt —, then the interfaces and the index; next says to read each class's overview and to find lines with excerpt. unread names a class that could not be read, with SAP's words. The overview is plain text; every declaration in it carries its line in the definition resource, and every unit of code the URI of its resource.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
  *     "next": {"type": "array"},
- *     "not_read": {"type": "array"}
+ *     "unread": {"type": "array"}
  *   },
  *   "required": ["stored_in", "resources", "next"]
  * }
@@ -8001,10 +8001,10 @@ const indexUri = await write(
     })),
     interfaces: interfaceList.map((each) => ({
       interface: each.name,
-      ...(each.failed === undefined ? { uri: interfaceUris.get(each.name) } : { not_read: each.failed }),
+      ...(each.failed === undefined ? { uri: interfaceUris.get(each.name) } : { unread: each.failed }),
       implemented_by: implementers.get(each.name) ?? [],
     })),
-    not_read: notRead,
+    unread: notRead,
   }),
   \`\${setName} / corpus index\`,
   'application/json',
@@ -8039,7 +8039,7 @@ return {
       for: 'the lines of the classes that hold a name or a text, each with its unit, include and line — to find a use without reading the code whole',
     },
   ],
-  ...(notRead.length > 0 ? { not_read: notRead } : {}),
+  ...(notRead.length > 0 ? { unread: notRead } : {}),
 };
 `,
   },
@@ -8061,10 +8061,10 @@ return {
  *     "objects": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"]}, "description": "With objects: the objects to read, each { type, name }: type CLAS, INTF, PROG or FUGR (or CLAS/OC, INTF/OI, PROG/P, FUGR/F)."},
  *     "transport": {"type": "string", "description": "With transport: a transport request (or task): its objects are the corpus — one development. An entry for a part of a class reads the class; one for a function module, its function group."},
  *     "root": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"], "description": "With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read."},
- *     "development": {"type": "string", "description": "With development: the URI of a development (development.js's development_uri, or a corpus index with one). Alone: its objects are the corpus, with its modifications and enhancements. With root: the development the walk stays in. An object is inside when its package is in the hierarchy, or when it is in one of the requests and in the namespace."},
- *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With root and no development: the development's packages, each with its subpackages (default the root's main package; none for a standard root)."},
- *     "transports": {"type": "array", "items": {"type": "string"}, "description": "With root and no development: the development's transport requests (default those in the root's version history, where the set reads one)."},
- *     "namespace": {"type": "string", "description": "With root and no development: the development's namespace (default the root's: /NS/, Z or Y; none for standard)."},
+ *     "development": {"type": "string", "description": "With development: the URI of a development (development.js's development_uri, or a corpus index with one). Alone: its objects are the corpus, with its modifications and enhancements. With root: the development the walk stays in — or a scope (packages, transports, namespace) in its place. An object is inside when its package is in the hierarchy, or when it is in one of the requests and in the namespace."},
+ *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With root and a scope: the development's packages, each with its subpackages (default the root's main package; none for a standard root)."},
+ *     "transports": {"type": "array", "items": {"type": "string"}, "description": "With root and a scope: the development's transport requests (default those in the root's version history, where the set reads one)."},
+ *     "namespace": {"type": "string", "description": "With root and a scope: the development's namespace (default the root's: /NS/, Z or Y; none for standard)."},
  *     "depth": {"type": "integer", "description": "With root: at most this many hops of references (0 reads the root alone); absent, the walk goes on inside the development until it finds no new object (for a standard root: the root, its logical database and what the root calls, and what the logical database calls as outlines)."},
  *     "subpackages": {"type": "boolean", "description": "With package: read its subpackages' objects too (default false)."},
  *     "name": {"type": "string", "description": "The corpus's name, which starts the description of its index, candidates and graphs (default DEVC <package>, or the first object)."}
@@ -8083,12 +8083,12 @@ return {
  *     "written": {"type": "integer"},
  *     "candidates": {"type": "integer"},
  *     "gaps": {"type": "integer"},
- *     "not_read": {"type": "integer"},
+ *     "unread": {"type": "integer"},
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
  *     "next": {"type": "array"}
  *   },
- *   "required": ["index_uri", "overview_uri", "candidates_uri", "objects", "units", "written", "candidates", "gaps", "not_read", "stored_in", "resources", "next"]
+ *   "required": ["index_uri", "overview_uri", "candidates_uri", "objects", "units", "written", "candidates", "gaps", "unread", "stored_in", "resources", "next"]
  * }
  * @calls HandlerGet
  * @calls HandlerGetPartial
@@ -10088,7 +10088,7 @@ const indexUri = await write(
         : {}),
     ...(development !== undefined ? { markers, dropped_requests: droppedRequests } : {}),
     candidates_uri: candidatesUri,
-    not_read: notRead,
+    unread: notRead,
     gaps,
   }),
   \`\${corpus} / corpus index\`,
@@ -10163,7 +10163,7 @@ return {
   written: resources,
   candidates: candidates.length,
   gaps: gaps.length,
-  not_read: notRead.length,
+  unread: notRead.length,
   stored_in: \`Stored in 3 resources of this session; read \${overviewUri} first.\`,
   resources: [
     {
@@ -11667,7 +11667,7 @@ return {
     code: `/**
  * @script excerpt
  * @description Excerpts a corpus's stored code by unit, include, line range or
- * text, reading no SAP; stores them in a session resource, returns its URI.
+ * text, from the stored resources alone; stores them in a session resource, returns its URI.
  * @input {
  *   "type": "object",
  *   "description": "Takes excerpts of a corpus's code from its resources alone, never reading SAP again: the lines of a unit or of an include by range, or every line that holds a text, each line with its include and its line there. With a text and neither unit nor include it searches every unit of the corpus — the search of code already read.",
@@ -11886,10 +11886,10 @@ return {
  *   "properties": {
  *     "index": {"type": "string", "description": "With index: the URI of a corpus index (index_uri): the classes, interfaces, programs and function groups' function modules of its development are the targets (a standard object it read only to explain them — called, or an outline one step outside — is not). Give this or targets."},
  *     "targets": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"]}, "description": "With targets: the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search)."},
- *     "development": {"type": "string", "description": "The URI of the development the walk stays in (development.js's development_uri, or a corpus index with one); default the index's, else the one around the first target, from packages, transports and namespace. A user inside it is followed to the closure; a user outside it is shown with its call site, and its own users are not searched."},
- *     "packages": {"type": "array", "items": {"type": "string"}, "description": "Without development: the development's packages, each with its subpackages (default the first target's main package; none for a standard target)."},
- *     "transports": {"type": "array", "items": {"type": "string"}, "description": "Without development: the development's transport requests (default those in the first target's version history, where the set reads one)."},
- *     "namespace": {"type": "string", "description": "Without development: the development's namespace (default the first target's)."},
+ *     "development": {"type": "string", "description": "The URI of the development the walk stays in (development.js's development_uri, or a corpus index with one); default the index's, else the one around the first target, from packages, transports and namespace — the scope, given in its place. A user inside it is followed to the closure; a user outside it is shown with its call site, and its own users are not searched."},
+ *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With a scope: the development's packages, each with its subpackages (default the first target's main package; none for a standard target)."},
+ *     "transports": {"type": "array", "items": {"type": "string"}, "description": "With a scope: the development's transport requests (default those in the first target's version history, where the set reads one)."},
+ *     "namespace": {"type": "string", "description": "With a scope: the development's namespace (default the first target's)."},
  *     "depth": {"type": "integer", "description": "At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed)."}
  *   },
  *   "anyOf": [{"required": ["index"]}, {"required": ["targets"]}]
@@ -13049,7 +13049,7 @@ return stored({ logs, route: 'sql+helper-class', class_name: className, deleted:
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { class?, found_by?, enhancements, not_found?, includes: [{ enhancement, include, lines } or { enhancement, include, missing }], class_name?, deleted? }: with class, the class and how its enhancements were found (sql or class); enhancements the class enhancements read, in name order; not_found those with no include; each include in name order (E, EIMP, EM001, …) with its lines as READ REPORT read them, or why it was missing; the helper class, deleted (absent when SQL found no class enhancement and no class was created). It is stored unit by unit, each include a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the number of includes, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+ *   "description": "The result, JSON { class?, found_by?, enhancements, absent?, includes: [{ enhancement, include, lines } or { enhancement, include, missing }], class_name?, deleted? }: with class, the class and how its enhancements were found (sql or class); enhancements the class enhancements read, in name order; absent those with no include; each include in name order (E, EIMP, EM001, …) with its lines as READ REPORT read them, or why it was missing; the helper class, deleted (absent when SQL found no class enhancement and no class was created). It is stored unit by unit, each include a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the number of includes, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -13060,7 +13060,7 @@ return stored({ logs, route: 'sql+helper-class', class_name: className, deleted:
  *     "class": {"type": "string"},
  *     "found_by": {"enum": ["sql", "class"]},
  *     "enhancements": {"type": "array"},
- *     "not_found": {"type": "array"},
+ *     "absent": {"type": "array"},
  *     "note": {"type": "string"},
  *     "class_name": {"type": "string"},
  *     "deleted": {"type": "boolean"}
@@ -13429,7 +13429,7 @@ const notFound = read.enhancements.filter((name) => !read.includes.some((include
 return stored({
   ...(enhanced === undefined ? {} : { class: enhanced, found_by: found === undefined ? 'class' : 'sql' }),
   enhancements: read.enhancements,
-  ...(notFound.length > 0 ? { not_found: notFound } : {}),
+  ...(notFound.length > 0 ? { absent: notFound } : {}),
   ...(enhanced !== undefined && read.enhancements.length === 0 ? { note: 'the class has no active class enhancement' } : {}),
   includes: read.includes,
   class_name: className,
@@ -15808,8 +15808,8 @@ return stored({ requests: answers, route: 'helper-class', class_name: className,
     name: 'read-version-history',
     code: `/**
  * @script read-version-history
- * @description Reads the version history ADT does not serve and, on request,
- * one version's code; stores it in session resources, returns the index.
+ * @description Reads an object's version history from SAP's version directory
+ * and, on request, one version's code; stores it in session resources, returns the index.
  * @input {
  *   "type": "object",
  *   "description": "Reads the version history ADT does not serve (a package, a view, a message class, an enhancement implementation, a data element or a domain where the version tools list none, …): SVRS_GET_VERSION_DIRECTORY_46 lists the versions and, when asked, one version's code is read — a program include (REPS) with SVRS_GET_REPS_FROM_OBJECT; an enhancement implementation (ENHO), any version, the way SAP's own version compare reads it (CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then GET_DATA): a class enhancement's E and EIMP includes and a summary of what it adds, a hook implementation's sources by position, a BAdI implementation's BAdIs, classes, flags and filter values, an interface enhancement's methods, attributes and events, a function group enhancement's parameters per function module, a Web Dynpro enhancement's controllers, new code and views; a data element (DTED) or a domain (DOMD), any version, with SVRS_GET_VERSION_DTED_40 / SVRS_GET_VERSION_DOMD_40, rendered as text: a data element's domain, type, length, decimals and texts by language (description, short, medium, long and heading labels), a domain's type, length, decimals, conversion exit, value table, descriptions and fixed values with their texts. No tool runs a function module, so all of it runs inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. The executable form of the version-history workaround.",
@@ -17293,7 +17293,7 @@ return stored({ logs, route: 'sql+helper-class', class_name: className, deleted:
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { class?, found_by?, enhancements, not_found?, includes: [{ enhancement, include, lines } or { enhancement, include, missing }], class_name?, deleted? }: with class, the class and how its enhancements were found (sql or class); enhancements the class enhancements read, in name order; not_found those with no include; each include in name order (E, EIMP, EM001, …) with its lines as READ REPORT read them, or why it was missing; the helper class, deleted (absent when SQL found no class enhancement and no class was created). It is stored unit by unit, each include a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the number of includes, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+ *   "description": "The result, JSON { class?, found_by?, enhancements, absent?, includes: [{ enhancement, include, lines } or { enhancement, include, missing }], class_name?, deleted? }: with class, the class and how its enhancements were found (sql or class); enhancements the class enhancements read, in name order; absent those with no include; each include in name order (E, EIMP, EM001, …) with its lines as READ REPORT read them, or why it was missing; the helper class, deleted (absent when SQL found no class enhancement and no class was created). It is stored unit by unit, each include a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the number of includes, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -17304,7 +17304,7 @@ return stored({ logs, route: 'sql+helper-class', class_name: className, deleted:
  *     "class": {"type": "string"},
  *     "found_by": {"enum": ["sql", "class"]},
  *     "enhancements": {"type": "array"},
- *     "not_found": {"type": "array"},
+ *     "absent": {"type": "array"},
  *     "note": {"type": "string"},
  *     "class_name": {"type": "string"},
  *     "deleted": {"type": "boolean"}
@@ -17694,7 +17694,7 @@ const notFound = read.enhancements.filter((name) => !read.includes.some((include
 return stored({
   ...(enhanced === undefined ? {} : { class: enhanced, found_by: found === undefined ? 'class' : 'sql' }),
   enhancements: read.enhancements,
-  ...(notFound.length > 0 ? { not_found: notFound } : {}),
+  ...(notFound.length > 0 ? { absent: notFound } : {}),
   ...(enhanced !== undefined && read.enhancements.length === 0 ? { note: 'the class has no active class enhancement' } : {}),
   includes: read.includes,
   class_name: className,
@@ -20148,8 +20148,8 @@ return stored({ requests: answers, route: 'helper-class', class_name: className,
     name: 'read-version-history',
     code: `/**
  * @script read-version-history
- * @description Reads the version history ADT does not serve and, on request,
- * one version's code; stores it in session resources, returns the index.
+ * @description Reads an object's version history from SAP's version directory
+ * and, on request, one version's code; stores it in session resources, returns the index.
  * @input {
  *   "type": "object",
  *   "description": "Reads the version history ADT does not serve (a package, a view, a message class, an enhancement implementation, a data element or a domain where the version tools list none, …): SVRS_GET_VERSION_DIRECTORY_46 lists the versions and, when asked, one version's code is read — a program include (REPS) with SVRS_GET_REPS_FROM_OBJECT; an enhancement implementation (ENHO), any version, the way SAP's own version compare reads it (CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then GET_DATA): a class enhancement's E and EIMP includes and a summary of what it adds, a hook implementation's sources by position, a BAdI implementation's BAdIs, classes, flags and filter values, an interface enhancement's methods, attributes and events, a function group enhancement's parameters per function module, a Web Dynpro enhancement's controllers, new code and views; a data element (DTED) or a domain (DOMD), any version, with SVRS_GET_VERSION_DTED_40 / SVRS_GET_VERSION_DOMD_40, rendered as text: a data element's domain, type, length, decimals and texts by language (description, short, medium, long and heading labels), a domain's type, length, decimals, conversion exit, value table, descriptions and fixed values with their texts. No tool runs a function module, so all of it runs inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. The executable form of the version-history workaround.",
@@ -21281,7 +21281,7 @@ and a program's include named \`…TOP\`, is read too, as the object's \`declara
 constants and data. A program's logical database is read from its metadata.
 
 It returns \`{ index_uri, overview_uri, candidates_uri, objects, units, written, candidates, gaps,
-not_read, resources, next }\`: the URIs of the corpus index, of its overview and of the dynamic-call
+unread, resources, next }\`: the URIs of the corpus index, of its overview and of the dynamic-call
 candidates, counts, \`resources\` (the three, each with a line saying what it holds) and \`next\` (the
 overview and the root's own resource to read, \`excerpt\`, the graphs and \`impact\` with their
 arguments ready). What it read, object by object and hop by hop, is not in the answer: it is in
@@ -21494,10 +21494,10 @@ macros and the test classes —, once each; then each interface the classes impl
 
 Its declarations are cut by plain code from the statement SAP's outline places each element on: a
 chain's member, a structure from its \`BEGIN OF\` to its \`END OF\`. A class SAP does not answer is named
-in \`not_read\` with SAP's words; an include a class lacks (SAP's 404) is no gap, another refusal is
+in \`unread\` with SAP's words; an include a class lacks (SAP's 404) is no gap, another refusal is
 one in its overview.
 
-It returns \`{ resources, next, not_read? }\`: every resource it wrote with a line saying what it
+It returns \`{ resources, next, unread? }\`: every resource it wrote with a line saying what it
 holds — each class's overview first, then its other resources —, then the interfaces and the index;
 \`next\` reads each overview and runs \`excerpt\` on the index.
 
@@ -21612,9 +21612,9 @@ class was deleted, and names it when it was not. The class runs as your user.
 - **\`transport\`** (optional): the transport request for a package that is not local.
 - Example: \`{ enhancement: 'ZMY_CLASS_ENHANCEMENT' }\`, or \`{ class: 'ZCL_MY_CLASS' }\`.
 
-It returns \`{ class?, found_by?, enhancements, not_found?, note?, includes, class_name?, deleted? }\`:
+It returns \`{ class?, found_by?, enhancements, absent?, note?, includes, class_name?, deleted? }\`:
 each include as \`{ enhancement, include, lines }\` (its lines as \`READ REPORT\` read them) or
-\`{ enhancement, include, missing }\`, in name order; \`not_found\` names an enhancement with no
+\`{ enhancement, include, missing }\`, in name order; \`absent\` names an enhancement with no
 include; with \`class\`, \`found_by\` says whether SQL or the helper class found the enhancements, and
 \`note\` says when the class has none. An enhancement given by name with no include is an error.
 

@@ -44,9 +44,9 @@ class was deleted, and names it when it was not. The class runs as your user.
 - **`transport`** (optional): the transport request for a package that is not local.
 - Example: `{ enhancement: 'ZMY_CLASS_ENHANCEMENT' }`, or `{ class: 'ZCL_MY_CLASS' }`.
 
-It returns `{ class?, found_by?, enhancements, not_found?, note?, includes, class_name?, deleted? }`:
+It returns `{ class?, found_by?, enhancements, absent?, note?, includes, class_name?, deleted? }`:
 each include as `{ enhancement, include, lines }` (its lines as `READ REPORT` read them) or
-`{ enhancement, include, missing }`, in name order; `not_found` names an enhancement with no
+`{ enhancement, include, missing }`, in name order; `absent` names an enhancement with no
 include; with `class`, `found_by` says whether SQL or the helper class found the enhancements, and
 `note` says when the class has none. An enhancement given by name with no include is an error.
 

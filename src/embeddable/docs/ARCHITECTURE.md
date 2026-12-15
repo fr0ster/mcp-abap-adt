@@ -1105,6 +1105,16 @@ await server.start('trial'); // the destination the process serves; undefined: i
   and the capabilities the SDK registered, what `initialize` answers — and `setRequestEra(era)`,
   called once at the pin (default `'legacy'`). The wire constants and `_meta` readers
   (`claimedVersion`, `namesTasksExtension`) are exported from `@mcp-abap-adt/lib/embeddable`.
+- **Script runs as tasks.** On the 2026-07-28 era the registered callback of `RunScript` /
+  `HandlerScriptRun` (`TASK_TOOLS`) runs a call whose `_meta` names the tasks extension inside
+  `runAsTaskRequest`; `answerScriptStarted` then starts the run as `wait: false` does and answers
+  the start document with a server-private marker (`_meta["mcp-abap-adt/script-task"]`, kept by
+  `plainToolAnswer` and `CallAnswer`). The shim answers that call as a task and strips the marker
+  from every other answer; it answers `tasks/get`, `tasks/cancel` and `tasks/update` from the
+  instance's `scriptRunTasks()` — the owner's runs under the instance's session key, the task id
+  the run's handle, a cancel `ScriptRunOwner.cancel` (a stop that never discards), each counted as a
+  call for the idle bound — and names the extension in `server/discover` only where
+  `servesScriptTasks()`. No TTL, no timer.
 
 ### StreamableHttpServer (`@mcp-abap-adt/http`)
 

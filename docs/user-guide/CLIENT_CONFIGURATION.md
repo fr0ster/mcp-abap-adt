@@ -500,6 +500,8 @@ A long read runs as one `RunScript` call that waits (`wait` absent) and answers 
 
 In Codex a long run can be given to a subagent, so the main agent's context is not spent; the subagent's call is bound by `tool_timeout_sec` as well.
 
+A client that speaks MCP 2026-07-28 and names the tasks extension gets a `RunScript` as a task on stdio instead: the call answers at once with the task, and the client polls `tasks/get` until the run ended, so the per-tool limit does not bound the run ([A run as a task](SCRIPT_RUNS.md#a-run-as-a-task)). Claude Code runs a tool call as a task when the server offers the extension (measured on a bench server, 2026-12-15); Codex and Antigravity do not name the extension, and keep the waiting call.
+
 ## Security Considerations
 
 1. **Token Storage**: Never commit tokens to version control. Use environment variables or secure secret management.

@@ -61,6 +61,7 @@ import { FEED_PAGE_MAX } from '../strategies/feedPages';
 import { compactSystemOutputSchema } from '../structuredAnswers/compact';
 import { byVariant } from '../variantDefinition';
 import { exampleCodes, type Left, leftOf, listed, when } from './memberTexts';
+import { isSourcelessName, SOURCELESS } from './sourceless';
 
 /**
  * A compact tool's `object_type`: the members it routes on its variant (a
@@ -444,11 +445,22 @@ const READ_PARTS = [
 ] as const;
 
 const READ_PART_WORDS =
-  'The part to read: source (the source alone), metadata (the ADT metadata document alone), urls (the service and preview URLs), contents (the objects a package holds), fields (the full field list of a table or structure, includes and appends resolved, one call); each object type answers the parts it has, and a part outside them is answered with the list of its parts. Three parts read the repository by ADT address: object_structure (the repository tree of an object, such as a CDS view: its nodes and theirs; object_adt_type*, object_name*), node_structure (object_adt_type*, object_name*, node_id, with_short_descriptions) and virtual_folders (object_search_pattern, preselection, facet_order, with_versions, ignore_short_descriptions). Two parts read an activation run by run_id*: activation_status (its status) and activation_results (the messages it produced). Size returns the source address, bytes, lines, source_hash and etag without its text. Absent: the object itself — its source, or its metadata for a type with no source (PACKAGE, DOMAIN, DATA_ELEMENT, FUNCTION_GROUP, TABLE_TYPE).';
+  'The part to read: source (the source alone), metadata (the ADT metadata document alone), urls (the service and preview URLs), contents (the objects a package holds), fields (the full field list of a table or structure, includes and appends resolved, one call); each object type answers the parts it has, and a part outside them is answered with the list of its parts. Three parts read the repository by ADT address: object_structure (the repository tree of an object, such as a CDS view: its nodes and theirs; object_adt_type*, object_name*), node_structure (object_adt_type*, object_name*, node_id, with_short_descriptions) and virtual_folders (object_search_pattern, preselection, facet_order, with_versions, ignore_short_descriptions). Two parts read an activation run by run_id*: activation_status (its status) and activation_results (the messages it produced). Size returns the source address, bytes, lines, source_hash and etag without its text.';
+
+/** What an absent part reads, naming the types with no source that are offered. */
+function absentPartWords(types: readonly string[]): string {
+  const sourceless = types.filter(isSourcelessName);
+  return sourceless.length > 0
+    ? `Absent: the object itself — its source, or its metadata for a type with no source (${sourceless.join(', ')}).`
+    : 'Absent: the object itself — its source.';
+}
 
 // No schema default: the part a call names none of is the type's
 // (`defaultReadPart`), decided where the type is known.
-const readPartSchema = z.enum(READ_PARTS).optional().describe(READ_PART_WORDS);
+const readPartSchema = z
+  .enum(READ_PARTS)
+  .optional()
+  .describe(`${READ_PART_WORDS} ${absentPartWords([...SOURCELESS])}`);
 
 /** The read types a background read applies to, as its description lists them. */
 const BACKGROUND_READS = [
@@ -649,6 +661,7 @@ export const COMPACT_MAIN_PROGRAMS = {
  * `draft` for the members the draft part reads.
  */
 function readPartFor(
+  members: readonly ReadMember[],
   mainPrograms: readonly ReadMember[],
   draftTypes: readonly ReadMember[],
   scoped?: { readonly names: boolean; readonly codes: boolean },
@@ -695,11 +708,7 @@ function readPartFor(
   return z
     .enum(choices)
     .optional()
-    .describe(
-      words.length === 0
-        ? READ_PART_WORDS
-        : `${READ_PART_WORDS} ${words.join(' ')}`,
-    );
+    .describe([READ_PART_WORDS, absentPartWords(members), ...words].join(' '));
 }
 
 /**
@@ -836,6 +845,7 @@ export function compactGetSchemaWithNamesFor<
     background: properties.background,
     object_type: properties.object_type,
     part: readPartFor(
+      members,
       mainPrograms,
       draftTypes,
       allowUnnamed
@@ -867,6 +877,7 @@ export function compactGetSchemaWithoutNamesFor(
     ...rest,
     background: properties.background,
     part: readPartFor(
+      [],
       mainPrograms,
       draftTypes,
       allowUnnamed ? undefined : { names: false, codes: codes?.length !== 0 },

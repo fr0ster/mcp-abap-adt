@@ -136,6 +136,16 @@ export interface CallRefusal {
 
 const NOT_AVAILABLE = { refused: 'script_run_not_available' } as const;
 
+/**
+ * How `stop` and `cancel` find a run (`lookUp`): held by the owner, or a
+ * reservation stopped as it was held; a kept record no start holds; or not
+ * available.
+ */
+type Found =
+  | { readonly held: 'held' | 'reserved'; readonly run: ScriptRun }
+  | 'kept-ended'
+  | 'not-available';
+
 /** Stops waiting for a start to hold their handle (`heldAfterReservations`). */
 interface AwaitingHold {
   /** The first stop's `stopped_by`. */
@@ -316,70 +326,83 @@ export class ScriptRunOwner implements ScriptRunChildren {
     runs: SessionScriptRuns,
     by: ScriptRunStoppedBy,
   ): Promise<StopAnswer> {
-    let run = this.visible(handle);
-    if (run === undefined) {
-      const kept = await runs.get(handle);
-      if (kept === undefined) return NOT_AVAILABLE;
-      // The store's answer may come after a start took the run (an
-      // asynchronous store): the live run is looked up again, and a held
-      // run is stopped or joined, never discarded as a record.
-      run = this.visible(handle);
-      if (
-        run === undefined &&
-        (kept.state === 'starting' || kept.state === 'running')
-      ) {
-        // A record no start holds yet may be a reservation not yet handed
-        // over: the stop waits for its own handle's.
-        const held = await this.heldAfterReservations(handle, by);
-        if (held !== undefined) {
-          // Stopped as it was held: its own end answers, wherever the
-          // owner keeps it by then.
-          await held.stop(by);
-          return { handle, state: held.terminalState() ?? 'failed' };
-        }
-      }
-      // Ended and not live: discarded.
-      if (run === undefined) return this.discard(handle, runs, undefined);
+    // A held run is found in this tick: a stop decides before any await.
+    const found =
+      this.heldFound(handle, runs) ?? (await this.lookUp(handle, runs, by));
+    if (found === 'not-available') return NOT_AVAILABLE;
+    // Ended and not live: discarded.
+    if (found === 'kept-ended') return this.discard(handle, runs, undefined);
+    const { run } = found;
+    if (found.held === 'held' && run.recorded) {
+      return this.discard(handle, runs, run);
     }
-    if (!sameSession(run, runs)) return NOT_AVAILABLE;
-    if (run.recorded) return this.discard(handle, runs, run);
+    // Stopped, or joined; a reservation stopped as it was held: its own end
+    // answers, wherever the owner keeps it by then.
     await run.stop(by);
     return { handle, state: run.terminalState() ?? 'failed' };
   }
 
   /**
    * Cancels the session's run `handle` (a task's `tasks/cancel`, spec §3):
-   * found as `stop` finds it — held, kept, or a reservation not yet held —;
-   * a run a stop still changes is stopped (`stopped_by` `stop`: its
-   * sub-runs too, its cleanup run) and answered `stopped`, a run already
-   * stopping is joined and answered `stopped`; an ended run — kept, or in
-   * its cleanup after its script ended — answers `ended` and is never
-   * discarded. `not-available`: an unknown handle and another session's
-   * alike.
+   * found as `stop` finds it (`lookUp`); a run a stop still changes is
+   * stopped (`stopped_by` `stop`: its sub-runs too, its cleanup run) and
+   * answered `stopped`, a run already stopping is joined and answered
+   * `stopped`; an ended run — kept, or in its cleanup after its script
+   * ended — answers `ended` and is never discarded. `not-available`: an
+   * unknown handle and another session's alike.
    */
   async cancel(
     handle: string,
     runs: SessionScriptRuns,
   ): Promise<'stopped' | 'ended' | 'not-available'> {
-    let run = this.visible(handle);
-    if (run === undefined) {
-      const kept = await runs.get(handle);
-      if (kept === undefined) return 'not-available';
-      // As in `stop`: the store's answer may come after a start took it,
-      // or before a start holds a reservation it already shows.
-      run = this.visible(handle);
-      if (
-        run === undefined &&
-        (kept.state === 'starting' || kept.state === 'running')
-      ) {
-        run = await this.heldAfterReservations(handle, 'stop');
-      }
-      if (run === undefined) return 'ended';
+    const found =
+      this.heldFound(handle, runs) ?? (await this.lookUp(handle, runs, 'stop'));
+    if (found === 'not-available' || found === 'kept-ended') {
+      return found === 'kept-ended' ? 'ended' : found;
     }
-    if (!sameSession(run, runs)) return 'not-available';
-    if (run.recorded) return 'ended';
+    const { run } = found;
+    if (found.held === 'held' && run.recorded) return 'ended';
     await run.stop('stop');
     return run.terminalState() === 'stopped' ? 'stopped' : 'ended';
+  }
+
+  /**
+   * The session's run `handle` as `stop` and `cancel` find it (spec §2.3),
+   * once no held run answered (`heldFound`): the store is read, and an
+   * asynchronous store may answer before or after a start takes the run, so
+   * the live run is looked up again (`heldFound`); a record the store shows
+   * `starting` or `running` that no start holds yet may be a reservation not
+   * yet handed over, awaited (`heldAfterReservations`, stopped `by` as it is
+   * held: `reserved`); else a kept record no start holds (`kept-ended`).
+   * `not-available`: an unknown handle and another session's alike.
+   */
+  private async lookUp(
+    handle: string,
+    runs: SessionScriptRuns,
+    by: ScriptRunStoppedBy,
+  ): Promise<Found> {
+    const kept = await runs.get(handle);
+    if (kept === undefined) return 'not-available';
+    const held = this.heldFound(handle, runs);
+    if (held !== undefined) return held;
+    if (kept.state === 'starting' || kept.state === 'running') {
+      const run = await this.heldAfterReservations(handle, by);
+      if (run !== undefined) return { held: 'reserved', run };
+    }
+    return 'kept-ended';
+  }
+
+  /**
+   * The held run `handle`, synchronously: `held` when it is the caller's,
+   * `not-available` when another session's; `undefined` when none is held.
+   */
+  private heldFound(
+    handle: string,
+    runs: SessionScriptRuns,
+  ): Found | undefined {
+    const run = this.visible(handle);
+    if (run === undefined) return undefined;
+    return sameSession(run, runs) ? { held: 'held', run } : 'not-available';
   }
 
   /**

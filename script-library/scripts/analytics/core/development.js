@@ -490,14 +490,13 @@ function plainName(text, extra) {
 
 /**
  * The rows of an SQL read (the set's), or undefined where the set serves
- * none or it answers an error: the caller then does without it. On session
- * key `key`, 0 by default.
+ * none or it answers an error: the caller then does without it.
  */
-async function sqlRows(sql, rows, key = 0) {
+async function sqlRows(sql, rows) {
   const answer = await mcp.call(
     'GetSqlQuery',
     { sql_query: sql, row_number: rows, detail: 'medium' },
-    { session: key },
+    { session: 0 },
   );
   if (answer.isError) return undefined;
   const structured = answer.structuredContent?.answer;
@@ -597,36 +596,19 @@ async function enhancementFacts(names) {
   const named = names.filter((name) => plainName(name, '_/'));
   if (named.length === 0) return facts;
   const list = named.map((name) => `'${name}'`).join(', ');
-  // The three reads need nothing of each other: at once, on keys 0, 1 and 2.
-  const reads = await Promise.all(
-    [
-      sqlRows(`SELECT enhname, enhtooltype FROM enhheader WHERE version = 'A' AND enhname IN ( ${list} )`, named.length, 0),
-      sqlRows(
-        `SELECT enhname, obj_type, obj_name, elemusage FROM enhobj WHERE version = 'A' AND enhname IN ( ${list} )`,
-        named.length * 50,
-        Math.min(1, lastKey),
-      ),
-      sqlRows(
-        `SELECT enhname, badi_name, class_name FROM badi_impl WHERE enhname IN ( ${list} )`,
-        named.length * 50,
-        Math.min(2, lastKey),
-      ),
-    ].map((read) =>
-      read.then(
-        (value) => ({ value }),
-        (error) => ({ error }),
-      ),
-    ),
+  const headers = await sqlRows(
+    `SELECT enhname, enhtooltype FROM enhheader WHERE version = 'A' AND enhname IN ( ${list} )`,
+    named.length,
   );
-  /** A read's rows, or what it threw, judged in the order one read after the other would. */
-  const rowsOf = (read) => {
-    if ('error' in read) throw read.error;
-    return read.value;
-  };
-  const headers = rowsOf(reads[0]);
   if (headers === undefined) return undefined;
-  const objects = rowsOf(reads[1]);
-  const badis = rowsOf(reads[2]);
+  const objects = await sqlRows(
+    `SELECT enhname, obj_type, obj_name, elemusage FROM enhobj WHERE version = 'A' AND enhname IN ( ${list} )`,
+    named.length * 50,
+  );
+  const badis = await sqlRows(
+    `SELECT enhname, badi_name, class_name FROM badi_impl WHERE enhname IN ( ${list} )`,
+    named.length * 50,
+  );
   if (objects === undefined || badis === undefined) return undefined;
   for (const name of named) facts.set(name, { tool: null, objects: [], badis: [] });
   const of = (row) => facts.get(String(row.ENHNAME ?? '').toUpperCase());
@@ -853,82 +835,73 @@ function addMember(type, name, pkg, request) {
   return member;
 }
 
-// The members (the package contents, the requests' entries) with their
-// enhancements' facts, and the modifications read by their marks, need
-// nothing of each other: the two run side by side, the contents on the last
-// key. The modifications become members after the others, as one after the
-// other would add them.
-async function membersAndEnhancements() {
-  // The package hierarchy's objects, in one read of its packages' contents.
-  if (development.packages.size > 0) {
-    const contents = await call(
-      'GetPackageContents',
-      { package_names: [...development.packages], detail: 'medium' },
-      lastKey,
-    );
-    for (const listing of contents.packages ?? []) {
-      for (const item of listing.items ?? []) {
-        if (item.is_package) continue;
-        addMember(
-          String(item.object_type ?? ''),
-          String(item.object_name ?? '').toUpperCase(),
-          typeof item.package === 'string' ? item.package : listing.package_name,
-        );
-      }
-    }
-  }
-
-  // The requests' entries: an object of the hierarchy gets its requests; one
-  // outside it is a member when it is in the namespace. A part of a class is
-  // its class; another entry keeps its own type.
-  for (const entry of requestEntries) {
-    const type =
-      entry.pgmid === 'LIMU' && CLASS_PARTS.has(entry.type)
-        ? 'CLAS/OC'
-        : entry.pgmid === 'R3TR'
-          ? (READ_TYPES[entry.type] ?? entry.type)
-          : `${entry.pgmid} ${entry.type}`;
-    const name = entry.pgmid === 'LIMU' && CLASS_PARTS.has(entry.type) ? entry.name.slice(0, 30).trim() : entry.name;
-    const inNamespace = development.namespace !== undefined && name.startsWith(development.namespace);
-    if (members.has(`${type.slice(0, 4)} ${name}`) || inNamespace) addMember(type, name, undefined, entry.request);
-  }
-
-  // ---- the enhancements: which tool, what they enhance -----------------------------
-
-  const enhancements = [...members.values()].filter((member) => member.kind === 'enhancement');
-  if (enhancements.length > 0) {
-    const facts = await enhancementFacts(enhancements.map((member) => member.object_name));
-    if (facts === undefined) {
-      modificationGaps.push({
-        code: 'enhancement_kinds_unread',
-        message: 'no SQL read: which enhancement implementations are class enhancements, and what each enhances, is not known',
-      });
-    } else {
-      for (const member of enhancements) {
-        const each = facts.get(member.object_name);
-        if (each === undefined) continue;
-        member.tool = each.tool;
-        member.objects = each.objects;
-        member.badis = each.badis;
-        member.changes = changedBy(each);
-        if (each.tool !== 'CLASENH') continue;
-        modificationGaps.push({
-          object_type: 'ENHO',
-          object_name: member.object_name,
-          code: 'enhancement_unread',
-          message: 'a class enhancement: no tool reads its code',
-        });
-      }
+// The package hierarchy's objects, in one read of its packages' contents.
+if (development.packages.size > 0) {
+  const contents = await call(
+        'GetPackageContents',
+        { package_names: [...development.packages], detail: 'medium' },
+    0,
+  );
+  for (const listing of contents.packages ?? []) {
+    for (const item of listing.items ?? []) {
+      if (item.is_package) continue;
+      addMember(
+        String(item.object_type ?? ''),
+        String(item.object_name ?? '').toUpperCase(),
+        typeof item.package === 'string' ? item.package : listing.package_name,
+      );
     }
   }
 }
 
-const [, modified] = await together([membersAndEnhancements(), modifiedSources()]);
+// The requests' entries: an object of the hierarchy gets its requests; one
+// outside it is a member when it is in the namespace. A part of a class is
+// its class; another entry keeps its own type.
+for (const entry of requestEntries) {
+  const type =
+    entry.pgmid === 'LIMU' && CLASS_PARTS.has(entry.type)
+      ? 'CLAS/OC'
+      : entry.pgmid === 'R3TR'
+        ? (READ_TYPES[entry.type] ?? entry.type)
+        : `${entry.pgmid} ${entry.type}`;
+  const name = entry.pgmid === 'LIMU' && CLASS_PARTS.has(entry.type) ? entry.name.slice(0, 30).trim() : entry.name;
+  const inNamespace = development.namespace !== undefined && name.startsWith(development.namespace);
+  if (members.has(`${type.slice(0, 4)} ${name}`) || inNamespace) addMember(type, name, undefined, entry.request);
+}
+
+// ---- the enhancements: which tool, what they enhance -----------------------------
+
+const enhancements = [...members.values()].filter((member) => member.kind === 'enhancement');
+if (enhancements.length > 0) {
+  const facts = await enhancementFacts(enhancements.map((member) => member.object_name));
+  if (facts === undefined) {
+    modificationGaps.push({
+      code: 'enhancement_kinds_unread',
+      message: 'no SQL read: which enhancement implementations are class enhancements, and what each enhances, is not known',
+    });
+  } else {
+    for (const member of enhancements) {
+      const each = facts.get(member.object_name);
+      if (each === undefined) continue;
+      member.tool = each.tool;
+      member.objects = each.objects;
+      member.badis = each.badis;
+      member.changes = changedBy(each);
+      if (each.tool !== 'CLASENH') continue;
+      modificationGaps.push({
+        object_type: 'ENHO',
+        object_name: member.object_name,
+        code: 'enhancement_unread',
+        message: 'a class enhancement: no tool reads its code',
+      });
+    }
+  }
+}
 
 // ---- the modifications, by their marks -------------------------------------------
 
 const boundary = [];
-for (const { object, own, foreign } of modified) {
+for (const { object, own, foreign } of await modifiedSources()) {
   if (own.length > 0) {
     const member = addMember(object.type, object.name, undefined, undefined);
     member.kind = 'modification';

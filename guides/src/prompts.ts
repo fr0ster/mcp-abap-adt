@@ -628,11 +628,14 @@ function runsScript(link: Link): boolean {
  * script of the model's own (owner, 2026-12-15): tiny's model calls no
  * ABAP tool, its scripts do. Each is shown where its tools are a script's
  * on this set (`run` checks them for a script), never a step the library
- * script takes (one needing a script or a script run).
+ * script takes (one needing a script or a script run) nor one worded as a
+ * script of its own (`inScript`: a script inside a script).
  */
 function scriptCallLines(run: Links, page: Page): string[] {
   return page.steps.flatMap((step) => {
     const needs = step.needs ?? [];
+    // A step worded as a script of its own is not one call of a script.
+    if (step.inScript === true) return [];
     if (!needs.some(namesTool) || needs.some(runsScript)) return [];
     const line = stepLine(run, step);
     return line === undefined

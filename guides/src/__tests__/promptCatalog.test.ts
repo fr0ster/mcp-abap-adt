@@ -693,6 +693,10 @@ describe('the prompt catalog', () => {
     );
     assert.ok(denied.some((line) => line.includes('`GetWhereUsed`')));
     assert.deepEqual(await lines({}, fullToolSet), []);
+    // No step worded as a script of its own: no script inside a script.
+    for (const line of tiny) {
+      assert.ok(!line.includes('one script'), line);
+    }
   });
 
   it('a page is takeable where a step it shows names a served tool, tool hint or workaround; words alone are not', async () => {
@@ -783,5 +787,54 @@ describe('the prompt catalog', () => {
       }
     }
     assert.ok(read > 50, `${read} tools prompts read`);
+  });
+
+  it('debug and change-activate tools prompts reach their answer call by call: write and activate, listen, attach and the stack', async () => {
+    const textOf = async (set: Parameters<typeof viewOf>[0], name: string) =>
+      renderInstruction(
+        promptNamed(promptsOf(await viewOf(set)), name).instruction({
+          object: 'ZCL_A',
+        }),
+      );
+    const core = {
+      debug: await textOf(fullToolSet, 'support-debug'),
+      change: await textOf(fullToolSet, 'development-change-activate'),
+    };
+    for (const tool of [
+      '`DebugStartListener`',
+      '`DebugWait`',
+      '`DebugGetStack`',
+      '`DebugGetVariables`',
+      '`DebugStep`',
+      '`DebugStop`',
+    ]) {
+      assert.ok(core.debug.includes(tool), `${tool}\n${core.debug}`);
+    }
+    assert.ok(core.change.includes('`ActivateObjects`'), core.change);
+    // The write: any update tool of the type (the hints name them).
+    assert.ok(
+      core.change.includes('Call by call: write the change'),
+      core.change,
+    );
+    const compact = {
+      debug: await textOf(compactSet, 'support-debug'),
+      change: await textOf(compactSet, 'development-change-activate'),
+    };
+    for (const tool of [
+      '`HandlerDebugSession` `listen`',
+      '`HandlerDebugSession` `attach`',
+      '`HandlerDebugMaintain` `getStack`',
+      '`HandlerDebugStep`',
+      '`HandlerDebugSession` `end`',
+    ]) {
+      assert.ok(compact.debug.includes(tool), `${tool}\n${compact.debug}`);
+    }
+    for (const tool of [
+      '`HandlerLock`',
+      '`HandlerUpdate`',
+      '`HandlerActivate`',
+    ]) {
+      assert.ok(compact.change.includes(tool), `${tool}\n${compact.change}`);
+    }
   });
 });

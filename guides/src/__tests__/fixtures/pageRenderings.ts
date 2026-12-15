@@ -10,7 +10,9 @@
  * use cases with the chain step beside the library re-recorded when that
  * step named its own set's run tool alone (2026-12-15). find-usages
  * re-recorded when its first step's script advice became a step of its
- * own, left out of the tools prompt (owner, 2026-12-15).
+ * own, left out of the tools prompt (owner, 2026-12-15). change-activate
+ * and debug re-recorded when each gained its call-by-call steps beside the
+ * one-script ones (review ruling, 2026-12-15).
  */
 export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'core library mcp-abap://guide/index':
@@ -52,13 +54,13 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'core library mcp-abap://guide/usecase/analytics/document-development':
     '49dfcc5cff1e2d29f019952dc607eb64ab439c40bf8101492cd31bbb969e8136',
   'core library mcp-abap://guide/usecase/development/change-activate':
-    'f9efa272c8748fc4cd3dfddc835360d54ec6a12ac9cf01235738a6068061eb5c',
+    '80d689b03fffaa3bffc7b5e3c56a14c9730c592181c7cb3a4e9de23faed1cd9c',
   'core library mcp-abap://guide/usecase/development/create-rap':
     '9bf40b041744e789c1279fbc1e6cd96ba5a613b06859a4b71845530ca63f6c8b',
   'core library mcp-abap://guide/usecase/development/run-class-or-fm':
     '0960e7fd71ab27532299b169b3a535006199a28979f01a5821b208715535777f',
   'core library mcp-abap://guide/usecase/support/debug':
-    'e93d954360055b17b1c092e319e9b5b1b69a10ae5f270504bcbd73c5bf146ee7',
+    '104e8e88fa32fc8e7edc45231376b15e0387f0d1aa8e7ee2acba29220ee853b4',
   'core library mcp-abap://guide/usecase/support/dump-analysis':
     'ab7529d679189e83ebf2a687f26c2920b85e9397629d247d34087c0f07b09da4',
   'core library mcp-abap://guide/usecase/support/trace-profile':
@@ -118,13 +120,13 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'core alone mcp-abap://guide/usecase/analytics/document-development':
     '4d06f91145f08d77f01bce2821a04f43b470d4f806125ef92bb4356e9c9d4c3e',
   'core alone mcp-abap://guide/usecase/development/change-activate':
-    'f9efa272c8748fc4cd3dfddc835360d54ec6a12ac9cf01235738a6068061eb5c',
+    '80d689b03fffaa3bffc7b5e3c56a14c9730c592181c7cb3a4e9de23faed1cd9c',
   'core alone mcp-abap://guide/usecase/development/create-rap':
     '9bf40b041744e789c1279fbc1e6cd96ba5a613b06859a4b71845530ca63f6c8b',
   'core alone mcp-abap://guide/usecase/development/run-class-or-fm':
     '0960e7fd71ab27532299b169b3a535006199a28979f01a5821b208715535777f',
   'core alone mcp-abap://guide/usecase/support/debug':
-    'e93d954360055b17b1c092e319e9b5b1b69a10ae5f270504bcbd73c5bf146ee7',
+    '104e8e88fa32fc8e7edc45231376b15e0387f0d1aa8e7ee2acba29220ee853b4',
   'core alone mcp-abap://guide/usecase/support/dump-analysis':
     'de87167ceb7faabd6e5423a2325cda71904d3a4eca704906c5145344416af29e',
   'core alone mcp-abap://guide/usecase/support/trace-profile':
@@ -264,13 +266,13 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'compact library mcp-abap://guide/usecase/analytics/document-development':
     '1a864ed816b1135e50e73994555656955d5424d99f78e3290857da54795c27bb',
   'compact library mcp-abap://guide/usecase/development/change-activate':
-    'fa9b897302f9830e1dfcabcbf290954e7bb78d9d0cccf3d033c6c37ba9fdef9e',
+    'b8248895f0345140540465b16bed3781808fc278bf5369fc692ec3df0aa1b987',
   'compact library mcp-abap://guide/usecase/development/create-rap':
     '3c73a014b8de901223236fa8f2f2415f713fa1a41322611f87cb8183ffdb538f',
   'compact library mcp-abap://guide/usecase/development/run-class-or-fm':
     'a1ad8bbd1aa1f8b34723ae26d3ceeca1bd82c253da5665538d884a804392b44e',
   'compact library mcp-abap://guide/usecase/support/debug':
-    'cf2e07bcab2ee97a3227973de2821cf586ddffa74620fa5575aab93efefc3e7f',
+    '62e82fa31f54646ac0a3052d0cbee8c7031292a92cd7619a8331d08e445fee96',
   'compact library mcp-abap://guide/usecase/support/dump-analysis':
     '5aa20a206e405934e8b5f3a839901010ba88ae945baa934a275bd6a6ff71e258',
   'compact library mcp-abap://guide/usecase/support/trace-profile':
@@ -330,13 +332,13 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'compact alone mcp-abap://guide/usecase/analytics/document-development':
     '4d06f91145f08d77f01bce2821a04f43b470d4f806125ef92bb4356e9c9d4c3e',
   'compact alone mcp-abap://guide/usecase/development/change-activate':
-    'fa9b897302f9830e1dfcabcbf290954e7bb78d9d0cccf3d033c6c37ba9fdef9e',
+    'b8248895f0345140540465b16bed3781808fc278bf5369fc692ec3df0aa1b987',
   'compact alone mcp-abap://guide/usecase/development/create-rap':
     '3c73a014b8de901223236fa8f2f2415f713fa1a41322611f87cb8183ffdb538f',
   'compact alone mcp-abap://guide/usecase/development/run-class-or-fm':
     'a1ad8bbd1aa1f8b34723ae26d3ceeca1bd82c253da5665538d884a804392b44e',
   'compact alone mcp-abap://guide/usecase/support/debug':
-    'cf2e07bcab2ee97a3227973de2821cf586ddffa74620fa5575aab93efefc3e7f',
+    '62e82fa31f54646ac0a3052d0cbee8c7031292a92cd7619a8331d08e445fee96',
   'compact alone mcp-abap://guide/usecase/support/dump-analysis':
     'b34658646fce345b43cd80834888b2cadb80d1001d794d8c79ebc229f00e90c7',
   'compact alone mcp-abap://guide/usecase/support/trace-profile':
@@ -472,13 +474,13 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny library mcp-abap://guide/usecase/analytics/document-development':
     '49dfcc5cff1e2d29f019952dc607eb64ab439c40bf8101492cd31bbb969e8136',
   'tiny library mcp-abap://guide/usecase/development/change-activate':
-    'f9efa272c8748fc4cd3dfddc835360d54ec6a12ac9cf01235738a6068061eb5c',
+    '80d689b03fffaa3bffc7b5e3c56a14c9730c592181c7cb3a4e9de23faed1cd9c',
   'tiny library mcp-abap://guide/usecase/development/create-rap':
     '9bf40b041744e789c1279fbc1e6cd96ba5a613b06859a4b71845530ca63f6c8b',
   'tiny library mcp-abap://guide/usecase/development/run-class-or-fm':
     '0960e7fd71ab27532299b169b3a535006199a28979f01a5821b208715535777f',
   'tiny library mcp-abap://guide/usecase/support/debug':
-    'e93d954360055b17b1c092e319e9b5b1b69a10ae5f270504bcbd73c5bf146ee7',
+    '104e8e88fa32fc8e7edc45231376b15e0387f0d1aa8e7ee2acba29220ee853b4',
   'tiny library mcp-abap://guide/usecase/support/dump-analysis':
     'ab7529d679189e83ebf2a687f26c2920b85e9397629d247d34087c0f07b09da4',
   'tiny library mcp-abap://guide/usecase/support/trace-profile':
@@ -1112,13 +1114,13 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny alone mcp-abap://guide/usecase/analytics/document-development':
     '4d06f91145f08d77f01bce2821a04f43b470d4f806125ef92bb4356e9c9d4c3e',
   'tiny alone mcp-abap://guide/usecase/development/change-activate':
-    'f9efa272c8748fc4cd3dfddc835360d54ec6a12ac9cf01235738a6068061eb5c',
+    '80d689b03fffaa3bffc7b5e3c56a14c9730c592181c7cb3a4e9de23faed1cd9c',
   'tiny alone mcp-abap://guide/usecase/development/create-rap':
     '9bf40b041744e789c1279fbc1e6cd96ba5a613b06859a4b71845530ca63f6c8b',
   'tiny alone mcp-abap://guide/usecase/development/run-class-or-fm':
     '0960e7fd71ab27532299b169b3a535006199a28979f01a5821b208715535777f',
   'tiny alone mcp-abap://guide/usecase/support/debug':
-    'e93d954360055b17b1c092e319e9b5b1b69a10ae5f270504bcbd73c5bf146ee7',
+    '104e8e88fa32fc8e7edc45231376b15e0387f0d1aa8e7ee2acba29220ee853b4',
   'tiny alone mcp-abap://guide/usecase/support/dump-analysis':
     'de87167ceb7faabd6e5423a2325cda71904d3a4eca704906c5145344416af29e',
   'tiny alone mcp-abap://guide/usecase/support/trace-profile':
@@ -2368,13 +2370,13 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http library mcp-abap://guide/usecase/analytics/document-development':
     '49dfcc5cff1e2d29f019952dc607eb64ab439c40bf8101492cd31bbb969e8136',
   'tiny-http library mcp-abap://guide/usecase/development/change-activate':
-    'f9efa272c8748fc4cd3dfddc835360d54ec6a12ac9cf01235738a6068061eb5c',
+    '80d689b03fffaa3bffc7b5e3c56a14c9730c592181c7cb3a4e9de23faed1cd9c',
   'tiny-http library mcp-abap://guide/usecase/development/create-rap':
     '9bf40b041744e789c1279fbc1e6cd96ba5a613b06859a4b71845530ca63f6c8b',
   'tiny-http library mcp-abap://guide/usecase/development/run-class-or-fm':
     '0960e7fd71ab27532299b169b3a535006199a28979f01a5821b208715535777f',
   'tiny-http library mcp-abap://guide/usecase/support/debug':
-    'e93d954360055b17b1c092e319e9b5b1b69a10ae5f270504bcbd73c5bf146ee7',
+    '104e8e88fa32fc8e7edc45231376b15e0387f0d1aa8e7ee2acba29220ee853b4',
   'tiny-http library mcp-abap://guide/usecase/support/dump-analysis':
     'ab7529d679189e83ebf2a687f26c2920b85e9397629d247d34087c0f07b09da4',
   'tiny-http library mcp-abap://guide/usecase/support/trace-profile':
@@ -3008,13 +3010,13 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http alone mcp-abap://guide/usecase/analytics/document-development':
     '4d06f91145f08d77f01bce2821a04f43b470d4f806125ef92bb4356e9c9d4c3e',
   'tiny-http alone mcp-abap://guide/usecase/development/change-activate':
-    'f9efa272c8748fc4cd3dfddc835360d54ec6a12ac9cf01235738a6068061eb5c',
+    '80d689b03fffaa3bffc7b5e3c56a14c9730c592181c7cb3a4e9de23faed1cd9c',
   'tiny-http alone mcp-abap://guide/usecase/development/create-rap':
     '9bf40b041744e789c1279fbc1e6cd96ba5a613b06859a4b71845530ca63f6c8b',
   'tiny-http alone mcp-abap://guide/usecase/development/run-class-or-fm':
     '0960e7fd71ab27532299b169b3a535006199a28979f01a5821b208715535777f',
   'tiny-http alone mcp-abap://guide/usecase/support/debug':
-    'e93d954360055b17b1c092e319e9b5b1b69a10ae5f270504bcbd73c5bf146ee7',
+    '104e8e88fa32fc8e7edc45231376b15e0387f0d1aa8e7ee2acba29220ee853b4',
   'tiny-http alone mcp-abap://guide/usecase/support/dump-analysis':
     'de87167ceb7faabd6e5423a2325cda71904d3a4eca704906c5145344416af29e',
   'tiny-http alone mcp-abap://guide/usecase/support/trace-profile':

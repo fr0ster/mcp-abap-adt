@@ -77,6 +77,15 @@ export const LISTEN = tool(
   'listen',
 );
 export const DEBUG_WAIT = tool('DebugWait', undefined);
+export const STACK = tool('DebugGetStack', 'HandlerDebugMaintain', 'getStack');
+export const VARIABLES = tool(
+  'DebugGetVariables',
+  'HandlerDebugMaintain',
+  'getVariables',
+);
+export const DEBUG_STEP = tool('DebugStep', 'HandlerDebugStep');
+/** Ends debugging: core stops the debugger, compact ends the debug state. */
+export const DEBUG_END = tool('DebugStop', 'HandlerDebugSession', 'end');
 export const ATTACH = tool(undefined, 'HandlerDebugSession', 'attach');
 export const TRACES = tool(
   'RuntimeListProfilerTraceFiles',

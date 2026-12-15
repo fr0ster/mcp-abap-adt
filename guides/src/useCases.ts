@@ -15,6 +15,8 @@ import {
   CREATE_BDEF,
   CREATE_SRVB,
   CREATE_SRVD,
+  DEBUG_END,
+  DEBUG_STEP,
   DEBUG_WAIT,
   DUMP,
   DUMPS,
@@ -25,11 +27,13 @@ import {
   RUN_CLASS,
   RUN_PROGRAM,
   SEARCH_SOURCE,
+  STACK,
   TRACE_VIEW,
   TRACES,
   TRANSPORTS,
   UNIT_TEST,
   UPDATE,
+  VARIABLES,
   WHERE_USED,
   WRITE_ANY,
 } from './pageTools.js';
@@ -274,6 +278,16 @@ export const USE_CASES: readonly UseCase[] = [
         inScript: true,
       },
       {
+        only: 'core',
+        text: 'Call by call: write the change with the update tool of its type, check it, then activate it together with its related objects in one activation. Stop at the first failed call: no activation after a failed write.',
+        needs: [WRITE_ANY, ACTIVATE_GROUP],
+      },
+      {
+        only: 'compact',
+        text: 'Call by call: lock the object, write the change with the lock handle, check it, activate it together with its related objects, and unlock it — also after a failed call. Stop at the first failed call: no activation after a failed write.',
+        needs: [LOCK, UPDATE, ACTIVATE_GROUP],
+      },
+      {
         text: 'Run the unit tests of what you changed and of its users.',
         needs: [UNIT_TEST],
       },
@@ -391,6 +405,18 @@ export const USE_CASES: readonly UseCase[] = [
         needs: [LISTEN, ATTACH],
         unless: [TWO_KEYS],
         inScript: true,
+      },
+      {
+        only: 'core',
+        text: 'Call by call: start listening; then make two calls at once — wait for the debuggee, and start the code by a separate call without awaiting it first. When it stops, read the stack and the variables that matter, step, then stop the debugger.',
+        needs: [LISTEN, DEBUG_WAIT],
+        see: [STACK, VARIABLES, DEBUG_STEP, DEBUG_END],
+      },
+      {
+        only: 'compact',
+        text: 'Call by call: listen, and start the code by a separate call without awaiting the listen first. The listen answers a `debuggee_id`: attach to it, then read the stack and the variables that matter and step; end the debug state at the end.',
+        needs: [LISTEN, ATTACH],
+        see: [STACK, VARIABLES, DEBUG_STEP, DEBUG_END],
       },
       {
         text: 'Start the code with the run tools, or with a helper class when there is no tool to start it.',

@@ -102,12 +102,6 @@ export const scriptSavedRun: Note = new Note(
   'Where the resource tools are available, a program that may run again is better saved once as a script and run by its uri as script_uri than sent again through the context; args carry what changes between runs.',
 );
 
-/** RunScript: a library script answers through the session's resources. */
-export const scriptLibraryResult: Note = new Note(
-  minted,
-  'A library script hands its result over through resources: it stores the data in session resources and names them, each with what it holds, and the next steps.',
-);
-
 /**
  * RunScript: how many SAP sessions a run has on this server and how a
  * call names one — the owner's bound, stated per server.

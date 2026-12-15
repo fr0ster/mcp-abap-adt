@@ -55,7 +55,7 @@ const KIND_WORDS: Readonly<Record<GuideKind, string>> = {
     'a tool hint for one object class: what each tool is for, what saves tokens, its pitfalls',
   workaround: 'what no tool does, and how a script does it',
   library:
-    'a catalog of ready scripts, each run by its URI, its result returned through resources',
+    'a catalog of ready scripts, each with its args and what it returns, run by its URI',
   scripts: 'how to work here: the index, the tool search, scripts first',
   tool: 'the arguments and the result of a tool only scripts call',
 };

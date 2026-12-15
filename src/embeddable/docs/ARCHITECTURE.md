@@ -1096,6 +1096,15 @@ await server.start('trial'); // the destination the process serves; undefined: i
   `inspection_only` before any connection is built.
 - **No retry of a login.** A login ends with its result, the server (the bound, the shutdown) or
   the session — never by another call's cancel — so a request that joined it answers its outcome.
+- **The 2026-07-28 era.** `start` wraps its transport in server-runtime's shim (`ModernEraShim`)
+  unless `protocol: 'legacy'` (`--protocol legacy`): the connection's first deciding request pins
+  its era — `initialize` the earlier ones, served byte for byte as before; `server/discover` or a
+  `_meta` claim of `2026-07-28` the new one, where the shim answers `server/discover` and stamps
+  the SDK's results. The bounded stdio transport stays inside it. The shim asks the instance two
+  things, both on `BaseMcpServer` for any host: `discovery()` — its `serverInfo`, `instructions`
+  and the capabilities the SDK registered, what `initialize` answers — and `setRequestEra(era)`,
+  called once at the pin (default `'legacy'`). The wire constants and `_meta` readers
+  (`claimedVersion`, `namesTasksExtension`) are exported from `@mcp-abap-adt/lib/embeddable`.
 
 ### StreamableHttpServer (`@mcp-abap-adt/http`)
 

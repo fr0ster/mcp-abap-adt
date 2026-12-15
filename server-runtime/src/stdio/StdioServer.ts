@@ -22,6 +22,7 @@ import {
   type InstanceEnvelopes,
   type LeftoverSessions,
   type LineMatchStrategy,
+  type ProtocolOption,
   type ReadBufferSettings,
   type ResolvedConnection,
   type ResourceProvider,
@@ -48,6 +49,7 @@ import {
 import type { Logger } from '@mcp-abap-adt/logger';
 import { responsibleRules } from '@mcp-abap-adt/responsible-rules';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
+import { ModernEraShim } from '../protocol/index.js';
 import { RUNTIME_VERSION } from '../runtimeVersion.js';
 import { destinationFailureOf } from './auth/destinationFailure';
 import type { IDestinations } from './auth/IAuthBrokerFactory.js';
@@ -199,6 +201,12 @@ export interface StdioServerOptions {
   abapGitEndpoints?: readonly ApprovedEndpoint[] | undefined;
   /** Which access restrictions the start configured (`restrictedStart`). Absent: none. */
   abapGitRestrictions?: AbapGitRestrictionSignal | undefined;
+  /**
+   * `--protocol`: `auto` serves the 2026-07-28 era to a client whose first
+   * request asks for it (`ModernEraShim`) and every earlier one as before;
+   * `legacy` installs no shim, every message is the SDK's. Absent: `auto`.
+   */
+  protocol?: ProtocolOption | undefined;
 }
 
 /**
@@ -222,6 +230,8 @@ export class StdioServer extends BaseMcpServer {
   private readonly deferredLogon: boolean;
   /** `--stdio-message-limit`: what the stdio client buffers at most, in bytes. */
   private readonly stdioMessageLimit: number;
+  /** `--protocol`: whether the 2026-07-28 shim is installed. */
+  private readonly protocol: ProtocolOption;
 
   constructor(
     private readonly handlersRegistry: IHandlersRegistry,
@@ -310,6 +320,7 @@ export class StdioServer extends BaseMcpServer {
     this.sentenceFor = opts?.sentenceFor;
     this.deferredLogon = opts?.deferredLogon === true;
     this.stdioMessageLimit = opts?.stdioMessageLimit ?? STDIO_MESSAGE_LIMIT;
+    this.protocol = opts?.protocol ?? 'auto';
   }
 
   /**
@@ -361,7 +372,10 @@ export class StdioServer extends BaseMcpServer {
    * `connectAtStart` made, when the launcher called it; otherwise the first
    * tool call makes it. The stdio transport writes no message longer than a
    * stdio client reads (`BoundedStdioServerTransport`, its cap from
-   * `stdioMessageLimit`).
+   * `stdioMessageLimit`). Unless `protocol` is `legacy`, the transport is
+   * wrapped in the 2026-07-28 shim, the era pinned by the first request;
+   * the given transport stays the inner one, so the bounded transport's
+   * cap measures the frame the shim stamped.
    */
   async start(
     destination: string | undefined,
@@ -371,7 +385,11 @@ export class StdioServer extends BaseMcpServer {
       this.serve(destination);
     }
     this.registerHandlers(this.handlersRegistry);
-    await this.connect(transport);
+    await this.connect(
+      this.protocol === 'legacy'
+        ? transport
+        : new ModernEraShim(transport, { era: 'first-request', target: this }),
+    );
   }
 
   /** The destination's source, set once. */

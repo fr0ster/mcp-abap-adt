@@ -25,6 +25,7 @@ import {
   isJSONRPCErrorResponse,
   type JSONRPCMessage,
 } from '@modelcontextprotocol/sdk/types.js';
+import { ModernEraShim } from '../../protocol/index.js';
 import type { IDestinations } from '../auth/IAuthBrokerFactory.js';
 import {
   BoundedStdioServerTransport,
@@ -338,10 +339,30 @@ describe('the stdio frame cap', () => {
 });
 
 describe("the stdio server's own transport", () => {
-  it('is the bounded one, at the default cap', async () => {
+  it('is the bounded one, at the default cap, inside the 2026-07-28 shim', async () => {
     const server = new StdioServer(
       new CompositeHandlersRegistry([]),
       {} as IDestinations,
+    );
+    await server.start(undefined);
+    try {
+      // The shim is outside: the bounded transport's cap measures the
+      // frame the shim stamped.
+      const shim = server.server.transport;
+      assert.ok(shim instanceof ModernEraShim);
+      const transport = shim.inner;
+      assert.ok(transport instanceof BoundedStdioServerTransport);
+      assert.equal(transport.cap, STDIO_FRAME_CAP);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it('is the bounded one itself with --protocol legacy', async () => {
+    const server = new StdioServer(
+      new CompositeHandlersRegistry([]),
+      {} as IDestinations,
+      { protocol: 'legacy' },
     );
     await server.start(undefined);
     try {

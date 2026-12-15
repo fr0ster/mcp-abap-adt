@@ -471,32 +471,6 @@ for (const set of SETS) {
       );
     });
 
-    it('starts an interface’s reads while the classes are still read, and writes a class’s units over the keys', async () => {
-      const server = new ClassesServer();
-      await classesOf(set, server);
-      const isWrite = (call: { name: string }) => call.name === 'WriteResource';
-      const readsInterface = (call: { name: string; args: JsonValue }) =>
-        !isWrite(call) && JSON.stringify(call.args).includes('"ZIF_FIX_');
-      const readsClass = (call: { name: string; args: JsonValue }) =>
-        !isWrite(call) && JSON.stringify(call.args).includes('"ZCL_FIX_');
-      assert.ok(inFlightTogether(server.calls, readsInterface, readsClass));
-      const units = server.calls.filter(
-        (call) =>
-          isWrite(call) &&
-          JSON.stringify(call.args).includes('CLAS ZCL_FIX_ORDER / ') &&
-          JSON.stringify(call.args).includes(': full code'),
-      );
-      assert.ok(units.length > 1);
-      assert.ok(new Set(units.map((call) => call.session)).size > 1);
-      assert.ok(
-        inFlightTogether(
-          units,
-          () => true,
-          () => true,
-        ),
-      );
-    });
-
     it('answers as one read after the other does: the same resources, in the same order', async () => {
       const parallel = new ClassesServer();
       const serial = new ClassesServer();

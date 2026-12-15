@@ -1424,61 +1424,9 @@ const CLASS_READS = [
   ['parts', (name, key) => readParts('CLAS', name, key)],
   ...Object.entries(INCLUDE_READS),
 ];
-
-/**
- * Runs each \`work(key)\` given on the next free session key, in the order
- * given: { value } or { error }. Work given later — an interface named by an
- * outline just read — queues behind what was given before and starts as
- * soon as a key is free, not after a whole phase.
- */
-function keyPool() {
-  const queue = [];
-  const idle = [];
-  for (let key = 0; key < parallel; key += 1) idle.push(key);
-  const run = (key) => {
-    const next = queue.shift();
-    if (next === undefined) {
-      idle.push(key);
-      return;
-    }
-    settled(() => next.work(key)).then((answer) => {
-      next.resolve(answer);
-      run(key);
-    });
-  };
-  return (work) =>
-    new Promise((resolve) => {
-      queue.push({ work, resolve });
-      const key = idle.shift();
-      if (key !== undefined) run(key);
-    });
-}
-const onKeys = keyPool();
-
-/** The two reads of each interface started, by name: its outline and its source. */
-const interfaceStarted = new Map();
-function startInterfaces(parts) {
-  for (const element of parts.elements ?? []) {
-    if (element.type !== 'CLAS/OR' || element.scope.length > 1) continue;
-    const name = element.name.toUpperCase();
-    if (interfaceStarted.has(name)) continue;
-    interfaceStarted.set(name, [
-      onKeys((key) => readParts('INTF', name, key)),
-      onKeys((key) => readInterface(name, key)),
-    ]);
-  }
-}
-
-// An interface's reads start as soon as the outline that names it is in.
-const classReads = await Promise.all(
-  classNames.flatMap((name) =>
-    CLASS_READS.map(([what, readOne]) =>
-      onKeys((key) => readOne(name, key)).then((answer) => {
-        if (what === 'parts' && 'value' in answer) startInterfaces(answer.value);
-        return answer;
-      }),
-    ),
-  ),
+const classReads = await inLanes(
+  classNames.flatMap((name) => CLASS_READS.map(([, readOne]) => ({ name, readOne }))),
+  ({ name, readOne }, key) => settled(() => readOne(name, key)),
 );
 const read = classNames.map((name, at) => {
   const answers = {};
@@ -1516,9 +1464,14 @@ const interfaceNames = [
     ),
   ),
 ];
-// An interface's outline and source, each started when its class's outline
-// came in; taken in the interfaces' order.
-const interfaceReads = await Promise.all(interfaceNames.flatMap((name) => interfaceStarted.get(name)));
+// An interface's outline and source, likewise as pairs over the keys.
+const interfaceReads = await inLanes(
+  interfaceNames.flatMap((name) => [
+    { name, readOne: (key) => readParts('INTF', name, key) },
+    { name, readOne: (key) => readInterface(name, key) },
+  ]),
+  ({ readOne }, key) => settled(() => readOne(key)),
+);
 const interfaceList = interfaceNames.map((name, at) => {
   const parts = interfaceReads[2 * at];
   const source = interfaceReads[2 * at + 1];
@@ -1875,24 +1828,12 @@ const interfaceUris = new Map(
   ),
 );
 
-// Every class's units over the keys, as (class, unit) pairs: each class's
-// units resource and overview, which name their URIs, after them.
-const unitUris = await inLanes(
-  built.flatMap((each) => each.units),
-  (unit, key) => write(unit.text, \`\${unit.unit}: full code\`, 'text/plain', key),
-);
-const unitsBefore = [];
-built.reduce((count, each) => {
-  unitsBefore.push(count);
-  return count + each.units.length;
-}, 0);
-
 const written = await inLanes(built, async (each, key) => {
   const uris = new Map();
   const resources = [];
-  const first = unitsBefore[built.indexOf(each)];
-  for (const [at, unit] of each.units.entries()) {
-    const uri = unitUris[first + at];
+  for (const unit of each.units) {
+    const description = \`\${unit.unit}: full code\`;
+    const uri = await write(unit.text, description, 'text/plain', key);
     uris.set(unit.unit, uri);
     const where = unit.segments.map((segment) => \`\${segment.first_line}-\${segment.last_line}\`).join(', ');
     resources.push({
@@ -9037,61 +8978,9 @@ const CLASS_READS = [
   ['parts', (name, key) => readParts('CLAS', name, key)],
   ...Object.entries(INCLUDE_READS),
 ];
-
-/**
- * Runs each \`work(key)\` given on the next free session key, in the order
- * given: { value } or { error }. Work given later — an interface named by an
- * outline just read — queues behind what was given before and starts as
- * soon as a key is free, not after a whole phase.
- */
-function keyPool() {
-  const queue = [];
-  const idle = [];
-  for (let key = 0; key < parallel; key += 1) idle.push(key);
-  const run = (key) => {
-    const next = queue.shift();
-    if (next === undefined) {
-      idle.push(key);
-      return;
-    }
-    settled(() => next.work(key)).then((answer) => {
-      next.resolve(answer);
-      run(key);
-    });
-  };
-  return (work) =>
-    new Promise((resolve) => {
-      queue.push({ work, resolve });
-      const key = idle.shift();
-      if (key !== undefined) run(key);
-    });
-}
-const onKeys = keyPool();
-
-/** The two reads of each interface started, by name: its outline and its source. */
-const interfaceStarted = new Map();
-function startInterfaces(parts) {
-  for (const element of parts.elements ?? []) {
-    if (element.type !== 'CLAS/OR' || element.scope.length > 1) continue;
-    const name = element.name.toUpperCase();
-    if (interfaceStarted.has(name)) continue;
-    interfaceStarted.set(name, [
-      onKeys((key) => readParts('INTF', name, key)),
-      onKeys((key) => readInterface(name, key)),
-    ]);
-  }
-}
-
-// An interface's reads start as soon as the outline that names it is in.
-const classReads = await Promise.all(
-  classNames.flatMap((name) =>
-    CLASS_READS.map(([what, readOne]) =>
-      onKeys((key) => readOne(name, key)).then((answer) => {
-        if (what === 'parts' && 'value' in answer) startInterfaces(answer.value);
-        return answer;
-      }),
-    ),
-  ),
+const classReads = await inLanes(
+  classNames.flatMap((name) => CLASS_READS.map(([, readOne]) => ({ name, readOne }))),
+  ({ name, readOne }, key) => settled(() => readOne(name, key)),
 );
 const read = classNames.map((name, at) => {
   const answers = {};
@@ -9129,9 +9018,14 @@ const interfaceNames = [
     ),
   ),
 ];
-// An interface's outline and source, each started when its class's outline
-// came in; taken in the interfaces' order.
-const interfaceReads = await Promise.all(interfaceNames.flatMap((name) => interfaceStarted.get(name)));
+// An interface's outline and source, likewise as pairs over the keys.
+const interfaceReads = await inLanes(
+  interfaceNames.flatMap((name) => [
+    { name, readOne: (key) => readParts('INTF', name, key) },
+    { name, readOne: (key) => readInterface(name, key) },
+  ]),
+  ({ readOne }, key) => settled(() => readOne(key)),
+);
 const interfaceList = interfaceNames.map((name, at) => {
   const parts = interfaceReads[2 * at];
   const source = interfaceReads[2 * at + 1];
@@ -9488,24 +9382,12 @@ const interfaceUris = new Map(
   ),
 );
 
-// Every class's units over the keys, as (class, unit) pairs: each class's
-// units resource and overview, which name their URIs, after them.
-const unitUris = await inLanes(
-  built.flatMap((each) => each.units),
-  (unit, key) => write(unit.text, \`\${unit.unit}: full code\`, 'text/plain', key),
-);
-const unitsBefore = [];
-built.reduce((count, each) => {
-  unitsBefore.push(count);
-  return count + each.units.length;
-}, 0);
-
 const written = await inLanes(built, async (each, key) => {
   const uris = new Map();
   const resources = [];
-  const first = unitsBefore[built.indexOf(each)];
-  for (const [at, unit] of each.units.entries()) {
-    const uri = unitUris[first + at];
+  for (const unit of each.units) {
+    const description = \`\${unit.unit}: full code\`;
+    const uri = await write(unit.text, description, 'text/plain', key);
     uris.set(unit.unit, uri);
     const where = unit.segments.map((segment) => \`\${segment.first_line}-\${segment.last_line}\`).join(', ');
     resources.push({

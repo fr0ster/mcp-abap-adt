@@ -996,14 +996,63 @@ const library = scriptLibraryProvider();
 const resourceProviders = [guidesProvider({ library }), library];
 ```
 
+### The prompt catalog
+
 From the same pages the guides offer the prompt catalog (`ResourceProvider.prompts`), listed after
-the nine operation prompts: per use case and workaround a tools prompt, `<group>-<page>`, whose
-steps the model takes with the tools it calls itself (core and compact), and, where the page has a
-library script, a scripts prompt, `<group>-<page>-script`, one run of that script (core, compact and
-tiny) — the four analytics use cases their composing scripts, where a script may run scripts —, and
-the seven per-script prompts `analytics-<script>`. Each is listed only where what it needs is
-served, as a page is; the tiny binaries list the scripts prompts alone, and `--guides=off` leaves
-the nine operation prompts. See [MCP Prompts](PROMPTS.md#the-prompt-catalog).
+lib's nine operation prompts. Prompts are listed per set, so the set is the root of the tree, not
+part of a name; under it a subgroup — **tools** (the model calls each tool itself) or **scripts**
+(the model launches one run of a library script) —, then the use case's group, then the use case.
+
+```
+operations (lib, every registration)    create, get, update, delete, activate, check,
+                                        unit_test, where_used, transport
+core | compact
+├─ tools        <group>-<page>          core and compact; none on tiny
+│  ├─ analytics    explain-report, change-impact, find-usages, document-development
+│  ├─ development  change-activate, create-rap, run-class-or-fm
+│  ├─ support      debug, dump-analysis, trace-profile
+│  └─ workaround   helper-class, run-sequence, customizing, logs, texts,
+│                  field-catalog, transport-keys, version-history
+└─ scripts      <group>-<page>-script   core, compact and tiny
+   ├─ analytics    explain-report, change-impact, find-usages, document-development
+   │               (each its composing script), and the seven per-script prompts
+   │               analytics-corpus, -impact, -development, -call-graph,
+   │               -dependency-graph, -excerpt, -classes (one run of that script)
+   └─ workaround   logs, texts, field-catalog, transport-keys, version-history
+```
+
+Full core and full compact, on `onprem` with the library and a nesting depth of 1, list all 34
+(18 tools, 16 scripts); tiny lists the 16 scripts prompts. The names: the group as a prefix, the
+guide page's name, `-script` for the scripts subgroup — one name across guides, library and
+prompts, so the use case `find-usages` (`mcp-abap://guide/usecase/analytics/find-usages`,
+`find-usages.js`) does not clash with the `where_used` operation; the seven per-script prompts
+keep the name of their script. Development and support have no library script, and neither have the
+workarounds `helper-class`, `run-sequence` and `customizing`: they have a tools prompt alone.
+
+Every count is a ceiling. Nothing switched off is shown — no prompt, no route inside one, no step
+and no library script for something the server does not serve:
+
+- **without the guides** (`--guides=off`, a plain registration, an embedder without
+  `guidesProvider()`) only the operation prompts;
+- **on `legacy`** no prompt at all: no code runs there, so no scripts prompt, and no tool a
+  catalog prompt would take is listed;
+- **a tool, a value or a part denied** (or script-only, for a tools prompt): a step that needs it
+  is left out, a page or a row that requires it is not listed, and a tools prompt with no step left
+  to take (a served tool, tool hint or workaround) is not listed;
+- **the library off**: no scripts prompt;
+- **the run, `ListResources` or `ReadResource` not the model's**: no scripts prompt — the model
+  launches the run and reads what it stored;
+- **a nesting depth of 0**: none of the four analytics use cases' scripts prompts (their composing
+  script runs scripts by URI); the seven per-script prompts stay;
+- **`cloud`, or no system kind stated**: no `customizing`, `logs`, `texts`, `field-catalog`,
+  `transport-keys` or `version-history` prompt (function modules checked on premise only; their
+  scripts carry `@kind onprem`);
+- **a `-ro` set**: no workaround prompt (a helper class is written);
+- **tiny**: no tools prompt; a page's tool step is worded as a call inside a script of the model's
+  own (scripts reach the core set unless the access lists narrow it).
+
+`client` (claude, codex, antigravity, other) shapes only the scripts prompts' launch paragraph. See
+[MCP Prompts](PROMPTS.md#the-prompt-catalog) for every prompt and its arguments.
 
 ## Native resources
 

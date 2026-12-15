@@ -2,6 +2,7 @@ import * as z from 'zod';
 import {
   purpose,
   scriptCallableTools,
+  scriptLongRun,
   scriptSavedRun,
   toolDescription,
 } from '../../lib/description';
@@ -15,7 +16,7 @@ const RUN_SCRIPT_PARTS = {
   purpose: purpose(
     "Runs JavaScript in QuickJS with access to the session's MCP tools, including resource tools when available.",
   ),
-  notes: [scriptCallableTools, scriptSavedRun],
+  notes: [scriptCallableTools, scriptSavedRun, scriptLongRun],
 } as const;
 
 /**
@@ -72,7 +73,7 @@ export const RUN_SCRIPT_SCHEMA = z
     wait: z
       .boolean()
       .describe(
-        'Absent or true: the call answers once the run ended, with the run as it ended (its state, result or error, calls and log). false: the call answers as soon as the run started, with its handle; the run goes on, and its handle reads it.',
+        "Absent or true: the call waits and answers once the run ended, with the run as it ended (its state, result or error, calls and log); the client's per-tool time limit bounds that wait, and a call cut by it stops its run. false: the call answers as soon as the run started, with its handle; the run goes on, and its handle reads it.",
       )
       .optional(),
   })

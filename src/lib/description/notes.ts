@@ -103,6 +103,16 @@ export const scriptSavedRun: Note = new Note(
 );
 
 /**
+ * RunScript and RunScripts: a long read is one waiting call, the client's
+ * per-tool time limit bounds it, and larger work is split into runs that
+ * each fit (owner, 2026-12-15, measured on the bench).
+ */
+export const scriptLongRun: Note = new Note(
+  minted,
+  "A long read runs as one call that waits (wait absent), which ends with the run. The client's per-tool time limit bounds that call, and a call cut by it stops its run; work larger than that limit is split into runs (by root, package or objects) that each fit.",
+);
+
+/**
  * RunScript: how many SAP sessions a run has on this server and how a
  * call names one — the owner's bound, stated per server.
  */

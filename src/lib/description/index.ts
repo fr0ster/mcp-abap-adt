@@ -35,6 +35,7 @@ export {
   outlineViews,
   resourceListingFrame,
   scriptCallableTools,
+  scriptLongRun,
   scriptParallelCalls,
   scriptRunsParallel,
   scriptSavedRun,

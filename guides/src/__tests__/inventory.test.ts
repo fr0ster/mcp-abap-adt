@@ -52,7 +52,7 @@ const TOOL_HINTS = [
 const USE_CASES = [
   'usecase/analytics/explain-report',
   'usecase/analytics/change-impact',
-  'usecase/analytics/where-used',
+  'usecase/analytics/find-usages',
   'usecase/analytics/document-development',
   'usecase/development/change-activate',
   'usecase/development/create-rap',
@@ -86,7 +86,7 @@ const EVERYTHING = [
 const READ_ONLY_PAGES = [
   'usecase/analytics/explain-report',
   'usecase/analytics/change-impact',
-  'usecase/analytics/where-used',
+  'usecase/analytics/find-usages',
   'usecase/analytics/document-development',
   'usecase/support/dump-analysis',
 ];
@@ -167,7 +167,7 @@ describe('an allow list', () => {
       'tools/search',
       'tools/scripts-resources',
       'usecase/analytics/change-impact',
-      'usecase/analytics/where-used',
+      'usecase/analytics/find-usages',
     ]);
   });
 });
@@ -235,7 +235,7 @@ describe('a compact schema left with one value (`const`)', () => {
     const text = textOf(view, 'tools/search');
     assert.ok(text.includes('- action: `where_used`'), text);
     assert.ok(text.includes("`HandlerSystem({ action: 'where_used',"), text);
-    assert.ok(served(view).includes('usecase/analytics/where-used'));
+    assert.ok(served(view).includes('usecase/analytics/find-usages'));
   });
 
   it('with HandlerProfileRun CLASS denied: the report run stays, no class example', async () => {

@@ -170,7 +170,7 @@ export const USE_CASES: readonly UseCase[] = [
   },
   {
     group: 'analytics',
-    name: 'where-used',
+    name: 'find-usages',
     title: 'Where an object is used',
     summary:
       'Where an object, or one part of it, is used, grouped so a long list stays readable.',

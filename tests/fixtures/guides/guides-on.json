@@ -1506,17 +1506,17 @@
       {
         "name": "FindGuide",
         "description": "[read-only] Finds the guidance for a multi-step task — use cases, tool hints, workarounds and ready library scripts this server offers — from words of the task.",
-        "schema": "fb848e39bb26629cb7cae46a52ac2ca72cc2c07f9e02eb9aed5f1e49d24b189c"
+        "schema": "1027811aca128f625f49e0462b179510c46359933e4c254c86de25f13113b9d1"
       },
       {
         "name": "ReadGuide",
         "description": "[read-only] Reads one guide page this server offers: a use case, a tool hint, a workaround, a library catalog or a script-only tool's schema.",
-        "schema": "47e5c9f8b08f5d554f170d2d493d0e91d6af01e908d279f3c43bcb885014147a"
+        "schema": "a48dc8e3e91b1f33c66d078ca20fe747c02ebf3dfb9b18773fc1873a791fdfa8"
       },
       {
         "name": "FindTool",
         "description": "[read-only] Finds the tools this server serves by action, object, use case or a few words, with each tool's purpose and tool hint, and a script-only tool's call.",
-        "schema": "bb70ad5d973db28c8a8508353a7d1db86cc0e5e097308eb99ea31ac758363598"
+        "schema": "3fa18787c3023b3e1a3291bf1defe0119b2e105e48b814fd9ffaeb4fcbcb74e1"
       }
     ],
     "resources": [
@@ -1589,7 +1589,7 @@
         "description": "Use case (analytics): What a change to an object would touch: its users, what breaks, what to test and activate together."
       },
       {
-        "uri": "mcp-abap://guide/usecase/analytics/where-used",
+        "uri": "mcp-abap://guide/usecase/analytics/find-usages",
         "description": "Use case (analytics): Where an object, or one part of it, is used, grouped so a long list stays readable."
       },
       {
@@ -1935,17 +1935,17 @@
       {
         "name": "FindGuide",
         "description": "[read-only] Finds the guidance for a multi-step task — use cases, tool hints, workarounds and ready library scripts this server offers — from words of the task.",
-        "schema": "fb848e39bb26629cb7cae46a52ac2ca72cc2c07f9e02eb9aed5f1e49d24b189c"
+        "schema": "1027811aca128f625f49e0462b179510c46359933e4c254c86de25f13113b9d1"
       },
       {
         "name": "ReadGuide",
         "description": "[read-only] Reads one guide page this server offers: a use case, a tool hint, a workaround, a library catalog or a script-only tool's schema.",
-        "schema": "47e5c9f8b08f5d554f170d2d493d0e91d6af01e908d279f3c43bcb885014147a"
+        "schema": "a48dc8e3e91b1f33c66d078ca20fe747c02ebf3dfb9b18773fc1873a791fdfa8"
       },
       {
         "name": "FindTool",
         "description": "[read-only] Finds the tools this server serves by action, object, use case or a few words, with each tool's purpose and tool hint, and a script-only tool's call.",
-        "schema": "04d87cbf77b46d71b1280e0d06af30993afaf3a18d832d7dcdc7aa55d3a7c09a"
+        "schema": "68f391b1ad0335835e5c728e7217bd31fad22972da00e4c9010b9b9333c55e18"
       }
     ],
     "resources": [
@@ -2018,7 +2018,7 @@
         "description": "Use case (analytics): What a change to an object would touch: its users, what breaks, what to test and activate together."
       },
       {
-        "uri": "mcp-abap://guide/usecase/analytics/where-used",
+        "uri": "mcp-abap://guide/usecase/analytics/find-usages",
         "description": "Use case (analytics): Where an object, or one part of it, is used, grouped so a long list stays readable."
       },
       {

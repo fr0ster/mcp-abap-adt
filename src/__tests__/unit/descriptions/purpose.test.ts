@@ -21,6 +21,7 @@ import {
   withArticle,
 } from '../../../lib/description';
 import { withTypeCodes } from '../../../lib/description/purpose';
+import { startsScriptRun } from '../../../lib/scriptRuns/tools';
 import { LEVEL_SENTENCES, levelWords } from '../../../lib/strategies/detail';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
 import {
@@ -494,6 +495,16 @@ describe('every served tool is assembled', () => {
         }
         if (parts.tag !== undefined && !TAGS.includes(`[${parts.tag}]`)) {
           faults.push(`${tool.name}: its tag is none of the tags`);
+        }
+        // The library section is the one block exempt from these rules
+        // (owner, 2026-12-15): it is generated from the library scripts'
+        // typed headers — URIs, args with their types and enums — so it
+        // says words of form by nature, and a model reads the tool list
+        // always, the catalog only when told. Nothing hand-written passes
+        // through it: only `librarySection` mints one, only the run tools
+        // carry it, and `librarySection.test.ts` holds it to the headers.
+        if (parts.library !== undefined && !startsScriptRun(tool.name)) {
+          faults.push(`${tool.name}: carries a library section`);
         }
       }
     }

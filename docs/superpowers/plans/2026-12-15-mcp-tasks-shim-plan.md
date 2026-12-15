@@ -60,7 +60,8 @@ repository `mcp-abap-adt-bench`, beside this checkout.
   own `RunScript`. `RunScripts` / `HandlerScriptRuns` and `IScriptRuns` are unchanged. No `execution.taskSupport` in
   `tools/list` (§7.9).
 - **Launcher option (§7.8):** `--protocol` / `MCP_PROTOCOL` / YAML `protocol`, values `auto` (default) and `legacy`.
-  `legacy` installs no shim: every message is 26.5's, `server/discover` answers `-32601`.
+  `legacy` installs no shim: every message is 26.5's. `server/discover` is refused: on stdio `-32601`; on HTTP the
+  SDK's own answer to a POST carrying `MCP-Protocol-Version: 2026-07-28` (its `400`, asserted in Task 3 Step 1).
 - **Tests run low-memory:**
   `bash -c 'npm run test:build && node tools/run-tests.mjs --concurrency 1 <repo-relative .test.ts paths>'`.
   Per task: compile (`npm run build`), the affected suites, a live proof. The full suite and every CI
@@ -224,8 +225,10 @@ repository `mcp-abap-adt-bench`, beside this checkout.
   - `unclaimed first request`: `tools/list` without `_meta` → passed unchanged (no `resultType`), nothing pinned; a
     following `server/discover` pins modern.
 - [ ] **Step 7: Write `shimSources.test.ts`:** reads every `.ts` under `server-runtime/src/protocol/` (not
-  `__tests__`) and asserts no `new RegExp`, no regex literal, no `setTimeout`, `setInterval`, `setImmediate`, and no
-  `as` cast other than `as const`.
+  `__tests__`) and `server-runtime/src/http/modernRoute.ts` (absent until Task 3: the test lists it and skips a file
+  that does not exist yet, then Task 3 makes it required) and asserts only that no `setTimeout`, `setInterval` or
+  `setImmediate` appears. The regex and `as` rules are already enforced repo-wide (`noRegexOverInput.test.ts`, Biome,
+  `staticTypes.test.ts`) and are not repeated here.
 - [ ] **Step 8: Run both; expect FAIL.**
 - [ ] **Step 9: Implement `wire.ts` and `ModernEraShim`.** The shim keeps the era (`undefined` until pinned), a map
   request id → method for modern requests passed to the SDK, and decorates `send`: on modern it stamps responses to
@@ -257,8 +260,9 @@ repository `mcp-abap-adt-bench`, beside this checkout.
 **Files:**
 - Create: `src/lib/requestTask.ts`, `src/lib/scriptRuns/tasks.ts`
 - Modify: `src/lib/scriptRuns/owner.ts`, `src/lib/scriptRuns/answers.ts`, `src/lib/protocol/modern.ts`,
-  `src/embeddable/BaseMcpServer.ts`, `src/lib/scriptRuns/index.ts`, `server-runtime/src/protocol/wire.ts`,
-  `server-runtime/src/protocol/ModernEraShim.ts`
+  `src/embeddable/BaseMcpServer.ts`, `src/lib/scriptRuns/index.ts`, `src/lib/toolResult.ts` (`plainToolAnswer`
+  keeps `_meta`), `src/embeddable/admission/admitAndExecute.ts` (`CallAnswer` gains `_meta`),
+  `server-runtime/src/protocol/wire.ts`, `server-runtime/src/protocol/ModernEraShim.ts`
 - Test: `src/__tests__/unit/scriptRuns/ownerCancel.test.ts`, `src/__tests__/unit/scriptRuns/scriptRunTasks.test.ts`,
   `src/__tests__/unit/scriptRuns/taskStart.test.ts`, `server-runtime/src/protocol/__tests__/shimTasks.test.ts`,
   extend `server-runtime/src/__tests__/platform/modernEraStdio.test.ts`
@@ -298,7 +302,14 @@ repository `mcp-abap-adt-bench`, beside this checkout.
   // BaseMcpServer (public)
   scriptRunTasks(): ScriptRunTasks | undefined;   // undefined: no owner, or no live session key
   servesScriptTasks(): boolean;                    // a TASK_TOOLS member is registered on the model's view
+  // src/lib/scriptRuns/answers.ts: the one helper both paths use, so the blocking answer and a task's result are
+  // the same document
+  export function runAnswer(handle: string, answer: ScriptRunEnded): ScriptRunToolAnswer;  // json(runDocument(handle, answer))
   ```
+  The marker travels as an optional `_meta` on three answer types, none of which carries it today:
+  `ScriptRunToolAnswer` (`answers.ts`), `ToolResultLike` / `plainToolAnswer` (`toolResult.ts`, which today rebuilds
+  the answer from `content`, `isError` and `structuredContent` only) and `CallAnswer` (`admitAndExecute.ts`), so it
+  reaches the SDK result. `wrappedHandler`'s `extra` type is widened to carry the request's `_meta`.
 - Produces (server-runtime): `ShimTarget` gains `scriptRunTasks()` and `servesScriptTasks()`;
   `ModernEraShimOptions` gains `onTaskCreated?: (taskId: string) => void` (used by Task 3);
   `wire.ts` gains `taskCreatedResult(marker: ScriptTaskMarker): Result`,
@@ -313,14 +324,15 @@ repository `mcp-abap-adt-bench`, beside this checkout.
   'not-available'`; `cancel of a reserved, not yet held run stops it as it is held`.
 - [ ] **Step 2: Write `scriptRunTasks.test.ts`:** `taskStatusOf` over all five states (`starting`/`running` →
   `working`, `finished`/`failed` → `completed`, `stopped` → `cancelled`); `get` of a finished run →
-  `{ status: 'completed', createdAt: started_at, lastUpdatedAt: ended_at, result: render(json(runDocument(...))) }`;
+  `{ status: 'completed', createdAt: started_at, lastUpdatedAt: ended_at, result: render(runAnswer(...)) }`;
   of a failed script → `completed` with its run document; of a running run → `working`, `lastUpdatedAt === createdAt`,
   no `result`; of a stopped run → `cancelled`, no `result`; unknown and foreign handles → `undefined`; `cancel` maps
   the owner's answers to `'cancelled' | 'unchanged' | undefined`.
 - [ ] **Step 3: Write `taskStart.test.ts`** (a `TestMcpServer` with an owner, a fake runner, an SDK client):
   - `with the flag, RunScript starts as wait:false and its answer carries the marker`:
     `_meta[SCRIPT_TASK_MARKER]` deep-equals `{ handle, started_at }` of the started run, `content` is the start
-    document; `GetScriptRun` without a handle lists the run.
+    document; `GetScriptRun` without a handle lists the run; an SDK `Client` over `InMemoryTransport` receives the
+    marker in `result._meta` (the marker survives `CallAnswer`, `plainToolAnswer` and `ScriptRunToolAnswer`).
   - `without the flag, RunScript blocks` (today's answer, no `_meta`).
   - `wait:false keeps the handle answer` (flag set, no marker).
   - `a start that already ended answers the blocking result` (the fake child fails at once: run document, no marker).
@@ -335,10 +347,15 @@ repository `mcp-abap-adt-bench`, beside this checkout.
   - `requestTask.ts`: its own `AsyncLocalStorage<true>`.
   - `BaseMcpServer`'s registered callback (`wrappedHandler`): for a `TASK_TOOLS` name, when the request era is
     `'modern'` and `namesTasksExtension(extra._meta)`, run `executeValidated` inside `runAsTaskRequest`.
+  - `answers.ts`: export `runAnswer(handle, answer)` (= `json(runDocument(handle, answer))`; `json` stays private);
+    the blocking path and `scriptRunTasks` both call it, none re-implements it.
   - `answerScriptStarted`: outside a script, when `taskRequested()` and `wait` is absent or `true`, start with no
     cancel signal (as `wait: false`); a `running` start answers `json(startDocument)` with
     `_meta: { [SCRIPT_TASK_MARKER]: { handle, started_at } }`; a start already `stopped` / `failed` answers
-    `json(runDocument(handle, await started.ended()))`.
+    `runAnswer(handle, await started.ended())`.
+  - `ScriptRunToolAnswer`, `ToolResultLike` / `plainToolAnswer` and `CallAnswer` carry the optional `_meta` through
+    unchanged (the admission path calls `plainToolAnswer` at `admitAndExecute.ts`, so a dropped field is the marker
+    lost).
   - `scriptRunTasks()` binds `sessionScriptRuns({ store, keys, key: this.sessionKey })` and renders with
     `mcpToolAnswer(answer, this.structuredContent)`. Both methods count as a call for the idle bound
     (`this.state.callStarted()` / `callEnded()` around the store read).
@@ -432,11 +449,17 @@ repository `mcp-abap-adt-bench`, beside this checkout.
   onDiscard(listener: (handle: string) => void): () => void;
   // StreamableHttpServerOptions
   protocol?: ProtocolOption | undefined;
+  // PerRequestServerApi (StreamableHttpServer.ts) is extended with the members of Task 1-2's ShimTarget the shim
+  // calls (discovery, setRequestEra, scriptRunTasks, servesScriptTasks) and the close the exchange needs, so the
+  // pool's instances can be handed to ModernEraShim without a cast.
   ```
 - Binding rules (from SEP-2243 and SEP-2663 as `@modelcontextprotocol/server` 2.5.0 implements them; re-read the
   2026-07-28 Streamable HTTP binding page before Step 1 and record any difference in the commit message):
-  - a body is modern when its method is `server/discover` or its `_meta[PROTOCOL_VERSION_META]` is `2026-07-28`; a
-    claim of another version is `-32022` (HTTP 200, in-band); anything else is legacy and served exactly as today;
+  - a body is modern when its method is `server/discover` or it claims any version in
+    `_meta[PROTOCOL_VERSION_META]` (`claimedVersion` is a string); a claim of a version other than `2026-07-28` is
+    answered `-32022` in band (HTTP 200) **before** `bindingFault` looks at `MCP-Protocol-Version`, so a 2027 claim
+    never gets `400 -32020` (`PostEra` gains the in-band arm: `{ era: 'unsupported'; requested: string }`); anything
+    else is legacy and served exactly as today;
   - an array body that holds a modern element → `400`, `-32600` `batches are not served on the 2026-07-28 era`;
   - a modern request needs `MCP-Protocol-Version: 2026-07-28` (absent or different → `400` `-32020`), `Mcp-Method`
     equal to the body method (→ `400` `-32020`), and `Mcp-Name` equal to `params.name` (`tools/call`, `prompts/get`),
@@ -449,6 +472,11 @@ repository `mcp-abap-adt-bench`, beside this checkout.
   - `server/discover` without any `x-sap-*` header → `200`, the Task 1 result shape; with `--protocol legacy`
     (option `protocol: 'legacy'`) → served as today (the SDK transport refuses the 2026 header: assert today's status
     and body, byte-equal to a 26.5-style request's).
+  - `server/discover` equals a legacy `initialize` on the same server: `instructions`, `capabilities` and
+    `serverInfo` deep-equal; with a script-run owner configured the extension is present (so the routing server's
+    discovery is not used as it is built without owner, providers and set kind: see Step 5).
+  - a body claiming `'2027-01-01'` (with or without `MCP-Protocol-Version`) → `200`, `-32022`,
+    `data: { supported: ['2026-07-28'], requested: '2027-01-01' }`, never `-32020`.
   - each binding fault above → `400`, `code: -32020`, and the words contain neither the header value nor the body
     value sent (send a unique marker string in both).
   - `Mcp-Name` sentinel: `=?base64?<base64 of the tool name>?=` accepted; `=?base64?!!?=` → `-32020`.
@@ -457,17 +485,21 @@ repository `mcp-abap-adt-bench`, beside this checkout.
     fields as on stdio; a legacy `initialize` + `tools/list` POST pair is answered byte-for-byte as before (compare to
     a server with `protocol: 'legacy'`).
   - a modern notification POST → `202`, empty body.
-- [ ] **Step 2: (removed: no caller check; the long session alone checks a task, spec §7.2).**
-- [ ] **Step 3: Extend `InstancePool.test.ts`:** `taskInstance` answers the recorded instance by task id alone;
+- [ ] **Step 2: Extend `InstancePool.test.ts`:** `taskInstance` answers the recorded instance by task id alone;
   `undefined` for an unknown id; after `dropTask`; after the instance
   leaves the pool (session close, idle stop, eviction, shutdown) every route of it is gone.
-- [ ] **Step 4: Write `modernTasks.test.ts`** (a long session with a fake runner owner):
+- [ ] **Step 3: Write `modernTasks.test.ts`** (a long session with a fake runner owner):
   - `SessionOpen`, then a modern `RunScript` with the extension and `x-mcp-state-handle` → task answer; `tasks/get`
     POSTs with the same `x-sap-*` headers and `Mcp-Name: <taskId>`, no state handle → `working` then `completed`
     with the blocking result.
   - a `RunScript` with the extension outside a long session → `long_session_required` answered as today, no task.
   - `tasks/get` with an unknown task id and with the id of a closed session → the same `-32602` (`JSON.stringify`
-    equal); the poll's `x-sap-*` headers play no part.
+    equal).
+  - the task id is a bearer handle: one poll with different `x-sap-*` headers than the starting call and one with
+    none both read the task (`working`/`completed`), by the long session alone.
+  - a modern then a legacy `RunScript` with the extension in `_meta` on one long session: the legacy call blocks and
+    carries no marker (the era is set on every POST, not once).
+  - two modern tool calls in one long session both answer (the exchange transport is closed after each answer).
   - `StopScript` discarding the ended run → `tasks/get` `-32602` and `taskInstance` is `undefined`
     (`onDiscard` dropped the route).
   - `SessionClose` → `-32602`; the route is gone.
@@ -476,18 +508,27 @@ repository `mcp-abap-adt-bench`, beside this checkout.
     the session alive past 30 minutes without a tool call; without them it ends.
   - a `tasks/get` is answered while a blocking tool call of the same long session is in flight (it does not take the
     instance's turn).
-- [ ] **Step 5: Run Steps 1–4; expect FAIL.**
-- [ ] **Step 6: Implement.**
+- [ ] **Step 4: Run Steps 1–3; expect FAIL.**
+- [ ] **Step 5: Implement.**
   - `createRequestHandler`: when `protocol` is `auto`, `postEraOf(body)` first. `legacy` → today's path untouched.
     `refused` → its status and JSON-RPC error. `modern` → `bindingFault`, then:
-    - `server/discover` → answered from the routing server's own `discovery()` and `servesScriptTasks()`;
+    - `server/discover` → answered from a fresh per-request instance built like the call instances
+      (`createPerRequestServer()`, not pooled, closed after the answer), or from the routing server given the same
+      options (owner, resource providers, tool-set kind); never from the routing server as it is built today, whose
+      discovery differs from an instance's `initialize`;
     - `tasks/*` → `pool.taskInstance(params.taskId)`, then the instance's
       `scriptRunTasks()` through the same wire builders; not found → `TASK_NOT_FOUND`, HTTP 200;
     - any other message → `pool.serve` as today (`refuseDestinationHeader`, `headerContext`, `handleFrom`,
-      `useConnectionContext`, `useRequestHandle`), then `setRequestEra('modern')`,
+      `useConnectionContext`, `useRequestHandle`) inside `runWithRequestContext(requestContextFromHeaders(req.headers),
+      …)` as the legacy path runs, then `setRequestEra('modern')`,
       `server.connect(new ModernEraShim(new ExchangeTransport(body), { era: 'modern', target: server,
-      onTaskCreated: (id) => pool.recordTask(id, server) }))`, and write `answered()` as
-      `application/json` (a notification: `202`).
+      onTaskCreated: (id) => pool.recordTask(id, server) }))`, check `res.destroyed` before writing, and write
+      `answered()` as `application/json` (a notification: `202`). In a `finally`, close the shimmed exchange
+      transport after the answer (1.32's `Protocol.connect` throws "Already connected" while a transport is set, so
+      the next POST to a long-session instance would fail) and await `server.idle()`, as the legacy path does. The
+      shim forwards `close()` and `onclose` to the inner transport for this.
+    - every legacy POST calls `setRequestEra('legacy')` before serving, as `useRequestHandle` is set on every
+      request: a long-session instance is reused across POSTs and must not keep a previous POST's era.
 
     The modern POST does not go through `StreamableHTTPServerTransport`: 1.32's transport refuses the required
     `MCP-Protocol-Version: 2026-07-28` header (`validateProtocolVersion` against its list ending at `2025-11-25`), and
@@ -495,18 +536,18 @@ repository `mcp-abap-adt-bench`, beside this checkout.
   - `ScriptRunOwner.onDiscard` fires after a successful discard; `StreamableHttpServer` subscribes once at
     construction (`dropTask`), and `InstancePool.drop` drops the instance's routes.
   - The HTTP launcher passes `config.protocol`.
-- [ ] **Step 7: Write `modernEraHttp.test.ts`:** the HTTP binary as a child on port `0` (as `ephemeralPort.test.ts`),
+- [ ] **Step 6: Write `modernEraHttp.test.ts`:** the HTTP binary as a child on port `0` (as `ephemeralPort.test.ts`),
   the self-check port over HTTP: discover, a task, polls until `completed`, an unknown id, a call without the extension
   blocking, legacy blocking. Same skip rule as Task 2 Step 9.
-- [ ] **Step 8: Run** the new suites, `server-runtime/src/http/__tests__/` (all) and `src/__tests__/unit/scriptRuns/`;
+- [ ] **Step 7: Run** the new suites, `server-runtime/src/http/__tests__/` (all) and `src/__tests__/unit/scriptRuns/`;
   **expect PASS**. `npm run build` clean.
-- [ ] **Step 9: Mutate:** skip `Mcp-Name`; keep a route after `SessionClose`; route
+- [ ] **Step 8: Mutate:** skip `Mcp-Name`; keep a route after `SessionClose`; route
   `tasks/get` through the instance's turn. Each red, restored.
-- [ ] **Step 10: Docs:** `docs/user-guide/CLIENT_CONFIGURATION.md` (HTTP: the 2026-07-28 era, the headers a client
+- [ ] **Step 9: Docs:** `docs/user-guide/CLIENT_CONFIGURATION.md` (HTTP: the 2026-07-28 era, the headers a client
   sends, tasks need a long session, the task id is the run's handle), `docs/architecture/` page of the HTTP
   transport, `SECURITY.md` (a task id reaches its run like `state_handle` reaches its session: keeping it is the deployer's), CHANGELOG entry. Commits:
   `feat(http): the 2026-07-28 binding`, `feat(http): tasks routed by id, checked by the long session`, `docs: …`.
-- [ ] **Step 11: Live proof:** Claude over HTTP (the bench needs an HTTP server entry for `mcp-abap-adt-http`; the
+- [ ] **Step 10: Live proof:** Claude over HTTP (the bench needs an HTTP server entry for `mcp-abap-adt-http`; the
   bench owner adds it) with a long `RunScript` in a long session: the task answer, polls, result reported; Codex over
   HTTP: the subagent case on the modern era.
 
@@ -516,7 +557,11 @@ repository `mcp-abap-adt-bench`, beside this checkout.
 - Delete: `sse/`, `sse-ro/`, `compact-sse/`, `compact-sse-ro/`, `server-sse.json`, `server-sse-ro.json`,
   `server-compact-sse.json`, `server-compact-sse-ro.json`, `server-runtime/src/sse/` (with its `__tests__`),
   `server-runtime/src/__tests__/platform/sse/`
-- Modify: `server-runtime/package.json` (the `./sse`, `./sse/server` exports and `typesVersions`, the description),
+- Modify: `src/lib/config/authParameters.ts` (the refusal words `SSE_ELSEWHERE`, `TLS_ELSEWHERE`,
+  `SSE_OPTIONS_REMOVED`, which point users to the removed `mcp-abap-adt-sse`: reworded so a `--sse-*` option is
+  refused with "SSE was removed in 26.6.0; use mcp-abap-adt-http"; used by `coreParameters.ts` and
+  `httpParameters.ts`), `src/lib/toolSet.ts`, `tools/generate-tools-docs.js` (the generator's SSE variants, so the
+  generated pages stop naming them), `src/__tests__/helpers/batchModePage.ts`, `server-runtime/package.json` (the `./sse`, `./sse/server` exports and `typesVersions`, the description),
   root `package.json` (`lint`, `lint:check`, `prebuild`, `build` lists), `tools/release-dirs.json`,
   `tools/node-test-placed.json`, `tools/connection-ends.json`, `tools/batch-handlers.json`, `tools/separate-runs.json`,
   `tools/long-handlers.json`, `tools/low-to-compact.json`, `tools/tool-search.json` (each SSE entry),
@@ -526,6 +571,9 @@ repository `mcp-abap-adt-bench`, beside this checkout.
 - Reword (behaviour unchanged): comments naming SSE as a host in `src/embeddable/BaseMcpServer.ts`,
   `src/lib/state/idleBound.ts`, `src/lib/state/sessionKeys.ts`, `src/lib/state/InstanceState.ts`,
   `src/lib/httpTransport/*`, `src/embeddable/docs/*`, `responsible-rules/src` → "stdio and Streamable HTTP"
+- Regenerated, never hand-edited: `docs/user-guide/AVAILABLE_TOOLS*.md` and `compact/docs/AVAILABLE_TOOLS.md`
+  ("Generated from the tool definitions"; their lines naming `-sse` go with the generator's fix; the pin test fails
+  on a hand edit).
 - Not touched: `.github/workflows/**` (the repository's rule: only a `ci/*` branch with the owner's approval changes
   it). The stale words in `ci.yml` ("twelve variants", "HTTP and SSE also the health endpoint") are listed for the
   owner in the PR description.
@@ -534,22 +582,27 @@ repository `mcp-abap-adt-bench`, beside this checkout.
 - Consumes: nothing new. Produces: nothing new; `@mcp-abap-adt/server-runtime/sse` no longer resolves.
 
 - [ ] **Step 1: Inventory.** Run
-  `git grep -il -e sse -e SseServer -- ':!docs' ':!CHANGELOG.md' ':!**/MIGRATION-*.md' ':!docs/superpowers'` and
+  `git grep -ilw -e sse -e SseServer -e sse-ro -e compact-sse -e server-sent -- ':!docs' ':!CHANGELOG.md'
+  ':!**/MIGRATION-*.md' ':!docs/superpowers'` (the plain case-insensitive `sse` matches about 1900 files: "processes",
+  "classes"; the word form gives about 300) and
   write the list into the commit message of Step 3, each path with its action (delete, edit, reword).
 - [ ] **Step 2: Update the guards first:** in `src/__tests__/unit/packageEntryPoints.test.ts`,
   `releaseMetadata.test.ts`, `binSmoke.test.ts`, `installMatrix.test.ts`, `toolSetParity.test.ts`,
   `servedTools.test.ts`, `fixtureRenderings`, `dependencyRule` (and every other hit of Step 1 under `src/__tests__`),
-  drop the SSE rows and add one assertion each: `no package, bin, export or registry file names sse` (the release
-  directory list has no `sse`, `sse-ro`, `compact-sse`, `compact-sse-ro`; no `server-*sse*.json` exists; no
-  `server-runtime` export key contains `sse`).
+  drop the SSE rows only. The one assertion `no package, bin, export or registry file names sse` lives in
+  `releaseMetadata.test.ts` alone (the release directory list has no `sse`, `sse-ro`, `compact-sse`,
+  `compact-sse-ro`; no `server-*sse*.json` exists; no `server-runtime` export key contains `sse`); the other tests
+  do not repeat it. Add a case for the reworded `--sse-*` refusal in the parameter tests.
 - [ ] **Step 3: Run those tests; expect FAIL** (the packages still exist).
 - [ ] **Step 4: Delete and edit** as listed under Files. Drop the SSE cases of `scriptRunsWiring`,
   `readBufferLaunchers`, `resourceLaunchers`, `secondCopy`, `launchersLeaveEnv` and the other platform/launcher tests.
 - [ ] **Step 5: Run** `npm install --ignore-scripts` (lockfile regenerated; then check it for `"link": true` outside
-  the workspace siblings and for any package not resolved from the registry), `npm run build`, `npm run lint:check`,
+  the workspace siblings and for any package not resolved from the registry), `npm run build`, the tool-docs generator (its output committed: the
+  four generated pages change only by the SSE lines), `npm run lint:check`,
   the tests of Step 2, `server-runtime/src/__tests__/platform/` (all), and `npm run test:install`; **expect PASS**.
-  `git grep -il sse -- ':!docs' ':!CHANGELOG.md' ':!**/MIGRATION-*.md' ':!docs/superpowers' ':!.github'` lists only
-  words that are not the transport (e.g. `class`, `assertion` matched case-insensitively): check each.
+  `git grep -ilw -e sse -e SseServer -e sse-ro -e compact-sse -e server-sent -- ':!docs' ':!CHANGELOG.md'
+  ':!**/MIGRATION-*.md' ':!docs/superpowers' ':!.github'` lists nothing but the reworded refusal words and the guard
+  test: check each.
 - [ ] **Step 6: Commits** (one per kind): `refactor: remove the SSE packages and bins`,
   `refactor(server-runtime): remove the SSE server`, `chore: drop SSE from the build, tools lists, docker and image
   checks`, `test: drop the SSE cases`, `docs(code): stdio and Streamable HTTP are the hosts`.
@@ -564,20 +617,22 @@ repository `mcp-abap-adt-bench`, beside this checkout.
   (the SSE section out), the install guides under `docs/installation/`, `docs/architecture/*`, `docs/deployment/*`
   (release steps that list SSE packages), `docs/development/tests/*`, `CLAUDE.md` ("The idle bound applies to HTTP and
   SSE only" → "to Streamable HTTP only"), `server/src/index.ts` and `compact/src/index.ts` headers, `CHANGELOG.md`
-- Not touched: the past `docs/MIGRATION-*.md`.
+- Not touched: the past `docs/MIGRATION-*.md`, and the generated `docs/user-guide/AVAILABLE_TOOLS*.md` and
+  `compact/docs/AVAILABLE_TOOLS.md` (Task 4 regenerates them; a hand edit is overwritten and fails the pin).
 
 - [ ] **Step 1: Write the migration note** with the spec's §5 "Migration note" content exactly: the four bin pairs
   (`mcp-abap-adt-sse` → `mcp-abap-adt-http` (`@mcp-abap-adt/http`), `-sse-ro` → `-http-ro`, `compact-sse` →
-  `compact-http`, `compact-sse-ro` → `compact-http-ro`; the tool sets are the same); one `POST` path, default `/mcp`,
-  default port 3000 (the old pair `GET /sse` + `POST /messages`, port 3001) — verify both defaults against
+  `compact-http`, `compact-sse-ro` → `compact-http-ro`; the tool sets are the same); one `POST` path, default `/mcp/stream/http` (the code's
+  value, not the spec's `/mcp`), default port 3000 (the old pair `GET /sse` + `POST /messages`, port 3001) — verify both defaults against
   `StreamableHttpServer` and the HTTP launcher before writing them and use what the code says; `x-sap-*` on every
   request; state kept by a long session (`SessionOpen` / compact `HandlerSession open`, `state_handle` or
   `x-mcp-state-handle`, same idle bound); embedders use `/http` or host `BaseMcpServer` on their own transport. Add a
   section for the 2026-07-28 era (`--protocol legacy` to keep 26.5's wire) and for tasks.
-- [ ] **Step 2: Sweep the docs:** `git grep -il -e sse -e "server-sent" -- docs README.md CLAUDE.md` minus the
-  migration files; every hit removed or reworded; a link to `MIGRATION-26.6.md` from README's transports section.
+- [ ] **Step 2: Sweep the docs:** `git grep -ilw -e sse -e SseServer -e sse-ro -e compact-sse -e server-sent --
+  docs README.md CLAUDE.md` minus the migration files and the generated `AVAILABLE_TOOLS*.md`; every hit removed or reworded; a link to `MIGRATION-26.6.md` from README's transports section.
 - [ ] **Step 3: Check:** run the tests under `src/__tests__/static` that Task 4's inventory named (they read the
-  docs); **expect PASS**. `git diff --stat docs/tools` is empty.
+  docs); **expect PASS**. `git status` shows no change to `docs/user-guide/AVAILABLE_TOOLS*.md` or `compact/docs/AVAILABLE_TOOLS.md`
+  (generated files are not hand-edited here).
 - [ ] **Step 4: CHANGELOG:** a "Removed" entry (HTTP+SSE, the four packages and bins, the registry files,
   `server-runtime/sse`), pointing to the migration note; dated.
 - [ ] **Step 5: Commit** `docs: HTTP+SSE removed; migration to Streamable HTTP`.
@@ -592,20 +647,25 @@ repository `mcp-abap-adt-bench`, beside this checkout.
 ### Task 6: Descriptions and the scripts guide name the task route
 
 **Files:**
-- Modify: `src/lib/description/notes.ts` (`scriptLongRun`), `src/handlers/script_run/handleRunScript.ts` (the `wait`
-  description), `guides/src/hint.ts` (`answersWhenEnded`), `docs/user-guide/CLIENT_CONFIGURATION.md` ("Long script
-  runs"), `docs/user-guide/GUIDES_AND_LIBRARY.md` if it quotes the hint, regenerated `docs/tools/` pages
+- Modify: `src/lib/description/notes.ts` (a new note, used by `RunScript` / `HandlerScriptRun` only; `scriptLongRun`
+  stays as it is, because `RunScripts` shares it), `src/handlers/script_run/handleRunScript.ts` (the note and the
+  `wait` description), `guides/src/hint.ts` (the task sentence added for the single-run tool only,
+  `runToolsOf(view).one`, not into `answersWhenEnded`'s text that reaches `RunScripts`),
+  `docs/user-guide/CLIENT_CONFIGURATION.md` ("Long script runs"), `docs/user-guide/GUIDES_AND_LIBRARY.md` if it
+  quotes the hint, and the regenerated `docs/user-guide/AVAILABLE_TOOLS*.md` and `compact/docs/AVAILABLE_TOOLS.md`
+  (generated, never hand-edited)
 - Test: `guides/src/__tests__/guides.test.ts` (or the test that pins the hint text), the description tests that pin
   `scriptLongRun`, `src/__tests__/unit/toolDescriptionsCarryNoLiterals.test.ts`
 
 - [ ] **Step 1: Write the failing assertions.** The run tools' description (core `RunScript`, compact
-  `HandlerScriptRun`) and the scripts hint contain: "Where the client asks for background tasks, a long run started
-  without wait: false comes back as a task the client follows; otherwise the call waits." (exact text; the `wait`
-  field's description says the same for its absent/true case). No description or hint names a client (assert none of
+  `HandlerScriptRun`) and the scripts hint contain: "Where the client asks for background tasks, a run started
+  without wait: false comes back as a task the client follows; otherwise the call waits." (exact text; every eligible
+  call becomes a task, not only a long one; the `wait` field's description says the same for its absent/true case). No description or hint names a client (assert none of
   `Claude`, `Codex`, `agy`, `Antigravity`, `Gemini`, `Cursor` appears in any tool description or guide text). The
-  `RunScripts` / `HandlerScriptRuns` texts do not get the sentence.
-- [ ] **Step 2: Run; expect FAIL. Implement** the texts. Regenerate the tool pages (the repository's doc generator,
-  as commit `f7e540862` did).
+  `RunScripts` / `HandlerScriptRuns` texts and the hint's text for them do not get the sentence (assert `RunScripts`'s
+  description is unchanged).
+- [ ] **Step 2: Run; expect FAIL. Implement** the texts. Regenerate the tool pages with the repository's doc generator (the four
+  generated files named above, as commit `f7e540862` did).
 - [ ] **Step 3: Run** the affected description, guide and literal tests; **expect PASS**. `npm run build` clean.
 - [ ] **Step 4: Docs:** `CLIENT_CONFIGURATION.md` "Long script runs": a client that supports MCP Tasks gets a long
   `RunScript` as a background task (which client versions and settings, from the bench report's "What the guides must

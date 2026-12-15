@@ -222,10 +222,21 @@ async function packageOf(name, key) {
         .filter((sub) => sub !== ''),
     };
   } catch (error) {
-    facts = { type: '', super: undefined, subpackages: [] };
-    developmentGaps.push({ package: name, code: 'package_unread', message: String(error?.message ?? error) });
+    facts = { type: '', super: undefined, subpackages: [], gap: { package: name, code: 'package_unread', message: String(error?.message ?? error) } };
   }
   packageFacts.set(name, facts);
+  return facts;
+}
+
+/**
+ * `facts` once its gap, where its read failed, is listed: a caller lists
+ * the gaps of the reads it made in its own order, not the order they end in.
+ */
+function listedGap(facts) {
+  if (facts.gap !== undefined) {
+    developmentGaps.push(facts.gap);
+    facts.gap = undefined;
+  }
   return facts;
 }
 
@@ -236,9 +247,9 @@ async function packageOf(name, key) {
 async function mainPackageOf(name) {
   let current = name;
   for (;;) {
-    const facts = await packageOf(current, 0);
+    const facts = listedGap(await packageOf(current, 0));
     if (facts.type === 'main' || facts.super === undefined) return current;
-    const above = await packageOf(facts.super, 0);
+    const above = listedGap(await packageOf(facts.super, 0));
     if (above.type === 'structure') return current;
     current = facts.super;
   }
@@ -253,6 +264,7 @@ async function hierarchyOf(roots) {
     const facts = await inLanes(level, (name, key) => packageOf(name, key));
     const next = [];
     for (const each of facts) {
+      listedGap(each);
       for (const sub of each.subpackages) {
         if (!all.has(sub)) {
           all.add(sub);
@@ -278,7 +290,11 @@ function namespaceOf(name) {
 /** Every entry of the development's requests, as they list it: { pgmid, type, name, request }. */
 const requestEntries = [];
 
-/** The objects of a transport, as the corpus reads them: { type, name }; a function module's group found by a search. */
+/**
+ * The objects of a transport, as the corpus reads them: { objects, entries },
+ * each object { type, name }, a function module's group found by a search;
+ * `entries` the request's entries as it lists them.
+ */
 async function transportObjects(number, key) {
   const read = await call(
     'HandlerGet',
@@ -286,11 +302,12 @@ async function transportObjects(number, key) {
     key,
   );
   const objects = [];
+  const entries = [];
   for (const entry of read.objects ?? []) {
     const pgmid = String(entry.pgmid ?? 'R3TR').toUpperCase();
     const type = String(entry.type ?? '').toUpperCase();
     const name = String(entry.name ?? '').toUpperCase();
-    requestEntries.push({ pgmid, type, name, request: number });
+    entries.push({ pgmid, type, name, request: number });
     if (pgmid === 'R3TR' && READ_TYPES[type] !== undefined) objects.push({ type: READ_TYPES[type], name });
     else if (pgmid === 'LIMU' && CLASS_PARTS.has(type)) objects.push({ type: 'CLAS/OC', name: name.slice(0, 30).trim() });
     else if (pgmid === 'LIMU' && type === 'FUNC') objects.push({ type: 'FUNC', name });
@@ -299,7 +316,7 @@ async function transportObjects(number, key) {
   for (const answer of await resolveAll(functions.map((object) => ({ how: 'function', name: object.name })))) {
     if (answer.target !== undefined) objects.push({ type: answer.target.type, name: answer.target.name });
   }
-  return objects.filter((object) => object.type !== 'FUNC');
+  return { objects: objects.filter((object) => object.type !== 'FUNC'), entries };
 }
 
 /**
@@ -328,19 +345,23 @@ async function developmentOf(root, given) {
     const numbers = Array.isArray(given?.transports)
       ? given.transports.map((number) => String(number).toUpperCase())
       : await transportsOf(root);
-    const objects = await inLanes(
+    const read = await inLanes(
       numbers,
       async (number, key) => {
         try {
           return await transportObjects(number, key);
         } catch (error) {
-          developmentGaps.push({ transport: number, code: 'transport_unread', message: String(error?.message ?? error) });
-          return [];
+          return { objects: [], entries: [], gap: { transport: number, code: 'transport_unread', message: String(error?.message ?? error) } };
         }
       },
       true,
     );
-    return { numbers, objects };
+    // The entries and the gaps in the requests' order, not the order their reads end in.
+    for (const each of read) {
+      requestEntries.push(...each.entries);
+      if (each.gap !== undefined) developmentGaps.push(each.gap);
+    }
+    return { numbers, objects: read.map((each) => each.objects) };
   };
   const start = developmentGaps.length;
   const [packages, { numbers: transports, objects: lists }] = await together([packageBranch(), transportBranch()]);

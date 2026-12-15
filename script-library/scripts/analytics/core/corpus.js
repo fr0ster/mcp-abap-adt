@@ -1124,10 +1124,21 @@ async function packageOf(name, key) {
         .filter((sub) => sub !== ''),
     };
   } catch (error) {
-    facts = { type: '', super: undefined, subpackages: [] };
-    developmentGaps.push({ package: name, code: 'package_unread', message: String(error?.message ?? error) });
+    facts = { type: '', super: undefined, subpackages: [], gap: { package: name, code: 'package_unread', message: String(error?.message ?? error) } };
   }
   packageFacts.set(name, facts);
+  return facts;
+}
+
+/**
+ * `facts` once its gap, where its read failed, is listed: a caller lists
+ * the gaps of the reads it made in its own order, not the order they end in.
+ */
+function listedGap(facts) {
+  if (facts.gap !== undefined) {
+    developmentGaps.push(facts.gap);
+    facts.gap = undefined;
+  }
   return facts;
 }
 
@@ -1138,9 +1149,9 @@ async function packageOf(name, key) {
 async function mainPackageOf(name) {
   let current = name;
   for (;;) {
-    const facts = await packageOf(current, 0);
+    const facts = listedGap(await packageOf(current, 0));
     if (facts.type === 'main' || facts.super === undefined) return current;
-    const above = await packageOf(facts.super, 0);
+    const above = listedGap(await packageOf(facts.super, 0));
     if (above.type === 'structure') return current;
     current = facts.super;
   }
@@ -1155,6 +1166,7 @@ async function hierarchyOf(roots) {
     const facts = await inLanes(level, (name, key) => packageOf(name, key));
     const next = [];
     for (const each of facts) {
+      listedGap(each);
       for (const sub of each.subpackages) {
         if (!all.has(sub)) {
           all.add(sub);
@@ -1180,7 +1192,11 @@ function namespaceOf(name) {
 /** Every entry of the development's requests, as they list it: { pgmid, type, name, request }. */
 const requestEntries = [];
 
-/** The objects of a transport, as the corpus reads them: { type, name }; a function module's group found by a search. */
+/**
+ * The objects of a transport, as the corpus reads them: { objects, entries },
+ * each object { type, name }, a function module's group found by a search;
+ * `entries` the request's entries as it lists them.
+ */
 async function transportObjects(number, key) {
   const read = await call(
     'ReadTransportObjects',
@@ -1188,11 +1204,12 @@ async function transportObjects(number, key) {
     key,
   );
   const objects = [];
+  const entries = [];
   for (const entry of read.objects ?? []) {
     const pgmid = String(entry.pgmid ?? 'R3TR').toUpperCase();
     const type = String(entry.type ?? '').toUpperCase();
     const name = String(entry.name ?? '').toUpperCase();
-    requestEntries.push({ pgmid, type, name, request: number });
+    entries.push({ pgmid, type, name, request: number });
     if (pgmid === 'R3TR' && READ_TYPES[type] !== undefined) objects.push({ type: READ_TYPES[type], name });
     else if (pgmid === 'LIMU' && CLASS_PARTS.has(type)) objects.push({ type: 'CLAS/OC', name: name.slice(0, 30).trim() });
     else if (pgmid === 'LIMU' && type === 'FUNC') objects.push({ type: 'FUNC', name });
@@ -1201,7 +1218,7 @@ async function transportObjects(number, key) {
   for (const answer of await resolveAll(functions.map((object) => ({ how: 'function', name: object.name })))) {
     if (answer.target !== undefined) objects.push({ type: answer.target.type, name: answer.target.name });
   }
-  return objects.filter((object) => object.type !== 'FUNC');
+  return { objects: objects.filter((object) => object.type !== 'FUNC'), entries };
 }
 
 /**
@@ -1230,19 +1247,23 @@ async function developmentOf(root, given) {
     const numbers = Array.isArray(given?.transports)
       ? given.transports.map((number) => String(number).toUpperCase())
       : await transportsOf(root);
-    const objects = await inLanes(
+    const read = await inLanes(
       numbers,
       async (number, key) => {
         try {
           return await transportObjects(number, key);
         } catch (error) {
-          developmentGaps.push({ transport: number, code: 'transport_unread', message: String(error?.message ?? error) });
-          return [];
+          return { objects: [], entries: [], gap: { transport: number, code: 'transport_unread', message: String(error?.message ?? error) } };
         }
       },
       true,
     );
-    return { numbers, objects };
+    // The entries and the gaps in the requests' order, not the order their reads end in.
+    for (const each of read) {
+      requestEntries.push(...each.entries);
+      if (each.gap !== undefined) developmentGaps.push(each.gap);
+    }
+    return { numbers, objects: read.map((each) => each.objects) };
   };
   const start = developmentGaps.length;
   const [packages, { numbers: transports, objects: lists }] = await together([packageBranch(), transportBranch()]);
@@ -1872,12 +1893,14 @@ async function listEnhancements(readNames, known, ahead) {
   }
   const names = [...types.keys()].filter((name) => !readNames.has(name)).sort();
   if (facts === undefined && names.length > 0) facts = await enhancementFacts(names);
-  const unread = (name, message, key) => {
-    modificationGaps.push({ object_type: 'ENHO', object_name: name, code: 'enhancement_unread', message });
-    return enhancementListed(name, types.get(name), null, packages.get(name), [], key);
-  };
+  // Each entry answers its gap with it; the gaps are listed in the names'
+  // order once all are read, not in the order the reads end in.
+  const unread = async (name, message, key) => ({
+    gap: { object_type: 'ENHO', object_name: name, code: 'enhancement_unread', message },
+    entry: await enhancementListed(name, types.get(name), null, packages.get(name), [], key),
+  });
   const classes = new Set();
-  const entries = await inLanes(names, async (name, key) => {
+  const answered = await inLanes(names, async (name, key) => {
     const each = facts?.get(name);
     const tool = each?.tool ?? null;
     if (tool === 'CLASENH') return unread(name, 'a class enhancement: no tool reads its code', key);
@@ -1887,14 +1910,16 @@ async function listEnhancements(readNames, known, ahead) {
         return unread(name, 'a BAdI implementation: its implementing class is not known without the SQL read', key);
       }
       for (const className of implementing) classes.add(className);
-      return enhancementListed(
-        name,
-        types.get(name),
-        changedBy(each),
-        packages.get(name),
-        implementing.map((className) => `CLAS/OC ${className}`),
-        key,
-      );
+      return {
+        entry: await enhancementListed(
+          name,
+          types.get(name),
+          changedBy(each),
+          packages.get(name),
+          implementing.map((className) => `CLAS/OC ${className}`),
+          key,
+        ),
+      };
     }
     let text;
     try {
@@ -1905,8 +1930,12 @@ async function listEnhancements(readNames, known, ahead) {
     if (text === undefined) {
       return unread(name, 'an enhancement implementation of the development no read of the objects it hooks answered', key);
     }
-    return enhancementEntry(name, text, each === undefined ? null : changedBy(each), packages.get(name), key);
+    return { entry: await enhancementEntry(name, text, each === undefined ? null : changedBy(each), packages.get(name), key) };
   });
+  for (const each of answered) {
+    if (each.gap !== undefined) modificationGaps.push(each.gap);
+  }
+  const entries = answered.map((each) => each.entry);
   // The BAdI implementations' classes, read whole where the corpus has not.
   const wanted = [...classes]
     .filter((className) => !known.has(`CLAS/OC ${className}`))
@@ -1916,11 +1945,13 @@ async function listEnhancements(readNames, known, ahead) {
       // The class implements the development's BAdI implementation: its code is the development's.
       return { item: object, depth: null, boundary: false, ...(await readObject(object, key)) };
     } catch (error) {
-      modificationGaps.push({ object_type: object.type, object_name: object.name, code: 'read_failed', message: String(error?.message ?? error) });
-      return undefined;
+      return { gap: { object_type: object.type, object_name: object.name, code: 'read_failed', message: String(error?.message ?? error) } };
     }
   });
-  return [...entries, ...read.filter((each) => each !== undefined)];
+  for (const each of read) {
+    if (each.gap !== undefined) modificationGaps.push(each.gap);
+  }
+  return [...entries, ...read.filter((each) => each.gap === undefined)];
 }
 
 /**
@@ -1934,23 +1965,31 @@ async function readEnhancements(boundaries) {
   const kinds = { 'PROG/P': 'program', 'CLAS/OC': 'class', 'FUGR/F': 'function_group' };
   const hooked = boundaries.filter((object) => kinds[object.type] !== undefined);
   // Beside the modifications' reads, which take the keys from 0: these from the top.
-  const found = await inLanes(
+  const read = await inLanes(
     hooked,
     async (object, key) => {
       try {
         const read = await call('GetEnhancements', { object_name: object.name, object_type: kinds[object.type], detail: 'medium' }, key);
-        return (read.enhancements ?? []).map((enhancement) => ({ object, enhancement }));
+        return { found: (read.enhancements ?? []).map((enhancement) => ({ object, enhancement })) };
       } catch (error) {
-        modificationGaps.push({ object_type: object.type, object_name: object.name, code: 'enhancements_unread', message: String(error?.message ?? error) });
-        return [];
+        return {
+          found: [],
+          gap: { object_type: object.type, object_name: object.name, code: 'enhancements_unread', message: String(error?.message ?? error) },
+        };
       }
     },
     true,
   );
+  // The gaps in the objects' order, not the order their reads end in.
+  for (const each of read) {
+    if (each.gap !== undefined) modificationGaps.push(each.gap);
+  }
   const requested = new Set(
     requestEntries.filter((entry) => entry.type === 'ENHO').map((entry) => entry.name),
   );
-  const all = found.flat().map((each) => ({ ...each, name: String(each.enhancement.name ?? '').toUpperCase() }));
+  const all = read
+    .flatMap((each) => each.found)
+    .map((each) => ({ ...each, name: String(each.enhancement.name ?? '').toUpperCase() }));
   const unknown = all.filter((each) => !requested.has(each.name));
   const packages = unknown.length === 0 ? new Map() : await packagesOf(unknown.map((each) => ({ type: 'ENHO', name: each.name })));
   const kept = all.filter(

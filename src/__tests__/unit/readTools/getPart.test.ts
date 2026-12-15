@@ -105,6 +105,11 @@ const SOURCE_TYPES: SourceType[] = [
     sourcePath: '/ddic/ddlx/sources/ddlx_a/source/main',
   },
   {
+    tool: 'GetFunctionGroup',
+    args: { function_group_name: 'FUGR_A' },
+    sourcePath: '/functions/groups/fugr_a/source/main',
+  },
+  {
     tool: 'GetFunctionInclude',
     args: { function_group_name: 'FUGR_A', include_name: 'INCL_A' },
     sourcePath: '/functions/groups/fugr_a/includes/incl_a/source/main',
@@ -115,7 +120,6 @@ const METADATA_ONLY: Array<[string, Record<string, unknown>]> = [
   ['GetDomain', { domain_name: 'DOM_A' }],
   ['GetTableType', { table_type_name: 'TTYP_A' }],
   ['GetDataElement', { data_element_name: 'DTEL_A' }],
-  ['GetFunctionGroup', { function_group_name: 'FUGR_A' }],
   ['GetPackage', { package_name: 'PKG_A' }],
   ['GetMessageClass', { message_class_name: 'MSAG_A' }],
   ['GetMessageClassMessage', { message_class_name: 'MSAG_A', msgno: '001' }],

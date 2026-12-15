@@ -396,6 +396,10 @@ describe('the MCP tool surface', () => {
         'high/GetBehaviorImplementation': ['part', 'start_line', 'end_line'],
         'high/GetMetadataExtension': ['part', 'start_line', 'end_line'],
         'high/GetFunctionModule': ['part', 'start_line', 'end_line'],
+        // 26.6.0: a function group has a source, its main program (the
+        // function pool), read as GetProgram reads one.
+        'readonly/GetFunctionGroup': ['part', 'start_line', 'end_line'],
+        'high/GetFunctionGroup': ['part', 'start_line', 'end_line'],
         // The ninth deliberate move (below): GetInclude reads the include's
         // metadata too, `part` and `version` optional.
         'readonly/GetInclude': ['part', 'version', 'start_line', 'end_line'],

@@ -71,6 +71,38 @@ const ALLOWED: ReadonlyMap<string, string> = new Map([
     'src/handlers/include/readonly/handleGetIncludesList.ts:TYPE',
     'The ABAP keyword `INCLUDE TYPE` (a structure include in a type definition), compared with the word after `INCLUDE`, not an object type; it is also a search name (`TYPE/DG`), which this literal does not mean.',
   ],
+  [
+    'guides/src/scriptExamples.ts:PROG/PE',
+    'ADT outline element type; no interfaces-adt table holds outline element types yet — the table is added in the capability-table redesign after 26.6.0, which removes this entry.',
+  ],
+  [
+    'guides/src/scriptExamples.ts:PROG/PU',
+    'ADT outline element type; no interfaces-adt table holds outline element types yet — the table is added in the capability-table redesign after 26.6.0, which removes this entry.',
+  ],
+  [
+    'script-library/src/shipped.ts:CLAS/OR',
+    'ADT outline element type; no interfaces-adt table holds outline element types yet — the table is added in the capability-table redesign after 26.6.0, which removes this entry.',
+  ],
+  [
+    'script-library/src/shipped.ts:CLAS/OM',
+    'ADT outline element type; no interfaces-adt table holds outline element types yet — the table is added in the capability-table redesign after 26.6.0, which removes this entry.',
+  ],
+  [
+    'script-library/src/shipped.ts:CLAS/ON',
+    'ADT outline element type; no interfaces-adt table holds outline element types yet — the table is added in the capability-table redesign after 26.6.0, which removes this entry.',
+  ],
+  [
+    'script-library/src/shipped.ts:CLAS/OF',
+    'ADT outline element type; no interfaces-adt table holds outline element types yet — the table is added in the capability-table redesign after 26.6.0, which removes this entry.',
+  ],
+  [
+    'script-library/src/shipped.ts:CLAS/OLF',
+    'ADT outline element type; no interfaces-adt table holds outline element types yet — the table is added in the capability-table redesign after 26.6.0, which removes this entry.',
+  ],
+  [
+    'guides/src/scriptExamples.ts:PROG/P',
+    "A guide's example argument, written as the model writes it: the guides package depends on lib alone, not on the type tables, so the value cannot be typed by them; `scriptCalls.test.ts` runs the example through the tool's registered schema. It is also the outline's program element type (no interfaces-adt table holds outline element types yet; the table is added in the capability-table redesign after 26.6.0, which removes this entry).",
+  ],
 ]);
 
 describe('type codes in production source come from the tables', () => {

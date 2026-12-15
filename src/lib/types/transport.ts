@@ -9,7 +9,7 @@
  */
 export interface IClientInfo {
   /** Transport type */
-  transport: 'stdio' | 'sse' | 'http';
+  transport: 'stdio' | 'http';
   /** Client IP address (if available) */
   ip?: string;
   /** HTTP headers (if available) */

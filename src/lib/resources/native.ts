@@ -6,7 +6,7 @@
  * unregistered, and the method is then not found (`-32601`). No
  * subscription, no paging, no templates.
  *
- * Over Streamable HTTP and SSE a session is named only by its
+ * Over Streamable HTTP a session is named only by its
  * `state_handle`, which a native request cannot carry: there the port is
  * built in `providers-only` mode, and only the providers' entries are
  * served. A session's written resources stay reachable through
@@ -30,7 +30,7 @@ import {
 import type { ProviderView } from './providerView.js';
 
 /** The transport a server's native resources are served on. */
-export type NativeResourcesTransport = 'stdio' | 'http' | 'sse';
+export type NativeResourcesTransport = 'stdio' | 'http';
 
 /** MCP's "resource not found" (`resources/read` of a URI nobody serves). */
 export const RESOURCE_NOT_FOUND = -32002;
@@ -58,7 +58,7 @@ function asRpcError(thrown: unknown): unknown {
  * resources capability with them; neither, and no capability, where
  * neither tool is. Call it after the tools are registered and before the
  * server connects. Each request runs in its own signal and asks `port()`
- * for the port of that request: on `'http'` and `'sse'` it must be built
+ * for the port of that request: on `'http'` it must be built
  * in `providers-only` mode, and only entries of a provider are listed or
  * read there whatever it holds.
  *

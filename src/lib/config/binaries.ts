@@ -1,9 +1,8 @@
 /**
- * The sixteen binaries and the tool set each fixes (the owner's
+ * The twelve binaries and the tool set each fixes (the owner's
  * decision): four kinds — core, core-ro, compact, compact-ro — each on
- * stdio, Streamable HTTP and SSE, and the two tiny kinds — tiny, tiny-ro,
- * core's and core-ro's sets under a fixed model ceiling — on stdio and
- * Streamable HTTP only; each `-ro` binary a package of its own. A
+ * stdio and Streamable HTTP, and the two tiny kinds — tiny, tiny-ro,
+ * core's and core-ro's sets under a fixed model ceiling — likewise; each `-ro` binary a package of its own. A
  * binary is chosen by what is installed, never by a flag:
  * `--exposition` (and the compact `ro` / `rw`) is gone, and passing it
  * stops the start with a sentence naming the binary that serves what the
@@ -16,18 +15,18 @@ import type { JsonValue } from '../json';
 import type { RemovedParameter } from './authParameters.js';
 
 /** The transport a binary serves: one binary per transport and tool set. */
-export type ServedTransport = 'stdio' | 'http' | 'sse';
+export type ServedTransport = 'stdio' | 'http';
 
-/** The four tool sets served on every transport, one per kind of binary. */
+/** The four full tool sets, one per kind of binary. */
 export type ToolSetKind = 'core' | 'core-ro' | 'compact' | 'compact-ro';
 
 /**
  * The tiny kinds: core's and core-ro's sets under a fixed model ceiling,
- * served on stdio and Streamable HTTP only (no SSE binary).
+ * served on stdio and Streamable HTTP.
  */
 export type TinyKind = 'tiny' | 'tiny-ro';
 
-/** Every kind of binary: the four served everywhere and the tiny ones. */
+/** Every kind of binary: the four full ones and the tiny ones. */
 export type BinaryKind = ToolSetKind | TinyKind;
 
 /** A binary: its command and its npm package. */
@@ -36,14 +35,10 @@ export interface Binary {
   readonly pkg: string;
 }
 
-/**
- * The binaries per transport: every kind on stdio and Streamable HTTP, the
- * four {@link ToolSetKind}s alone on SSE — a tiny kind has no SSE binary.
- */
+/** The binaries per transport: every kind on stdio and Streamable HTTP. */
 export interface BinaryInventory {
   readonly stdio: Readonly<Record<BinaryKind, Binary>>;
   readonly http: Readonly<Record<BinaryKind, Binary>>;
-  readonly sse: Readonly<Record<ToolSetKind, Binary>>;
 }
 
 /** The binary of each kind, per transport. */
@@ -76,30 +71,11 @@ export const BINARIES: BinaryInventory = {
       pkg: '@mcp-abap-adt/tiny-http-ro',
     },
   },
-  sse: {
-    core: { bin: 'mcp-abap-adt-sse', pkg: '@mcp-abap-adt/sse' },
-    'core-ro': { bin: 'mcp-abap-adt-sse-ro', pkg: '@mcp-abap-adt/sse-ro' },
-    compact: {
-      bin: 'mcp-abap-adt-compact-sse',
-      pkg: '@mcp-abap-adt/compact-sse',
-    },
-    'compact-ro': {
-      bin: 'mcp-abap-adt-compact-sse-ro',
-      pkg: '@mcp-abap-adt/compact-sse-ro',
-    },
-  },
 };
 
-/**
- * The binary of `kind` on `transport`; `undefined` where the kind has none
- * there (a tiny kind on SSE).
- */
-export function binaryOf(
-  transport: ServedTransport,
-  kind: BinaryKind,
-): Binary | undefined {
-  if (transport !== 'sse') return BINARIES[transport][kind];
-  return kind === 'tiny' || kind === 'tiny-ro' ? undefined : BINARIES.sse[kind];
+/** The binary of `kind` on `transport`: every kind has one on each. */
+export function binaryOf(transport: ServedTransport, kind: BinaryKind): Binary {
+  return BINARIES[transport][kind];
 }
 
 /** "`mcp-abap-adt-ro` (`@mcp-abap-adt/core-ro`)" */
@@ -107,7 +83,7 @@ const named = ({ bin, pkg }: Binary): string => `\`${bin}\` (\`${pkg}\`)`;
 
 /** The words that refuse `low`, verbatim. */
 export const LOW_SET_GONE =
-  'the low set is gone from mcp-abap-adt / -http / -sse; use mcp-abap-adt-compact (or -compact-http / -compact-sse)';
+  'the low set is gone from mcp-abap-adt / -http; use mcp-abap-adt-compact (or -compact-http)';
 
 /**
  * The word of a removed `--exposition` its refusal answers, when the words
@@ -170,7 +146,7 @@ export function expositionGoneWords(
       // the low set's analogue, so it says to drop the flag.
       return family === 'core'
         ? LOW_SET_GONE
-        : `${gone}; the low set is gone from mcp-abap-adt / -http / -sse, and this binary serves its analogue, the compact tools`;
+        : `${gone}; the low set is gone from mcp-abap-adt / -http, and this binary serves its analogue, the compact tools`;
     case 'compact':
       return `${gone}; the compact tools are served by ${named(binaries.compact)}, those that change nothing by ${named(binaries['compact-ro'])}`;
     case 'high':

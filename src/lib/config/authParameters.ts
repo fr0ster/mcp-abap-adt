@@ -1693,7 +1693,7 @@ export const SHUTDOWN_TIMEOUT_ROW: Parameter = {
  * `--tls-cert` / `--tls-key` / `--tls-ca`, `MCP_TLS_*`, YAML
  * `<transport>.tls.*` as before.
  */
-export function tlsRows(yamlPrefix: 'http' | 'sse'): readonly Parameter[] {
+export function tlsRows(yamlPrefix: 'http'): readonly Parameter[] {
   return [
     {
       key: 'tlsCert',

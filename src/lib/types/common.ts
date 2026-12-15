@@ -10,7 +10,7 @@ export type ServerMode = 'LOCAL' | 'REMOTE';
 /**
  * Transport type
  */
-export type TransportType = 'stdio' | 'sse' | 'http';
+export type TransportType = 'stdio' | 'http';
 
 /**
  * Session type (deprecated - using unified ISession)

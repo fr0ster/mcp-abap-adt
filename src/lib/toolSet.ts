@@ -345,10 +345,10 @@ const leftoverLine = (
 
 /**
  * `npm i -g <pkg>`, then `<bin>`: how a help names another binary of
- * `transport`; where its kind has none there, the stdio one.
+ * `transport`.
  */
 const install = (transport: ServedTransport, kind: BinaryKind): string => {
-  const { bin, pkg } = binaryOf(transport, kind) ?? BINARIES.stdio[kind];
+  const { bin, pkg } = binaryOf(transport, kind);
   return `npm i -g ${pkg}, then ${bin}`;
 };
 
@@ -359,7 +359,7 @@ function toolsSection(
   served: readonly string[],
   elsewhere: ReadonlyArray<readonly [string, BinaryKind]>,
 ): string {
-  const { bin } = binaryOf(transport, kind) ?? BINARIES.stdio[kind];
+  const { bin } = binaryOf(transport, kind);
   return `
 TOOLS:
   ${bin} serves one fixed tool set; the binary chooses it

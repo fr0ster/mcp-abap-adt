@@ -1,7 +1,7 @@
 # YAML Configuration File
 
 Each binary of the MCP ABAP ADT server reads a YAML configuration file of its own (`--conf`):
-`mcp-abap-adt` (stdio), `mcp-abap-adt-http` (Streamable HTTP) and `mcp-abap-adt-sse` (SSE). The
+`mcp-abap-adt` (stdio) and `mcp-abap-adt-http` (Streamable HTTP). The
 file holds only that binary's parameters — its template is written from the binary's table, and
 its validation is the table's: a key of another binary is refused naming the binary that serves
 it (19.0.0). A binary never reads another binary's environment variables.
@@ -12,7 +12,6 @@ it (19.0.0). A binary never reads another binary's environment variables.
    ```bash
    mcp-abap-adt --conf=config.yaml --system-type=<onprem|cloud> # stdio: the destination and login keys
    mcp-abap-adt-http --conf=http.yaml --system-type=<onprem|cloud> # Streamable HTTP: the http: keys
-   mcp-abap-adt-sse --conf=sse.yaml --system-type=<onprem|cloud> # SSE: the sse: keys
    ```
    If the file doesn't exist, the template is written there and the start ends.
 
@@ -70,7 +69,7 @@ mcp-abap-adt-http --conf=http.yaml --port=8080 --system-type=<onprem|cloud>
 The key, with any value, stops every binary with the sentence of its word, naming the binary of the
 same transport that serves what it asked for — `exposition (config file) is gone (19.0.0): the
 binary fixes its tool set, so remove it; …`. Install the binary you want instead (`mcp-abap-adt`,
-`mcp-abap-adt-ro`, `mcp-abap-adt-compact`, `mcp-abap-adt-compact-ro`, or their `-http` / `-sse`
+`mcp-abap-adt-ro`, `mcp-abap-adt-compact`, `mcp-abap-adt-compact-ro`, or their `-http`
 siblings): [Handlers Management](../user-guide/HANDLERS_MANAGEMENT.md#--exposition-is-gone).
 Each binary's template (`--conf=<new file>`) writes no `exposition`.
 
@@ -142,7 +141,7 @@ stdio has no idle bound: held state ends by its stop tool, the client closing st
 answer or the shutdown — never on the server's clock (see [Held State](#held-state)).
 
 Refused in `mcp-abap-adt`'s file: `http` (Streamable HTTP is `mcp-abap-adt-http`'s), `sse`
-(`mcp-abap-adt-sse`'s), `allow-destination-header` (gone: there is no destination header),
+(SSE was removed in 26.6.0), `allow-destination-header` (gone: there is no destination header),
 `transport`, `exposition`, 16.0.0's `auth-broker`, and `state-idle-minutes` (removed from stdio in
 20.1.1).
 
@@ -181,52 +180,20 @@ Refused in `mcp-abap-adt-http`'s file: the destination and login keys (`mcp`, `e
 `auth-broker-path`, `allow-destination-header`, `unsafe`, `connection-type`, `ashost`, `sysnr`,
 `mshost`, `msserv`, `sysid`, `group`, `saprouter`, `client`, `language`, `browser`, `browser-program`, `browser-auth-port`, `login-timeout`, `renewal`, `auth-debug`:
 ``<key> (config file): destinations and logins are served only by `mcp-abap-adt` (stdio); send `x-sap-*` headers``),
-`sse`, `exposition` and
+`sse` (SSE was removed in 26.6.0), `exposition` and
 `transport`.
-
-## `mcp-abap-adt-sse` (HTTP + SSE)
-
-```yaml
-sse:
-  host: 127.0.0.1
-  port: 3001
-  allowed-hosts: []
-  allowed-origins: []
-  enable-dns-protection: false
-  tls:
-    cert: /path/to/server.crt
-    key: /path/to/server.key
-state-idle-minutes: 30
-```
-
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| `sse.host` | string | `127.0.0.1` | Host to listen on |
-| `sse.port` | number | `3001` | Port to listen on; `0` for a free one the system chooses, named on the listening line |
-| `sse.allowed-hosts` | string[] | - | DNS-rebinding protection: exact Host header values to allow, including port |
-| `sse.allowed-origins` | string[] | - | DNS-rebinding protection: exact Origin header values to allow, including scheme |
-| `sse.enable-dns-protection` | boolean | `false` | Enable Host/Origin allowlist validation (needs at least one list set) |
-| `sse.tls.cert`, `sse.tls.key`, `sse.tls.ca` | string | - | TLS files (PEM); cert and key together. `ca`, optional beside them: intermediate CA certificate(s) the server sends with its own certificate, completing the chain clients verify — not a trust store for clients (no client certificate is requested); a root CA given there is not sent |
-| `state-idle-minutes` | number | `30` | The idle bound on held state; see [Held State](#held-state) |
-
-`state-idle-minutes` here bounds each SSE connection's instance, which holds its state until the
-connection closes.
-
-The SSE and `POST` paths have no YAML key: `--sse-path`, `--post-path`. Refused in
-`mcp-abap-adt-sse`'s file: the destination and login keys (as for `mcp-abap-adt-http`), `http`,
-`exposition` and `transport`.
 
 ## Held State
 
-`state-idle-minutes` (also `--state-idle-minutes`, `MCP_STATE_IDLE_MINUTES`), in the HTTP and SSE
+`state-idle-minutes` (also `--state-idle-minutes`, `MCP_STATE_IDLE_MINUTES`), in the HTTP
 binaries' files: held state (a debug session) ends after this many minutes without a tool call; a
 whole number, at least 30 and at most 35791 (the longest a timer can hold); default 30. A call in
 flight pauses it; a listener's own background re-poll does not count. On `mcp-abap-adt-http` it
-bounds each pooled instance's state, on `mcp-abap-adt-sse` each connection's.
+bounds each pooled instance's state.
 
 stdio (`mcp-abap-adt` and its compact and `-ro` variants) has no idle bound: the stdio server's
 life and its state are governed only by the client that started it. In its file or on its command
-line, `state-idle-minutes` stops the start (removed in 20.1.1). `MCP_STATE_IDLE_MINUTES` is the HTTP and SSE binaries' variable and is not read by stdio: an inherited one changes nothing, and stdio starts with no bound.
+line, `state-idle-minutes` stops the start (removed in 20.1.1). `MCP_STATE_IDLE_MINUTES` is the HTTP binaries' variable and is not read by stdio: an inherited one changes nothing, and stdio starts with no bound.
 
 ## Validation
 
@@ -241,7 +208,7 @@ of this binary; did you mean "system-type"?`; `http.json_response` the same. Bef
 key was read by nothing, and the value it meant to set stayed at its default.
 
 **A section or a value of the wrong shape is refused** (24.0.0), naming its key: a section
-(`http`, `sse`, `http.tls`, `restrictions`, …) must be a mapping of its keys — a list or a value
+(`http`, `http.tls`, `restrictions`, …) must be a mapping of its keys — a list or a value
 there is refused (`Config file key "http" is a list: it must be a mapping of its keys (…)`), and
 nothing under it is read; a key that takes one value (a port, a host, a path, an enum) refuses a
 list or a mapping, and a list key (`allowed-hosts`) refuses a mapping or an item that is itself a

@@ -150,13 +150,13 @@ every OS and Node — since 26.5.5 they no longer run in each cell, where the ro
 2.6 GB, had hit the macOS runner's memory ceiling):
 1. `npm ci --ignore-scripts`
 2. Biome lint: `npm run lint:check -- --diagnostic-level=error`, then each package's `lint:check`
-   (`server`, `http`, `sse`, `compact`, `compact-readonly-entries`, `compact-modify`, `background-runs-memory`,
-   `script-runs`, `responsible-rules`, `server-runtime`, `compact-http`, `compact-sse` and the six `-ro` packages)
+   (`server`, `http`, `compact`, `compact-readonly-entries`, `compact-modify`, `background-runs-memory`,
+   `script-runs`, `responsible-rules`, `server-runtime`, `compact-http` and the four `-ro` packages)
 3. `npm run build`
 4. Test type-check: `npm run test:check`
-5. The server-runtime, server, http, sse, background-runs-memory, script-runs and responsible-rules test type-check:
+5. The server-runtime, server, http, background-runs-memory, script-runs and responsible-rules test type-check:
    `npm --prefix <dir> run test:check` (since 19.2.0 the transports' launch code and its suites live in `server-runtime`;
-   `server`, `http` and `sse` keep the test of their own entry points)
+   `server` and `http` keep the test of their own entry points)
 6. The source checks: `npm run check:sources` (`src/__tests__/static/`; the testing guide, "The
    source checks") — the scans that read the code's text where no Biome rule or compiler check
    can, once, not in the cells; the rules that moved to Biome run in step 2, the export surfaces
@@ -167,25 +167,24 @@ Every step gates the run; none is `continue-on-error`.
 **Once per run, in `release-checks`** (Ubuntu / Node 22: install, build, then):
 - `npm audit --audit-level=moderate` — every known advisory of moderate severity or above in the
   whole tree, dev dependencies included, fails the run
-- `npm pack` of all twenty-five packages (`lib`, `background-runs-memory`, `script-runs`, `guides`, `script-library`, `responsible-rules`, `compact-readonly-entries`,
-  `compact-modify`, `server-runtime`, `http`, `sse`, `core`, `compact`, `compact-http`, `compact-sse`, `core-ro`,
-  `http-ro`, `tiny`, `tiny-ro`, `tiny-http`, `tiny-http-ro`, `sse-ro`, `compact-ro`, `compact-http-ro`,
-  `compact-sse-ro`; the list is `tools/release-dirs.json`), for the images below.
+- `npm pack` of all twenty-one packages (`lib`, `background-runs-memory`, `script-runs`, `guides`, `script-library`, `responsible-rules`, `compact-readonly-entries`,
+  `compact-modify`, `server-runtime`, `http`, `core`, `compact`, `compact-http`, `core-ro`,
+  `http-ro`, `tiny`, `tiny-ro`, `tiny-http`, `tiny-http-ro`, `compact-ro`, `compact-http-ro`; the list is `tools/release-dirs.json`), for the images below.
   That the release packs and installs and runs is checked once, by the install tests of the Ubuntu /
-  Node 22 cell (`npm run test:install`), not here: `installMatrix.test.ts` packs all twenty-five and
+  Node 22 cell (`npm run test:install`), not here: `installMatrix.test.ts` packs all twenty-one and
   installs them in every layout (`--ignore-scripts`), a local install's lockfile resolving every
   package of the release to its tarball — a sibling the registry supplied fails it — and each
-  binary answering its version; `binSmoke.test.ts` installs the twenty-five tarballs together and runs
-  `--version` and `--help` of each of the sixteen bins
+  binary answering its version; `binSmoke.test.ts` installs the twenty-one tarballs together and runs
+  `--version` and `--help` of each of the twelve bins
 - the script runner from a clean install (`node scripts/ci/script-runs-install.mjs`, Node 22.13 or
   later): lib, script-runs and `core` packed and installed outside the checkout, then a script run
   under the permission flags, ending `done`
-- the sixteen Docker images, built from those tarballs and checked
+- the twelve Docker images, built from those tarballs and checked
   (`node scripts/ci/check-images.mjs --tarballs <dir>`): `docker/Dockerfile` with `VARIANT=<variant>`
   and `PACKAGE_SOURCE=tarballs`, so each image is this run's code: every package of the release in the
   image (`server-runtime` always among them) was installed from its tarball, none from the registry. Each
   binary answers `--version`
-  with its package's version and a `tools/list`; a Streamable HTTP or SSE image also answers
+  with its package's version and a `tools/list`; a Streamable HTTP image also answers
   `/mcp/health` with `200`, passes its own `HEALTHCHECK`, and a `tools/call` with `x-sap-*` basic
   credentials reaches an ADT stand-in (`scripts/ci/adt-stand-in.mjs`, a container on the check's own
   Docker network) with exactly that credential. A `-ro` image lists no write tool, and its write

@@ -18,10 +18,6 @@ package and runs its binary.
 | `compact-http-ro` | `@mcp-abap-adt/compact-http-ro` | `mcp-abap-adt-compact-http-ro` | Streamable HTTP, port `3000` | the same |
 | `tiny-http` | `@mcp-abap-adt/tiny-http` | `mcp-abap-adt-tiny-http` | Streamable HTTP, port `3000` | the same |
 | `tiny-http-ro` | `@mcp-abap-adt/tiny-http-ro` | `mcp-abap-adt-tiny-http-ro` | Streamable HTTP, port `3000` | the same |
-| `sse` | `@mcp-abap-adt/sse` | `mcp-abap-adt-sse` | HTTP+SSE, port `3001` | the `x-sap-*` headers of the `GET` that opens each connection |
-| `compact-sse` | `@mcp-abap-adt/compact-sse` | `mcp-abap-adt-compact-sse` | HTTP+SSE, port `3001` | the same |
-| `sse-ro` | `@mcp-abap-adt/sse-ro` | `mcp-abap-adt-sse-ro` | HTTP+SSE, port `3001` | the same |
-| `compact-sse-ro` | `@mcp-abap-adt/compact-sse-ro` | `mcp-abap-adt-compact-sse-ro` | HTTP+SSE, port `3001` | the same |
 
 The `-ro` variants serve the read-only tool sets: no tool that creates, changes, activates, locks
 or deletes anything. The `tiny` variants show the model only the script runs and the resources (on
@@ -37,7 +33,7 @@ their scripts reach the core set (`tiny`, `tiny-http`) or the read-only one (`ti
 | HTTPS with your own CA, or without verification | Yes — container environment variables, see [TLS](#tls) |
 | RFC connection, SNC | **No** — see [RFC and SNC](#rfc-and-snc) |
 | Browser login (`jwt` / `authorization_code`, stdio only) | Not inside the container — see [Login](#login) |
-| Basic auth, a token you hold | Yes — in a destination (stdio) or per request in headers (HTTP, SSE) |
+| Basic auth, a token you hold | Yes — in a destination (stdio) or per request in headers (HTTP) |
 
 ## The images
 
@@ -54,12 +50,12 @@ All are `node:22-bookworm-slim` and run as the unprivileged `node` user. The ima
 published to a registry: build the one you need.
 
 **The system type is required** and never set by an image: pass `SAP_SYSTEM_TYPE` (`onprem`,
-`cloud` or `legacy`) with `-e`, or `--system-type=…` as an argument. A Streamable HTTP or SSE
+`cloud` or `legacy`) with `-e`, or `--system-type=…` as an argument. A Streamable HTTP
 container without it does not start listening; a stdio container does not start its destination.
 
 ## Quick start
 
-### Streamable HTTP or SSE
+### Streamable HTTP
 
 ```bash
 docker build --build-arg VARIANT=http -t mcp-abap-adt-http docker
@@ -77,10 +73,6 @@ credential in headers:
 A request without them is answered `400`. There are no destinations, no service keys and no
 sessions in a listener image: `x-mcp-destination` is refused with `400`, and
 `--allow-destination-header`, `--mcp` and `AUTH_BROKER_PATH` are not options of these binaries.
-
-For SSE build `VARIANT=sse` (or `compact-sse`, …) and publish `3001`: a client opens
-`GET http://localhost:3001/sse` with the `x-sap-*` headers and posts its messages to the endpoint
-the stream names (`/messages?sessionId=…`); the headers of a `POST` are not read.
 
 ### stdio
 
@@ -126,8 +118,8 @@ npm run docker:down
 docker compose -f docker/docker-compose.yml run --rm -T core --mcp=<destination>
 ```
 
-The Streamable HTTP services publish `3000`, the SSE services `3001`, on the host's loopback only
-(`127.0.0.1:3000`, `127.0.0.1:3001`), so one of each can run at a time on those ports. To reach one
+The Streamable HTTP services publish `3000` on the host's loopback only
+(`127.0.0.1:3000`), so one of them can run at a time on that port. To reach one
 from another machine, put TLS in front of it or change the mapping in your own compose file.
 
 **A version:** `MCP_ABAP_ADT_VERSION=<version>` in `docker/.env` (see `docker/.env.example`), or
@@ -161,12 +153,11 @@ The process environment of the container is the server's process environment; se
 |---|---|---|
 | `SAP_SYSTEM_TYPE` | all | `onprem`, `cloud` or `legacy`. Required; no image sets it. |
 | `MCP_HTTP_HOST`, `MCP_HTTP_PORT` | Streamable HTTP | Listen address and port. The images set `0.0.0.0` and `3000`; the binary's own default host, `127.0.0.1`, is unreachable from outside a container. |
-| `MCP_SSE_HOST`, `MCP_SSE_PORT` | SSE | The same for SSE: `0.0.0.0` and `3001`. |
 | `MCP_ENABLE_DATA_TOOLS` | all | `true` serves the data tools (`GetSqlQuery`, `GetTableContents`, compact `HandlerGetData`); no image sets it, so they are off. Whether to turn it on is the customer's decision (SAP API Policy FAQ v1.3, Q33: see the [README](../../README.md#the-data-tools-off-unless-enabled)). |
 | `SAP_SQL_LINE_BREAK` | all | `crlf` or `lf`: how the data tools send an SQL statement's line breaks. No image sets it, so `crlf` is sent; set `lf` only for a system that needs it (see the [README](../../README.md#the-data-tools-off-unless-enabled)). stdio also reads it from the destination's `.env`. |
 | `AUTH_BROKER_PATH` | stdio | Base directory of `service-keys/` and `sessions/` (one directory). The images set `/app`. |
 | `NODE_EXTRA_CA_CERTS`, `TLS_REJECT_UNAUTHORIZED` | all | See [TLS](#tls). |
-| `SAP_RESPONSIBLE`, `SAP_MASTER_SYSTEM` | writing variants | Responsible person and master system of created objects, when no header (HTTP, SSE) or destination states them. |
+| `SAP_RESPONSIBLE`, `SAP_MASTER_SYSTEM` | writing variants | Responsible person and master system of created objects, when no header (HTTP) or destination states them. |
 
 Change the published port together with `MCP_HTTP_PORT` / `MCP_SSE_PORT`; the health check reads
 the same variable.
@@ -208,7 +199,7 @@ holding a credential inside the container, which a desktop Secure Login Client d
 
 A browser login (stdio, `jwt` with `SAP_GRANT_TYPE=authorization_code`) needs a browser and a
 reachable callback port (`61001`, `--browser-auth-port`). A container has neither by default. Log in
-outside the container and mount the session with `--unsafe`, or run a Streamable HTTP or SSE image
+outside the container and mount the session with `--unsafe`, or run a Streamable HTTP image
 and hand a token per request (`x-sap-url` + `x-sap-jwt-token`).
 
 ## Operations
@@ -217,11 +208,11 @@ and hand a token per request (`x-sap-url` + `x-sap-jwt-token`).
 |---|---|
 | `docker:build`, `docker:up`, `docker:down`, `docker:logs` | `docker compose -f docker/docker-compose.yml …`; name the service after `--` (`npm run docker:up -- http`) |
 
-**Health:** the Streamable HTTP and SSE images answer `GET /mcp/health` with
+**Health:** the Streamable HTTP images answer `GET /mcp/health` with
 `{"status":"ok",…}`, and their `HEALTHCHECK` probes it on the port their variable names. A stdio
 image has no health check: it lives as long as its client keeps stdin open.
 
-**Stopping a container:** `docker stop` sends `SIGTERM`. A Streamable HTTP or SSE server then takes
+**Stopping a container:** `docker stop` sends `SIGTERM`. A Streamable HTTP server then takes
 no new request, **logs off every ADT session** it opened **at once** (the logoff releases any lock a
 tool holds) and interrupts the running tools — it does not wait for them: a write whose `UNLOCK` was
 still to come never sends it, and its lock goes with the logoff —, then exits `0`. It has no
@@ -238,11 +229,11 @@ The inspector runs any code it is sent: never expose it beyond your own machine.
 
 - Never commit `service-keys/` or `sessions/`; mount service keys read-only (the compose file does).
   The build context is `docker/`, and the image copies nothing from it.
-- A Streamable HTTP or SSE image receives SAP credentials in every request's headers: keep its port
+- A Streamable HTTP image receives SAP credentials in every request's headers: keep its port
   on the host's loopback (`-p 127.0.0.1:3000:3000`) or behind TLS. Setting `MCP_HTTP_HOST=127.0.0.1`
   inside the container makes the server unreachable instead.
 - A reverse proxy in front of the container (TLS termination, access control) passes requests to
-  `http://<service>:3000` (`:3001` for SSE).
+  `http://<service>:3000`.
 
 ## See Also
 

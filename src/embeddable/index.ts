@@ -215,6 +215,25 @@ export {
   type ViewTool,
 } from '../lib/resources/providerView.js';
 /**
+ * A script's typed header (`@script`, `@description`, `@input`,
+ * `@output`): the one source of its interface, read by plain code
+ * (`parseScriptHeader`), shown on one line (`scriptSignature`) and its
+ * `@input` checked against a run's `args` before it starts.
+ */
+export {
+  isPlainScriptName,
+  membersText,
+  memberTypeText,
+  parseScriptHeader,
+  type ScriptHeader,
+  type ScriptHeaderProblems,
+  type ScriptHeaderTag,
+  type ScriptSchema,
+  schemaProblems,
+  scriptArgsProblems,
+  scriptSignature,
+} from '../lib/scriptHeader/index.js';
+/**
  * Script runs of `RunScript`: the strategy's contract (`IScriptRuns`) — where
  * runs and their answers are kept, by the key of the long session that
  * started them (spec §2.2) — and the

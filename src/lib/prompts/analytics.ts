@@ -9,9 +9,12 @@
  * header and compares) — and `client`. The script library is a provider of
  * this package, not a dependency, so the members are held here.
  *
- * Each prompt is listed where its run tool is: `RunScript` on core,
+ * Each prompt is listed where its run tool is — `RunScript` on core,
  * `HandlerScriptRun` on compact; a server that does not list it (the tool
- * denied, or not served) lists none of them.
+ * denied, or not served) lists none of them — and its script is served by
+ * the server's library (`PromptSource.servedScripts`). `client` comes
+ * first, so a client that passes arguments by position reaches it, then
+ * the script's required members, then its optional ones.
  */
 import * as z from 'zod';
 import { type JsonObject, type JsonValue, jsonOf } from '../json.js';
@@ -50,22 +53,26 @@ const CLIENT_WORDS =
  */
 export const LAUNCH_PARAGRAPHS: { readonly [C in AnalyticsClient]: string } = {
   claude:
-    'Launch: make the call of step 1 once, with wait absent. Claude Code asks for background tasks, so the call comes back as an MCP task, and the client follows the task until the run ends: do not call the tool again and do not poll the run; end your turn, and report the result when the task completes.',
+    'Launch: make the call of step 1 once, with wait absent. Where Claude Code asks for background tasks, the call comes back as an MCP task, and the client follows the task until the run ends: do not call the tool again and do not poll the run; end your turn, and when the task completes, read what the run stored as below and report.',
   codex:
-    "Launch: hand the call of step 1 to a subagent and go on; the subagent makes that one call, which waits until the run ends, and returns its answer. Codex needs subagents enabled (`[agents] enabled = true` in config.toml) and this server's `tool_timeout_sec` above the run's time: a call cut by the limit stops its run.",
+    "Launch: hand the call of step 1 to a subagent and go on; the subagent makes that one call, which waits until the run ends, does whatever reading of the stored resources it was asked to do, and returns the run's answer as it came — stored_in with the index URI, resources with each URI and its one-line description, and next — so whoever needs them knows them. Codex needs subagents enabled (`[agents] enabled = true` in config.toml) and this server's `tool_timeout_sec` above the run's time: a call cut by the limit stops its run.",
   antigravity:
-    "Launch: hand the call of step 1 to a subagent (`invoke_subagent`); the subagent makes that one call, which waits until the run ends, and returns its answer. Antigravity needs this server's `timeoutSeconds` in mcp_config.json above the run's time: a call cut by the limit stops its run.",
+    "Launch: hand the call of step 1 to a subagent (`invoke_subagent`); the subagent makes that one call, which waits until the run ends, does whatever reading of the stored resources it was asked to do, and returns the run's answer as it came — stored_in with the index URI, resources with each URI and its one-line description, and next — so whoever needs them knows them. Antigravity needs this server's `timeoutSeconds` in mcp_config.json above the run's time: a call cut by the limit stops its run.",
   other:
     "Launch: make the call of step 1 once; it waits until the run ends and answers with the result. Your client's per-tool time limit bounds that wait, and a call cut by it stops its run: where the work may take longer than the limit, split it into smaller runs that each fit, one call per run.",
 };
 
-/** What every text asks after the run: the stored resources read from the run's index. */
+/**
+ * What every text asks after the run, of whoever needs the stored
+ * resources (the main agent, or a subagent the reading was handed to):
+ * the stored resources read from the run's index.
+ */
 export const READ_PARAGRAPH =
-  "Then read what the run stored instead of reading the code again: its answer's stored_in, resources and next name the resources it wrote, its index or overview first. List them with ListResources and read each one you need with ReadResource, the index or overview first, then the resources it points to.";
+  "Read: whoever needs what the run stored reads it instead of reading the code again. The run's answer — stored_in, resources and next — names the resources it wrote; list them with ListResources and read each one needed with ReadResource, the index or overview first, then the resources it points to.";
 
 /** What every text asks of each step: its reason, said before it is taken. */
 export const EXPLAIN_PARAGRAPH =
-  'Before each step — the run, each resource you read — say why you take it; then answer from what you read, naming the resource each statement comes from.';
+  'Before each step — the run, each resource read — say why you take it; then answer from what was read, naming the resource each statement comes from.';
 
 /** One member of a script's `@input`, as the prompt takes it. */
 interface ScriptArgument {
@@ -404,13 +411,20 @@ function analyticsPrompt(
 ): AbapPrompt {
   const name: AnalyticsPromptName = `analytics-${useCase.script}`;
   const uri = analyticsScriptUri(useCase.script);
-  const argsSchema: Record<string, PromptArgumentsSchema[string]> = {};
-  for (const argument of useCase.arguments) {
-    argsSchema[argument.name] = argument.required
-      ? z.string().describe(argument.description)
-      : z.string().optional().describe(argument.description);
+  const argsSchema: Record<string, PromptArgumentsSchema[string]> = {
+    client: closedRequiredArgument(CLIENT_WORDS, ANALYTICS_CLIENTS),
+  };
+  for (const argument of useCase.arguments.filter(({ required }) => required)) {
+    argsSchema[argument.name] = z.string().describe(argument.description);
   }
-  argsSchema.client = closedRequiredArgument(CLIENT_WORDS, ANALYTICS_CLIENTS);
+  for (const argument of useCase.arguments.filter(
+    ({ required }) => !required,
+  )) {
+    argsSchema[argument.name] = z
+      .string()
+      .optional()
+      .describe(argument.description);
+  }
   return {
     name,
     description: useCase.description,
@@ -451,9 +465,15 @@ function analyticsPrompt(
   };
 }
 
-/** The analytics prompts `source` serves: all seven where it lists a run tool, else none. */
+/**
+ * The analytics prompts `source` serves: where it lists a run tool, one
+ * per script its library serves (a script URI is named only where the
+ * library serves it); else none.
+ */
 export function analyticsPrompts(source: PromptSource): readonly AbapPrompt[] {
   const tool = runToolOf(source);
   if (tool === undefined) return [];
-  return ANALYTICS_USE_CASES.map((useCase) => analyticsPrompt(useCase, tool));
+  return ANALYTICS_USE_CASES.filter((useCase) =>
+    source.servedScripts.has(analyticsScriptUri(useCase.script)),
+  ).map((useCase) => analyticsPrompt(useCase, tool));
 }

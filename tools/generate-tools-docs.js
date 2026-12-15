@@ -593,15 +593,15 @@ function listingOf(listed, kind, binary) {
 const ANALYTICS_CLIENT_WORDS = [
   [
     'claude',
-    'the run call is made once and comes back as an MCP task (Claude Code asks for background tasks); the client follows the task, and the model reports the result when the task completes',
+    'the run call is made once; where Claude Code asks for background tasks it comes back as an MCP task the client follows, and the model reads what the run stored and reports when the task completes',
   ],
   [
     'codex',
-    'the run call is handed to a subagent, which makes the one waiting call, and the model goes on; Codex needs \`[agents] enabled = true\` and the server\'s \`tool_timeout_sec\` above the run time',
+    'the run call is handed to a subagent, which makes the one waiting call, does the reading it was asked to do and returns the run\'s answer as it came (the index URI, each stored resource with its URI and one-line description, \`next\`), and the model goes on; Codex needs \`[agents] enabled = true\` and the server\'s \`tool_timeout_sec\` above the run time',
   ],
   [
     'antigravity',
-    'the run call is handed to a subagent (\`invoke_subagent\`), which makes the one waiting call; the server\'s \`timeoutSeconds\` must be above the run time',
+    'the run call is handed to a subagent (\`invoke_subagent\`), which makes the one waiting call, does the reading it was asked to do and returns the run\'s answer as it came (the index URI, each stored resource with its URI and one-line description, \`next\`); the server\'s \`timeoutSeconds\` must be above the run time',
   ],
   [
     'other',
@@ -616,7 +616,7 @@ function analyticsSection(listed) {
     name.startsWith('analytics-'),
   );
   let md = `## Analytics prompts\n\n`;
-  md += `One prompt per analytics script of the library (\`mcp-abap://library/analytics/<name>.js\`). Its text asks the model to run the script by its URI — with \`RunScript\` on the core binaries, \`HandlerScriptRun\` on compact — with the arguments the user gave, then to read what the run stored from its index with \`ListResources\` and \`ReadResource\`, and to say why it takes each step. A prompt's arguments are its script's \`@input\` members (an argument whose type is not a string is written as JSON, e.g. \`["ZCL_A","ZCL_B"]\`; one that is not JSON is refused \`<prompt>: <argument> is written as JSON.\`) and the required \`client\`. They are listed where the run tool is: a binary that denies \`RunScript\` (compact \`HandlerScriptRun\`) lists none of them, and \`prompts/get\` answers not found. A long run is launched as the client runs one ([Long script runs](CLIENT_CONFIGURATION.md#long-script-runs)); \`client\` picks that paragraph, and the four texts of a prompt differ in it alone:\n\n`;
+  md += `One prompt per analytics script of the library (\`mcp-abap://library/analytics/<name>.js\`). Its text asks the model to run the script by its URI — with \`RunScript\` on the core binaries, \`HandlerScriptRun\` on compact — with the arguments the user gave, then — whoever needs it, the model or a subagent it handed the reading to — to read what the run stored from its index with \`ListResources\` and \`ReadResource\`, and to say why it takes each step. A prompt's arguments are the required \`client\` first (so a client passing arguments by position reaches it), then its script's \`@input\` members, the required ones before the optional ones (an argument whose type is not a string is written as JSON, e.g. \`["ZCL_A","ZCL_B"]\`; one that is not JSON is refused \`<prompt>: <argument> is written as JSON.\`). A prompt is listed where the run tool is and the script library serves its script: a binary that denies \`RunScript\` (compact \`HandlerScriptRun\`), or runs with the library off (\`--script-library\` false), lists none of them, and \`prompts/get\` answers not found. A long run is launched as the client runs one ([Long script runs](CLIENT_CONFIGURATION.md#long-script-runs)); \`client\` picks that paragraph, and the four texts of a prompt differ in it alone:\n\n`;
   for (const [value, words] of ANALYTICS_CLIENT_WORDS) {
     md += `- \`${value}\`: ${words}.\n`;
   }

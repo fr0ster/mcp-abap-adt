@@ -23,6 +23,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
 import { InMemoryBackgroundRuns } from '../../../../background-runs-memory/src/InMemoryBackgroundRuns';
 import { compactToolSet } from '../../../../compact/src/launcher';
+import { launcherResourceProviders } from '../../../../server-runtime/src/resourceProviders';
 import { StdioServer } from '../../../../server-runtime/src/stdio/StdioServer';
 import { parseDeniedEntry } from '../../../lib/access/deniedActions';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
@@ -105,10 +106,15 @@ function requiredArgs(script: string): Record<string, string> {
   return args;
 }
 
-/** A client of `set`'s stdio server on `onprem`, `denied` applied as a launcher applies it. */
+/**
+ * A client of `set`'s stdio server on `onprem`, `denied` applied as a
+ * launcher applies it, with the launchers' resource providers — the script
+ * library unless `library` is false (`--script-library` off).
+ */
 async function clientOf(
   set: ToolSet,
   denied: readonly string[],
+  library = true,
 ): Promise<Client> {
   const { registry } = restrictedStart(
     set,
@@ -122,6 +128,7 @@ async function clientOf(
   const server = new StdioServer(registry, undefined, {
     backgroundRuns: new InMemoryBackgroundRuns(),
     scriptRunOwner: listingScriptRunOwner(),
+    resourceProviders: launcherResourceProviders({ scriptLibrary: library }),
   });
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   await server.start(undefined, serverSide);
@@ -173,8 +180,12 @@ async function assertRefused(
 describe('the analytics prompts', () => {
   const saved = process.env.SAP_SYSTEM_TYPE;
   const opened: Client[] = [];
-  const open = async (set: ToolSet, denied: readonly string[] = []) => {
-    const client = await clientOf(set, denied);
+  const open = async (
+    set: ToolSet,
+    denied: readonly string[] = [],
+    library = true,
+  ) => {
+    const client = await clientOf(set, denied, library);
     opened.push(client);
     return client;
   };
@@ -214,8 +225,13 @@ describe('the analytics prompts', () => {
             description,
           })),
           [
-            ...headerArguments(family, script),
             { name: 'client', required: true, description: CLIENT_DESCRIPTION },
+            ...headerArguments(family, script).filter(
+              ({ required }) => required,
+            ),
+            ...headerArguments(family, script).filter(
+              ({ required }) => !required,
+            ),
           ],
           script,
         );
@@ -369,11 +385,56 @@ describe('the analytics prompts', () => {
     });
   }
 
+  for (const { family, set, runTool } of FAMILIES) {
+    it(`${family}: with the script library off none of the seven is listed or answered`, async () => {
+      const off = await open(set, [], false);
+      const names = (await off.listPrompts()).prompts.map(({ name }) => name);
+      assert.deepEqual(
+        names.filter((name) => name.startsWith('analytics-')),
+        [],
+      );
+      assert.ok(names.includes('get'));
+      assert.ok(
+        (await off.listTools()).tools.some(({ name }) => name === runTool),
+        `${runTool} is still listed`,
+      );
+      for (const script of SCRIPTS) {
+        await assert.rejects(
+          off.getPrompt({
+            name: `analytics-${script}`,
+            arguments: { ...requiredArgs(script), client: 'other' },
+          }),
+          (error: Error) => {
+            assert.ok(error instanceof McpError);
+            assert.equal(error.code, ErrorCode.InvalidParams);
+            assert.ok(error.message.includes('not found'), error.message);
+            return true;
+          },
+        );
+      }
+    });
+  }
+
   it('the launch paragraphs say how each client launches the run', () => {
-    assert.ok(LAUNCH_PARAGRAPHS.claude.includes('MCP task'));
     assert.ok(
       LAUNCH_PARAGRAPHS.claude.includes(
-        'report the result when the task completes',
+        'Where Claude Code asks for background tasks, the call comes back as an MCP task',
+      ),
+    );
+    assert.ok(LAUNCH_PARAGRAPHS.claude.includes('when the task completes'));
+    // The subagent hands the run's answer back as it came, so whoever
+    // needs the stored resources knows them, and reads what it was asked to.
+    for (const value of ['codex', 'antigravity'] as const) {
+      assert.ok(
+        LAUNCH_PARAGRAPHS[value].includes(
+          "does whatever reading of the stored resources it was asked to do, and returns the run's answer as it came — stored_in with the index URI, resources with each URI and its one-line description, and next — so whoever needs them knows them.",
+        ),
+        value,
+      );
+    }
+    assert.ok(
+      READ_PARAGRAPH.startsWith(
+        'Read: whoever needs what the run stored reads it',
       ),
     );
     assert.ok(LAUNCH_PARAGRAPHS.codex.includes('subagent'));

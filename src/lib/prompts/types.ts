@@ -61,6 +61,12 @@ export interface PromptSource {
   readonly stateHandle: boolean;
   /** The listed tools, by name. */
   readonly tools: ReadonlyMap<string, ListedPromptTool>;
+  /**
+   * The URIs of the library scripts the server's providers serve in its
+   * view (`scriptInterfaces`): an analytics prompt is listed only where its
+   * script is. Empty where no provider serves one (a plain registration).
+   */
+  readonly servedScripts: ReadonlySet<string>;
 }
 
 /** A field of a read transport entry that an entry sent takes its value from. */

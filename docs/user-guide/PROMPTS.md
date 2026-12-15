@@ -33,11 +33,11 @@ A prompt lists only the `object_type` values supported by tools available under 
 
 ## Analytics prompts
 
-One prompt per analytics script of the library (`mcp-abap://library/analytics/<name>.js`). Its text asks the model to run the script by its URI — with `RunScript` on the core binaries, `HandlerScriptRun` on compact — with the arguments the user gave, then to read what the run stored from its index with `ListResources` and `ReadResource`, and to say why it takes each step. A prompt's arguments are its script's `@input` members (an argument whose type is not a string is written as JSON, e.g. `["ZCL_A","ZCL_B"]`; one that is not JSON is refused `<prompt>: <argument> is written as JSON.`) and the required `client`. They are listed where the run tool is: a binary that denies `RunScript` (compact `HandlerScriptRun`) lists none of them, and `prompts/get` answers not found. A long run is launched as the client runs one ([Long script runs](CLIENT_CONFIGURATION.md#long-script-runs)); `client` picks that paragraph, and the four texts of a prompt differ in it alone:
+One prompt per analytics script of the library (`mcp-abap://library/analytics/<name>.js`). Its text asks the model to run the script by its URI — with `RunScript` on the core binaries, `HandlerScriptRun` on compact — with the arguments the user gave, then — whoever needs it, the model or a subagent it handed the reading to — to read what the run stored from its index with `ListResources` and `ReadResource`, and to say why it takes each step. A prompt's arguments are the required `client` first (so a client passing arguments by position reaches it), then its script's `@input` members, the required ones before the optional ones (an argument whose type is not a string is written as JSON, e.g. `["ZCL_A","ZCL_B"]`; one that is not JSON is refused `<prompt>: <argument> is written as JSON.`). A prompt is listed where the run tool is and the script library serves its script: a binary that denies `RunScript` (compact `HandlerScriptRun`), or runs with the library off (`--script-library` false), lists none of them, and `prompts/get` answers not found. A long run is launched as the client runs one ([Long script runs](CLIENT_CONFIGURATION.md#long-script-runs)); `client` picks that paragraph, and the four texts of a prompt differ in it alone:
 
-- `claude`: the run call is made once and comes back as an MCP task (Claude Code asks for background tasks); the client follows the task, and the model reports the result when the task completes.
-- `codex`: the run call is handed to a subagent, which makes the one waiting call, and the model goes on; Codex needs `[agents] enabled = true` and the server's `tool_timeout_sec` above the run time.
-- `antigravity`: the run call is handed to a subagent (`invoke_subagent`), which makes the one waiting call; the server's `timeoutSeconds` must be above the run time.
+- `claude`: the run call is made once; where Claude Code asks for background tasks it comes back as an MCP task the client follows, and the model reads what the run stored and reports when the task completes.
+- `codex`: the run call is handed to a subagent, which makes the one waiting call, does the reading it was asked to do and returns the run's answer as it came (the index URI, each stored resource with its URI and one-line description, `next`), and the model goes on; Codex needs `[agents] enabled = true` and the server's `tool_timeout_sec` above the run time.
+- `antigravity`: the run call is handed to a subagent (`invoke_subagent`), which makes the one waiting call, does the reading it was asked to do and returns the run's answer as it came (the index URI, each stored resource with its URI and one-line description, `next`); the server's `timeoutSeconds` must be above the run time.
 - `other`: the run call is one waiting call, bounded by the client's per-tool time limit; work that may take longer is split into smaller runs that each fit.
 
 Any other value is refused `<prompt>: client is one of claude, codex, antigravity, other.`
@@ -46,6 +46,7 @@ Any other value is refused `<prompt>: client is one of claude, codex, antigravit
 
 Reads ABAP code unit by unit — from a root object, a package, a transport, a list of objects or a development; stores it in session resources and returns the URIs of the index, its overview and the dynamic-call candidates.
 
+- `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 - `package`: With package: the package whose objects are read (the mode: give package, objects, transport, root or development).
 - `objects`: With objects: the objects to read, each { type, name }: type CLAS, INTF, PROG or FUGR (or CLAS/OC, INTF/OI, PROG/P, FUGR/F).
 - `transport`: With transport: a transport request (or task): its objects are the corpus — one development. An entry for a part of a class reads the class; one for a function module, its function group.
@@ -57,12 +58,12 @@ Reads ABAP code unit by unit — from a root object, a package, a transport, a l
 - `depth`: With root: at most this many hops of references (0 reads the root alone); absent, the walk goes on inside the development until it finds no new object (for a standard root: the root, its logical database and what the root calls, and what the logical database calls as outlines).
 - `subpackages`: With package: read its subpackages' objects too (default false).
 - `name`: The corpus's name, which starts the description of its index, candidates and graphs (default DEVC <package>, or the first object).
-- `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 
 ### `analytics-impact`
 
 Reverse dependency graph of a corpus or targets: what uses them, with call sites; stores it in a session resource, returns its URI.
 
+- `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 - `index`: With index: the URI of a corpus index (index_uri): the classes, interfaces, programs and function groups' function modules of its development are the targets (a standard object it read only to explain them — called, or an outline one step outside — is not). Give this or targets.
 - `targets`: With targets: the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search).
 - `development`: The URI of the development the walk stays in (development.js's development_uri, or a corpus index with one); default the index's, else the one around the first target, from packages, transports and namespace — the scope, given in its place. A user inside it is followed to the closure; a user outside it is shown with its call site, and its own users are not searched.
@@ -70,51 +71,50 @@ Reverse dependency graph of a corpus or targets: what uses them, with call sites
 - `transports`: With a scope: the development's transport requests (default those in the first target's version history, where the set reads one).
 - `namespace`: With a scope: the development's namespace (default the first target's).
 - `depth`: At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed).
-- `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 
 ### `analytics-development`
 
 Computes a development (packages, namespace, transports, members) from a root or packages; stores it in a session resource, returns its URI.
 
+- `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 - `root`: With root: the object the development is around, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module); give this or packages.
 - `packages`: With packages (or beside root): the development's packages, each with its subpackages (default the root's main package; none for a standard root: SAP's packages are no development).
 - `transports`: The development's transport requests (default those in the root's version history, where the set reads one).
 - `namespace`: The development's namespace (default the root's: /NS/, Z or Y; none for standard).
 - `name`: The development's name, which starts its resource's description (default the root, else the first package).
-- `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 
 ### `analytics-call-graph`
 
 Builds the call graph of a corpus: which unit calls which; stores it in session resources and returns the URIs of the graph and its overview, with counts.
 
+- `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 - `index` (required): The URI of the corpus index the corpus script answered (index_uri).
 - `development`: The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark.
-- `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 
 ### `analytics-dependency-graph`
 
 Builds the dependency graph of a corpus: which object uses which; stores it in a session resource and returns its URI, with counts.
 
+- `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 - `index` (required): The URI of the corpus index the corpus script answered (index_uri).
 - `development`: The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark.
-- `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 
 ### `analytics-excerpt`
 
 Excerpts a corpus's stored code by unit, include, line range or text, from the stored resources alone; stores them in a session resource, returns its URI.
 
+- `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 - `index` (required): The URI of the corpus index the corpus script answered (index_uri).
 - `take` (required): What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (`CLAS ZCL_X / method RUN`); include, an include's name or URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored.
 - `format`: How the excerpts resource is written: json (the default) or lines — plain text, each excerpt a line `# <unit>` and then one line per line taken, `<INCLUDE>:<line> <text>` (`+<unit line> <text>` where no include is known), the shortest form to read or quote.
-- `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 
 ### `analytics-classes`
 
 Reads classes, each structured; stores them in session resources and returns the URIs written, what each holds, and the next steps.
 
+- `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 - `classes` (required): The class names to read, e.g. ["ZCL_A", "ZCL_B"].
 - `name`: The name of the set, which starts the description of its index (default CLAS <first class> and N more).
-- `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 
 `prompts: false` on `BaseMcpServer` lists none; `registerAbapPrompts(server, registry)` adds them to a plain registration ([HANDLER_EXPORTER.md](../architecture/HANDLER_EXPORTER.md)).
 

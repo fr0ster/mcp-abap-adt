@@ -264,6 +264,7 @@ describe('the prompts each binary lists and answers (WRITE_LISTED_PROMPTS=1 rewr
           transport,
           backgroundRuns: set.backgroundRuns,
           scriptRuns: set.scriptRuns,
+          library: true,
         },
       );
       for (const prompt of abapPrompts(source)) {

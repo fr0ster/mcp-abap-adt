@@ -54,15 +54,20 @@ export function promptKindOf(
   }
 }
 
-/** The prompts' source: the listed tools by name, the kind and the `state_handle` declaration. */
+/**
+ * The prompts' source: the listed tools by name, the kind, the
+ * `state_handle` declaration and the library scripts served (none unless
+ * given).
+ */
 export function promptSourceOf(
   kind: AbapSystemKind | undefined,
   stateHandle: boolean,
   tools: Iterable<ListedPromptTool>,
+  servedScripts: ReadonlySet<string> = new Set(),
 ): PromptSource {
   const byName = new Map<string, ListedPromptTool>();
   for (const tool of tools) byName.set(tool.definition.name, tool);
-  return { kind, stateHandle, tools: byName };
+  return { kind, stateHandle, tools: byName, servedScripts };
 }
 
 /**

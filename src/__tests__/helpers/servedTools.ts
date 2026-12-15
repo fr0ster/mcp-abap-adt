@@ -266,6 +266,7 @@ export async function toolSetClient(
         batch: new InstanceBatch({ keepRawParts: false }),
         ...backgroundRunsOf(toolSet),
         ...scriptRunsOf(toolSet),
+        ...launcherProviders(),
       },
     );
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
@@ -282,6 +283,7 @@ export async function toolSetClient(
       batch: { keepRawParts: false },
       ...backgroundRunsOf(toolSet),
       ...scriptRunsOf(toolSet),
+      ...launcherProviders(),
     },
   );
   await mcp.start();

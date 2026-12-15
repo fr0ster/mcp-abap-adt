@@ -40,6 +40,7 @@ function builtPrompts(listing: PromptListing): ReadonlyMap<string, AbapPrompt> {
       transport: listing.transport,
       backgroundRuns: set.backgroundRuns,
       scriptRuns: set.scriptRuns,
+      library: true,
     },
   );
   return new Map(abapPrompts(source).map((each) => [each.name, each]));

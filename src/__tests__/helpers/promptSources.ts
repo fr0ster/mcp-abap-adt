@@ -15,6 +15,10 @@ import {
 import type { ServedTransport } from '../../lib/config/binaries';
 import { noConnectionContext } from '../../lib/handlers/registry/expositionRegistry';
 import { isLongTool } from '../../lib/longTools';
+import {
+  ANALYTICS_USE_CASES,
+  analyticsScriptUri,
+} from '../../lib/prompts/analytics';
 import { listedPromptTool, promptSourceOf } from '../../lib/prompts/source';
 import type { ListedPromptTool, PromptSource } from '../../lib/prompts/types';
 import { isScriptRunTool } from '../../lib/scriptRuns/tools';
@@ -30,6 +34,8 @@ export interface PromptSourceOptions {
   readonly backgroundRuns: boolean;
   /** Whether the server holds an owner of script runs; absent: none. */
   readonly scriptRuns?: boolean;
+  /** Whether the server's library serves the analytics scripts; absent: none. */
+  readonly library?: boolean;
 }
 
 /** The prompt source of `set` served on `kind` under `options`. */
@@ -66,5 +72,14 @@ export function promptSourceFor(
       if (listed !== undefined) tools.push(listed);
     }
   }
-  return promptSourceOf(kind, stateHandle, tools);
+  return promptSourceOf(
+    kind,
+    stateHandle,
+    tools,
+    new Set(
+      options.library === true
+        ? ANALYTICS_USE_CASES.map(({ script }) => analyticsScriptUri(script))
+        : [],
+    ),
+  );
 }

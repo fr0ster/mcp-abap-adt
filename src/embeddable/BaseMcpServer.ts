@@ -846,6 +846,9 @@ export abstract class BaseMcpServer extends McpServer {
   /** The SDK's handles of {@link listedPrompts}, removed when a registration rebuilds them. */
   private registeredPrompts: readonly RegisteredPrompt[] = [];
 
+  /** The URIs of the library scripts the providers serve in this instance's view: what the analytics prompts are listed for. */
+  private servedScripts: ReadonlySet<string> = new Set();
+
   /**
    * The corrected request header pairs of the systems this instance talks
    * to (`adtHeaderPairs` option), keyed by system: the host's, shared by its
@@ -2922,6 +2925,7 @@ export abstract class BaseMcpServer extends McpServer {
             ];
       this.registerSiteGroups(groups, scriptGroups, true);
       this.describeLibraryScripts();
+      this.listPromptsOfServedScripts();
       this.registerGuideTools(
         (guideGroups) =>
           handlersRegistry.filterImplicitGroups?.(guideGroups) ?? guideGroups,
@@ -3543,6 +3547,27 @@ export abstract class BaseMcpServer extends McpServer {
   }
 
   /**
+   * The prompts again, once the tools are registered and the view can be
+   * built, with the library scripts the providers serve in that view
+   * (`scriptInterfaces`): an analytics prompt names its script's URI only
+   * where the library serves it, as the guides do. Nothing where no prompt
+   * was registered or no provider serves a script.
+   */
+  private listPromptsOfServedScripts(): void {
+    if (this.promptSource === undefined) return;
+    if (this.resourceProviders.length === 0) return;
+    const view = this.providerView();
+    const served = new Set(
+      this.resourceProviders.flatMap((provider) =>
+        (provider.scriptInterfaces?.(view) ?? []).map(({ uri }) => uri),
+      ),
+    );
+    if (served.size === 0) return;
+    this.servedScripts = served;
+    this.registerListedPrompts([]);
+  }
+
+  /**
    * Registers the prompts built from every tool this instance listed on its
    * kind, `tools` (this registration's) joining those of the registrations
    * before: the prompts an earlier registration registered are removed and
@@ -3560,6 +3585,7 @@ export abstract class BaseMcpServer extends McpServer {
       stated.kind,
       this.stateHandleArgument,
       this.promptTools,
+      this.servedScripts,
     );
     this.listedPrompts = abapPrompts(this.promptSource);
     this.registeredPrompts = registerPrompts(this, this.listedPrompts);

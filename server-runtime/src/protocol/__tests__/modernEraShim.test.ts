@@ -434,3 +434,48 @@ describe('stamping on modern', () => {
     }
   });
 });
+
+describe("the inner transport's session ID", () => {
+  for (const sessionId of ['S-inner-1', undefined]) {
+    it(`reaches a handler's extra as the inner transport has it (${sessionId ?? 'none'})`, async () => {
+      const server = new McpServer({ name: 'session', version: '1.0.0' });
+      server.registerTool(
+        'session',
+        { description: 'session' },
+        async (extra) => ({
+          content: [{ type: 'text', text: extra.sessionId ?? 'none' }],
+        }),
+      );
+      const target: ShimTarget = {
+        discovery: () => ({
+          serverInfo: { name: 'session', version: '1.0.0' },
+          instructions: undefined,
+          capabilities: {},
+        }),
+        setRequestEra: () => {},
+        scriptRunTasks: () => undefined,
+        servesScriptTasks: () => false,
+      };
+      const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+      if (sessionId !== undefined) serverSide.sessionId = sessionId;
+      const client = new RawClient(clientSide);
+      await client.start();
+      await server.connect(
+        new ModernEraShim(serverSide, { era: 'modern', target }),
+      );
+      try {
+        const result = resultOf(
+          await client.request('tools/call', {
+            name: 'session',
+            arguments: {},
+          }),
+        );
+        assert.deepEqual(result.content, [
+          { type: 'text', text: sessionId ?? 'none' },
+        ]);
+      } finally {
+        await server.close();
+      }
+    });
+  }
+});

@@ -7,6 +7,7 @@
 import {
   MODERN_PROTOCOL_VERSION,
   SCRIPT_TASK_MARKER,
+  type ScriptRunTasks,
   type ScriptRunTaskView,
   type ScriptTaskMarker,
   SERVER_INFO_META,
@@ -172,4 +173,50 @@ export function withoutMarker(result: Result): Result {
   const { [SCRIPT_TASK_MARKER]: _marker, ...kept } = meta;
   const { _meta: _all, ...rest } = result;
   return Object.keys(kept).length === 0 ? rest : { ...rest, _meta: kept };
+}
+
+/** The task methods answered on the modern era. */
+export const TASK_METHODS: ReadonlySet<string> = new Set([
+  'tasks/get',
+  'tasks/cancel',
+  'tasks/update',
+]);
+
+/** The answer to `tasks/cancel` and `tasks/update`: an empty ack. */
+const TASK_ACK = { resultType: 'complete' } as const;
+
+/**
+ * The answer to a `tasks/*` (`method`, its raw `params.taskId`) from an
+ * instance's tasks: a task not available — unknown, another session's, no
+ * tasks to ask, no string `taskId` — is `TASK_NOT_FOUND`, all alike; a
+ * store that failed, `TASK_UNREADABLE`, in fixed words.
+ */
+export async function taskAnswer(
+  method: string,
+  taskId: unknown,
+  tasks: ScriptRunTasks | undefined,
+): Promise<
+  { readonly result: Result } | { readonly error: JSONRPCError['error'] }
+> {
+  if (typeof taskId !== 'string' || tasks === undefined) {
+    return { error: TASK_NOT_FOUND };
+  }
+  let result: Result | undefined;
+  try {
+    if (method === 'tasks/cancel') {
+      result =
+        (await tasks.cancel(taskId)) === undefined ? undefined : TASK_ACK;
+    } else {
+      const view = await tasks.get(taskId);
+      result =
+        view === undefined
+          ? undefined
+          : method === 'tasks/get'
+            ? taskGetResult(taskId, view)
+            : TASK_ACK;
+    }
+  } catch {
+    return { error: TASK_UNREADABLE };
+  }
+  return result === undefined ? { error: TASK_NOT_FOUND } : { result };
 }

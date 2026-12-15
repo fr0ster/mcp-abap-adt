@@ -228,6 +228,8 @@ export async function launch(
     allowedHosts: config.allowedHosts,
     allowedOrigins: config.allowedOrigins,
     enableDnsRebindingProtection: config.enableDnsRebindingProtection,
+    // --protocol: auto serves the 2026-07-28 era per POST, legacy none.
+    ...(config.protocol !== undefined && { protocol: config.protocol }),
     // No runtime session file and no leftover-session tool: one server holds
     // the sessions of many users, so they are stdio's only.
     // Background runs of the long reads (and, in the write sets, of the

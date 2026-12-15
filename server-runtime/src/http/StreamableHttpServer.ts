@@ -25,6 +25,7 @@ import {
   InstanceEnvelopes,
   type InstanceReadBuffer,
   type LineMatchStrategy,
+  type ProtocolOption,
   type ReadBufferSettings,
   type ResourceProvider,
   readBufferMaker,
@@ -67,7 +68,21 @@ import { type JsonValue, jsonAt, jsonOf } from '@mcp-abap-adt/lib/utils';
 import type { Logger } from '@mcp-abap-adt/logger';
 import { responsibleRules } from '@mcp-abap-adt/responsible-rules';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import {
+  ErrorCode,
+  type JSONRPCError,
+  type JSONRPCMessage,
+  JSONRPCMessageSchema,
+  type RequestId,
+} from '@modelcontextprotocol/sdk/types.js';
 import express, { type Request, type Response } from 'express';
+import {
+  discoverResult,
+  ModernEraShim,
+  type ShimTarget,
+  stampedResult,
+  unsupportedVersionError,
+} from '../protocol/index.js';
 import { RUNTIME_VERSION } from '../runtimeVersion.js';
 import { SdkTransport } from '../sdkTransport.js';
 import {
@@ -79,6 +94,12 @@ import {
   type Poolable,
   PoolClosedError,
 } from './InstancePool.js';
+import {
+  bindingFault,
+  ExchangeTransport,
+  type PostEra,
+  postEraOf,
+} from './modernRoute.js';
 
 export interface StreamableHttpServerOptions {
   /**
@@ -248,11 +269,22 @@ export interface StreamableHttpServerOptions {
    * `http`). Absent: none.
    */
   resourceProviders?: readonly ResourceProvider[] | undefined;
+  /**
+   * `--protocol` (spec §7.8): `auto` (absent) serves the 2026-07-28 era
+   * beside the legacy one, per POST (`postEraOf`); `legacy` serves every
+   * POST as 26.5 did — a 2026-07-28 request meets the SDK transport's own
+   * refusal.
+   */
+  protocol?: ProtocolOption | undefined;
 }
 
-/** What the pool keeps of a per-request server, and what the request handler drives on it. */
-interface PerRequestServerApi extends Poolable {
+/**
+ * What the pool keeps of a per-request server, and what the request handler
+ * drives on it: the 2026-07-28 shim's target too.
+ */
+interface PerRequestServerApi extends Poolable, ShimTarget {
   connect: BaseMcpServer['connect'];
+  close(): Promise<void>;
   idle(): Promise<void>;
   /** The request's own source (its `x-sap-*` headers), set on every request. */
   useConnectionContext(context: ConnectionContext): void;
@@ -265,6 +297,26 @@ function carriesToolCall(body: JsonValue | undefined): boolean {
   const isCall = (m: JsonValue | undefined) =>
     jsonAt(m, 'method') === 'tools/call';
   return Array.isArray(body) ? body.some(isCall) : isCall(body);
+}
+
+/** The words of a modern POST whose body is no JSON-RPC message. */
+const NOT_A_MESSAGE_WORDS = 'the request body is not a JSON-RPC message';
+
+/** The words of a modern request the server never answered (its exchange closed first). */
+const UNANSWERED_WORDS = 'the request was not answered';
+
+/** A JSON-RPC error answer of the modern route; `id` null when the body's cannot be echoed. */
+function errorAnswer(
+  id: RequestId | null,
+  error: JSONRPCError['error'],
+): { jsonrpc: '2.0'; id: RequestId | null; error: JSONRPCError['error'] } {
+  return { jsonrpc: '2.0', id, error };
+}
+
+/** The body's request id, when it is one JSON-RPC can carry. */
+function requestIdOf(body: JsonValue | undefined): RequestId | null {
+  const id = jsonAt(body, 'id');
+  return typeof id === 'string' || typeof id === 'number' ? id : null;
 }
 
 /** The tool error a request of the body is answered: its own `id`, as the client sent it. */
@@ -368,6 +420,8 @@ export class StreamableHttpServer extends BaseMcpServer {
   private readonly structuredAnswersEnabled: boolean;
   private readonly toolAnnotations: ToolAnnotationsOption | undefined;
   private readonly makeReadBuffer: () => InstanceReadBuffer | false;
+  /** `--protocol`: `auto` serves the 2026-07-28 era per POST, `legacy` none. */
+  private readonly protocol: ProtocolOption;
 
   constructor(
     private readonly handlersRegistry: IHandlersRegistry,
@@ -449,6 +503,7 @@ export class StreamableHttpServer extends BaseMcpServer {
     this.allowedHosts = opts?.allowedHosts;
     this.allowedOrigins = opts?.allowedOrigins;
     this.enableDnsRebindingProtection = opts?.enableDnsRebindingProtection;
+    this.protocol = opts?.protocol ?? 'auto';
     // Register handlers once for shared MCP server
     this.registerHandlers(this.handlersRegistry);
   }
@@ -484,6 +539,18 @@ export class StreamableHttpServer extends BaseMcpServer {
       }
 
       try {
+        // The era of this POST (spec §1): a modern one is the binding's.
+        const era: PostEra =
+          this.protocol === 'legacy' ? { era: 'legacy' } : postEraOf(body);
+        if (era.era !== 'legacy') {
+          await this.serveModern(req, res, body, era);
+          if (!isPing) {
+            console.error(
+              `[StreamableHttpServer] ${methodInfo} (id=${mcpId ?? '-'}) completed`,
+            );
+          }
+          return;
+        }
         // A header this server no longer serves is refused, never ignored.
         refuseDestinationHeader(req.headers);
         // The request's own source, from its x-sap-* headers alone; `ping`
@@ -537,6 +604,9 @@ export class StreamableHttpServer extends BaseMcpServer {
               // Whether its calls carry a handle: outside a long session a
               // call that creates state is refused (spec §1.2).
               server.useRequestHandle(handle !== undefined);
+              // The era of this POST: a kept instance may have served a
+              // modern one before.
+              server.setRequestEra('legacy');
 
               await server.connect(new SdkTransport(transport));
               // Scope what the request states — x-sap-language, x-sap-responsible,
@@ -603,6 +673,147 @@ export class StreamableHttpServer extends BaseMcpServer {
         }
       }
     };
+  }
+
+  /**
+   * A POST of the 2026-07-28 era (spec §1, §7.2): refused or answered in
+   * band before any header is read; then the binding's headers; then
+   * `server/discover` from a fresh instance, and any other message through the pool as the legacy path serves it,
+   * on a one-exchange transport behind the shim.
+   */
+  private async serveModern(
+    req: Request,
+    res: Response,
+    body: JsonValue | undefined,
+    era: Exclude<PostEra, { era: 'legacy' }>,
+  ): Promise<void> {
+    const id = requestIdOf(body);
+    if (era.era === 'refused') {
+      res.status(era.status).json(errorAnswer(id, era.error));
+      return;
+    }
+    if (era.era === 'unsupported') {
+      res
+        .status(200)
+        .json(errorAnswer(id, unsupportedVersionError(era.requested)));
+      return;
+    }
+    const params = jsonAt(body, 'params');
+    const fault = era.isRequest
+      ? bindingFault(req.headers, era.method, params)
+      : undefined;
+    if (fault !== undefined) {
+      res.status(400).json(errorAnswer(id, fault));
+      return;
+    }
+    const parsed = JSONRPCMessageSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json(
+        errorAnswer(id, {
+          code: ErrorCode.InvalidRequest,
+          message: NOT_A_MESSAGE_WORDS,
+        }),
+      );
+      return;
+    }
+    const message = parsed.data;
+    // A header this server no longer serves is refused, never ignored.
+    refuseDestinationHeader(req.headers);
+    if (era.isRequest && era.method === 'server/discover') {
+      // A fresh instance states what every call's instance states; it
+      // serves nothing and is closed after the answer.
+      const instance = this.createPerRequestServer();
+      try {
+        res.status(200).json({
+          jsonrpc: '2.0',
+          id,
+          result: discoverResult(
+            instance.discovery(),
+            instance.servesScriptTasks(),
+          ),
+        });
+      } finally {
+        await instance.close();
+      }
+      return;
+    }
+    // The request's own source, from its x-sap-* headers alone.
+    const context = headerContext(req.headers);
+    const handle = handleFrom(req.headers, body);
+    try {
+      await this.pool.serve(
+        { handle, refuseUnknown: carriesToolCall(body) },
+        () => this.createPerRequestServer(),
+        (server) =>
+          this.exchange(req, res, message, era.isRequest, server, {
+            context,
+            carriesHandle: handle !== undefined,
+          }),
+      );
+    } catch (err) {
+      // A tool call whose handle names no state: the pool's answer, as a
+      // tool's, stamped for this era.
+      if (!(err instanceof StateUnavailableError)) throw err;
+      if (res.headersSent) return;
+      if (id === null) {
+        res.status(202).end();
+        return;
+      }
+      res.status(200).json({
+        jsonrpc: '2.0',
+        id,
+        result: stampedResult('tools/call', {
+          content: [{ type: 'text', text: STATE_UNAVAILABLE_WORDS }],
+          isError: true,
+        }),
+      });
+    }
+  }
+
+  /**
+   * One modern message on `server`, its lease held: delivered through the
+   * shim on a one-exchange transport, its answer written as JSON (a
+   * notification: `202`); then the exchange closed — the SDK binds one
+   * transport at a time, and a long session's instance serves the next
+   * POST — and the instance's handlers settled, as the legacy path does.
+   */
+  private async exchange(
+    req: Request,
+    res: Response,
+    message: JSONRPCMessage,
+    isRequest: boolean,
+    server: PerRequestServerApi,
+    request: { context: ConnectionContext; carriesHandle: boolean },
+  ): Promise<void> {
+    // A client that left while this request waited for the lease gets nothing.
+    if (res.destroyed) return;
+    const exchange = new ExchangeTransport(message);
+    const shim = new ModernEraShim(exchange, {
+      era: 'modern',
+      target: server,
+    });
+    const disconnected = new Promise<undefined>((resolve) =>
+      res.once('close', () => resolve(undefined)),
+    );
+    try {
+      server.useConnectionContext(request.context);
+      server.useRequestHandle(request.carriesHandle);
+      const answer = await runWithRequestContext(
+        requestContextFromHeaders(req.headers),
+        async () => {
+          await server.connect(shim);
+          return Promise.race([exchange.answered(), disconnected]);
+        },
+      );
+      if (res.destroyed) return;
+      if (answer !== undefined) res.status(200).json(answer);
+      else if (!isRequest) res.status(202).end();
+      else res.status(500).send(UNANSWERED_WORDS);
+    } finally {
+      await shim.close();
+      // The instance goes back only when its tool handlers have settled.
+      await server.idle();
+    }
   }
 
   /**

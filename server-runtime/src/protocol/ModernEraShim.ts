@@ -65,10 +65,9 @@ import {
   markerOf,
   methodNotFoundError,
   stampedResult,
-  TASK_NOT_FOUND,
-  TASK_UNREADABLE,
+  TASK_METHODS,
+  taskAnswer,
   taskCreatedResult,
-  taskGetResult,
   unsupportedVersionError,
   withoutMarker,
 } from './wire.js';
@@ -107,16 +106,6 @@ const NO_MESSAGE: MessageHandler = () => {};
 /** The words of a failed send of the shim's own answer. */
 const UNSENT_ANSWER_WORDS = 'the protocol shim could not send its answer';
 
-/** The task methods the shim answers on the modern era. */
-const TASK_METHODS: ReadonlySet<string> = new Set([
-  'tasks/get',
-  'tasks/cancel',
-  'tasks/update',
-]);
-
-/** The answer to `tasks/cancel` and `tasks/update`: an empty ack. */
-const TASK_ACK = { resultType: 'complete' } as const;
-
 /** `message` with its result's marker stripped (`withoutMarker`); the same object without one. */
 function unmarked(message: JSONRPCMessage): JSONRPCMessage {
   if (!('result' in message)) return message;
@@ -137,6 +126,13 @@ export class ModernEraShim implements Transport {
   #onclose: CloseHandler | undefined;
   #onerror: ErrorHandler | undefined;
   #onmessage: MessageHandler | undefined;
+  /**
+   * The inner transport's session ID, as `SdkTransport` carries it: the SDK
+   * reads a transport's `sessionId` into each handler's `extra`. Declared,
+   * not initialised: absent when the inner has none. (`setProtocolVersion`
+   * is not forwarded: only the SDK's client calls it.)
+   */
+  declare sessionId?: string;
 
   constructor(inner: Transport, options: ModernEraShimOptions) {
     this.inner = inner;
@@ -150,6 +146,7 @@ export class ModernEraShim implements Transport {
       this.#onerror?.(error);
     };
     inner.onmessage = (message, extra) => {
+      this.#copySessionId();
       this.#receive(message, extra);
     };
   }
@@ -184,6 +181,13 @@ export class ModernEraShim implements Transport {
 
   close(): Promise<void> {
     return this.inner.close();
+  }
+
+  /** The inner transport's session ID, copied before each message reaches the SDK (`#copySessionId`). */
+  #copySessionId(): void {
+    const sessionId = this.inner.sessionId;
+    if (sessionId !== undefined) this.sessionId = sessionId;
+    else delete this.sessionId;
   }
 
   /**
@@ -290,38 +294,15 @@ export class ModernEraShim implements Transport {
     this.#pass(request, extra);
   }
 
-  /**
-   * A `tasks/*` of the modern era, answered from the instance's tasks: a
-   * task not available is `TASK_NOT_FOUND`; a store that failed,
-   * `TASK_UNREADABLE`, in fixed words.
-   */
+  /** A `tasks/*` of the modern era, answered from the instance's tasks (`taskAnswer`). */
   async #task(request: JSONRPCRequest): Promise<void> {
-    const taskId = request.params?.taskId;
-    const tasks = this.#target.scriptRunTasks();
-    if (typeof taskId !== 'string' || tasks === undefined) {
-      this.#answerError(request.id, TASK_NOT_FOUND);
-      return;
-    }
-    let result: Result | undefined;
-    try {
-      if (request.method === 'tasks/cancel') {
-        result =
-          (await tasks.cancel(taskId)) === undefined ? undefined : TASK_ACK;
-      } else {
-        const view = await tasks.get(taskId);
-        result =
-          view === undefined
-            ? undefined
-            : request.method === 'tasks/get'
-              ? taskGetResult(taskId, view)
-              : TASK_ACK;
-      }
-    } catch {
-      this.#answerError(request.id, TASK_UNREADABLE);
-      return;
-    }
-    if (result === undefined) this.#answerError(request.id, TASK_NOT_FOUND);
-    else this.#answer(request.id, result);
+    const answer = await taskAnswer(
+      request.method,
+      request.params?.taskId,
+      this.#target.scriptRunTasks(),
+    );
+    if ('error' in answer) this.#answerError(request.id, answer.error);
+    else this.#answer(request.id, answer.result);
   }
 
   /** A cancelled request's record dropped: its id is answered no more as recorded. */

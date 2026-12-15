@@ -22,6 +22,7 @@ import {
   type Parameter,
   ParameterRefusal,
   type ParameterTable,
+  PROTOCOL_OPTIONS,
   PROTOCOL_ROW,
   parameterSource,
   READ_BUFFER_MB_ROW,
@@ -52,6 +53,7 @@ import {
   wordValue,
   type YamlConfig,
 } from '@mcp-abap-adt/lib/config';
+import type { ProtocolOption } from '@mcp-abap-adt/lib/embeddable';
 import { incompleteDnsRebindingWords } from '@mcp-abap-adt/lib/http-transport';
 import { fullToolSet, type ToolSet } from '@mcp-abap-adt/lib/tool-set';
 import { SYSTEM_TYPE_ROW, SYSTEM_TYPES } from '@mcp-abap-adt/responsible-rules';
@@ -202,6 +204,11 @@ export interface HttpConfig extends IServerConfig {
   enableDnsRebindingProtection?: boolean | undefined;
   /** TLS: cert and key start HTTPS */
   tls?: TlsConfig | undefined;
+  /**
+   * `--protocol` / `MCP_PROTOCOL` / `protocol`: `auto` (the default) or
+   * `legacy`, handed to the server (`StreamableHttpServerOptions.protocol`).
+   */
+  protocol?: ProtocolOption | undefined;
 }
 
 /**
@@ -272,5 +279,6 @@ export function readHttpConfig(
     enableDnsRebindingProtection:
       flagValue(values.enableDnsRebindingProtection) ?? false,
     tls: tlsConfigOf(values),
+    protocol: wordValue(values.protocol, PROTOCOL_OPTIONS),
   };
 }

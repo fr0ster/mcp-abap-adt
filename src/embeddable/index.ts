@@ -134,6 +134,7 @@ export {
  * clients a launch is named for, a prompt's arguments and its instruction.
  */
 export type { AnalyticsClient } from '../lib/prompts/analytics.js';
+export { promptKitOf } from '../lib/prompts/kit.js';
 export type {
   PromptArgumentsSchema,
   PromptInstruction,
@@ -261,6 +262,7 @@ export {
   type ProviderView,
   type ProviderViewInput,
   providerViewOf,
+  runToolOf,
   uriRunnable,
   type ViewTool,
 } from '../lib/resources/providerView.js';

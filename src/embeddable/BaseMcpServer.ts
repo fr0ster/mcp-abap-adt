@@ -212,6 +212,7 @@ import {
   inheritFreshConnectionFactory,
   openFreshConnection,
 } from '../lib/packageSessions.js';
+import { promptKitOf } from '../lib/prompts/kit.js';
 import { abapPrompts } from '../lib/prompts/prompts.js';
 import { registerPrompts } from '../lib/prompts/register.js';
 import { promptKindOf, promptSourceOf } from '../lib/prompts/source.js';
@@ -263,7 +264,10 @@ import {
   registerNativeResources,
 } from '../lib/resources/native.js';
 import { type ResourceTools, resourceTools } from '../lib/resources/port.js';
-import type { ResourceProvider } from '../lib/resources/providers.js';
+import type {
+  ProvidedPrompt,
+  ResourceProvider,
+} from '../lib/resources/providers.js';
 import {
   type ProviderSetKind,
   type ProviderView,
@@ -846,8 +850,15 @@ export abstract class BaseMcpServer extends McpServer {
   /** The SDK's handles of {@link listedPrompts}, removed when a registration rebuilds them. */
   private registeredPrompts: readonly RegisteredPrompt[] = [];
 
-  /** The URIs of the library scripts the providers serve in this instance's view: what the analytics prompts are listed for. */
-  private servedScripts: ReadonlySet<string> = new Set();
+  /**
+   * The prompts the providers offer in this instance's view
+   * (`ResourceProvider.prompts`), registered after the operation prompts;
+   * none before the view exists or where no provider offers one.
+   */
+  protected providedPrompts: readonly ProvidedPrompt[] = [];
+
+  /** The SDK's handles of {@link providedPrompts}, removed when they are registered again. */
+  private registeredProvidedPrompts: readonly RegisteredPrompt[] = [];
 
   /**
    * The corrected request header pairs of the systems this instance talks
@@ -2925,7 +2936,7 @@ export abstract class BaseMcpServer extends McpServer {
             ];
       this.registerSiteGroups(groups, scriptGroups, true);
       this.describeLibraryScripts();
-      this.listPromptsOfServedScripts();
+      this.listProvidedPrompts();
       this.registerGuideTools(
         (guideGroups) =>
           handlersRegistry.filterImplicitGroups?.(guideGroups) ?? guideGroups,
@@ -3547,24 +3558,36 @@ export abstract class BaseMcpServer extends McpServer {
   }
 
   /**
-   * The prompts again, once the tools are registered and the view can be
-   * built, with the library scripts the providers serve in that view
-   * (`scriptInterfaces`): an analytics prompt names its script's URI only
-   * where the library serves it, as the guides do. Nothing where no prompt
-   * was registered or no provider serves a script.
+   * The providers' prompts (`ResourceProvider.prompts`), once the tools are
+   * registered and the view can be built: each provider is handed the kit
+   * of the view (`promptKitOf`), and what it offers is registered after the
+   * operation prompts. Nothing with `prompts: false` or where no provider
+   * offers a prompt — a server without the guides lists the operation
+   * prompts alone. The view reads `legacy` as on premise, so a provider's
+   * prompt is listed there where its requirements are served.
    */
-  private listPromptsOfServedScripts(): void {
-    if (this.promptSource === undefined) return;
-    if (this.resourceProviders.length === 0) return;
-    const view = this.providerView();
-    const served = new Set(
-      this.resourceProviders.flatMap((provider) =>
-        (provider.scriptInterfaces?.(view) ?? []).map(({ uri }) => uri),
-      ),
+  private listProvidedPrompts(): void {
+    if (!this.promptsServed) return;
+    const offering = this.resourceProviders.filter(
+      (provider) => provider.prompts !== undefined,
     );
-    if (served.size === 0) return;
-    this.servedScripts = served;
-    this.registerListedPrompts([]);
+    if (offering.length === 0) return;
+    const kit = promptKitOf(this.providerView(), this.stateHandleArgument);
+    this.providedPrompts = offering.flatMap(
+      (provider) => provider.prompts?.(kit) ?? [],
+    );
+    this.registerProvidedPromptsAgain();
+  }
+
+  /** Removes the providers' prompts registered before and registers {@link providedPrompts}, after the operation prompts. */
+  private registerProvidedPromptsAgain(): void {
+    for (const registered of this.registeredProvidedPrompts) {
+      registered.remove();
+    }
+    this.registeredProvidedPrompts = registerPrompts(
+      this,
+      this.providedPrompts,
+    );
   }
 
   /**
@@ -3585,10 +3608,11 @@ export abstract class BaseMcpServer extends McpServer {
       stated.kind,
       this.stateHandleArgument,
       this.promptTools,
-      this.servedScripts,
     );
     this.listedPrompts = abapPrompts(this.promptSource);
     this.registeredPrompts = registerPrompts(this, this.listedPrompts);
+    // The providers' prompts stay after the operation prompts.
+    if (this.providedPrompts.length > 0) this.registerProvidedPromptsAgain();
   }
 
   /**

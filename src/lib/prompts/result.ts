@@ -4,7 +4,7 @@ import type { AbapPrompt, GetPromptResult } from './types.js';
 
 /** `prompt`'s answer for `args`: one user message, the instruction's text. */
 export function promptResult(
-  prompt: AbapPrompt,
+  prompt: Pick<AbapPrompt, 'description' | 'instruction'>,
   args: Record<string, string | undefined>,
 ): GetPromptResult {
   return {

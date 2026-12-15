@@ -9,6 +9,7 @@
  * environment.
  */
 import type { LibraryScriptInterface } from '../description/librarySection.js';
+import type { JsonValue } from '../json.js';
 import type {
   ANALYTICS_CLIENTS,
   AnalyticsClient,
@@ -37,8 +38,9 @@ export interface ProviderEntry {
 
 /**
  * What lib hands a provider's prompts (`ResourceProvider.prompts`): the
- * view, and the launch words and argument helpers the analytics prompts
- * share, so a provider renders a prompt without a copy of them.
+ * view, and the launch words and argument helpers a prompt that runs a
+ * library script shares with lib, so a provider renders a prompt without a
+ * copy of them (`promptKitOf`).
  */
 export interface PromptKit {
   readonly view: ProviderView;
@@ -56,6 +58,20 @@ export interface PromptKit {
   readonly explainParagraph: string;
   /** Refuses an argument: throws the prompts' refusal with `words`. */
   readonly refuse: (words: string) => never;
+  /** The `client` prompt `name` was given; refused when absent or not one of {@link clients}. */
+  readonly client: (
+    name: string,
+    args: Readonly<Record<string, string | undefined>>,
+  ) => AnalyticsClient;
+  /** A string argument described by `description`, required or optional. */
+  readonly argument: (
+    description: string,
+    required: boolean,
+  ) => PromptArgumentsSchema[string];
+  /** `text` read as JSON; `undefined` where it is not JSON. */
+  readonly parseJson: (text: string) => JsonValue | undefined;
+  /** `value` as a JSON literal that never breaks a line, as a step writes a value. */
+  readonly literal: (value: JsonValue) => string;
 }
 
 /** One prompt a provider offers in a view. */

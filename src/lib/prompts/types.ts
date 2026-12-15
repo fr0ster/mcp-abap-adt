@@ -10,22 +10,11 @@ import type { ToolDefinition } from '../handlers/interfaces.js';
 import type { JsonValue } from '../json.js';
 import type { AbapSystemKind } from '../systemKind.js';
 
-/** The analytics scripts of the library a prompt runs. */
-export type AnalyticsScript =
-  | 'corpus'
-  | 'impact'
-  | 'development'
-  | 'call-graph'
-  | 'dependency-graph'
-  | 'excerpt'
-  | 'classes';
-
-/** The analytics prompts, one per analytics script. */
-export type AnalyticsPromptName = `analytics-${AnalyticsScript}`;
-
-/** The nine prompts, one per operation, and the analytics prompts. */
+/**
+ * The nine operation prompts lib lists on every registration; a provider's
+ * prompts (`ResourceProvider.prompts`) are named by the provider.
+ */
 export type PromptName =
-  | AnalyticsPromptName
   | 'create'
   | 'get'
   | 'update'
@@ -61,12 +50,6 @@ export interface PromptSource {
   readonly stateHandle: boolean;
   /** The listed tools, by name. */
   readonly tools: ReadonlyMap<string, ListedPromptTool>;
-  /**
-   * The URIs of the library scripts the server's providers serve in its
-   * view (`scriptInterfaces`): an analytics prompt is listed only where its
-   * script is. Empty where no provider serves one (a plain registration).
-   */
-  readonly servedScripts: ReadonlySet<string>;
 }
 
 /** A field of a read transport entry that an entry sent takes its value from. */

@@ -1,8 +1,9 @@
 /**
- * The prompts a server lists: each prompt built from the source, in the
- * order of the operations (spec §2.1), those serving nothing left out.
+ * The operation prompts a server lists: each prompt built from the source,
+ * in the order of the operations (spec §2.1), those serving nothing left
+ * out. A provider's prompts (the guides' catalog) are registered after
+ * them (`registerProvidedPrompts`).
  */
-import { analyticsPrompts } from './analytics.js';
 import {
   activatePrompt,
   checkPrompt,
@@ -16,7 +17,7 @@ import { unitTestPrompt } from './unitTestPrompt.js';
 import { updatePrompt } from './updatePrompt.js';
 import { whereUsedPrompt } from './whereUsedPrompt.js';
 
-/** The prompts `source` serves, in the order of the operations, then the analytics prompts. */
+/** The operation prompts `source` serves, in the order of the operations. */
 export function abapPrompts(source: PromptSource): readonly AbapPrompt[] {
   return [
     createPrompt,
@@ -30,6 +31,5 @@ export function abapPrompts(source: PromptSource): readonly AbapPrompt[] {
     transportPrompt,
   ]
     .map((prompt) => prompt(source))
-    .filter((prompt) => prompt !== undefined)
-    .concat(analyticsPrompts(source));
+    .filter((prompt) => prompt !== undefined);
 }

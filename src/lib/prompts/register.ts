@@ -7,15 +7,20 @@ import type {
   RegisteredPrompt,
 } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CompositeHandlersRegistry } from '../handlers/registry/CompositeHandlersRegistry.js';
+import type { ProvidedPrompt } from '../resources/providers.js';
 import { abapPrompts } from './prompts.js';
 import { promptResult } from './result.js';
 import { promptKindOf, promptSourceOf } from './source.js';
-import type { AbapPrompt } from './types.js';
 
-/** Registers each of `prompts` on `server`, in their order; answers what was registered. */
+/**
+ * Registers each of `prompts` on `server`, in their order — lib's
+ * operation prompts, or a provider's (`ResourceProvider.prompts`) after
+ * them —; answers what was registered, for the server to remove when it
+ * registers them again.
+ */
 export function registerPrompts(
   server: McpServer,
-  prompts: readonly AbapPrompt[],
+  prompts: readonly ProvidedPrompt[],
 ): RegisteredPrompt[] {
   return prompts.map((prompt) =>
     server.registerPrompt(
@@ -27,11 +32,12 @@ export function registerPrompts(
 }
 
 /**
- * Registers on `server` the prompts of the tools `registry` registers
+ * Registers on `server` the operation prompts of the tools `registry` registers
  * plainly (`registerAllTools`, `HandlerExporter.registerOnServer`): built
  * from its listing on the kind its groups state, with no background-run
  * strategy and no `state_handle`. The opt-in of a plain registration, which
- * registers no prompt itself; on `legacy` none is registered. A second call
+ * registers no prompt itself; on `legacy` none is registered. It has no
+ * provider, so it lists the operation prompts alone (no catalog prompt). A second call
  * on the same server throws the SDK's `Prompt <name> is already registered`.
  */
 export function registerAbapPrompts(

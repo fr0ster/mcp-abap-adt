@@ -39,7 +39,8 @@ export function listedPromptTool(
 /**
  * The kind the prompts read for a listing on `environment`: the stated kind,
  * or none stated (the on-premise statement, as tools are listed then);
- * `undefined` for `legacy`, where no prompt is listed.
+ * `undefined` for `legacy`, where no operation prompt is listed (a
+ * provider's prompts follow the view, which reads legacy as on premise).
  */
 export function promptKindOf(
   environment: SapEnvironment | undefined,
@@ -55,19 +56,17 @@ export function promptKindOf(
 }
 
 /**
- * The prompts' source: the listed tools by name, the kind, the
- * `state_handle` declaration and the library scripts served (none unless
- * given).
+ * The prompts' source: the listed tools by name, the kind and the
+ * `state_handle` declaration.
  */
 export function promptSourceOf(
   kind: AbapSystemKind | undefined,
   stateHandle: boolean,
   tools: Iterable<ListedPromptTool>,
-  servedScripts: ReadonlySet<string> = new Set(),
 ): PromptSource {
   const byName = new Map<string, ListedPromptTool>();
   for (const tool of tools) byName.set(tool.definition.name, tool);
-  return { kind, stateHandle, tools: byName, servedScripts };
+  return { kind, stateHandle, tools: byName };
 }
 
 /**

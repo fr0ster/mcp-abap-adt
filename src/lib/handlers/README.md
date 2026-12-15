@@ -293,7 +293,7 @@ changed by the output contract), and paired projection helpers. Inspect
 `entry.toolDefinition.outputSchema` on a public handler entry; if present,
 `outputJsonSchema(schema)` produces the JSON Schema without private dist imports. Direct entries and script calls retain `structuredContent` independently of MCP delivery.
 
-Use `projectedAnswer` or `answerWithStructure` with two projections of the same typed reading; never derive records from serialized content. `typedFailurePayload` retrieves a safe failure's original payload and `itemError` / `structuredFailure` construct the error arm. Uncoded plain failures use `read_failed`. The frame alone does not project individual ADT tools.
+Use `projectedAnswer` or `answerWithStructure` with two projections of the same typed reading; never derive records from serialized content. A tool that takes `detail` passes `structureAt(level, typed)`: the seam answers the terse text as `{ kind: "answer", detail: "terse", data: { text } }` (`TerseTextArm`, which its output schema offers) and calls `typed` only at the other levels, so the structured channel follows `detail` like the text (`terseFollowsDetail.test.ts` walks every such tool). `typedFailurePayload` retrieves a safe failure's original payload and `itemError` / `structuredFailure` construct the error arm. Uncoded plain failures use `read_failed`. The frame alone does not project individual ADT tools.
 Success is `{ answer: { kind: "answer", data: ... } }`; raw-capable tools have
 a `kind: "raw"` arm for original document text or ordered wire responses.
 Whole-call failures keep `isError: true` with `kind: "error"` and typed errors;

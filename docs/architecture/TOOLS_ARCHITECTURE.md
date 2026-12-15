@@ -293,7 +293,10 @@ operation union. The public `scriptEligible` helper retains its existing meaning
 
 Paired projections (`projectedAnswer`, `answerWithStructure`) use the same typed
 reading to produce legacy content and structured data, not a parse of rendered
-text and not an extra SAP read. Typed success, raw and error arms preserve existing
+text and not an extra SAP read. For a tool that takes `detail` the structured channel
+follows `detail` like the text, decided in one place (`structureAt`): at `terse` it is
+the terse text exactly (`data.text`), the typed projection only at `medium` and `full`.
+Typed success, raw and error arms preserve existing
 failure semantics, and per-item failures keep their association with the result.
 Deferred and recorded acknowledgments have explicit arms; retrieval keeps the
 completed result's associated data.

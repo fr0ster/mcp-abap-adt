@@ -87,7 +87,7 @@ function mainTool(
 function insideScript(view: ProviderView): string {
   // The runner's call answer (`script-runs` wire: `McpResult`).
   const answer =
-    "   - `mcp.call` answers the tool’s MCP result: `content` (its text parts), `structuredContent` where the tool sends one, and `isError` on a failure. A tool with a `detail` argument answers `terse` text by default (`# name value` lines, then tab-separated rows) and JSON text with `detail: 'medium'` or `'full'`; where it also sends `structuredContent.answer` with `kind: 'answer'`, its `data` is the answer as JSON — read that instead of the text. Any other tool answers JSON text: `JSON.parse(content[0].text)`.";
+    "   - `mcp.call` answers the tool’s MCP result: `content` (its text parts), `structuredContent` where the tool sends one, and `isError` on a failure. A tool with a `detail` argument answers `terse` text by default (`# name value` lines, then tab-separated rows) and JSON text with `detail: 'medium'` or `'full'`; where it also sends `structuredContent.answer` with `kind: 'answer'`, its `data` is the answer as JSON at `medium` or `full` — read that instead of the text — and `{ text }`, the terse text itself, at `terse`. Any other tool answers JSON text: `JSON.parse(content[0].text)`.";
   const sessions =
     view.sessionKeys === undefined
       ? 'run independent calls together with `Promise.all`.'

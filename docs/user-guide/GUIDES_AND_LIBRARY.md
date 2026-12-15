@@ -233,7 +233,7 @@ a whole analysed set `<name of the set> / <what>`).
 [{ type: 'text', text }], structuredContent?, isError? }`. A tool with a `detail` argument answers
 `terse` text by default (`# name value` lines, then tab-separated rows) and JSON text with
 `detail: 'medium'` or `'full'`; where it also sends `structuredContent.answer` with
-`kind: 'answer'`, its `data` is the answer as JSON. Any other tool answers JSON text (the scripts
+`kind: 'answer'`, its `data` is the answer as JSON at `medium` and `full`, and `{ text }`, the terse text, at `terse`. Any other tool answers JSON text (the scripts
 guide says the same). For a run tool and `ReadResource` the data is the JSON in `text`. `ReadResource` answers the
 resource with its metadata, `{ uri, description, kind, mime_type, bytes, text }`: a JSON resource's
 content is the JSON in that `text` again. A run tool answers the run, `{ handle, state, result,

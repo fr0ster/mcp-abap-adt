@@ -1,7 +1,7 @@
 # Client Configuration Guide
 
 This guide explains how to configure MCP clients to connect to the MCP ABAP ADT server: `mcp-abap-adt`
-(stdio), `mcp-abap-adt-http` (Streamable HTTP) or `mcp-abap-adt-sse` (HTTP+SSE).
+(stdio) or `mcp-abap-adt-http` (Streamable HTTP).
 
 If you prefer not to edit JSON/TOML by hand, use the configurator CLI:
 `@mcp-abap-adt/configurator` (repo: [`mcp-abap-adt-conf`](https://github.com/fr0ster/mcp-abap-adt-conf), docs: [CLIENT_INSTALLERS.md](https://github.com/fr0ster/mcp-abap-adt-conf/tree/main/docs/CLIENT_INSTALLERS.md)).
@@ -11,7 +11,6 @@ If you prefer not to edit JSON/TOML by hand, use the configurator CLI:
 A binary is its transport (there is no `--transport` option):
 - **stdio** - `mcp-abap-adt` (`@mcp-abap-adt/core`), for MCP clients like Cline, Cursor: one destination through the auth broker
 - **streamable-http** - `mcp-abap-adt-http` (`@mcp-abap-adt/http`): each request's `x-sap-*` headers
-- **sse** - `mcp-abap-adt-sse` (`@mcp-abap-adt/sse`): the `x-sap-*` headers of the `GET` that opens each SSE connection
 
 The HTTP binaries take SAP connection parameters **only** from HTTP headers: no destination, no
 service key, no session file, no login. A request without them is answered `400`, and so is one
@@ -84,7 +83,7 @@ When using HTTP transport, a request can carry its own connection. The headers s
 | `x-sap-debug-breakpoint-conflict` | No | `replace` or `refuse-if-held` ([Debugger](DEBUGGER.md#the-breakpoint-set-and-its-key)); wins over an embedder's `breakpointConflict` option; the process's `SAP_DEBUG_BREAKPOINT_CONFLICT` is not read | `refuse-if-held` |
 | `x-mcp-state-handle` | No (Streamable HTTP) | The `state_handle` of an open long session, which holds the state (a lock, a batch, a debug session, an envelope, resources, runs), for a client that sets headers: the alternative to the `state_handle` argument every tool declares on the Streamable HTTP binaries, which is how a model sends it. When both are sent, the header wins. A bearer secret | `<state_handle>` |
 
-\* A request (SSE: the opening `GET`) must carry `x-sap-url` and either `x-sap-jwt-token` or both `x-sap-login` and `x-sap-password`; without them it is answered `400`. `x-mcp-destination` is answered `400`.
+\* A request must carry `x-sap-url` and either `x-sap-jwt-token` or both `x-sap-login` and `x-sap-password`; without them it is answered `400`. `x-mcp-destination` is answered `400`.
 
 **Held state over Streamable HTTP.** Each request is served by a new instance unless it carries
 the `state_handle` of an open long session. State — a lock, a batch, a debug session, a read
@@ -96,8 +95,7 @@ one (`SessionOpen`; compact `HandlerSession` `action: 'open'`) and send its `sta
 `long_session_required`, nothing sent (since 26.5.1); a long read without it runs in the call. The
 long session keeps one SAP session for its calls; close it (`SessionClose`; `action: 'close'`),
 which logs the session off, releases its locks, and discards its session resources and runs; a
-session never closed ends at the idle bound (`--state-idle-minutes`). On stdio the process and on
-SSE the client's SSE session is the long session: nothing to open there. The
+session never closed ends at the idle bound (`--state-idle-minutes`). On stdio the process is the long session: nothing to open there. The
 model keeps its handles: there is no list tool. See
 [`@mcp-abap-adt/http`](../../http/README.md#held-state-and-the-long-session) and
 [Batch Mode](BATCH_MODE.md#over-streamable-http).
@@ -152,11 +150,11 @@ For on-premise systems using basic authentication:
 
 **Note:** Over HTTP the user and password come only from the headers (`x-sap-login`, `x-sap-password`); a server `.env` is read only by `mcp-abap-adt` (stdio).
 
-**System context headers** (`x-sap-master-system`, `x-sap-responsible`) are optional, and apply only where an on-premise system gives no information (no `systeminformation`, an answer without the user, or an error): the user and the system id the system names win over them, on every kind of system. Where they apply, they win over the process environment and the login — for this request only (SSE: for the session the headers opened); without `x-sap-responsible` (and no `SAP_RESPONSIBLE`) the responsible is the login: here `x-sap-login`. See [System context](#system-context-for-on-premise-systems).
+**System context headers** (`x-sap-master-system`, `x-sap-responsible`) are optional, and apply only where an on-premise system gives no information (no `systeminformation`, an answer without the user, or an error): the user and the system id the system names win over them, on every kind of system. Where they apply, they win over the process environment and the login — for this request only; without `x-sap-responsible` (and no `SAP_RESPONSIBLE`) the responsible is the login: here `x-sap-login`. See [System context](#system-context-for-on-premise-systems).
 
 ## Destinations
 
-`mcp-abap-adt` (stdio) supports **three authentications** — basic (HTTP or RFC), SNC (RFC only, passwordless) and JWT with browser login (`authorization_code`); a JWT you hold goes in the `x-sap-jwt-token` header of `mcp-abap-adt-http` / `mcp-abap-adt-sse`. The full table, with the `.env` keys of each, is in [Authentication & Destinations](AUTHENTICATION.md); this section is about wiring a client to one.
+`mcp-abap-adt` (stdio) supports **three authentications** — basic (HTTP or RFC), SNC (RFC only, passwordless) and JWT with browser login (`authorization_code`); a JWT you hold goes in the `x-sap-jwt-token` header of `mcp-abap-adt-http`. The full table, with the `.env` keys of each, is in [Authentication & Destinations](AUTHENTICATION.md); this section is about wiring a client to one.
 
 A process serves **one default destination**, chosen by:
 
@@ -173,7 +171,7 @@ mcp-abap-adt --mcp=TRIAL --system-type=cloud
 mcp-abap-adt --env-path=/path/to/.env --system-type=<onprem|cloud>
 ```
 
-Destinations are served only by `mcp-abap-adt` (stdio); `mcp-abap-adt-http` and `mcp-abap-adt-sse` refuse
+Destinations are served only by `mcp-abap-adt` (stdio); `mcp-abap-adt-http` refuses
 `--mcp`, `--env` and `--env-path` at start, naming `mcp-abap-adt`. Without any of them, stdio starts in
 inspection-only mode (the tool list of the stated system type answers — inspection needs `--system-type` too; a tool call needs a connection).
 
@@ -274,7 +272,7 @@ It takes no destination and no `.env`: each request carries its credential in `x
 The connection lives in a `.env` file the server is told about (`--env-path`, `--env` or `--mcp`). The start reads three settings from that file — `SAP_CONNECTION_TYPE`, `SAP_SYSTEM_TYPE` and `SAP_SQL_LINE_BREAK` — each after its CLI flag and the process environment and before YAML, without copying anything into the process environment; the client, the language and the RFC address are the destination's own. See [What the start reads from the destination's `.env`](CLI_OPTIONS.md#what-the-start-reads-from-the-destinations-env). Process-level settings (`NODE_EXTRA_CA_CERTS`, `PATH` for the RFC SDK on Windows) belong in the shell or the MCP client's `env` block.
 
 **A JWT you hold** is not served over stdio (19.0.0): send it in the `x-sap-jwt-token` header to
-`mcp-abap-adt-http` or `mcp-abap-adt-sse`, or create the session with `mcp-auth`. A `.env` stating
+`mcp-abap-adt-http`, or create the session with `mcp-auth`. A `.env` stating
 `SAP_GRANT_TYPE=none` is refused at startup, saying so.
 
 **For JWT with browser login** (the server obtains and renews the token; no token in the file at first):
@@ -350,7 +348,7 @@ The `SAP_SYSTEM_TYPE` environment variable controls which tools are available an
 
 **On `legacy`:** no tool declares that environment, so a server started with `SAP_SYSTEM_TYPE=legacy` offers none. Support for legacy systems is parked on the `parked/legacy-support` branch until it can be tried against a live one — it was declared on 142 tools and had never been run against such a system, which is a claim rather than a fact.
 
-**Without it** `mcp-abap-adt` does not start a destination (exit `1`, naming the parameter), `mcp-abap-adt-http` / `mcp-abap-adt-sse` (and their `-ro` and compact binaries) do not start (exit `1` before anything listens; no request header states the kind), A value other than the three is refused the same way. `HandlerExporter` requires none (see below). Inspection-only stdio (no destination) needs it too: it lists the tools of that kind's table, and without it the start is refused (exit `1`) — there is no default.
+**Without it** `mcp-abap-adt` does not start a destination (exit `1`, naming the parameter), `mcp-abap-adt-http` (and its `-ro` and compact binaries) do not start (exit `1` before anything listens; no request header states the kind), A value other than the three is refused the same way. `HandlerExporter` requires none (see below). Inspection-only stdio (no destination) needs it too: it lists the tools of that kind's table, and without it the start is refused (exit `1`) — there is no default.
 
 You can also set this via CLI: `--system-type=onprem`, or YAML `system-type: onprem`. Precedence: the CLI flag, then the environment — which the `--env` / `--env-path` `.env` value joins, never over one already set — then YAML.
 
@@ -380,9 +378,9 @@ When creating ABAP objects, SAP ADT takes `responsible` and `masterSystem` attri
 |---|---|---|---|
 | 1 | The tool's own argument | `owner` (`CreateTransport`) | — (no tool takes one) |
 | 2 | `systeminformation` on the connected connection | the system's user | the system id |
-| 3 | Request headers (HTTP/SSE) — on-premise `404` only | `x-sap-responsible` | `x-sap-master-system` |
+| 3 | Request headers (HTTP) — on-premise `404` only | `x-sap-responsible` | `x-sap-master-system` |
 | 4 | The destination's own `.env` (`--env` / `--env-path` file, or `sessions/<destination>.env`) — on-premise `404` only | `SAP_RESPONSIBLE` | `SAP_MASTER_SYSTEM` |
-| 5 | The process environment (stdio; Streamable HTTP and SSE read none, 24.0.0) — on-premise `404` only | `SAP_RESPONSIBLE` | `SAP_MASTER_SYSTEM` |
+| 5 | The process environment (stdio; Streamable HTTP reads none, 24.0.0) — on-premise `404` only | `SAP_RESPONSIBLE` | `SAP_MASTER_SYSTEM` |
 | 6 | The login: the destination's own `.env` — on-premise `404` only | `SAP_USERNAME` | — |
 | 7 | The login: an `x-sap-url` connection's header — on-premise `404` only | `x-sap-login` | — |
 | 8 | The login: the process environment — on-premise `404` only | `SAP_USERNAME` | — |
@@ -467,50 +465,13 @@ A `.env` is read once per process: a change to it takes effect on restart.
 
 ## Dynamic Configuration Updates
 
-`mcp-abap-adt-http` builds each request's connection from its own `x-sap-*` headers (`mcp-abap-adt-sse`: each SSE connection's, from its opening `GET`). This allows:
+`mcp-abap-adt-http` builds each request's connection from its own `x-sap-*` headers. This allows:
 
 1. **Multi-tenant scenarios**: Different clients can connect to different SAP systems
 2. **Token handover**: A request may carry a different `x-sap-jwt-token`; the server does not renew it
 3. **Runtime configuration**: Configure connections without modifying server files
 
-Nothing is stored, shared or cached across requests (SSE: across connections).
-
-## SSE Mode Configuration
-
-For Server-Sent Events transport, the configuration is similar:
-
-**JWT authentication:**
-```json
-{
-  "local-mcp-sse": {
-    "disabled": false,
-    "timeout": 60,
-    "type": "sse",
-    "url": "http://localhost:3001/sse",
-    "headers": {
-      "x-sap-url": "https://your-sap-system.example",
-      "x-sap-jwt-token": "your_jwt_token_here"
-    }
-  }
-}
-```
-
-**Basic authentication:**
-```json
-{
-  "local-mcp-sse": {
-    "disabled": false,
-    "timeout": 60,
-    "type": "sse",
-    "url": "http://localhost:3001/sse",
-    "headers": {
-      "x-sap-url": "https://your-onpremise-system.com:8000",
-      "x-sap-login": "your_username",
-      "x-sap-password": "your_password"
-    }
-  }
-}
-```
+Nothing is stored, shared or cached across requests.
 
 ## Long script runs
 
@@ -550,7 +511,7 @@ A client that speaks MCP 2026-07-28 and names the tasks extension gets a `RunScr
 
 ### Token Refresh
 
-A destination with browser login renews its token itself: with the refresh token first, then a new login if the refresh is refused. A token handed over in `x-sap-jwt-token` (`mcp-abap-adt-http`, `mcp-abap-adt-sse`) is used as it is; when SAP refuses it the request fails and you hand over a new one (a `.env` change takes effect on restart).
+A destination with browser login renews its token itself: with the refresh token first, then a new login if the refresh is refused. A token handed over in `x-sap-jwt-token` (`mcp-abap-adt-http`) is used as it is; when SAP refuses it the request fails and you hand over a new one (a `.env` change takes effect on restart).
 
 ## Examples
 
@@ -589,7 +550,7 @@ A destination with browser login renews its token itself: with the refresh token
 }
 ```
 
-**Note:** Over HTTP and SSE the user and password come only from the headers (as shown above).
+**Note:** Over HTTP the user and password come only from the headers (as shown above).
 
 ## MCP Prompts in clients
 

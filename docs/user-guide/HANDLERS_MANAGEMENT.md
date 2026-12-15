@@ -3,17 +3,17 @@
 ## Overview
 
 **The binary fixes the tool set** (19.0.0). There is no `--exposition` and no compact `ro` / `rw`:
-you choose the tools by the package you install. Four kinds of binary, each on stdio, Streamable
-HTTP and SSE, each `-ro` binary a package of its own:
+you choose the tools by the package you install. Four kinds of binary, each on stdio and Streamable
+HTTP, each `-ro` binary a package of its own:
 
-| Kind | stdio | Streamable HTTP | SSE | Tools |
-|---|---|---|---|---|
-| core | `mcp-abap-adt` (`@mcp-abap-adt/core`) | `mcp-abap-adt-http` (`@mcp-abap-adt/http`) | `mcp-abap-adt-sse` (`@mcp-abap-adt/sse`) | readonly (with system and search), high, debug, background runs, the read envelopes, the debugger batch, script runs; on stdio the leftover-session list and logoff |
-| core-ro | `mcp-abap-adt-ro` (`@mcp-abap-adt/core-ro`) | `mcp-abap-adt-http-ro` (`@mcp-abap-adt/http-ro`) | `mcp-abap-adt-sse-ro` (`@mcp-abap-adt/sse-ro`) | readonly (with system and search), the background runs of the long reads, the read envelopes, script runs over those tools; on stdio the leftover-session list. Nothing that changes the system: no run, trace schedule or logoff |
-| compact | `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`) | `mcp-abap-adt-compact-http` (`@mcp-abap-adt/compact-http`) | `mcp-abap-adt-compact-sse` (`@mcp-abap-adt/compact-sse`) | the compact readonly and modify tools, the compact debugger and its batch (`HandlerDebugBatch`), background runs, `HandlerBatch`, script runs; on stdio the leftover-session list and logoff |
-| compact-ro | `mcp-abap-adt-compact-ro` (`@mcp-abap-adt/compact-ro`) | `mcp-abap-adt-compact-http-ro` (`@mcp-abap-adt/compact-http-ro`) | `mcp-abap-adt-compact-sse-ro` (`@mcp-abap-adt/compact-sse-ro`) | the compact tools that change nothing, the background runs of the long reads, `HandlerBatch`, script runs over those tools; on stdio the leftover-session list |
+| Kind | stdio | Streamable HTTP | Tools |
+|---|---|---|---|
+| core | `mcp-abap-adt` (`@mcp-abap-adt/core`) | `mcp-abap-adt-http` (`@mcp-abap-adt/http`) | readonly (with system and search), high, debug, background runs, the read envelopes, the debugger batch, script runs; on stdio the leftover-session list and logoff |
+| core-ro | `mcp-abap-adt-ro` (`@mcp-abap-adt/core-ro`) | `mcp-abap-adt-http-ro` (`@mcp-abap-adt/http-ro`) | readonly (with system and search), the background runs of the long reads, the read envelopes, script runs over those tools; on stdio the leftover-session list. Nothing that changes the system: no run, trace schedule or logoff |
+| compact | `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`) | `mcp-abap-adt-compact-http` (`@mcp-abap-adt/compact-http`) | the compact readonly and modify tools, the compact debugger and its batch (`HandlerDebugBatch`), background runs, `HandlerBatch`, script runs; on stdio the leftover-session list and logoff |
+| compact-ro | `mcp-abap-adt-compact-ro` (`@mcp-abap-adt/compact-ro`) | `mcp-abap-adt-compact-http-ro` (`@mcp-abap-adt/compact-http-ro`) | the compact tools that change nothing, the background runs of the long reads, `HandlerBatch`, script runs over those tools; on stdio the leftover-session list |
 
-**The tiny binaries** (26.6.0) are two more kinds, on stdio and Streamable HTTP only (no SSE):
+**The tiny binaries** (26.6.0) are two more kinds, on stdio and Streamable HTTP:
 
 | Kind | stdio | Streamable HTTP | The model sees | Scripts reach |
 |---|---|---|---|---|
@@ -27,8 +27,8 @@ The model's list is a fixed model ceiling: no allow or deny list adds a tool to 
 
 No `-ro` binary carries a debugger or a run of code (each serves the background runs of its long reads, which only read), no binary a resume of a leftover session
 (a stdio server takes up the one leftover session of its destination at its start, or, with
-`--deferred-logon --restore-session`, at its first tool call), and no http or
-sse binary any leftover-session tool: one such server holds the sessions of many users,
+`--deferred-logon --restore-session`, at its first tool call), and no http
+binary any leftover-session tool: one such server holds the sessions of many users,
 so it writes no runtime session file. A
 write binary keeps every readonly tool: writing needs reading (a `Get<Type>` both groups serve is
 listed once, from the high group, see the dedup below).
@@ -47,10 +47,10 @@ description ends with one sentence about it — see
 [Envelopes in the core binaries](BATCH_MODE.md#envelopes-in-the-core-binaries).
 
 Tool counts (the tool sets as registered, by the tests and `fullToolSet` / `fullReadOnlyToolSet`),
-on premise, stdio / Streamable HTTP / SSE: core 288 / 288 / 286 (with the debugger batch's 3,
-the read envelopes' 4, `GetSourcePart`, `UpdateSourcePart` and the keyword documentation); core-ro 135 / 136 / 134 (each with the 3 background-run tools, the read
-envelopes' 4 and the 3 memory snapshot reads); compact 41 / 40 / 39 (30 of the 31 +
-4 debugger tools + `HandlerDebugBatch` + 3 background-run + `HandlerBatch`); compact-ro 22 / 22 / 21
+on premise, stdio / Streamable HTTP: core 288 / 288 (with the debugger batch's 3,
+the read envelopes' 4, `GetSourcePart`, `UpdateSourcePart` and the keyword documentation); core-ro 135 / 136 (each with the 3 background-run tools, the read
+envelopes' 4 and the 3 memory snapshot reads); compact 41 / 40 (30 of the 31 +
+4 debugger tools + `HandlerDebugBatch` + 3 background-run + `HandlerBatch`); compact-ro 22 / 22
 (17 of the 18 + 3 background-run + `HandlerBatch`). On cloud, stdio: core 276 (the include writes and the program writes are on
 premise only; `GetAbapGitBranchInfo`, `GetAbapGitModifiedObjects` and `GetAbapGitErrorLog` on the cloud only,
 `SwitchAbapGitBranch` on premise only), core-ro 135, compact 41, compact-ro 22. Each count is without the data tools:
@@ -63,7 +63,7 @@ stdio adds the leftover-session tools — list and logoff in the full sets, the
 list alone in the read-only ones; Streamable HTTP
 adds the long session instead — `SessionOpen` and `SessionClose` in the full sets, `HandlerSession`
 in the compact ones — and declares an optional `state_handle` argument on every tool
-([`@mcp-abap-adt/http`](../../http/README.md#held-state-and-the-long-session)); SSE adds neither.
+([`@mcp-abap-adt/http`](../../http/README.md#held-state-and-the-long-session)).
 
 ## Handler Sets
 
@@ -82,9 +82,9 @@ in the compact ones — and declares an optional `state_handle` argument on ever
    - Package creation, update (`UpdatePackage`) and deletion (`DeletePackage`)
    - Transport operations
 
-3. **low** - gone from `mcp-abap-adt`, `-http` and `-sse` in 19.0.0. `--exposition=…,low`
-   stops the start, as every `--exposition` does, with this sentence: *"the low set is gone from mcp-abap-adt / -http / -sse; use
-   mcp-abap-adt-compact (or -compact-http / -compact-sse)"*. Its single-step operations —
+3. **low** - gone from `mcp-abap-adt` and `-http` in 19.0.0. `--exposition=…,low`
+   stops the start, as every `--exposition` does, with this sentence: *"the low set is gone from mcp-abap-adt / -http; use
+   mcp-abap-adt-compact (or -compact-http)"*. Its single-step operations —
    lock, a write under the lock you hold, unlock, check, validate, activate, the node and
    object structure reads — are compact's: see [MIGRATION-19.0](../MIGRATION-19.0.md#the-low-set-leaves-the-full-binaries)
    for the tool-by-tool table.
@@ -140,7 +140,7 @@ in the compact ones — and declares an optional `state_handle` argument on ever
      - `RUNTIME_PROFILE`: `viewProfiles`, `viewProfile`
      - `RUNTIME_DUMP`: `viewDumps`, `viewDump`
 
-5. **debug** - The debugger: always in `mcp-abap-adt`, `-http` and `-sse`; no `-ro` binary serves a
+5. **debug** - The debugger: always in `mcp-abap-adt` and `-http`; no `-ro` binary serves a
    debug-session tool
    - ABAP: `DebugStartListener`, `DebugTakeOverListener`, `DebugWait`, `DebugStop`,
      breakpoints, stack, variables, watchpoints, steps, termination, settings, memory
@@ -179,7 +179,7 @@ in the compact ones — and declares an optional `state_handle` argument on ever
      `HandlerBackgroundRunList` and `HandlerBackgroundRunDiscard` beside `HandlerProfileRun`, in
      the compact write binaries
 
-8. **leftover sessions** - In every stdio binary (compact too), in no http or sse one
+8. **leftover sessions** - In every stdio binary (compact too), in no http one
    - `ListLeftoverSessions` in every stdio binary, `LogoffLeftoverSession` in the full ones only:
      a logoff releases every lock the session holds, which changes the system. Compact:
      `HandlerLeftoverSessionList` in every compact stdio binary, `HandlerLeftoverSessionLogoff` in
@@ -213,7 +213,7 @@ mcp-abap-adt-compact-ro --env-path=.env --system-type=<onprem|cloud>
 
 `--exposition` (either spelling) and the config file's `exposition` stop the start, before
 anything is read, with one sentence per word, naming the binary of the same transport that serves
-what the word asked for (here as stdio names them; `-http` / `-sse` name their own):
+what the word asked for (here as stdio names them; `-http` names its own):
 
 | Word | The sentence |
 |---|---|
@@ -224,8 +224,8 @@ what the word asked for (here as stdio names them; `-http` / `-sse` name their o
 | `ro` | `…; the compact tools that change nothing are served by` `` `mcp-abap-adt-compact-ro` (`@mcp-abap-adt/compact-ro`) `` |
 | `rw` | `…; all compact tools are served by` `` `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`) `` |
 | `compact` | `…; the compact tools are served by` `` `mcp-abap-adt-compact` (…) ``, `those that change nothing by` `` `mcp-abap-adt-compact-ro` (…) `` |
-| `low` (core family) | `the low set is gone from mcp-abap-adt / -http / -sse; use mcp-abap-adt-compact (or -compact-http / -compact-sse)` (verbatim) |
-| `low` (compact family) | `…; the low set is gone from mcp-abap-adt / -http / -sse, and this binary serves its analogue, the compact tools` |
+| `low` (core family) | `the low set is gone from mcp-abap-adt / -http; use mcp-abap-adt-compact (or -compact-http)` (verbatim) |
+| `low` (compact family) | `…; the low set is gone from mcp-abap-adt / -http, and this binary serves its analogue, the compact tools` |
 | anything else, or none | `…;` `` `mcp-abap-adt` (…) `` `serves readonly, high and debug,` `` `mcp-abap-adt-ro` (…) `` `the readonly tools alone` (compact: the compact pair) |
 
 With several words, the one asking for the most answers: `low`, `compact`, `high`, `rw`, `debug`,
@@ -268,8 +268,8 @@ npm run docs:tools
 ```
 
 This generates:
-- `docs/user-guide/AVAILABLE_TOOLS.md` (with the Debug group, which `mcp-abap-adt`, `-http` and `-sse` serve)
-- `docs/user-guide/AVAILABLE_TOOLS_READONLY.md` (exactly what `mcp-abap-adt-ro`, `-http-ro` and `-sse-ro` serve, from `fullReadOnlyToolSet`)
+- `docs/user-guide/AVAILABLE_TOOLS.md` (with the Debug group, which `mcp-abap-adt` and `-http` serve)
+- `docs/user-guide/AVAILABLE_TOOLS_READONLY.md` (exactly what `mcp-abap-adt-ro` and `-http-ro` serve, from `fullReadOnlyToolSet`)
 - `docs/user-guide/AVAILABLE_TOOLS_HIGH.md`
 - `compact/docs/AVAILABLE_TOOLS.md` (generated by the compact package)
 
@@ -343,7 +343,7 @@ the compact tool set of `@mcp-abap-adt/lib/tool-set` on every transport.
 ## Security Recommendations
 
 1. **Production**: install a `-ro` binary (`mcp-abap-adt-ro`, `mcp-abap-adt-compact-ro`, or
-   their `-http` / `-sse` siblings): nothing in them changes the system — no high tool, no run
+   its `-http` sibling): nothing in them changes the system — no high tool, no run
    of a class or a program, no trace schedule, no debugger, no leftover-session logoff, no
    background run. The ATC run and its readers are served
 2. **Development**: `mcp-abap-adt` (readonly, high and the debugger)
@@ -395,20 +395,20 @@ the compact tool set of `@mcp-abap-adt/lib/tool-set` on every transport.
 Handler sets are a `ToolSet` (`@mcp-abap-adt/lib/tool-set`, [src/lib/toolSet.ts](../../src/lib/toolSet.ts)),
 the one input of each binary's launcher (`main({ toolSet, program, version })`):
 
-- `fullToolSet` — `mcp-abap-adt`, `mcp-abap-adt-http`, `mcp-abap-adt-sse`. Its groups
+- `fullToolSet` — `mcp-abap-adt`, `mcp-abap-adt-http`. Its groups
   (`expositionGroups(['readonly', 'high', 'debug'])`, [src/lib/handlers/registry/expositionRegistry.ts](../../src/lib/handlers/registry/expositionRegistry.ts)):
   the non-readonly groups first (`high`, `debug`), so their tool names feed the readonly
   dedup; then `readonly` with `SystemHandlersGroup`; with `high` the run tools
   (`RuntimeRunHandlersGroup`) and the background-run tools; then search and, on stdio, every
   leftover-session tool. A set's `groups(context, transport)` builds the
   leftover-session group for `'stdio'` only.
-- `fullReadOnlyToolSet` — `mcp-abap-adt-ro`, `-http-ro`, `-sse-ro`: `readonly`, `system`,
+- `fullReadOnlyToolSet` — `mcp-abap-adt-ro`, `-http-ro`: `readonly`, `system`,
   search, and on stdio the leftover-session list (`LeftoverSessionListHandlersGroup`).
 - `compactToolSetOf({ readOnly, data, modify })` — `mcp-abap-adt-compact`, `-compact-http`,
-  `-compact-sse`, with the two halves' entry builders: both halves, the four `HandlerDebug*`
+  with the two halves' entry builders: both halves, the four `HandlerDebug*`
   tools, the background-run tools, on stdio every leftover-session tool; no search.
-- `compactReadOnlyToolSetOf({ readOnly, data })` — `mcp-abap-adt-compact-ro`, `-compact-http-ro`,
-  `-compact-sse-ro`: the read-only half (`@mcp-abap-adt/compact-readonly-entries`), on stdio the
+- `compactReadOnlyToolSetOf({ readOnly, data })` — `mcp-abap-adt-compact-ro`, `-compact-http-ro`:
+  the read-only half (`@mcp-abap-adt/compact-readonly-entries`), on stdio the
   leftover-session list.
 
 Each set's `expositionRemoved(transport)` is the removed `--exposition` of its launcher's table,

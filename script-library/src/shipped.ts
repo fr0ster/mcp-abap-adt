@@ -3269,13 +3269,14 @@ function plainName(text, extra) {
 
 /**
  * The rows of an SQL read (the set's), or undefined where the set serves
- * none or it answers an error: the caller then does without it.
+ * none or it answers an error: the caller then does without it. On session
+ * key \`key\`, 0 by default.
  */
-async function sqlRows(sql, rows) {
+async function sqlRows(sql, rows, key = 0) {
   const answer = await mcp.call(
     'GetSqlQuery',
     { sql_query: sql, row_number: rows, detail: 'medium' },
-    { session: 0 },
+    { session: key },
   );
   if (answer.isError) return undefined;
   const structured = answer.structuredContent?.answer;
@@ -3375,19 +3376,36 @@ async function enhancementFacts(names) {
   const named = names.filter((name) => plainName(name, '_/'));
   if (named.length === 0) return facts;
   const list = named.map((name) => \`'\${name}'\`).join(', ');
-  const headers = await sqlRows(
-    \`SELECT enhname, enhtooltype FROM enhheader WHERE version = 'A' AND enhname IN ( \${list} )\`,
-    named.length,
+  // The three reads need nothing of each other: at once, on keys 0, 1 and 2.
+  const reads = await Promise.all(
+    [
+      sqlRows(\`SELECT enhname, enhtooltype FROM enhheader WHERE version = 'A' AND enhname IN ( \${list} )\`, named.length, 0),
+      sqlRows(
+        \`SELECT enhname, obj_type, obj_name, elemusage FROM enhobj WHERE version = 'A' AND enhname IN ( \${list} )\`,
+        named.length * 50,
+        Math.min(1, lastKey),
+      ),
+      sqlRows(
+        \`SELECT enhname, badi_name, class_name FROM badi_impl WHERE enhname IN ( \${list} )\`,
+        named.length * 50,
+        Math.min(2, lastKey),
+      ),
+    ].map((read) =>
+      read.then(
+        (value) => ({ value }),
+        (error) => ({ error }),
+      ),
+    ),
   );
+  /** A read's rows, or what it threw, judged in the order one read after the other would. */
+  const rowsOf = (read) => {
+    if ('error' in read) throw read.error;
+    return read.value;
+  };
+  const headers = rowsOf(reads[0]);
   if (headers === undefined) return undefined;
-  const objects = await sqlRows(
-    \`SELECT enhname, obj_type, obj_name, elemusage FROM enhobj WHERE version = 'A' AND enhname IN ( \${list} )\`,
-    named.length * 50,
-  );
-  const badis = await sqlRows(
-    \`SELECT enhname, badi_name, class_name FROM badi_impl WHERE enhname IN ( \${list} )\`,
-    named.length * 50,
-  );
+  const objects = rowsOf(reads[1]);
+  const badis = rowsOf(reads[2]);
   if (objects === undefined || badis === undefined) return undefined;
   for (const name of named) facts.set(name, { tool: null, objects: [], badis: [] });
   const of = (row) => facts.get(String(row.ENHNAME ?? '').toUpperCase());
@@ -3735,6 +3753,25 @@ async function enhancementListed(name, type, changes, pkg, implementation, key) 
 }
 
 /**
+ * The contents of the development's package hierarchy, as listEnhancements
+ * reads them, on session key \`key\`: { contents }, or { error } with what the
+ * read threw — never a rejection, so it can be read ahead.
+ */
+async function enhancementListing(key) {
+  try {
+    return {
+      contents: await call(
+      'GetPackageContents',
+      { package_names: [...development.packages], detail: 'medium' },
+        key,
+      ),
+    };
+  } catch (error) {
+    return { error };
+  }
+}
+
+/**
  * The development's enhancement implementations no read of a hooked
  * object answered — those of its requests and of its package hierarchy:
  * - a source code plugin (HOOK_IMPL) read by its name, its code one unit,
@@ -3742,9 +3779,11 @@ async function enhancementListed(name, type, changes, pkg, implementation, key) 
  * - a BAdI implementation listed, linked to its spot, with its
  *   implementing classes read as objects of the corpus;
  * - a class enhancement, or one the set cannot read, listed unread, a gap.
- * \`known\` holds the objects the corpus already read (\`TYPE NAME\`).
+ * \`known\` holds the objects the corpus already read (\`TYPE NAME\`);
+ * \`ahead\`, the package contents' read when it was started beforehand
+ * (\`enhancementListing\`), else it is read here.
  */
-async function listEnhancements(readNames, known) {
+async function listEnhancements(readNames, known, ahead) {
   const types = new Map();
   const packages = new Map();
   let facts;
@@ -3765,13 +3804,11 @@ async function listEnhancements(readNames, known) {
       if (entry.type === 'ENHO') types.set(entry.name, 'ENHO');
     }
     if (development.packages.size > 0) {
-      try {
-        const contents = await call(
-        'GetPackageContents',
-        { package_names: [...development.packages], detail: 'medium' },
-          0,
-        );
-        for (const listing of contents.packages ?? []) {
+      const listed = await (ahead ?? enhancementListing(0));
+      if ('error' in listed) {
+        modificationGaps.push({ code: 'contents_unread', message: String(listed.error?.message ?? listed.error) });
+      } else {
+        for (const listing of listed.contents.packages ?? []) {
           for (const item of listing.items ?? []) {
             const type = String(item.object_type ?? '');
             if (!type.startsWith('ENHO')) continue;
@@ -3780,8 +3817,6 @@ async function listEnhancements(readNames, known) {
             packages.set(name, typeof item.package === 'string' ? item.package : listing.package_name);
           }
         }
-      } catch (error) {
-        modificationGaps.push({ code: 'contents_unread', message: String(error?.message ?? error) });
       }
     }
   }
@@ -3848,15 +3883,20 @@ async function listEnhancements(readNames, known) {
 async function readEnhancements(boundaries) {
   const kinds = { 'PROG/P': 'program', 'CLAS/OC': 'class', 'FUGR/F': 'function_group' };
   const hooked = boundaries.filter((object) => kinds[object.type] !== undefined);
-  const found = await inLanes(hooked, async (object, key) => {
-    try {
-      const read = await call('GetEnhancements', { object_name: object.name, object_type: kinds[object.type], detail: 'medium' }, key);
-      return (read.enhancements ?? []).map((enhancement) => ({ object, enhancement }));
-    } catch (error) {
-      modificationGaps.push({ object_type: object.type, object_name: object.name, code: 'enhancements_unread', message: String(error?.message ?? error) });
-      return [];
-    }
-  });
+  // Beside the modifications' reads, which take the keys from 0: these from the top.
+  const found = await inLanes(
+    hooked,
+    async (object, key) => {
+      try {
+        const read = await call('GetEnhancements', { object_name: object.name, object_type: kinds[object.type], detail: 'medium' }, key);
+        return (read.enhancements ?? []).map((enhancement) => ({ object, enhancement }));
+      } catch (error) {
+        modificationGaps.push({ object_type: object.type, object_name: object.name, code: 'enhancements_unread', message: String(error?.message ?? error) });
+        return [];
+      }
+    },
+    true,
+  );
   const requested = new Set(
     requestEntries.filter((entry) => entry.type === 'ENHO').map((entry) => entry.name),
   );
@@ -4031,15 +4071,23 @@ if (args.root !== undefined) {
     level = [...next.values()];
   }
   // What the development changes in standard objects: its modifications,
-  // read by their marks, and its enhancement implementations.
-  results.push(...(await readModifications()).filter((each) => each !== undefined));
+  // read by their marks, and its enhancement implementations. The two need
+  // nothing of each other (the walk's boundary objects are known, and a
+  // modification is none), and the package contents the listing needs are
+  // read beside them on the last key; their results are taken in this
+  // order, whatever order they end in.
   const boundaries = results.filter((each) => (each.boundary || each.own) && each.kind === undefined).map((each) => each.item);
-  const enhancements = (await readEnhancements(boundaries)).filter((each) => each !== undefined);
+  const listing =
+    development.members === undefined && development.packages.size > 0 ? enhancementListing(lastKey) : undefined;
+  const [modifications, hooked] = await together([readModifications(), readEnhancements(boundaries), listing ?? Promise.resolve()]);
+  results.push(...modifications.filter((each) => each !== undefined));
+  const enhancements = hooked.filter((each) => each !== undefined);
   results.push(...enhancements);
   results.push(
     ...(await listEnhancements(
       new Set(enhancements.map((each) => each.item.name)),
       new Set(results.map((each) => objectKey(each.item))),
+      listing,
     )),
   );
 } else if (args.development !== undefined) {
@@ -5295,13 +5343,14 @@ function plainName(text, extra) {
 
 /**
  * The rows of an SQL read (the set's), or undefined where the set serves
- * none or it answers an error: the caller then does without it.
+ * none or it answers an error: the caller then does without it. On session
+ * key \`key\`, 0 by default.
  */
-async function sqlRows(sql, rows) {
+async function sqlRows(sql, rows, key = 0) {
   const answer = await mcp.call(
     'GetSqlQuery',
     { sql_query: sql, row_number: rows, detail: 'medium' },
-    { session: 0 },
+    { session: key },
   );
   if (answer.isError) return undefined;
   const structured = answer.structuredContent?.answer;
@@ -5401,19 +5450,36 @@ async function enhancementFacts(names) {
   const named = names.filter((name) => plainName(name, '_/'));
   if (named.length === 0) return facts;
   const list = named.map((name) => \`'\${name}'\`).join(', ');
-  const headers = await sqlRows(
-    \`SELECT enhname, enhtooltype FROM enhheader WHERE version = 'A' AND enhname IN ( \${list} )\`,
-    named.length,
+  // The three reads need nothing of each other: at once, on keys 0, 1 and 2.
+  const reads = await Promise.all(
+    [
+      sqlRows(\`SELECT enhname, enhtooltype FROM enhheader WHERE version = 'A' AND enhname IN ( \${list} )\`, named.length, 0),
+      sqlRows(
+        \`SELECT enhname, obj_type, obj_name, elemusage FROM enhobj WHERE version = 'A' AND enhname IN ( \${list} )\`,
+        named.length * 50,
+        Math.min(1, lastKey),
+      ),
+      sqlRows(
+        \`SELECT enhname, badi_name, class_name FROM badi_impl WHERE enhname IN ( \${list} )\`,
+        named.length * 50,
+        Math.min(2, lastKey),
+      ),
+    ].map((read) =>
+      read.then(
+        (value) => ({ value }),
+        (error) => ({ error }),
+      ),
+    ),
   );
+  /** A read's rows, or what it threw, judged in the order one read after the other would. */
+  const rowsOf = (read) => {
+    if ('error' in read) throw read.error;
+    return read.value;
+  };
+  const headers = rowsOf(reads[0]);
   if (headers === undefined) return undefined;
-  const objects = await sqlRows(
-    \`SELECT enhname, obj_type, obj_name, elemusage FROM enhobj WHERE version = 'A' AND enhname IN ( \${list} )\`,
-    named.length * 50,
-  );
-  const badis = await sqlRows(
-    \`SELECT enhname, badi_name, class_name FROM badi_impl WHERE enhname IN ( \${list} )\`,
-    named.length * 50,
-  );
+  const objects = rowsOf(reads[1]);
+  const badis = rowsOf(reads[2]);
   if (objects === undefined || badis === undefined) return undefined;
   for (const name of named) facts.set(name, { tool: null, objects: [], badis: [] });
   const of = (row) => facts.get(String(row.ENHNAME ?? '').toUpperCase());
@@ -5640,73 +5706,82 @@ function addMember(type, name, pkg, request) {
   return member;
 }
 
-// The package hierarchy's objects, in one read of its packages' contents.
-if (development.packages.size > 0) {
-  const contents = await call(
-        'GetPackageContents',
-        { package_names: [...development.packages], detail: 'medium' },
-    0,
-  );
-  for (const listing of contents.packages ?? []) {
-    for (const item of listing.items ?? []) {
-      if (item.is_package) continue;
-      addMember(
-        String(item.object_type ?? ''),
-        String(item.object_name ?? '').toUpperCase(),
-        typeof item.package === 'string' ? item.package : listing.package_name,
-      );
+// The members (the package contents, the requests' entries) with their
+// enhancements' facts, and the modifications read by their marks, need
+// nothing of each other: the two run side by side, the contents on the last
+// key. The modifications become members after the others, as one after the
+// other would add them.
+async function membersAndEnhancements() {
+  // The package hierarchy's objects, in one read of its packages' contents.
+  if (development.packages.size > 0) {
+    const contents = await call(
+      'GetPackageContents',
+      { package_names: [...development.packages], detail: 'medium' },
+      lastKey,
+    );
+    for (const listing of contents.packages ?? []) {
+      for (const item of listing.items ?? []) {
+        if (item.is_package) continue;
+        addMember(
+          String(item.object_type ?? ''),
+          String(item.object_name ?? '').toUpperCase(),
+          typeof item.package === 'string' ? item.package : listing.package_name,
+        );
+      }
     }
   }
-}
 
-// The requests' entries: an object of the hierarchy gets its requests; one
-// outside it is a member when it is in the namespace. A part of a class is
-// its class; another entry keeps its own type.
-for (const entry of requestEntries) {
-  const type =
-    entry.pgmid === 'LIMU' && CLASS_PARTS.has(entry.type)
-      ? 'CLAS/OC'
-      : entry.pgmid === 'R3TR'
-        ? (READ_TYPES[entry.type] ?? entry.type)
-        : \`\${entry.pgmid} \${entry.type}\`;
-  const name = entry.pgmid === 'LIMU' && CLASS_PARTS.has(entry.type) ? entry.name.slice(0, 30).trim() : entry.name;
-  const inNamespace = development.namespace !== undefined && name.startsWith(development.namespace);
-  if (members.has(\`\${type.slice(0, 4)} \${name}\`) || inNamespace) addMember(type, name, undefined, entry.request);
-}
+  // The requests' entries: an object of the hierarchy gets its requests; one
+  // outside it is a member when it is in the namespace. A part of a class is
+  // its class; another entry keeps its own type.
+  for (const entry of requestEntries) {
+    const type =
+      entry.pgmid === 'LIMU' && CLASS_PARTS.has(entry.type)
+        ? 'CLAS/OC'
+        : entry.pgmid === 'R3TR'
+          ? (READ_TYPES[entry.type] ?? entry.type)
+          : \`\${entry.pgmid} \${entry.type}\`;
+    const name = entry.pgmid === 'LIMU' && CLASS_PARTS.has(entry.type) ? entry.name.slice(0, 30).trim() : entry.name;
+    const inNamespace = development.namespace !== undefined && name.startsWith(development.namespace);
+    if (members.has(\`\${type.slice(0, 4)} \${name}\`) || inNamespace) addMember(type, name, undefined, entry.request);
+  }
 
-// ---- the enhancements: which tool, what they enhance -----------------------------
+  // ---- the enhancements: which tool, what they enhance -----------------------------
 
-const enhancements = [...members.values()].filter((member) => member.kind === 'enhancement');
-if (enhancements.length > 0) {
-  const facts = await enhancementFacts(enhancements.map((member) => member.object_name));
-  if (facts === undefined) {
-    modificationGaps.push({
-      code: 'enhancement_kinds_unread',
-      message: 'no SQL read: which enhancement implementations are class enhancements, and what each enhances, is not known',
-    });
-  } else {
-    for (const member of enhancements) {
-      const each = facts.get(member.object_name);
-      if (each === undefined) continue;
-      member.tool = each.tool;
-      member.objects = each.objects;
-      member.badis = each.badis;
-      member.changes = changedBy(each);
-      if (each.tool !== 'CLASENH') continue;
+  const enhancements = [...members.values()].filter((member) => member.kind === 'enhancement');
+  if (enhancements.length > 0) {
+    const facts = await enhancementFacts(enhancements.map((member) => member.object_name));
+    if (facts === undefined) {
       modificationGaps.push({
-        object_type: 'ENHO',
-        object_name: member.object_name,
-        code: 'enhancement_unread',
-        message: 'a class enhancement: no tool reads its code',
+        code: 'enhancement_kinds_unread',
+        message: 'no SQL read: which enhancement implementations are class enhancements, and what each enhances, is not known',
       });
+    } else {
+      for (const member of enhancements) {
+        const each = facts.get(member.object_name);
+        if (each === undefined) continue;
+        member.tool = each.tool;
+        member.objects = each.objects;
+        member.badis = each.badis;
+        member.changes = changedBy(each);
+        if (each.tool !== 'CLASENH') continue;
+        modificationGaps.push({
+          object_type: 'ENHO',
+          object_name: member.object_name,
+          code: 'enhancement_unread',
+          message: 'a class enhancement: no tool reads its code',
+        });
+      }
     }
   }
 }
+
+const [, modified] = await together([membersAndEnhancements(), modifiedSources()]);
 
 // ---- the modifications, by their marks -------------------------------------------
 
 const boundary = [];
-for (const { object, own, foreign } of await modifiedSources()) {
+for (const { object, own, foreign } of modified) {
   if (own.length > 0) {
     const member = addMember(object.type, object.name, undefined, undefined);
     member.kind = 'modification';
@@ -10633,13 +10708,14 @@ function plainName(text, extra) {
 
 /**
  * The rows of an SQL read (the set's), or undefined where the set serves
- * none or it answers an error: the caller then does without it.
+ * none or it answers an error: the caller then does without it. On session
+ * key \`key\`, 0 by default.
  */
-async function sqlRows(sql, rows) {
+async function sqlRows(sql, rows, key = 0) {
   const answer = await mcp.call(
     'HandlerGetData',
     { sql_query: sql, max_rows: rows, detail: 'medium' },
-    { session: 0 },
+    { session: key },
   );
   if (answer.isError) return undefined;
   const structured = answer.structuredContent?.answer;
@@ -10739,19 +10815,36 @@ async function enhancementFacts(names) {
   const named = names.filter((name) => plainName(name, '_/'));
   if (named.length === 0) return facts;
   const list = named.map((name) => \`'\${name}'\`).join(', ');
-  const headers = await sqlRows(
-    \`SELECT enhname, enhtooltype FROM enhheader WHERE version = 'A' AND enhname IN ( \${list} )\`,
-    named.length,
+  // The three reads need nothing of each other: at once, on keys 0, 1 and 2.
+  const reads = await Promise.all(
+    [
+      sqlRows(\`SELECT enhname, enhtooltype FROM enhheader WHERE version = 'A' AND enhname IN ( \${list} )\`, named.length, 0),
+      sqlRows(
+        \`SELECT enhname, obj_type, obj_name, elemusage FROM enhobj WHERE version = 'A' AND enhname IN ( \${list} )\`,
+        named.length * 50,
+        Math.min(1, lastKey),
+      ),
+      sqlRows(
+        \`SELECT enhname, badi_name, class_name FROM badi_impl WHERE enhname IN ( \${list} )\`,
+        named.length * 50,
+        Math.min(2, lastKey),
+      ),
+    ].map((read) =>
+      read.then(
+        (value) => ({ value }),
+        (error) => ({ error }),
+      ),
+    ),
   );
+  /** A read's rows, or what it threw, judged in the order one read after the other would. */
+  const rowsOf = (read) => {
+    if ('error' in read) throw read.error;
+    return read.value;
+  };
+  const headers = rowsOf(reads[0]);
   if (headers === undefined) return undefined;
-  const objects = await sqlRows(
-    \`SELECT enhname, obj_type, obj_name, elemusage FROM enhobj WHERE version = 'A' AND enhname IN ( \${list} )\`,
-    named.length * 50,
-  );
-  const badis = await sqlRows(
-    \`SELECT enhname, badi_name, class_name FROM badi_impl WHERE enhname IN ( \${list} )\`,
-    named.length * 50,
-  );
+  const objects = rowsOf(reads[1]);
+  const badis = rowsOf(reads[2]);
   if (objects === undefined || badis === undefined) return undefined;
   for (const name of named) facts.set(name, { tool: null, objects: [], badis: [] });
   const of = (row) => facts.get(String(row.ENHNAME ?? '').toUpperCase());
@@ -11101,6 +11194,25 @@ async function enhancementListed(name, type, changes, pkg, implementation, key) 
 }
 
 /**
+ * The contents of the development's package hierarchy, as listEnhancements
+ * reads them, on session key \`key\`: { contents }, or { error } with what the
+ * read threw — never a rejection, so it can be read ahead.
+ */
+async function enhancementListing(key) {
+  try {
+    return {
+      contents: await call(
+      'HandlerGet',
+      { object_type: 'PACKAGE', part: 'contents', package_names: [...development.packages], detail: 'medium' },
+        key,
+      ),
+    };
+  } catch (error) {
+    return { error };
+  }
+}
+
+/**
  * The development's enhancement implementations no read of a hooked
  * object answered — those of its requests and of its package hierarchy:
  * - a source code plugin (HOOK_IMPL) read by its name, its code one unit,
@@ -11108,9 +11220,11 @@ async function enhancementListed(name, type, changes, pkg, implementation, key) 
  * - a BAdI implementation listed, linked to its spot, with its
  *   implementing classes read as objects of the corpus;
  * - a class enhancement, or one the set cannot read, listed unread, a gap.
- * \`known\` holds the objects the corpus already read (\`TYPE NAME\`).
+ * \`known\` holds the objects the corpus already read (\`TYPE NAME\`);
+ * \`ahead\`, the package contents' read when it was started beforehand
+ * (\`enhancementListing\`), else it is read here.
  */
-async function listEnhancements(readNames, known) {
+async function listEnhancements(readNames, known, ahead) {
   const types = new Map();
   const packages = new Map();
   let facts;
@@ -11131,13 +11245,11 @@ async function listEnhancements(readNames, known) {
       if (entry.type === 'ENHO') types.set(entry.name, 'ENHO');
     }
     if (development.packages.size > 0) {
-      try {
-        const contents = await call(
-        'HandlerGet',
-        { object_type: 'PACKAGE', part: 'contents', package_names: [...development.packages], detail: 'medium' },
-          0,
-        );
-        for (const listing of contents.packages ?? []) {
+      const listed = await (ahead ?? enhancementListing(0));
+      if ('error' in listed) {
+        modificationGaps.push({ code: 'contents_unread', message: String(listed.error?.message ?? listed.error) });
+      } else {
+        for (const listing of listed.contents.packages ?? []) {
           for (const item of listing.items ?? []) {
             const type = String(item.object_type ?? '');
             if (!type.startsWith('ENHO')) continue;
@@ -11146,8 +11258,6 @@ async function listEnhancements(readNames, known) {
             packages.set(name, typeof item.package === 'string' ? item.package : listing.package_name);
           }
         }
-      } catch (error) {
-        modificationGaps.push({ code: 'contents_unread', message: String(error?.message ?? error) });
       }
     }
   }
@@ -11366,15 +11476,23 @@ if (args.root !== undefined) {
     level = [...next.values()];
   }
   // What the development changes in standard objects: its modifications,
-  // read by their marks, and its enhancement implementations.
-  results.push(...(await readModifications()).filter((each) => each !== undefined));
+  // read by their marks, and its enhancement implementations. The two need
+  // nothing of each other (the walk's boundary objects are known, and a
+  // modification is none), and the package contents the listing needs are
+  // read beside them on the last key; their results are taken in this
+  // order, whatever order they end in.
   const boundaries = results.filter((each) => (each.boundary || each.own) && each.kind === undefined).map((each) => each.item);
-  const enhancements = (await readEnhancements(boundaries)).filter((each) => each !== undefined);
+  const listing =
+    development.members === undefined && development.packages.size > 0 ? enhancementListing(lastKey) : undefined;
+  const [modifications, hooked] = await together([readModifications(), readEnhancements(boundaries), listing ?? Promise.resolve()]);
+  results.push(...modifications.filter((each) => each !== undefined));
+  const enhancements = hooked.filter((each) => each !== undefined);
   results.push(...enhancements);
   results.push(
     ...(await listEnhancements(
       new Set(enhancements.map((each) => each.item.name)),
       new Set(results.map((each) => objectKey(each.item))),
+      listing,
     )),
   );
 } else if (args.development !== undefined) {
@@ -12586,13 +12704,14 @@ function plainName(text, extra) {
 
 /**
  * The rows of an SQL read (the set's), or undefined where the set serves
- * none or it answers an error: the caller then does without it.
+ * none or it answers an error: the caller then does without it. On session
+ * key \`key\`, 0 by default.
  */
-async function sqlRows(sql, rows) {
+async function sqlRows(sql, rows, key = 0) {
   const answer = await mcp.call(
     'HandlerGetData',
     { sql_query: sql, max_rows: rows, detail: 'medium' },
-    { session: 0 },
+    { session: key },
   );
   if (answer.isError) return undefined;
   const structured = answer.structuredContent?.answer;
@@ -12692,19 +12811,36 @@ async function enhancementFacts(names) {
   const named = names.filter((name) => plainName(name, '_/'));
   if (named.length === 0) return facts;
   const list = named.map((name) => \`'\${name}'\`).join(', ');
-  const headers = await sqlRows(
-    \`SELECT enhname, enhtooltype FROM enhheader WHERE version = 'A' AND enhname IN ( \${list} )\`,
-    named.length,
+  // The three reads need nothing of each other: at once, on keys 0, 1 and 2.
+  const reads = await Promise.all(
+    [
+      sqlRows(\`SELECT enhname, enhtooltype FROM enhheader WHERE version = 'A' AND enhname IN ( \${list} )\`, named.length, 0),
+      sqlRows(
+        \`SELECT enhname, obj_type, obj_name, elemusage FROM enhobj WHERE version = 'A' AND enhname IN ( \${list} )\`,
+        named.length * 50,
+        Math.min(1, lastKey),
+      ),
+      sqlRows(
+        \`SELECT enhname, badi_name, class_name FROM badi_impl WHERE enhname IN ( \${list} )\`,
+        named.length * 50,
+        Math.min(2, lastKey),
+      ),
+    ].map((read) =>
+      read.then(
+        (value) => ({ value }),
+        (error) => ({ error }),
+      ),
+    ),
   );
+  /** A read's rows, or what it threw, judged in the order one read after the other would. */
+  const rowsOf = (read) => {
+    if ('error' in read) throw read.error;
+    return read.value;
+  };
+  const headers = rowsOf(reads[0]);
   if (headers === undefined) return undefined;
-  const objects = await sqlRows(
-    \`SELECT enhname, obj_type, obj_name, elemusage FROM enhobj WHERE version = 'A' AND enhname IN ( \${list} )\`,
-    named.length * 50,
-  );
-  const badis = await sqlRows(
-    \`SELECT enhname, badi_name, class_name FROM badi_impl WHERE enhname IN ( \${list} )\`,
-    named.length * 50,
-  );
+  const objects = rowsOf(reads[1]);
+  const badis = rowsOf(reads[2]);
   if (objects === undefined || badis === undefined) return undefined;
   for (const name of named) facts.set(name, { tool: null, objects: [], badis: [] });
   const of = (row) => facts.get(String(row.ENHNAME ?? '').toUpperCase());
@@ -12933,73 +13069,82 @@ function addMember(type, name, pkg, request) {
   return member;
 }
 
-// The package hierarchy's objects, in one read of its packages' contents.
-if (development.packages.size > 0) {
-  const contents = await call(
-        'HandlerGet',
-        { object_type: 'PACKAGE', part: 'contents', package_names: [...development.packages], detail: 'medium' },
-    0,
-  );
-  for (const listing of contents.packages ?? []) {
-    for (const item of listing.items ?? []) {
-      if (item.is_package) continue;
-      addMember(
-        String(item.object_type ?? ''),
-        String(item.object_name ?? '').toUpperCase(),
-        typeof item.package === 'string' ? item.package : listing.package_name,
-      );
+// The members (the package contents, the requests' entries) with their
+// enhancements' facts, and the modifications read by their marks, need
+// nothing of each other: the two run side by side, the contents on the last
+// key. The modifications become members after the others, as one after the
+// other would add them.
+async function membersAndEnhancements() {
+  // The package hierarchy's objects, in one read of its packages' contents.
+  if (development.packages.size > 0) {
+    const contents = await call(
+      'HandlerGet',
+      { object_type: 'PACKAGE', part: 'contents', package_names: [...development.packages], detail: 'medium' },
+      lastKey,
+    );
+    for (const listing of contents.packages ?? []) {
+      for (const item of listing.items ?? []) {
+        if (item.is_package) continue;
+        addMember(
+          String(item.object_type ?? ''),
+          String(item.object_name ?? '').toUpperCase(),
+          typeof item.package === 'string' ? item.package : listing.package_name,
+        );
+      }
     }
   }
-}
 
-// The requests' entries: an object of the hierarchy gets its requests; one
-// outside it is a member when it is in the namespace. A part of a class is
-// its class; another entry keeps its own type.
-for (const entry of requestEntries) {
-  const type =
-    entry.pgmid === 'LIMU' && CLASS_PARTS.has(entry.type)
-      ? 'CLAS/OC'
-      : entry.pgmid === 'R3TR'
-        ? (READ_TYPES[entry.type] ?? entry.type)
-        : \`\${entry.pgmid} \${entry.type}\`;
-  const name = entry.pgmid === 'LIMU' && CLASS_PARTS.has(entry.type) ? entry.name.slice(0, 30).trim() : entry.name;
-  const inNamespace = development.namespace !== undefined && name.startsWith(development.namespace);
-  if (members.has(\`\${type.slice(0, 4)} \${name}\`) || inNamespace) addMember(type, name, undefined, entry.request);
-}
+  // The requests' entries: an object of the hierarchy gets its requests; one
+  // outside it is a member when it is in the namespace. A part of a class is
+  // its class; another entry keeps its own type.
+  for (const entry of requestEntries) {
+    const type =
+      entry.pgmid === 'LIMU' && CLASS_PARTS.has(entry.type)
+        ? 'CLAS/OC'
+        : entry.pgmid === 'R3TR'
+          ? (READ_TYPES[entry.type] ?? entry.type)
+          : \`\${entry.pgmid} \${entry.type}\`;
+    const name = entry.pgmid === 'LIMU' && CLASS_PARTS.has(entry.type) ? entry.name.slice(0, 30).trim() : entry.name;
+    const inNamespace = development.namespace !== undefined && name.startsWith(development.namespace);
+    if (members.has(\`\${type.slice(0, 4)} \${name}\`) || inNamespace) addMember(type, name, undefined, entry.request);
+  }
 
-// ---- the enhancements: which tool, what they enhance -----------------------------
+  // ---- the enhancements: which tool, what they enhance -----------------------------
 
-const enhancements = [...members.values()].filter((member) => member.kind === 'enhancement');
-if (enhancements.length > 0) {
-  const facts = await enhancementFacts(enhancements.map((member) => member.object_name));
-  if (facts === undefined) {
-    modificationGaps.push({
-      code: 'enhancement_kinds_unread',
-      message: 'no SQL read: which enhancement implementations are class enhancements, and what each enhances, is not known',
-    });
-  } else {
-    for (const member of enhancements) {
-      const each = facts.get(member.object_name);
-      if (each === undefined) continue;
-      member.tool = each.tool;
-      member.objects = each.objects;
-      member.badis = each.badis;
-      member.changes = changedBy(each);
-      if (each.tool !== 'CLASENH') continue;
+  const enhancements = [...members.values()].filter((member) => member.kind === 'enhancement');
+  if (enhancements.length > 0) {
+    const facts = await enhancementFacts(enhancements.map((member) => member.object_name));
+    if (facts === undefined) {
       modificationGaps.push({
-        object_type: 'ENHO',
-        object_name: member.object_name,
-        code: 'enhancement_unread',
-        message: 'a class enhancement: no tool reads its code',
+        code: 'enhancement_kinds_unread',
+        message: 'no SQL read: which enhancement implementations are class enhancements, and what each enhances, is not known',
       });
+    } else {
+      for (const member of enhancements) {
+        const each = facts.get(member.object_name);
+        if (each === undefined) continue;
+        member.tool = each.tool;
+        member.objects = each.objects;
+        member.badis = each.badis;
+        member.changes = changedBy(each);
+        if (each.tool !== 'CLASENH') continue;
+        modificationGaps.push({
+          object_type: 'ENHO',
+          object_name: member.object_name,
+          code: 'enhancement_unread',
+          message: 'a class enhancement: no tool reads its code',
+        });
+      }
     }
   }
 }
+
+const [, modified] = await together([membersAndEnhancements(), modifiedSources()]);
 
 // ---- the modifications, by their marks -------------------------------------------
 
 const boundary = [];
-for (const { object, own, foreign } of await modifiedSources()) {
+for (const { object, own, foreign } of modified) {
   if (own.length > 0) {
     const member = addMember(object.type, object.name, undefined, undefined);
     member.kind = 'modification';

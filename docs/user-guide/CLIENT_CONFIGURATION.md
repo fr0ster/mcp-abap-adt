@@ -118,8 +118,9 @@ A 2026-07-28 request carries these headers beside its body, as the binding of th
 
 A missing or different header is answered `400`, JSON-RPC `-32020`, in fixed words. A request
 claiming another version is answered `-32022` with the supported versions; a JSON-RPC batch holding
-a 2026-07-28 request is `400` `-32600`; `GET` is `405`. `server/discover` needs no `x-sap-*`
-header; every other request carries them as before, and `x-mcp-state-handle` (or the
+a 2026-07-28 request is `400` `-32600`; `GET` is `405`; a method the server does not implement
+(`subscriptions/listen` among them) is `404` with JSON-RPC `-32601`. `server/discover` and `ping`
+need no `x-sap-*` header; every other request carries them as before, and `x-mcp-state-handle` (or the
 `state_handle` argument) where it works in a long session. A script run is a task only inside a
 long session, and its task id is the run's handle: `tasks/get` and `tasks/cancel` carry the task id
 alone ([A run as a task](SCRIPT_RUNS.md#a-run-as-a-task)).

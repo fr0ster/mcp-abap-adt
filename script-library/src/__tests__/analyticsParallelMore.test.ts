@@ -3,8 +3,8 @@
  * each set, against the fixture corpus (`fixtures/analyticsCorpus.ts`): an
  * object's TOP include, source parts and program metadata at once on spare
  * keys; a request's function search on the request's own key (core); the
- * E070 chunks of a hundred over the keys. Each answers as a run with one
- * key does.
+ * E070 chunks of a hundred over the keys; a hop's where-used cut into one
+ * call per key. Each answers as a run with one key does.
  *
  * Runs in the unit suite: the scripts in a real QuickJS, the server a fake
  * in this process; nothing leaves the process.
@@ -20,6 +20,9 @@ import {
 import {
   arg,
   type Call,
+  hopWhereUsed,
+  listOf,
+  objectOf,
   ROOT,
   ran,
   SETS,
@@ -106,6 +109,33 @@ for (const set of SETS) {
       );
     });
 
+    it('impact.js cuts a hop’s where-used into one call per key, side by side', async () => {
+      const { server } = await ran(set, 'impact', {
+        targets: [
+          { type: 'CLAS', name: 'ZCL_FIX_B' },
+          { type: 'CLAS', name: 'ZCL_FIX_A' },
+          { type: 'FUNC', name: 'Z_FM', group: 'ZFG' },
+        ],
+        depth: 1,
+      });
+      const hop = server.calls.filter(hopWhereUsed);
+      assert.deepEqual(
+        hop.map((call) =>
+          listOf(arg(call, 'objects')).map(
+            (each) => objectOf(each).object_name,
+          ),
+        ),
+        [['ZCL_FIX_B'], ['ZCL_FIX_A'], ['ZFG|Z_FM']],
+      );
+      assert.ok(
+        inFlightTogether(
+          hop,
+          () => true,
+          () => true,
+        ),
+      );
+    });
+
     it('answers as one key does', async () => {
       await sameAsOneKey(set, 'corpus', { root: ROOT }, false);
       await sameAsOneKey(set, 'corpus', { package: PACKAGE }, false);
@@ -115,6 +145,18 @@ for (const set of SETS) {
         'development',
         { root: ROOT, transports: MANY },
         true,
+      );
+      await sameAsOneKey(
+        set,
+        'impact',
+        {
+          targets: [
+            { type: 'CLAS', name: 'ZCL_FIX_B' },
+            { type: 'CLAS', name: 'ZCL_FIX_A' },
+            { type: 'FUNC', name: 'Z_FM', group: 'ZFG' },
+          ],
+        },
+        false,
       );
     });
   });

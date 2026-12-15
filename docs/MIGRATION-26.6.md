@@ -47,7 +47,7 @@ Removed, with no replacement under the same name:
   on your own transport.
 - The packages `@mcp-abap-adt/sse`, `@mcp-abap-adt/sse-ro`, `@mcp-abap-adt/compact-sse` and
   `@mcp-abap-adt/compact-sse-ro` (their `launcher`, `index`, `SSE_PACKAGE` and `SSE_VERSION`) are not published
-  any more. The last versions on npm are deprecated and name their twin.
+  any more. With this release their last versions on npm are deprecated, each naming its twin.
 - `@mcp-abap-adt/lib/config` (`binaries.ts`): `ServedTransport` is `'stdio' | 'http'`; `BinaryInventory.sse` and
   `BINARIES.sse` are gone; `binaryOf(transport, kind)` returns `Binary`, no longer `Binary | undefined`. The words
   of `LOW_SET_GONE` name the `-http` binaries only.

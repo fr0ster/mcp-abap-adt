@@ -6,7 +6,7 @@
  * hints and workarounds it builds on instead of repeating them. Nothing
  * here is about any one task or object.
  */
-import type { Link, Page, Step } from './pages.js';
+import type { Page, Step } from './pages.js';
 import {
   ACTIVATE_GROUP,
   ATTACH,
@@ -83,36 +83,6 @@ const CHAIN: readonly Step[] = [
   },
 ];
 
-/**
- * A follow-up step that needs the tool `x`, as two: the step itself where
- * the model holds `x`, and its twin where only a script does (tiny, a
- * script-only narrowing) — the same subject worded as calls inside a
- * script of the model's own. `names` keeps `x` named after the step, as the
- * step named it before (a step that only pointed at a hint names none).
- */
-function viaScript(
-  step: Step,
-  x: Link,
-  subject: string,
-  names: boolean,
-): readonly Step[] {
-  const model: Link = { caller: 'model', link: x };
-  const hidden = [...(step.unless ?? []), model];
-  return [
-    {
-      ...step,
-      needs: [...(step.needs ?? []).filter((link) => link !== x), model],
-      ...(names ? { see: [...(step.see ?? []), x] } : {}),
-    },
-    {
-      text: `${subject}: make these calls inside a script of your own (the scripts guide shows how) and return only what the answer needs.`,
-      needs: [{ caller: 'script', link: x }],
-      unless: [hidden.length === 1 ? model : { anyOf: hidden }],
-      see: [x, { scriptsGuide: true }],
-    },
-  ];
-}
-
 export const USE_CASES: readonly UseCase[] = [
   {
     group: 'analytics',
@@ -144,28 +114,21 @@ export const USE_CASES: readonly UseCase[] = [
       {
         text: 'Follow the flow from the events (START-OF-SELECTION first) down the calls; read only the units the question needs.',
       },
-      ...viaScript(
-        {
-          text: "Only when the question asks what a parameter or a message means: read the program's selection texts and text symbols. The flow and the selection screen in the code answer the rest.",
-          see: [{ hint: 'program-include' }],
-        },
-        PROGRAM_TEXTS,
-        "Only when the question asks what a parameter or a message means: read the program's selection texts and text symbols",
-        false,
-      ),
+      {
+        text: "Only when the question asks what a parameter or a message means: read the program's selection texts and text symbols. The flow and the selection screen in the code answer the rest.",
+        // The tool is the step's, never named: its hint is.
+        needs: [{ anyOf: [PROGRAM_TEXTS] }],
+        see: [{ hint: 'program-include' }],
+      },
       {
         text: 'Check each dynamic-call candidate the corpus lists: its target is known only at run time and is in no graph; say what it may call.',
         needs: [CORPUS],
       },
-      ...viaScript(
-        {
-          text: "Only when the question asks for a table's fields: read the full field list of the tables the code reads and writes. The statements in the code name the fields the flow uses.",
-          see: [{ hint: 'ddic' }],
-        },
-        TABLE_FIELDS,
-        "Only when the question asks for a table's fields: read the full field list of the tables the code reads and writes",
-        false,
-      ),
+      {
+        text: "Only when the question asks for a table's fields: read the full field list of the tables the code reads and writes. The statements in the code name the fields the flow uses.",
+        needs: [{ anyOf: [TABLE_FIELDS] }],
+        see: [{ hint: 'ddic' }],
+      },
     ],
     answer:
       'What the program is for, in one paragraph; its inputs (the selection screen); its main flow as numbered steps in call order, each naming its unit; the data it reads and writes; its output; and what stays open (dynamic calls, units not read). Name the unit and line behind each claim so the reader can check it.',
@@ -201,29 +164,19 @@ export const USE_CASES: readonly UseCase[] = [
         text: 'Check the dynamic call candidates the corpus lists: where-used does not see a name held in a variable, and these are the calls whose target is known only at run time.',
         needs: [CORPUS],
       },
-      ...viaScript(
-        {
-          text: "Search the source for the name where it may be used dynamically — where-used does not see a name held in a variable — in the object's own packages only, never a whole application area: a search over a large package runs for minutes.",
-          needs: [SEARCH_SOURCE],
-          unless: [CORPUS],
-        },
-        SEARCH_SOURCE,
-        "Search the source for the name where it may be used dynamically, in the object's own packages only, never a whole application area",
-        true,
-      ),
+      {
+        text: "Search the source for the name where it may be used dynamically — where-used does not see a name held in a variable — in the object's own packages only, never a whole application area: a search over a large package runs for minutes.",
+        needs: [SEARCH_SOURCE],
+        unless: [CORPUS],
+      },
       {
         text: 'For a dictionary object, follow its users up the chain: a domain reaches data elements, they reach structures, tables and views.',
         see: [{ hint: 'ddic' }],
       },
-      ...viaScript(
-        {
-          text: "Check the open transports for the object and its users: someone else's change may meet yours.",
-          needs: [TRANSPORTS],
-        },
-        TRANSPORTS,
-        'Check the open transports for the object and its users',
-        true,
-      ),
+      {
+        text: "Check the open transports for the object and its users: someone else's change may meet yours.",
+        needs: [TRANSPORTS],
+      },
     ],
     answer:
       'The affected objects grouped by how they are affected (calls the changed part, uses its type, inherits or implements it, uses it dynamically), each with what breaks (syntax or behavior) and the line that shows it; the unit tests to run; the objects to activate together; the open transports that touch them.',
@@ -249,15 +202,10 @@ export const USE_CASES: readonly UseCase[] = [
         text: 'For one method or one routine, narrow the users down: run the corpus script over them and the call graph from its index, and keep the units that call that part.',
         needs: [CORPUS, CALL_GRAPH],
       },
-      ...viaScript(
-        {
-          text: 'Search the source for the name to find dynamic uses, which where-used does not list.',
-          needs: [SEARCH_SOURCE],
-        },
-        SEARCH_SOURCE,
-        'Search the source for the name to find dynamic uses, which where-used does not list',
-        true,
-      ),
+      {
+        text: 'Search the source for the name to find dynamic uses, which where-used does not list.',
+        needs: [SEARCH_SOURCE],
+      },
     ],
     answer:
       'The users grouped by package and object type, with counts; for a part, the calling units; the dynamic-use candidates apart, marked as unconfirmed.',

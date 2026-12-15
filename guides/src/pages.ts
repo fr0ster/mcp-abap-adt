@@ -230,6 +230,50 @@ export function allServed(links: Links, list: readonly Link[]): boolean {
   return list.every((link) => named(links, link) !== undefined);
 }
 
+/** How a step is worded as calls inside a script of the model's own: tiny's model holds no ABAP tool, its scripts do. */
+export const SCRIPT_CALL = 'In a script of your own, with mcp.call: ';
+
+/** Whether `link` stands for a tool (an `anyOf`'s, an `on`'s, a `caller`'s included). */
+export function namesTool(link: Link): boolean {
+  if ('tool' in link) return true;
+  if ('anyOf' in link) return link.anyOf.some(namesTool);
+  if ('on' in link || 'caller' in link) return namesTool(link.link);
+  return false;
+}
+
+/** Whether `link` is a library script's or a script run's: what the run itself takes. */
+export function runsScript(link: Link): boolean {
+  return 'script' in link || 'nestedRuns' in link || 'scriptsGuide' in link;
+}
+
+/**
+ * Whether a page (no caller stated) tells the model to call a tool it
+ * lacks: the step's tools are served to a script and not to the model
+ * (owner, 2026-12-15). Such a step is worded as calls inside a script of
+ * the model's own; one a script cannot call either is left out as before.
+ */
+function asScriptCall(links: Links, step: Step): boolean {
+  if (links.caller !== undefined || step.inScript === true) return false;
+  const needs = step.needs ?? [];
+  if (needs.some(runsScript)) return false;
+  const tools = [...needs, ...(step.see ?? [])].filter(onlyTools);
+  if (tools.length === 0) return false;
+  const served = (caller: Caller, link: Link): boolean =>
+    named({ ...links, caller }, link) !== undefined;
+  return (
+    tools.every((link) => !served('model', link)) &&
+    tools.every((link) => served('script', link))
+  );
+}
+
+/** Whether `link` stands for tools alone: a tool, or an `anyOf`'s, an `on`'s, a `caller`'s of tools alone. */
+function onlyTools(link: Link): boolean {
+  if ('tool' in link) return true;
+  if ('anyOf' in link) return link.anyOf.every(onlyTools);
+  if ('on' in link || 'caller' in link) return onlyTools(link.link);
+  return false;
+}
+
 /** A step as the page shows it, its served links named after its text; `undefined` where it is left out. */
 export function stepLine(links: Links, step: Step): string | undefined {
   if (step.only !== undefined && step.only !== links.view.setKind) {
@@ -239,17 +283,21 @@ export function stepLine(links: Links, step: Step): string | undefined {
   if (!allServed(links, needs)) return undefined;
   const unless = step.unless ?? [];
   if (unless.length > 0 && allServed(links, unless)) return undefined;
+  const inScript = asScriptCall(links, step);
   // Each named once: two links may name one tool (a run of a class and
   // of a report are one compact tool).
   const names = [
     ...new Set(
-      [...needs, ...(step.see ?? [])].flatMap(
-        (link) => named(links, link) ?? [],
-      ),
+      [
+        ...needs,
+        ...(step.see ?? []),
+        ...(inScript ? [{ scriptsGuide: true } as const] : []),
+      ].flatMap((link) => named(links, link) ?? []),
     ),
   ].filter((name) => name !== '');
   const text = setText(step.text, links.view.setKind);
-  return names.length === 0 ? text : `${text} — ${names.join(', ')}`;
+  const worded = inScript ? `${SCRIPT_CALL}${text}` : text;
+  return names.length === 0 ? worded : `${worded} — ${names.join(', ')}`;
 }
 
 /** The library catalogs of the scripts `steps` name, where served. */

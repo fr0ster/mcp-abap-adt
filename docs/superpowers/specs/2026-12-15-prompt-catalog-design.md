@@ -1,6 +1,7 @@
 # The prompt catalog — structure, requirements and effort
 
-Date: 2026-12-15. Status: design for the owner's review. Owner's request of 2026-12-15:
+Date: 2026-12-15. Status: approved by the owner (2026-12-15); §6 decides every open question of §5 and overrides
+any earlier section it contradicts. Owner's request of 2026-12-15:
 prompts organised by set → subgroup (plain tools / scripts) → use-case group (analytics,
 support, development) → use case; an effort class per prompt; how a prompt declares what
 it needs and how the server keeps out every prompt or route for something switched off.
@@ -224,7 +225,10 @@ model: `uriRunnable(view, 'model')`) and tool links checked against `scriptTools
 Examples: `analytics-change-impact`, `analytics-change-impact-script`, `support-dump-analysis`,
 `workaround-logs-script`. The operation prompts keep their names (Q2).
 
-## 5. Open questions for the owner
+## 5. Open questions for the owner — settled by §6
+
+Each question below is decided in §6 (same numbers); the list is kept as the record of what was asked.
+
 
 1. Workarounds have no use-case group in the guides: file them (logs → support, texts / field-catalog / version-history / transport-keys → analytics, helper-class / run-sequence → development, customizing → ?) or keep a `workaround` branch?
 2. Operation prompts (`create` … `transport`, `where_used`): keep them outside the tree as they are, or fold them into the use-case prompts (and resolve `where_used` vs `analytics-where-used`)?
@@ -236,3 +240,62 @@ Examples: `analytics-change-impact`, `analytics-change-impact-script`, `support-
 8. The 6 missing `development/` and `support/` scripts: write them (C rows become A), or list those use cases on the tools subgroup only?
 9. Tiny's analytics follow-up steps (transports, dynamic-call search) need words for "a script of your own" — write them in the guide pages (B), or drop those steps on tiny?
 10. Prompts come from the guides provider (`ResourceProvider.prompts?(view)`): acceptable that a plain registration without the guides lists only the operation prompts?
+
+## 6. Owner's decisions (2026-12-15)
+
+1. **Workarounds are their own branch.** The eight workaround pages stay out of analytics, support and development:
+   the group `workaround`, prompts `workaround-<page>` (tools) and `workaround-<page>-script` (scripts), as §1
+   draws it. No workaround is filed under a use-case group.
+2. **Operation prompts stay outside the tree.** `create`, `get`, `update`, `delete`, `activate`, `check`,
+   `unit_test`, `transport` and `where_used` keep their names and behaviour as an **operations** group, listed by lib
+   on every registration (with or without the guides). The use case `where-used` is renamed so that it does not
+   clash with the `where_used` operation: the guide page becomes `find-usages` (still unreleased, so the rename is
+   free), its prompts `analytics-find-usages` and `analytics-find-usages-script`; §4's rule of one name across guides,
+   library and prompts holds.
+3. **The seven per-script prompts stay** — `analytics-corpus`, `analytics-impact`, `analytics-development`,
+   `analytics-call-graph`, `analytics-dependency-graph`, `analytics-excerpt`, `analytics-classes` — in the scripts
+   subgroup, one per library script, beside the use-case prompts. They keep their names (an exception to §4's
+   `-script` suffix: each already names a script) and their `client` argument and launch paragraphs; they lose the
+   partial-read route (decision 6), so each is listed only where its script is served and runnable by the model.
+4. **`@kind onprem`** is a header tag of the library: a script carrying it is visible only where `view.systemKind`
+   is `onprem`. Every workaround script carries it. A plain workaround row whose page needs unreleased function
+   modules on cloud (`customizing`, `logs`, `texts`, `field-catalog`, `transport-keys`, `version-history`; §2.3)
+   carries `{ kind: 'onprem' }` among its row requirements, so the tools prompt drops on cloud too.
+5. **`@calls` carries a dispatch value**: `@calls HandlerCreate CLASS` — a tool and, after one space, a value of one
+   of its dispatch fields. The script is visible only where the tool is a script's tool **and** its registered
+   schema offers that value (as `servedTool` checks `compactValue`). This supersedes the catalog rule of
+   2026-12-13 ("the catalog checks tools only"). The compact workaround scripts name their values
+   (`HandlerCreate CLASS`, `HandlerUpdate CLASS`, `HandlerLock CLASS`, `HandlerActivate CLASS`,
+   `HandlerProfileRun CLASS`, `HandlerDelete CLASS`).
+6. **One prompt per subgroup.** A use case has a tools prompt (`<group>-<page>`) and a scripts prompt
+   (`<group>-<page>-script`); the HEAD two-route prompt (partial route + script route in one text,
+   `ROUTES_HEADLINE`, `SCRIPT_ONLY_WORDS`, `PARTIAL_ROUTES`) goes away.
+7. **An analytics use case launches one composing library script** — one task, one run: `explain-report.js`,
+   `change-impact.js`, `find-usages.js`, `document-development.js` in `script-library/scripts/analytics/{core,compact}/`,
+   each running the analytics scripts it composes by URI (nested runs). Where a script may not run scripts
+   (`nestedRuns` unserved), the use case's scripts prompt is not offered (no one-run-per-script fallback in a
+   prompt). The excerpt step stays the model's after the run (it needs the lines the question picks): the composing
+   script answers the URIs, the prompt's text names `analytics-excerpt` / `excerpt.js` as the follow-up. A composing
+   script declares what it runs with a new header tag, `@runs <group>/<name>` (one per script it runs): it is visible
+   only where each is visible and a script can run a script by its URI (`uriRunnable(view, 'script')`).
+8. **No new development or support scripts in 26.6.0.** The six use cases of those groups get tools prompts only;
+   their scripts rows are not in the catalog. The same holds for the three workaround pages without a script
+   (`helper-class`, `run-sequence`, `customizing`): no scripts row.
+9. **Tiny writes the analytics follow-ups as "a script of your own"** (class B): the guide pages' steps that tiny
+   cannot take with a model-called tool (the transports check, the dynamic-call source search, the selection texts,
+   the field lists) get a tiny-only text (`only` on the ceiling view) telling the model to make them as calls inside a
+   script of its own, naming the tools a script may call.
+10. **Without the guides provider only the operation prompts are listed** — a plain registration
+    (`registerAbapPrompts`), `--guides off`, and any embedder without the guides provider.
+
+### 6.1 The catalog after the decisions
+
+| Subgroup | core / compact | tiny |
+|---|---|---|
+| tools | 10 use cases (analytics 4, development 3, support 3) + 8 workarounds = 18 | none |
+| scripts | 4 analytics use cases + 7 per-script + 5 workarounds with scripts = 16 | the same 16 |
+| operations (lib) | 9 (`where_used` included), as today | as today |
+
+Every count is a ceiling: a row is listed only where its requirements are served (§3), so `-ro` loses the workaround
+rows, cloud the `@kind onprem` and `{ kind: 'onprem' }` ones, `nestingDepth 0` the four analytics use-case scripts
+prompts, library off every scripts row, guides off every row but the operations.

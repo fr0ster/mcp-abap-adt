@@ -2720,7 +2720,14 @@ function referencesOf(texts, localNames) {
  * \`follow\`, also the static references its code makes (and a program's
  * logical database, from its metadata), for the walk from a root.
  */
-async function readObject(object, key, follow = false) {
+/**
+ * The keys a lane's work may use besides its own key \`key\` when \`width\`
+ * lanes share the keys: key + width and key + 2·width, below the bound —
+ * none when the lanes take every key.
+ */
+const spareOf = (key, width) => [key + width, key + 2 * width].filter((each) => each < parallel);
+
+async function readObject(object, key, follow = false, spare = []) {
   const main = object.type.slice(0, 4);
   const outline = await call(
     'GetObjectOutline',
@@ -2767,12 +2774,41 @@ async function readObject(object, key, follow = false) {
       element.type.endsWith('/I') &&
       (topName === undefined ? element.name.toUpperCase().endsWith('TOP') : element.name.toUpperCase() === topName),
   );
+  // After the outline, its three reads need nothing of each other: the
+  // TOP include, the source parts and a program's metadata at once, on the
+  // spare keys where the lane has any; the first that failed in this order
+  // fails the object, once all ended.
+  const keys = [key, ...spare];
+  const keyAt = (at) => keys[at % keys.length];
+  const [topText, read, metadata] = await together([
+    top === undefined
+      ? Promise.resolve(undefined)
+      : callSource(
+          'GetInclude',
+          { include_name: top.name },
+          keyAt(0),
+        ),
+    elements.length === 0
+      ? Promise.resolve(undefined)
+      : call(
+          'GetSourcePart',
+          {
+            object_type: object.type,
+            object_name: object.name,
+            targets: elements.map((element) => ({ ref: element.ref })),
+          },
+          keyAt(1),
+        ),
+    object.type === 'PROG/P'
+      ? call(
+          'GetProgram',
+          { program_name: object.name, part: 'metadata' },
+          keyAt(2),
+        )
+      : Promise.resolve(undefined),
+  ]);
   if (top !== undefined) {
-    const text = await callSource(
-      'GetInclude',
-      { include_name: top.name },
-      key,
-    );
+    const text = topText;
     const lines = text === '' ? 0 : text.split('\\n').length;
     const unit = \`\${main} \${object.name} / declarations \${top.name.toUpperCase()}\`;
     const description = \`\${unit}: full code\`;
@@ -2792,15 +2828,6 @@ async function readObject(object, key, follow = false) {
     });
   }
   if (elements.length > 0) {
-    const read = await call(
-      'GetSourcePart',
-      {
-        object_type: object.type,
-        object_name: object.name,
-        targets: elements.map((element) => ({ ref: element.ref })),
-      },
-      key,
-    );
     for (const part of read.parts) {
       const element = elements[part.target_index];
       const level = levelOf(element.type);
@@ -2861,15 +2888,7 @@ async function readObject(object, key, follow = false) {
   const refs = [];
   // A program's logical database, from its metadata: an edge of the call
   // graph (GET <node> → PUT_<node>) and, from a root, a reference followed.
-  let database;
-  if (object.type === 'PROG/P') {
-    const metadata = await call(
-        'GetProgram',
-        { program_name: object.name, part: 'metadata' },
-      key,
-    );
-    database = logicalDatabaseOf(String(metadata.metadata ?? ''));
-  }
+  const database = object.type === 'PROG/P' ? logicalDatabaseOf(String(metadata.metadata ?? '')) : undefined;
   if (follow) {
     const localNames = new Set();
     for (const element of outline.elements) {
@@ -3053,9 +3072,10 @@ async function packagesOf(objects) {
  * Each wanted name's object, the names of one hop described in one call
  * (\`DescribeByList\`, the set's batch form): \`{ wanted, target }\`, target
  * undefined where nothing of that name was found; \`{ wanted, failed }\` for
- * every name when the call failed.
+ * every name when the call failed. On the caller's session key \`key\`, 0 by
+ * default: a lane's search waits behind no other lane's.
  */
-async function resolveAll(searches) {
+async function resolveAll(searches, key = 0) {
   if (searches.length === 0) return [];
   let entries;
   try {
@@ -3068,7 +3088,7 @@ async function resolveAll(searches) {
         })),
         detail: 'medium',
       },
-      { session: 0 },
+      { session: key },
     );
     if (answer.isError) throw new Error(\`DescribeByList: \${textOf(answer)}\`);
     entries = answer.content
@@ -3224,7 +3244,7 @@ async function transportObjects(number, key) {
     else if (pgmid === 'LIMU' && type === 'FUNC') objects.push({ type: 'FUNC', name });
   }
   const functions = objects.filter((object) => object.type === 'FUNC');
-  for (const answer of await resolveAll(functions.map((object) => ({ how: 'function', name: object.name })))) {
+  for (const answer of await resolveAll(functions.map((object) => ({ how: 'function', name: object.name })), key)) {
     if (answer.target !== undefined) objects.push({ type: answer.target.type, name: answer.target.name });
   }
   return { objects: objects.filter((object) => object.type !== 'FUNC'), entries };
@@ -3372,14 +3392,20 @@ async function sqlRows(sql, rows, key = 0) {
  * undefined where the set reads no SQL.
  */
 async function requestsBySql(numbers) {
-  const found = new Map();
-  for (let at = 0; at < numbers.length; at += 100) {
-    const chunk = numbers.slice(at, at + 100);
-    const rows = await sqlRows(
+  const chunks = [];
+  for (let at = 0; at < numbers.length; at += 100) chunks.push(numbers.slice(at, at + 100));
+  // The chunks need nothing of each other: over the session keys, their rows
+  // taken in the chunks' order.
+  const read = await inLanes(chunks, (chunk, key) =>
+    sqlRows(
       \`SELECT trkorr, strkorr FROM e070 WHERE trkorr IN ( \${chunk.map((number) => \`'\${number}'\`).join(', ')} )\`,
       chunk.length,
-    );
-    if (rows === undefined) return undefined;
+      key,
+    ),
+  );
+  if (read.some((rows) => rows === undefined)) return undefined;
+  const found = new Map();
+  for (const rows of read) {
     for (const row of rows) {
       found.set(String(row.TRKORR ?? '').toUpperCase(), String(row.STRKORR ?? '').toUpperCase());
     }
@@ -4066,7 +4092,7 @@ if (args.root !== undefined) {
    * asked —, which is what lets the root's read run beside the
    * development's.
    */
-  const readOne = async (object, depth, follow, key) => {
+  const readOne = async (object, depth, follow, key, spare) => {
     const developed = depth === 0 || inside(development, object);
     // The root's logical database outside the development (and, for a
     // standard root, what the root calls) is read whole with the root, and
@@ -4074,17 +4100,17 @@ if (args.root !== undefined) {
     const own = !developed && ownOfRoot(object);
     try {
       return developed || own
-        ? { item: object, depth, boundary: false, ...(own ? { own } : {}), ...(await readObject(object, key, follow && (!own || followed(object)))) }
+        ? { item: object, depth, boundary: false, ...(own ? { own } : {}), ...(await readObject(object, key, follow && (!own || followed(object)), spare)) }
         : { item: object, depth, boundary: true, ...(await readBoundary(object, key)) };
     } catch (error) {
       return { item: object, depth, failed: String(error?.message ?? error) };
     }
   };
-  // Hop 0, the root with its package, is read on the last key while the
-  // development is worked out from key 0.
+  // Hop 0, the root with its package, is read on the last key (its spare
+  // keys the two below it) while the development is worked out from key 0.
   let level = await withPackages([{ ...root, via: null }]);
   const followsAt = (depth) => depthLimit === undefined || depth < depthLimit;
-  const [found, rootRead] = await together([developmentArg(root), readOne(level[0], 0, followsAt(0), lastKey)]);
+  const [found, rootRead] = await together([developmentArg(root), readOne(level[0], 0, followsAt(0), lastKey, [lastKey - 1, lastKey - 2].filter((each) => each >= 0))]);
   development = found;
   /**
    * A standard root with no development of its own (no package, no
@@ -4110,7 +4136,11 @@ if (args.root !== undefined) {
     if (depth > 0) level = await withPackages(level);
     const follow = followsAt(depth);
     const read =
-      depth === 0 ? [rootRead] : await inLanes(level, (object, key) => readOne(object, depth, follow, key));
+      depth === 0
+        ? [rootRead]
+        : await inLanes(level, (object, key) =>
+            readOne(object, depth, follow, key, spareOf(key, Math.min(parallel, level.length))),
+          );
     for (const each of read) {
       if (each.failed === undefined) continue;
       walkGaps.push({
@@ -4204,7 +4234,7 @@ if (args.root !== undefined) {
   results.push(
     ...(await inLanes(objects, async (object, key) => {
       try {
-        return { item: object, depth: 0, ...(await readObject(object, key)) };
+        return { item: object, depth: 0, ...(await readObject(object, key, false, spareOf(key, Math.min(parallel, objects.length)))) };
       } catch (error) {
         walkGaps.push({ object_type: object.type, object_name: object.name, code: 'read_failed', message: String(error?.message ?? error) });
         return undefined;
@@ -4215,7 +4245,11 @@ if (args.root !== undefined) {
   results.push(...(await listEnhancements(new Set(), new Set(results.map((each) => objectKey(each.item))))));
 } else {
   results.push(
-    ...(await inLanes(objects, async (object, key) => ({ item: object, depth: 0, ...(await readObject(object, key)) }))),
+    ...(await inLanes(objects, async (object, key) => ({
+      item: object,
+      depth: 0,
+      ...(await readObject(object, key, false, spareOf(key, Math.min(parallel, objects.length)))),
+    }))),
   );
 }
 
@@ -5166,9 +5200,10 @@ async function callSource(tool, input, key) {
  * Each wanted name's object, the names of one hop described in one call
  * (\`DescribeByList\`, the set's batch form): \`{ wanted, target }\`, target
  * undefined where nothing of that name was found; \`{ wanted, failed }\` for
- * every name when the call failed.
+ * every name when the call failed. On the caller's session key \`key\`, 0 by
+ * default: a lane's search waits behind no other lane's.
  */
-async function resolveAll(searches) {
+async function resolveAll(searches, key = 0) {
   if (searches.length === 0) return [];
   let entries;
   try {
@@ -5181,7 +5216,7 @@ async function resolveAll(searches) {
         })),
         detail: 'medium',
       },
-      { session: 0 },
+      { session: key },
     );
     if (answer.isError) throw new Error(\`DescribeByList: \${textOf(answer)}\`);
     entries = answer.content
@@ -5337,7 +5372,7 @@ async function transportObjects(number, key) {
     else if (pgmid === 'LIMU' && type === 'FUNC') objects.push({ type: 'FUNC', name });
   }
   const functions = objects.filter((object) => object.type === 'FUNC');
-  for (const answer of await resolveAll(functions.map((object) => ({ how: 'function', name: object.name })))) {
+  for (const answer of await resolveAll(functions.map((object) => ({ how: 'function', name: object.name })), key)) {
     if (answer.target !== undefined) objects.push({ type: answer.target.type, name: answer.target.name });
   }
   return { objects: objects.filter((object) => object.type !== 'FUNC'), entries };
@@ -5485,14 +5520,20 @@ async function sqlRows(sql, rows, key = 0) {
  * undefined where the set reads no SQL.
  */
 async function requestsBySql(numbers) {
-  const found = new Map();
-  for (let at = 0; at < numbers.length; at += 100) {
-    const chunk = numbers.slice(at, at + 100);
-    const rows = await sqlRows(
+  const chunks = [];
+  for (let at = 0; at < numbers.length; at += 100) chunks.push(numbers.slice(at, at + 100));
+  // The chunks need nothing of each other: over the session keys, their rows
+  // taken in the chunks' order.
+  const read = await inLanes(chunks, (chunk, key) =>
+    sqlRows(
       \`SELECT trkorr, strkorr FROM e070 WHERE trkorr IN ( \${chunk.map((number) => \`'\${number}'\`).join(', ')} )\`,
       chunk.length,
-    );
-    if (rows === undefined) return undefined;
+      key,
+    ),
+  );
+  if (read.some((rows) => rows === undefined)) return undefined;
+  const found = new Map();
+  for (const rows of read) {
     for (const row of rows) {
       found.set(String(row.TRKORR ?? '').toUpperCase(), String(row.STRKORR ?? '').toUpperCase());
     }
@@ -7022,9 +7063,10 @@ const CLASS_PARTS = new Set(['METH', 'CPUB', 'CPRO', 'CPRI', 'CLSD', 'CINC', 'CD
  * Each wanted name's object, the names of one hop described in one call
  * (\`DescribeByList\`, the set's batch form): \`{ wanted, target }\`, target
  * undefined where nothing of that name was found; \`{ wanted, failed }\` for
- * every name when the call failed.
+ * every name when the call failed. On the caller's session key \`key\`, 0 by
+ * default: a lane's search waits behind no other lane's.
  */
-async function resolveAll(searches) {
+async function resolveAll(searches, key = 0) {
   if (searches.length === 0) return [];
   let entries;
   try {
@@ -7037,7 +7079,7 @@ async function resolveAll(searches) {
         })),
         detail: 'medium',
       },
-      { session: 0 },
+      { session: key },
     );
     if (answer.isError) throw new Error(\`DescribeByList: \${textOf(answer)}\`);
     entries = answer.content
@@ -7193,7 +7235,7 @@ async function transportObjects(number, key) {
     else if (pgmid === 'LIMU' && type === 'FUNC') objects.push({ type: 'FUNC', name });
   }
   const functions = objects.filter((object) => object.type === 'FUNC');
-  for (const answer of await resolveAll(functions.map((object) => ({ how: 'function', name: object.name })))) {
+  for (const answer of await resolveAll(functions.map((object) => ({ how: 'function', name: object.name })), key)) {
     if (answer.target !== undefined) objects.push({ type: answer.target.type, name: answer.target.name });
   }
   return { objects: objects.filter((object) => object.type !== 'FUNC'), entries };
@@ -10341,7 +10383,14 @@ function referencesOf(texts, localNames) {
  * \`follow\`, also the static references its code makes (and a program's
  * logical database, from its metadata), for the walk from a root.
  */
-async function readObject(object, key, follow = false) {
+/**
+ * The keys a lane's work may use besides its own key \`key\` when \`width\`
+ * lanes share the keys: key + width and key + 2·width, below the bound —
+ * none when the lanes take every key.
+ */
+const spareOf = (key, width) => [key + width, key + 2 * width].filter((each) => each < parallel);
+
+async function readObject(object, key, follow = false, spare = []) {
   const main = object.type.slice(0, 4);
   const outline = await call(
     'HandlerGetPartial',
@@ -10388,12 +10437,41 @@ async function readObject(object, key, follow = false) {
       element.type.endsWith('/I') &&
       (topName === undefined ? element.name.toUpperCase().endsWith('TOP') : element.name.toUpperCase() === topName),
   );
+  // After the outline, its three reads need nothing of each other: the
+  // TOP include, the source parts and a program's metadata at once, on the
+  // spare keys where the lane has any; the first that failed in this order
+  // fails the object, once all ended.
+  const keys = [key, ...spare];
+  const keyAt = (at) => keys[at % keys.length];
+  const [topText, read, metadata] = await together([
+    top === undefined
+      ? Promise.resolve(undefined)
+      : callSource(
+          'HandlerGet',
+          { object_type: 'INCLUDE', include_name: top.name },
+          keyAt(0),
+        ),
+    elements.length === 0
+      ? Promise.resolve(undefined)
+      : call(
+          'HandlerGetPartial',
+          {
+            object_type: PARTIAL_TYPES[object.type],
+            object_name: object.name,
+            targets: elements.map((element) => ({ ref: element.ref })),
+          },
+          keyAt(1),
+        ),
+    object.type === 'PROG/P'
+      ? call(
+          'HandlerGet',
+          { object_type: 'PROGRAM', program_name: object.name, part: 'metadata' },
+          keyAt(2),
+        )
+      : Promise.resolve(undefined),
+  ]);
   if (top !== undefined) {
-    const text = await callSource(
-      'HandlerGet',
-      { object_type: 'INCLUDE', include_name: top.name },
-      key,
-    );
+    const text = topText;
     const lines = text === '' ? 0 : text.split('\\n').length;
     const unit = \`\${main} \${object.name} / declarations \${top.name.toUpperCase()}\`;
     const description = \`\${unit}: full code\`;
@@ -10413,15 +10491,6 @@ async function readObject(object, key, follow = false) {
     });
   }
   if (elements.length > 0) {
-    const read = await call(
-      'HandlerGetPartial',
-      {
-        object_type: PARTIAL_TYPES[object.type],
-        object_name: object.name,
-        targets: elements.map((element) => ({ ref: element.ref })),
-      },
-      key,
-    );
     for (const part of read.parts) {
       const element = elements[part.target_index];
       const level = levelOf(element.type);
@@ -10482,15 +10551,7 @@ async function readObject(object, key, follow = false) {
   const refs = [];
   // A program's logical database, from its metadata: an edge of the call
   // graph (GET <node> → PUT_<node>) and, from a root, a reference followed.
-  let database;
-  if (object.type === 'PROG/P') {
-    const metadata = await call(
-        'HandlerGet',
-        { object_type: 'PROGRAM', program_name: object.name, part: 'metadata' },
-      key,
-    );
-    database = logicalDatabaseOf(String(metadata.metadata ?? ''));
-  }
+  const database = object.type === 'PROG/P' ? logicalDatabaseOf(String(metadata.metadata ?? '')) : undefined;
   if (follow) {
     const localNames = new Set();
     for (const element of outline.elements) {
@@ -10951,14 +11012,20 @@ async function sqlRows(sql, rows, key = 0) {
  * undefined where the set reads no SQL.
  */
 async function requestsBySql(numbers) {
-  const found = new Map();
-  for (let at = 0; at < numbers.length; at += 100) {
-    const chunk = numbers.slice(at, at + 100);
-    const rows = await sqlRows(
+  const chunks = [];
+  for (let at = 0; at < numbers.length; at += 100) chunks.push(numbers.slice(at, at + 100));
+  // The chunks need nothing of each other: over the session keys, their rows
+  // taken in the chunks' order.
+  const read = await inLanes(chunks, (chunk, key) =>
+    sqlRows(
       \`SELECT trkorr, strkorr FROM e070 WHERE trkorr IN ( \${chunk.map((number) => \`'\${number}'\`).join(', ')} )\`,
       chunk.length,
-    );
-    if (rows === undefined) return undefined;
+      key,
+    ),
+  );
+  if (read.some((rows) => rows === undefined)) return undefined;
+  const found = new Map();
+  for (const rows of read) {
     for (const row of rows) {
       found.set(String(row.TRKORR ?? '').toUpperCase(), String(row.STRKORR ?? '').toUpperCase());
     }
@@ -11603,7 +11670,7 @@ if (args.root !== undefined) {
    * asked —, which is what lets the root's read run beside the
    * development's.
    */
-  const readOne = async (object, depth, follow, key) => {
+  const readOne = async (object, depth, follow, key, spare) => {
     const developed = depth === 0 || inside(development, object);
     // The root's logical database outside the development (and, for a
     // standard root, what the root calls) is read whole with the root, and
@@ -11611,17 +11678,17 @@ if (args.root !== undefined) {
     const own = !developed && ownOfRoot(object);
     try {
       return developed || own
-        ? { item: object, depth, boundary: false, ...(own ? { own } : {}), ...(await readObject(object, key, follow && (!own || followed(object)))) }
+        ? { item: object, depth, boundary: false, ...(own ? { own } : {}), ...(await readObject(object, key, follow && (!own || followed(object)), spare)) }
         : { item: object, depth, boundary: true, ...(await readBoundary(object, key)) };
     } catch (error) {
       return { item: object, depth, failed: String(error?.message ?? error) };
     }
   };
-  // Hop 0, the root with its package, is read on the last key while the
-  // development is worked out from key 0.
+  // Hop 0, the root with its package, is read on the last key (its spare
+  // keys the two below it) while the development is worked out from key 0.
   let level = await withPackages([{ ...root, via: null }]);
   const followsAt = (depth) => depthLimit === undefined || depth < depthLimit;
-  const [found, rootRead] = await together([developmentArg(root), readOne(level[0], 0, followsAt(0), lastKey)]);
+  const [found, rootRead] = await together([developmentArg(root), readOne(level[0], 0, followsAt(0), lastKey, [lastKey - 1, lastKey - 2].filter((each) => each >= 0))]);
   development = found;
   /**
    * A standard root with no development of its own (no package, no
@@ -11647,7 +11714,11 @@ if (args.root !== undefined) {
     if (depth > 0) level = await withPackages(level);
     const follow = followsAt(depth);
     const read =
-      depth === 0 ? [rootRead] : await inLanes(level, (object, key) => readOne(object, depth, follow, key));
+      depth === 0
+        ? [rootRead]
+        : await inLanes(level, (object, key) =>
+            readOne(object, depth, follow, key, spareOf(key, Math.min(parallel, level.length))),
+          );
     for (const each of read) {
       if (each.failed === undefined) continue;
       walkGaps.push({
@@ -11741,7 +11812,7 @@ if (args.root !== undefined) {
   results.push(
     ...(await inLanes(objects, async (object, key) => {
       try {
-        return { item: object, depth: 0, ...(await readObject(object, key)) };
+        return { item: object, depth: 0, ...(await readObject(object, key, false, spareOf(key, Math.min(parallel, objects.length)))) };
       } catch (error) {
         walkGaps.push({ object_type: object.type, object_name: object.name, code: 'read_failed', message: String(error?.message ?? error) });
         return undefined;
@@ -11752,7 +11823,11 @@ if (args.root !== undefined) {
   results.push(...(await listEnhancements(new Set(), new Set(results.map((each) => objectKey(each.item))))));
 } else {
   results.push(
-    ...(await inLanes(objects, async (object, key) => ({ item: object, depth: 0, ...(await readObject(object, key)) }))),
+    ...(await inLanes(objects, async (object, key) => ({
+      item: object,
+      depth: 0,
+      ...(await readObject(object, key, false, spareOf(key, Math.min(parallel, objects.length)))),
+    }))),
   );
 }
 
@@ -12978,14 +13053,20 @@ async function sqlRows(sql, rows, key = 0) {
  * undefined where the set reads no SQL.
  */
 async function requestsBySql(numbers) {
-  const found = new Map();
-  for (let at = 0; at < numbers.length; at += 100) {
-    const chunk = numbers.slice(at, at + 100);
-    const rows = await sqlRows(
+  const chunks = [];
+  for (let at = 0; at < numbers.length; at += 100) chunks.push(numbers.slice(at, at + 100));
+  // The chunks need nothing of each other: over the session keys, their rows
+  // taken in the chunks' order.
+  const read = await inLanes(chunks, (chunk, key) =>
+    sqlRows(
       \`SELECT trkorr, strkorr FROM e070 WHERE trkorr IN ( \${chunk.map((number) => \`'\${number}'\`).join(', ')} )\`,
       chunk.length,
-    );
-    if (rows === undefined) return undefined;
+      key,
+    ),
+  );
+  if (read.some((rows) => rows === undefined)) return undefined;
+  const found = new Map();
+  for (const rows of read) {
     for (const row of rows) {
       found.set(String(row.TRKORR ?? '').toUpperCase(), String(row.STRKORR ?? '').toUpperCase());
     }

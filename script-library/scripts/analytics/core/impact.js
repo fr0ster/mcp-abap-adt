@@ -173,9 +173,10 @@ const CLASS_PARTS = new Set(['METH', 'CPUB', 'CPRO', 'CPRI', 'CLSD', 'CINC', 'CD
  * Each wanted name's object, the names of one hop described in one call
  * (`DescribeByList`, the set's batch form): `{ wanted, target }`, target
  * undefined where nothing of that name was found; `{ wanted, failed }` for
- * every name when the call failed.
+ * every name when the call failed. On the caller's session key `key`, 0 by
+ * default: a lane's search waits behind no other lane's.
  */
-async function resolveAll(searches) {
+async function resolveAll(searches, key = 0) {
   if (searches.length === 0) return [];
   let entries;
   try {
@@ -188,7 +189,7 @@ async function resolveAll(searches) {
         })),
         detail: 'medium',
       },
-      { session: 0 },
+      { session: key },
     );
     if (answer.isError) throw new Error(`DescribeByList: ${textOf(answer)}`);
     entries = answer.content
@@ -344,7 +345,7 @@ async function transportObjects(number, key) {
     else if (pgmid === 'LIMU' && type === 'FUNC') objects.push({ type: 'FUNC', name });
   }
   const functions = objects.filter((object) => object.type === 'FUNC');
-  for (const answer of await resolveAll(functions.map((object) => ({ how: 'function', name: object.name })))) {
+  for (const answer of await resolveAll(functions.map((object) => ({ how: 'function', name: object.name })), key)) {
     if (answer.target !== undefined) objects.push({ type: answer.target.type, name: answer.target.name });
   }
   return { objects: objects.filter((object) => object.type !== 'FUNC'), entries };

@@ -1,10 +1,8 @@
 /**
  * @script call-graph
- * @description Builds the call graph of a corpus from the code its resources
- * hold: which unit calls which (PERFORM, CALL FUNCTION with a literal name,
- * static and own method calls; a dynamic call is no edge). Returns the URIs
- * of the graph and of its overview, with counts; stores the graph, its
- * overview and a slice per object in session resources.
+ * @description Builds the call graph of a corpus: which unit calls which.
+ * Stores it in session resources; returns the URIs of the graph and its
+ * overview, with counts.
  * @input {
  *   "type": "object",
  *   "description": "Builds the call graph of a corpus: which unit calls which — PERFORM, CALL FUNCTION with a literal name, static method calls and the calls of a class's own methods — read from the code of its units — and a report's GET <node> event fed by its logical database's PUT_<node> form. A target held in a variable (a dynamic call) is no edge; a call through an instance reference is listed as unresolved.",

@@ -1,15 +1,14 @@
 /**
  * @script development
- * @description Computes a development: its packages, namespace, transport
- * requests and members (own objects, enhancement implementations,
- * modifications of standard sources). Returns the URI of the development
- * resource, with counts; stores it in a session resource.
+ * @description Computes a development (packages, namespace, transports,
+ * members) from a root or packages; stores it in a session resource, returns
+ * its URI.
  * @input {
  *   "type": "object",
  *   "description": "Computes a development and writes it as a resource: its packages, namespace and transport requests, and its members — its own objects, its enhancement implementations, and the standard sources it modifies, each modification a block the Modification Assistant marked with one of its requests. A mark whose request is not in the system (a trace of a patch) is dropped; one of a request in the system that is not the development's is listed at the boundary as a foreign modification.",
  *   "properties": {
- *     "root": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"], "description": "The object the development is around, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module); give this or packages."},
- *     "packages": {"type": "array", "items": {"type": "string"}, "description": "The development's packages, each with its subpackages (default the root's main package; none for a standard root: SAP's packages are no development)."},
+ *     "root": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"], "description": "With root: the object the development is around, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module); give this or packages."},
+ *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With packages (or beside root): the development's packages, each with its subpackages (default the root's main package; none for a standard root: SAP's packages are no development)."},
  *     "transports": {"type": "array", "items": {"type": "string"}, "description": "The development's transport requests (default those in the root's version history, where the set reads one)."},
  *     "namespace": {"type": "string", "description": "The development's namespace (default the root's: /NS/, Z or Y; none for standard)."},
  *     "name": {"type": "string", "description": "The development's name, which starts its resource's description (default the root, else the first package)."}

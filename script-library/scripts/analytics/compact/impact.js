@@ -1,14 +1,13 @@
 /**
  * @script impact
- * @description Builds the reverse dependency graph of a corpus or of targets:
- * what uses them, up to the closure, each use with its call site. Returns the
- * URI of the graph, with counts; stores it in a session resource.
+ * @description Reverse dependency graph of a corpus or targets: what uses them,
+ * with call sites. Stores it in a session resource, returns its URI.
  * @input {
  *   "type": "object",
  *   "description": "The reverse dependency graph — the impact of a development: what uses the objects of a corpus, or of a list of targets, and what uses those, up to the full closure; each use with its using object, its package, and the include, line and statement it is on.",
  *   "properties": {
- *     "index": {"type": "string", "description": "The URI of a corpus index (index_uri): the classes, interfaces, programs and function groups' function modules of its development are the targets (a standard object it read only to explain them — called, or an outline one step outside — is not). Give this or targets."},
- *     "targets": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"]}, "description": "Instead of index, the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search)."},
+ *     "index": {"type": "string", "description": "With index: the URI of a corpus index (index_uri): the classes, interfaces, programs and function groups' function modules of its development are the targets (a standard object it read only to explain them — called, or an outline one step outside — is not). Give this or targets."},
+ *     "targets": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"]}, "description": "With targets: the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search)."},
  *     "development": {"type": "string", "description": "The URI of the development the walk stays in (development.js's development_uri, or a corpus index with one); default the index's, else the one around the first target, from packages, transports and namespace. A user inside it is followed to the closure; a user outside it is shown with its call site, and its own users are not searched."},
  *     "packages": {"type": "array", "items": {"type": "string"}, "description": "Without development: the development's packages, each with its subpackages (default the first target's main package; none for a standard target)."},
  *     "transports": {"type": "array", "items": {"type": "string"}, "description": "Without development: the development's transport requests (default those in the first target's version history, where the set reads one)."},

@@ -7,7 +7,7 @@ each long session's runs and their answers in the process's memory.
 A class or program run (`RuntimeRunClass`, `RuntimeRunProgram`, compact `HandlerProfileRun`) called
 with `background: true` answers at once with a `run_handle`; lib runs it on an ABAP session of its
 own, waits for SAP's answer, logs that session off and hands the answer to the store. The
-launchers of `mcp-abap-adt`, `mcp-abap-adt-http` and `mcp-abap-adt-sse` create this store; lib
+launchers of `mcp-abap-adt` and `mcp-abap-adt-http` create this store; lib
 ships none, so a consumer that keeps runs elsewhere implements `IBackgroundRuns` itself and never
 installs this package.
 
@@ -16,7 +16,7 @@ import { InMemoryBackgroundRuns } from '@mcp-abap-adt/background-runs-memory';
 
 const backgroundRuns = new InMemoryBackgroundRuns({ prefix: 'replica-1.' }); // one per process
 // Hand it to every server instance as its `backgroundRuns` option
-// (`BaseMcpServer`, `StdioServer`, `StreamableHttpServer`, `SseServer`).
+// (`BaseMcpServer`, `StdioServer`, and `StreamableHttpServer`).
 ```
 
 - **Whose run:** each run is its long session's, under the session key lib hands every call

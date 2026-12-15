@@ -6,7 +6,7 @@ Utility scripts for developing and maintaining the server. Run them from the rep
 Scripts that need a server process do not start one from a checkout by themselves: the server
 command lives in `server/` (`@mcp-abap-adt/core`), see
 [Installation — from source](../docs/installation/INSTALLATION.md#from-source-development). Start
-it there, or use an installed `mcp-abap-adt`, and point the script at its HTTP or SSE URL.
+it there, or use an installed `mcp-abap-adt`, and point the script at its HTTP URL.
 
 ## Runtime Debug Explorer
 
@@ -58,7 +58,6 @@ the create/update prompt), `--auth-broker-path=<dir>`, `--browser-auth-port=<por
 
 ```bash
 node tools/mcp-crud-smoke.js --transport=http      # default URL http://127.0.0.1:3000/mcp/stream/http
-node tools/mcp-crud-smoke.js --transport=sse --url=http://127.0.0.1:3001/sse
 node tools/mcp-crud-smoke.js --case=<case> --fail-fast --suffix=<suffix>
 node tools/mcp-crud-smoke.js --help
 ```
@@ -69,7 +68,7 @@ Defaults not given on the command line come from `tests/test-config.yaml` →
 (`--env-path=.env`; the server has no transport option, a binary is its transport).
 
 **`mcp-crud-matrix.js`** — runs the same smoke cases over one protocol from the YAML
-(`--protocol=http|sse|stdio` to override) or, explicitly, several (`--protocols=http,sse,stdio`).
+(`--protocol=http|stdio` to override) or, explicitly, several (`--protocols=http,stdio`).
 
 `npm run smoke:mcp:crud` and `npm run smoke:mcp:matrix` run them from the repository root.
 
@@ -96,7 +95,7 @@ Run it after adding, removing or redescribing tools. The compact tool list is ge
 - `version-stats.sh [count]` — version statistics from the git tags (`npm run chrono`).
 - `test-package-read.js` — a one-off probe against a system.
 - `run-program-hard-test.js` — one high-handler integration suite in hard mode, against a running
-  MCP server: `node tools/run-program-hard-test.js --transport=http|sse
+  MCP server: `node tools/run-program-hard-test.js --transport=http
   --file=src/__tests__/integration/high/<area>/<Suite>.test.ts` (the program suite by default).
   The file must exist under `src/__tests__/integration/high/`; the run is
   `npm run test:high -- <file>`, a live script against the system the test config names.

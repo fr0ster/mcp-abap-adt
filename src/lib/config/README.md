@@ -40,12 +40,12 @@ handed to the tool set as `ServedTools`), `SQL_LINE_BREAK_ROW` (`--sql-line-brea
 `@mcp-abap-adt/responsible-rules`' with the rules that read it. `ACCESS_RESTRICTION_ROWS`
 (`--allow-actions`, `--deny-actions`, `--script-only-actions`, `--default-action`, `--allowed-packages`, `--allowed-requests`, `--denied-tables`, `--allowed-tables`, their
 `MCP_*` variables and `restrictions.*` keys), read by `readAccessRestrictions(argv, env, yaml)`
-into `{ deniedActions, lists, allowedActions?, defaultAction?, scriptOnlyActions? }`; a malformed entry, an exact script-run tool named script-only, or both table lists, is a `ParameterRefusal`. In http's and sse's: `STATE_IDLE_ROW`
+into `{ deniedActions, lists, allowedActions?, defaultAction?, scriptOnlyActions? }`; a malformed entry, an exact script-run tool named script-only, or both table lists, is a `ParameterRefusal`. In http's: `STATE_IDLE_ROW`
 (`--state-idle-minutes` / `MCP_STATE_IDLE_MINUTES` / `state-idle-minutes`, the idle bound on held
-state; stdio has none: it refuses the flag and the YAML key and does not read the variable, 20.1.1) and `tlsRows('http' | 'sse')` (`--tls-cert` / `--tls-key` / `--tls-ca`,
+state; stdio has none: it refuses the flag and the YAML key and does not read the variable, 20.1.1) and `tlsRows('http')` (`--tls-cert` / `--tls-key` / `--tls-ca`,
 `MCP_TLS_*`), read with `tlsConfigOf(values)`.
 
-The shared removed parameters: `transportRemoved('stdio' | 'http' | 'sse')` (`--transport`,
+The shared removed parameters: `transportRemoved('stdio' | 'http')` (`--transport`,
 `MCP_TRANSPORT`, YAML `transport`, with the sentence of the binary that serves it of `TRANSPORT_GONE`),
 `SSE_OPTIONS_REMOVED`, `HTTP_OPTIONS_REMOVED`, `TLS_OPTIONS_REMOVED`,
 `DESTINATION_OPTIONS_REMOVED`, and the tool set's `expositionRemoved(transport)`: the binary
@@ -69,7 +69,6 @@ and the start ends `1`.
 |---|---|---|---|
 | `mcp-abap-adt` | `CORE_PARAMETERS` (`@mcp-abap-adt/core`) | `readCoreConfig` | `CoreConfig` |
 | `mcp-abap-adt-http` | `HTTP_PARAMETERS` (`@mcp-abap-adt/http`) | `readHttpConfig` | `HttpConfig` |
-| `mcp-abap-adt-sse` | `SSE_PARAMETERS` (`@mcp-abap-adt/sse`) | `readSseConfig` | `SseConfig` |
 
 `IServerConfig` holds the shared rows' fields; each package's config extends it (core's without
 `stateIdleMinutes`: stdio has no idle bound).

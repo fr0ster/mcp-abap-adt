@@ -19,10 +19,9 @@ browser login included, and the destination's one leftover session of a killed p
 up —; any failure ends it with exit `1`. Coming from 18.x:
 [MIGRATION-19.0](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/MIGRATION-19.0.md).
 
-Streamable HTTP and HTTP+SSE are packages of their own, serving credentials from each request's
+Streamable HTTP is a package of its own, serving credentials from each request's
 `x-sap-*` headers: [`@mcp-abap-adt/http`](https://www.npmjs.com/package/@mcp-abap-adt/http)
-(`mcp-abap-adt-http`) and [`@mcp-abap-adt/sse`](https://www.npmjs.com/package/@mcp-abap-adt/sse)
-(`mcp-abap-adt-sse`). There is no `--transport` option: it, and any option of those binaries, stops
+(`mcp-abap-adt-http`). There is no `--transport` option: it, and any option of those binaries, stops
 this one naming the binary to run. Only the stdio servers (this one, `compact`, `core-ro`,
 `compact-ro`) load `@mcp-abap-adt/auth-broker` and `@mcp-abap-adt/auth-stores`.
 
@@ -44,7 +43,7 @@ tools alone are [`@mcp-abap-adt/core-ro`](https://www.npmjs.com/package/@mcp-aba
 `--exposition`: passing it, or a config file's `exposition`, stops the start with a sentence naming
 the binary to install instead.
 
-**No low set (19.0.0).** `--exposition=…,low` stops the start with this sentence: *"the low set is gone from mcp-abap-adt / -http / -sse; use mcp-abap-adt-compact (or -compact-http / -compact-sse)"*. Its single-step operations are compact's — see [MIGRATION-19.0](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/MIGRATION-19.0.md#the-low-set-leaves-the-full-binaries).
+**No low set (19.0.0).** `--exposition=…,low` stops the start with this sentence: *"the low set is gone from mcp-abap-adt / -http; use mcp-abap-adt-compact (or -compact-http)"*. Its single-step operations are compact's — see [MIGRATION-19.0](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/MIGRATION-19.0.md#the-low-set-leaves-the-full-binaries).
 
 The tools themselves are not here. They live in
 [`@mcp-abap-adt/lib`](https://www.npmjs.com/package/@mcp-abap-adt/lib), which

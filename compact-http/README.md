@@ -10,8 +10,7 @@ compact tool set and nothing else: the same options, the same credentials, the s
 shutdown as `mcp-abap-adt-http`; only the tools differ. The 18 that change nothing alone are
 [`@mcp-abap-adt/compact-http-ro`](https://www.npmjs.com/package/@mcp-abap-adt/compact-http-ro)
 (`mcp-abap-adt-compact-http-ro`): the binary fixes the tool set (19.0.0). stdio is
-[`@mcp-abap-adt/compact`](https://www.npmjs.com/package/@mcp-abap-adt/compact), the other HTTP
-transport `@mcp-abap-adt/compact-sse`. It depends on no other server package
+[`@mcp-abap-adt/compact`](https://www.npmjs.com/package/@mcp-abap-adt/compact). It depends on no other server package
 (not on `@mcp-abap-adt/http`, not on `@mcp-abap-adt/core`) and serves no destination and no login;
 `@mcp-abap-adt/auth-broker` and `auth-stores` come with `server-runtime` but are never loaded.
 

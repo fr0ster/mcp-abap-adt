@@ -5,8 +5,7 @@ leftover sessions, background runs and batch mode (`HandlerBatch`). The 18 that 
 [`@mcp-abap-adt/compact-ro`](https://www.npmjs.com/package/@mcp-abap-adt/compact-ro)
 (`mcp-abap-adt-compact-ro`): the binary fixes the tool set (19.0.0), there is no `--exposition`.
 Streamable HTTP is [`@mcp-abap-adt/compact-http`](https://www.npmjs.com/package/@mcp-abap-adt/compact-http)
-(`mcp-abap-adt-compact-http`), SSE [`@mcp-abap-adt/compact-sse`](https://www.npmjs.com/package/@mcp-abap-adt/compact-sse)
-(`mcp-abap-adt-compact-sse`): the same tools, a package per transport.
+(`mcp-abap-adt-compact-http`): the same tools, a package per transport.
 
 ## What compact is
 
@@ -54,7 +53,7 @@ session the instance owns — which releases its locks —, drops an open batch 
 its session resources and runs; the handle
 then answers `state is not available`. A session never closed ends at the idle bound
 (`--state-idle-minutes`, default 30). The model keeps its handles: there is no list tool. On stdio the
-process and on SSE the SSE session is the long session; those binaries serve neither:
+process is the long session; the HTTP binary serves neither:
 [compact-http](https://www.npmjs.com/package/@mcp-abap-adt/compact-http).
 
 ## Why two library packages
@@ -103,8 +102,8 @@ set, so remove it; the compact tools that change nothing are served by `mcp-abap
 releases every lock a session holds) — the SAP sessions a killed server process left open (and
 the locks in them), listed or logged off by the user, only the caller's own; no tool resumes one: a stdio server takes up the one leftover session of its
 destination at its start:
-[Leftover SAP sessions](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/README.md#leftover-sap-sessions-of-a-killed-process). They are stdio's: `-compact-http` and `-compact-sse`
-(and their `-ro`) serve none and write no session file, since one such server holds the sessions of
+[Leftover SAP sessions](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/README.md#leftover-sap-sessions-of-a-killed-process). They are stdio's: `-compact-http`
+(and its `-ro`) serve none and write no session file, since one such server holds the sessions of
 many users.
 
 **Background runs, in `mcp-abap-adt-compact`.** `HandlerProfileRun` takes `background: true` (no default):

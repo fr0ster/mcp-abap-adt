@@ -6,8 +6,8 @@ a `SystemContextRules` — the hook of [`@mcp-abap-adt/lib`](https://www.npmjs.c
 connection is created; and the system type the binaries require.
 
 lib applies no rule of its own: it keeps the mechanism (the `systeminformation` reader, the
-resolver hook, the per-destination store, the main flow). The launchers of `mcp-abap-adt`,
-`mcp-abap-adt-http` and `mcp-abap-adt-sse` (and the compact and `-ro` binaries through them) pass
+resolver hook, the per-destination store, the main flow). The launchers of `mcp-abap-adt` and
+`mcp-abap-adt-http` (and the compact and `-ro` binaries through them) pass
 these rules; an embedder gets them only when it passes them too.
 
 ```ts
@@ -29,7 +29,7 @@ from its `HandlerContext`.
 
 A destination is the credentials and the ABAP system. Its parameters — the responsible and master
 system every call takes, which also name the debugger's request user and a background run's
-caller — are made once, with the connection (stdio: at the start; SSE: once per stream; Streamable
+caller — are made once, with the connection (stdio: at the start; Streamable
 HTTP: when the pooled instance's connection is created), and kept for the destination.
 
 - **`systeminformation` names the user**: the user is the responsible, the system id the master
@@ -49,7 +49,7 @@ refusals' codes and words are lib's (`ServerRefusal`).
 ## The system type
 
 `SYSTEM_TYPE_ROW` is the binaries' `--system-type` / `SAP_SYSTEM_TYPE` / `system-type` row,
-required; `listenerSystemTypeRequiredWords()` the words a listener (Streamable HTTP, SSE) ends its
+required; `listenerSystemTypeRequiredWords()` the words a listener (Streamable HTTP) ends its
 start with when no parameter states it.
 
 License: Apache-2.0.

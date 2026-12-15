@@ -21,7 +21,7 @@ users, so it writes no runtime session file and serves no leftover-session tool;
 stdio binaries' (`mcp-abap-adt`, `mcp-abap-adt-ro`). Resuming a SAP session here is yours to do if you hold what it takes;
 otherwise SAP ends it on its own timeout, which releases its locks: [MIGRATION-19.0](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/MIGRATION-19.0.md#stdio-leftover-sap-sessions-of-a-killed-process).
 
-**No low set (19.0.0).** `--exposition=…,low` stops the start with this sentence: *"the low set is gone from mcp-abap-adt / -http / -sse; use mcp-abap-adt-compact (or -compact-http / -compact-sse)"*. Its single-step operations are compact's — see [MIGRATION-19.0](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/MIGRATION-19.0.md#the-low-set-leaves-the-full-binaries).
+**No low set (19.0.0).** `--exposition=…,low` stops the start with this sentence: *"the low set is gone from mcp-abap-adt / -http; use mcp-abap-adt-compact (or -compact-http)"*. Its single-step operations are compact's — see [MIGRATION-19.0](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/MIGRATION-19.0.md#the-low-set-leaves-the-full-binaries).
 
 ## Credentials: each request's headers, nothing else
 
@@ -128,7 +128,7 @@ and stops and discards its script and background runs.
 There is no list tool: the model keeps the handles it opened, and the handle is its only way back
 to its session. Both tools change nothing in the system, so `mcp-abap-adt-http-ro` serves them too;
 in batch mode they run at once and are never recorded — open leaves the batch open, close drops
-it. No stdio or SSE binary serves them: there the process (stdio) or the SSE session is the long
+it. No stdio binary serves them: there the process is the long
 session, and the instance lives as long as it.
 
 **Locks (compact).** compact `HandlerLock`, called inside a long session with its `state_handle`, holds the lock as that session's state and answers the same handle (without one it is refused `long_session_required`);

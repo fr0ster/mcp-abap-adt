@@ -11,7 +11,7 @@
  * leaves the process.
  */
 import assert from 'node:assert/strict';
-import { afterEach, describe, it } from 'node:test';
+import { afterEach, describe, it, mock } from 'node:test';
 import {
   CLIENT_CAPABILITIES_META,
   PROTOCOL_VERSION_META,
@@ -25,78 +25,17 @@ import {
   McpServer,
   ResourceTemplate,
 } from '@modelcontextprotocol/sdk/server/mcp.js';
-import type {
-  JSONRPCMessage,
-  RequestId,
-} from '@modelcontextprotocol/sdk/types.js';
 import { resetProcessLatchForTests } from '../../../../src/lib/activeTools';
 import { StdioServer } from '../../stdio/StdioServer';
 import { ModernEraShim, type ShimTarget } from '../ModernEraShim';
+import { errorOf, RawClient, resultOf } from './rawClient';
 
 const MODERN = '2026-07-28';
 
 afterEach(() => {
+  mock.restoreAll();
   resetProcessLatchForTests();
 });
-
-/** The client's end of a connection: raw JSON-RPC out, every message in recorded. */
-class RawClient {
-  readonly received: JSONRPCMessage[] = [];
-  readonly #transport: InMemoryTransport;
-  readonly #waiting = new Map<RequestId, (message: JSONRPCMessage) => void>();
-  #nextId = 1;
-
-  constructor(transport: InMemoryTransport) {
-    this.#transport = transport;
-    transport.onmessage = (message) => {
-      this.received.push(message);
-      if (!('method' in message) && message.id !== undefined) {
-        this.#waiting.get(message.id)?.(message);
-        this.#waiting.delete(message.id);
-      }
-    };
-  }
-
-  start(): Promise<void> {
-    return this.#transport.start();
-  }
-
-  /** Sends request `method` and answers its response. */
-  request(method: string, params?: Record<string, unknown>) {
-    const id = this.#nextId++;
-    const answered = new Promise<JSONRPCMessage>((resolve) => {
-      this.#waiting.set(id, resolve);
-    });
-    return this.#transport
-      .send({
-        jsonrpc: '2.0',
-        id,
-        method,
-        ...(params !== undefined && { params }),
-      })
-      .then(() => answered);
-  }
-
-  notify(method: string, params?: Record<string, unknown>): Promise<void> {
-    return this.#transport.send({
-      jsonrpc: '2.0',
-      method,
-      ...(params !== undefined && { params }),
-    });
-  }
-}
-
-/** The `result` of a response, else a failure naming what came. */
-function resultOf(message: JSONRPCMessage): Record<string, unknown> {
-  assert.ok('result' in message, `a result: ${JSON.stringify(message)}`);
-  return message.result;
-}
-
-/** The `error` of a response, else a failure naming what came. */
-function errorOf(message: JSONRPCMessage) {
-  assert.ok('error' in message, `an error: ${JSON.stringify(message)}`);
-  return message.error;
-}
 
 /** `_meta` claiming `version`. */
 const claiming = (version: string) => ({
@@ -132,6 +71,8 @@ function spying(server: ShimTarget): {
         eras.push(era);
         server.setRequestEra(era);
       },
+      scriptRunTasks: () => server.scriptRunTasks(),
+      servesScriptTasks: () => server.servesScriptTasks(),
     },
   };
 }
@@ -169,6 +110,13 @@ const TOOL_CALL = { name: 'GetProgram', arguments: { program_name: 'ZSHIM' } };
 describe('the era pinned by initialize', () => {
   it('initialize pins legacy, byte-identical', async () => {
     const sequences: string[][] = [];
+    // The refused tool call writes the server's own stderr line, once per
+    // connection: asserted here, never printed.
+    const written: string[] = [];
+    mock.method(process.stderr, 'write', (chunk: unknown) => {
+      written.push(String(chunk));
+      return true;
+    });
     for (const shimmed of [false, true]) {
       const side = await connected(shimmed);
       try {
@@ -185,6 +133,11 @@ describe('the era pinned by initialize', () => {
         await side.close();
       }
     }
+    mock.restoreAll();
+    assert.deepEqual(written, [
+      '[MCP] inspection_only\n',
+      '[MCP] inspection_only\n',
+    ]);
     const [bare, shimmed] = sequences;
     assert.ok(bare !== undefined && shimmed !== undefined);
     assert.equal(shimmed.length, bare.length);
@@ -412,6 +365,8 @@ async function stampingStand() {
       capabilities: {},
     }),
     setRequestEra: () => {},
+    scriptRunTasks: () => undefined,
+    servesScriptTasks: () => false,
   };
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const client = new RawClient(clientSide);

@@ -16,20 +16,16 @@ an environment is inherited, so one shell profile or one `EnvironmentFile` can s
 |---|---|---|---|
 | `mcp-abap-adt` | `@mcp-abap-adt/core` | stdio | one destination through the auth broker (`--mcp`, `--env`, `--env-path`) |
 | `mcp-abap-adt-http` | `@mcp-abap-adt/http` | Streamable HTTP | each request's `x-sap-*` headers only |
-| `mcp-abap-adt-sse` | `@mcp-abap-adt/sse` | HTTP + SSE | the `x-sap-*` headers of the `GET` that opens each SSE connection |
 | `mcp-abap-adt-compact` | `@mcp-abap-adt/compact` | stdio | as `mcp-abap-adt`, with the compact tool set |
 | `mcp-abap-adt-compact-http` | `@mcp-abap-adt/compact-http` | Streamable HTTP | as `mcp-abap-adt-http`, with the compact tool set |
-| `mcp-abap-adt-compact-sse` | `@mcp-abap-adt/compact-sse` | HTTP + SSE | as `mcp-abap-adt-sse`, with the compact tool set |
 | `mcp-abap-adt-ro` | `@mcp-abap-adt/core-ro` | stdio | as `mcp-abap-adt`, with the read-only tool set |
 | `mcp-abap-adt-http-ro` | `@mcp-abap-adt/http-ro` | Streamable HTTP | as `mcp-abap-adt-http`, with the read-only tool set |
-| `mcp-abap-adt-sse-ro` | `@mcp-abap-adt/sse-ro` | HTTP + SSE | as `mcp-abap-adt-sse`, with the read-only tool set |
 | `mcp-abap-adt-tiny` | `@mcp-abap-adt/tiny` | stdio | as `mcp-abap-adt`, with the core tools for scripts; the model sees the script runs and resources only (no `--exposition`, no `--script-only-actions`) |
 | `mcp-abap-adt-tiny-ro` | `@mcp-abap-adt/tiny-ro` | stdio | as `mcp-abap-adt`, with the read-only tools for scripts; the same fixed model list |
 | `mcp-abap-adt-tiny-http` | `@mcp-abap-adt/tiny-http` | Streamable HTTP | as `mcp-abap-adt-http`, with the core tools for scripts; the model sees the script runs, resources and the long session tools only |
 | `mcp-abap-adt-tiny-http-ro` | `@mcp-abap-adt/tiny-http-ro` | Streamable HTTP | as `mcp-abap-adt-http`, with the read-only tools for scripts; the same fixed model list |
 | `mcp-abap-adt-compact-ro` | `@mcp-abap-adt/compact-ro` | stdio | as `mcp-abap-adt`, with the read-only compact tool set |
 | `mcp-abap-adt-compact-http-ro` | `@mcp-abap-adt/compact-http-ro` | Streamable HTTP | as `mcp-abap-adt-http`, with the read-only compact tool set |
-| `mcp-abap-adt-compact-sse-ro` | `@mcp-abap-adt/compact-sse-ro` | HTTP + SSE | as `mcp-abap-adt-sse`, with the read-only compact tool set |
 
 **The binary fixes the tool set** (19.0.0): every binary's table is its transport's, the same for
 the four tool sets — its help differs only in its name and its TOOLS section. There is no
@@ -40,7 +36,6 @@ Each binary's `--help` lists exactly its own table; `--version` prints its versi
 ```bash
 mcp-abap-adt --help
 mcp-abap-adt-http --help
-mcp-abap-adt-sse --help
 ```
 
 ## Options of every binary
@@ -50,7 +45,7 @@ These rows are lib's shared rows: each binary's table holds them, with the same 
 | CLI | Environment | YAML | Value | Meaning |
 |-----|-------------|------|-------|---------|
 | `--conf=<path>` (alias `--config`) | — | — | path | The YAML config file of this binary; a missing file gets the binary's template and the start ends |
-| `--system-type=<type>` | `SAP_SYSTEM_TYPE` | `system-type` | `onprem`, `cloud`, `legacy` | SAP system type, **required** (no default, never guessed): the tools offered, the connector and how the system's answers are read. stdio: a destination without it does not start; http/sse: the binary does not start (exit `1`, nothing listens). Inspection-only stdio needs it too and lists that system type's tools |
+| `--system-type=<type>` | `SAP_SYSTEM_TYPE` | `system-type` | `onprem`, `cloud`, `legacy` | SAP system type, **required** (no default, never guessed): the tools offered, the connector and how the system's answers are read. stdio: a destination without it does not start; http: the binary does not start (exit `1`, nothing listens). Inspection-only stdio needs it too and lists that system type's tools |
 | `--batch-keep-raw-parts` | `MCP_BATCH_KEEP_RAW_PARTS` | `batch.keepRawParts` | `true`, `false` | Batch mode: each answer of a batch (`HandlerBatch` `answers`, `DebugBatchAnswers`) also carries the raw part it came in — SAP's status, status text, headers and body, as they came. Default `false`; any other value is refused at startup |
 | `--requests-in-flight=<requests>` | `MCP_REQUESTS_IN_FLIGHT` | `requests.inFlight` | a positive whole number | The most requests one tool call keeps in flight at once where it reads several objects one request each (`SearchSource` on a destination without an ADT batch, the package listings and walks with descriptions, …). Default (not given or empty): one at a time. Over RFC always one at a time: one RFC session answers one call at a time. Anything else is refused at startup, the value not repeated. Until 24.2.2 the server kept 8 in flight (`SearchSource` capped a caller's at 16) |
 | `--batch-open-envelopes=<envelopes>` | `MCP_BATCH_OPEN_ENVELOPES` | `batch.openEnvelopes` | a positive whole number | The most read envelopes one long session holds open (the core binaries' `CreateReadEnvelope`; 26.5.0 and earlier: one server instance): a create at the bound is refused `envelope_limit`, and nothing is evicted — execute or discard one first. Default (not given or empty): no bound. Anything else is refused at startup, the value not repeated. See [Envelopes in the core binaries](BATCH_MODE.md#envelopes-in-the-core-binaries) |
@@ -63,11 +58,11 @@ These rows are lib's shared rows: each binary's table holds them, with the same 
 | `--script-parallel-calls=<calls>` | `MCP_SCRIPT_PARALLEL_CALLS` | `script-runs.parallel-calls` | a whole number of at least 1 | How many SAP sessions one script run (`RunScript`) has: a call names one with `{ session: n }`, n from 0 to the bound minus 1, and the calls of one session run in order; sessions run in parallel. The bound is stated in the description of `RunScript` (compact `HandlerScriptRun`). Default (not given or empty): `16`. Any other value is refused at startup, the value not repeated (`Invalid <form>: must be a whole number of at least 1`). See [Script runs](SCRIPT_RUNS.md) |
 | `--script-runs-parallel=<scripts>` | `MCP_SCRIPT_RUNS_PARALLEL` | `script-runs.parallel` | a whole number of at least 1 | How many scripts of one `RunScripts` call (compact `HandlerScriptRuns`) run at once; the rest wait and start as they end. Apart from the session's run limit and from `--script-parallel-calls`. Default (not given or empty): `16`. Any other value is refused at startup, the value not repeated. New in 26.6.0. See [`RunScripts`](SCRIPT_RUNS.md#runscripts) |
 | `--read-only-hint-actions=<entries>` | `MCP_READ_ONLY_HINT_ACTIONS` | `annotations.read-only-hint` | `Tool`, `Prefix*`, `*`, comma-separated; `none` (YAML `[]`) for no tool | Tools registered with the `readOnlyHint` annotation, which some clients need to run calls in parallel. Default (not given): the run tools of the `-ro` sets. `none` switches it off; a value pattern (`Tool.VALUE`) is refused at startup. Read-only means the ABAP system only. A writing tool in the list drops approval prompts in some clients. New in 26.6.0. See [The `readOnlyHint` setting](SCRIPT_RUNS.md#the-readonlyhint-setting) |
-| `--enable-data-tools` | `MCP_ENABLE_DATA_TOOLS` | `enable-data-tools` | `true`, `false` | Serves the data tools: `GetSqlQuery` and `GetTableContents` (compact: `HandlerGetData`). Default `false`: without it no binary lists them. A value other than empty, `true` or `false` is refused at startup; an empty value (or YAML null) counts as not given and the next form decides, as for every row. SAP API Policy FAQ v1.3 (June 2026), Q33, says ADT APIs are not intended for reading application tables, exporting business data or running SQL against SAP systems; whether to turn this on is the customer's decision. On HTTP and SSE a start parameter, never a header; see [README, The data tools](../../README.md#the-data-tools-off-unless-enabled) |
+| `--enable-data-tools` | `MCP_ENABLE_DATA_TOOLS` | `enable-data-tools` | `true`, `false` | Serves the data tools: `GetSqlQuery` and `GetTableContents` (compact: `HandlerGetData`). Default `false`: without it no binary lists them. A value other than empty, `true` or `false` is refused at startup; an empty value (or YAML null) counts as not given and the next form decides, as for every row. SAP API Policy FAQ v1.3 (June 2026), Q33, says ADT APIs are not intended for reading application tables, exporting business data or running SQL against SAP systems; whether to turn this on is the customer's decision. On HTTP a start parameter, never a header; see [README, The data tools](../../README.md#the-data-tools-off-unless-enabled) |
 | `--structured-content` | `MCP_STRUCTURED_CONTENT` | `structured-content` | `true`, `false` | Default `false`: neither `outputSchema` is listed nor `structuredContent` sent over MCP. Enable both together for tools with structured answers; direct handler calls and scripts retain the structured value regardless. CLI overrides environment, then YAML; explicit false wins, blank/null count as not given, and malformed values refuse startup. A server-start option on every transport, not a header or session override |
-| `--sql-line-break=<break>` | `SAP_SQL_LINE_BREAK` | `sql-line-break` | `crlf`, `lf` | How the data tools (`GetSqlQuery`, `GetTableContents`, compact `HandlerGetData`) send every line break of an SQL statement — the caller's own and the ones the server inserts to keep each line within SAP's 255 characters. The destination's setting, made by whoever configures the server, never a tool argument. Default (not given or empty): `crlf`, which every release reads. A system that treats CR, LF and CRLF alike (newer on-premise releases, measured) needs nothing; SAP_BASIS 751 ends a statement's line only at CRLF, so `lf` there makes a multi-line statement one line — refused as longer than 255, or its conditions read otherwise. Set `lf` only for a system that needs it. stdio also reads `SAP_SQL_LINE_BREAK` from the destination's `.env` (below the process environment, as `SAP_SYSTEM_TYPE`); on HTTP and SSE a start parameter, never a header. A value other than `crlf` or `lf` is refused at startup; see [README, The data tools](../../README.md#the-data-tools-off-unless-enabled) |
-| `--session-keep-alive-minutes=<minutes>` | `MCP_SESSION_KEEP_ALIVE_MINUTES` | `session-keep-alive-minutes` | 0–35791 | The session keep-alive of the server's long-lived connection to SAP, which holds its session (HTTP or RFC); fresh connections for background runs and long reads are not pinged: once no request in its stateful session has gone over it for a whole tick (stateless requests run in sessions of their own and do not count), one stateful discovery request (`GET /sap/bc/adt/discovery`) is sent in the server's own session — over HTTP with the stateful session header and its context, over RFC on the persistent conversation; the connection's session mode is put back after — to keep the SAP session active during idle periods. If SAP still replaces the session, see [Syntax checks after session loss](AUTHENTICATION.md#syntax-checks-after-session-loss). The timer ticks every this many minutes and a tick pings only when no request in the stateful session went out since the previous tick, so the first ping comes one to two intervals (10–20 minutes by default) after the last request in the stateful session. Default `10`; `0` turns it off; a whole number, anything else is refused at startup; an empty value counts as not given. It starts when the connection logs on and stops when it is logged off, ended, spent or closed, or the server closes; it never opens a connection, is never sent on a connection the host injected or before the first logon (`--deferred-logon`), and waits for a running tool call (one flow per instance). The tick sends it once; a failure is a `debug` line with its status. Per MCP transport (which instance holds the connection to SAP): stdio, the one instance; Streamable HTTP, each pooled instance while it holds state (an instance that holds nothing leaves the pool after its request); SSE, each stream's instance while the stream is open |
-| `--protocol=<era>` | `MCP_PROTOCOL` | `protocol` | `auto`, `legacy` | Which MCP protocol eras the server answers. Default `auto`: a client that asks for the 2026-07-28 era (its first request is `server/discover`, or claims `2026-07-28` in `_meta`) is served in it — `server/discover` answered, every result stamped `resultType`, the cacheable lists with `ttlMs: 0` and `cacheScope: "private"`, no server notification, `subscriptions/listen` refused `-32601`, another claimed version `-32022` — and every earlier era (`initialize`) as before, byte for byte. `legacy`: only the eras before 2026-07-28, nothing of the newer one installed; `server/discover` is refused (`-32601` on stdio). On stdio the era is pinned per connection by its first request; over Streamable HTTP it is decided per POST, and `legacy` leaves a 2026-07-28 POST to the SDK transport's own `400` ([client configuration](CLIENT_CONFIGURATION.md#the-2026-07-28-era-over-streamable-http)). SSE reads the option and serves the earlier eras only. A value other than `auto` or `legacy` is refused at startup |
+| `--sql-line-break=<break>` | `SAP_SQL_LINE_BREAK` | `sql-line-break` | `crlf`, `lf` | How the data tools (`GetSqlQuery`, `GetTableContents`, compact `HandlerGetData`) send every line break of an SQL statement — the caller's own and the ones the server inserts to keep each line within SAP's 255 characters. The destination's setting, made by whoever configures the server, never a tool argument. Default (not given or empty): `crlf`, which every release reads. A system that treats CR, LF and CRLF alike (newer on-premise releases, measured) needs nothing; SAP_BASIS 751 ends a statement's line only at CRLF, so `lf` there makes a multi-line statement one line — refused as longer than 255, or its conditions read otherwise. Set `lf` only for a system that needs it. stdio also reads `SAP_SQL_LINE_BREAK` from the destination's `.env` (below the process environment, as `SAP_SYSTEM_TYPE`); on HTTP a start parameter, never a header. A value other than `crlf` or `lf` is refused at startup; see [README, The data tools](../../README.md#the-data-tools-off-unless-enabled) |
+| `--session-keep-alive-minutes=<minutes>` | `MCP_SESSION_KEEP_ALIVE_MINUTES` | `session-keep-alive-minutes` | 0–35791 | The session keep-alive of the server's long-lived connection to SAP, which holds its session (HTTP or RFC); fresh connections for background runs and long reads are not pinged: once no request in its stateful session has gone over it for a whole tick (stateless requests run in sessions of their own and do not count), one stateful discovery request (`GET /sap/bc/adt/discovery`) is sent in the server's own session — over HTTP with the stateful session header and its context, over RFC on the persistent conversation; the connection's session mode is put back after — to keep the SAP session active during idle periods. If SAP still replaces the session, see [Syntax checks after session loss](AUTHENTICATION.md#syntax-checks-after-session-loss). The timer ticks every this many minutes and a tick pings only when no request in the stateful session went out since the previous tick, so the first ping comes one to two intervals (10–20 minutes by default) after the last request in the stateful session. Default `10`; `0` turns it off; a whole number, anything else is refused at startup; an empty value counts as not given. It starts when the connection logs on and stops when it is logged off, ended, spent or closed, or the server closes; it never opens a connection, is never sent on a connection the host injected or before the first logon (`--deferred-logon`), and waits for a running tool call (one flow per instance). The tick sends it once; a failure is a `debug` line with its status. Per MCP transport (which instance holds the connection to SAP): stdio, the one instance; Streamable HTTP, each pooled instance while it holds state (an instance that holds nothing leaves the pool after its request) |
+| `--protocol=<era>` | `MCP_PROTOCOL` | `protocol` | `auto`, `legacy` | Which MCP protocol eras the server answers. Default `auto`: a client that asks for the 2026-07-28 era (its first request is `server/discover`, or claims `2026-07-28` in `_meta`) is served in it — `server/discover` answered, every result stamped `resultType`, the cacheable lists with `ttlMs: 0` and `cacheScope: "private"`, no server notification, `subscriptions/listen` refused `-32601`, another claimed version `-32022` — and every earlier era (`initialize`) as before, byte for byte. `legacy`: only the eras before 2026-07-28, nothing of the newer one installed; `server/discover` is refused (`-32601` on stdio). On stdio the era is pinned per connection by its first request; over Streamable HTTP it is decided per POST, and `legacy` leaves a 2026-07-28 POST to the SDK transport's own `400` ([client configuration](CLIENT_CONFIGURATION.md#the-2026-07-28-era-over-streamable-http)). A value other than `auto` or `legacy` is refused at startup |
 | `--allow-actions=<entries>` | `MCP_ALLOW_ACTIONS` | `restrictions.allow-actions` | Exact `Tool` or `Tool.value`, comma-separated | Grants matching actions over denials and defaults other actions to deny |
 | `--default-action=<decision>` | `MCP_DEFAULT_ACTION` | `restrictions.default-action` | `allow` or `deny` | Decision for actions that match neither list |
 | `--deny-actions=<entries>` | `MCP_DENY_ACTIONS` | `restrictions.deny-actions` | `*`, `Tool`, `Prefix*`, `Tool.value`, `Tool.CODE`, `Tool.prefix*`, comma-separated | Tools and values not registered at start; see [Access restrictions](ACCESS_RESTRICTIONS.md) |
@@ -103,12 +98,9 @@ the option a misspelling may mean (`--sytem-type is not an argument of mcp-abap-
 its sentence:
 
 - `mcp-abap-adt` (and `mcp-abap-adt-compact`): "`--transport` is gone: `mcp-abap-adt` serves
-  stdio; for Streamable HTTP run `mcp-abap-adt-http`, for SSE `mcp-abap-adt-sse` (compact:
-  `mcp-abap-adt-compact-http`, `mcp-abap-adt-compact-sse`)"
+  stdio; for Streamable HTTP run `mcp-abap-adt-http` (compact: `mcp-abap-adt-compact-http`)"
 - `mcp-abap-adt-http` (and `mcp-abap-adt-compact-http`): "`--transport` is gone: `mcp-abap-adt-http` serves Streamable HTTP; for
-  stdio run `mcp-abap-adt`, for SSE `mcp-abap-adt-sse`"
-- `mcp-abap-adt-sse` (and `mcp-abap-adt-compact-sse`): "`--transport` is gone: `mcp-abap-adt-sse` serves SSE; for stdio run
-  `mcp-abap-adt`, for Streamable HTTP `mcp-abap-adt-http`"
+  stdio run `mcp-abap-adt`"
 
 ### YAML configuration file
 
@@ -161,10 +153,10 @@ The environment forms `MCP_DESTINATION` and `MCP_ENV` do **not** exist; use `--m
 |---|---|
 | `--transport`, `MCP_TRANSPORT`, YAML `transport` | the stdio sentence above |
 | `--exposition`, YAML `exposition`, with any value | the sentence of its word, naming the binary of this transport that serves it (see [Handler Exposition](#handler-exposition)) |
-| `--sse-host`, `--sse-port`, `--sse-path`, `--post-path`, `--sse-allowed-*`, `--sse-enable-dns-protection`, YAML `sse` | ``<form>: SSE is served by `mcp-abap-adt-sse` (`@mcp-abap-adt/sse`)`` |
+| `--sse-host`, `--sse-port`, `--sse-path`, `--post-path`, `--sse-allowed-*`, `--sse-enable-dns-protection`, YAML `sse` | ``<form>: SSE was removed in 26.6.0; use mcp-abap-adt-http`` (in every binary; for a compact one the twin is `mcp-abap-adt-compact-http`) |
 | `--host`, `--port`, `--path`, `--http-*`, YAML `http` | ``<form>: Streamable HTTP is served by `mcp-abap-adt-http` (`@mcp-abap-adt/http`)`` |
-| `--tls-*` | ``<form>: TLS is an option of `mcp-abap-adt-http` and `mcp-abap-adt-sse` `` |
-| `--allow-destination-header`, YAML `allow-destination-header` | ``<form> is gone: `mcp-abap-adt` serves the destination it is started with (--mcp, --env, --env-path); the HTTP and SSE binaries take credentials only from `x-sap-*` headers`` |
+| `--tls-*` | ``<form>: TLS is an option of `mcp-abap-adt-http` `` |
+| `--allow-destination-header`, YAML `allow-destination-header` | ``<form> is gone: `mcp-abap-adt` serves the destination it is started with (--mcp, --env, --env-path); the HTTP binaries take credentials only from `x-sap-*` headers`` |
 | `--restore-session`, `MCP_RESTORE_SESSION`, YAML `restore-session` (any value) without `--deferred-logon` | ``<form> needs --deferred-logon: a start without it takes up the destination's leftover session on its own`` |
 
 `MCP_SSE_*`, `MCP_HTTP_*` and `MCP_TLS_*` are not read by `mcp-abap-adt`.
@@ -399,8 +391,7 @@ received the logoff whole, so a process that ended first would leave the session
 SAP's timeout. No state undo is sent: the logoff ends the held
 state (a debug session included). Then — `mcp-abap-adt` only — it writes the pending session
 secrets. It exits `0`, or `1` with one stderr line per fact not done. **There is no deadline**
-(18.x gave up after 30 s). An SSE connection that closes is handled the same way for its own
-sessions; over Streamable HTTP a client that drops its request closes nothing.
+(18.x gave up after 30 s). Over Streamable HTTP a client that drops its request closes nothing.
 
 `--shutdown-timeout=<seconds>` (`MCP_SHUTDOWN_TIMEOUT`, YAML `shutdown-timeout`; a whole number
 from 1 to 86400, **no default**) ends the waiting after that long, and so does a second signal:
@@ -414,7 +405,7 @@ deliberate exception: a session whose logoff SAP had not received whole can stay
 security-session timeout. On stdio it keeps its runtime file (a file is deleted only once its
 logoff completed, which the forced close does not wait for), as a logoff whose write failed does,
 for `ListLeftoverSessions` and `LogoffLeftoverSession` of the next process of the destination;
-Streamable HTTP and SSE keep no runtime files, so there nothing lists it. Set it against the time your supervisor waits before it kills the process (a
+Streamable HTTP keeps no runtime files, so there nothing lists it. Set it against the time your supervisor waits before it kills the process (a
 container's stop grace, a service manager's `TimeoutStopSec`), a few seconds below it.
 
 A crash outside a tool (an uncaught exception, an unhandled promise rejection) writes one stderr
@@ -428,7 +419,7 @@ recorded in `<config dir>/runtime/` (`--auth-broker-path` moves it), and a later
 process of the same destination starts on the one it finds (with several it logs on normally),
 lists them (`ListLeftoverSessions`, compact `HandlerLeftoverSessionList`) and logs off the one you
 choose: [Leftover SAP sessions](README.md#leftover-sap-sessions-of-a-killed-process).
-An http or sse server records none: one such server holds the sessions of many users.
+An http server records none: one such server holds the sessions of many users.
 
 ```bash
 mcp-abap-adt-http --shutdown-timeout=25 --system-type=<onprem|cloud>
@@ -475,14 +466,14 @@ stdio has no idle bound: the stdio server's life and its held state (a debug ses
 are the client's. They end by their stop tool, the client closing stdin, the backend's answer or
 the process's shutdown — never on the server's clock. `--state-idle-minutes` and the YAML key
 `state-idle-minutes` were removed from `mcp-abap-adt` in 20.1.1: each stops the start, naming the
-form used. `MCP_STATE_IDLE_MINUTES` is the HTTP and SSE binaries' variable and is not read by stdio: an
+form used. `MCP_STATE_IDLE_MINUTES` is the HTTP binaries' variable and is not read by stdio: an
 inherited one changes nothing, and stdio starts with no bound. See [Held State](#held-state).
 
 ### The debugger's ids
 
 `SAP_DEBUG_TERMINAL_ID` / `SAP_DEBUG_IDE_ID` (stdio, where the debugger is served): first found, the
-destination's `.env`, then the process environment; else random per instance. Streamable HTTP and
-SSE take them from the `x-sap-debug-*` headers only (24.0.0). See
+destination's `.env`, then the process environment; else random per instance. Streamable HTTP
+takes them from the `x-sap-debug-*` headers only (24.0.0). See
 [Debugger](DEBUGGER.md#the-sap-ids-and-when-to-share-one).
 
 `SAP_DEBUG_BREAKPOINT_CONFLICT` (`replace`, the default, or `refuse-if-held`): whether a take-over
@@ -531,9 +522,9 @@ that state no endpoint are refused `abapgit_endpoint_refused`. See
 | `--transport`, `MCP_TRANSPORT`, YAML `transport` | the http sentence above |
 | `--exposition`, YAML `exposition`, with any value | the sentence of its word, naming the binary of this transport that serves it (see [Handler Exposition](#handler-exposition)) |
 | `--mcp`, `--env`, `--env-path`, `--auth-broker-path`, `--allow-destination-header`, `--unsafe`, `--connection-type`, `--ashost`, `--sysnr`, `--mshost`, `--msserv`, `--sysid`, `--group`, `--saprouter`, `--client`, `--language`, `--browser*`, `--login-timeout`, `--renewal`, `--auth-debug`, and their YAML keys | ``<form>: destinations and logins are served only by `mcp-abap-adt` (stdio); send `x-sap-*` headers`` |
-| `--sse-host`, `--sse-port`, `--sse-path`, `--post-path`, `--sse-allowed-*`, `--sse-enable-dns-protection`, YAML `sse` | ``<form>: SSE is served by `mcp-abap-adt-sse` (`@mcp-abap-adt/sse`)`` |
+| `--sse-host`, `--sse-port`, `--sse-path`, `--post-path`, `--sse-allowed-*`, `--sse-enable-dns-protection`, YAML `sse` | ``<form>: SSE was removed in 26.6.0; use mcp-abap-adt-http`` (in every binary; for a compact one the twin is `mcp-abap-adt-compact-http`) |
 
-`MCP_SSE_*`, `MCP_ENV_PATH`, `MCP_UNSAFE`, `MCP_BROWSER*`, `MCP_LOGIN_TIMEOUT`, `MCP_RENEWAL`,
+`MCP_ENV_PATH`, `MCP_UNSAFE`, `MCP_BROWSER*`, `MCP_LOGIN_TIMEOUT`, `MCP_RENEWAL`,
 `AUTH_BROKER_PATH`, `SAP_CONNECTION_TYPE`, `SAP_ASHOST`, `SAP_SYSNR`, `SAP_MSHOST`, `SAP_MSSERV`,
 `SAP_SYSID`, `SAP_GROUP` and `SAP_SAPROUTER` are not read by `mcp-abap-adt-http`.
 
@@ -570,66 +561,6 @@ mcp-abap-adt-http --host=0.0.0.0 --port=8080 --system-type=<onprem|cloud>
 mcp-abap-adt-http-ro --host=0.0.0.0 --port=8080 --system-type=<onprem|cloud> # the readonly tools alone
 ```
 
-## `mcp-abap-adt-sse` (HTTP + SSE)
-
-No destination, no login: each SSE connection's credentials come from the `x-sap-*` headers of
-the `GET` that opens it; a `POST` is routed by its `sessionId` alone. A `GET` without them is
-answered `400`; a `GET` or `POST` with `x-mcp-destination` is answered `400`.
-
-| CLI | Environment | YAML | Value | Meaning |
-|-----|-------------|------|-------|---------|
-| `--sse-host=<host>` | `MCP_SSE_HOST` | `sse.host` | host | Host to listen on (default `127.0.0.1`; `0.0.0.0` for every interface) |
-| `--sse-port=<port>` | `MCP_SSE_PORT` | `sse.port` | 0-65535 | Port to listen on (default `3001`); `0` binds a free port the system chooses, and the listening line (`[SseServer] Server started on <host>:<port>`) names it |
-| `--sse-path=<path>` | — | — | path | The path of the `GET` that opens an SSE connection (default `/sse`) |
-| `--post-path=<path>` | — | — | path | The path of a connection's `POST` messages (default `/messages`) |
-| `--sse-allowed-hosts=<list>` | `MCP_SSE_ALLOWED_HOSTS` | `sse.allowed-hosts` | list | Host header values accepted with DNS-rebinding protection (exact, with the port) |
-| `--sse-allowed-origins=<list>` | `MCP_SSE_ALLOWED_ORIGINS` | `sse.allowed-origins` | list | Origin header values accepted with DNS-rebinding protection (exact, with the scheme) |
-| `--sse-enable-dns-protection` | `MCP_SSE_ENABLE_DNS_PROTECTION` | `sse.enable-dns-protection` | flag | Enable DNS-rebinding protection, with `--sse-allowed-hosts` and/or `--sse-allowed-origins`: either without the other is refused at startup (it would check nothing) |
-| `--tls-cert=<path>` | `MCP_TLS_CERT` | `sse.tls.cert` | path | TLS certificate (PEM); with `--tls-key`, HTTPS |
-| `--tls-key=<path>` | `MCP_TLS_KEY` | `sse.tls.key` | path | TLS private key (PEM); with `--tls-cert`, HTTPS |
-| `--tls-ca=<path>` | `MCP_TLS_CA` | `sse.tls.ca` | path | Intermediate CA certificate(s) (PEM) the server sends with its own certificate, completing the chain clients verify; optional, beside cert and key. Not a trust store for clients — no client certificate is requested — and a root CA given here is not sent |
-| `--state-idle-minutes=<minutes>` | `MCP_STATE_IDLE_MINUTES` | `state-idle-minutes` | 30–35791 | The idle bound on held state; see [Held State](#held-state) |
-
-The opening `GET`'s `x-sap-debug-terminal-id` / `x-sap-debug-ide-id` /
-`x-sap-debug-breakpoint-conflict` (and the other system
-context headers) come first, then `SAP_DEBUG_*` of the environment. Held state lives in the
-connection's instance until the connection closes.
-
-**abapGit remotes:** the opening `GET`'s `x-abapgit-remote`, `x-abapgit-user` and
-`x-abapgit-token` headers are the stream's one approved endpoint, held by its instance and dropped
-with the stream; a `POST`'s own headers are not read. Closing the stream logs its connections off,
-which cuts an on-premise import under way. See
-[AUTHENTICATION: abapGit remotes](AUTHENTICATION.md#abapgit-remotes-approved-endpoints).
-
-**Held state**: `--state-idle-minutes` bounds each SSE connection's instance, which holds its state
-until the connection closes; see [Held State](#held-state).
-
-**What `mcp-abap-adt-sse` refuses** (each stops the start, naming the form you used):
-
-| Parameter | Words |
-|---|---|
-| `--transport`, `MCP_TRANSPORT`, YAML `transport` | the sse sentence above |
-| `--exposition`, YAML `exposition`, with any value | the sentence of its word, naming the binary of this transport that serves it (see [Handler Exposition](#handler-exposition)) |
-| the destination and login options, as for `mcp-abap-adt-http` (`--auth-broker-path`, `--connection-type` and the message-server options included), and their YAML keys | ``<form>: destinations and logins are served only by `mcp-abap-adt` (stdio); send `x-sap-*` headers`` |
-| `--host`, `--port`, `--path`, `--http-*`, YAML `http` | ``<form>: Streamable HTTP is served by `mcp-abap-adt-http` (`@mcp-abap-adt/http`)`` |
-
-`MCP_HTTP_*`, `MCP_ENV_PATH`, `MCP_UNSAFE`, `MCP_BROWSER*`, `MCP_LOGIN_TIMEOUT`, `MCP_RENEWAL`,
-`AUTH_BROKER_PATH`, `SAP_CONNECTION_TYPE`, `SAP_ASHOST`, `SAP_SYSNR`, `SAP_MSHOST`, `SAP_MSSERV`,
-`SAP_SYSID`, `SAP_GROUP` and `SAP_SAPROUTER` are not read by `mcp-abap-adt-sse`.
-
-`--host` and `--port` are Streamable HTTP's: the SSE binary listens on `--sse-host` /
-`--sse-port`.
-
-### Example
-
-```bash
-mcp-abap-adt-sse --sse-host=0.0.0.0 --sse-port=3001 --sse-path=/sse --post-path=/messages --system-type=<onprem|cloud>
-mcp-abap-adt-sse --system-type=<onprem|cloud> \
-  --sse-enable-dns-protection \
-  --sse-allowed-hosts=localhost:3001 \
-  --sse-allowed-origins=https://app.example.com
-```
-
 ## Handler Exposition
 
 **`--exposition` is gone (19.0.0): the binary fixes its tool set.** Install the package whose
@@ -637,11 +568,11 @@ binary serves the tools you want:
 
 | Kind | Binaries | Tools |
 |---|---|---|
-| core | `mcp-abap-adt`, `mcp-abap-adt-http`, `mcp-abap-adt-sse` | readonly (with system and search), high, debug, background runs, script runs; on stdio the leftover-session list and logoff |
-| core-ro | `mcp-abap-adt-ro`, `mcp-abap-adt-http-ro`, `mcp-abap-adt-sse-ro` | readonly (with system and search), script runs over those tools; on stdio the leftover-session list; nothing that changes the system |
-| compact | `mcp-abap-adt-compact`, `-compact-http`, `-compact-sse` | the 31 compact tools, the four debugger tools, background runs, script runs; on stdio the leftover-session list and logoff |
+| core | `mcp-abap-adt`, `mcp-abap-adt-http` | readonly (with system and search), high, debug, background runs, script runs; on stdio the leftover-session list and logoff |
+| core-ro | `mcp-abap-adt-ro`, `mcp-abap-adt-http-ro` | readonly (with system and search), script runs over those tools; on stdio the leftover-session list; nothing that changes the system |
+| compact | `mcp-abap-adt-compact`, `-compact-http` | the 31 compact tools, the four debugger tools, background runs, script runs; on stdio the leftover-session list and logoff |
 | tiny, tiny-ro | `mcp-abap-adt-tiny`, `-tiny-ro` (stdio), `-tiny-http`, `-tiny-http-ro` (Streamable HTTP) | the model: the script runs and resources (over HTTP also `SessionOpen`, `SessionClose`); scripts: the core tools (tiny) or the read-only tools (tiny-ro) under allow and deny — [Script runs](SCRIPT_RUNS.md#the-tiny-binaries) |
-| compact-ro | `mcp-abap-adt-compact-ro`, `-compact-http-ro`, `-compact-sse-ro` | the 18 compact tools that change nothing, script runs over those tools; on stdio the leftover-session list |
+| compact-ro | `mcp-abap-adt-compact-ro`, `-compact-http-ro` | the 18 compact tools that change nothing, script runs over those tools; on stdio the leftover-session list |
 
 `--exposition` in either spelling, with any value or none, and the YAML key `exposition`, stop
 every binary before anything is read, with one sentence per word naming the binary of the same
@@ -651,8 +582,7 @@ transport that serves what the word asked for — for example, on `mcp-abap-adt-
 [MCP] --exposition is gone (19.0.0): the binary fixes its tool set, so remove it; the readonly tools alone (with system and search) are served by `mcp-abap-adt-http-ro` (`@mcp-abap-adt/http-ro`)
 ```
 
-`low` keeps that sentence in the full binaries: *"the low set is gone from mcp-abap-adt / -http /
--sse; use mcp-abap-adt-compact (or -compact-http / -compact-sse)"*; a compact binary, which already
+`low` keeps that sentence in the full binaries: *"the low set is gone from mcp-abap-adt / -http ; use mcp-abap-adt-compact (or -compact-http)"*; a compact binary, which already
 serves the low set's analogue, says to remove the flag. Every word and its sentence:
 [Handlers Management](HANDLERS_MANAGEMENT.md#--exposition-is-gone).
 
@@ -663,7 +593,7 @@ that must not be possible, run a `-ro` binary. See [Debugger](DEBUGGER.md).
 ## Held State
 
 **--state-idle-minutes=\<minutes\>** (env `MCP_STATE_IDLE_MINUTES`, YAML `state-idle-minutes`), on
-the HTTP and SSE binaries (`mcp-abap-adt-http`, `mcp-abap-adt-sse` and their compact and `-ro`
+the HTTP binaries (`mcp-abap-adt-http` and its compact and `-ro`
 variants). stdio has none (see below).
 
 State an instance holds between tool calls — a debug session: breakpoints, the listener, a
@@ -682,9 +612,6 @@ itself, so SAP's own session timeout never ends an abandoned debug session.
 - `mcp-abap-adt-http`: each pooled instance's held state, reached again with its `state_handle`;
   a long session left open ends here, its SAP session logged off, its session resources
   discarded and its runs stopped.
-- `mcp-abap-adt-sse`: each SSE connection's instance, until the connection closes. The bound ends
-  the held SAP state (locks, the debug session, read envelopes); the SSE session itself — the long
-  session, with its session resources and kept run answers — lasts until the connection closes.
 
 ```bash
 mcp-abap-adt-http --state-idle-minutes=60 --system-type=<onprem|cloud>
@@ -696,7 +623,7 @@ by its stop tool (`DebugStop`, `DebugBatchEnd`, `HandlerBatch` `end`, …), the 
 and logs off), the backend's answer, or the process's shutdown — never on the server's clock.
 `--state-idle-minutes` and the YAML key `state-idle-minutes` were removed from the stdio binaries
 in 20.1.1: each stops the start, naming the form used, so a configuration that states a bound is
-never silently ignored. `MCP_STATE_IDLE_MINUTES` is the HTTP and SSE binaries' variable and is not read by stdio: an
+never silently ignored. `MCP_STATE_IDLE_MINUTES` is the HTTP binaries' variable and is not read by stdio: an
 inherited one changes nothing, and stdio starts with no bound.
 
 ## Read Buffer
@@ -724,14 +651,12 @@ program's, an include's, a function group's, an interface's) and every whole rea
 the `Get<Type>` tools) read whole, as before; no answer changes.
 
 - **Whose:** in the server binaries an instance's buffer is its own, never shared, and every call
-  of the instance reads the same kept texts: a kept Streamable HTTP instance (a long session), an
-  SSE stream, the stdio process. Within a long session a renewed password or token changes
+  of the instance reads the same kept texts: a kept Streamable HTTP instance (a long session), the stdio process. Within a long session a renewed password or token changes
   nothing. (An embedder holds its buffer per long session instead; these options do not apply to
   it — see [The read buffer](../architecture/HANDLER_EXPORTER.md#the-read-buffer).)
 - **Where:** only over the call's own HTTP connection. RFC, ADT batch envelopes, batch mode and
   read envelopes read whole.
-- **How long:** no timer and no expiry. It ends with its instance: on stdio the process, on SSE the
-  connection, on Streamable HTTP the pooled instance. Over Streamable HTTP it serves kept instances
+- **How long:** no timer and no expiry. It ends with its instance: on stdio the process, on Streamable HTTP the pooled instance. Over Streamable HTTP it serves kept instances
   only: a call reads through it when its instance already holds state at the call's start (a long
   session, a call reaching a kept instance by its `state_handle`); a request without one gets an
   instance of its own for that request and reads whole, as in 26.0.0, sending no class metadata
@@ -740,7 +665,7 @@ the `Get<Type>` tools) read whole, as before; no answer changes.
   its instance ends (since 26.5.1; 26.5.0 and earlier bounded it at 64 MB). `--read-buffer-mb`
   bounds each instance's buffer: a new entry that does not fit drops the entries used longest ago
   first, and an entry larger than the bound is not kept. The bound is per instance: N instances
-  (SSE connections, kept Streamable HTTP instances) hold up to N times it.
+  (kept Streamable HTTP instances) hold up to N times it.
 
 `--read-buffer=false` turns it off: every partial read reads whole. `--read-buffer-mb` beside it is
 refused at startup.
@@ -775,7 +700,7 @@ The variables:
 - `SAP_URL` - SAP system URL (required over HTTP; an RFC destination states none, and one that does is refused)
 - `SAP_CLIENT` - SAP client number (required over RFC)
 - `SAP_AUTH_TYPE` - Authentication type: `basic`, `snc` or `jwt` (**required**: a `.env` without it is refused with `Destination "X" cannot be used: authType`). `saml`, `certificate` and `kerberos` are not supported
-- `SAP_SYSTEM_TYPE` - SAP system type: `cloud`, `onprem` or `legacy` (same as `--system-type`). **Required (19.0.0): there is no default** — not for the tools offered (e.g., a program's writes require `onprem`), not for the connector (a `jwt` destination is no longer taken for cloud), and the kind is never guessed from the URL. Without it a stdio destination does not start (exit `1`, naming the parameter), and neither do Streamable HTTP / SSE (exit `1` before anything listens). Inspection-only stdio (no destination) needs it too: it lists the tools of that system type's ADT type table, and without it the start is refused (exit `1`). It may be set in the process environment or in the `--env` / `--env-path` `.env` (read below the process environment, never copied into it), as `--system-type` or as YAML `system-type`. No binary writes the value it resolved into the process environment (24.0.0): it is passed to the server. Precedence: the CLI flag, then the environment, then YAML. `legacy` is accepted as a value but no tool declares that environment: support for legacy systems (BASIS < 7.50) is parked on the `parked/legacy-support` branch until it can be tried against a live one.
+- `SAP_SYSTEM_TYPE` - SAP system type: `cloud`, `onprem` or `legacy` (same as `--system-type`). **Required (19.0.0): there is no default** — not for the tools offered (e.g., a program's writes require `onprem`), not for the connector (a `jwt` destination is no longer taken for cloud), and the kind is never guessed from the URL. Without it a stdio destination does not start (exit `1`, naming the parameter), and neither does Streamable HTTP (exit `1` before anything listens). Inspection-only stdio (no destination) needs it too: it lists the tools of that system type's ADT type table, and without it the start is refused (exit `1`). It may be set in the process environment or in the `--env` / `--env-path` `.env` (read below the process environment, never copied into it), as `--system-type` or as YAML `system-type`. No binary writes the value it resolved into the process environment (24.0.0): it is passed to the server. Precedence: the CLI flag, then the environment, then YAML. `legacy` is accepted as a value but no tool declares that environment: support for legacy systems (BASIS < 7.50) is parked on the `parked/legacy-support` branch until it can be tried against a live one.
 - `SAP_USERNAME` - SAP username (for basic auth). On-premise, also the login the responsible of created objects falls back to when no `SAP_RESPONSIBLE` is stated (the destination's own first, then the process environment's); not on a cloud system, whose login is the system's user. The environment is read once: a change while the server runs is not picked up
 - `SAP_PASSWORD` - SAP password (for basic auth)
 - `SAP_CONNECTION_TYPE` - Connection transport: `http` or `rfc`. **Required for a destination: there is no default** (see [--connection-type](#--connection-typetype)). Process environment, or the destination's own `.env` (the `--env` / `--env-path` file, or `sessions/<name>.env` for `--mcp=<name>`)
@@ -786,9 +711,9 @@ The variables:
 - `SAP_MASTER_SYSTEM` - Master system of created objects (the system id), optional; no tool takes it as an argument. In the destination's own `.env` (the `--env` / `--env-path` file, or `sessions/<destination>.env`) or the process environment; the destination's `.env` wins over the environment. Used only where an on-premise system has no `systeminformation` (`404`): elsewhere the system id the system names wins; with neither, the attribute is left out of the request and the system applies itself. Never refused
 - `SAP_RESPONSIBLE` - Responsible person of created objects, optional, and used only where an on-premise system has no `systeminformation` (it answers `404`): elsewhere the user the system names is the responsible, on every kind. Same order; when none is stated, the login (`SAP_USERNAME` of the destination, then of the environment). A create that finds none (SNC) is refused naming `SAP_RESPONSIBLE`, nothing sent. A message class is created with the system's own default responsible (the one exception)
 - `SAP_DEBUG_TERMINAL_ID`, `SAP_DEBUG_IDE_ID` - The debugger's terminal id and IDE id, optional, each on its own. In the destination's own `.env` or the process environment, the `.env` first. Read when an instance's debugger is first used; when none is stated, each is random per instance. The system keys its listener conflict by the IDE id: a shared one means shared catches and no conflict — your choice, see [Debugger](DEBUGGER.md#the-sap-ids-and-when-to-share-one). Terminal mode catches the requests that carry both ids, and the runs the server starts carry them; it needs neither stated. Not validated by the server
-- `SAP_DEBUG_BREAKPOINT_CONFLICT` - `replace` (default) or `refuse-if-held`: whether a take-over of the debugger, and every later change of its breakpoints, first asks if another debugger listens for the same SAP user, and refuses if so (a start without take-over always asks). Same order (on `mcp-abap-adt-http` / `mcp-abap-adt-sse`, the `x-sap-debug-breakpoint-conflict` header first). An unknown value is refused. See [Debugger](DEBUGGER.md#the-breakpoint-set-and-its-key)
+- `SAP_DEBUG_BREAKPOINT_CONFLICT` - `replace` (default) or `refuse-if-held`: whether a take-over of the debugger, and every later change of its breakpoints, first asks if another debugger listens for the same SAP user, and refuses if so (a start without take-over always asks). Same order (on `mcp-abap-adt-http`, the `x-sap-debug-breakpoint-conflict` header first). An unknown value is refused. See [Debugger](DEBUGGER.md#the-breakpoint-set-and-its-key)
 
-On `mcp-abap-adt-http` and `mcp-abap-adt-sse` the system context comes from the request's headers
+On `mcp-abap-adt-http` the system context comes from the request's headers
 (`x-sap-responsible`, `x-sap-master-system`, `x-sap-language`, `x-sap-debug-terminal-id`,
 `x-sap-debug-ide-id`, `x-sap-debug-breakpoint-conflict`), then `SAP_RESPONSIBLE`,
 `SAP_MASTER_SYSTEM`, `SAP_DEBUG_TERMINAL_ID`, `SAP_DEBUG_IDE_ID`, `SAP_DEBUG_BREAKPOINT_CONFLICT`
@@ -801,7 +726,7 @@ is stated.
 - `SAP_SNC_QOP`, `SAP_SNC_LIB`, `SAP_SNC_MYNAME` - Optional
 
 **JWT/OAuth2 Authentication:**
-- `SAP_GRANT_TYPE` - `authorization_code` (**required** with `SAP_AUTH_TYPE=jwt`). A token you hold is not served over stdio: send it in the `x-sap-jwt-token` header to `mcp-abap-adt-http` or `mcp-abap-adt-sse`, or create the session with `mcp-auth`.
+- `SAP_GRANT_TYPE` - `authorization_code` (**required** with `SAP_AUTH_TYPE=jwt`). A token you hold is not served over stdio: send it in the `x-sap-jwt-token` header to `mcp-abap-adt-http`, or create the session with `mcp-auth`.
 - `SAP_JWT_TOKEN` - The session's token, written by `mcp-auth` or the server (never by hand)
 - `SAP_REFRESH_TOKEN` - Refresh token for automatic token renewal
 - `SAP_UAA_URL` - UAA URL for OAuth2 (alternative: `UAA_URL`)

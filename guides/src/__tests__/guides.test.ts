@@ -279,6 +279,27 @@ describe('the scripts guide', () => {
     }
   });
 
+  it('names the task route for the single-run tool only', async () => {
+    const sentence =
+      'where the client asks for background tasks, a run started with wait absent or true comes back as a task the client follows; otherwise the call waits.';
+    const core1 = textOf(await core(), 'scripts');
+    assert.ok(core1.includes(`For RunScript: ${sentence}`), core1);
+    const compact1 = textOf(await compact(), 'scripts');
+    assert.ok(compact1.includes(`For HandlerScriptRun: ${sentence}`), compact1);
+    for (const text of [core1, compact1]) {
+      for (const name of [
+        'Claude',
+        'Codex',
+        'agy',
+        'Antigravity',
+        'Gemini',
+        'Cursor',
+      ]) {
+        assert.equal(text.includes(name), false, name);
+      }
+    }
+  });
+
   it('starts with the owner-approved title and goal', async () => {
     const text = textOf(await core(), 'scripts');
     assert.ok(

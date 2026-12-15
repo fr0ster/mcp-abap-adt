@@ -4,6 +4,7 @@ import {
   scriptCallableTools,
   scriptLongRun,
   scriptSavedRun,
+  scriptTaskRoute,
   toolDescription,
 } from '../../lib/description';
 import { isStrictJsonObject } from '../../lib/json';
@@ -16,7 +17,7 @@ const RUN_SCRIPT_PARTS = {
   purpose: purpose(
     "Runs JavaScript in QuickJS with access to the session's MCP tools, including resource tools when available.",
   ),
-  notes: [scriptCallableTools, scriptSavedRun, scriptLongRun],
+  notes: [scriptCallableTools, scriptSavedRun, scriptLongRun, scriptTaskRoute],
 } as const;
 
 /**
@@ -73,7 +74,7 @@ export const RUN_SCRIPT_SCHEMA = z
     wait: z
       .boolean()
       .describe(
-        "Absent or true: the call waits and answers once the run ended, with the run as it ended (its state, result or error, calls and log); the client's per-tool time limit bounds that wait, and a call cut by it stops its run. false: the call answers as soon as the run started, with its handle; the run goes on, and its handle reads it.",
+        "Absent or true: where the client asks for background tasks the call comes back as a task the client follows; otherwise the call waits and answers once the run ended, with the run as it ended (its state, result or error, calls and log), the client's per-tool time limit bounds that wait, and a call cut by it stops its run. false: the call answers as soon as the run started, with its handle; the run goes on, and its handle reads it.",
       )
       .optional(),
   })

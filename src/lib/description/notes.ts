@@ -113,6 +113,15 @@ export const scriptLongRun: Note = new Note(
 );
 
 /**
+ * RunScript only (not RunScripts): where the client asks for background
+ * tasks, an eligible call becomes a task the client follows.
+ */
+export const scriptTaskRoute: Note = new Note(
+  minted,
+  'Where the client asks for background tasks, a run started with wait absent or true comes back as a task the client follows; otherwise the call waits.',
+);
+
+/**
  * RunScript: how many SAP sessions a run has on this server and how a
  * call names one — the owner's bound, stated per server.
  */

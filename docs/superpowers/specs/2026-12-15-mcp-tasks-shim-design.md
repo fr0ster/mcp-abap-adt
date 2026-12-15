@@ -116,10 +116,8 @@ request, not only tasks.
     - every `tasks/*` POST is routed by it, and is then asked under that instance's session key;
     - the route is dropped when the run's record is discarded or the session ends.
 
-    Today a `state_handle` is a bearer (`InstancePool`: "keeping it safe is the deployer's"). A task id would be the
-    same, which the MCP rule "possession is not authorization" does not allow. So the request's `x-sap-*` caller must
-    also be compared with the run's recorded caller: system, client and SAP user. How to do that without a SAP round
-    trip on every 10 s poll is question 2.
+    The `x-sap-*` caller-fingerprint check described in earlier drafts is superseded by §7.2: the task id is the
+    run's handle, like `state_handle`, and the long session alone checks it.
   - The access verdict that admitted the starting tool covers reading and cancelling its task. No separate
     `GetScriptRun` / `StopScript` verdict is asked (question 5).
 - **No TTL and no timer.** `ttlMs` is `null`, and a task ends with its run.
@@ -217,7 +215,7 @@ request, not only tasks.
     - a task only with the extension, the four tools, and not with `wait: false`;
     - the marker never leaves the shim;
     - `tasks/get` per run state, and its `result` equal to the blocking result;
-    - an unknown, a foreign and a wrong-caller task all get the same `-32602`;
+    - an unknown and a closed session's task get the same `-32602`;
     - cancel on a running and on an ended task; the update ack;
     - RunScripts call records: list, get, stop and the limit.
   - HTTP binding: missing or wrong `Mcp-Method` / `Mcp-Name`; a batch; `GET` → `405`; `tasks/get` routed by task id
@@ -241,10 +239,11 @@ request, not only tasks.
 ## 7. Owner's decisions (2026-12-15)
 
 1. The HTTP+SSE removal ships in 26.6.0 (no major version).
-2. HTTP: a `tasks/*` caller is checked against a credential fingerprint taken from the starting request (system,
-   client, SAP user; a keyed hash, no secret kept). No SAP call per poll; the task id alone is never enough.
-   A poll whose fingerprint differs (a refreshed JWT) gets one SAP call to learn its caller, and passes when system,
-   client and SAP user match the run's; a matching poll makes no SAP call.
+2. HTTP: a task exists only inside a long session and is checked only by that long session, the model `state_handle`
+   has today (the handle is a bearer secret held by the deployer's side; no owner check of ours). A tools/call asking
+   for a task outside a long session gets `long_session_required`, no task. The task id is the run's handle (crypto
+   random, at least 128 bits); `tasks/*` are routed by it to the long session's instance that holds it, and an unknown
+   id and a task of a closed session answer the same "not available". No caller fingerprint, no SAP call.
 3. Only `RunScript` and `HandlerScriptRun` become tasks in 26.6.0; `RunScripts` / `HandlerScriptRuns` keep today's
    calls, and the `IScriptRuns` contract is unchanged.
 4. A completed task's answer stays until `StopScript`, the session's end or the process's end; no TTL. The limit

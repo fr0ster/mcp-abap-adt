@@ -18,8 +18,7 @@ asks, and remove HTTP+SSE.
   recorded for the task.
 - The 1.32 server stays the only dispatcher of every other request; the shim stamps its answers.
 
-**Tech Stack:** TypeScript 6, `@modelcontextprotocol/sdk` 1.32.1, express (HTTP), node:test, `node:crypto` (HMAC of
-the caller fingerprint).
+**Tech Stack:** TypeScript 6, `@modelcontextprotocol/sdk` 1.32.1, express (HTTP), node:test.
 
 **Spec:** `docs/superpowers/specs/2026-12-15-mcp-tasks-shim-design.md`. Its §7 (owner's decisions) overrides every
 earlier section. Read it whole before your task. The wire evidence it cites is the bench report
@@ -34,8 +33,7 @@ repository `mcp-abap-adt-bench`, beside this checkout.
 - **No timers, no TTLs, no limits of our own.** `ttlMs: null` on every task; nothing in the shim or the route counts
   time. The idle bound of HTTP long sessions is the existing one.
 - **State behind explicit handles.** The task id is the script run's handle: opaque, at least 128 random bits, minted
-  by the store's `reserve`, held by the host's `ScriptRunOwner` (no module global). Possession is not authorization:
-  an unknown task, another session's task and (HTTP) another caller's task answer the same `-32602`
+  by the store's `reserve`, held by the host's `ScriptRunOwner` (no module global). On HTTP a task id is checked by its long session alone, like `state_handle` (spec §7.2): an unknown task and another session's task answer the same `-32602`
   `Failed to retrieve task: Task not found`. The list tool is `GetScriptRun` without a handle (compact
   `HandlerScriptGet`). No TTL.
 - **Registry-only dependencies.** No new third-party dependency. lib stays `26.5.14` in development; server-runtime
@@ -113,7 +111,6 @@ repository `mcp-abap-adt-bench`, beside this checkout.
   internal).
 - Modify `stdio/StdioServer.ts`, `stdio/launcher.ts`, `stdio/config/coreParameters.ts`: the shim and `--protocol`.
 - Create `http/modernRoute.ts`: classification, binding header checks, `Mcp-Name` decoding, `ExchangeTransport`.
-- Create `http/callerFingerprint.ts`.
 - Modify `http/StreamableHttpServer.ts`, `http/InstancePool.ts`, `http/launcher.ts`, `http/config/httpParameters.ts`.
 
 ---
@@ -402,11 +399,11 @@ repository `mcp-abap-adt-bench`, beside this checkout.
 ### Task 3: The Streamable HTTP binding
 
 **Files:**
-- Create: `server-runtime/src/http/modernRoute.ts`, `server-runtime/src/http/callerFingerprint.ts`
+- Create: `server-runtime/src/http/modernRoute.ts`
 - Modify: `server-runtime/src/http/StreamableHttpServer.ts`, `server-runtime/src/http/InstancePool.ts`,
   `server-runtime/src/http/launcher.ts`, `src/lib/scriptRuns/owner.ts` (`onDiscard`)
 - Test: `server-runtime/src/http/__tests__/modernBinding.test.ts`, `server-runtime/src/http/__tests__/modernTasks.test.ts`,
-  `server-runtime/src/http/__tests__/callerFingerprint.test.ts`, `server-runtime/src/http/__tests__/InstancePool.test.ts`
+  `server-runtime/src/http/__tests__/InstancePool.test.ts`
   (extend), `server-runtime/src/__tests__/platform/modernEraHttp.test.ts`
 
 **Interfaces:**
@@ -427,11 +424,9 @@ repository `mcp-abap-adt-bench`, beside this checkout.
     /** The one response to the message (a request), or undefined for a notification once delivered. */
     answered(): Promise<JSONRPCMessage | undefined>;
   }
-  // callerFingerprint.ts
-  export function callerFingerprint(headers: RequestHeaders, key: Buffer): string | undefined;
   // InstancePool
-  recordTask(taskId: string, instance: T, caller: string): void;
-  taskInstance(taskId: string, caller: string | undefined): T | undefined;
+  recordTask(taskId: string, instance: T): void;
+  taskInstance(taskId: string): T | undefined;
   dropTask(taskId: string): void;
   // ScriptRunOwner
   onDiscard(listener: (handle: string) => void): () => void;
@@ -462,19 +457,17 @@ repository `mcp-abap-adt-bench`, beside this checkout.
     fields as on stdio; a legacy `initialize` + `tools/list` POST pair is answered byte-for-byte as before (compare to
     a server with `protocol: 'legacy'`).
   - a modern notification POST → `202`, empty body.
-- [ ] **Step 2: Write `callerFingerprint.test.ts`:** same headers, same key → same string; a different `x-sap-url`,
-  `x-sap-client`, `x-sap-login`, `x-sap-password` or `x-sap-jwt-token` → different; another key → different;
-  absent credentials → `undefined`; the result contains none of the header values (check each as a substring).
-- [ ] **Step 3: Extend `InstancePool.test.ts`:** `taskInstance` answers the recorded instance only with the recorded
-  caller; `undefined` for another caller, `undefined` caller, an unknown id; after `dropTask`; after the instance
+- [ ] **Step 2: (removed: no caller check; the long session alone checks a task, spec §7.2).**
+- [ ] **Step 3: Extend `InstancePool.test.ts`:** `taskInstance` answers the recorded instance by task id alone;
+  `undefined` for an unknown id; after `dropTask`; after the instance
   leaves the pool (session close, idle stop, eviction, shutdown) every route of it is gone.
 - [ ] **Step 4: Write `modernTasks.test.ts`** (a long session with a fake runner owner):
   - `SessionOpen`, then a modern `RunScript` with the extension and `x-mcp-state-handle` → task answer; `tasks/get`
     POSTs with the same `x-sap-*` headers and `Mcp-Name: <taskId>`, no state handle → `working` then `completed`
     with the blocking result.
   - a `RunScript` with the extension outside a long session → `long_session_required` answered as today, no task.
-  - `tasks/get` with another password, another login, another client, another URL, or no credentials → the same
-    `-32602` as an unknown id (`JSON.stringify` equal).
+  - `tasks/get` with an unknown task id and with the id of a closed session → the same `-32602` (`JSON.stringify`
+    equal); the poll's `x-sap-*` headers play no part.
   - `StopScript` discarding the ended run → `tasks/get` `-32602` and `taskInstance` is `undefined`
     (`onDiscard` dropped the route).
   - `SessionClose` → `-32602`; the route is gone.
@@ -488,26 +481,17 @@ repository `mcp-abap-adt-bench`, beside this checkout.
   - `createRequestHandler`: when `protocol` is `auto`, `postEraOf(body)` first. `legacy` → today's path untouched.
     `refused` → its status and JSON-RPC error. `modern` → `bindingFault`, then:
     - `server/discover` → answered from the routing server's own `discovery()` and `servesScriptTasks()`;
-    - `tasks/*` → `pool.taskInstance(params.taskId, callerFingerprint(headers, key))`, then the instance's
+    - `tasks/*` → `pool.taskInstance(params.taskId)`, then the instance's
       `scriptRunTasks()` through the same wire builders; not found → `TASK_NOT_FOUND`, HTTP 200;
     - any other message → `pool.serve` as today (`refuseDestinationHeader`, `headerContext`, `handleFrom`,
       `useConnectionContext`, `useRequestHandle`), then `setRequestEra('modern')`,
       `server.connect(new ModernEraShim(new ExchangeTransport(body), { era: 'modern', target: server,
-      onTaskCreated: (id) => pool.recordTask(id, server, fingerprint) }))`, and write `answered()` as
+      onTaskCreated: (id) => pool.recordTask(id, server) }))`, and write `answered()` as
       `application/json` (a notification: `202`).
 
     The modern POST does not go through `StreamableHTTPServerTransport`: 1.32's transport refuses the required
     `MCP-Protocol-Version: 2026-07-28` header (`validateProtocolVersion` against its list ending at `2025-11-25`), and
     the modern binding has no stream to serve.
-  - The fingerprint key: `randomBytes(32)` per `StreamableHttpServer`, never logged; `callerFingerprint` is
-    HMAC-SHA256 over the length-prefixed `x-sap-url`, `x-sap-client`, and the credential as sent (basic:
-    `x-sap-login` and `x-sap-password`; JWT: `x-sap-jwt-token`), hex.
-  - A `tasks/*` poll whose fingerprint differs from the recorded one (a refreshed JWT) is not refused at once: the
-    route also records the run's caller identity (system id, client, SAP user — from the run's own connection when it
-    started), and the mismatching poll makes ONE SAP call on its own credentials to learn its caller identity; it is
-    served when the three match, else answered exactly like an unknown task. A matching poll makes no SAP call. On a
-    match the route's fingerprint is replaced by the new one, so the next poll is free again. Test both: a refreshed
-    token of the same user is served (one SAP call, then none); another user's token is answered as unknown.
   - `ScriptRunOwner.onDiscard` fires after a successful discard; `StreamableHttpServer` subscribes once at
     construction (`dropTask`), and `InstancePool.drop` drops the instance's routes.
   - The HTTP launcher passes `config.protocol`.
@@ -516,12 +500,12 @@ repository `mcp-abap-adt-bench`, beside this checkout.
   blocking, legacy blocking. Same skip rule as Task 2 Step 9.
 - [ ] **Step 8: Run** the new suites, `server-runtime/src/http/__tests__/` (all) and `src/__tests__/unit/scriptRuns/`;
   **expect PASS**. `npm run build` clean.
-- [ ] **Step 9: Mutate:** skip the fingerprint compare; skip the identity compare on a mismatch; skip `Mcp-Name`; keep a route after `SessionClose`; route
+- [ ] **Step 9: Mutate:** skip `Mcp-Name`; keep a route after `SessionClose`; route
   `tasks/get` through the instance's turn. Each red, restored.
 - [ ] **Step 10: Docs:** `docs/user-guide/CLIENT_CONFIGURATION.md` (HTTP: the 2026-07-28 era, the headers a client
-  sends, tasks need a long session, the poll's `x-sap-*` must be the start's), `docs/architecture/` page of the HTTP
-  transport, `SECURITY.md` (a task id is not a bearer: the caller fingerprint), CHANGELOG entry. Commits:
-  `feat(http): the 2026-07-28 binding`, `feat(http): tasks routed by id, checked by caller`, `docs: …`.
+  sends, tasks need a long session, the task id is the run's handle), `docs/architecture/` page of the HTTP
+  transport, `SECURITY.md` (a task id reaches its run like `state_handle` reaches its session: keeping it is the deployer's), CHANGELOG entry. Commits:
+  `feat(http): the 2026-07-28 binding`, `feat(http): tasks routed by id, checked by the long session`, `docs: …`.
 - [ ] **Step 11: Live proof:** Claude over HTTP (the bench needs an HTTP server entry for `mcp-abap-adt-http`; the
   bench owner adds it) with a long `RunScript` in a long session: the task answer, polls, result reported; Codex over
   HTTP: the subagent case on the modern era.

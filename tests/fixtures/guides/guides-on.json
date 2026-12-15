@@ -1,0 +1,2140 @@
+{
+  "core": {
+    "instructions": "Resources: ListResources lists them (its query keeps those whose URI or description holds every word), ReadResource reads one; RunScript runs a script by its URI (script_uri) without its code being read, and its answer names the SAP system the run reached (system: its id).\nStart here, before any other tool call: read the use case of the task with ReadResource — mcp-abap://guide/usecase/analytics/explain-report (what a program does), mcp-abap://guide/usecase/analytics/change-impact (the impact of a change), the others in mcp-abap://guide/index —, even where you can call every tool yourself, and for an analysis the catalog of ready scripts, mcp-abap://library/analytics; then follow the use case's steps. Do not read a program's source whole before that.\nGuides: mcp-abap://guide/index lists them by layer — use cases for typical tasks, tool hints by object class, workarounds for what no tool does.\nRead mcp-abap://guide/scripts next: it names the way to work here, scripts (RunScript) before direct tool calls.\nTo find guidance: start from the use case nearest the task (FindGuide finds it from words of the task, where served; else ListResources with query); open only the tool hints that use case names; pick a tool with FindTool by action, object or use case, where served, or with mcp-abap://guide/tool-search; the ready scripts are in the library catalogs, mcp-abap://library/<group>.\nRun a chain of library scripts as one script of your own, where scripts may run scripts: it runs them in order by their URI, passes each URI on, and returns only a short summary and the URIs.\nThe ready scripts of the library and their interfaces — what each does and returns, its args with their types and modes — are listed in RunScript's description: run one by its script_uri with those args. `ListResources` with query `library` lists them too, with each group's catalog.\nAn analysis starts with the analytics scripts, which read the code once into resources: mcp-abap://library/analytics/corpus.js from the object as its `root`, then call-graph.js and dependency-graph.js on the corpus index, then excerpt.js for the lines that prove each claim; their arguments are in RunScript's description. Read what their answers name instead of reading the same code again.",
+    "description": "MCP server for SAP ABAP systems through ADT: it reads, searches and analyses ABAP objects and, where served, changes, tests and debugs them. Its guidance starts at mcp-abap://guide/index; its instructions say how to find what you need.",
+    "tools": [
+      {
+        "name": "GetPackageContents",
+        "description": "[read-only] Reads the objects of one or more ABAP packages (DEVC), with the objects of their subpackages when asked. Runs on an ABAP session of its own and answers its result in the call.",
+        "schema": "c72e0a9afab336040408d3dceadc555a675cb0b92157d39c80bfd16a5099dcad"
+      },
+      {
+        "name": "GetInclude",
+        "description": "[read-only] Reads the current source code of an ABAP include (PROG), or its metadata. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "9f5bcbc09f3a55f68a4a142395b269fa77a52789364bef5e3187f3d29e1e481f"
+      },
+      {
+        "name": "GetIncludesList",
+        "description": "[read-only] Reads every include (PROG) of an ABAP program (PROG) or include, with the includes each one includes, down to the last. Runs on an ABAP session of its own and answers its result in the call.",
+        "schema": "33e6de1d1cabedd6875aacc4e734540bfa34dab9f1d9944bc187512e628dec18"
+      },
+      {
+        "name": "GetMainPrograms",
+        "description": "[read-only] Reads the main programs (PROG) of an ABAP include (PROG): each program that includes it, or the function group (FUGR) it belongs to. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "46230ae87548c3f8fab949470f74e058cf0484535603adf564f348904f38f8e8"
+      },
+      {
+        "name": "GetTypeGroup",
+        "description": "[read-only] Reads the current source code of an ABAP type group, or its metadata.",
+        "schema": "bc81c79e711d9158cae674b2bc34e505952d3afb8ca8a61ec78f003025294539"
+      },
+      {
+        "name": "GetEnhancements",
+        "description": "[read-only] Reads the enhancement implementations (ENHO) of ABAP programs (PROG), includes (PROG), function groups (FUGR) or classes (CLAS) at their active version, and of their includes when asked.",
+        "schema": "ac2ebeca87aaf074ff65f49ad3711798054e1c5f36d12eb0d13b0d008593cb66"
+      },
+      {
+        "name": "GetEnhancementSpot",
+        "description": "[read-only] Reads an enhancement spot (ENHS) at its active version.",
+        "schema": "867e0d00937cebb4e3de4c1380657989205cf48ce525bcbe8b7b2a96b9237314"
+      },
+      {
+        "name": "GetEnhancementImpl",
+        "description": "[read-only] Reads the active source code of an ABAP enhancement implementation (ENHO), by its name and enhancement spot (ENHS).",
+        "schema": "6e02bda564fec4bdb7a3f5effd5c79729573b5b578956f56ecfe49b38c762b85"
+      },
+      {
+        "name": "GetTransport",
+        "description": "[read-only] Reads an ABAP transport or one of its tasks by its number, and says which of the two it is.",
+        "schema": "800e54d687a94d9770ee352f261864b4340a9a6a11770a01a354c7b1225a8976"
+      },
+      {
+        "name": "ListTransports",
+        "description": "[read-only] Lists a user's transports, workbench, customizing and transport-of-copies alike, that the user owns or holds a task in. Runs on an ABAP session of its own and answers its result in the call.",
+        "schema": "2259654d6d5b1abf692780cf7eedca4e9406f4c9f63ff792597fd97a824bb584"
+      },
+      {
+        "name": "ReadTransportObjects",
+        "description": "[read-only] Reads the objects a transport or one of its tasks holds, each with the position a removal names.",
+        "schema": "665ae8c9962fb7bf63de09e1011bb5d7e6a3404b8ab3a1d3c70eeafed3c3cc41"
+      },
+      {
+        "name": "ReadTransportActionLog",
+        "description": "[read-only] Reads the action log of a transport or task: every event of its life, its objects added and taken out among them.",
+        "schema": "0d781a83bd2e093e77751feb3b5df4d5f168e5e870610648e6c4ab98526c8866"
+      },
+      {
+        "name": "GetStructuresList",
+        "description": "[read-only] Reads the structures (TABL) embedded in one or more ABAP structures, through their includes and appends, down to the last, at the version asked. Runs on an ABAP session of its own and answers its result in the call.",
+        "schema": "b8c073b158df939e9a5943133316e017b8bbd80ccd6fb618ca24988af50fe269"
+      },
+      {
+        "name": "GetObjectVersions",
+        "description": "[read-only] Reads the version history of an ABAP class (CLAS), program (PROG), function module (FUGR), table (TABL), CDS view (DDLS), enhancement or other versioned object. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "3882e21c68bed98f603bbb6398c753cf40e59f9275de2a64dc01423324b4c719"
+      },
+      {
+        "name": "GetObjectDraft",
+        "description": "[read-only] Reads whether an ABAP class (CLAS), interface (INTF), program (PROG), CDS view (DDLS), table (TABL) or other development object holds an unactivated change, and whose. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "a2b66b84c0b20cf6377518f53e941b651924c80c23a29428d83368f26b15472f"
+      },
+      {
+        "name": "GetObjectVersionSource",
+        "description": "[read-only] Reads an older version of the source code of an ABAP class (CLAS), program (PROG), function module (FUGR), CDS view (DDLS), enhancement or other versioned object from its version history. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "189d89ba8de3b018cca4ee075b16226a003ee13a09f8c43517268a98948e0571"
+      },
+      {
+        "name": "GetObjectVersionDiff",
+        "description": "[read-only] Reads two versions of a class (CLAS), program (PROG), CDS view (DDLS) or other source object from its version history and compares them. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "5b62c99edd5fa9f7db7acd92f9353c945915df91f9745bf86ae0d65a081e3827"
+      },
+      {
+        "name": "ListFunctionGroupIncludes",
+        "description": "[read-only] Lists the includes (FUGR) of an ABAP function group (FUGR), its TOP include among them, at its active version.",
+        "schema": "339b399f42996126b203fc0be9377518e0bbe01bd1ed8217b4b06a1e84e8bbb7"
+      },
+      {
+        "name": "ListFunctionModules",
+        "description": "[read-only] Lists the function modules (FUGR) of an ABAP function group (FUGR), at its active version.",
+        "schema": "339b399f42996126b203fc0be9377518e0bbe01bd1ed8217b4b06a1e84e8bbb7"
+      },
+      {
+        "name": "GetTableSettings",
+        "description": "[read-only] Reads the technical settings of an ABAP database table (TABL) at the version asked. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "d8ac0ae763304187f7f3dccbe55bad62c8b80861badb0fb803e6c02b618331e7"
+      },
+      {
+        "name": "GetDdicFields",
+        "description": "[read-only] Reads every component of an ABAP database table (TABL), structure (TABL) or database view in one call, those of its includes (PROG) and append structures resolved. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "2f3d57d5536820aec13136fa292a9877d7fd1daf871a655c5646105eb9ee4287"
+      },
+      {
+        "name": "GetTextElements",
+        "description": "[read-only] Reads original-language text symbols, selection texts and headings of an ABAP program (PROG) or function group (FUGR), or text symbols of a class (CLAS).",
+        "schema": "02629ec572e68e4e0c701ccaf7aff620a619c79f6e1bba32311069c54e520a65"
+      },
+      {
+        "name": "GetFunctionInclude",
+        "description": "[read-only] Reads the current source code of an include (FUGR) of an ABAP function group (FUGR), or its metadata. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "43a361a3942eadc8664222732b487737036d851491d404046330da807d5eaf56"
+      },
+      {
+        "name": "GetServiceBindingPreviewUrl",
+        "description": "[read-only] Reads the Fiori preview URL of a published OData service binding (SRVB), with its service and $metadata URLs.",
+        "schema": "18f978b08c7297b524178d6c6e40e20444d9a13cdfbb838e918bcaf404934deb"
+      },
+      {
+        "name": "GetTypeInfo",
+        "description": "[read-only] Reads the DDIC definition of a type name: each data element (DTEL), domain (DOMA), structure (TABL) or table type (TTYP) of that name, its inactive version where one exists.",
+        "schema": "275922bd5eb72d8353f7fd75d8b3e1ecb7b3d5bcea87407846e65e4b62d959b7"
+      },
+      {
+        "name": "GetTransaction",
+        "description": "[read-only] Reads the properties of an ABAP transaction code. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "3cf144ec321e2ffa61c576df33e0b781befa6cc62d182dc90f8c66a493394ffb"
+      },
+      {
+        "name": "RuntimeListProfilerTraceFiles",
+        "description": "[read-only] Lists the ABAP profiler traces recorded in the system. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "55b092b95e52ca4c7be473ebfaaae2c25c5152427a19cb78ac6904758e56d248"
+      },
+      {
+        "name": "RuntimeGetProfilerTraceData",
+        "description": "[read-only] Reads one view of an ABAP profiler trace: its hit list, its statements or its database accesses. Runs on an ABAP session of its own and answers its result in the call. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "4693a3f06ccbb27ec2370d87570c9b1cc4553722357558194a2a08fbaafc4ca0"
+      },
+      {
+        "name": "RuntimeGetDumpById",
+        "description": "[read-only] Reads an ABAP runtime dump by its id, with a summary of where and why its program (PROG) terminated. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "bb68c43a70db20bf1b02d5a85a81d0becd309ce2599fecab0a354054f85d8cf7"
+      },
+      {
+        "name": "RunATC",
+        "description": "[read-only] Runs the ABAP Test Cockpit checks of a check variant over ABAP objects and packages (DEVC), recording their findings in a new worklist.",
+        "schema": "fcd5ca3a76887a05e251c11a954dc5673b95e1941d19e08e4494647a9718cba8"
+      },
+      {
+        "name": "GetATCRunStatus",
+        "description": "[read-only] Reads the status of an ATC run by its id, and whether it has ended.",
+        "schema": "a00406769d7fe8c33ba84b9daec0f3115f301cf5223113dfd1ca5c57d6549932"
+      },
+      {
+        "name": "GetATCFindings",
+        "description": "[read-only] Reads the findings of an ATC run by its worklist, whether the run was waited for or goes on in the background. Runs on an ABAP session of its own and answers its result in the call. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "784e021643af294fa172c60991461b73dd59bc101d8b5413dc5074b41e5f417f"
+      },
+      {
+        "name": "ListATCResults",
+        "description": "[read-only] Lists the ATC results the system holds for a user or for every user, newest first, within an age range in days. Runs on an ABAP session of its own and answers its result in the call. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "dd88dd3beed2e3411efce17c77c937b2eb0cc5d84cb6b3cfbe8f3ae86c225165"
+      },
+      {
+        "name": "GetATCResult",
+        "description": "[read-only] Reads a stored ATC result by its display ID: its findings and the counts per priority. Runs on an ABAP session of its own and answers its result in the call. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "beaaaf32f72bf2d2f1915bdb4495626d09f4522d723a75e7536ac276c8500ce4"
+      },
+      {
+        "name": "RuntimeAnalyzeProfilerTrace",
+        "description": "[read-only] Analyzes one view of an ABAP profiler trace, its hit list, its statements or its database accesses, ranked by time. Runs on an ABAP session of its own and answers its result in the call. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "b2afd7bc6bdc7a51180a9e0379f30dd9c9c0c0150d4f61fc5be02c00580f5115"
+      },
+      {
+        "name": "RuntimeListFeeds",
+        "description": "[read-only] Lists the short dumps, system messages or SAP Gateway errors of an ABAP system by user and time, or the runtime feeds there are and their variants. Runs on an ABAP session of its own and answers its result in the call.",
+        "schema": "3eb64b9aff59de29000cf306311fc1f12f5027e4f1dd10462fbea67dc6684a77"
+      },
+      {
+        "name": "GetAbapKeywordDocumentation",
+        "description": "[read-only] Reads the ABAP keyword documentation of the system: its page for a word or phrase, or a topic a documentation link names, with the page's text and links. Runs on an ABAP session of its own and answers its result in the call.",
+        "schema": "317e0dbfd82f6d45465868596ac00ee4c83b0d83902913941dfcdd32aea3f68f"
+      },
+      {
+        "name": "RuntimeListSystemMessages",
+        "description": "[read-only] Lists the system messages of the SAP system, the ones SM02 shows, optionally by one author. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "54eed8b20784a1e487bd20e2bf64c5df20d93db61264f1054b1481256fc7f3c0"
+      },
+      {
+        "name": "RuntimeGetGatewayErrorLog",
+        "description": "[read-only] Reads the errors of the SAP Gateway error log, the one /IWFND/ERROR_LOG shows, or the detail of one error. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "915cec85ee0f6697a0a5483894946dead0ed448a1548ffa1601e366455292e45"
+      },
+      {
+        "name": "GetWhereUsed",
+        "description": "[read-only] Reads where an ABAP class (CLAS), function module (FUGR), table (TABL) or other repository object is used: every object that uses, calls or references it. Runs on an ABAP session of its own and answers its result in the call.",
+        "schema": "ddf3368ada05821d8799aedcbebab3568350e6baf9b09513308e445dfb4376bb"
+      },
+      {
+        "name": "GetObjectInfo",
+        "description": "[read-only] Reads the repository browser of a package (DEVC), class (CLAS), program (PROG), function group (FUGR) or other repository object, with descriptions and packages when asked. Runs on an ABAP session of its own and answers its result in the call.",
+        "schema": "efc7d449f5b14c9637e888e40d2c54b037a29ddb26df86efa7704e7c90c098bc"
+      },
+      {
+        "name": "GetInactiveObjects",
+        "description": "[read-only] Reads the inactive ABAP objects of the system: classes (CLAS), tables (TABL), CDS views (DDLS) and other objects changed and awaiting activation. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "55b092b95e52ca4c7be473ebfaaae2c25c5152427a19cb78ac6904758e56d248"
+      },
+      {
+        "name": "GetAdtTypes",
+        "description": "[read-only] Reads the repository object types the ABAP system knows, by their type codes. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "36bfcde857ee2f7d6420ea56589d0631e0db41ccc0b8713a121dec11a7fdf6a0"
+      },
+      {
+        "name": "GetObjectStructure",
+        "description": "[read-only] Reads the structure of an ABAP repository object, such as a CDS view (DDLS): its parts and their parts, down to the last level. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "39ffabf2cbb4013622634312844def3c1d43eaa625777ee99d6d013eabc768fa"
+      },
+      {
+        "name": "GetObjectOutline",
+        "description": "[read-only] Reads ABAP object components and their source locations. Filters require view \"parts\". When view is absent and element_types is absent and element_name is absent and parent is absent, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "9eb2b5a520069e796d096e3d4ad928ec2509cfe4131dad0bfec28acc9b22f5ef"
+      },
+      {
+        "name": "GetSourcePart",
+        "description": "[read-only] Reads selected ABAP source elements or ranges. Copy targets from the outline parts view. An event handler that crosses an include is read through its includes, in reading order, when the call reads the active version of a whole element.",
+        "schema": "c7db6d3175b84dc40164b317921bd70707538c5e48d685f89083127218fd68ef"
+      },
+      {
+        "name": "GetObjectNodeFromCache",
+        "description": "[read-only] Reads one repository object the last objects listing named, by its type, name and technical name, with the content at its URI in the active version.",
+        "schema": "042a78a9b2305aaa636d1a41b13eb66b7424666e902cc5da6d442bf5d9c6f072"
+      },
+      {
+        "name": "DescribeByList",
+        "description": "[read-only] Describes several ABAP repository objects named in one call, each by its name and, when known, its type. Runs on an ABAP session of its own and answers its result in the call.",
+        "schema": "3b61920d82894285ccccce1196f998e1286da8c6c098c5f665590469cefa42cf"
+      },
+      {
+        "name": "GetPackageTree",
+        "description": "[read-only] Reads the whole hierarchy of one or more ABAP packages (DEVC): each package with its subpackages and their objects, down to the last level. Runs on an ABAP session of its own and answers its result in the call.",
+        "schema": "80ed63656b6f70cfdadedc55af75608c4f9625231a7c2cc1c0657b3ab8be0df4"
+      },
+      {
+        "name": "RuntimeCreateProfilerTraceParameters",
+        "description": "Creates the parameters of an ABAP profiler trace, scheduling it for a later profiled run of a class (CLAS) or a report (PROG).",
+        "schema": "41c5bf69333384fb9363ffc8752c0723619d8f337b59d82ae88b5401367454ae"
+      },
+      {
+        "name": "RuntimeRunClass",
+        "description": "Runs an ABAP class (CLAS) implementing if_oo_adt_classrun and gives its console output, under the ABAP profiler when asked.",
+        "schema": "c878b2803a20705bc4bae64a6cff0f2479ccdbc815d30a016818ea688087c6b0"
+      },
+      {
+        "name": "RuntimeRunProgram",
+        "description": "Runs an ABAP report (PROG) and gives its output, under the ABAP profiler when asked.",
+        "schema": "31acd0b9b6ed2eeda7870643cfcba6e638d01c6d69294575b08c64344fbe906e"
+      },
+      {
+        "name": "ActivateObjects",
+        "description": "Activates several ABAP repository objects of any type together in one activation, such as domains (DOMA), data elements (DTEL) and tables (TABL) at once.",
+        "schema": "ad5fb0e8e9b08607cf3799fdca40de8258fa44990eb91207c5a9ae144d318a76"
+      },
+      {
+        "name": "ActivateDomain",
+        "description": "Activates an ABAP domain (DOMA), so its inactive version is in force.",
+        "schema": "83f4cfd40584d05e8d6fa2c430404cd9102deb584235daff0b56e7b405e42d8d"
+      },
+      {
+        "name": "ActivateTableType",
+        "description": "Activates an ABAP table type (TTYP), so its inactive version is in force.",
+        "schema": "cff46e77dca5e78f14b2ab612f36b0bca09aef15a829c7779442d44d9a32d45b"
+      },
+      {
+        "name": "ActivateDataElement",
+        "description": "Activates an ABAP data element (DTEL), so its inactive version is in force.",
+        "schema": "c99b7b41082277bfc0715906fbb50ed745e9174aa46fd41e2f0f823cf9f97ee5"
+      },
+      {
+        "name": "ActivateTable",
+        "description": "Activates an ABAP database table (TABL), so its inactive version is in force.",
+        "schema": "49e45d3ed53681ddc58f410a31d530c05eefbb448ff65f0774db3ce3c3d35c93"
+      },
+      {
+        "name": "ActivateStructure",
+        "description": "Activates an ABAP structure (TABL), so its inactive version is in force.",
+        "schema": "e72a08376559d0ec3b3ab7b245efeed2ca49c709b2a23789cd8f6142922ee640"
+      },
+      {
+        "name": "ActivateDdl",
+        "description": "Activates a CDS view (DDLS), so its inactive version is in force.",
+        "schema": "74e295d20fc37b9a4419672c7313db73b2789bff5c2fc2b61e27d40bce51f47c"
+      },
+      {
+        "name": "ActivateClass",
+        "description": "Activates an ABAP class (CLAS), so its inactive version is in force.",
+        "schema": "63c95d89d3ef3a8a16e90feadaf9a6a88d5019b8d285807fa9f3cc9771c633ac"
+      },
+      {
+        "name": "ActivateInterface",
+        "description": "Activates an ABAP interface (INTF), so its inactive version is in force.",
+        "schema": "df57d888567214d963fe8a4b762e31c5070d9d4f678a4ff3c5599b1388424656"
+      },
+      {
+        "name": "ActivateProgram",
+        "description": "Activates an ABAP program (report (PROG)), so its inactive version is in force.",
+        "schema": "8c5a3200c660cf06f8426167744295cea7dccea1a9ea4490b325f78f01d6aef7"
+      },
+      {
+        "name": "ActivateInclude",
+        "description": "Activates an ABAP include (PROG), so its inactive version is in force.",
+        "schema": "957ff1fa53513ad41aca95c7e6cf20380cc514aac24f1dbdb1125cd5fcb01553"
+      },
+      {
+        "name": "ActivateTypeGroup",
+        "description": "Activates an ABAP type group, so its inactive version is in force.",
+        "schema": "c2ea68064d1ef2a9206cc0d8d680e1e048004b1fb0f77f7f300896835e756b02"
+      },
+      {
+        "name": "ActivateFunctionModule",
+        "description": "Activates an ABAP function module (FUGR) of a function group (FUGR), so its inactive version is in force.",
+        "schema": "1e40678da852e40bb2686c75150b7ef9a008a259bced52c10f7a6012889e8b49"
+      },
+      {
+        "name": "ActivateFunctionGroup",
+        "description": "Activates an ABAP function group (FUGR), so its inactive version is in force.",
+        "schema": "339b399f42996126b203fc0be9377518e0bbe01bd1ed8217b4b06a1e84e8bbb7"
+      },
+      {
+        "name": "ActivateBehaviorDefinition",
+        "description": "Activates a RAP behavior definition (BDEF), so its inactive version is in force.",
+        "schema": "d5531364ca2a67e785047b53b2dccb8d53b235f6704cbd5bc64c9e9ee6c6703f"
+      },
+      {
+        "name": "ActivateMetadataExtension",
+        "description": "Activates a CDS metadata extension (DDLX), so its inactive version is in force.",
+        "schema": "42d004c93c1aef0612b745131d5ffb5e5106aec211d7be18408d046b5396a31a"
+      },
+      {
+        "name": "ActivateServiceDefinition",
+        "description": "Activates a service definition (SRVD), so its inactive version is in force.",
+        "schema": "7b9ac8781583cbde419986e776cc9cebb9cb0f3d55eb7dccc2fc4581dc19c705"
+      },
+      {
+        "name": "ActivateServiceBinding",
+        "description": "Activates an OData service binding (SRVB), so its inactive version is in force.",
+        "schema": "e4436e40a351d1eea494b341ea8c5ecc938a96957f1c695b4312f6cb9b0eea83"
+      },
+      {
+        "name": "CreatePackage",
+        "description": "Creates a new ABAP package (DEVC) under a super package, with its type, software component, transport layer and description.",
+        "schema": "7441b5763685d3849cd7699c8808997b52faa36947c12efeded27e91cf077d00"
+      },
+      {
+        "name": "UpdatePackage",
+        "description": "Updates the description of an existing ABAP package (DEVC), recorded in the transport given.",
+        "schema": "4fcfdc8b515b8f93d05ff48052ffb35361d219ce5d439acee0169faa59c68a2f"
+      },
+      {
+        "name": "DeletePackage",
+        "description": "Deletes an ABAP package (DEVC), recorded in the transport given.",
+        "schema": "444d7f500002b2b361d2987fa6f4afcc45f8482677489a5adf906e28dece6ead"
+      },
+      {
+        "name": "GetPackage",
+        "description": "[read-only] Reads an ABAP package (DEVC) at the version asked. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "19ba3d168ece261a707325a56ed6caeaa19ad4e596e86495853e283cc0b39f03"
+      },
+      {
+        "name": "CreateDomain",
+        "description": "Creates an ABAP domain (DOMA), with its data type, length, decimals, conversion exit, value table and fixed values, recorded in the transport given.",
+        "schema": "bd98f515f419d20da3d72e99566e7a298f2c64f889626f068b5ef3abab57ef56"
+      },
+      {
+        "name": "GetDomain",
+        "description": "[read-only] Reads an ABAP domain (DOMA) at the version asked, with its data type, length, output format, value table, fixed values, package (DEVC) and description. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "ce1dd6d3b2d488aab641475d0bacbd919d1f39471bd52619756b5851d94f2585"
+      },
+      {
+        "name": "GetTableType",
+        "description": "[read-only] Reads an ABAP table type (TTYP) at the version asked, with its element type, access, key, package (DEVC) and description. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "a46efc667e4ccb19a945299a331516b3ddcf6211f5aa367def76b861ed35da26"
+      },
+      {
+        "name": "CreateTableType",
+        "description": "Creates an ABAP table type (TTYP), with the type it holds, its access type and primary key, activating it when asked, recorded in the transport given.",
+        "schema": "f3903cee8499b75b63e8eddf190c78d93063e7425b2e0660e04b6707d953ed38"
+      },
+      {
+        "name": "UpdateTableType",
+        "description": "Updates the definition of an existing ABAP table type (TTYP): its description, the type it holds, its access type and primary key, activating it when asked.",
+        "schema": "c217b5a9d663c92a054d4bea7140c2aa10b61fe3c41a23bd89355136d9ba9bc4"
+      },
+      {
+        "name": "DeleteTableType",
+        "description": "Deletes an ABAP table type (TTYP), recorded in the transport given.",
+        "schema": "8190938469deea082936bd9db87e3cc5515f7910b63c8d6a3b6397ce61b83290"
+      },
+      {
+        "name": "CheckTableType",
+        "description": "[read-only] Checks an ABAP table type (TTYP) for errors and warnings.",
+        "schema": "054ddaa5d6882988c49609868cf2a32c3fb01d4680b1a1fd2a7a376cdbdc4325"
+      },
+      {
+        "name": "UpdateDomain",
+        "description": "Updates the data type, length, decimals, conversion exit, value table and fixed values of an existing ABAP domain (DOMA), replacing them whole.",
+        "schema": "98473e8214d9def722132dd128e2d5cd587a66b7d12a1ef4f4b8ebc163e86a54"
+      },
+      {
+        "name": "DeleteDomain",
+        "description": "Deletes an ABAP domain (DOMA), recorded in the transport given.",
+        "schema": "041ad2029abc6aaaf9cde19f641382d94f957051b3e84429038a5ad13af81044"
+      },
+      {
+        "name": "GetMessageClass",
+        "description": "[read-only] Reads an ABAP message class (MSAG): its messages with their numbers and texts, and its master language. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "5b4d70345a687a8837f2100e8829b809419879835c386115d376ec5ac1325612"
+      },
+      {
+        "name": "CreateMessageClass",
+        "description": "Creates an ABAP message class (MSAG), with its description, recorded in the transport given.",
+        "schema": "3610b66f42101c2d8cc6c84621cc5277e990cba12383ff7c61ea83974827bd0b"
+      },
+      {
+        "name": "UpdateMessageClass",
+        "description": "Updates the description of an existing ABAP message class (MSAG), recorded in the transport given.",
+        "schema": "7c925396fa4c628ca348499896be700ad5af0ba746d46498d49520aca00a21fb"
+      },
+      {
+        "name": "DeleteMessageClass",
+        "description": "Deletes an ABAP message class (MSAG) with all its messages, recorded in the transport given.",
+        "schema": "b3dfde09abbd0a691a74dabe94d1149797e24ba5426da4e653fb35657c1c484f"
+      },
+      {
+        "name": "GetMessageClassMessage",
+        "description": "[read-only] Reads one message of an ABAP message class (MSAG) at its active version, with its number, text, self-explanatory and long-text flags, last changer and change time. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "6ed77a6304c128d404e37720c522890a57aa2ec0893bb19df960e8f72c58a9dd"
+      },
+      {
+        "name": "CreateMessageClassMessage",
+        "description": "Creates a message in an existing ABAP message class (MSAG), with its number, text and self-explanatory flag, recorded in the transport given.",
+        "schema": "37717e7428058349e049030652e686b3d084357e13dfbed6b63cd65fe65471d4"
+      },
+      {
+        "name": "UpdateMessageClassMessage",
+        "description": "Updates the text and flags of a message in an ABAP message class (MSAG), creating the message when the class (CLAS) lacks it, recorded in the transport given.",
+        "schema": "104de8290d4e665314b96d5d1147f617e70fe9907249209c65cc863f2c727d76"
+      },
+      {
+        "name": "DeleteMessageClassMessage",
+        "description": "Deletes one message, by its number, from an ABAP message class (MSAG), keeping the class (CLAS) and its other messages.",
+        "schema": "76061c3a0bbd318c733e5a24a20eeae93f863dcf991674f0b5f254d9b05f4343"
+      },
+      {
+        "name": "CreateDataElement",
+        "description": "Creates an ABAP data element (DTEL), typed by a domain (DOMA), a built-in type or a reference, with its labels and search help, recorded in the transport given.",
+        "schema": "70c05527525eac4858b353287f0a42d17ccc6593c72ce4a9d152c9ce45edd170"
+      },
+      {
+        "name": "GetDataElement",
+        "description": "[read-only] Reads an ABAP data element (DTEL) at the version asked, with its domain (DOMA) or built-in type, its labels, search help, package (DEVC) and description. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "3b363ffe65e8089094b75ffd95f04c0eba3126fc22ccae4c15c42eefde4e7334"
+      },
+      {
+        "name": "UpdateDataElement",
+        "description": "Updates the type, labels, search help and SET/GET parameter of an existing ABAP data element (DTEL), replacing them whole and activating it when asked.",
+        "schema": "219769f1c3b7e62ba316fd76d3b90c1dfcfe8eefb7ee66ddacce708a7c76ddda"
+      },
+      {
+        "name": "DeleteDataElement",
+        "description": "Deletes an ABAP data element (DTEL), recorded in the transport given.",
+        "schema": "dc8e9de81af8d6dcfbab37d242535cb9768a59870787f8e7505d307ab0574bd6"
+      },
+      {
+        "name": "CreateTransport",
+        "description": "Creates a workbench or customizing transport with its description, and gives the task SAP creates with it the type asked.",
+        "schema": "507695d6d30d432f28dad1807558535e1fa7429789174ee1e008756a8bc5d06e"
+      },
+      {
+        "name": "CreateTransportTask",
+        "description": "Creates a task of the type asked under an existing transport, owned by the SAP user named.",
+        "schema": "b87ff6de305b9bf4ea7d69c9cb486d947dab0ba7b6f350559109c76195b729be"
+      },
+      {
+        "name": "RemoveTransportObject",
+        "description": "Removes a named object from a transport task, at its position among the task's objects.",
+        "schema": "3ac97dd7541e7e7bc8fb69e3ee7a2634e473fdf420c222273ac481e1e46f4b65"
+      },
+      {
+        "name": "SortAndCompressTransportTask",
+        "description": "Sorts the objects of a transport task and merges its duplicates.",
+        "schema": "0a4743a857d99368cec1c29c69d1adc3bf3daba7339c95a4ff22cd3dba61a431"
+      },
+      {
+        "name": "MoveTransportObjects",
+        "description": "Moves objects from one transport task to another, each at its position in the task it leaves.",
+        "schema": "8dd8014c30b38806c572ed1eb310bbce2f01db424a9bae9a8c576afb093dba91"
+      },
+      {
+        "name": "AddTransportObject",
+        "description": "Adds an existing ABAP object to a transport task, so it travels with the task's transport.",
+        "schema": "59cb4da8c42a6eb0c51d09ef82e8cf3c0d284da924ffc659e7e6afce29c5f715"
+      },
+      {
+        "name": "CreateTable",
+        "description": "Creates an ABAP database table (TABL) by its name, recorded in the transport given.",
+        "schema": "a0ef8d5553b1372b81e9164ed1da8d83ad997612bada03c34ab25fb1ebaccf69"
+      },
+      {
+        "name": "GetTable",
+        "description": "[read-only] Reads an ABAP database table (TABL) at the version asked, with its source code, or its package (DEVC), person responsible and description. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "56e382be8ae0d7610b85b90097396b8da074ede0210ff54d6796989fb39ac0b7"
+      },
+      {
+        "name": "UpdateTable",
+        "description": "Updates the DDL source of an existing ABAP database table (TABL), which defines its key, components and delivery class, activating it when asked.",
+        "schema": "9c4181b217133e025d068d51c56505364fe49b75109e1e0eccc8f8a85e393e8d"
+      },
+      {
+        "name": "UpdateTableSettings",
+        "description": "Updates the technical settings of an existing ABAP database table (TABL), its data class, size category, buffering and logging, each given over the stored one.",
+        "schema": "47b07c623611f0eb93dac30e4cd2911adbd638903c0c02e363691cdf353050ec"
+      },
+      {
+        "name": "UpdateTextElements",
+        "description": "Updates the text elements of an existing ABAP program (PROG), function group (FUGR) or class (CLAS), each part given replacing its stored one, activating the object when asked.",
+        "schema": "f85e5a0736c2fe5fbbd7c4e331367f8c78c330ce605ef312f8339ea4208b262d"
+      },
+      {
+        "name": "DeleteTable",
+        "description": "Deletes an ABAP database table (TABL), recorded in the transport given.",
+        "schema": "daf572304bda42781ec322c938035c87f2cbc3a46c26cf42ef4930d0942c964a"
+      },
+      {
+        "name": "CreateStructure",
+        "description": "Creates an ABAP structure (TABL), with its description, activating it when asked, recorded in the transport given.",
+        "schema": "490e93c27aae1742b8bbd3fa681d7f9155de2fd391c05dbb46ab16f7db64dfb7"
+      },
+      {
+        "name": "GetStructure",
+        "description": "[read-only] Reads an ABAP structure (TABL) at the version asked, with its source code, or its package (DEVC), person responsible and description. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "5fe6dc26ff99b3ecb97752dd4d9e637c907bb02476182062d0434f9476e9d5cc"
+      },
+      {
+        "name": "UpdateStructure",
+        "description": "Updates the DDL source of an existing ABAP structure (TABL), which defines its components, activating it when asked, recorded in the transport given.",
+        "schema": "e93e2661959502fb1dac2f86986d91ab30dd09f7ce329f637c9ebd9bc6f09208"
+      },
+      {
+        "name": "DeleteStructure",
+        "description": "Deletes an ABAP structure (TABL), recorded in the transport given.",
+        "schema": "d7f28a0d2f16a2068b2f81326dd5844eb5c02e7c3154de6146f6e710cc8663c2"
+      },
+      {
+        "name": "CreateDdl",
+        "description": "Creates a CDS view (DDLS) or classic DDL view, with its description, recorded in the transport given.",
+        "schema": "2357da27fec7b566e30f0b58edbfcff0693e59e16f6159023ac737ca3d51aa8a"
+      },
+      {
+        "name": "GetDdl",
+        "description": "[read-only] Reads the current source code of a CDS view (DDLS) or classic DDL view, or its metadata. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "4550649c562a1358c1432d9c63a339995ac8e90151d7c11f1746633becf26d60"
+      },
+      {
+        "name": "UpdateDdl",
+        "description": "Updates the DDL source of an existing CDS view (DDLS) or classic DDL view, activating it when asked, recorded in the transport given.",
+        "schema": "4d84178272ddd24acff489df5f52668c27ba0122eaea0a73d09947df8212c117"
+      },
+      {
+        "name": "DeleteDdl",
+        "description": "Deletes a CDS view (DDLS) or classic DDL view, recorded in the transport given.",
+        "schema": "82cd63762365d89fa6d885b0b3b966bde3bfd5b9ba27a1b483af1c53bdc39c35"
+      },
+      {
+        "name": "CreateServiceDefinition",
+        "description": "Creates a service definition (SRVD) exposing CDS views (DDLS) as an OData service, with its source code when given, activating it when asked.",
+        "schema": "368ebf929e344934c789e0edfedc88a877a5bef4af71d85ec0f914c8abb5e650"
+      },
+      {
+        "name": "GetServiceDefinition",
+        "description": "[read-only] Reads the current source code of a service definition (SRVD), or its metadata. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "a2ef83786280e310371a16037a54bcd3584e188999ae21826f6451a64737747a"
+      },
+      {
+        "name": "UpdateServiceDefinition",
+        "description": "Updates the source code of an existing service definition (SRVD), activating it when asked, recorded in the transport given.",
+        "schema": "5791603a3ac3be915c6daab336441c6b93ab9ebdd38df627f736e8f00ceab4d3"
+      },
+      {
+        "name": "DeleteServiceDefinition",
+        "description": "Deletes a service definition (SRVD), recorded in the transport given.",
+        "schema": "20c70045cb32a39d09590c3557d9cfc1a07eec65cdf9cb6fb75ec26cb8453630"
+      },
+      {
+        "name": "CreateServiceBinding",
+        "description": "Creates an OData V2 or V4 service binding (SRVB), UI or Web API, for a service definition (SRVD), with its service name and version.",
+        "schema": "6248f38049783a6864001eecbb0afacc1565efd13023d125af3c472789cd4fe4"
+      },
+      {
+        "name": "ListServiceBindingTypes",
+        "description": "[read-only] Lists the service binding (SRVB) types the system offers, such as OData V2 and OData V4, in the format asked. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "83c7a5ff7ec154c5916d4649210a095ba3691e40529d4c1c575d5dc2326f84e4"
+      },
+      {
+        "name": "GetServiceBinding",
+        "description": "[read-only] Reads an OData service binding (SRVB) at its active version, with its binding definition, or its package (DEVC), person responsible and description, in the format asked. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "d2063a1090c97773af20a6843d6289ac6d0ebe418e9cb44d5012fff99039aaf3"
+      },
+      {
+        "name": "UpdateServiceBinding",
+        "description": "Updates the publication state of an existing OData service binding (SRVB), publishing or unpublishing its service.",
+        "schema": "d63efcc0b4afff9c08005cc7ffbbdd6ad113f17eab51b83d93bdbb43cb9bb7b4"
+      },
+      {
+        "name": "ValidateServiceBinding",
+        "description": "[read-only] Validates a new OData service binding (SRVB) for a service definition (SRVD), in the package (DEVC) and version given, by SAP's transport check of its name and package.",
+        "schema": "8ac41b37ff6fd07e74d0c4e64e863a522b4ecb9e140f4da1ecdc9da1e31714b8"
+      },
+      {
+        "name": "DeleteServiceBinding",
+        "description": "Deletes an OData service binding (SRVB), recorded in the transport given.",
+        "schema": "6db75bbdbc1ec314d0683b0b14175160a1843b2af5f9ad638a6467718d6114e8"
+      },
+      {
+        "name": "GetClass",
+        "description": "[read-only] Reads the current source code of an ABAP class (CLAS), or its metadata. The local definitions, local types and implementations, local macros and local test classes of the class have read tools of their own. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "d85c88f6dc3ec596ea8c77288c1d2bf2802f5f216d29dd6e01cf471f4b89e7f4"
+      },
+      {
+        "name": "CreateClass",
+        "description": "Creates an ABAP class (CLAS), with its description, its superclass and its FINAL and CREATE PROTECTED settings, recorded in the transport given.",
+        "schema": "abd555b51ab4b6f1484f4d076b201e2725f04221e5ec83956ec9c1dfddc9aa53"
+      },
+      {
+        "name": "UpdateClass",
+        "description": "Updates the source code of an existing ABAP class (CLAS), activating it when asked, recorded in the transport given.",
+        "schema": "c973806664d9ed8e04ca6f323759537dd7056539b93f8901922ef76c35c58a4f"
+      },
+      {
+        "name": "DeleteClass",
+        "description": "Deletes an ABAP class (CLAS), recorded in the transport given.",
+        "schema": "31c7afa3faf85c5267d283491b1204242a0483fd38680e1017ffd34276431d0b"
+      },
+      {
+        "name": "CreateUnitTest",
+        "description": "Creates the ABAP Unit test classes of an ABAP class (CLAS) from the test class source given, as its local test classes, and activates the class.",
+        "schema": "847302455085486e853fe019d902ec89b74be1238290a0d18b8a39e2fbdfa13d"
+      },
+      {
+        "name": "RunUnitTest",
+        "description": "Runs the ABAP Unit tests of an ABAP class (CLAS), waiting for the result or giving the run's id at once.",
+        "schema": "46960f644b05f3f5252a1b378f1852a1f91dbfbb8b244eeffd280b0e2b35f0b4"
+      },
+      {
+        "name": "GetUnitTestResult",
+        "description": "[read-only] Reads the result of an ABAP Unit test run by its id, waiting while the run goes on.",
+        "schema": "7ec92bc37fdb6155e7355ead61ac1d601e377e4e464181da89ef7bda9fe6c8cb"
+      },
+      {
+        "name": "UpdateUnitTest",
+        "description": "Updates the ABAP Unit test classes of an ABAP class (CLAS) from the test class source given, activating the class, recorded in the transport given.",
+        "schema": "3e15d51984032535e9119a1328bbc43e30a24c677b205648a9376361fb2c6e75"
+      },
+      {
+        "name": "DeleteUnitTest",
+        "description": "Deletes the ABAP Unit test classes of an ABAP class (CLAS), keeping the class.",
+        "schema": "5d52a8986ce85c4ebb0d83e625ade66b6186c229b524aa4789c496907b298cf7"
+      },
+      {
+        "name": "CreateCdsUnitTest",
+        "description": "Creates an ABAP Unit test class for a CDS view (DDLS), from the test class source given, once the view supports CDS test doubles.",
+        "schema": "4c7b2587c140066540f5cd43e33513afe64bf70323ca0ba6f0cb7c21b7b6d152"
+      },
+      {
+        "name": "UpdateCdsUnitTest",
+        "description": "Updates the ABAP Unit test classes of a CDS view (DDLS) test class from the test class source given, activating it, recorded in the transport given.",
+        "schema": "1ba2369acabdb6fc81bacdc9a7c75328a042b130046994f73e91b85ebbc062ba"
+      },
+      {
+        "name": "DeleteCdsUnitTest",
+        "description": "Deletes a CDS view (DDLS) test class, with the ABAP Unit test classes it holds.",
+        "schema": "cbea97e40c02e621dbab04859270f9e6a169148c7d506f95a31414540e3b03fa"
+      },
+      {
+        "name": "RunCdsUnitTest",
+        "description": "Runs the ABAP Unit tests of a CDS view (DDLS) test class, waiting for the result or giving the run's id at once.",
+        "schema": "12a10efa1112a02e99584b95faeaae90ba66b436f69e47a93c87df1315c16b32"
+      },
+      {
+        "name": "CreateProgramUnitTest",
+        "description": "Creates the ABAP Unit test classes of an ABAP report (PROG) from the test class source given, in a test include of the report, and activates the report.",
+        "schema": "4d6d2eb847fe36dfcbf223f26de4ccfc7b7d40a4e91ff5a0004d0a67727cfa18"
+      },
+      {
+        "name": "UpdateProgramUnitTest",
+        "description": "Updates the ABAP Unit test classes of an ABAP report (PROG) from the test class source given, activating the report, recorded in the transport given.",
+        "schema": "9c3b907c6feab59fc7ce5b6ebc0f408c2f8b7bd58a8cb3468195527f295bfbd2"
+      },
+      {
+        "name": "RunProgramUnitTest",
+        "description": "Runs the ABAP Unit tests of an ABAP report (PROG), waiting for the result or giving the run's id at once.",
+        "schema": "dfa52d5bf1fd521955e5dc3e5f8638637466af0d649cecd4782045bd5e5c0233"
+      },
+      {
+        "name": "CreateFunctionGroupUnitTest",
+        "description": "Creates the ABAP Unit test classes of an ABAP function group (FUGR) from the test class source given, in a test include activated with the group.",
+        "schema": "361e0c2b35dd53428fb7a9c2fcd74acc33c0d72baaca52a85abb2f23d5378367"
+      },
+      {
+        "name": "UpdateFunctionGroupUnitTest",
+        "description": "Updates the ABAP Unit test classes of an ABAP function group (FUGR) from the test class source given, activating the group, recorded in the transport given.",
+        "schema": "13e662e63ddb665b2afbe2c79dd7593ab4d9b2e1c5ccd3fd05d05e0332b303da"
+      },
+      {
+        "name": "RunFunctionGroupUnitTest",
+        "description": "Runs every ABAP Unit test of a function group (FUGR), waiting for the result or giving the run's id at once.",
+        "schema": "4f725b60c7afaac71a75d21be9b1e6467b9831599842192f2e8d4bf96b826b7f"
+      },
+      {
+        "name": "RunFunctionModuleUnitTest",
+        "description": "Runs the ABAP Unit tests of the function group (FUGR) holding a function module (FUGR), waiting for the result or giving the run's id at once.",
+        "schema": "a193f98563fd2b6a5e60d98e9518b30b2825a9cae350e70f5e039a94206b2497"
+      },
+      {
+        "name": "RunAbapUnit",
+        "description": "Runs the ABAP Unit tests of a class (CLAS), report (PROG), function group (FUGR), function module's group, CDS view (DDLS), package (DEVC), waiting for the result or giving the run's id at once.",
+        "schema": "0583331db00a0ecdd9a06f2bc2a5c35693148c3da9ca0f6801adf51c6f2fb439"
+      },
+      {
+        "name": "GetLocalTestClass",
+        "description": "[read-only] Reads the local test classes of an ABAP class (CLAS).",
+        "schema": "01c0417cad3116c7a27166c6e92aa2e359b47a613f8cfc9410eeb64885ea3762"
+      },
+      {
+        "name": "UpdateLocalTestClass",
+        "description": "Updates the local test classes of an existing ABAP class (CLAS), activating the class when asked, recorded in the transport given.",
+        "schema": "be779c800351eb454d9135f741c351210e23bfbb4fc127ac82539b4e8ec79eca"
+      },
+      {
+        "name": "DeleteLocalTestClass",
+        "description": "Deletes the local test classes of an ABAP class (CLAS), activating the class when asked.",
+        "schema": "7023ecd9d201ceb3afae961a4e1d531144844e117c11c10e60b6f2d157c431e1"
+      },
+      {
+        "name": "GetLocalTypes",
+        "description": "[read-only] Reads the local types and implementations of an ABAP class (CLAS).",
+        "schema": "01c0417cad3116c7a27166c6e92aa2e359b47a613f8cfc9410eeb64885ea3762"
+      },
+      {
+        "name": "UpdateLocalTypes",
+        "description": "Updates the local types of an existing ABAP class (CLAS), activating the class when asked, recorded in the transport given.",
+        "schema": "4d9f12779a42eab54eda22fbfa9597acfe89f0c5ee48126ac8f8263056d6250e"
+      },
+      {
+        "name": "DeleteLocalTypes",
+        "description": "Deletes the local types of an ABAP class (CLAS), activating the class when asked.",
+        "schema": "dfdd13213f429f183b88f310fe70e4087086b49d47802c2ce2862300c108557d"
+      },
+      {
+        "name": "GetLocalDefinitions",
+        "description": "[read-only] Reads the local definitions of an ABAP class (CLAS).",
+        "schema": "01c0417cad3116c7a27166c6e92aa2e359b47a613f8cfc9410eeb64885ea3762"
+      },
+      {
+        "name": "UpdateLocalDefinitions",
+        "description": "Updates the local definitions of an existing ABAP class (CLAS), activating the class when asked, recorded in the transport given.",
+        "schema": "cc97d2729dca6d67cfd3734f63f3bb196ae1952307d6b17c32e7c68c78511ec5"
+      },
+      {
+        "name": "DeleteLocalDefinitions",
+        "description": "Deletes the local definitions of an ABAP class (CLAS), activating the class when asked.",
+        "schema": "dfdd13213f429f183b88f310fe70e4087086b49d47802c2ce2862300c108557d"
+      },
+      {
+        "name": "GetLocalMacros",
+        "description": "[read-only] Reads the local macros of an ABAP class (CLAS).",
+        "schema": "01c0417cad3116c7a27166c6e92aa2e359b47a613f8cfc9410eeb64885ea3762"
+      },
+      {
+        "name": "UpdateLocalMacros",
+        "description": "Updates the local macros of an existing ABAP class (CLAS), activating the class when asked, recorded in the transport given.",
+        "schema": "eb5c014f3062358cc2337ce48fd9d775245ffeea5cbe59261a6f90440138f737"
+      },
+      {
+        "name": "DeleteLocalMacros",
+        "description": "Deletes the local macros of an ABAP class (CLAS), activating the class when asked.",
+        "schema": "dfdd13213f429f183b88f310fe70e4087086b49d47802c2ce2862300c108557d"
+      },
+      {
+        "name": "CreateInclude",
+        "description": "Creates an ABAP include (PROG), with its description and the comment header SAP writes into it, recorded in the transport given.",
+        "schema": "a818cdd0e9faaf92243c8dc8e860c305127221837ea17818b311e470e6eb6927"
+      },
+      {
+        "name": "UpdateInclude",
+        "description": "Updates the source code of an existing ABAP include (PROG), activating it when asked, recorded in the transport given.",
+        "schema": "dc3f9bcd013d407df7c84de52622755088e2ac0fe629ca578d8e6593682b6a49"
+      },
+      {
+        "name": "UpdateIncludeMetadata",
+        "description": "Updates the stored metadata of an existing ABAP include (PROG), replacing it whole, recorded in the transport given.",
+        "schema": "efceaccdcc4996678c6295e61dea4e5198958d881ca7e3b46489c7142aa77f2a"
+      },
+      {
+        "name": "UpdateSourcePart",
+        "description": "Updates ABAP source in parts by unified diffs. Copy include, source_hash and include-relative first_line/last_line from the source-part read; for inactive use the last update's hash; reread on source_changed.",
+        "schema": "fc98318bb1f0b48987dafb44fb6bae89ad0fa9284e0d8456a8c1cede5bd9f88f"
+      },
+      {
+        "name": "DeleteInclude",
+        "description": "Deletes an ABAP include (PROG), recorded in the transport given.",
+        "schema": "85bd4632be7da7c4a86ebe9bfd28175806efee4a69c59922ea0e2a4d6bf7bef6"
+      },
+      {
+        "name": "CreateTypeGroup",
+        "description": "Creates an ABAP type group, with its description; SAP writes its first statement into it, recorded in the transport given.",
+        "schema": "829b504356a09f201832d558a79fef38ff8fc62e25acd28d31cd81f3a6d293f8"
+      },
+      {
+        "name": "UpdateTypeGroup",
+        "description": "Updates the source code of an existing ABAP type group, activating it when asked, recorded in the transport given.",
+        "schema": "a0482be47837f8a2ed16cc1f65bf9e38d2f78c54189d7f32d1c8d3a5767de450"
+      },
+      {
+        "name": "DeleteTypeGroup",
+        "description": "Deletes an ABAP type group, recorded in the transport given.",
+        "schema": "e5329bb5cf1f037f34e48b45b0e0f5203bb55f0ba16bbc690c3219b6306575b2"
+      },
+      {
+        "name": "CreateProgram",
+        "description": "Creates an executable ABAP program (PROG) or report, with its description and application area, recorded in the transport given.",
+        "schema": "57a109787f0941b72a67353f8905d92d7b5a75da207958e16b90be667e0d9663"
+      },
+      {
+        "name": "GetProgram",
+        "description": "[read-only] Reads the current source code of an ABAP program (PROG) or report, on ABAP Cloud one of SAP's standard programs, or its metadata. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "1709c768ce2c919b37e1544399db71c4e0d02a3ec6f15f928edd17af6ee0098f"
+      },
+      {
+        "name": "UpdateProgram",
+        "description": "Updates the source code of an existing ABAP program (PROG) or report, activating it when asked, recorded in the transport given.",
+        "schema": "d928c74263fc1d3f3bee570114eb56677874b1a617b98b0064f20500565523c6"
+      },
+      {
+        "name": "DeleteProgram",
+        "description": "Deletes an ABAP program (PROG) or report, recorded in the transport given.",
+        "schema": "3cbb4d1666a3cc662d6f48f2027ce3d7b491227cf432973e9eab41ae88a817a1"
+      },
+      {
+        "name": "CreateInterface",
+        "description": "Creates an ABAP interface (INTF), with its description, recorded in the transport given.",
+        "schema": "7f260385f5dfd519f7fc02328510c22472b6ffe45deb42ce0b5be6b5412b923d"
+      },
+      {
+        "name": "GetInterface",
+        "description": "[read-only] Reads the current source code of an ABAP interface (INTF), or its metadata. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "ddeb73706d4cedfdff712729d50b9c5e594a962e7e216f955db4dc2cf17ebd3b"
+      },
+      {
+        "name": "UpdateInterface",
+        "description": "Updates the source code of an existing ABAP interface (INTF), activating it when asked, recorded in the transport given.",
+        "schema": "615a870ef6c0249f2b68e1a1712cbf884edde7168e71868717e2841e669546c7"
+      },
+      {
+        "name": "DeleteInterface",
+        "description": "Deletes an ABAP interface (INTF), recorded in the transport given.",
+        "schema": "7ee9398bd86b95e37428682aac09f3baf2595688df2c7584c4518e33d1d59f25"
+      },
+      {
+        "name": "CreateFunctionGroup",
+        "description": "Creates an ABAP function group (FUGR), with its description, activating it when asked, recorded in the transport given.",
+        "schema": "43ad5b348b817933860ca29aece4508b6ef598a885301d7e8bf3f0d9096b610b"
+      },
+      {
+        "name": "GetFunctionGroup",
+        "description": "[read-only] Reads the source of an ABAP function group (FUGR) — its main program (PROG), the function pool that includes the group's TOP and function-module includes (PROG) — or its metadata. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "9c3399ce56b65ded03850ad3d9e483e927949049df0f4c71701d1d0ebe3755a8"
+      },
+      {
+        "name": "UpdateFunctionGroup",
+        "description": "Updates the description of an existing ABAP function group (FUGR), recorded in the transport given.",
+        "schema": "4bdb6650a1c76040b8f301999b2d5f3a64fa8541c8088699428e96131a22c5ef"
+      },
+      {
+        "name": "DeleteFunctionGroup",
+        "description": "Deletes an ABAP function group (FUGR), recorded in the transport given.",
+        "schema": "3286e01084e2826c2d93d1c5ae50f0236283bbd006eff6f498de1cc291918234"
+      },
+      {
+        "name": "CreateFunctionModule",
+        "description": "Creates an ABAP function module (FUGR) in an existing function group (FUGR), with its description, recorded in the transport given.",
+        "schema": "4bd90bd2ec5a1d3af25aae8764c4395bc97c0949ae085eb8fec38c3d5f0b06e9"
+      },
+      {
+        "name": "GetFunctionModule",
+        "description": "[read-only] Reads the current source code of an ABAP function module (FUGR), BAPI and RFC-enabled ones too, with its parameter signature, or its metadata. When part is metadata, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "9bedbf233fe2a49ab0501d5366e9236a7f1e3c613738d0039fc0465df5b51442"
+      },
+      {
+        "name": "UpdateFunctionModule",
+        "description": "Updates the source code of an existing ABAP function module (FUGR) in its function group (FUGR), activating it when asked, recorded in the transport given.",
+        "schema": "36052d5d828e770daf23bf1ad416aa504f2896091378e8afa66745fa4267ab3f"
+      },
+      {
+        "name": "DeleteFunctionModule",
+        "description": "Deletes an ABAP function module (FUGR), recorded in the transport given.",
+        "schema": "5240749fe1da3a404fc227e006238f2f7514e45b1c8d7ad8dd692c3ca5e6497f"
+      },
+      {
+        "name": "CreateFunctionInclude",
+        "description": "Creates an include (FUGR) in an existing ABAP function group (FUGR), with its description, recorded in the transport given.",
+        "schema": "bf97f93477f30a8a9bd8d1df2d242f4134cfe21e0d0dea29d55a62d5fb8d7dcc"
+      },
+      {
+        "name": "UpdateFunctionInclude",
+        "description": "Updates the source code of an existing include (FUGR) of an ABAP function group (FUGR), activating it when asked.",
+        "schema": "40c1d52f3f921a15d164d73f3df82cbc72cabd471528e9261ef581b69d9113f4"
+      },
+      {
+        "name": "DeleteFunctionInclude",
+        "description": "Deletes an include (FUGR) of an ABAP function group (FUGR), recorded in the transport given.",
+        "schema": "906f2d54ba6e9df9831edd714f028e622695f54cb70bf51e679c2f7e927d8a1e"
+      },
+      {
+        "name": "CreateBehaviorDefinition",
+        "description": "Creates a managed, unmanaged, abstract or projection RAP behavior definition (BDEF) for a root entity, recorded in the transport given.",
+        "schema": "de0c2c30a01fbce32559869ba96f0e9629aea7c0d592fd3db86dae0a71b24d5a"
+      },
+      {
+        "name": "GetBehaviorDefinition",
+        "description": "[read-only] Reads the current source code of a RAP behavior definition (BDEF), or its metadata. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "4a8ee40c9d37271bef6844fbae733aba51c16473552f93d043f6a92079703bfd"
+      },
+      {
+        "name": "UpdateBehaviorDefinition",
+        "description": "Updates the source code of an existing RAP behavior definition (BDEF), activating it when asked, recorded in the transport given.",
+        "schema": "e20d943d9bc7c6146d85868e31459bb04eda5e7eb7e464dd1804866eff8d0da6"
+      },
+      {
+        "name": "DeleteBehaviorDefinition",
+        "description": "Deletes a RAP behavior definition (BDEF), recorded in the transport given.",
+        "schema": "0a60b95741dd8dabf0ec0800a6e90a7b3dd45e298c3881b0640f73969d788ddf"
+      },
+      {
+        "name": "CreateBehaviorImplementation",
+        "description": "Creates the RAP behavior implementation class (CLAS) of a behavior definition (BDEF), with its description, recorded in the transport given.",
+        "schema": "5de1306950fba1a2499ab452768f546e645a3f4b599403218f51ce2ec6ae58d7"
+      },
+      {
+        "name": "GetBehaviorImplementation",
+        "description": "[read-only] Reads the current source code of a RAP behavior implementation class (CLAS), or its metadata. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "aa41636ac10128a54c13698fe2e6de0febbab4aa90efb0306504222442381f76"
+      },
+      {
+        "name": "UpdateBehaviorImplementation",
+        "description": "Updates the implementations of an existing RAP behavior implementation class (CLAS), activating it when asked, recorded in the transport given.",
+        "schema": "971b5b8e1fbf4daa6b0f9cfb598e13e3e5b2bc0ed4d9d74bd7dc072d904d3714"
+      },
+      {
+        "name": "DeleteBehaviorImplementation",
+        "description": "Deletes a RAP behavior implementation class (CLAS), recorded in the transport given.",
+        "schema": "88d76150eaf1f33cce52255cdbafb72a0dea9d6dc6805d1564c0c27e4f216249"
+      },
+      {
+        "name": "CreateMetadataExtension",
+        "description": "Creates a CDS metadata extension (DDLX), with its description, activating it when asked, recorded in the transport given.",
+        "schema": "9e186c30bff384d68b992a9bf55605e24768ee83d50add8f929870be138b5d1b"
+      },
+      {
+        "name": "GetMetadataExtension",
+        "description": "[read-only] Reads the current source code of a CDS metadata extension (DDLX), or its metadata. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "12b64f8cc5b75eb75c6d2ff0f563abaf824e87bbb707dbf6a5acb8c406095edf"
+      },
+      {
+        "name": "UpdateMetadataExtension",
+        "description": "Updates the source code of an existing CDS metadata extension (DDLX), activating it when asked, recorded in the transport given.",
+        "schema": "c2c5240a898f7085f2c4cb4ef22bf8b0277300d37f3e41ca85855fd3ad8a3e37"
+      },
+      {
+        "name": "DeleteMetadataExtension",
+        "description": "Deletes a CDS metadata extension (DDLX), recorded in the transport given.",
+        "schema": "f4da380888adeeefb3651340a4c2ad633d0a30c5cdcde47d40b165b7d719468f"
+      },
+      {
+        "name": "CheckBehaviorDefinition",
+        "description": "[read-only] Checks the syntax of a RAP behavior definition (BDEF).",
+        "schema": "9743b4549d18d3a1865713a85da7e41b593d8ebdee4e713df3edec379bd606bc"
+      },
+      {
+        "name": "CheckClass",
+        "description": "[read-only] Checks the syntax of an ABAP class (CLAS) as stored or as the source given.",
+        "schema": "a0856847bf282d644bae1b3650b4117e2f16bf5be413890c6dabe596df5d2ae6"
+      },
+      {
+        "name": "CheckDataElement",
+        "description": "[read-only] Checks the syntax of an ABAP data element (DTEL).",
+        "schema": "b1865978c6d2411387d1e994071ec1529f40644718478b4883dcb8aefdbafb04"
+      },
+      {
+        "name": "CheckDomain",
+        "description": "[read-only] Checks the syntax of an ABAP domain (DOMA).",
+        "schema": "498e2ff7032ce1ca22df7604d570f5b953334cc680bceee88caabcc8daf78b90"
+      },
+      {
+        "name": "CheckFunctionGroup",
+        "description": "[read-only] Checks the syntax of an ABAP function group (FUGR).",
+        "schema": "49fd00acd42e8cb0d84f13c7dfa01a89a89e6464b339d9e0fd64165c6b2eda83"
+      },
+      {
+        "name": "CheckFunctionModule",
+        "description": "[read-only] Checks the syntax of an ABAP function module (FUGR) of a function group (FUGR).",
+        "schema": "584caff04a72518c74f72a5e0deedec44a86b2fce545d63d3e48a3ee523cb6c7"
+      },
+      {
+        "name": "CheckInterface",
+        "description": "[read-only] Checks the syntax of an ABAP interface (INTF).",
+        "schema": "3fd53c59814c132e1d3f5278915c03fdc6d613eac5109cc0cad76972af66a0a1"
+      },
+      {
+        "name": "CheckMetadataExtension",
+        "description": "[read-only] Checks the syntax of a CDS metadata extension (DDLX).",
+        "schema": "8fbe503f14d29f21ac9ff77fe9b55e9c64ff49c4968a6c36d4b51832ca08d2e1"
+      },
+      {
+        "name": "CheckPackage",
+        "description": "[read-only] Checks the syntax of an ABAP package (DEVC).",
+        "schema": "276aa0b74caf6dc6c588a43ed7dc18038ef5155ea742c59b3817fc2c756ca41f"
+      },
+      {
+        "name": "CheckProgram",
+        "description": "[read-only] Checks the syntax of an ABAP program (PROG) or report.",
+        "schema": "a5db5b44209c3b7aa09616fdfce54aa05aa1340af2b1ed832cb1494d7fe0fea8"
+      },
+      {
+        "name": "CheckStructure",
+        "description": "[read-only] Checks the syntax of an ABAP structure (TABL) as stored or as the source given.",
+        "schema": "2283516f0d1d793aa1b032b82c47d5e79296e21b940bd021118530a50c3dc8ac"
+      },
+      {
+        "name": "CheckTable",
+        "description": "[read-only] Checks the syntax of an ABAP database table (TABL) as stored or as the source given.",
+        "schema": "6d1a8bacb697b7840f6e39cbe63785196cbb6500dba645483e3dcb9ead0c2c91"
+      },
+      {
+        "name": "CheckDdl",
+        "description": "[read-only] Checks the syntax of a CDS view (DDLS) as stored or as the source given.",
+        "schema": "11adfc40180a91a18ed51a6d4e1126c93f4ffe65df3a5b0b696d75dd5799e42b"
+      },
+      {
+        "name": "GetClassVersions",
+        "description": "[read-only] Reads the version history of an ABAP class (CLAS).",
+        "schema": "e12a0b30aaf5d603dc65256ef57f2e6f13b736bd2265d4059c7884db8126cb38"
+      },
+      {
+        "name": "GetClassVersionSource",
+        "description": "[read-only] Reads an older version of the source code of an ABAP class (CLAS) from its version history.",
+        "schema": "6afaacbe1e372b8e438f6cf2d6a7a7b2c1e2e0e5bdd1b3eaf5a00a27e57759cc"
+      },
+      {
+        "name": "GetClassVersionDiff",
+        "description": "[read-only] Reads two versions of the same ABAP class (CLAS) from its version history and compares them.",
+        "schema": "0de56816182a497e3a766e4e7f4bb1277454b58891c1731476f22ec4a7b11712"
+      },
+      {
+        "name": "GetProgramVersions",
+        "description": "[read-only] Reads the version history of an ABAP program (PROG), on ABAP Cloud one of SAP's standard programs.",
+        "schema": "1569f80ef24d87ecffcd240bcc0c22554a9e0157401e65e3a99959d713dcd200"
+      },
+      {
+        "name": "GetProgramVersionSource",
+        "description": "[read-only] Reads an older version of the source code of an ABAP program (PROG), on ABAP Cloud one of SAP's standard programs from its version history.",
+        "schema": "d0edc3b54ca03bdc6214a38777e007d1538e1a41c54024932895c5e43ec3ebea"
+      },
+      {
+        "name": "GetProgramVersionDiff",
+        "description": "[read-only] Reads two versions of the same ABAP program (PROG) from its version history and compares them.",
+        "schema": "bbdc27d23287507abc81daed666c6c2f36d15dfa492d243c28daf608032adbe1"
+      },
+      {
+        "name": "GetInterfaceVersions",
+        "description": "[read-only] Reads the version history of an ABAP interface (INTF).",
+        "schema": "8b1252e725238552c42706ca28bd88954ad57acb128cfaeeb5e74e0442b954d4"
+      },
+      {
+        "name": "GetInterfaceVersionSource",
+        "description": "[read-only] Reads an older version of the source code of an ABAP interface (INTF) from its version history.",
+        "schema": "8aa798e38f6c8674161c2ab65f61b33811865d045fce8cdc490c05a6dd9de8f1"
+      },
+      {
+        "name": "GetInterfaceVersionDiff",
+        "description": "[read-only] Reads two versions of the same ABAP interface (INTF) from its version history and compares them.",
+        "schema": "dbd78484f24752a6632743eadb499b16a5a5a42677f917311dbe534b26d639fa"
+      },
+      {
+        "name": "GetFunctionModuleVersions",
+        "description": "[read-only] Reads the version history of an ABAP function module (FUGR).",
+        "schema": "3d6a95b85d50e1bedf71b2368e8a1a3e310ea93a65703728604b75ed8b407a4a"
+      },
+      {
+        "name": "GetFunctionModuleVersionSource",
+        "description": "[read-only] Reads an older version of the source code of an ABAP function module (FUGR) from its version history.",
+        "schema": "f147dc9e78b1885f7b6ccdd4ed5b41844558f5867dac7b132343afe5d030e896"
+      },
+      {
+        "name": "GetFunctionModuleVersionDiff",
+        "description": "[read-only] Reads two versions of the same ABAP function module (FUGR) from its version history and compares them.",
+        "schema": "50ac936a4793f6df51ee969e3f49e68aedb800303d877be00f43f618429545a2"
+      },
+      {
+        "name": "GetTableVersions",
+        "description": "[read-only] Reads the version history of an ABAP table (TABL).",
+        "schema": "86ee9b7424b0ecac0af8dbaa3e9cc30d98df6c6a256ad00db2df8d3a568a7118"
+      },
+      {
+        "name": "GetTableVersionSource",
+        "description": "[read-only] Reads an older version of the source code of an ABAP table (TABL) from its version history.",
+        "schema": "a6be9d330aab9c3d2761dde1f05ffee66d886f86d055783e750aa8c042bdcd2c"
+      },
+      {
+        "name": "GetTableVersionDiff",
+        "description": "[read-only] Reads two versions of the same ABAP table (TABL) from its version history and compares them.",
+        "schema": "a9fa8ae6259675f203429e79c039429a1478ff8bb9e7ce4d3cb4ad23cd724cfc"
+      },
+      {
+        "name": "GetStructureVersions",
+        "description": "[read-only] Reads the version history of an ABAP structure (TABL).",
+        "schema": "27a542092c17621cdfd60c0579f7fea84a1f7a428a23631e2f124959d7a73a18"
+      },
+      {
+        "name": "GetStructureVersionSource",
+        "description": "[read-only] Reads an older version of the source code of an ABAP structure (TABL) from its version history.",
+        "schema": "43206148acf3795f737bc8c83366407726fb8465f809d02bceab1e40af8aeec2"
+      },
+      {
+        "name": "GetStructureVersionDiff",
+        "description": "[read-only] Reads two versions of the same ABAP structure (TABL) from its version history and compares them.",
+        "schema": "72df8fdf47ddb430c7686e3ae2e1eef1a040b69045284f90d0cab52729621043"
+      },
+      {
+        "name": "GetDdlVersions",
+        "description": "[read-only] Reads the version history of a CDS view (DDLS).",
+        "schema": "369f65a4239965fddad858131d0d003822dbcdbda2b394618ad499642f54ca43"
+      },
+      {
+        "name": "GetDdlVersionSource",
+        "description": "[read-only] Reads an older version of the source code of a CDS view (DDLS) from its version history.",
+        "schema": "5cc90b0bc29c41958b8ab69daa88a3a62b11e31d140c5626791952dcdc94651d"
+      },
+      {
+        "name": "GetDdlVersionDiff",
+        "description": "[read-only] Reads two versions of the same CDS view (DDLS) from its version history and compares them.",
+        "schema": "d452c95de3c0472b49a85e4bab3a6c65fed6b2a131a977d5b2524b2c6b343b2c"
+      },
+      {
+        "name": "GetBehaviorDefinitionVersions",
+        "description": "[read-only] Reads the version history of a RAP behavior definition (BDEF).",
+        "schema": "13fc5bc524508fa1bb68fbd7f3924f1dd7354ef5de54db9380d149f6dd63af5e"
+      },
+      {
+        "name": "GetBehaviorDefinitionVersionSource",
+        "description": "[read-only] Reads an older version of the source code of a RAP behavior definition (BDEF) from its version history.",
+        "schema": "31d62add5284c2b34697be7fd8fcc4b9a1f66fa2e2bd028cdce825d550ca4eef"
+      },
+      {
+        "name": "GetBehaviorDefinitionVersionDiff",
+        "description": "[read-only] Reads two versions of the same RAP behavior definition (BDEF) from its version history and compares them.",
+        "schema": "f76b9373e56352bc6843b6e3c118af62ecf0502c40c87f446af0dce0aab18059"
+      },
+      {
+        "name": "GetMetadataExtensionVersions",
+        "description": "[read-only] Reads the version history of a CDS metadata extension (DDLX).",
+        "schema": "e95e5cb450bc686caa5cde191c737bd86fe3d2cc52c7c48ab8c7e4ebe298d5fd"
+      },
+      {
+        "name": "GetMetadataExtensionVersionSource",
+        "description": "[read-only] Reads an older version of the source code of a CDS metadata extension (DDLX) from its version history.",
+        "schema": "4bac9f07fc86e634bbeea21ac7240fe49b371432afdfb42b186303bde446087f"
+      },
+      {
+        "name": "GetMetadataExtensionVersionDiff",
+        "description": "[read-only] Reads two versions of the same CDS metadata extension (DDLX) from its version history and compares them.",
+        "schema": "1f90374f3b64a043444049c246ff75cd3b47b37347c413b2a1bca10ab0c2bd47"
+      },
+      {
+        "name": "GetTypeGroupVersions",
+        "description": "[read-only] Reads the version history of an ABAP type group.",
+        "schema": "11752de95dc1b724faed05a725c6d72623a4a5ecc7dba50dd1be0ab7450b3091"
+      },
+      {
+        "name": "GetTypeGroupVersionSource",
+        "description": "[read-only] Reads an older version of the source code of an ABAP type group from its version history.",
+        "schema": "709dc3784f303fc8f63025bf652e9f79cf1d4fac0717d8db3314f868ca9ab405"
+      },
+      {
+        "name": "GetTypeGroupVersionDiff",
+        "description": "[read-only] Reads two versions of the same ABAP type group from its version history and compares them.",
+        "schema": "7b63f470df7b5624ba66b351e244f492cb22dc7a4a90dcdbd8791d5b90a68478"
+      },
+      {
+        "name": "GetTableTypeVersions",
+        "description": "[read-only] Reads the version history of an ABAP table type (TTYP).",
+        "schema": "5ccccdbdcee96267ea194581bf2346da4f10739398aab1da87201e049f1b4f2d"
+      },
+      {
+        "name": "DebugStartListener",
+        "description": "[debug] Starts an ABAP debug session: arms breakpoints, listens for a debuggee and attaches the first one caught.",
+        "schema": "fd1f8899450536105836f0372963c4c9643aab75274aee53bad7970ec0699de5"
+      },
+      {
+        "name": "DebugTakeOverListener",
+        "description": "[debug] Takes the ABAP debugging of a user over from another debugger: arms breakpoints, listens for a debuggee and attaches the first one caught.",
+        "schema": "fd1f8899450536105836f0372963c4c9643aab75274aee53bad7970ec0699de5"
+      },
+      {
+        "name": "DebugWait",
+        "description": "[read-only] Waits for the next stop or end of an ABAP debug session, up to the seconds asked, and tells its state.",
+        "schema": "ecab378d4a72684840be289f506fa568d2cadae644ea158068451ac47c8e3dd4"
+      },
+      {
+        "name": "DebugSetBreakpoints",
+        "description": "[debug] Sets breakpoints in an ABAP debug session: at a source position, optionally conditional, on an exception class, an ABAP statement or a message.",
+        "schema": "a70f57c4350c080b951fcef54c243bc48735ba568d36f09645d85ab1db87cd83"
+      },
+      {
+        "name": "DebugDeleteBreakpoint",
+        "description": "[debug] Deletes one breakpoint of an ABAP debug session by its id, the rest staying armed.",
+        "schema": "8226c5aea2ecaf60132b7bc5f5901ba6e2b079d179106b2b80c6fb1496ad741f"
+      },
+      {
+        "name": "DebugListBreakpoints",
+        "description": "[read-only] Lists the breakpoints an ABAP debug session armed.",
+        "schema": "5b796dd0455ba1acfd5269e3b2d2ff60f855aa6c1ca47ebdbfeb16be1429fa4c"
+      },
+      {
+        "name": "DebugGetStack",
+        "description": "[read-only] Reads the call stack of the stopped ABAP debuggee, each frame with its ADT object address and its place in the source.",
+        "schema": "5b796dd0455ba1acfd5269e3b2d2ff60f855aa6c1ca47ebdbfeb16be1429fa4c"
+      },
+      {
+        "name": "DebugSetStackPosition",
+        "description": "[debug] Sets the stack frame of a stopped debuggee whose variables are then shown, execution going on from the same point.",
+        "schema": "4ee07970ea199944dd90f1f5c84a6ec36e05731e0225f5ddbf2023abbecf92a2"
+      },
+      {
+        "name": "DebugGetVariables",
+        "description": "[read-only] Reads variables of the stopped ABAP debuggee by name, or the members of parent variables.",
+        "schema": "43275cf7ca33eacbba6ee2d3765e4be5dc8e30b40f53b3f6d0cfeb79b13a286d"
+      },
+      {
+        "name": "DebugSetVariable",
+        "description": "[debug] Sets the value of a variable of the stopped ABAP debuggee.",
+        "schema": "18f0a1172c6c25648b4fd8272ffa23c7e0b7dc2bf5e000d0d53bba1de1c41fad"
+      },
+      {
+        "name": "DebugStep",
+        "description": "[debug] Steps the stopped ABAP debuggee into a call, over it, out of it or on to the next stop, or leaves it running by detaching or freeing the debugger.",
+        "schema": "3a67ab7dc17b77d6d06fa87310773bc0044d27d78bd5a1c0d2066f16f107bdb5"
+      },
+      {
+        "name": "DebugStepToLine",
+        "description": "[debug] Steps the stopped ABAP debuggee to a source position, running or jumping there.",
+        "schema": "711814e6a91f7632a7605fe8d1eea4456d9772a6c65d17f007f220239614bf89"
+      },
+      {
+        "name": "DebugTerminate",
+        "description": "[debug] Terminates the stopped ABAP debuggee and its program (PROG) where it stands.",
+        "schema": "5b796dd0455ba1acfd5269e3b2d2ff60f855aa6c1ca47ebdbfeb16be1429fa4c"
+      },
+      {
+        "name": "DebugSetSettings",
+        "description": "[debug] Sets the debugger settings of an ABAP debug session at its current stop, applied again after each later attach.",
+        "schema": "a20e2e86e76ffc67471520e8a9924496f8a4a07c99f8317a89b89021775796f8"
+      },
+      {
+        "name": "DebugCreateWatchpoint",
+        "description": "[debug] Creates a watchpoint on a variable of the stopped ABAP debuggee, stopping it when the variable changes, under a condition when one is set.",
+        "schema": "36b7c75ff39735c70f277e8167c8d5007e630c221836d536be911e4400c411bc"
+      },
+      {
+        "name": "DebugListWatchpoints",
+        "description": "[read-only] Lists the watchpoints of the stopped ABAP debuggee.",
+        "schema": "5b796dd0455ba1acfd5269e3b2d2ff60f855aa6c1ca47ebdbfeb16be1429fa4c"
+      },
+      {
+        "name": "DebugDeleteWatchpoint",
+        "description": "[debug] Deletes a watchpoint of the stopped ABAP debuggee by its id.",
+        "schema": "296e2bbbc8a4823a470ccb63482d52c45918905dac03fb2be3e45508c8124f5b"
+      },
+      {
+        "name": "DebugGetMemorySizes",
+        "description": "[read-only] Reads how much memory the stopped ABAP debuggee uses.",
+        "schema": "5b796dd0455ba1acfd5269e3b2d2ff60f855aa6c1ca47ebdbfeb16be1429fa4c"
+      },
+      {
+        "name": "DebugCreateMemorySnapshot",
+        "description": "[debug] Creates a memory snapshot of the stopped ABAP debuggee.",
+        "schema": "5b796dd0455ba1acfd5269e3b2d2ff60f855aa6c1ca47ebdbfeb16be1429fa4c"
+      },
+      {
+        "name": "DebugStop",
+        "description": "[debug] Stops a debug session, ABAP and AMDP: releases a stopped debuggee, removes the breakpoints, stops listening and closes its connections.",
+        "schema": "5b796dd0455ba1acfd5269e3b2d2ff60f855aa6c1ca47ebdbfeb16be1429fa4c"
+      },
+      {
+        "name": "AmdpDebugStart",
+        "description": "[debug] Starts an AMDP debug session of the connected SAP user with breakpoints in SQLScript methods, starting a background run once they are confirmed.",
+        "schema": "85edf6bbe75152d99899b5bef575c901a502ad4554149973846c0166dbb8f8bd"
+      },
+      {
+        "name": "AmdpDebugSetBreakpoints",
+        "description": "[debug] Sets the AMDP breakpoints of a debug session to the set asked, as the system confirms them.",
+        "schema": "6940cf0ef646d62039847451a4ad46c8e2ff37048d2199dbf3b489463a90cc12"
+      },
+      {
+        "name": "AmdpDebugWait",
+        "description": "[read-only] Waits for the AMDP events of a debug session, up to the seconds asked.",
+        "schema": "ecab378d4a72684840be289f506fa568d2cadae644ea158068451ac47c8e3dd4"
+      },
+      {
+        "name": "AmdpDebugStep",
+        "description": "[debug] Steps the stopped AMDP debuggee over a statement or on to the next stop.",
+        "schema": "4a349a4d91eb00e945edee4bae8f31f16fb7289ed1e8164b9fca3dcfa1ea7540"
+      },
+      {
+        "name": "AmdpDebugGetTable",
+        "description": "[read-only] Reads the records of a table (TABL) variable at the AMDP stop, up to the number asked, through a SELECT over it when one is set.",
+        "schema": "7df1b0adf929e6ac628dce6cf1b988a46cf7f02640581045b0775be6818d1e92"
+      },
+      {
+        "name": "AmdpDebugCancel",
+        "description": "[debug] Cancels the execution of the stopped AMDP debuggee.",
+        "schema": "5b796dd0455ba1acfd5269e3b2d2ff60f855aa6c1ca47ebdbfeb16be1429fa4c"
+      },
+      {
+        "name": "AmdpDebugStop",
+        "description": "[debug] Stops the AMDP part of a debug session, releasing a suspended debuggee first.",
+        "schema": "5b796dd0455ba1acfd5269e3b2d2ff60f855aa6c1ca47ebdbfeb16be1429fa4c"
+      },
+      {
+        "name": "MemorySnapshotList",
+        "description": "[read-only] Lists the memory snapshots the system holds, of one user when asked.",
+        "schema": "97640517efad9eceb50ba13195ee486fdc009f503a87a37094203bd07a8bb79c"
+      },
+      {
+        "name": "MemorySnapshotGet",
+        "description": "[read-only] Reads one memory snapshot in a view: its header, memory by kind, largest objects, an object's children or its referrers.",
+        "schema": "7f5f8ccbdbc2972efc50a186677e94489fecf7bd6d73957d24c8ef39c64bae17"
+      },
+      {
+        "name": "MemorySnapshotDelta",
+        "description": "[read-only] Compares two memory snapshots in a view: memory by kind, largest objects, an object's children or its referrers.",
+        "schema": "f9539fb5352f2248c036c527e74486a9888adaa64c07be1814e6d8b0da357070"
+      },
+      {
+        "name": "SearchObject",
+        "description": "[read-only] Finds ABAP repository objects by name or name pattern, of any type or of one: classes (CLAS), programs (PROG), tables (TABL), interfaces (INTF) and every other kind. Runs on an ABAP session of its own and answers its result in the call. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "7282b2b5da4697a2572d8ac16fbae562cb6b3be99dfcaa94d50560e01a74c6ea"
+      },
+      {
+        "name": "SearchSource",
+        "description": "[read-only] Searches the ABAP source code of one or more packages (DEVC) for a text: programs (PROG), includes (PROG), function groups (FUGR), classes (CLAS), interfaces (INTF) and CDS sources. Runs on an ABAP session of its own and answers its result in the call.",
+        "schema": "b7b85d8e205e078b79372f2397ce227618a5b737cba925f68df27f1df16b3066"
+      },
+      {
+        "name": "GetObjectsList",
+        "description": "[read-only] Reads every object inside an ABAP program (PROG), function group (FUGR), class (CLAS), package (DEVC) or other composite object, down to its nested includes (PROG) and subcomponents. Runs on an ABAP session of its own and answers its result in the call.",
+        "schema": "289b562247cc5fb1a24883e2ec731202e1ccaaffbb21ae33c776941b29f20e28"
+      },
+      {
+        "name": "GetObjectsByType",
+        "description": "[read-only] Reads the objects of one type, such as classes (CLAS), tables (TABL), programs (PROG) or interfaces (INTF), in an ABAP package (DEVC) or other composite object. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "f2a48df3e4b8b7b0e428d850e81afee7b107d0b034b96064df608a3683f1a1ce"
+      },
+      {
+        "name": "ListLeftoverSessions",
+        "description": "[read-only] Lists the SAP sessions of this server's destination left open by an ended server process, which may still hold locks.",
+        "schema": "22f801a2bfa653f58f7f49ac8bec6c5b3c0cfaeedd55801d6d73222b0f2c23b7"
+      },
+      {
+        "name": "LogoffLeftoverSession",
+        "description": "Logs off a leftover SAP session by its handle, releasing every lock it holds and deleting its record.",
+        "schema": "53a55ab487b2c44c45a98c28b14ef699e5add77c031b21bf7995abe3660e3fbf"
+      },
+      {
+        "name": "DebugBatchBegin",
+        "description": "[read-only] Starts recording the debugger calls at the stopped ABAP debuggee or at the AMDP break, each under the next number, to send them together. Over Streamable HTTP it runs inside a long session, and the state_handle it gives (the state_handle of that session) goes with every later call: send it as the state_handle argument of every call (or in the x-mcp-state-handle header).",
+        "schema": "22f801a2bfa653f58f7f49ac8bec6c5b3c0cfaeedd55801d6d73222b0f2c23b7"
+      },
+      {
+        "name": "DebugBatchEnd",
+        "description": "[debug] Ends the recording of debugger calls, sending them together on the session they were recorded on, and splits SAP's answer by call.",
+        "schema": "22f801a2bfa653f58f7f49ac8bec6c5b3c0cfaeedd55801d6d73222b0f2c23b7"
+      },
+      {
+        "name": "DebugBatchAnswers",
+        "description": "[read-only] Reads the outcome of each recorded debugger call of the last sending, by its number.",
+        "schema": "ee9d4156c651bf826a128fb874ecdea2a65cce93a988b5ab03e628c8f09e2b90"
+      },
+      {
+        "name": "CreateReadEnvelope",
+        "description": "[read-only] Creates a collection of read calls under a handle that each of those calls names, sent to SAP together when the collection is executed.",
+        "schema": "6ce433878236de3108e4cc6715de316f1f5d4303371c6de185186c25a11f5cbb"
+      },
+      {
+        "name": "ExecuteReadEnvelope",
+        "description": "[read-only] Executes a collection of recorded read calls, sending them to SAP together and giving each call's result under its number, in recording order.",
+        "schema": "c7233e352891c0204528097698728443d8f4c8ab302f38fbe541e465fb0088c3"
+      },
+      {
+        "name": "DiscardReadEnvelope",
+        "description": "[read-only] Discards a collection of recorded read calls and ends its handle, giving how many calls it held.",
+        "schema": "c7233e352891c0204528097698728443d8f4c8ab302f38fbe541e465fb0088c3"
+      },
+      {
+        "name": "ListReadEnvelopes",
+        "description": "[read-only] Lists this session's open collections of read calls, each with its handle and how many calls it has recorded.",
+        "schema": "55afd3d22cd35ef3b5e3dc2e2651ad10a586f230804ece94dcd65ac7867639fb"
+      },
+      {
+        "name": "ListAbapGitRepos",
+        "description": "[read-only] Lists the abapGit repositories linked in the system, or the one with a key or of one package (DEVC).",
+        "schema": "0ad4ce6e05a66b6c39cfd6318953a5466b71a570bcb4c250e55f0a41a5ac445d"
+      },
+      {
+        "name": "CheckAbapGitExternalRepo",
+        "description": "[read-only] Checks an external git repository for abapGit before it is linked: its access and its branches.",
+        "schema": "51187d6f06d77a1680607e225efc8a67e196fd32dca61e4ddb262f67313f7520"
+      },
+      {
+        "name": "GetAbapGitStaging",
+        "description": "[read-only] Reads the abapGit staging of a linked repository: what changed, to choose what a push commits.",
+        "schema": "d632aef8cb2930c189d32ee8128a6a87060d6b16bf4f0826fd40679b43528990"
+      },
+      {
+        "name": "CheckAbapGitRepo",
+        "description": "[read-only] Checks that the system reaches an abapGit repository's remote and is let in.",
+        "schema": "1704c557581a5c35f6924eee25d5cef6c763ffff1580ba027e6f22728a187972"
+      },
+      {
+        "name": "GetAbapGitFile",
+        "description": "[read-only] Reads one file of an abapGit repository, as the system holds it or as the remote branch holds it.",
+        "schema": "8e49ba2e98d3cd00ebf698929710b5439d405940dddfafdd4c69cd9872c6b47f"
+      },
+      {
+        "name": "LinkAbapGitRepo",
+        "description": "Links an ABAP package (DEVC) to a remote abapGit repository on a branch and imports the branch's objects into it, recorded in a transport.",
+        "schema": "e6b03be8a6b10139050ad1bbdddea485c0e93fa819a12720e4fd0e6336bcb54e"
+      },
+      {
+        "name": "UnlinkAbapGitRepo",
+        "description": "Unlinks an abapGit repository by its key, keeping its objects in the system and its remote as it is.",
+        "schema": "1704c557581a5c35f6924eee25d5cef6c763ffff1580ba027e6f22728a187972"
+      },
+      {
+        "name": "PullAbapGitRepo",
+        "description": "Pulls an abapGit repository from the branch it is linked on, importing every object changed in the remote, recorded in a transport.",
+        "schema": "c72c44d4e1159fbf05c798def57e39c1ab5b17715b602059a987a72eeb2015f8"
+      },
+      {
+        "name": "PushAbapGitRepo",
+        "description": "Pushes the objects and files chosen from an abapGit repository's staging to its remote branch, as a commit with its comment, author and committer.",
+        "schema": "e4f0a31d7c99813be4197fcb600b1fa0fc802fd516f89a39b8b30514bfdc5c90"
+      },
+      {
+        "name": "SwitchAbapGitBranch",
+        "description": "Switches an abapGit repository to a branch, creating the branch in the remote first when asked.",
+        "schema": "4e8399ab75c0c136adef4177bbec7ed4dc0b22579fd23eb5a1a5245b97c3ccea"
+      },
+      {
+        "name": "RunScript",
+        "description": "Runs JavaScript in QuickJS with access to the session's MCP tools, including resource tools when available. In the program, mcp.call(name, args) calls a tool and resolves to its result; every tool of the session is callable but the session-bound ones (long and leftover sessions, batch mode, recorded reads, the debugger batch), the background-run tools and the script tools, except that the program may start a script and wait for it, down to the server's nesting depth. Where the resource tools are available, a program that may run again is better saved once as a script and run by its uri as script_uri than sent again through the context; args carry what changes between runs. A call that waits ends with the run. The client's per-tool time limit bounds that wait, and a call cut by it stops its run; work larger than that limit is split into runs (by root, package or objects) that each fit. Where the client asks for background tasks, a run started with wait absent or true comes back as a task the client follows; otherwise the call waits. Runs up to 16 SAP sessions at once: the third argument of mcp.call, an object whose session is n from 0 to 15, runs a call on its own SAP session n; calls on one session run in order; calls that omit session run on session 0.",
+        "schema": "128eb049ce4a0aa450c2ddacf8b06fa9dbfbcd57a40000fa394426bfed633936"
+      },
+      {
+        "name": "RunScripts",
+        "description": "Runs several JavaScript programs in QuickJS in parallel, each with its own sessions of the MCP tools, until all have ended. In the program, mcp.call(name, args) calls a tool and resolves to its result; every tool of the session is callable but the session-bound ones (long and leftover sessions, batch mode, recorded reads, the debugger batch), the background-run tools and the script tools, except that the program may start a script and wait for it, down to the server's nesting depth. Where the resource tools are available, a program that may run again is better saved once as a script and run by its uri as script_uri than sent again through the context; args carry what changes between runs. A call that waits ends with the run. The client's per-tool time limit bounds that wait, and a call cut by it stops its run; work larger than that limit is split into runs (by root, package or objects) that each fit. Runs up to 16 SAP sessions at once: the third argument of mcp.call, an object whose session is n from 0 to 15, runs a call on its own SAP session n; calls on one session run in order; calls that omit session run on session 0. At most 16 run at once; the rest wait in order and start as these end. They run outside the session's runs and its limit, and only the call's result reports them.",
+        "schema": "e002692062a03faae191334e94eb71fac13ad2324b437db50f3d892fefc579ea"
+      },
+      {
+        "name": "StopScript",
+        "description": "[read-only] Stops one of this session's script runs by its handle, or discards a script run that has ended.",
+        "schema": "2d0d57175e8b742eca6d5b124fdb613b7568c00f64e9200c337cbd0fdc0a2585"
+      },
+      {
+        "name": "GetScriptRun",
+        "description": "[read-only] Reads one of this session's script runs by its handle, with its state and result, or lists this session's script runs.",
+        "schema": "cd9c59f4aa92195e25e627ee16bff93986b640490700c24173a03af5d2876f5f"
+      },
+      {
+        "name": "ReadResource",
+        "description": "[read-only] Reads a resource's text and metadata.",
+        "schema": "4169ed27f533e00f37cd6b1e760d73de1918e0a401ed21d8d6f5ab4ba07787f3"
+      },
+      {
+        "name": "ListResources",
+        "description": "[read-only] Lists the resources this caller reaches, each with its description. Very large resource descriptions can make the answer exceed one transport frame, about 9 MiB on stdio; keep descriptions short.",
+        "schema": "87ccb74df1898559ca359dda8ff690c76f9e47bf51e5dd8d34cfe58509a488b7"
+      },
+      {
+        "name": "FindGuide",
+        "description": "[read-only] Finds the guidance for a multi-step task — use cases, tool hints, workarounds and ready library scripts this server offers — from words of the task.",
+        "schema": "fb848e39bb26629cb7cae46a52ac2ca72cc2c07f9e02eb9aed5f1e49d24b189c"
+      },
+      {
+        "name": "ReadGuide",
+        "description": "[read-only] Reads one guide page this server offers: a use case, a tool hint, a workaround, a library catalog or a script-only tool's schema.",
+        "schema": "47e5c9f8b08f5d554f170d2d493d0e91d6af01e908d279f3c43bcb885014147a"
+      },
+      {
+        "name": "FindTool",
+        "description": "[read-only] Finds the tools this server serves by action, object, use case or a few words, with each tool's purpose and tool hint, and a script-only tool's call.",
+        "schema": "bb70ad5d973db28c8a8508353a7d1db86cc0e5e097308eb99ea31ac758363598"
+      }
+    ],
+    "resources": [
+      {
+        "uri": "mcp-abap://guide/index",
+        "description": "Guides index: the guides of this server by layer — tool hints, use cases, workarounds — and the script library."
+      },
+      {
+        "uri": "mcp-abap://guide/scripts",
+        "description": "Guide: how to work here, scripts first, one per step, data through resources."
+      },
+      {
+        "uri": "mcp-abap://guide/tool-search",
+        "description": "Guide: tool search, the keywords and semantic text of every tool this server allows."
+      },
+      {
+        "uri": "mcp-abap://guide/tools/class-interface",
+        "description": "Tool hint: Classes and interfaces (CLAS, INTF): read in parts, change, test, check, activate."
+      },
+      {
+        "uri": "mcp-abap://guide/tools/program-include",
+        "description": "Tool hint: Programs and includes (PROG): read in parts, change, check, activate, text elements."
+      },
+      {
+        "uri": "mcp-abap://guide/tools/function",
+        "description": "Tool hint: Function groups and modules (FUGR): read, change, test, check, activate."
+      },
+      {
+        "uri": "mcp-abap://guide/tools/cds",
+        "description": "Tool hint: CDS views and metadata extensions (DDLS, DDLX): read, change, test, read data."
+      },
+      {
+        "uri": "mcp-abap://guide/tools/ddic",
+        "description": "Tool hint: Dictionary (TABL, TTYP, DTEL, DOMA, type groups): read, change, activate together, read data."
+      },
+      {
+        "uri": "mcp-abap://guide/tools/rap",
+        "description": "Tool hint: RAP business objects and services (BDEF, SRVD, SRVB): create, change, activate, publish."
+      },
+      {
+        "uri": "mcp-abap://guide/tools/package",
+        "description": "Tool hint: Packages (DEVC): contents, the tree, abapGit repositories."
+      },
+      {
+        "uri": "mcp-abap://guide/tools/transport",
+        "description": "Tool hint: Transport requests and tasks: create, read, add and move objects."
+      },
+      {
+        "uri": "mcp-abap://guide/tools/search",
+        "description": "Tool hint: Find objects by name or source text, and where an object is used."
+      },
+      {
+        "uri": "mcp-abap://guide/tools/debugger",
+        "description": "Tool hint: The ABAP and AMDP debugger: breakpoints, listen, step, variables."
+      },
+      {
+        "uri": "mcp-abap://guide/tools/runtime-trace",
+        "description": "Tool hint: Run a class or report, profiler traces and short dumps."
+      },
+      {
+        "uri": "mcp-abap://guide/tools/scripts-resources",
+        "description": "Tool hint: Script runs, resources, background runs and sessions: the tools a script works with."
+      },
+      {
+        "uri": "mcp-abap://guide/usecase/analytics/explain-report",
+        "description": "Use case (analytics): Explain a program, or a set of objects: its purpose, inputs, flow, data and output."
+      },
+      {
+        "uri": "mcp-abap://guide/usecase/analytics/change-impact",
+        "description": "Use case (analytics): What a change to an object would touch: its users, what breaks, what to test and activate together."
+      },
+      {
+        "uri": "mcp-abap://guide/usecase/analytics/where-used",
+        "description": "Use case (analytics): Where an object, or one part of it, is used, grouped so a long list stays readable."
+      },
+      {
+        "uri": "mcp-abap://guide/usecase/analytics/document-development",
+        "description": "Use case (analytics): Document a development, a transport or a package: what each object does, how they call and use each other, with the lines that show it."
+      },
+      {
+        "uri": "mcp-abap://guide/usecase/development/change-activate",
+        "description": "Use case (development): Change an object safely: read what changes, write it, check, activate, test."
+      },
+      {
+        "uri": "mcp-abap://guide/usecase/development/create-rap",
+        "description": "Use case (development): Create a RAP business object end to end: table, CDS views, behavior, service definition and binding, published."
+      },
+      {
+        "uri": "mcp-abap://guide/usecase/development/run-class-or-fm",
+        "description": "Use case (development): Run code on the system and read its result: a class, a report, a function module."
+      },
+      {
+        "uri": "mcp-abap://guide/usecase/support/debug",
+        "description": "Use case (support): Stop in running code and inspect it: breakpoints, listen, run, stack, variables."
+      },
+      {
+        "uri": "mcp-abap://guide/usecase/support/dump-analysis",
+        "description": "Use case (support): Analyse a short dump: the exception, the failing line, the values, the cause and a fix."
+      },
+      {
+        "uri": "mcp-abap://guide/usecase/support/trace-profile",
+        "description": "Use case (support): Profile a run: trace it, read the hit list, find the hot spots and their database accesses."
+      },
+      {
+        "uri": "mcp-abap://guide/workaround/helper-class",
+        "description": "Workaround: Run ABAP no tool runs (a function module, a report with selection values): create a helper class, run it, read its output."
+      },
+      {
+        "uri": "mcp-abap://guide/workaround/run-sequence",
+        "description": "Workaround: Run a sequence of function modules, reports or classes, with or without shared state between the steps."
+      },
+      {
+        "uri": "mcp-abap://guide/workaround/customizing",
+        "description": "Workaround: Customizing whose value standard logic computes (number range levels, the factory calendar, conversions): call the function module from a helper class."
+      },
+      {
+        "uri": "mcp-abap://guide/workaround/logs",
+        "description": "Workaround: Read the logs no tool reads: application log messages (SLG1) and background job logs (SM37), through a helper class."
+      },
+      {
+        "uri": "mcp-abap://guide/workaround/texts",
+        "description": "Workaround: Read the long texts no tool reads: object documentation and message long texts (SE61), and SAPscript texts (SO10 and the long texts of documents), through a helper class."
+      },
+      {
+        "uri": "mcp-abap://guide/workaround/field-catalog",
+        "description": "Workaround: Read what the resolved field list of a table or structure does not state (offsets, domains, check tables, labels, fixed values) with DDIF_FIELDINFO_GET, through a helper class."
+      },
+      {
+        "uri": "mcp-abap://guide/workaround/transport-keys",
+        "description": "Workaround: Read the table keys of a transport request and its tasks (which entries of a table or customizing object it carries), which the transport tools name but do not read."
+      },
+      {
+        "uri": "mcp-abap://guide/workaround/version-history",
+        "description": "Workaround: Read the versions of an object whose history ADT does not serve (a package, a view, a message class, text elements, an enhancement other than a source code plugin, an older version of a class enhancement; a data element or a domain where the version tools do not list it) with the version function modules, through a helper class."
+      }
+    ],
+    "prompts": [
+      {
+        "name": "create",
+        "description": "Creates an ABAP object of object_type named name in package_name."
+      },
+      {
+        "name": "get",
+        "description": "Reads an ABAP object of object_type named name."
+      },
+      {
+        "name": "update",
+        "description": "Changes an ABAP object of object_type named name as change says: reads the object, then writes its new content."
+      },
+      {
+        "name": "delete",
+        "description": "Deletes an ABAP object of object_type named name."
+      },
+      {
+        "name": "activate",
+        "description": "Activates an ABAP object of object_type named name."
+      },
+      {
+        "name": "check",
+        "description": "Runs a syntax check of an ABAP object of object_type named name."
+      },
+      {
+        "name": "unit_test",
+        "description": "Runs the ABAP Unit tests of the object of object_type named name, or of a package, and reads the result."
+      },
+      {
+        "name": "where_used",
+        "description": "Lists the objects that use the object of object_type named name."
+      },
+      {
+        "name": "transport",
+        "description": "Works with transport requests and their entries, by the action given."
+      },
+      {
+        "name": "analytics-corpus",
+        "description": "Reads the ABAP code of a package, a transport, a list of objects or what a root object calls, in parts: each outline first, then only the units the question needs."
+      },
+      {
+        "name": "analytics-impact",
+        "description": "Finds what uses the given objects, from their where-used lists, and reads each use where it is."
+      },
+      {
+        "name": "analytics-development",
+        "description": "Finds what belongs to a development: its packages and their objects, its transport requests and their objects, and the requests in an object’s version history."
+      },
+      {
+        "name": "analytics-classes",
+        "description": "Reads classes in parts: each outline first, then only the methods and local classes the question needs."
+      }
+    ]
+  },
+  "compact": {
+    "instructions": "Resources: ListResources lists them (its query keeps those whose URI or description holds every word), ReadResource reads one; HandlerScriptRun runs a script by its URI (script_uri) without its code being read, and its answer names the SAP system the run reached (system: its id).\nStart here, before any other tool call: read the use case of the task with ReadResource — mcp-abap://guide/usecase/analytics/explain-report (what a program does), mcp-abap://guide/usecase/analytics/change-impact (the impact of a change), the others in mcp-abap://guide/index —, even where you can call every tool yourself, and for an analysis the catalog of ready scripts, mcp-abap://library/analytics; then follow the use case's steps. Do not read a program's source whole before that.\nGuides: mcp-abap://guide/index lists them by layer — use cases for typical tasks, tool hints by object class, workarounds for what no tool does.\nRead mcp-abap://guide/scripts next: it names the way to work here, scripts (HandlerScriptRun) before direct tool calls.\nTo find guidance: start from the use case nearest the task (FindGuide finds it from words of the task, where served; else ListResources with query); open only the tool hints that use case names; pick a tool with FindTool by action, object or use case, where served, or with mcp-abap://guide/tool-search; the ready scripts are in the library catalogs, mcp-abap://library/<group>.\nRun a chain of library scripts as one script of your own, where scripts may run scripts: it runs them in order by their URI, passes each URI on, and returns only a short summary and the URIs.\nThe ready scripts of the library and their interfaces — what each does and returns, its args with their types and modes — are listed in HandlerScriptRun's description: run one by its script_uri with those args. `ListResources` with query `library` lists them too, with each group's catalog.\nAn analysis starts with the analytics scripts, which read the code once into resources: mcp-abap://library/analytics/corpus.js from the object as its `root`, then call-graph.js and dependency-graph.js on the corpus index, then excerpt.js for the lines that prove each claim; their arguments are in HandlerScriptRun's description. Read what their answers name instead of reading the same code again.",
+    "description": "MCP server for SAP ABAP systems through ADT: it reads, searches and analyses ABAP objects and, where served, changes, tests and debugs them. Its guidance starts at mcp-abap://guide/index; its instructions say how to find what you need.",
+    "tools": [
+      {
+        "name": "HandlerGet",
+        "description": "[read-only] Reads the metadata of a package (DEVC), reads the contents of a package (DEVC), reads the metadata of a domain (DOMA), reads the metadata of a data element (DTEL), reads the source code of a table (TABL), reads the metadata of a table (TABL), reads the components of a table (TABL), reads the source code of a structure (TABL), reads the metadata of a structure (TABL), reads the components of a structure (TABL), reads the metadata of a table type (TTYP), reads the source code of a CDS view (DDLS), reads the metadata of a CDS view (DDLS), reads the source code of a service definition (SRVD), reads the metadata of a service definition (SRVD), reads the binding definition of a service binding (SRVB), reads the metadata of a service binding (SRVB), reads the URLs of a service binding (SRVB), reads the source code of a class (CLAS), reads the metadata of a class (CLAS), reads the local test classes of a class (CLAS), reads the local types of a class (CLAS), reads the local definitions of a class (CLAS), reads the local macros of a class (CLAS), reads the source code of a program (PROG), reads the metadata of a program (PROG), reads the source code of an include (PROG), reads the metadata of an include (PROG), reads the source code of a type group, reads the metadata of a type group, reads the source code of an interface (INTF), reads the metadata of an interface (INTF), reads the metadata of a function group (FUGR), reads the source code of a function module (FUGR), reads the metadata of a function module (FUGR), reads the source code of a behavior definition (BDEF), reads the metadata of a behavior definition (BDEF), reads the source code of a behavior implementation (CLAS), reads the metadata of a behavior implementation (CLAS), reads the source code of a metadata extension (DDLX), reads the metadata of a metadata extension (DDLX), reads an ABAP Unit run's result, reads a CDS unit test run's result, reads the objects of a transport, reads the header of a transport, reads the technical settings of a table (TABL), reads the text elements of a program (PROG) in its original language, reads the text elements of a function group (FUGR), reads the text elements of a class (CLAS), reads the main programs (PROG) of an include (PROG), reads whether a repository object holds an unactivated change, and whose, reads a repository object's structure, reads a repository browser node, reads virtual folders, reads an activation run's status, reads an activation run's results. Runs on an ABAP session of its own and answers its result in the call.",
+        "schema": "0e941bd3767cd0aaefa5a6bd192111512962f79203dd496ea264501d2e2f1dd4"
+      },
+      {
+        "name": "HandlerGetPartial",
+        "description": "[read-only] Reads the structure of a class (CLAS): its interfaces (INTF), attributes, methods, events, types, macros and local classes, reads chosen methods and other elements of a class (CLAS), reads the structure of an interface (INTF): its types, attributes, methods and events, reads chosen elements of an interface (INTF), reads the structure of a program (PROG): its includes (PROG), data, types, forms, events, local classes, macros and screens, reads chosen forms and other elements of a program (PROG), reads the structure of the program (PROG) or function group (FUGR) an include (PROG) belongs to, reads chosen elements of an include (PROG), reads the structure of a function group (FUGR): its function modules (FUGR), includes (PROG), data, forms, dialog modules and screens, reads chosen elements of a function group (FUGR), reads the source code of a function module (FUGR) or a chosen range of it.",
+        "schema": "34ce8dc2b80138ceae78fc346fa4cbae747ad5b9f61244b22fc6dc709f4323b1"
+      },
+      {
+        "name": "HandlerSystem",
+        "description": "[read-only] Searches the source code of packages (DEVC) for text, finds repository objects by name, finds where a repository object is used, reads a package (DEVC) with its subpackages and their objects, reads a user's transports, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings, reads the ABAP keyword documentation. Runs on an ABAP session of its own and answers its result in the call.",
+        "schema": "81e04c0c37999793c399a085effe0b743f2f26c152876a118a09b191e1b846b2"
+      },
+      {
+        "name": "HandlerValidate",
+        "description": "[read-only] Validates the name of a new class (CLAS), validates the name of a new program (PROG), validates the name of a new include (PROG), validates the name of a new type group, validates the name of a new interface (INTF), validates the name of a new function group (FUGR), validates the name of a new function module (FUGR), validates the name of a new table (TABL), validates the name of a new structure (TABL), validates the name of a new table type (TTYP), validates the name of a new CDS view (DDLS), validates the name of a new domain (DOMA), validates the name of a new data element (DTEL), validates the name of a new package (DEVC), validates the name of a new behavior definition (BDEF), validates the name of a new behavior implementation (CLAS), validates the name of a new metadata extension (DDLX), validates the name of a new service binding (SRVB).",
+        "schema": "cdff1b4235b8a95af494b0dbb743554714334b602f3cd1fddd0037ef394d367d"
+      },
+      {
+        "name": "HandlerCheckRun",
+        "description": "[read-only] Checks the syntax of a class (CLAS), checks the syntax of a program (PROG), checks the syntax of an interface (INTF), checks the syntax of a function group (FUGR), checks the syntax of a function module (FUGR), checks the syntax of a table (TABL), checks the syntax of a structure (TABL), checks the syntax of a table type (TTYP), checks the syntax of a CDS view (DDLS), checks the syntax of a domain (DOMA), checks the syntax of a data element (DTEL), checks the syntax of a package (DEVC), checks the syntax of a behavior definition (BDEF), checks the syntax of a metadata extension (DDLX).",
+        "schema": "99c7c403e16853a7296bacd456a28e72a8ae425674ec5346db01544cdcabd62f"
+      },
+      {
+        "name": "HandlerDeletionCheck",
+        "description": "[read-only] Checks whether a package (DEVC) can be deleted, checks whether a domain (DOMA) can be deleted, checks whether a data element (DTEL) can be deleted, checks whether a table (TABL) can be deleted, checks whether a structure (TABL) can be deleted, checks whether a table type (TTYP) can be deleted, checks whether a CDS view (DDLS) can be deleted, checks whether a service definition (SRVD) can be deleted, checks whether a service binding (SRVB) can be deleted, checks whether a class (CLAS) can be deleted, checks whether the global test class (CLAS) of a CDS view (DDLS) can be deleted, checks whether a program (PROG) can be deleted, checks whether an include (PROG) can be deleted, checks whether an interface (INTF) can be deleted, checks whether a function group (FUGR) can be deleted, checks whether a function module (FUGR) can be deleted, checks whether a behavior definition (BDEF) can be deleted, checks whether a behavior implementation (CLAS) can be deleted, checks whether a metadata extension (DDLX) can be deleted.",
+        "schema": "2911bf60b4bb01963122419b1c8e81ffc842c1472d69e83024ff2830928cfaa1"
+      },
+      {
+        "name": "HandlerUnitTestStatus",
+        "description": "[read-only] Reads the status of an ABAP Unit test run by its id.",
+        "schema": "e08c0586fd7a1a584cd4363aae49e0eb4ac6079bd3baee117744db6d662a4ca7"
+      },
+      {
+        "name": "HandlerUnitTestResult",
+        "description": "[read-only] Reads the result of an ABAP Unit test run by its id.",
+        "schema": "76b40d7915dab121dba72d022977cad10cfde0079a59b9c600107b600dac32e4"
+      },
+      {
+        "name": "HandlerCdsUnitTestStatus",
+        "description": "[read-only] Reads the status of a CDS unit test run by its id.",
+        "schema": "e08c0586fd7a1a584cd4363aae49e0eb4ac6079bd3baee117744db6d662a4ca7"
+      },
+      {
+        "name": "HandlerCdsUnitTestResult",
+        "description": "[read-only] Reads the result of a CDS unit test run by its id.",
+        "schema": "76b40d7915dab121dba72d022977cad10cfde0079a59b9c600107b600dac32e4"
+      },
+      {
+        "name": "HandlerProfileList",
+        "description": "[read-only] Lists the ABAP profiler traces recorded in the system.",
+        "schema": "bc05676eee186dac69fd13791fa946fef53c0e1e67a9bfa6b0bf754d0f906bc3"
+      },
+      {
+        "name": "HandlerProfileView",
+        "description": "[read-only] Reads a profiler trace view, analyzes a profiler trace view. Runs on an ABAP session of its own and answers its result in the call.",
+        "schema": "8c2c6f660c463d1f7f2474c07d368f1b9cf773f6fb8a64b57cc3446f66bb1b2c"
+      },
+      {
+        "name": "HandlerDumpList",
+        "description": "[read-only] Lists one page of the short dumps, system messages or SAP Gateway errors of an ABAP system, newest first, by user, object and time. Runs on an ABAP session of its own and answers its result in the call.",
+        "schema": "d4eaf8b3685210d434b93e8fe2f38397b2111fdfbdbd52c3610950dd6adc4983"
+      },
+      {
+        "name": "HandlerDumpView",
+        "description": "[read-only] Reads an ABAP runtime dump by its id, with a summary of where and why its program (PROG) terminated.",
+        "schema": "69dd3f42a09ced1b889ee9872d7b411cfd663a81bcf3e58b055c1b579b54aba8"
+      },
+      {
+        "name": "HandlerServiceBindingListTypes",
+        "description": "[read-only] Lists the service binding (SRVB) types the system offers, such as OData V2 and OData V4, in the format asked.",
+        "schema": "3987c8d1927c8d8f135cff19d41bd4e6140be321f5a2c2636721ecd8171ae01f"
+      },
+      {
+        "name": "HandlerServiceBindingValidate",
+        "description": "[read-only] Validates a new OData service binding (SRVB) for a service definition (SRVD), in the package (DEVC) and version given, by SAP's transport check of its name and package.",
+        "schema": "39db2c879767b15e1622ac7ca793a2858765411e2c300133af8d723a9fb48119"
+      },
+      {
+        "name": "HandlerCreate",
+        "description": "Creates a package (DEVC), creates a domain (DOMA), creates a data element (DTEL), creates a transport, creates a table (TABL), creates a structure (TABL), creates a table type (TTYP), creates a CDS view (DDLS), creates a service definition (SRVD), creates a service binding (SRVB), creates a class (CLAS), creates a program (PROG), creates an include (PROG), creates a type group, creates an interface (INTF), creates a function group (FUGR), creates a function module (FUGR), creates a behavior definition (BDEF), creates a behavior implementation (CLAS), creates a metadata extension (DDLX).",
+        "schema": "3c4be7d32b6f05c2381278d77f2dbf2201fcb802f86a441a24583a4647a53e47"
+      },
+      {
+        "name": "HandlerUpdate",
+        "description": "Updates a package (DEVC), updates a domain (DOMA), updates a data element (DTEL), updates a table type (TTYP), updates a function group (FUGR), updates a table (TABL), updates a structure (TABL), updates a CDS view (DDLS), updates a service definition (SRVD), updates a class (CLAS), updates the local test classes of a class (CLAS), updates the local types of a class (CLAS), updates the local definitions of a class (CLAS), updates the local macros of a class (CLAS), updates the unit tests of a class (CLAS), updates the unit tests of a CDS view (DDLS), updates a program (PROG), updates an include (PROG), updates a type group, updates an interface (INTF), updates a function module (FUGR), updates a behavior definition (BDEF), updates a behavior implementation (CLAS), updates a metadata extension (DDLX), publishes or unpublishes a service binding (SRVB), updates the technical settings of a table (TABL), updates the text elements of a program (PROG), updates the text elements of a function group (FUGR), updates the text elements of a class (CLAS). Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).",
+        "schema": "7ef7ca737a9e1a48bab94dd0553d67b11c3595e468ddc03812677a438a9639b1"
+      },
+      {
+        "name": "HandlerUpdatePartial",
+        "description": "Updates part of a class (CLAS) or of its local includes under the lock of the class, updates part of an interface (INTF) under the lock of the interface, updates part of the main source of a program (PROG) under its lock, updates part of an include (PROG) under the lock of the include, updates part of an include (FUGR) of a function group (FUGR) under the lock of that include, locked as FUNCTION_INCLUDE, updates part of a function module (FUGR) under the lock of the function module, by a unified diff of the part or of its include. Copy include, source_hash and include-relative first_line/last_line from the source-part read; for inactive use the last update's hash; reread on source_changed. Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).",
+        "schema": "4920b7987bd16ce5ddc7a05024446fdac2ca158c7998eb71892ea6c255a9a2c6"
+      },
+      {
+        "name": "HandlerDelete",
+        "description": "Deletes a package (DEVC), deletes a domain (DOMA), deletes a data element (DTEL), deletes a table (TABL), deletes a structure (TABL), deletes a table type (TTYP), deletes a CDS view (DDLS), deletes a service definition (SRVD), deletes a service binding (SRVB), deletes a class (CLAS), deletes the global test class (CLAS) of a CDS view (DDLS), deletes a program (PROG), deletes an include (PROG), deletes a type group, deletes an interface (INTF), deletes a function group (FUGR), deletes a function module (FUGR), deletes a behavior definition (BDEF), deletes a behavior implementation (CLAS), deletes a metadata extension (DDLX), deletes the local test classes of a class (CLAS), deletes the local types of a class (CLAS), deletes the local definitions of a class (CLAS), deletes the local macros of a class (CLAS), deletes the unit tests of a class (CLAS). Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).",
+        "schema": "428a72b11516efd2d875e159293d3651e2fcf5e1145c21f5edec7915c3fc8f36"
+      },
+      {
+        "name": "HandlerActivate",
+        "description": "Activates a class (CLAS), activates a program (PROG), activates an include (PROG), activates a type group, activates an interface (INTF), activates a function group (FUGR), activates a table (TABL), activates a structure (TABL), activates a table type (TTYP), activates a CDS view (DDLS), activates a domain (DOMA), activates a data element (DTEL), activates a behavior definition (BDEF), activates a metadata extension (DDLX), activates a package (DEVC), activates a service definition (SRVD), activates a service binding (SRVB), activates a function module (FUGR), activates a behavior implementation (CLAS), activates the text elements of a program (PROG), activates the text elements of a function group (FUGR), activates the text elements of a class (CLAS), activates another object by its ADT type, activates several objects together.",
+        "schema": "cf9eb4d1cbada5db26d63c5e9856823dfd906fbb93012e1e046cd8f49f5ce7b1"
+      },
+      {
+        "name": "HandlerTransportCreate",
+        "description": "Creates a workbench or customizing transport with its description, and gives the task SAP creates with it the type asked.",
+        "schema": "c79c50b279a00178db3b9db462e78a399a2ed163be7e572350d0215a365dc799"
+      },
+      {
+        "name": "HandlerTransportSortAndCompress",
+        "description": "Sorts the objects of a transport task and merges its duplicates.",
+        "schema": "d43a2a9e49f2ecf27b62ed55cfd7512f8cb95b011ad187098cf4a6011ea338af"
+      },
+      {
+        "name": "HandlerTransportMoveObjects",
+        "description": "Moves objects from one transport task to another, each at its position in the task it leaves.",
+        "schema": "415fe89201906d94e2164e374ff8b5a20a4835f73331a253239427c7420002b5"
+      },
+      {
+        "name": "HandlerLock",
+        "description": "Locks or unlocks a class (CLAS), locks or unlocks a program (PROG), locks or unlocks an include (PROG), locks or unlocks a type group, locks or unlocks an interface (INTF), locks or unlocks a function group (FUGR), locks or unlocks a function module (FUGR), locks or unlocks an include (FUGR) of a function group (FUGR), locks or unlocks a table (TABL), locks or unlocks a structure (TABL), locks or unlocks a table type (TTYP), locks or unlocks a CDS view (DDLS), locks or unlocks a domain (DOMA), locks or unlocks a data element (DTEL), locks or unlocks a package (DEVC), locks or unlocks a behavior definition (BDEF), locks or unlocks a behavior implementation (CLAS), locks or unlocks a metadata extension (DDLX), locks or unlocks a service definition (SRVD), locks or unlocks a service binding (SRVB), locks or unlocks the technical settings of a table (TABL), locks or unlocks the text elements of a program (PROG), locks or unlocks the text elements of a function group (FUGR), locks or unlocks the text elements of a class (CLAS) for editing. Over Streamable HTTP a lock is taken inside a long session, and a lock that gives a non-empty lock_handle gives the state_handle of that session: send it as the state_handle argument of every call under the lock, the lock itself included (or in the x-mcp-state-handle header). Over Streamable HTTP an unlock runs under the state_handle the lock gave: send it as the state_handle argument (or in the x-mcp-state-handle header).",
+        "schema": "6155dada8b24f6a20bf88262c65cb11016bc42da572cfa0efcf7008427892691"
+      },
+      {
+        "name": "HandlerUnitTestRun",
+        "description": "Runs the ABAP Unit tests of chosen test classes, of a repository object or of a package (DEVC), giving the run's id at once or the finished result of the test classes.",
+        "schema": "d1dd3e0c1d56aee5b510739f75cdd501bde3745f106e7e9a535dce334b91701f"
+      },
+      {
+        "name": "HandlerProfileSchedule",
+        "description": "Schedules an ABAP profiler trace for a later profiled run of a class (CLAS) or a report (PROG), with the parameters given.",
+        "schema": "1f5a4fdb7452ee08b6e5c32e6ff7ac7bf500f13b83b40a50bd31d26ddbcae7ee"
+      },
+      {
+        "name": "HandlerProfileRun",
+        "description": "Runs an ABAP class (CLAS), runs an ABAP report (PROG).",
+        "schema": "91f1dbca5c7148f1c7eaa28b5273ce34bae37b6af7b540d771aeb693d23b24d4"
+      },
+      {
+        "name": "HandlerDebugBreakpoints",
+        "description": "[debug] Sets the ABAP breakpoints of this debugging identity, syncs the ABAP or AMDP breakpoints, deletes an ABAP breakpoint, creates a watchpoint on a variable, lists the watchpoints, deletes a watchpoint.",
+        "schema": "8d761884720d624177f6daba4fff47bf5c6fbcf0d0af370a77439a5669099ec2"
+      },
+      {
+        "name": "HandlerDebugSession",
+        "description": "[debug] Checks whether another debugger holds this identity's debugging, listens for an ABAP debuggee, stops the ABAP listener, attaches an ABAP debuggee, detaches the debugger from the debuggee, terminates the ABAP debuggee, terminates the debugger, sets the debugger settings, starts an AMDP debug session, gets the AMDP session's events, stops the AMDP debug session, deletes an AMDP debuggee, ends the debug state.",
+        "schema": "6e3b1f067a486ba666c91a5cb5682d94d826ac2fe913f8d12cd1e0d881944292"
+      },
+      {
+        "name": "HandlerDebugStep",
+        "description": "[debug] Steps into the call where the debuggee stands, steps over a statement, steps out of the current call, continues to the next stop, runs to a source position, jumps to a source position, sets the stack frame whose variables are read.",
+        "schema": "762a80dce62ec59447d9f9fc2803713358145920382909a435181e28ad4fe960"
+      },
+      {
+        "name": "HandlerDebugMaintain",
+        "description": "[debug] Gets the debuggee's call stack, gets variables by name, gets a variable's members, gets the debuggee's memory sizes, creates a memory snapshot, sets a variable's value, gets an AMDP table variable's records.",
+        "schema": "54ab805eb450eea6b4454da0e4f9f37370abccaf4b8a31343e4733f7208848f7"
+      },
+      {
+        "name": "HandlerDebugBatch",
+        "description": "[debug] Begins recording the debugger calls at a stopped debuggee, ends the recording and sends the recorded debugger calls together, reads each recorded debugger call's outcome by its number. Over Streamable HTTP it runs inside a long session, and the state_handle it gives (the state_handle of that session) goes with every later call: send it as the state_handle argument of every call (or in the x-mcp-state-handle header).",
+        "schema": "5242ea661dde5c9dc3b3bd135922ddde55bb57a08d219014dc76196ed58123d5"
+      },
+      {
+        "name": "HandlerAbapGitGet",
+        "description": "[read-only] Reads the linked abapGit repositories, checks a remote repository, reads a repository's staging, checks a repository's connection to its remote, reads a repository file.",
+        "schema": "0ee94e361d445db7a86b16ede1c18a43e4b7f4c43fadb01dfd12fac685f8e9c0"
+      },
+      {
+        "name": "HandlerAbapGit",
+        "description": "Links a package (DEVC) to a remote repository, unlinks a repository from its package (DEVC), pulls a repository, pushes a commit to a remote branch, switches a repository's branch.",
+        "schema": "a15ec611bc2e7f912a5426c2194dcfe2252d2c2e4ddff192d68ff7a3b907a7f7"
+      },
+      {
+        "name": "HandlerScriptRun",
+        "description": "Runs JavaScript in QuickJS with access to the session's MCP tools, including resource tools when available. In the program, mcp.call(name, args) calls a tool and resolves to its result; every tool of the session is callable but the session-bound ones (long and leftover sessions, batch mode, recorded reads, the debugger batch), the background-run tools and the script tools, except that the program may start a script and wait for it, down to the server's nesting depth. Where the resource tools are available, a program that may run again is better saved once as a script and run by its uri as script_uri than sent again through the context; args carry what changes between runs. A call that waits ends with the run. The client's per-tool time limit bounds that wait, and a call cut by it stops its run; work larger than that limit is split into runs (by root, package or objects) that each fit. Where the client asks for background tasks, a run started with wait absent or true comes back as a task the client follows; otherwise the call waits. Runs up to 16 SAP sessions at once: the third argument of mcp.call, an object whose session is n from 0 to 15, runs a call on its own SAP session n; calls on one session run in order; calls that omit session run on session 0.",
+        "schema": "3e692ca02b1eb11d204f3493628d99baaec9e704116121b7d10bcdb5542bdf14"
+      },
+      {
+        "name": "HandlerScriptRuns",
+        "description": "Runs several JavaScript programs in QuickJS in parallel, each with its own sessions of the MCP tools, until all have ended. In the program, mcp.call(name, args) calls a tool and resolves to its result; every tool of the session is callable but the session-bound ones (long and leftover sessions, batch mode, recorded reads, the debugger batch), the background-run tools and the script tools, except that the program may start a script and wait for it, down to the server's nesting depth. Where the resource tools are available, a program that may run again is better saved once as a script and run by its uri as script_uri than sent again through the context; args carry what changes between runs. A call that waits ends with the run. The client's per-tool time limit bounds that wait, and a call cut by it stops its run; work larger than that limit is split into runs (by root, package or objects) that each fit. Runs up to 16 SAP sessions at once: the third argument of mcp.call, an object whose session is n from 0 to 15, runs a call on its own SAP session n; calls on one session run in order; calls that omit session run on session 0. At most 16 run at once; the rest wait in order and start as these end. They run outside the session's runs and its limit, and only the call's result reports them.",
+        "schema": "2af51bb361920dcc7e58b661f6eaffc469a1798192388a6730ae4c7c5d178a90"
+      },
+      {
+        "name": "HandlerScriptStop",
+        "description": "[read-only] Stops one of this session's script runs by its handle, or discards a script run that has ended.",
+        "schema": "e741fa8ec96e5310a75d11193e353217c4378b8d3e40d0bf239dc952b8f8cc4e"
+      },
+      {
+        "name": "HandlerScriptGet",
+        "description": "[read-only] Reads one of this session's script runs by its handle, with its state and result, or lists this session's script runs.",
+        "schema": "3635242d8b66fd43089d11a25a6d8f30639f485d28b81792aba8c57761f77026"
+      },
+      {
+        "name": "HandlerLeftoverSessionList",
+        "description": "[read-only] Lists the SAP sessions of this server's destination left open by an ended server process, which may still hold locks.",
+        "schema": "55afd3d22cd35ef3b5e3dc2e2651ad10a586f230804ece94dcd65ac7867639fb"
+      },
+      {
+        "name": "HandlerLeftoverSessionLogoff",
+        "description": "Logs off a leftover SAP session by its handle, releasing every lock it holds and deleting its record.",
+        "schema": "97f0adc262a699bbcd992bf8df7a59ba103d9b93044a128678cd8defd2a07297"
+      },
+      {
+        "name": "HandlerBatch",
+        "description": "[read-only] Begins recording the calls of the tools that allow it, ends the recording and sends the recorded calls to SAP together, reads each recorded call's answer by its number. Over Streamable HTTP it runs inside a long session, and the state_handle it gives (the state_handle of that session) goes with every later call: send it as the state_handle argument of every call (or in the x-mcp-state-handle header).",
+        "schema": "90c05c066cb3b2c560e3cb07e5e29403850657e6ca697929104f8372ae752ec3"
+      },
+      {
+        "name": "ReadResource",
+        "description": "[read-only] Reads a resource's text and metadata.",
+        "schema": "af1062a37d3db6f07b5dce1670317051d7503c4f9d0fe7f2d3f85552644d6793"
+      },
+      {
+        "name": "ListResources",
+        "description": "[read-only] Lists the resources this caller reaches, each with its description. Very large resource descriptions can make the answer exceed one transport frame, about 9 MiB on stdio; keep descriptions short.",
+        "schema": "cfb449846535d3fae7a14b696f9695055fdba3f7604ad960235e4cdf7e3c1024"
+      },
+      {
+        "name": "FindGuide",
+        "description": "[read-only] Finds the guidance for a multi-step task — use cases, tool hints, workarounds and ready library scripts this server offers — from words of the task.",
+        "schema": "fb848e39bb26629cb7cae46a52ac2ca72cc2c07f9e02eb9aed5f1e49d24b189c"
+      },
+      {
+        "name": "ReadGuide",
+        "description": "[read-only] Reads one guide page this server offers: a use case, a tool hint, a workaround, a library catalog or a script-only tool's schema.",
+        "schema": "47e5c9f8b08f5d554f170d2d493d0e91d6af01e908d279f3c43bcb885014147a"
+      },
+      {
+        "name": "FindTool",
+        "description": "[read-only] Finds the tools this server serves by action, object, use case or a few words, with each tool's purpose and tool hint, and a script-only tool's call.",
+        "schema": "04d87cbf77b46d71b1280e0d06af30993afaf3a18d832d7dcdc7aa55d3a7c09a"
+      }
+    ],
+    "resources": [
+      {
+        "uri": "mcp-abap://guide/index",
+        "description": "Guides index: the guides of this server by layer — tool hints, use cases, workarounds — and the script library."
+      },
+      {
+        "uri": "mcp-abap://guide/scripts",
+        "description": "Guide: how to work here, scripts first, one per step, data through resources."
+      },
+      {
+        "uri": "mcp-abap://guide/tool-search",
+        "description": "Guide: tool search, the keywords and semantic text of every tool this server allows."
+      },
+      {
+        "uri": "mcp-abap://guide/tools/class-interface",
+        "description": "Tool hint: Classes and interfaces (CLAS, INTF): read in parts, change, test, check, activate."
+      },
+      {
+        "uri": "mcp-abap://guide/tools/program-include",
+        "description": "Tool hint: Programs and includes (PROG): read in parts, change, check, activate, text elements."
+      },
+      {
+        "uri": "mcp-abap://guide/tools/function",
+        "description": "Tool hint: Function groups and modules (FUGR): read, change, test, check, activate."
+      },
+      {
+        "uri": "mcp-abap://guide/tools/cds",
+        "description": "Tool hint: CDS views and metadata extensions (DDLS, DDLX): read, change, test, read data."
+      },
+      {
+        "uri": "mcp-abap://guide/tools/ddic",
+        "description": "Tool hint: Dictionary (TABL, TTYP, DTEL, DOMA, type groups): read, change, activate together, read data."
+      },
+      {
+        "uri": "mcp-abap://guide/tools/rap",
+        "description": "Tool hint: RAP business objects and services (BDEF, SRVD, SRVB): create, change, activate, publish."
+      },
+      {
+        "uri": "mcp-abap://guide/tools/package",
+        "description": "Tool hint: Packages (DEVC): contents, the tree, abapGit repositories."
+      },
+      {
+        "uri": "mcp-abap://guide/tools/transport",
+        "description": "Tool hint: Transport requests and tasks: create, read, add and move objects."
+      },
+      {
+        "uri": "mcp-abap://guide/tools/search",
+        "description": "Tool hint: Find objects by name or source text, and where an object is used."
+      },
+      {
+        "uri": "mcp-abap://guide/tools/debugger",
+        "description": "Tool hint: The ABAP and AMDP debugger: breakpoints, listen, step, variables."
+      },
+      {
+        "uri": "mcp-abap://guide/tools/runtime-trace",
+        "description": "Tool hint: Run a class or report, profiler traces and short dumps."
+      },
+      {
+        "uri": "mcp-abap://guide/tools/scripts-resources",
+        "description": "Tool hint: Script runs, resources, background runs and sessions: the tools a script works with."
+      },
+      {
+        "uri": "mcp-abap://guide/usecase/analytics/explain-report",
+        "description": "Use case (analytics): Explain a program, or a set of objects: its purpose, inputs, flow, data and output."
+      },
+      {
+        "uri": "mcp-abap://guide/usecase/analytics/change-impact",
+        "description": "Use case (analytics): What a change to an object would touch: its users, what breaks, what to test and activate together."
+      },
+      {
+        "uri": "mcp-abap://guide/usecase/analytics/where-used",
+        "description": "Use case (analytics): Where an object, or one part of it, is used, grouped so a long list stays readable."
+      },
+      {
+        "uri": "mcp-abap://guide/usecase/analytics/document-development",
+        "description": "Use case (analytics): Document a development, a transport or a package: what each object does, how they call and use each other, with the lines that show it."
+      },
+      {
+        "uri": "mcp-abap://guide/usecase/development/change-activate",
+        "description": "Use case (development): Change an object safely: read what changes, write it, check, activate, test."
+      },
+      {
+        "uri": "mcp-abap://guide/usecase/development/create-rap",
+        "description": "Use case (development): Create a RAP business object end to end: table, CDS views, behavior, service definition and binding, published."
+      },
+      {
+        "uri": "mcp-abap://guide/usecase/development/run-class-or-fm",
+        "description": "Use case (development): Run code on the system and read its result: a class, a report, a function module."
+      },
+      {
+        "uri": "mcp-abap://guide/usecase/support/debug",
+        "description": "Use case (support): Stop in running code and inspect it: breakpoints, listen, run, stack, variables."
+      },
+      {
+        "uri": "mcp-abap://guide/usecase/support/dump-analysis",
+        "description": "Use case (support): Analyse a short dump: the exception, the failing line, the values, the cause and a fix."
+      },
+      {
+        "uri": "mcp-abap://guide/usecase/support/trace-profile",
+        "description": "Use case (support): Profile a run: trace it, read the hit list, find the hot spots and their database accesses."
+      },
+      {
+        "uri": "mcp-abap://guide/workaround/helper-class",
+        "description": "Workaround: Run ABAP no tool runs (a function module, a report with selection values): create a helper class, run it, read its output."
+      },
+      {
+        "uri": "mcp-abap://guide/workaround/run-sequence",
+        "description": "Workaround: Run a sequence of function modules, reports or classes, with or without shared state between the steps."
+      },
+      {
+        "uri": "mcp-abap://guide/workaround/customizing",
+        "description": "Workaround: Customizing whose value standard logic computes (number range levels, the factory calendar, conversions): call the function module from a helper class."
+      },
+      {
+        "uri": "mcp-abap://guide/workaround/logs",
+        "description": "Workaround: Read the logs no tool reads: application log messages (SLG1) and background job logs (SM37), through a helper class."
+      },
+      {
+        "uri": "mcp-abap://guide/workaround/texts",
+        "description": "Workaround: Read the long texts no tool reads: object documentation and message long texts (SE61), and SAPscript texts (SO10 and the long texts of documents), through a helper class."
+      },
+      {
+        "uri": "mcp-abap://guide/workaround/field-catalog",
+        "description": "Workaround: Read what the resolved field list of a table or structure does not state (offsets, domains, check tables, labels, fixed values) with DDIF_FIELDINFO_GET, through a helper class."
+      },
+      {
+        "uri": "mcp-abap://guide/workaround/transport-keys",
+        "description": "Workaround: Read the table keys of a transport request and its tasks (which entries of a table or customizing object it carries), which the transport tools name but do not read."
+      },
+      {
+        "uri": "mcp-abap://guide/workaround/version-history",
+        "description": "Workaround: Read the versions of an object whose history ADT does not serve (a package, a view, a message class, text elements, an enhancement other than a source code plugin, an older version of a class enhancement; a data element or a domain where the version tools do not list it) with the version function modules, through a helper class."
+      }
+    ],
+    "prompts": [
+      {
+        "name": "create",
+        "description": "Creates an ABAP object of object_type named name in package_name."
+      },
+      {
+        "name": "get",
+        "description": "Reads an ABAP object of object_type named name."
+      },
+      {
+        "name": "update",
+        "description": "Changes an ABAP object of object_type named name as change says: reads the object, then writes its new content."
+      },
+      {
+        "name": "delete",
+        "description": "Deletes an ABAP object of object_type named name."
+      },
+      {
+        "name": "activate",
+        "description": "Activates an ABAP object of object_type named name."
+      },
+      {
+        "name": "check",
+        "description": "Runs a syntax check of an ABAP object of object_type named name."
+      },
+      {
+        "name": "unit_test",
+        "description": "Runs the ABAP Unit tests of the object of object_type named name, or of a package, and reads the result."
+      },
+      {
+        "name": "where_used",
+        "description": "Lists the objects that use the object of object_type named name."
+      },
+      {
+        "name": "transport",
+        "description": "Works with transport requests and their entries, by the action given."
+      },
+      {
+        "name": "analytics-corpus",
+        "description": "Reads the ABAP code of a package, a transport, a list of objects or what a root object calls, in parts: each outline first, then only the units the question needs."
+      },
+      {
+        "name": "analytics-impact",
+        "description": "Finds what uses the given objects, from their where-used lists, and reads each use where it is."
+      },
+      {
+        "name": "analytics-development",
+        "description": "Finds what belongs to a development: its packages and their objects, its transport requests and their objects, and the requests in an object’s version history."
+      },
+      {
+        "name": "analytics-classes",
+        "description": "Reads classes in parts: each outline first, then only the methods and local classes the question needs."
+      }
+    ]
+  }
+}

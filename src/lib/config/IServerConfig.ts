@@ -149,6 +149,13 @@ export interface IServerConfig {
   scriptLibrary?: boolean | undefined;
 
   /**
+   * Whether the guides are served (`--guides`, `MCP_GUIDES`,
+   * `guides.enabled`): `false` hides them. Our launchers read it; absent:
+   * `true`.
+   */
+  guides?: boolean | undefined;
+
+  /**
    * The tools registered with `readOnlyHint` (`--read-only-hint-actions`,
    * `MCP_READ_ONLY_HINT_ACTIONS`, `annotations.read-only-hint`): tool-name
    * patterns, checked; `[]` (`none`) marks none. Absent: the default.

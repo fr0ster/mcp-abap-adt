@@ -1499,6 +1499,51 @@ export const SCRIPT_LIBRARY_ROW: Parameter = {
   help: 'Serves the script library: ready scripts the model runs by their URI (mcp-abap://library/<group>/<name>.js) and one catalog per group, listed by ListResources. on or off (true or false); on by default (not given or blank). off hides it: nothing of it is listed, read or run.',
 };
 
+export const GUIDES_CLI = '--guides';
+export const GUIDES_ENV = 'MCP_GUIDES';
+export const GUIDES_YAML = 'guides.enabled';
+
+/** The refusal of a `--guides` value that is none of its words: fixed, the value not repeated. */
+export function guidesRefusal(name: string): string {
+  return `Invalid ${name}: must be on, off, true or false`;
+}
+
+/**
+ * `--guides`'s value, read by plain code: `on` / `true` serves the guides,
+ * `off` / `false` hides them, in any case, around white space; a YAML
+ * boolean as it is. Any other value is refused in fixed words
+ * (`guidesRefusal`), never repeated.
+ */
+export function parseGuides(raw: JsonValue, name: string): boolean {
+  if (typeof raw === 'boolean') return raw;
+  const word = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  if (word === 'on' || word === 'true') return true;
+  if (word === 'off' || word === 'false') return false;
+  throw new ParameterRefusal(guidesRefusal(name));
+}
+
+/**
+ * `--guides` / `MCP_GUIDES` / YAML `guides.enabled`: whether our binaries
+ * serve the guides (`@mcp-abap-adt/guides`). On by default; `off` or
+ * `false` hides them — nothing of them is listed, read or found: no guide
+ * tool (`FindGuide`, `ReadGuide`, `FindTool`), no guide resource and no
+ * pointer to a guide in the instructions. In every binary's table, beside
+ * `--script-library`, which is independent of it. No lib option: an
+ * embedder that does not want the guides does not register their provider.
+ */
+export const GUIDES_ROW: Parameter = {
+  key: 'guides',
+  cli: GUIDES_CLI,
+  env: GUIDES_ENV,
+  yaml: GUIDES_YAML,
+  kind: 'custom',
+  parse: parseGuides,
+  valueHint: '=on|off',
+  default: true,
+  section: 'OPTIONS',
+  help: 'Serves the guides: what to call and how (mcp-abap://guide/…), found and read through ListResources, ReadResource, FindGuide, ReadGuide and FindTool. on or off (true or false); on by default (not given or blank). off hides them: nothing of them is listed, read or found, and the instructions do not point to them.',
+};
+
 export const ENABLE_DATA_TOOLS_CLI = '--enable-data-tools';
 export const ENABLE_DATA_TOOLS_ENV = 'MCP_ENABLE_DATA_TOOLS';
 export const ENABLE_DATA_TOOLS_YAML = 'enable-data-tools';

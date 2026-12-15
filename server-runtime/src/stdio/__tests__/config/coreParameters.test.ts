@@ -575,6 +575,7 @@ describe('the YAML template and validation come from the table', () => {
         'env',
         'env-path',
         'group',
+        'guides',
         'language',
         'login-timeout',
         'mcp',

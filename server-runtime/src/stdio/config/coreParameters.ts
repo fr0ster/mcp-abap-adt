@@ -18,6 +18,7 @@ import {
   type DestinationKey,
   ENABLE_DATA_TOOLS_ROW,
   flagValue,
+  GUIDES_ROW,
   HTTP_OPTIONS_REMOVED,
   type IServerConfig,
   numberValue,
@@ -442,6 +443,7 @@ export function coreParameters(
       SCRIPT_RUNS_PARALLEL_ROW,
       SCRIPT_NESTING_DEPTH_ROW,
       SCRIPT_LIBRARY_ROW,
+      GUIDES_ROW,
       READ_ONLY_HINT_ROW,
       BATCH_OPEN_ENVELOPES_ROW,
       ENABLE_DATA_TOOLS_ROW,
@@ -658,6 +660,7 @@ export function readCoreConfig(
     scriptNestingDepth: numberValue(values.scriptNestingDepth),
     // On unless a form switched it off.
     scriptLibrary: values.scriptLibrary !== false,
+    guides: values.guides !== false,
     readOnlyHintActions: readOnlyHintActionsValue(values.readOnlyHintActions),
     batchOpenEnvelopes: numberValue(values.batchOpenEnvelopes),
     enableDataTools: values.enableDataTools === true,

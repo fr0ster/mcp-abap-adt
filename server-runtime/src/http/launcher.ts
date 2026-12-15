@@ -239,7 +239,8 @@ export async function launch(
       backgroundRuns: new InMemoryBackgroundRuns(),
     }),
     ...(scriptRuns !== undefined && { scriptRunOwner: scriptRuns }),
-    // The guides, and the script library unless --script-library=off:
+    // The guides unless --guides=off, and the script library unless
+    // --script-library=off:
     // every instance serves them, each from its own view.
     resourceProviders: launcherResourceProviders(config),
     // SearchSource's strategies: the shipped ones (DO22, DO24).

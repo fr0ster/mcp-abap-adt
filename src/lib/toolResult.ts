@@ -1,5 +1,6 @@
 import type { CallAnswer } from '../embeddable/admission/admitAndExecute';
 import type { AnswerValue, JsonObject } from './json';
+import type { ScriptTaskMeta } from './protocol/modern';
 import { return_error } from './utils';
 
 /**
@@ -16,6 +17,8 @@ export interface ToolResultLike {
   structuredContent?: JsonObject;
   isError?: boolean;
   content?: ToolContentItem[];
+  /** A run started as a task: the marker the host's shim reads (`SCRIPT_TASK_MARKER`). */
+  _meta?: ScriptTaskMeta;
 }
 
 /**
@@ -49,7 +52,8 @@ export function isErrorResult(result: ToolResultLike): boolean {
  * The plain registration's conversion of a settled handler call: a result
  * through `normalizeToolContent` with its `isError` kept; a rejection
  * through `return_error`. One function for `registerOnServer` and the
- * exporter's run context, so the two cannot drift.
+ * exporter's run context, so the two cannot drift. A result's `_meta` (a
+ * task's marker) is kept as it is.
  */
 export function plainToolAnswer(
   settled: { result: ToolResultLike } | { thrown: unknown },
@@ -62,6 +66,7 @@ export function plainToolAnswer(
     ...(result.structuredContent === undefined
       ? {}
       : { structuredContent: result.structuredContent }),
+    ...(result._meta === undefined ? {} : { _meta: result._meta }),
   };
 }
 

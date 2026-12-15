@@ -83,4 +83,12 @@ export type {
   StartAnswer,
   StartRefusal,
 } from './start';
+export {
+  type ScriptRunTasks,
+  type ScriptRunTasksOptions,
+  type ScriptRunTaskView,
+  type ScriptTaskStatus,
+  scriptRunTasks,
+  taskStatusOf,
+} from './tasks';
 export { isScriptRunTool } from './tools';

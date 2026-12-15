@@ -348,6 +348,41 @@ export class ScriptRunOwner implements ScriptRunChildren {
   }
 
   /**
+   * Cancels the session's run `handle` (a task's `tasks/cancel`, spec §3):
+   * found as `stop` finds it — held, kept, or a reservation not yet held —;
+   * a run a stop still changes is stopped (`stopped_by` `stop`: its
+   * sub-runs too, its cleanup run) and answered `stopped`, a run already
+   * stopping is joined and answered `stopped`; an ended run — kept, or in
+   * its cleanup after its script ended — answers `ended` and is never
+   * discarded. `not-available`: an unknown handle and another session's
+   * alike.
+   */
+  async cancel(
+    handle: string,
+    runs: SessionScriptRuns,
+  ): Promise<'stopped' | 'ended' | 'not-available'> {
+    let run = this.visible(handle);
+    if (run === undefined) {
+      const kept = await runs.get(handle);
+      if (kept === undefined) return 'not-available';
+      // As in `stop`: the store's answer may come after a start took it,
+      // or before a start holds a reservation it already shows.
+      run = this.visible(handle);
+      if (
+        run === undefined &&
+        (kept.state === 'starting' || kept.state === 'running')
+      ) {
+        run = await this.heldAfterReservations(handle, 'stop');
+      }
+      if (run === undefined) return 'ended';
+    }
+    if (!sameSession(run, runs)) return 'not-available';
+    if (run.recorded) return 'ended';
+    await run.stop('stop');
+    return run.terminalState() === 'stopped' ? 'stopped' : 'ended';
+  }
+
+  /**
    * The run `handle` once a start holds it: an asynchronous store may show
    * a reservation before its start holds the run, so a stop of a handle the
    * store knows and the owner does not is left for `hold` — the run stopped

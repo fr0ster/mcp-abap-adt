@@ -1,0 +1,166 @@
+/**
+ * A script run as an MCP task (MCP Tasks spec §3, §7.7): the status of each
+ * run state, the view `tasks/get` answers — its `result` the waiting call's
+ * answer, rendered as the host delivers it —, and `tasks/cancel` over the
+ * owner's cancel. An unknown handle and another session's are not
+ * available alike.
+ *
+ * Runs in the unit suite on a fake runner (`runHarness.ts`); nothing leaves
+ * the process.
+ */
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import {
+  runAnswer,
+  type ScriptRunToolAnswer,
+} from '../../../lib/scriptRuns/answers';
+import type { ScriptRunState } from '../../../lib/scriptRuns/contract';
+import type { SessionScriptRuns } from '../../../lib/scriptRuns/sessionRuns';
+import { scriptRunTasks, taskStatusOf } from '../../../lib/scriptRuns/tasks';
+import { type FakeChild, type Stand, stand, until } from './runHarness';
+
+/** What the host's rendering makes of an answer: marked, so a case sees it was used. */
+const render = (answer: ScriptRunToolAnswer): CallToolResult => ({
+  ...answer,
+  structuredContent: { rendered: true },
+});
+
+function tasksOf(s: Stand, runs: SessionScriptRuns = s.runs) {
+  return scriptRunTasks({ owner: s.owner, runs, render });
+}
+
+/** A run of `s` started and committed: its handle, its child and its end. */
+async function started(s: Stand) {
+  const at = s.runner.children.length;
+  const pending = s.owner.start(s.input());
+  await until(() => s.runner.children.length > at);
+  const child: FakeChild | undefined = s.runner.children[at];
+  assert.ok(child !== undefined);
+  child.ready();
+  const answer = await pending;
+  assert.ok('handle' in answer && answer.state === 'running');
+  return { handle: answer.handle, child, ended: answer.ended };
+}
+
+describe('taskStatusOf', () => {
+  const rows: ReadonlyArray<readonly [ScriptRunState, string]> = [
+    ['starting', 'working'],
+    ['running', 'working'],
+    ['finished', 'completed'],
+    ['failed', 'completed'],
+    ['stopped', 'cancelled'],
+  ];
+  for (const [state, status] of rows) {
+    it(`${state} → ${status}`, () => {
+      assert.equal(taskStatusOf(state), status);
+    });
+  }
+});
+
+describe('scriptRunTasks.get', () => {
+  it('a finished run: completed, its result the waiting call’s answer, rendered', async () => {
+    const s = stand();
+    const { handle, child, ended } = await started(s);
+    child.done({ answer: 42 }, ['line']);
+    const answer = await ended();
+    await until(() => s.store.finished.length === 1);
+    assert.ok(answer.ended_at !== undefined);
+    assert.deepEqual(await tasksOf(s).get(handle), {
+      status: 'completed',
+      createdAt: answer.started_at,
+      lastUpdatedAt: answer.ended_at,
+      result: render(runAnswer(handle, answer)),
+    });
+  });
+
+  it('a failed script: completed, with its run document', async () => {
+    const s = stand();
+    const { handle, child, ended } = await started(s);
+    child.failed('boom');
+    const answer = await ended();
+    await until(() => s.store.finished.length === 1);
+    const view = await tasksOf(s).get(handle);
+    assert.equal(view?.status, 'completed');
+    assert.deepEqual(view?.result, render(runAnswer(handle, answer)));
+    const text = view?.result?.content[0];
+    assert.ok(text !== undefined && text.type === 'text');
+    const document: unknown = JSON.parse(text.text);
+    assert.ok(typeof document === 'object' && document !== null);
+    assert.equal(Reflect.get(document, 'state'), 'failed');
+    assert.equal(Reflect.get(document, 'handle'), handle);
+  });
+
+  it('a running run: working, lastUpdatedAt its createdAt, no result', async () => {
+    const s = stand();
+    const { handle, child } = await started(s);
+    const view = await tasksOf(s).get(handle);
+    assert.ok(view !== undefined);
+    assert.equal(view.status, 'working');
+    assert.equal(view.lastUpdatedAt, view.createdAt);
+    assert.equal('result' in view, false);
+    child.done(1);
+    await until(() => s.store.finished.length === 1);
+  });
+
+  it('a stopped run: cancelled, no result', async () => {
+    const s = stand();
+    const { handle, ended } = await started(s);
+    await s.owner.stop(handle, s.runs, 'stop');
+    const answer = await ended();
+    const view = await tasksOf(s).get(handle);
+    assert.ok(view !== undefined);
+    assert.equal(view.status, 'cancelled');
+    assert.equal(view.lastUpdatedAt, answer.ended_at);
+    assert.equal('result' in view, false);
+  });
+
+  it('an unknown handle and another session’s run: undefined', async () => {
+    const s = stand();
+    const { handle, child } = await started(s);
+    assert.equal(await tasksOf(s).get('T-unknown'), undefined);
+    assert.equal(await tasksOf(s, s.otherRuns).get(handle), undefined);
+    child.done(1);
+    await until(() => s.store.finished.length === 1);
+    assert.equal(await tasksOf(s, s.otherRuns).get(handle), undefined);
+  });
+
+  it('a run of a session that ended: undefined, as an unknown one (get and cancel)', async () => {
+    const s = stand();
+    const { handle, child } = await started(s);
+    child.done(1);
+    await until(() => s.store.finished.length === 1);
+    s.keys.retire(s.key);
+    assert.equal(await tasksOf(s).get(handle), undefined);
+    assert.equal(await tasksOf(s).cancel(handle), undefined);
+  });
+});
+
+describe('scriptRunTasks.cancel', () => {
+  it("a running run: 'cancelled', and the run stopped", async () => {
+    const s = stand();
+    const { handle, ended } = await started(s);
+    assert.equal(await tasksOf(s).cancel(handle), 'cancelled');
+    assert.equal((await ended()).stopped_by, 'stop');
+  });
+
+  it("an ended run: 'unchanged'", async () => {
+    const s = stand();
+    const { handle, child, ended } = await started(s);
+    child.done(1);
+    await ended();
+    await until(() => s.store.finished.length === 1);
+    assert.equal(await tasksOf(s).cancel(handle), 'unchanged');
+    assert.equal((await tasksOf(s).get(handle))?.status, 'completed');
+  });
+
+  it('an unknown handle and another session’s run: undefined', async () => {
+    const s = stand();
+    const { handle, child } = await started(s);
+    assert.equal(await tasksOf(s).cancel('T-unknown'), undefined);
+    assert.equal(await tasksOf(s, s.otherRuns).cancel(handle), undefined);
+    assert.deepEqual(child.kills, []);
+    child.done(1);
+    await until(() => s.store.finished.length === 1);
+  });
+});

@@ -64,3 +64,36 @@ export interface ServerDiscovery {
   readonly instructions: string | undefined;
   readonly capabilities: ServerCapabilities;
 }
+
+/**
+ * The tools a modern request may run as a task (spec §4, §7.3): one script
+ * run each. `RunScripts` / `HandlerScriptRuns` never become tasks.
+ */
+export const TASK_TOOLS: ReadonlySet<string> = new Set([
+  'RunScript',
+  'HandlerScriptRun',
+]);
+
+/**
+ * The server-private `_meta` key of a tool answer that started a run as a
+ * task (spec §4): the host's shim reads it, answers the task, and strips
+ * it from every answer — it never reaches a client.
+ */
+export const SCRIPT_TASK_MARKER = 'mcp-abap-adt/script-task';
+
+/** What the marker carries: the run's handle (the task id) and its start. */
+export interface ScriptTaskMarker {
+  readonly handle: string;
+  readonly started_at: string;
+}
+
+/**
+ * The `_meta` of an answer that started a run as a task: a type literal, so
+ * it fits the SDK result's open `_meta`.
+ */
+export type ScriptTaskMeta = {
+  readonly [SCRIPT_TASK_MARKER]: ScriptTaskMarker;
+};
+
+/** The poll interval a task answer asks the client for (`pollIntervalMs`). */
+export const TASK_POLL_INTERVAL_MS = 10_000;

@@ -11,7 +11,9 @@ import {
 } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { mergeCapabilities } from '@modelcontextprotocol/sdk/shared/protocol.js';
 import type {
+  CallToolResult,
   Implementation,
+  RequestMeta,
   ServerCapabilities,
 } from '@modelcontextprotocol/sdk/types.js';
 import * as z from 'zod';
@@ -218,7 +220,12 @@ import type {
   ListedPromptTool,
   PromptSource,
 } from '../lib/prompts/types.js';
-import type { ProtocolEra, ServerDiscovery } from '../lib/protocol/modern.js';
+import {
+  namesTasksExtension,
+  type ProtocolEra,
+  type ServerDiscovery,
+  TASK_TOOLS,
+} from '../lib/protocol/modern.js';
 import { getRequestContext } from '../lib/requestContext.js';
 import {
   currentRequestSignal,
@@ -239,6 +246,7 @@ import {
   withDestinationSystemContext,
   withKnownSystemContext,
 } from '../lib/requestSystemResolution.js';
+import { runAsTaskRequest } from '../lib/requestTask.js';
 import {
   answersThroughPort,
   LIST_RESOURCES,
@@ -295,6 +303,10 @@ import type {
   ScriptedRun,
 } from '../lib/scriptRuns/start.js';
 import {
+  type ScriptRunTasks,
+  scriptRunTasks,
+} from '../lib/scriptRuns/tasks.js';
+import {
   isScriptRunTool,
   startsScriptRun,
   startsScriptRuns,
@@ -343,7 +355,11 @@ import {
   systemContextFromConfiguration,
 } from '../lib/systemContext.js';
 import { type AbapSystemKind, statedSystemKind } from '../lib/systemKind.js';
-import { plainToolAnswer, type ToolResultLike } from '../lib/toolResult.js';
+import {
+  mcpToolAnswer,
+  plainToolAnswer,
+  type ToolResultLike,
+} from '../lib/toolResult.js';
 import { readOnlyToolNames } from '../lib/toolSet.js';
 import { return_error } from '../lib/utils.js';
 import {
@@ -1745,6 +1761,51 @@ export abstract class BaseMcpServer extends McpServer {
   /** The era of the request served now (`setRequestEra`). */
   protected requestEra(): ProtocolEra {
     return this.era;
+  }
+
+  /**
+   * The tasks of this instance's script runs (spec §3), under its session
+   * key, for a host's `tasks/*`: each read and cancel counts as a call for
+   * the idle bound; a completed task's result is rendered as the waiting
+   * call delivers it. `undefined`: no owner of script runs, or no live
+   * session key.
+   */
+  scriptRunTasks(): ScriptRunTasks | undefined {
+    const owner = this.scriptRunOwner;
+    const key = this.sessionKey;
+    if (owner === undefined || key === undefined) return undefined;
+    if (!this.liveSessionKeys.isLive(key)) return undefined;
+    const tasks = scriptRunTasks({
+      owner,
+      runs: sessionScriptRuns({
+        store: owner.store,
+        keys: this.liveSessionKeys,
+        key,
+      }),
+      render: (answer): CallToolResult =>
+        mcpToolAnswer(answer, this.structuredContent),
+    });
+    const asCall = async <T>(work: () => Promise<T>): Promise<T> => {
+      this.state.callStarted();
+      try {
+        return await work();
+      } finally {
+        this.state.callEnded();
+      }
+    };
+    return {
+      get: (taskId) => asCall(() => tasks.get(taskId)),
+      cancel: (taskId) => asCall(() => tasks.cancel(taskId)),
+    };
+  }
+
+  /** Whether the model's view serves a tool that may run as a task (`TASK_TOOLS`). */
+  servesScriptTasks(): boolean {
+    if (this.scriptRunOwner === undefined) return false;
+    for (const name of TASK_TOOLS) {
+      if (this.modelViewTools.has(name)) return true;
+    }
+    return false;
   }
 
   /**
@@ -3203,20 +3264,37 @@ export abstract class BaseMcpServer extends McpServer {
         // (`clientCancelReachesCall`): every other call runs to its end.
         const joinsCancel =
           this.clientCancelReachesCall && startsScriptRun(toolName);
+        // A task tool's modern request whose `_meta` names the tasks
+        // extension runs as a task request (spec §4): its run starts as a
+        // `wait: false` run does, so nothing of the call's cancellation
+        // reaches it either. `_meta` is the client's: read at run time.
+        const taskTool = TASK_TOOLS.has(toolName);
         const wrappedHandler = (
           args: ToolArgs,
-          extra: { readonly signal: AbortSignal },
-        ) =>
-          executeValidated(
-            this.callSite(),
-            toolName,
-            args,
-            // A `wait: false` start waits for no run: nothing of its
-            // call's cancellation reaches the start.
-            joinsCancel && (startsScriptRuns(toolName) || args.wait !== false)
-              ? extra.signal
-              : undefined,
-          );
+          extra: {
+            readonly signal: AbortSignal;
+            readonly _meta?: RequestMeta | undefined;
+          },
+        ) => {
+          const task =
+            taskTool &&
+            this.requestEra() === 'modern' &&
+            namesTasksExtension(extra._meta);
+          const execute = () =>
+            executeValidated(
+              this.callSite(),
+              toolName,
+              args,
+              // A `wait: false` start waits for no run: nothing of its
+              // call's cancellation reaches the start.
+              joinsCancel &&
+                !task &&
+                (startsScriptRuns(toolName) || args.wait !== false)
+                ? extra.signal
+                : undefined,
+            );
+          return task ? runAsTaskRequest(execute) : execute();
+        };
         if (isAbapGitTool(entry.toolDefinition.name)) {
           const schema = abapGitSchemaOf(definition, environment);
           this.abapGitSchemas.set(entry.toolDefinition.name, schema);

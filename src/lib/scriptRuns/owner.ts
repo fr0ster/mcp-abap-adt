@@ -42,6 +42,7 @@ import { isLatched } from '../activeTools';
 import { ServerRefusal } from '../auth/serverRefusal';
 import type { IResourceStore } from '../resources/index.js';
 import type { ScriptRunChildren } from '../shutdownSequence';
+import type { HeldLockEntry } from '../state/heldLocks';
 import type { SessionKey } from '../state/sessionKeys';
 import { CallScope } from './callRuns';
 import type {
@@ -452,6 +453,20 @@ export class ScriptRunOwner implements ScriptRunChildren {
         answers: [answer],
       });
     });
+  }
+
+  /**
+   * The locks the runs `instance` started hold now, per run (its handle),
+   * runs holding none left out: a long session's close is refused while one
+   * is held.
+   */
+  heldLocksOf(
+    instance: object,
+  ): Array<{ readonly run: string; readonly locks: readonly HeldLockEntry[] }> {
+    return [...this.runs.values()]
+      .filter((run) => run.instance === instance)
+      .map((run) => ({ run: run.handle, locks: run.heldLocks() }))
+      .filter((entry) => entry.locks.length > 0);
   }
 
   /**

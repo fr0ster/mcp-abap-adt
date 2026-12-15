@@ -90,9 +90,11 @@ reach into the connection's session.
   carrying it runs on that instance's connection, in its one main flow — one SAP session, one
   `systeminformation` lookup, no logoff between the calls; the calls stay stateless except a
   lock's `LOCK` and `UNLOCK`, as on stdio. `SessionClose` (`action: 'close'`) is refused
-  (`long_session_locked`) while the instance holds a lock — an object was locked for a change, so the
-  lock is released first (its tool's unlock, with its `lock_handle` and the `state_handle`); nothing
-  is stopped and the session goes on. Otherwise it answers what the instance held, then the pool
+  (`long_session_locked`) while a lock is held in the session — the instance's own, or one a script
+  run still running in it took: an object was locked for a change. The answer lists each object
+  (`object_type`, `object_name`) with its `lock_handle` (the session's own: unlock it with its tool
+  and the `state_handle`) or its `run` (released when that run finishes or is stopped); nothing is
+  stopped and the session goes on. Otherwise it answers what the instance held, then the pool
   takes it out of its index and runs the instance close: every script run of the session stopped
   (`stopped_by: 'session_closed'`; its unread answer is not kept, and its task's route goes with the
   session, so a `tasks/get` answers not found), every connection it owns logged off — awaited to

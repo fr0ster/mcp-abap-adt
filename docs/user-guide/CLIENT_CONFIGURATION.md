@@ -95,7 +95,8 @@ one (`SessionOpen`; compact `HandlerSession` `action: 'open'`) and send its `sta
 `long_session_required`, nothing sent (since 26.5.1); a long read without it runs in the call. The
 long session keeps one SAP session for its calls; close it (`SessionClose`; `action: 'close'`),
 which stops its runs, logs the session off and discards its session resources and runs — refused
-(`long_session_locked`) while the session holds a lock, which is released first; a
+(`long_session_locked`, listing each locked object) while a lock is held in the session — its own or
+a running script run's —, which is released first; a
 session never closed ends at the idle bound (`--state-idle-minutes`). On stdio the process is the long session: nothing to open there. The
 model keeps its handles: there is no list tool. See
 [`@mcp-abap-adt/http`](../../http/README.md#held-state-and-the-long-session) and

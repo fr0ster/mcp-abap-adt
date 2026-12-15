@@ -111,10 +111,13 @@ between the calls. A call without it runs on a new instance, as before. Called w
 `SessionOpen` answers that same handle and keeps what the instance holds; called without a handle
 it opens a new instance with a handle of its own — each long session is its own instance, with a
 session key of its own: two sessions of one SAP user see nothing of each other's state.
-`SessionClose` with the handle is refused `long_session_locked` while the instance holds a lock
-(an object was locked for a change: release the lock first, with the tool that took it, its
-`lock_handle` and the `state_handle`; nothing is stopped). Otherwise it answers `{ "closed": true,
-"held": { "locks": 0, "batch": …, "envelopes": …, "debug_session": … } }` — what the instance held,
+`SessionClose` with the handle is refused `long_session_locked` while a lock is held in the session,
+the instance's own or a running script run's (an object was locked for a change; nothing is
+stopped): `{ "error": "long_session_locked", "message": …, "locks": [ { "object_type", "object_name",
+"lock_handle" } | { "object_type", "object_name", "run" } ] }` — unlock the session's own with the tool
+that took it, its `lock_handle` and the `state_handle`; a run's is released when the run finishes or is
+stopped. Otherwise it answers `{ "closed": true, "held": { "locks": 0, "batch": …, "envelopes": …,
+"debug_session": … } }` (`locks` always 0, kept for the shape) — what the instance held,
 the open read envelopes counted — and once that answer is written the instance
 leaves the pool and is closed: every script run of the session is stopped (`session_closed`; its
 unread answer is not kept), every SAP session it owns gets its logoff; an open batch and its recorded calls, and every open read envelope, are dropped

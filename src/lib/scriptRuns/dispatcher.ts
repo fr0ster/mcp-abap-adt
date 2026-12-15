@@ -87,7 +87,9 @@ import type { ResolvedSystemContext } from '../requestSystemResolution';
 import { READ_RESOURCE } from '../resources/group.js';
 import type { ResourceTools } from '../resources/port.js';
 import {
+  type HeldLockEntry,
   HeldLocks,
+  type LockedObject,
   type LockRelease,
   type LockSession,
   lockNotHeldWords,
@@ -196,9 +198,10 @@ export class RunHeldLocks extends HeldLocks {
     handle: string,
     session?: LockSession,
     release?: LockRelease,
+    object?: LockedObject,
   ): void {
     if (this.closed) return;
-    super.hold(handle, session, release);
+    super.hold(handle, session, release, object);
   }
 }
 
@@ -249,6 +252,8 @@ export interface RunState {
   readonly state: InstanceState;
   /** The held locks of a new session of the run, attached to the state. */
   sessionLocks(): RunHeldLocks;
+  /** Every lock the run's sessions hold now. */
+  held(): HeldLockEntry[];
   /** Every session's held locks closed to a late handler, the state let go. */
   dispose(): Promise<void>;
 }
@@ -267,6 +272,7 @@ export function runState(): RunState {
       state.attach(locks);
       return locks;
     },
+    held: () => sessions.flatMap((locks) => locks.held()),
     dispose: async () => {
       closed = true;
       for (const locks of sessions) locks.close();
@@ -990,6 +996,7 @@ export function detachedContext(
     // an unlock opens is the run's.
     endSessions: (signal) =>
       runAsOwner(run, () => inRequestScope(() => sessions.endSessions(signal))),
+    heldLocks: () => locks.held(),
     endDebugger: (shutdown) => debug.end(shutdown),
     debuggerShutdown: () => debug.shutdown(),
     dispose: () => locks.dispose(),

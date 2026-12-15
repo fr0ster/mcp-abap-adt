@@ -109,19 +109,24 @@ async function lockAction(context: HandlerContext, args: HandlerLockArgs) {
         // (a script run's cleanup): this tool's own unlock, in the session
         // the lock was taken in, sending nothing once the host's signal
         // aborted.
-        locks.hold(lockHandle, session, async (signal) => {
-          const unlocked = await unlockAction(
-            context,
-            {
-              object_type: args.object_type,
-              object_name: args.object_name,
-              function_group_name: args.function_group_name,
-              lock_handle: lockHandle,
-            },
-            signal,
-          );
-          return unlocked.isError !== true;
-        });
+        locks.hold(
+          lockHandle,
+          session,
+          async (signal) => {
+            const unlocked = await unlockAction(
+              context,
+              {
+                object_type: args.object_type,
+                object_name: args.object_name,
+                function_group_name: args.function_group_name,
+                lock_handle: lockHandle,
+              },
+              signal,
+            );
+            return unlocked.isError !== true;
+          },
+          { object_type: member, object_name: name },
+        );
       }
     },
   );

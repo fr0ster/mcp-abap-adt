@@ -13,6 +13,7 @@
  */
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
+import { CompactModifyHandlersGroup } from '@mcp-abap-adt/compact-modify';
 import { CLIENT_CAPABILITIES_META } from '@mcp-abap-adt/lib/embeddable';
 import type { HandlerContext } from '@mcp-abap-adt/lib/handlers';
 import {
@@ -20,6 +21,7 @@ import {
   fakeRunner,
   RecordingStore,
 } from '../../../../src/__tests__/unit/scriptRuns/runHarness';
+import { LONG_SESSION_LOCKED_WORDS } from '../../../../src/lib/auth/serverRefusal';
 import { ScriptRunHandlersGroup } from '../../../../src/lib/handlers/groups/ScriptRunHandlersGroup';
 import { ScriptRunOwner } from '../../../../src/lib/scriptRuns/owner';
 import {
@@ -66,7 +68,10 @@ beforeEach(async () => {
     server: {
       scriptRunOwner: new ScriptRunOwner({ store, runner }),
     },
-    groups: [new ScriptRunHandlersGroup(placeholder)],
+    groups: [
+      new ScriptRunHandlersGroup(placeholder),
+      new CompactModifyHandlersGroup(placeholder),
+    ],
   });
 });
 
@@ -375,7 +380,42 @@ describe('a run as a task, inside a long session', () => {
     );
   });
 
-  it("SessionClose with no lock held while a task runs: the run stopped (stopped_by 'session_closed'), every SAP session logged off, then -32602, the route gone", async () => {
+  it('a lock a running script holds refuses SessionClose: the object and the run named, nothing stopped; once the run is stopped (its cleanup unlocks) the close goes through', async () => {
+    const handle = await open();
+    const { taskId, child } = await startTask(handle);
+    child.call(1, 'HandlerLock', {
+      object_type: 'CLASS',
+      object_name: 'ZCL_LOCKED',
+    });
+    await until(() =>
+      child.sent.some((sent) => sent.type === 'answer' && sent.id === 1),
+    );
+    const refused = await s.call('SessionClose', { state_handle: handle });
+    assert.equal(refused.isError, true, refused.text);
+    const answer = JSON.parse(refused.text);
+    assert.equal(answer.error, 'long_session_locked');
+    assert.equal(answer.message, LONG_SESSION_LOCKED_WORDS);
+    assert.deepEqual(answer.locks, [
+      { object_type: 'CLASS', object_name: 'ZCL_LOCKED', run: taskId },
+    ]);
+    await turns(20);
+    assert.equal(child.kills.length, 0);
+    assert.equal(s.standIn.logoffs(), 0);
+
+    const stopped = await s.call('StopScript', {
+      handle: taskId,
+      state_handle: handle,
+    });
+    assert.equal(stopped.isError, false, stopped.text);
+    await until(() =>
+      s.standIn.requests.some((r) => r.url.includes('_action=UNLOCK')),
+    );
+    await turns(40);
+    const closed = await s.call('SessionClose', { state_handle: handle });
+    assert.equal(closed.isError, false, closed.text);
+  });
+
+  it('SessionClose with no lock held while a task runs: the run stopped (its process killed, its records ended with the session), every SAP session logged off, then -32602, the route gone', async () => {
     const handle = await open();
     const { taskId, child } = await startTask(handle);
     const closed = await s.call('SessionClose', { state_handle: handle });

@@ -227,10 +227,7 @@ describe('longSession', () => {
       arguments: { action: 'close', state_handle: handle },
     });
     assert.equal(closed.isError, true);
-    assert.ok(
-      textOf(closed).includes(LONG_SESSION_LOCKED_WORDS),
-      textOf(closed),
-    );
+    assert.equal(JSON.parse(textOf(closed)).message, LONG_SESSION_LOCKED_WORDS);
     assert.equal(server.closeAsked(), false);
   });
 

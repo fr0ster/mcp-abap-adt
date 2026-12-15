@@ -53,9 +53,26 @@ export type LockSession = 'main' | 'own';
  */
 export type LockRelease = (signal: AbortSignal) => Promise<boolean>;
 
+/** The object a lock was taken on, as the tool that took it named it. */
+export interface LockedObject {
+  readonly object_type: string;
+  readonly object_name: string;
+}
+
+/** One held lock: its handle and, where its tool named it, its object. */
+export interface HeldLockEntry {
+  readonly lock_handle: string;
+  readonly object?: LockedObject | undefined;
+}
+
 /** What a handler does with the instance's held locks: keep, ask, let go. */
 export interface HeldLockPort {
-  hold(handle: string, session?: LockSession, release?: LockRelease): void;
+  hold(
+    handle: string,
+    session?: LockSession,
+    release?: LockRelease,
+    object?: LockedObject,
+  ): void;
   holds(handle: string): boolean;
   release(handle: string): void;
   /** The instance's live SAP session, as a token that changes when it ends. */
@@ -77,6 +94,8 @@ export class HeldLocks implements StatePart, HeldLockPort {
   private readonly handles = new Map<string, LockSession>();
   /** How each held lock is released, where its tool said. */
   private readonly releases = new Map<string, LockRelease>();
+  /** The object of each held lock, where its tool named it. */
+  private readonly objects = new Map<string, LockedObject>();
   /** The sessions whose locks the last disposal let go of. */
   private dropped = new Set<LockSession>();
   private readonly listeners: Array<() => void> = [];
@@ -95,10 +114,13 @@ export class HeldLocks implements StatePart, HeldLockPort {
     handle: string,
     session: LockSession = 'main',
     release?: LockRelease,
+    object?: LockedObject,
   ): void {
     this.handles.set(handle, session);
     if (release !== undefined) this.releases.set(handle, release);
     else this.releases.delete(handle);
+    if (object !== undefined) this.objects.set(handle, { ...object });
+    else this.objects.delete(handle);
     this.notify();
   }
 
@@ -148,6 +170,7 @@ export class HeldLocks implements StatePart, HeldLockPort {
       if (session === 'main') {
         this.handles.delete(handle);
         this.releases.delete(handle);
+        this.objects.delete(handle);
         changed = true;
       }
     }
@@ -169,9 +192,9 @@ export class HeldLocks implements StatePart, HeldLockPort {
    */
   heldIn(sentIn: () => number | undefined): HeldLockPort {
     return {
-      hold: (handle, session = 'main', release) => {
+      hold: (handle, session = 'main', release, object) => {
         if (session === 'main' && sentIn() !== this.generation) return;
-        this.hold(handle, session, release);
+        this.hold(handle, session, release, object);
       },
       holds: (handle) => this.holds(handle),
       release: (handle) => this.release(handle),
@@ -185,6 +208,14 @@ export class HeldLocks implements StatePart, HeldLockPort {
     return this.handles.size;
   }
 
+  /** Every lock this instance holds: its handle and, where its tool named it, its object. */
+  held(): HeldLockEntry[] {
+    return [...this.handles.keys()].map((handle) => ({
+      lock_handle: handle,
+      object: this.objects.get(handle),
+    }));
+  }
+
   /** Whether `handle` is held by this instance. */
   holds(handle: string): boolean {
     return this.handles.has(handle);
@@ -193,6 +224,7 @@ export class HeldLocks implements StatePart, HeldLockPort {
   /** The UNLOCK of `handle` was answered: it is held no more. */
   release(handle: string): void {
     this.releases.delete(handle);
+    this.objects.delete(handle);
     if (this.handles.delete(handle)) this.notify();
   }
 
@@ -216,6 +248,7 @@ export class HeldLocks implements StatePart, HeldLockPort {
   async dispose(): Promise<void> {
     this.dropped = new Set(this.handles.values());
     this.releases.clear();
+    this.objects.clear();
     if (this.handles.size === 0) return;
     this.handles.clear();
     this.notify();

@@ -322,7 +322,11 @@ it('close while the session holds a lock is refused, naming the lock and how to 
   ] as const) {
     const refused = await s.call(tool, { ...args, state_handle: handle });
     assert.equal(refused.isError, true, refused.text);
-    assert.ok(refused.text.includes(LONG_SESSION_LOCKED_WORDS), refused.text);
+    assert.deepEqual(JSON.parse(refused.text), {
+      error: 'long_session_locked',
+      message: LONG_SESSION_LOCKED_WORDS,
+      locks: [{ object_type: 'CLASS', object_name: 'ZCL_LOCKED', lock_handle }],
+    });
   }
   await turns(20);
   assert.equal(s.standIn.logoffs(), 0);

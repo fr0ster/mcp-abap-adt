@@ -75,6 +75,7 @@ import {
   ownedConnections,
   retainUntilLogoffCompleted,
 } from '../ownedConnections';
+import type { HeldLockEntry } from '../state/heldLocks';
 import type { ScriptRunAnswer, ScriptRunListing } from './contract';
 import type { SessionScriptRuns } from './sessionRuns';
 
@@ -213,6 +214,11 @@ export interface RunContext {
   debuggerShutdown?(): void;
   /** The run's state and held locks let go; a late handler repopulates nothing. */
   dispose(): Promise<void>;
+  /**
+   * Every lock the run's sessions hold now (a long session's close is
+   * refused while one is held). Absent: the context keeps none.
+   */
+  heldLocks?(): readonly HeldLockEntry[];
   /** Where the run's own lines go (a runner fault's cause); none, nothing is logged. */
   readonly logger?: Logger | undefined;
 }
@@ -498,6 +504,11 @@ export class ScriptRun {
     };
     this.pendingStep = pending.then(settled, settled);
     return pending;
+  }
+
+  /** Every lock the run's sessions hold now; none before its context is built. */
+  heldLocks(): readonly HeldLockEntry[] {
+    return this.context?.heldLocks?.() ?? [];
   }
 
   /** The run's detached context, built at step 3. */

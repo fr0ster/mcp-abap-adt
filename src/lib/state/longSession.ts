@@ -19,11 +19,15 @@
  * Streamable HTTP server); stdio keeps its instance between calls
  * and gives none.
  */
+import type { HeldLockEntry } from './heldLocks';
 import type { StatePart } from './InstanceState';
 
 /** What the instance held when its close was asked: close names it. */
 export interface SessionHolding {
-  /** The locks the instance held (`HeldLocks`). */
+  /**
+   * The locks the instance held (`HeldLocks`): always 0 since 26.6.0, as a
+   * close under a lock is refused; kept so the answer's shape is unchanged.
+   */
   locks: number;
   /** Whether a batch was open, or its answers kept. */
   batch: boolean;
@@ -33,14 +37,26 @@ export interface SessionHolding {
   debug_session: boolean;
 }
 
+/** The locks held in a long session: the instance's own, and each running script run's. */
+export interface SessionLocks {
+  readonly own: readonly HeldLockEntry[];
+  readonly runs: ReadonlyArray<{
+    readonly run: string;
+    readonly locks: readonly HeldLockEntry[];
+  }>;
+}
+
 /** What a session tool does with the instance's long session. */
 export interface LongSessionPort {
   /** Marks the long session open; an open one stays as it is. */
   open(): void;
   /** Whether the long session is open. */
   isOpen(): boolean;
-  /** How many locks the instance holds now: a close is refused while any is held. */
-  heldLocks(): number;
+  /**
+   * The locks held in the session now — the instance's own and each of its
+   * running script runs' (by run handle): a close is refused while any is held.
+   */
+  heldLocks(): SessionLocks;
   /**
    * Asks for the instance's close, which the host runs once the call's
    * answer is written; answers what the instance holds now.

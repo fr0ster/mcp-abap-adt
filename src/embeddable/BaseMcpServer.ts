@@ -1459,7 +1459,10 @@ export abstract class BaseMcpServer extends McpServer {
         session.open();
       },
       isOpen: () => session.isOpen(),
-      heldLocks: () => this.heldLocks.count(),
+      heldLocks: () => ({
+        own: this.heldLocks.held(),
+        runs: this.scriptRunOwner?.heldLocksOf(this) ?? [],
+      }),
       close: () => {
         const holding = {
           locks: this.heldLocks.count(),

@@ -567,8 +567,12 @@ describe('the description states the function, the same on every binary', () => 
 
 describe('abapPrompts', () => {
   it('lists the prompts a binary serves, in the order of the operations', () => {
+    // The analytics prompts follow the operations (their own suite).
+    const operation = (name: string) => !name.startsWith('analytics-');
     assert.deepEqual(
-      abapPrompts(coreOnprem).map(({ name }) => name),
+      abapPrompts(coreOnprem)
+        .map(({ name }) => name)
+        .filter(operation),
       [
         'create',
         'get',
@@ -582,15 +586,15 @@ describe('abapPrompts', () => {
       ],
     );
     assert.deepEqual(
-      abapPrompts(sourceOf(compactReadOnlyToolSet, 'cloud')).map(
-        ({ name }) => name,
-      ),
+      abapPrompts(sourceOf(compactReadOnlyToolSet, 'cloud'))
+        .map(({ name }) => name)
+        .filter(operation),
       ['get', 'check', 'where_used', 'transport'],
     );
     assert.deepEqual(
-      abapPrompts(sourceOf(fullReadOnlyToolSet, 'onprem')).map(
-        ({ name }) => name,
-      ),
+      abapPrompts(sourceOf(fullReadOnlyToolSet, 'onprem'))
+        .map(({ name }) => name)
+        .filter(operation),
       ['get', 'check', 'where_used', 'transport'],
     );
   });

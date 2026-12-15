@@ -1,17 +1,21 @@
 /**
- * The analytics prompts, read over a client of each family's stdio server
- * on `onprem` (core `RunScript`, compact `HandlerScriptRun`):
+ * The analytics prompts, read over a client of each set's stdio server on
+ * `onprem` (core `RunScript`, compact `HandlerScriptRun`, tiny `RunScript`):
  *
- * - each family lists the seven prompts, each taking its script's `@input`
- *   members (name, required flag, description, read from the script's
- *   header in `script-library/scripts/analytics/<family>/`) and `client`;
+ * - core and compact list the seven prompts with two routes — partial reads
+ *   through the set's own tools, and the library script; tiny lists the
+ *   script route alone; each takes `client` (with the script route), then
+ *   its script's `@input` members (name, required flag, description, read
+ *   from the script's header in `script-library/scripts/analytics/<set>/`),
+ *   required before optional;
  * - `client` completes the four values, and an unknown one is refused;
- * - a text names its family's run tool and the script's URI; its four
- *   texts (one per client) are byte-equal once the client's launch
- *   paragraph is removed; every text asks for the stored resources and the
- *   reason of each step; client names stay in the launch paragraphs and the
- *   `client` description;
- * - with the run tool denied none of the seven is listed or answered.
+ * - a text names only its set's tools; its four texts (one per client) are
+ *   byte-equal once the client's launch paragraph is removed; client names
+ *   stay in the launch paragraphs and the `client` description;
+ * - nothing switched off is shown: with the library off or the run tool
+ *   denied, core and compact show the partial reads alone (no `client`)
+ *   and tiny lists none; a route whose tool is denied is left out, and a
+ *   use case with no route left is not listed.
  */
 
 import assert from 'node:assert/strict';
@@ -25,14 +29,20 @@ import { InMemoryBackgroundRuns } from '../../../../background-runs-memory/src/I
 import { compactToolSet } from '../../../../compact/src/launcher';
 import { launcherResourceProviders } from '../../../../server-runtime/src/resourceProviders';
 import { StdioServer } from '../../../../server-runtime/src/stdio/StdioServer';
+import { toolSet as tinyToolSet } from '../../../../tiny/src/launcher';
 import { parseDeniedEntry } from '../../../lib/access/deniedActions';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import {
   ANALYTICS_CLIENTS,
   EXPLAIN_PARAGRAPH,
   LAUNCH_PARAGRAPHS,
+  launchParagraph,
   READ_PARAGRAPH,
+  ROUTES_HEADLINE,
+  SUBAGENT_SESSION,
 } from '../../../lib/prompts/analytics';
+import { abapPrompts } from '../../../lib/prompts/prompts';
+import { promptResult } from '../../../lib/prompts/result';
 import { parseScriptHeader } from '../../../lib/scriptHeader/header';
 import {
   fullToolSet,
@@ -40,6 +50,8 @@ import {
   type ToolSet,
 } from '../../../lib/toolSet';
 import { listingScriptRunOwner } from '../../helpers/listingScriptRuns';
+import { toolsNamed } from '../../helpers/promptArguments';
+import { promptSourceFor } from '../../helpers/promptSources';
 import { repositoryRoot } from '../../helpers/repoRoot';
 
 const SCRIPTS = [
@@ -204,6 +216,18 @@ describe('the analytics prompts', () => {
     mock.restoreAll();
   });
 
+  /** The tool names `client`'s server lists. */
+  const toolNames = async (client: Client): Promise<Set<string>> =>
+    new Set((await client.listTools()).tools.map(({ name }) => name));
+
+  /** The analytics prompts `client`'s server lists; none where it declares no prompts. */
+  const analyticsListed = async (client: Client) =>
+    client.getServerCapabilities()?.prompts === undefined
+      ? []
+      : (await client.listPrompts()).prompts.filter(({ name }) =>
+          name.startsWith('analytics-'),
+        );
+
   for (const { family, set, runTool } of FAMILIES) {
     it(`${family} lists the seven, each with its script's @input and client`, async () => {
       const { prompts } = await (await open(set)).listPrompts();
@@ -291,7 +315,7 @@ describe('the analytics prompts', () => {
       });
       assert.ok(
         text.includes(
-          `1. Call ${runTool} with script_uri: "mcp-abap://library/analytics/classes.js", args: {"classes":["ZCL_A","ZCL_B"],"name":"Two classes"}.`,
+          `1. Script: call ${runTool} with script_uri: "mcp-abap://library/analytics/classes.js", args: {"classes":["ZCL_A","ZCL_B"],"name":"Two classes"}.`,
         ),
         text,
       );
@@ -308,7 +332,9 @@ describe('the analytics prompts', () => {
             client: value,
           });
           texts.set(value, text);
-          assert.ok(text.includes(`Call ${runTool} with`), text);
+          assert.ok(text.includes(`Script: call ${runTool} with`), text);
+          assert.ok(text.includes(ROUTES_HEADLINE), 'both routes');
+          assert.ok(text.includes('\nPartial reads: '), 'the partial reads');
           assert.ok(
             !text.includes(
               runTool === 'RunScript' ? 'HandlerScriptRun' : 'RunScript',
@@ -323,7 +349,7 @@ describe('the analytics prompts', () => {
           assert.ok(text.includes('ListResources'));
           assert.ok(text.includes('ReadResource'));
           assert.ok(text.includes(EXPLAIN_PARAGRAPH));
-          const launch = LAUNCH_PARAGRAPHS[value];
+          const launch = launchParagraph(value, false);
           const rest = without(text, launch);
           assert.deepEqual(
             namesIn(rest),
@@ -337,7 +363,7 @@ describe('the analytics prompts', () => {
           );
         }
         const remainders = ANALYTICS_CLIENTS.map((value) =>
-          without(texts.get(value) ?? '', LAUNCH_PARAGRAPHS[value]),
+          without(texts.get(value) ?? '', launchParagraph(value, false)),
         );
         for (const remainder of remainders) {
           assert.equal(remainder, remainders[0]);
@@ -358,62 +384,151 @@ describe('the analytics prompts', () => {
       }
     });
 
-    it(`${family}: with ${runTool} denied none of the seven is listed or answered`, async () => {
-      const denied = await open(set, [runTool]);
-      const names = (await denied.listPrompts()).prompts.map(
-        ({ name }) => name,
-      );
-      assert.deepEqual(
-        names.filter((name) => name.startsWith('analytics-')),
-        [],
-      );
-      assert.ok(names.includes('get'));
+    it(`${family}: a text names only this set's tools`, async () => {
+      const client = await open(set);
+      const own = await toolNames(client);
+      const known = new Set([
+        ...(await toolNames(await open(fullToolSet))),
+        ...(await toolNames(await open(compactToolSet))),
+      ]);
       for (const script of SCRIPTS) {
-        await assert.rejects(
-          denied.getPrompt({
-            name: `analytics-${script}`,
-            arguments: { ...requiredArgs(script), client: 'other' },
-          }),
-          (error: Error) => {
-            assert.ok(error instanceof McpError);
-            assert.equal(error.code, ErrorCode.InvalidParams);
-            assert.ok(error.message.includes('not found'), error.message);
-            return true;
-          },
+        const text = await textOf(client, `analytics-${script}`, {
+          ...requiredArgs(script),
+          client: 'other',
+        });
+        const named = toolsNamed(text, known);
+        assert.deepEqual(
+          named.filter((name) => !own.has(name)),
+          [],
+          `${family} analytics-${script} names ${named.join(', ')}`,
         );
       }
     });
+
+    it(`${family}: a route whose tool is denied is left out; a use case with no route left is not listed`, async () => {
+      const partialTool =
+        family === 'core' ? 'GetSourcePart' : 'HandlerGetPartial';
+      const denied = await open(set, [partialTool]);
+      const text = await textOf(denied, 'analytics-call-graph', {
+        ...requiredArgs('call-graph'),
+        client: 'other',
+      });
+      assert.ok(!text.includes('Partial reads'), text);
+      assert.ok(!text.includes(partialTool), text);
+      assert.ok(text.includes(`Script: call ${runTool} with`), text);
+      const neither = await open(set, [partialTool, runTool]);
+      assert.deepEqual(
+        (await analyticsListed(neither)).map(({ name }) => name),
+        ['analytics-development'],
+      );
+      await assert.rejects(
+        neither.getPrompt({
+          name: 'analytics-call-graph',
+          arguments: requiredArgs('call-graph'),
+        }),
+        (error: Error) => {
+          assert.ok(error instanceof McpError);
+          assert.ok(error.message.includes('not found'), error.message);
+          return true;
+        },
+      );
+    });
+
+    for (const [why, denied, library] of [
+      [`with ${runTool} denied`, [runTool], true],
+      ['with the script library off', [], false],
+    ] as const) {
+      it(`${family} ${why}: the seven show the partial reads alone, without client`, async () => {
+        const off = await open(set, denied, library);
+        const listed = await analyticsListed(off);
+        assert.deepEqual(
+          listed.map(({ name }) => name),
+          SCRIPTS.map((script) => `analytics-${script}`),
+        );
+        for (const script of SCRIPTS) {
+          assert.deepEqual(
+            (
+              listed.find(({ name }) => name === `analytics-${script}`)
+                ?.arguments ?? []
+            ).map(({ name }) => name),
+            [
+              ...headerArguments(family, script).filter(
+                ({ required }) => required,
+              ),
+              ...headerArguments(family, script).filter(
+                ({ required }) => !required,
+              ),
+            ].map(({ name }) => name),
+          );
+          const text = await textOf(
+            off,
+            `analytics-${script}`,
+            requiredArgs(script),
+          );
+          assert.ok(text.includes('\nPartial reads: '), text);
+          assert.ok(!text.includes(runTool), text);
+          assert.ok(!text.includes('mcp-abap://library/'), text);
+          assert.ok(!text.includes('Launch:'), text);
+          assert.ok(text.includes(EXPLAIN_PARAGRAPH));
+        }
+      });
+    }
   }
 
-  for (const { family, set, runTool } of FAMILIES) {
-    it(`${family}: with the script library off none of the seven is listed or answered`, async () => {
-      const off = await open(set, [], false);
-      const names = (await off.listPrompts()).prompts.map(({ name }) => name);
+  it('tiny lists the seven with the script route alone; with the library off none', async () => {
+    const tiny = await open(tinyToolSet);
+    const own = await toolNames(tiny);
+    assert.deepEqual(
+      (await analyticsListed(tiny)).map(({ name }) => name),
+      SCRIPTS.map((script) => `analytics-${script}`),
+    );
+    for (const script of SCRIPTS) {
+      const text = await textOf(tiny, `analytics-${script}`, {
+        ...requiredArgs(script),
+        client: 'other',
+      });
+      assert.ok(text.includes('Script: call RunScript with'), text);
+      assert.ok(!text.includes('Partial reads'), text);
+      assert.ok(!text.includes(ROUTES_HEADLINE), text);
+      const known = new Set([
+        ...(await toolNames(await open(fullToolSet))),
+        ...(await toolNames(await open(compactToolSet))),
+      ]);
       assert.deepEqual(
-        names.filter((name) => name.startsWith('analytics-')),
+        toolsNamed(text, known).filter((name) => !own.has(name)),
         [],
       );
-      assert.ok(names.includes('get'));
-      assert.ok(
-        (await off.listTools()).tools.some(({ name }) => name === runTool),
-        `${runTool} is still listed`,
+    }
+    const off = await open(tinyToolSet, [], false);
+    assert.deepEqual(await analyticsListed(off), []);
+  });
+
+  it('a subagent calls from the main agent session: the connection on stdio, the long session handle where there is one', () => {
+    for (const [transport, words] of [
+      ['stdio', SUBAGENT_SESSION.connection],
+      ['http', SUBAGENT_SESSION.longSession],
+    ] as const) {
+      const source = promptSourceFor(fullToolSet, 'onprem', {
+        transport,
+        backgroundRuns: true,
+        scriptRuns: true,
+        library: true,
+      });
+      const prompt = abapPrompts(source).find(
+        ({ name }) => name === 'analytics-corpus',
       );
-      for (const script of SCRIPTS) {
-        await assert.rejects(
-          off.getPrompt({
-            name: `analytics-${script}`,
-            arguments: { ...requiredArgs(script), client: 'other' },
-          }),
-          (error: Error) => {
-            assert.ok(error instanceof McpError);
-            assert.equal(error.code, ErrorCode.InvalidParams);
-            assert.ok(error.message.includes('not found'), error.message);
-            return true;
-          },
-        );
+      assert.ok(prompt);
+      for (const value of ANALYTICS_CLIENTS) {
+        const [message] = promptResult(prompt, { client: value }).messages;
+        const content = message?.content;
+        assert.ok(content !== undefined && content.type === 'text');
+        const text: string = content.text;
+        const subagent = value === 'codex' || value === 'antigravity';
+        assert.equal(text.includes(words), subagent, `${transport} ${value}`);
+        assert.ok(text.includes(launchParagraph(value, transport === 'http')));
       }
-    });
-  }
+    }
+  });
 
   it('the launch paragraphs say how each client launches the run', () => {
     assert.ok(

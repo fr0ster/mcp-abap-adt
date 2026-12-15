@@ -93,6 +93,8 @@ describe('BaseMcpServer lists the prompts', () => {
     const client = await connected(compactOnprem());
     try {
       const { prompts } = await client.listPrompts();
+      // The nine operation prompts, then the analytics prompts with the
+      // partial reads alone (no library on this server).
       assert.deepEqual(
         prompts.map(({ name }) => name),
         [
@@ -105,6 +107,7 @@ describe('BaseMcpServer lists the prompts', () => {
           'unit_test',
           'where_used',
           'transport',
+          ...ANALYTICS_PROMPTS,
         ],
       );
     } finally {
@@ -139,10 +142,12 @@ describe('BaseMcpServer lists the prompts', () => {
     server.register(
       registryOf(toolSets.stdio['core-ro'], 'stdio', { dataTools: false }),
     );
-    assert.deepEqual(
-      server.prompts.map(({ name }) => name),
-      ['get', 'check', 'where_used', 'transport'],
-    );
+    assert.deepEqual(operationPrompts(server.prompts.map(({ name }) => name)), [
+      'get',
+      'check',
+      'where_used',
+      'transport',
+    ]);
     server.register(registryOf(compactToolSet, 'stdio', { dataTools: false }));
     const client = await connected(server);
     try {
@@ -153,7 +158,7 @@ describe('BaseMcpServer lists the prompts', () => {
         listed,
         server.prompts.map(({ name }) => name),
       );
-      assert.equal(listed.length, 9);
+      assert.equal(operationPrompts(listed).length, 9);
       const source = server.source;
       assert.ok(source);
       assert.ok(source.tools.has('GetClass'), 'the first registration stays');
@@ -164,7 +169,9 @@ describe('BaseMcpServer lists the prompts', () => {
         registryOf(compactToolSet, 'stdio', { dataTools: false }),
         { systemType: 'onprem', backgroundRuns: true },
       );
-      for (const prompt of alone.prompts) {
+      for (const prompt of alone.prompts.filter(
+        ({ name }) => !name.startsWith('analytics-'),
+      )) {
         const joined = server.prompts.find(({ name }) => name === prompt.name);
         assert.ok(joined, `${prompt.name} stays listed`);
         const closed = prompt.name === 'transport' ? 'action' : 'object_type';
@@ -326,6 +333,21 @@ describe("the server's prompt source equals the helper's", () => {
 const exportedRegistry = (exporter: HandlerExporter) =>
   exporter.createRegistry();
 
+/** The analytics prompts, in their order. */
+const ANALYTICS_PROMPTS = [
+  'analytics-corpus',
+  'analytics-impact',
+  'analytics-development',
+  'analytics-call-graph',
+  'analytics-dependency-graph',
+  'analytics-excerpt',
+  'analytics-classes',
+];
+
+/** The operation prompts of `names`: the analytics prompts left out. */
+const operationPrompts = (names: readonly string[]): string[] =>
+  names.filter((name) => !name.startsWith('analytics-'));
+
 /** The arguments a prompt's closed set is completed for. */
 const CLOSED_ARGUMENTS = ['object_type', 'action'];
 
@@ -341,15 +363,25 @@ async function answers(client: Client) {
     const closed = prompt.arguments?.find(({ name }) =>
       CLOSED_ARGUMENTS.includes(name),
     );
-    assert.ok(closed, `${prompt.name} takes a closed argument`);
-    const { completion } = await client.complete({
-      ref: { type: 'ref/prompt', name: prompt.name },
-      argument: { name: closed.name, value: '' },
-    });
-    for (const value of completion.values) {
+    // An analytics prompt with the partial reads alone takes no closed
+    // argument: one text, its required arguments filled.
+    assert.ok(
+      closed !== undefined || prompt.name.startsWith('analytics-'),
+      `${prompt.name} takes a closed argument`,
+    );
+    const values =
+      closed === undefined
+        ? ['']
+        : (
+            await client.complete({
+              ref: { type: 'ref/prompt', name: prompt.name },
+              argument: { name: closed.name, value: '' },
+            })
+          ).completion.values;
+    for (const value of values) {
       const args: Record<string, string> = {};
       for (const argument of prompt.arguments ?? []) {
-        if (argument.name === closed.name) args[argument.name] = value;
+        if (argument.name === closed?.name) args[argument.name] = value;
         else if (argument.required === true) args[argument.name] = 'SOME_NAME';
       }
       const outcome = await client

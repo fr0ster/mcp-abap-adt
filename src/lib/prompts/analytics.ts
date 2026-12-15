@@ -19,7 +19,8 @@
 import * as z from 'zod';
 import { type JsonObject, type JsonValue, jsonOf } from '../json.js';
 import { closedRequiredArgument } from './completion.js';
-import { userValue } from './objectPrompts.js';
+import { jsonLiteral } from './instruction.js';
+import { offers, userValue } from './objectPrompts.js';
 import { promptRefusal, requiredWords } from './refusals.js';
 import { lowercaseKeyed, matchServed, requiredArgument } from './served.js';
 import { toolStep } from './source.js';
@@ -70,9 +71,36 @@ export const LAUNCH_PARAGRAPHS: { readonly [C in AnalyticsClient]: string } = {
 export const READ_PARAGRAPH =
   "Read: whoever needs what the run stored reads it instead of reading the code again. The run's answer — stored_in, resources and next — names the resources it wrote; list them with ListResources and read each one needed with ReadResource, the index or overview first, then the resources it points to.";
 
+/**
+ * Where the subagent of codex and antigravity calls from, so the run and
+ * the resources it stores are in the main agent's session: on stdio the
+ * same server connection; where the transport has long sessions (every
+ * listed tool declares `state_handle`), that long session's handle.
+ */
+export const SUBAGENT_SESSION = {
+  connection:
+    'The subagent calls through this same server connection, so the run and the resources it stores are in your session.',
+  longSession:
+    "Hand the subagent this long session's state_handle and have it send it on the call (the state_handle argument, or the x-mcp-state-handle header), so the run and the resources it stores live in your long session.",
+} as const;
+
+/** The launch paragraph of `client`, and for a subagent where it calls from: the one paragraph a prompt's four texts differ in. */
+export function launchParagraph(
+  client: AnalyticsClient,
+  stateHandle: boolean,
+): string {
+  const launch = LAUNCH_PARAGRAPHS[client];
+  if (client !== 'codex' && client !== 'antigravity') return launch;
+  return `${launch} ${stateHandle ? SUBAGENT_SESSION.longSession : SUBAGENT_SESSION.connection}`;
+}
+
 /** What every text asks of each step: its reason, said before it is taken. */
 export const EXPLAIN_PARAGRAPH =
-  'Before each step — the run, each resource read — say why you take it; then answer from what was read, naming the resource each statement comes from.';
+  'Before each step — each call, each resource read — say why you take it; then answer from what was read, naming where each statement comes from.';
+
+/** Which route to take first, where a prompt offers both. */
+export const ROUTES_HEADLINE =
+  "Two routes: read in parts with this server's tools for a bounded question (one object, a few units); run the analytics script when the work spans many objects.";
 
 /** One member of a script's `@input`, as the prompt takes it. */
 interface ScriptArgument {
@@ -333,7 +361,7 @@ export const ANALYTICS_USE_CASES: readonly AnalyticsUseCase[] = [
         json: true,
         required: true,
         description:
-          "What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (`CLAS ZCL_X / method RUN`); include, an include's name or URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored.",
+          "What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (`CLAS <class> / method <method>`); include, an include's name or URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored.",
       },
       {
         name: 'format',
@@ -353,7 +381,7 @@ export const ANALYTICS_USE_CASES: readonly AnalyticsUseCase[] = [
         name: 'classes',
         json: true,
         required: true,
-        description: 'The class names to read, e.g. ["ZCL_A", "ZCL_B"].',
+        description: 'The class names to read, as an array of names.',
       },
       {
         name: 'name',
@@ -366,16 +394,167 @@ export const ANALYTICS_USE_CASES: readonly AnalyticsUseCase[] = [
   },
 ];
 
-/** The run tool of each family: the full set's, else compact's. */
-const RUN_TOOLS = ['RunScript', 'HandlerScriptRun'] as const;
+/** A tool a route names: listed, and offering `member` where one is given. */
+interface RouteTool {
+  readonly tool: string;
+  readonly member?: string;
+}
 
-/** The run tool `source` lists, or none. */
-function runToolOf(source: PromptSource): ListedPromptTool | undefined {
-  for (const name of RUN_TOOLS) {
-    const tool = source.tools.get(name);
-    if (tool !== undefined) return tool;
-  }
-  return undefined;
+/** A route of a use case through a set's own tools: its words, and every tool they name. */
+interface PartialRoute {
+  readonly text: string;
+  readonly tools: readonly RouteTool[];
+}
+
+/** The tool families a set serves the analytics prompts with. */
+type Family = 'core' | 'compact';
+
+/**
+ * Each use case read in parts through each set's own tools, as the guides
+ * read code (`program-include`, the source parts): the outline first, then
+ * only the parts needed. A route is shown only where every tool it names
+ * is served.
+ */
+const PARTIAL_ROUTES: {
+  readonly [S in AnalyticsScript]: { readonly [F in Family]: PartialRoute };
+} = {
+  corpus: {
+    core: {
+      text: "Partial reads: list a package's objects with `GetPackageContents`; read each object's outline with `GetObjectOutline`, then only the units the question needs with `GetSourcePart`; follow what the code calls by name the same way.",
+      tools: [
+        { tool: 'GetPackageContents' },
+        { tool: 'GetObjectOutline' },
+        { tool: 'GetSourcePart' },
+      ],
+    },
+    compact: {
+      text: "Partial reads: list a package's objects with `HandlerGet` (object_type `PACKAGE`, part `contents`); browse each object's structure with `HandlerGetPartial`, then read only the units the question needs with its `targets`; follow what the code calls by name the same way.",
+      tools: [
+        { tool: 'HandlerGet', member: 'PACKAGE' },
+        { tool: 'HandlerGetPartial' },
+      ],
+    },
+  },
+  impact: {
+    core: {
+      text: 'Partial reads: list where the object is used with `GetWhereUsed` (for a widely used object, narrow it by type first), then read each use in its unit: the outline with `GetObjectOutline`, the unit with `GetSourcePart`.',
+      tools: [
+        { tool: 'GetWhereUsed' },
+        { tool: 'GetObjectOutline' },
+        { tool: 'GetSourcePart' },
+      ],
+    },
+    compact: {
+      text: 'Partial reads: list where the object is used with `HandlerSystem` (action `where_used`; for a widely used object, narrow it by type first), then read each use in its unit with `HandlerGetPartial`: its structure, then the unit by its `targets`.',
+      tools: [
+        { tool: 'HandlerSystem', member: 'where_used' },
+        { tool: 'HandlerGetPartial' },
+      ],
+    },
+  },
+  development: {
+    core: {
+      text: "Partial reads: `GetPackage` and `GetPackageContents` give the packages and their objects, `ReadTransportObjects` a transport request's objects, and `GetObjectVersions` the requests in an object's version history.",
+      tools: [
+        { tool: 'GetPackage' },
+        { tool: 'GetPackageContents' },
+        { tool: 'ReadTransportObjects' },
+        { tool: 'GetObjectVersions' },
+      ],
+    },
+    compact: {
+      text: "Partial reads: `HandlerGet` with object_type `PACKAGE` gives a package and, with part `contents`, its objects; with object_type `TRANSPORT` a transport request's objects.",
+      tools: [
+        { tool: 'HandlerGet', member: 'PACKAGE' },
+        { tool: 'HandlerGet', member: 'TRANSPORT' },
+      ],
+    },
+  },
+  'call-graph': {
+    core: {
+      text: 'Partial reads: read the outline with `GetObjectOutline`, then follow the flow from the entry points (START-OF-SELECTION first) down the calls, reading each unit with `GetSourcePart`; read only the units the question needs.',
+      tools: [{ tool: 'GetObjectOutline' }, { tool: 'GetSourcePart' }],
+    },
+    compact: {
+      text: 'Partial reads: browse the structure with `HandlerGetPartial`, then follow the flow from the entry points (START-OF-SELECTION first) down the calls, reading each unit by its `targets`; read only the units the question needs.',
+      tools: [{ tool: 'HandlerGetPartial' }],
+    },
+  },
+  'dependency-graph': {
+    core: {
+      text: "Partial reads: read each object's outline with `GetObjectOutline` for what it declares and uses, and list what uses it with `GetWhereUsed`; read a unit with `GetSourcePart` only to confirm a use.",
+      tools: [
+        { tool: 'GetObjectOutline' },
+        { tool: 'GetWhereUsed' },
+        { tool: 'GetSourcePart' },
+      ],
+    },
+    compact: {
+      text: "Partial reads: browse each object's structure with `HandlerGetPartial` for what it declares and uses, and list what uses it with `HandlerSystem` (action `where_used`); read a unit by its `targets` only to confirm a use.",
+      tools: [
+        { tool: 'HandlerGetPartial' },
+        { tool: 'HandlerSystem', member: 'where_used' },
+      ],
+    },
+  },
+  excerpt: {
+    core: {
+      text: 'Partial reads: read a unit, or a line range of it, with `GetSourcePart`, and find the lines that hold a text with `SearchSource`.',
+      tools: [{ tool: 'GetSourcePart' }, { tool: 'SearchSource' }],
+    },
+    compact: {
+      text: 'Partial reads: read a unit, or a line range of it, with `HandlerGetPartial` (its `targets`), and find the lines that hold a text with `HandlerSystem` (action `search_source`).',
+      tools: [
+        { tool: 'HandlerGetPartial' },
+        { tool: 'HandlerSystem', member: 'search_source' },
+      ],
+    },
+  },
+  classes: {
+    core: {
+      text: "Partial reads: read each class's outline with `GetObjectOutline`, then only the methods and local classes the question needs with `GetSourcePart`; `GetClass` reads a whole class.",
+      tools: [
+        { tool: 'GetObjectOutline' },
+        { tool: 'GetSourcePart' },
+        { tool: 'GetClass' },
+      ],
+    },
+    compact: {
+      text: "Partial reads: browse each class's structure with `HandlerGetPartial`, then read only the methods and local classes the question needs by its `targets`; `HandlerGet` with object_type `CLASS` reads a whole class.",
+      tools: [
+        { tool: 'HandlerGetPartial' },
+        { tool: 'HandlerGet', member: 'CLASS' },
+      ],
+    },
+  },
+};
+
+/** Whether `source` serves every tool `route` names. */
+function routeServed(source: PromptSource, route: PartialRoute): boolean {
+  return route.tools.every(({ tool, member }) => {
+    const listed = source.tools.get(tool);
+    return member === undefined
+      ? listed !== undefined
+      : offers(source, listed, member);
+  });
+}
+
+/** The run tool of each family. */
+const RUN_TOOLS: { readonly [F in Family]: string } = {
+  core: 'RunScript',
+  compact: 'HandlerScriptRun',
+};
+
+/** The family `source` serves: compact where it lists a compact tool the routes name, else core. */
+function familyOf(source: PromptSource): Family {
+  return [
+    'HandlerScriptRun',
+    'HandlerGetPartial',
+    'HandlerGet',
+    'HandlerSystem',
+  ].some((name) => source.tools.has(name))
+    ? 'compact'
+    : 'core';
 }
 
 /** The URI of an analytics script of the library. */
@@ -404,16 +583,45 @@ function argumentValue(
   return parsed;
 }
 
-/** The prompt of `useCase`, run with `tool`. */
+/** The routes a prompt offers: at least one. */
+type Routes =
+  | { readonly partial: PartialRoute; readonly script?: ListedPromptTool }
+  | { readonly partial?: PartialRoute; readonly script: ListedPromptTool };
+
+/** The `client` given: one of the values, else refused. */
+function clientOf(
+  name: AnalyticsPromptName,
+  args: Readonly<Record<string, string | undefined>>,
+): AnalyticsClient {
+  const given = requiredArgument(args, 'client');
+  if (given === undefined) {
+    throw promptRefusal(requiredWords(name, 'client'));
+  }
+  const client = matchServed(given, CLIENT_BY_NAME);
+  if (client === undefined) {
+    throw promptRefusal(
+      `${name}: client is one of ${ANALYTICS_CLIENTS.join(', ')}.`,
+    );
+  }
+  return client;
+}
+
+/**
+ * The prompt of `useCase` with `routes`: `client` (only with the script
+ * route, whose launch it shapes), then the script's required members, then
+ * its optional ones.
+ */
 function analyticsPrompt(
   useCase: AnalyticsUseCase,
-  tool: ListedPromptTool,
+  routes: Routes,
+  stateHandle: boolean,
 ): AbapPrompt {
   const name: AnalyticsPromptName = `analytics-${useCase.script}`;
   const uri = analyticsScriptUri(useCase.script);
-  const argsSchema: Record<string, PromptArgumentsSchema[string]> = {
-    client: closedRequiredArgument(CLIENT_WORDS, ANALYTICS_CLIENTS),
-  };
+  const argsSchema: Record<string, PromptArgumentsSchema[string]> =
+    routes.script === undefined
+      ? {}
+      : { client: closedRequiredArgument(CLIENT_WORDS, ANALYTICS_CLIENTS) };
   for (const argument of useCase.arguments.filter(({ required }) => required)) {
     argsSchema[argument.name] = z.string().describe(argument.description);
   }
@@ -430,16 +638,8 @@ function analyticsPrompt(
     description: useCase.description,
     argsSchema,
     instruction: (args): PromptInstruction => {
-      const given = requiredArgument(args, 'client');
-      if (given === undefined) {
-        throw promptRefusal(requiredWords(name, 'client'));
-      }
-      const client = matchServed(given, CLIENT_BY_NAME);
-      if (client === undefined) {
-        throw promptRefusal(
-          `${name}: client is one of ${ANALYTICS_CLIENTS.join(', ')}.`,
-        );
-      }
+      const client =
+        routes.script === undefined ? undefined : clientOf(name, args);
       const scriptArgs: JsonObject = {};
       for (const argument of useCase.arguments) {
         const value = requiredArgument(args, argument.name);
@@ -451,29 +651,71 @@ function analyticsPrompt(
         }
         scriptArgs[argument.name] = argumentValue(name, argument, value);
       }
+      const asked = `The analytics use case ${useCase.script}, for ${jsonLiteral(scriptArgs)}.`;
+      if (routes.script === undefined || client === undefined) {
+        return {
+          headline: [asked, routes.partial?.text ?? ''].join('\n'),
+          steps: [],
+          notes: [EXPLAIN_PARAGRAPH],
+        };
+      }
       return {
-        headline: `Run the analytics script ${uri} and explain what it found.`,
+        headline: [
+          asked,
+          ...(routes.partial === undefined
+            ? [`Run the analytics script ${uri}.`]
+            : [ROUTES_HEADLINE, routes.partial.text]),
+        ].join('\n'),
         steps: [
-          toolStep(tool, [
-            ['script_uri', userValue(uri)],
-            ['args', userValue(scriptArgs)],
-          ]),
+          toolStep(
+            routes.script,
+            [
+              ['script_uri', userValue(uri)],
+              ['args', userValue(scriptArgs)],
+            ],
+            { lead: 'Script' },
+          ),
         ],
-        notes: [LAUNCH_PARAGRAPHS[client], READ_PARAGRAPH, EXPLAIN_PARAGRAPH],
+        notes: [
+          launchParagraph(client, stateHandle),
+          READ_PARAGRAPH,
+          EXPLAIN_PARAGRAPH,
+        ],
       };
     },
   };
 }
 
 /**
- * The analytics prompts `source` serves: where it lists a run tool, one
- * per script its library serves (a script URI is named only where the
- * library serves it); else none.
+ * The analytics prompts `source` serves, one per use case with at least
+ * one route served: the route through the set's own tools where it serves
+ * every tool the route names; the script route where it lists its run tool
+ * and its library serves the script (a script URI is named only where the
+ * library serves it). Nothing switched off is shown.
  */
 export function analyticsPrompts(source: PromptSource): readonly AbapPrompt[] {
-  const tool = runToolOf(source);
-  if (tool === undefined) return [];
-  return ANALYTICS_USE_CASES.filter((useCase) =>
-    source.servedScripts.has(analyticsScriptUri(useCase.script)),
-  ).map((useCase) => analyticsPrompt(useCase, tool));
+  const family = familyOf(source);
+  const runTool = source.tools.get(RUN_TOOLS[family]);
+  return ANALYTICS_USE_CASES.flatMap((useCase) => {
+    const route = PARTIAL_ROUTES[useCase.script][family];
+    const partial = routeServed(source, route) ? route : undefined;
+    const script =
+      runTool !== undefined &&
+      source.servedScripts.has(analyticsScriptUri(useCase.script))
+        ? runTool
+        : undefined;
+    if (script !== undefined) {
+      return [
+        analyticsPrompt(
+          useCase,
+          partial === undefined ? { script } : { partial, script },
+          source.stateHandle,
+        ),
+      ];
+    }
+    if (partial !== undefined) {
+      return [analyticsPrompt(useCase, { partial }, source.stateHandle)];
+    }
+    return [];
+  });
 }

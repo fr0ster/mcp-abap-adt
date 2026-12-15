@@ -9,6 +9,14 @@
  * environment.
  */
 import type { LibraryScriptInterface } from '../description/librarySection.js';
+import type {
+  ANALYTICS_CLIENTS,
+  AnalyticsClient,
+} from '../prompts/analytics.js';
+import type {
+  PromptArgumentsSchema,
+  PromptInstruction,
+} from '../prompts/types.js';
 import type { GuidePage, ToolCard } from './guideTools.js';
 import type { ProviderKind } from './index.js';
 import type { ProviderSetKind, ProviderView } from './providerView.js';
@@ -25,6 +33,40 @@ export interface ProviderEntry {
   /** The text's size in UTF-8 bytes. */
   readonly bytes: number;
   readonly mime_type: string;
+}
+
+/**
+ * What lib hands a provider's prompts (`ResourceProvider.prompts`): the
+ * view, and the launch words and argument helpers the analytics prompts
+ * share, so a provider renders a prompt without a copy of them.
+ */
+export interface PromptKit {
+  readonly view: ProviderView;
+  /** Whether every listed tool declares `state_handle` (`PromptSource.stateHandle`). */
+  readonly stateHandle: boolean;
+  /** The MCP clients a prompt names a launch for. */
+  readonly clients: typeof ANALYTICS_CLIENTS;
+  /** The required `client` argument: its words, the clients, their completion. */
+  readonly clientArgument: () => PromptArgumentsSchema[string];
+  /** How the run is launched for `client` (`launchParagraph(client, stateHandle)`). */
+  readonly launchParagraph: (client: AnalyticsClient) => string;
+  /** What is asked after the run: the stored resources read. */
+  readonly readParagraph: string;
+  /** What is asked of each step: its reason, said first. */
+  readonly explainParagraph: string;
+  /** Refuses an argument: throws the prompts' refusal with `words`. */
+  readonly refuse: (words: string) => never;
+}
+
+/** One prompt a provider offers in a view. */
+export interface ProvidedPrompt {
+  readonly name: string;
+  readonly description: string;
+  readonly argsSchema: PromptArgumentsSchema;
+  /** The instruction for `args`; throws `kit.refuse(…)` for an argument it refuses. */
+  instruction(
+    args: Readonly<Record<string, string | undefined>>,
+  ): PromptInstruction;
 }
 
 /** A read-only source of resources under one URI prefix. */
@@ -55,6 +97,8 @@ export interface ResourceProvider {
    * them (`librarySection`), in this order.
    */
   scriptInterfaces?(view: ProviderView): readonly LibraryScriptInterface[];
+  /** The prompts this provider offers in `kit.view`, after lib's operation prompts. */
+  prompts?(kit: PromptKit): readonly ProvidedPrompt[];
 }
 
 /** Whether `character` is white space (`String.prototype.trim`'s set). */

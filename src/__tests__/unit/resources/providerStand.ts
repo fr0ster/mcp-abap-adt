@@ -94,11 +94,16 @@ export class ProviderServer extends BaseMcpServer {
     readonly toolSetKind?: 'core' | 'compact' | undefined;
     /** How native resources are served; absent, the providers alone. */
     readonly nativeResources?: 'stdio' | 'http' | undefined;
+    /** The system type the instance states; absent, `onprem`; `none`, none. */
+    readonly systemType?: 'onprem' | 'cloud' | 'none' | undefined;
   }) {
+    const systemType = options.systemType ?? 'onprem';
     super({
       name: 'resource-providers',
       logger: noopLogger,
-      systemType: 'onprem',
+      ...(systemType === 'none'
+        ? { systemTypeFromEnvironment: false }
+        : { systemType }),
       ...(options.owner !== undefined ? { scriptRunOwner: options.owner } : {}),
       ...(options.providers !== undefined
         ? { resourceProviders: options.providers }

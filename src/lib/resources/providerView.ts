@@ -9,6 +9,7 @@
 import * as z from 'zod';
 import type { Caller } from '../access/toolAccess.js';
 import type { SearchMeta } from '../listedTool.js';
+import type { AbapSystemKind } from '../systemKind.js';
 import { TOOL_SEARCH_META_KEY } from '../toolSearch/index.js';
 import { READ_RESOURCE } from './group.js';
 
@@ -125,6 +126,11 @@ export interface ProviderView {
    * else `undefined`.
    */
   readonly nestingDepth: number | undefined;
+  /**
+   * The system kind the server states (its `systemType`; `legacy` is an
+   * on-premise system); `undefined` where none is stated.
+   */
+  readonly systemKind: AbapSystemKind | undefined;
 }
 
 /** What `providerViewOf` builds a view from. */
@@ -144,6 +150,8 @@ export interface ProviderViewInput {
   readonly ceiling: boolean;
   readonly sessionKeys: number | undefined;
   readonly nestingDepth: number | undefined;
+  /** The stated system kind; `undefined` where none is stated. */
+  readonly systemKind: AbapSystemKind | undefined;
 }
 
 /** The view of `input`: each caller's tools by name, `may` restricted to them. */
@@ -165,6 +173,41 @@ export function providerViewOf(input: ProviderViewInput): ProviderView {
     ceiling: input.ceiling,
     sessionKeys: input.sessionKeys,
     nestingDepth: input.nestingDepth,
+    systemKind: input.systemKind,
+  });
+}
+
+/** The fields a compact tool dispatches on, as its schemas name them. */
+export const DISPATCH_FIELDS = [
+  'object_type',
+  'action',
+  'operation',
+  'target_type',
+] as const;
+
+/** `value`'s member `key`, when `value` is an object. */
+function memberOf(value: unknown, key: string): unknown {
+  return typeof value === 'object' && value !== null
+    ? Reflect.get(value, key)
+    : undefined;
+}
+
+/**
+ * Whether `tool`'s registered schema offers `value` in one of its dispatch
+ * fields ({@link DISPATCH_FIELDS}): the field's `enum` lists it, or its
+ * `const` is it (zod writes a one-value enum as `const`). A value the
+ * access decision denies is cut from the registered schema, so it is not
+ * offered. The one check of a dispatch value — the guides' tool links and
+ * the library's `@calls <tool> <value>` both ask it.
+ */
+export function offersValue(tool: ViewTool, value: string): boolean {
+  const properties = memberOf(tool.inputSchema, 'properties');
+  return DISPATCH_FIELDS.some((field) => {
+    const property = memberOf(properties, field);
+    const single = memberOf(property, 'const');
+    if (typeof single === 'string') return single === value;
+    const values = memberOf(property, 'enum');
+    return Array.isArray(values) && values.includes(value);
   });
 }
 

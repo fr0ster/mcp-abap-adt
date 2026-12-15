@@ -24,6 +24,8 @@ export {
   type ApprovedEndpointConfig,
   ApprovedEndpointError,
 } from '../lib/abapGit/approvedEndpoints.js';
+/** Who calls a tool: the model or a script. */
+export type { Caller } from '../lib/access/toolAccess.js';
 export { type ActiveTool, activeTools } from '../lib/activeTools.js';
 /**
  * The corrected request header pairs of the systems the process talks to
@@ -128,6 +130,16 @@ export {
   sapAnswerOf,
 } from '../lib/leftoverSessions/index.js';
 /**
+ * What a provider's prompts (`ResourceProvider.prompts`) are built of: the
+ * clients a launch is named for, a prompt's arguments and its instruction.
+ */
+export type { AnalyticsClient } from '../lib/prompts/analytics.js';
+export type {
+  PromptArgumentsSchema,
+  PromptInstruction,
+  PromptStep,
+} from '../lib/prompts/types.js';
+/**
  * The MCP protocol era 2026-07-28: its wire constants, the readers of a
  * request's `_meta`, and what an instance states for `server/discover`
  * (`BaseMcpServer.discovery()`). A host's shim answers that era from them;
@@ -228,6 +240,8 @@ export {
 } from '../lib/resources/port.js';
 export {
   matchesQuery,
+  type PromptKit,
+  type ProvidedPrompt,
   type ProviderEntry,
   type ResourceProvider,
 } from '../lib/resources/providers.js';
@@ -235,11 +249,14 @@ export {
  * Resource providers (spec §1): read-only resources a server serves beside
  * its store under a URI prefix of their own (`resourceProviders` of
  * `BaseMcpServer` and `HandlerExporter`), each asked with the server's
- * `ProviderView` — the tools the model and a script may call, and the
- * access decision. `matchesQuery` is `ListResources`' `query`;
- * `uriRunnable` the host's conditions of a run by `script_uri`.
+ * `ProviderView` — the tools the model and a script may call, the
+ * access decision and the stated system kind. `matchesQuery` is
+ * `ListResources`' `query`; `uriRunnable` the host's conditions of a run by
+ * `script_uri`; `offersValue` whether a tool's schema offers a dispatch value.
  */
 export {
+  DISPATCH_FIELDS,
+  offersValue,
   type ProviderSetKind,
   type ProviderView,
   type ProviderViewInput,
@@ -408,6 +425,8 @@ export {
   type SessionKey,
   type SessionScopedStore,
 } from '../lib/state/sessionKeys.js';
+/** The kinds of system a server states. */
+export type { AbapSystemKind } from '../lib/systemKind.js';
 export * from './BaseMcpServer.js';
 export * from './ConnectionContext.js';
 export * from './IHttpApplication.js';

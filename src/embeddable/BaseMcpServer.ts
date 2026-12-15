@@ -4264,6 +4264,8 @@ export abstract class BaseMcpServer extends McpServer {
       ceiling: access.ceiling,
       sessionKeys: runs?.parallelCalls,
       nestingDepth: runs?.scriptNestingDepth,
+      // The kind this instance states; none stated, none.
+      systemKind: statedSystemKind(this.statedSystemType()),
     });
     this.builtProviderView = view;
     return view;

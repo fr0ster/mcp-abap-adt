@@ -18,6 +18,7 @@ import {
 import * as z from 'zod';
 import {
   matchesQuery,
+  offersValue,
   PROVIDER_KINDS,
   providerViewOf,
   RESOURCE_KINDS,
@@ -66,6 +67,8 @@ interface Served {
   readonly scriptOnly?: readonly string[];
   /** Absent: no owner of script runs. */
   readonly owner?: { readonly parallelCalls?: number } | undefined;
+  /** The system type the server states; absent, `onprem`. */
+  readonly systemType?: 'onprem' | 'cloud' | 'none';
 }
 
 function registryFor(set: ToolSet, served: Served): CompositeHandlersRegistry {
@@ -103,6 +106,7 @@ async function viewOf(
       registry: registryFor(set, served),
       owner,
       providers: [provider],
+      systemType: served.systemType,
     }),
   );
   try {
@@ -253,11 +257,95 @@ describe('the provider view', () => {
       ceiling: false,
       sessionKeys: undefined,
       nestingDepth: undefined,
+      systemKind: undefined,
     });
     assert.equal(view.may('model', 'RunScript'), true);
     assert.equal(view.may('script', 'RunScript'), false);
     assert.equal(view.may('model', 'GetClass'), false);
     assert.equal(uriRunnable(view, 'model'), false);
+  });
+
+  it('states the system kind of its input, and none where none is given', async () => {
+    const input = {
+      setKind: 'core',
+      registered: { model: [], script: [] },
+      may: () => true,
+      ceiling: false,
+      sessionKeys: undefined,
+      nestingDepth: undefined,
+    } as const;
+    assert.equal(
+      providerViewOf({ ...input, systemKind: 'onprem' }).systemKind,
+      'onprem',
+    );
+    assert.equal(
+      providerViewOf({ ...input, systemKind: 'cloud' }).systemKind,
+      'cloud',
+    );
+    assert.equal(
+      providerViewOf({ ...input, systemKind: undefined }).systemKind,
+      undefined,
+    );
+    // A server instance: the kind it states, none where it states none.
+    assert.equal((await viewOf(fullToolSet)).systemKind, 'onprem');
+    assert.equal(
+      (await viewOf(fullToolSet, { systemType: 'cloud' })).systemKind,
+      'cloud',
+    );
+    assert.equal(
+      (await viewOf(fullToolSet, { systemType: 'none' })).systemKind,
+      undefined,
+    );
+  });
+
+  it("an exporter's view states the exporter's kind", async () => {
+    for (const systemType of ['onprem', 'cloud', undefined] as const) {
+      const provider = fakeProvider();
+      const entries = new HandlerExporter({
+        ...(systemType === undefined ? {} : { systemType }),
+        resourceProviders: [provider],
+      }).getHandlerEntries();
+      const list = entries.find(
+        (entry) => entry.toolDefinition.name === 'ListResources',
+      );
+      assert.ok(list !== undefined);
+      await list.call(
+        { connection: sapConnection('from', 'RUN_USER'), logger: noopLogger },
+        {},
+      );
+      assert.equal(provider.views.at(-1)?.systemKind, systemType);
+    }
+  });
+
+  it('offersValue: a dispatch value the registered schema offers, none once denied', async () => {
+    const full = await viewOf(compactSet, { owner: {} });
+    const create = full.modelTools.get('HandlerCreate');
+    assert.ok(create !== undefined);
+    assert.equal(offersValue(create, 'CLASS'), true);
+    assert.equal(offersValue(create, 'NOT_A_TYPE'), false);
+    const denied = await viewOf(compactSet, {
+      owner: {},
+      denied: ['HandlerCreate.CLASS'],
+    });
+    const cut = denied.modelTools.get('HandlerCreate');
+    assert.ok(cut !== undefined);
+    assert.equal(offersValue(cut, 'CLASS'), false);
+    assert.equal(offersValue(cut, 'PROGRAM'), true);
+    // An action field, and a one-value enum written as `const`.
+    const system = full.modelTools.get('HandlerSystem');
+    assert.ok(system !== undefined);
+    assert.equal(offersValue(system, 'where_used'), true);
+    assert.equal(
+      offersValue(
+        {
+          name: 'T',
+          description: '',
+          inputSchema: { properties: { action: { const: 'only' } } },
+        },
+        'only',
+      ),
+      true,
+    );
   });
 
   it('reports the declared family: a compact server with its Handler tools denied is still compact', async () => {

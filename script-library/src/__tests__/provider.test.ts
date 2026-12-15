@@ -81,6 +81,7 @@ function withoutModelRun(view: ProviderView): ProviderView {
     ceiling: view.ceiling,
     sessionKeys: view.sessionKeys,
     nestingDepth: view.nestingDepth,
+    systemKind: view.systemKind,
   });
 }
 

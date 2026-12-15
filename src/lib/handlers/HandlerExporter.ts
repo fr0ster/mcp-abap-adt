@@ -1110,6 +1110,8 @@ export class HandlerExporter {
       ceiling: this.accessDecision.ceiling,
       sessionKeys: owner?.parallelCalls,
       nestingDepth: owner?.scriptNestingDepth,
+      // The kind this exporter states (`systemType`); none stated, none.
+      systemKind: variant,
     });
   }
 

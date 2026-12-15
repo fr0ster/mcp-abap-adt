@@ -298,6 +298,7 @@ const SOURCE_READS: Array<[string, Record<string, unknown>]> = [
   ['INCLUDE', { include_name: 'INCL_A' }],
   ['TYPE_GROUP', { type_group_name: 'TG_A' }],
   ['INTERFACE', { interface_name: 'INTF_A' }],
+  ['FUNCTION_GROUP', { function_group_name: 'FUGR_A' }],
   ['BEHAVIOR_DEFINITION', { behavior_definition_name: 'BDEF_A' }],
   ['BEHAVIOR_IMPLEMENTATION', { behavior_implementation_name: 'BIMP_A' }],
   ['METADATA_EXTENSION', { metadata_extension_name: 'DDLX_A' }],

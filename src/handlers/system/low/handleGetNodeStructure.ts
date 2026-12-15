@@ -103,6 +103,7 @@ import {
   identity,
   NodeStructureSchema,
   nodeListing,
+  structureAt,
   withStructuredFailure,
 } from '../../../lib/structuredAnswers';
 import { return_error } from '../../../lib/utils';
@@ -406,14 +407,15 @@ async function nodeStructure(
       );
     },
     shown,
-    (read: NodeRead) =>
+    structureAt(detail, (read: NodeRead, level) =>
       nodeListing(read.level, {
         parent: identity(parentType, parent_name),
         nodeId: node_id || '000000',
         descriptions: with_short_descriptions !== false,
         blank: read.blank,
-        detail: detail === 'raw' ? 'full' : detail,
+        detail: level === 'raw' ? 'full' : level,
       }),
+    ),
     identity(parentType, parent_name),
   );
 }

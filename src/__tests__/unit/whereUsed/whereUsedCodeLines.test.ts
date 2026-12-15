@@ -46,7 +46,10 @@ import { declareSystemKind } from '../../../lib/systemKind';
 import { envelopeConnection, partByPart } from '../../helpers/batchEnvelope';
 import { listed } from '../../helpers/listedDeclaration';
 import { recordingConnection } from '../../helpers/recordingConnection';
-import { checkedAnswer } from '../structuredAnswers/checkAnswer';
+import {
+  assertTerseText,
+  checkedAnswer,
+} from '../structuredAnswers/checkAnswer';
 
 const CLASS_URI = '/sap/bc/adt/oo/classes/zcl_ok_test';
 const OTHER_URI = '/sap/bc/adt/oo/classes/zcl_ok_other';
@@ -591,7 +594,7 @@ describe('in_object over several usages of one class', () => {
     const structured = (
       await checkedAnswer(TOOL_DEFINITION.outputSchema, result)
     ).answer;
-    assert.equal(structured.kind, 'answer');
+    assert.ok(structured.kind === 'answer' && structured.detail !== 'terse');
     const query = structured.data.queries[0];
     assert.equal(query?.totals.references_sap, 6);
     assert.equal(query?.totals.references_returned, 4);
@@ -790,7 +793,12 @@ it('structured snippets retain the reference identifier and owner before expansi
       TOOL_DEFINITION.outputSchema,
       result,
     );
-    assert.equal(answer.kind, 'answer');
+    assert.equal(connection.requests.length, 2);
+    if (detail === 'terse') {
+      assertTerseText(result);
+      continue;
+    }
+    assert.ok(answer.kind === 'answer' && answer.detail !== 'terse');
     const query = answer.data.queries[0];
     assert.ok(query);
     assert.equal(query.totals.references_sap, 5);

@@ -53,6 +53,7 @@ import {
 import { repositoryRoot } from '../../helpers/repoRoot';
 import { PARENT, REQUEST } from '../../helpers/transportTaskDocuments';
 import {
+  assertTerseText,
   checkedAnswer,
   checkedHandler,
 } from '../structuredAnswers/checkAnswer';
@@ -558,7 +559,12 @@ it('structured recursion keeps the actual containing package and nameless subpac
       GetPackageContentsDefinition.outputSchema,
       result,
     );
-    assert.equal(answer.kind, 'answer');
+    assert.equal(context.connection.requests.length, 2);
+    if (detail === 'terse') {
+      assertTerseText(result);
+      continue;
+    }
+    assert.ok(answer.kind === 'answer' && answer.detail !== 'terse');
     const part = answer.data.packages[0];
     assert.ok(part);
     const child = part.items.find((i) => i.object_type === 'PROG/P');

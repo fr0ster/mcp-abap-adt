@@ -128,7 +128,8 @@ export function compactGetOutputSchema(
       arms.push(unstructured(getOperation(member, 'draft')));
   }
   if (codes.length > 0) {
-    const [listing, raw, error] = NodeStructureSchema.shape.answer.options;
+    const [listing, raw, error, terse] =
+      NodeStructureSchema.shape.answer.options;
     const data = listing.shape.data;
     arms.push(
       ...operationArms('node_structure', [
@@ -139,6 +140,7 @@ export function compactGetOutputSchema(
         }),
         raw,
         error,
+        terse,
       ]),
     );
     arms.push(unstructured('object_structure'));

@@ -98,3 +98,26 @@ export async function rejectsAnswer(schema: z.ZodObject, value: object) {
   const validate = await jsonValidator(schema);
   assert.equal(validate(value).valid, false);
 }
+
+/**
+ * At `detail: terse` a structured answer is the terse text, exactly as the
+ * text content carries it, and nothing more (`TerseTextArm`); `operation`
+ * beside it on a compact route. Answers the text.
+ */
+export function assertTerseText(
+  result: Pick<McpResult, 'structuredContent'> & {
+    content?: readonly { text?: string }[];
+  },
+  operation?: string,
+): string {
+  const text = (result.content ?? []).map((part) => part.text ?? '').join('\n');
+  assert.deepEqual(result.structuredContent, {
+    answer: {
+      kind: 'answer',
+      detail: 'terse',
+      data: { text },
+      ...(operation === undefined ? {} : { operation }),
+    },
+  });
+  return text;
+}

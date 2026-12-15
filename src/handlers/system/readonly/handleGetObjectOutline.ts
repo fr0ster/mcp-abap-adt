@@ -84,7 +84,9 @@ import {
   type Parent,
   recordTotals,
   type StandardElement,
+  structureAt,
   structuredLocatedFailure,
+  type TypedLevel,
   withStructuredFailure,
 } from '../../../lib/structuredAnswers';
 import { return_error } from '../../../lib/utils';
@@ -542,14 +544,15 @@ async function readObjectOutlineAnswer(
       return response;
     },
     (document) => shown({ document, outline: read.outline }),
-    (document) =>
+    structureAt(levelOf(args), (document, level) =>
       standardStructure(
         { document, outline: read.outline },
         object_type,
         objectName,
         version,
-        levelOf(args),
+        level,
       ),
+    ),
     identity(object_type, objectName),
   );
 }
@@ -559,7 +562,7 @@ function standardStructure(
   type: OutlineType,
   name: string,
   version: AdtReadVersion,
-  detail: ReturnType<typeof levelOf>,
+  detail: TypedLevel,
 ) {
   if (detail === 'raw')
     return listingStructure({
@@ -585,7 +588,7 @@ function standardStructure(
       ...fields,
       include: fields.include ?? definition?.source,
       definition: definition === undefined ? undefined : { ...definition },
-      ...(detail === 'terse' ? {} : { links }),
+      links,
     });
     for (const child of children)
       visit(child, current, [...scope, component.name]);

@@ -36,7 +36,10 @@ import { corpusBody } from '../../helpers/adtCorpus';
 import { assertCountsAddUp, countedTotals } from '../../helpers/objectCounts';
 import { recordingConnection } from '../../helpers/recordingConnection';
 import { terseOf } from '../../integration/helpers/terseAnswer';
-import { checkedHandler } from '../structuredAnswers/checkAnswer';
+import {
+  assertTerseText,
+  checkedHandler,
+} from '../structuredAnswers/checkAnswer';
 
 const handleGetWhereUsed = checkedHandler(
   GetWhereUsedDefinition.outputSchema,
@@ -160,7 +163,8 @@ function noBatch() {
   return availability;
 }
 
-async function whereUsed(
+/** One call of GetWhereUsed at `detail`, on its own connection answering `documents`. */
+async function called(
   detail: 'terse' | 'medium' | 'full',
   documents: string[],
   objects?: Array<{ object_name: string; object_type: string }>,
@@ -177,9 +181,26 @@ async function whereUsed(
     },
   );
   assert.equal(result.isError, false, result.content[0]?.text);
+  return result;
+}
+
+/**
+ * The text at `detail`, and the structured totals of the same reading: at
+ * terse the structured answer is the text alone, so the totals are read at
+ * medium.
+ */
+async function whereUsed(
+  detail: 'terse' | 'medium' | 'full',
+  documents: string[],
+  objects?: Array<{ object_name: string; object_type: string }>,
+) {
+  const result = await called(detail, documents, objects);
+  if (detail === 'terse') assertTerseText(result);
+  const typed =
+    detail === 'terse' ? await called('medium', documents, objects) : result;
   const structured: {
     answer: { data: { queries: Array<{ totals: unknown }> } };
-  } = JSON.parse(JSON.stringify(result.structuredContent));
+  } = JSON.parse(JSON.stringify(typed.structuredContent));
   return {
     text: result.content[0]?.text ?? '',
     totals: structured.answer.data.queries.map((query) =>

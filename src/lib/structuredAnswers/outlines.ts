@@ -21,6 +21,7 @@ import {
   RawDocumentArm,
   RecordFields,
   SourcePart,
+  TerseTextArm,
   Totals,
 } from './schemas';
 import {
@@ -89,7 +90,7 @@ const StandardData = z.object({
 });
 export const GetObjectOutlineSchema = answerEnvelope(
   z.union([
-    answerArm(StandardData).extend({ detail: z.enum(['terse', 'medium']) }),
+    answerArm(StandardData).extend({ detail: z.literal('medium') }),
     answerArm(StandardData.extend({ outline: z.json() })).extend({
       detail: z.literal('full'),
     }),
@@ -120,6 +121,7 @@ export const GetObjectOutlineSchema = answerEnvelope(
       }),
     ),
     ErrorArm,
+    TerseTextArm,
   ]),
 );
 

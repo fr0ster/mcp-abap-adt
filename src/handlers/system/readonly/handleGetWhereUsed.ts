@@ -129,6 +129,9 @@ import {
 import {
   answerWithStructure,
   itemError,
+  projectedAnswer,
+  structureAt,
+  type TypedLevel,
   typedFailurePayload,
   withStructuredFailure,
 } from '../../../lib/structuredAnswers';
@@ -849,7 +852,7 @@ function queryScope(args: WhereUsedArgs, code?: string) {
 }
 
 function whereStructure(
-  level: DetailLevel,
+  level: TypedLevel,
   queries: z.infer<typeof WhereUsedQuery>[],
 ) {
   return listingStructure({
@@ -1098,10 +1101,9 @@ async function whereUsedOf(
       readsOf.set(args, { result, args: typedArgs });
       return shown({ result, args: typedArgs });
     },
-    (result: WhereUsedListRead) =>
-      whereStructure(levelOf(typedArgs), [
-        queryOf({ result, args: typedArgs }, objectType),
-      ]),
+    structureAt(levelOf(typedArgs), (result: WhereUsedListRead, level) =>
+      whereStructure(level, [queryOf({ result, args: typedArgs }, objectType)]),
+    ),
     identity(objectType, typedArgs.object_name),
   );
 }
@@ -1223,10 +1225,9 @@ async function whereUsedFromAnswers(
       readsOf.set(given, { result, args: typedArgs });
       return shown({ result, args: typedArgs });
     },
-    (result: WhereUsedListRead) =>
-      whereStructure(levelOf(typedArgs), [
-        queryOf({ result, args: typedArgs }, objectType),
-      ]),
+    structureAt(levelOf(typedArgs), (result: WhereUsedListRead, level) =>
+      whereStructure(level, [queryOf({ result, args: typedArgs }, objectType)]),
+    ),
     identity(objectType, typedArgs.object_name),
   );
 }
@@ -1476,35 +1477,38 @@ function listAnswer(
   results: readonly McpResult[],
   level: DetailLevel,
 ): McpResult {
-  const queries = targets.map((args, i): z.infer<typeof WhereUsedQuery> => {
-    const code = whereUsedCodeOf(context.connection, args.object_type ?? '');
-    const result = results[i];
-    const read = readsOf.get(args);
-    if (!result.isError && read !== undefined && code !== undefined)
-      return queryOf(read, code);
-    const checked = WhereUsedSchema.safeParse(result.structuredContent);
-    const errors =
-      checked.success && checked.data.answer.kind === 'error'
-        ? checked.data.answer.errors
-        : [
-            itemError(
-              typedFailurePayload(result) ?? {
-                message: 'The requested read failed.',
-              },
-              identity(code, args.object_name),
-            ),
-          ];
-    return {
-      ...queryScope(args, code),
-      items: [],
-      totals: { items: 0, containers: 0 },
-      errors,
-    };
-  });
-  return {
-    ...listAnswerAt(LIST_ANSWERS, level)({ objects, targets, results }),
-    structuredContent: whereStructure(level, queries),
-  };
+  // The typed queries: the structured answer at every level but terse.
+  const queriesOf = () =>
+    targets.map((args, i): z.infer<typeof WhereUsedQuery> => {
+      const code = whereUsedCodeOf(context.connection, args.object_type ?? '');
+      const result = results[i];
+      const read = readsOf.get(args);
+      if (!result.isError && read !== undefined && code !== undefined)
+        return queryOf(read, code);
+      const checked = WhereUsedSchema.safeParse(result.structuredContent);
+      const errors =
+        checked.success && checked.data.answer.kind === 'error'
+          ? checked.data.answer.errors
+          : [
+              itemError(
+                typedFailurePayload(result) ?? {
+                  message: 'The requested read failed.',
+                },
+                identity(code, args.object_name),
+              ),
+            ];
+      return {
+        ...queryScope(args, code),
+        items: [],
+        totals: { items: 0, containers: 0 },
+        errors,
+      };
+    });
+  return projectedAnswer(
+    { objects, targets, results },
+    listAnswerAt(LIST_ANSWERS, level),
+    structureAt(level, (_list, typed) => whereStructure(typed, queriesOf())),
+  );
 }
 
 /** The rows of a list read, when there is one. */
@@ -1677,7 +1681,9 @@ export async function handleGetWhereUsed(
         shape: 'assembled',
         structuredErrors: (result) => {
           const parsed = WhereUsedSchema.safeParse(result.structuredContent);
-          return parsed.success && parsed.data.answer.kind === 'answer'
+          return parsed.success &&
+            parsed.data.answer.kind === 'answer' &&
+            parsed.data.answer.detail !== 'terse'
             ? parsed.data.answer.data.queries.flatMap((q) => q.errors)
             : [];
         },

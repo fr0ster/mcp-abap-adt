@@ -46,7 +46,7 @@ import { recordingConnection } from '../../helpers/recordingConnection';
 import { servedEntries } from '../../helpers/servedEntries';
 import { world } from '../../helpers/sourcePartsWorld';
 import { TestMcpServer } from '../../helpers/TestMcpServer';
-import { checkedAnswer, rejectsAnswer } from './checkAnswer';
+import { assertTerseText, checkedAnswer, rejectsAnswer } from './checkAnswer';
 
 const variants = ['onprem', 'cloud'] as const;
 type Variant = (typeof variants)[number];
@@ -241,7 +241,10 @@ for (const variant of variants) {
         );
         assert.deepEqual(a.connection.requests, b.connection.requests);
         assert.equal(a.connection.requests.length, 1);
-        if (detail !== 'raw') {
+        // At terse the structured answer is the terse text (`parity`
+        // compared it with the direct one): no typed listing to compare.
+        if (detail === 'terse') assertTerseText(read, 'node_structure');
+        else if (detail !== 'raw') {
           assert.equal(
             jsonAt(read.structuredContent, 'answer', 'data', 'node_id'),
             '000000',
@@ -331,6 +334,14 @@ for (const variant of variants) {
             { status: 200, body: packageMetadata },
           ],
         );
+      } else if (detail === 'terse') {
+        // The terse text states the blank body; the structured answer is it.
+        assert.ok(
+          assertTerseText(compact, 'node_structure').includes(
+            'package holds no objects',
+          ),
+        );
+        assertTerseText(low);
       } else {
         assert.match(
           String(jsonAt(compact.structuredContent, 'answer', 'data', 'blank')),
@@ -708,6 +719,8 @@ it('denying an ADT code narrows the structured node parent without narrowing chi
         part: 'node_structure',
         object_adt_type: 'CLAS/OC',
         object_name: 'OBJECT',
+        // The typed listing names its parent; the terse text arm names none.
+        detail: 'medium',
       },
     );
     assert.notEqual(result.isError, true);
@@ -717,6 +730,7 @@ it('denying an ADT code narrows the structured node parent without narrowing chi
       part: 'node_structure',
       object_adt_type: 'DEVC/K',
       object_name: 'OBJECT',
+      detail: 'medium',
     });
     await checkedAnswer(reduced, allowed);
     // CLAS/OC is still a returned child type, not the denied parent address.

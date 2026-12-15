@@ -26,6 +26,7 @@ import { child, localName } from '../../../lib/xml/tree';
 import { servedEntries } from '../../helpers/servedEntries';
 import { toolAnswer } from '../../helpers/toolAnswer';
 import {
+  assertTerseText,
   checkedAnswer,
   checkedPublishedAnswer,
 } from '../../unit/structuredAnswers/checkAnswer';
@@ -223,7 +224,12 @@ liveSuite(
           object_type: 'CLAS/OC',
           detail,
         });
-        assert.equal(answer.kind, 'answer');
+        if (detail === 'terse') {
+          // At terse the structured answer is the terse text, nothing more.
+          assertTerseText(result);
+          continue;
+        }
+        assert.ok(answer.kind === 'answer' && answer.detail !== 'terse');
         assert.equal(answer.detail, detail);
         assert.equal(answer.data.queries.length, 1);
         const query = answer.data.queries[0];
@@ -269,12 +275,10 @@ liveSuite(
         assert.equal(query.totals.containers, containers.length);
         assert.equal(typeof query.totals.references_sap, 'number');
         assert.equal(typeof query.totals.references_returned, 'number');
-        if (detail === 'terse') assert.equal(containers.length, 0);
-        else
-          assert.ok(
-            containers.length > 0,
-            'Medium/full retain container records',
-          );
+        assert.ok(
+          containers.length > 0,
+          'Medium/full retain container records',
+        );
       }
     });
 
@@ -282,13 +286,13 @@ liveSuite(
       const package_name = await classPackage();
       const result = await liveCall('GetPackageContents', {
         package_name,
-        detail: 'terse',
+        detail: 'medium',
       });
       const { answer } = await checkRead(GetPackageContents, result, {
         package_name,
-        detail: 'terse',
+        detail: 'medium',
       });
-      assert.equal(answer.kind, 'answer');
+      assert.ok(answer.kind === 'answer' && answer.detail !== 'terse');
       const pkg = answer.data.packages.find(
         (item) => item.package_name === package_name,
       );
@@ -306,14 +310,14 @@ liveSuite(
       const result = await liveCall('SearchObject', {
         object_name: configured('class_name'),
         object_type: 'CLAS/OC',
-        detail: 'terse',
+        detail: 'medium',
       });
       const { answer } = await checkRead(SearchObject, result, {
         object_name: configured('class_name'),
         object_type: 'CLAS/OC',
-        detail: 'terse',
+        detail: 'medium',
       });
-      assert.equal(answer.kind, 'answer');
+      assert.ok(answer.kind === 'answer' && answer.detail !== 'terse');
       assert.ok(
         answer.data.items.some(
           (item) => item.object_name === configured('class_name'),
@@ -330,10 +334,10 @@ liveSuite(
         GetNodeStructure.outputSchema,
         await handleGetNodeStructure(
           { connection: liveConnection() },
-          { parent_name, parent_type, detail: 'terse' },
+          { parent_name, parent_type, detail: 'medium' },
         ),
       );
-      assert.equal(root.kind, 'answer');
+      assert.ok(root.kind === 'answer' && root.detail !== 'terse');
       const folder = root.data.items.find(
         (item) => item.object_type === 'CLAS/OC' && item.node_id !== undefined,
       );
@@ -459,13 +463,14 @@ liveSuite(
       const standardResult = await liveCall('GetObjectOutline', {
         object_type: 'CLAS/OC',
         object_name: class_name,
+        detail: 'medium',
       });
       const { answer: standard } = await checkRead(
         GetObjectOutline,
         standardResult,
-        object,
+        { ...object, detail: 'medium' },
       );
-      assert.equal(standard.kind, 'answer');
+      assert.ok(standard.kind === 'answer' && 'view' in standard.data);
       assert.equal(standard.data.view, 'standard');
       assert.ok(standard.data.items.length > 0);
       const kindsResult = await liveCall('GetObjectOutline', {
@@ -477,7 +482,7 @@ liveSuite(
         ...object,
         view: 'kinds',
       });
-      assert.equal(kinds.kind, 'answer');
+      assert.ok(kinds.kind === 'answer' && 'view' in kinds.data);
       assert.equal(kinds.data.view, 'kinds');
       assert.ok(kinds.data.kinds.length > 0);
       const partsResult = await liveCall('GetObjectOutline', {
@@ -489,7 +494,7 @@ liveSuite(
         ...object,
         view: 'parts',
       });
-      assert.equal(parts.kind, 'answer');
+      assert.ok(parts.kind === 'answer' && 'view' in parts.data);
       assert.equal(parts.data.view, 'parts');
       const member = parts.data.elements.find(
         (item) =>

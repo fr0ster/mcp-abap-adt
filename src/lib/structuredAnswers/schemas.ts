@@ -143,6 +143,24 @@ export const RawResponsesArm = z.object({
 });
 export type RawDocumentArm = z.infer<typeof RawDocumentArm>;
 export type RawResponsesArm = z.infer<typeof RawResponsesArm>;
+/**
+ * The answer at `detail: terse`, every tool's: the terse text exactly as the
+ * text content carries it — the same information, nothing more. `detail`
+ * selects the shape of the answer, and the structured channel follows it
+ * like the text does.
+ */
+export const TerseTextArm = z.object({
+  kind: z.literal('answer'),
+  detail: z.literal('terse'),
+  data: z.object({
+    text: z
+      .string()
+      .describe(
+        'The terse answer exactly as the text content carries it: a list as tab-separated rows under its # lines.',
+      ),
+  }),
+});
+export type TerseTextArm = z.infer<typeof TerseTextArm>;
 export function answerArm<S extends z.ZodObject>(data: S) {
   return z.object({ kind: z.literal('answer'), data });
 }

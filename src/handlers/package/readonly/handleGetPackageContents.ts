@@ -64,6 +64,7 @@ import { ourUtils } from '../../../lib/strategies/resultSets';
 import {
   itemError,
   projectedAnswer,
+  structureAt,
   withStructuredFailure,
 } from '../../../lib/structuredAnswers';
 import {
@@ -490,7 +491,9 @@ export async function handleGetPackageContents(
           const parsed = PackageContentsSchema.safeParse(
             result.structuredContent,
           );
-          return parsed.success && parsed.data.answer.kind === 'answer'
+          return parsed.success &&
+            parsed.data.answer.kind === 'answer' &&
+            parsed.data.answer.detail !== 'terse'
             ? parsed.data.answer.data.packages.flatMap((p) => p.errors)
             : [];
         },
@@ -572,12 +575,9 @@ async function answeredGetPackageContents(
         isError: false,
         content: [{ type: 'text', text: shown(value) }],
       }),
-      (value) => {
+      structureAt(levelOf(args), (value, level) => {
         const packages = partsOf(value).map((part) => {
-          const { items, totals } = contentsRecords(
-            part,
-            value.descriptions || levelOf(args) !== 'terse',
-          );
+          const { items, totals } = contentsRecords(part, true);
           return {
             package_name: part.name,
             items,
@@ -594,7 +594,7 @@ async function answeredGetPackageContents(
         return listingStructure({
           answer: {
             kind: 'answer',
-            detail: levelOf(args),
+            detail: level,
             data: {
               packages,
               errors: [],
@@ -604,7 +604,7 @@ async function answeredGetPackageContents(
             },
           },
         });
-      },
+      }),
     );
   } catch (error) {
     // A refused level of the walk: the method's error as it is, with its

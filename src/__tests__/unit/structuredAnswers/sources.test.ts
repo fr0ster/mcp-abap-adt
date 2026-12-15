@@ -45,7 +45,7 @@ import { assertMatchObject } from '../../helpers/assertions';
 import { recordingConnection } from '../../helpers/recordingConnection';
 import { repositoryRoot } from '../../helpers/repoRoot';
 import { CLASS_MAIN, fixture, world } from '../../helpers/sourcePartsWorld';
-import { checkedAnswer, rejectsAnswer } from './checkAnswer';
+import { assertTerseText, checkedAnswer, rejectsAnswer } from './checkAnswer';
 
 const source = 'A.\r\nB.\r\nC.\r\n';
 const metadata =
@@ -260,7 +260,11 @@ it('standard outline at every detail retains topology and link positions; raw st
       assert.equal(result.content[0]?.text, classOutline);
       continue;
     }
-    assert.equal(answer.kind, 'answer');
+    if (detail === 'terse') {
+      assertTerseText(result);
+      continue;
+    }
+    assert.ok(answer.kind === 'answer' && 'view' in answer.data);
     assert.equal(answer.data.view, 'standard');
     assert.equal(answer.data.items[0]?.role, 'container');
     assert.equal(answer.data.items[0]?.parent, null);
@@ -268,7 +272,7 @@ it('standard outline at every detail retains topology and link positions; raw st
     assert.ok(child);
     assert.equal(child.parent?.object_name, child.scope.at(-1));
     assert.ok(child.definition?.source);
-    if (detail !== 'terse') assert.ok(child.links?.length);
+    assert.ok(child.links?.length);
     assert.equal(
       answer.data.totals.items + answer.data.totals.containers,
       answer.data.items.length,
@@ -299,7 +303,7 @@ it('parts outline hands exact ref and address to GetSourcePart; main hash matche
     },
   );
   const { answer } = await checkedAnswer(Outline.outputSchema, outline);
-  assert.equal(answer.kind, 'answer');
+  assert.ok(answer.kind === 'answer' && 'view' in answer.data);
   assert.equal(answer.data.view, 'parts');
   const member = answer.data.elements.find(
     (each) =>
@@ -393,7 +397,7 @@ it('kinds and compact index count the filtered elements; parts errors link to in
   );
   expectLegacy('kinds', kinds);
   const { answer } = await checkedAnswer(Outline.outputSchema, kinds);
-  assert.equal(answer.kind, 'answer');
+  assert.ok(answer.kind === 'answer' && 'view' in answer.data);
   assert.equal(answer.data.view, 'kinds');
   assert.equal(
     answer.data.totals.elements,
@@ -431,7 +435,7 @@ it('kinds and compact index count the filtered elements; parts errors link to in
       assert.equal(Object.hasOwn(Object(element), left), false, left);
   }
   const indexed = (await checkedAnswer(Outline.outputSchema, index)).answer;
-  assert.equal(indexed.kind, 'answer');
+  assert.ok(indexed.kind === 'answer' && 'view' in indexed.data);
   assert.equal(indexed.data.view, 'index');
   assert.equal(indexed.data.totals.elements, 5);
   assert.equal(indexed.data.elements.length, 2);
@@ -456,7 +460,7 @@ it('kinds and compact index count the filtered elements; parts errors link to in
   assert.equal(Object.hasOwn(Object(only[0]), 'address'), false);
   const firstIndexed = (await checkedAnswer(Outline.outputSchema, first))
     .answer;
-  assert.equal(firstIndexed.kind, 'answer');
+  assert.ok(firstIndexed.kind === 'answer' && 'view' in firstIndexed.data);
   assert.equal(firstIndexed.data.view, 'index');
   assert.equal(firstIndexed.data.elements[0]?.ref, undefined);
   assert.equal(firstIndexed.data.elements[0]?.address, undefined);
@@ -466,7 +470,7 @@ it('kinds and compact index count the filtered elements; parts errors link to in
   );
   expectLegacy('parts-refusal', parts);
   const partial = (await checkedAnswer(Outline.outputSchema, parts)).answer;
-  assert.equal(partial.kind, 'answer');
+  assert.ok(partial.kind === 'answer' && 'view' in partial.data);
   assert.equal(partial.data.view, 'parts');
   assert.equal(parts.isError, false);
   const calc = partial.data.elements.find((each) => each.name === 'CALC');

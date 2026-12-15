@@ -23,7 +23,10 @@ import { randomBytes } from 'node:crypto';
 import { after, it } from 'node:test';
 import { TOOL_DEFINITION as GetWhereUsed } from '../../../handlers/system/readonly/handleGetWhereUsed';
 import { assertCountsAddUp, countedTotals } from '../../helpers/objectCounts';
-import { checkedAnswer } from '../../unit/structuredAnswers/checkAnswer';
+import {
+  assertTerseText,
+  checkedAnswer,
+} from '../../unit/structuredAnswers/checkAnswer';
 import {
   deleteRecorded,
   expectAbsent,
@@ -212,10 +215,24 @@ liveSuite(
         background: false,
       });
       const used = succeeded('GetWhereUsed FUGR/FF', answered);
+      // At terse the structured answer is the terse text.
+      assertTerseText(used);
+      const typed = succeeded(
+        'GetWhereUsed FUGR/FF medium',
+        await liveCall('GetWhereUsed', {
+          object_type: 'FUGR/FF',
+          object_name: `${GROUP}|${MODULE}`,
+          detail: 'medium',
+          background: false,
+        }),
+      );
 
-      // The structured totals: the numbers known before the call.
-      const { answer } = await checkedAnswer(GetWhereUsed.outputSchema, used);
-      assert.equal(answer.kind, 'answer', used.text);
+      // The structured totals (medium): the numbers known before the call.
+      const { answer } = await checkedAnswer(GetWhereUsed.outputSchema, typed);
+      assert.ok(
+        answer.kind === 'answer' && answer.detail !== 'terse',
+        used.text,
+      );
       const query = answer.data.queries[0];
       assert.ok(query, used.text);
       const totals = countedTotals(query.totals);

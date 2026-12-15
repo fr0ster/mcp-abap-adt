@@ -55,6 +55,7 @@ import { ourUtils } from '../../../lib/strategies/resultSets';
 import {
   answerWithStructure,
   itemError,
+  structureAt,
   withStructuredFailure,
 } from '../../../lib/structuredAnswers';
 import {
@@ -348,10 +349,10 @@ async function searchWith(
     return read;
   };
   const readings: ListDetailTable<XmlNode | string> = {
+    // Its structured answer is the terse text (`structureAt`).
     terse: written((wire) => {
       const hits = utilSearchHits(wire);
       keepHits(hits);
-      structuredContent = project(hits);
       return hits;
     }, hitLines),
     medium: whole(wholeRead),
@@ -389,11 +390,11 @@ async function searchWith(
     { tool: 'SearchObject', detail },
     search,
     answered,
-    (reading) => {
+    structureAt(level, (reading, typed) => {
       if (structuredContent !== undefined) return structuredContent;
       // A supplied utility reading can already carry its wire document.
       // Always project that document rather than the formatted value.
-      if (level === 'raw')
+      if (typed === 'raw')
         return {
           answer: {
             kind: 'raw',
@@ -401,11 +402,6 @@ async function searchWith(
             data: { document: reading.raw },
           },
         };
-      if (level === 'terse') {
-        const hits = readSearchHits(reading.raw);
-        keepHits(hits);
-        return project(hits);
-      }
       let hits: ISearchResult[];
       try {
         hits = readSearchHits(reading.raw);
@@ -413,7 +409,7 @@ async function searchWith(
         return project([], reading.value, true);
       }
       return project(hits, reading.value);
-    },
+    }),
     identity(undefined, object_name),
   );
 }

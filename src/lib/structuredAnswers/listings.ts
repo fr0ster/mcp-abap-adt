@@ -18,6 +18,7 @@ import {
   RawDocumentArm,
   RawResponsesArm,
   RecordFields,
+  TerseTextArm,
   Totals,
 } from './schemas';
 
@@ -46,7 +47,8 @@ export const PackagePart = z.object({
   items: z.array(PackageRecord),
   ...ListingFields,
 });
-const Level = z.enum(['terse', 'medium', 'full']);
+/** The typed levels: `terse` answers its text (`TerseTextArm`). */
+const Level = z.enum(['medium', 'full']);
 const PackageData = z.object({
   packages: z.array(PackagePart),
   errors: z.array(ItemError),
@@ -56,10 +58,11 @@ const PackageData = z.object({
 });
 const AssembledRaw = RawResponsesArm.extend({ detail: z.literal('raw') });
 export const PackageContentsSchema = answerEnvelope(
-  z.discriminatedUnion('kind', [
+  z.union([
     answerArm(PackageData).extend({ detail: Level }),
     AssembledRaw,
     ErrorArm,
+    TerseTextArm,
   ]),
 );
 const Snippet = z.object({
@@ -129,7 +132,7 @@ export const WhereUsedQuery = z.object({
   disable_types: z.array(z.string()).optional(),
 });
 export const WhereUsedSchema = answerEnvelope(
-  z.discriminatedUnion('kind', [
+  z.union([
     answerArm(
       z.object({
         queries: z.array(WhereUsedQuery),
@@ -138,6 +141,7 @@ export const WhereUsedSchema = answerEnvelope(
     ).extend({ detail: Level }),
     AssembledRaw,
     ErrorArm,
+    TerseTextArm,
   ]),
 );
 const SearchData = z.object({
@@ -151,7 +155,7 @@ const SearchData = z.object({
 });
 export const SearchObjectSchema = answerEnvelope(
   z.union([
-    answerArm(SearchData).extend({ detail: z.literal('terse') }),
+    TerseTextArm,
     answerArm(
       SearchData.extend({
         document: z
@@ -188,12 +192,13 @@ export const ObjectsByTypeSchema = answerEnvelope(
   z.discriminatedUnion('kind', [answerArm(NodeListingData), ErrorArm]),
 );
 export const NodeStructureSchema = answerEnvelope(
-  z.discriminatedUnion('kind', [
+  z.union([
     answerArm(NodeListingData.extend({ blank: z.string().optional() })).extend({
       detail: Level,
     }),
     AssembledRaw,
     ErrorArm,
+    TerseTextArm,
   ]),
 );
 
@@ -206,7 +211,7 @@ export function nodeListing(
     descriptions: boolean;
     inconclusiveEmpty?: boolean;
     blank?: string | undefined;
-    detail?: 'terse' | 'medium' | 'full';
+    detail?: 'medium' | 'full';
   },
 ): JsonObject {
   const { parent, nodeId, descriptions, inconclusiveEmpty, blank, detail } =

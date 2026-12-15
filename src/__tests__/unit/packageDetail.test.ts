@@ -33,7 +33,11 @@ import {
 import { declareSystemKind } from '../../lib/systemKind';
 import { assertCountsAddUp, countedTotals } from '../helpers/objectCounts';
 import { recordingConnection } from '../helpers/recordingConnection';
-import { checkedAnswer, checkedHandler } from './structuredAnswers/checkAnswer';
+import {
+  assertTerseText,
+  checkedAnswer,
+  checkedHandler,
+} from './structuredAnswers/checkAnswer';
 
 const handleGetPackageContents = checkedHandler(
   GetPackageContentsDefinition.outputSchema,
@@ -274,7 +278,11 @@ it('structured package listing keeps real ADT codes and counts unloaded nodes se
       assert.equal(answer.data.responses.length, 3);
       continue;
     }
-    assert.equal(answer.kind, 'answer');
+    if (detail === 'terse') {
+      assertTerseText(result);
+      continue;
+    }
+    assert.ok(answer.kind === 'answer' && answer.detail !== 'terse');
     const part = answer.data.packages[0];
     assert.ok(part);
     // The unloaded node is a container: neither an object nor a row.

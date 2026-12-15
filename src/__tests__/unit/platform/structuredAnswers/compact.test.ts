@@ -59,7 +59,7 @@ it('compact set: QuickJS reads search records with the MCP delivery switch off a
         name: 'HandlerScriptRun',
         arguments: {
           script: [
-            'const result = await mcp.call("HandlerSystem", { action: "search_object", object_name: "OBJECT*" });',
+            'const result = await mcp.call("HandlerSystem", { action: "search_object", object_name: "OBJECT*", detail: "medium" });',
             'const { operation, data } = result.structuredContent.answer;',
             'return { operation, names: data.items.map(item => item.object_name), count: data.totals.items };',
           ].join('\n'),

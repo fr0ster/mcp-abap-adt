@@ -32,7 +32,7 @@ import { registerFreshConnectionFactory } from '../../../lib/packageSessions';
 import { declareSystemKind } from '../../../lib/systemKind';
 import { corpusBody } from '../../helpers/adtCorpus';
 import { recordingConnection } from '../../helpers/recordingConnection';
-import { checkedAnswer, rejectsAnswer } from './checkAnswer';
+import { assertTerseText, checkedAnswer, rejectsAnswer } from './checkAnswer';
 
 function context(answers: { data: string; status?: number }[]) {
   const connection = recordingConnection(answers);
@@ -184,7 +184,11 @@ describe('structured listing contracts', () => {
         ]);
         continue;
       }
-      assert.equal(answer.kind, 'answer');
+      if (detail === 'terse') {
+        assertTerseText(result);
+        continue;
+      }
+      assert.ok(answer.kind === 'answer' && answer.detail !== 'terse');
       const query = answer.data.queries[0];
       assert.ok(query);
       const usages = query.items.filter((row) => row.role === 'result');
@@ -221,15 +225,16 @@ describe('structured listing contracts', () => {
       if (detail === 'raw') {
         assert.equal(answer.kind, 'raw');
         assert.equal(answer.data.document, searchDocument);
+      } else if (detail === 'terse') {
+        assertTerseText(result);
       } else {
-        assert.equal(answer.kind, 'answer');
+        assert.ok(answer.kind === 'answer' && answer.detail !== 'terse');
         assert.equal(answer.data.totals.items, answer.data.items.length);
         hits.push(answer.data.items);
-        if (answer.detail !== 'terse') assert.ok(answer.data.document);
+        assert.ok(answer.data.document);
       }
     }
     assert.deepEqual(hits[0], hits[1]);
-    assert.deepEqual(hits[1], hits[2]);
   });
 
   it('SearchObject does not claim an unclassified whole document was an empty search', async () => {
@@ -326,7 +331,7 @@ describe('structured listing contracts', () => {
     const full = await handleGetWhereUsed(fullCtx, { ...args, detail: 'full' });
     assert.equal(full.isError, false);
     const { answer } = await checkedAnswer(WhereUsed.outputSchema, full);
-    assert.equal(answer.kind, 'answer');
+    assert.ok(answer.kind === 'answer' && answer.detail !== 'terse');
     assert.equal(answer.data.queries.length, 2);
     const failed = answer.data.queries[1];
     assert.equal(failed?.totals.references_sap, undefined);
@@ -351,7 +356,7 @@ describe('structured listing contracts', () => {
     });
     assert.equal(full.isError, false);
     const { answer } = await checkedAnswer(PackageContents.outputSchema, full);
-    assert.equal(answer.kind, 'answer');
+    assert.ok(answer.kind === 'answer' && answer.detail !== 'terse');
     assert.equal(answer.data.packages.length, 2);
     const failed = answer.data.packages[1];
     assert.equal(failed?.package_name, 'SECOND');
@@ -401,7 +406,12 @@ describe('structured listing contracts', () => {
         detail,
       });
       const { answer } = await checkedAnswer(SearchObject.outputSchema, result);
-      assert.equal(answer.kind, 'answer');
+      assert.equal(ctx.connection.requests.length, 1);
+      if (detail === 'terse') {
+        assert.ok(assertTerseText(result).includes('FUTURE/TYPE'));
+        continue;
+      }
+      assert.ok(answer.kind === 'answer' && answer.detail !== 'terse');
       assert.equal(answer.data.items[0]?.object_type, 'FUTURE/TYPE');
       assert.equal(answer.data.items[0]?.package, 'PACKAGE');
       assert.equal(ctx.connection.requests.length, 1);

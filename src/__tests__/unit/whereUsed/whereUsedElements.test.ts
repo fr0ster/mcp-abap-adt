@@ -39,6 +39,7 @@ import { assertCountsAddUp, countedTotals } from '../../helpers/objectCounts';
 import { recordingConnection } from '../../helpers/recordingConnection';
 import { terseOf, whereUsedRows } from '../../integration/helpers/terseAnswer';
 import {
+  assertTerseText,
   checkedAnswer,
   checkedHandler,
 } from '../structuredAnswers/checkAnswer';
@@ -535,7 +536,12 @@ describe('where-used structured identity', () => {
         GetWhereUsedDefinition.outputSchema,
         result,
       );
-      assert.equal(answer.kind, 'answer');
+      assert.equal(connection.requests.length, 1);
+      if (detail === 'terse') {
+        assertTerseText(result);
+        continue;
+      }
+      assert.ok(answer.kind === 'answer' && answer.detail !== 'terse');
       const query = answer.data.queries[0];
       assert.ok(query);
       assert.equal(query.totals.references_sap, 99);
@@ -550,7 +556,7 @@ describe('where-used structured identity', () => {
         unidentified: 0,
       });
       assertCountsAddUp(counted);
-      assert.equal(query.totals.containers, detail === 'terse' ? 0 : 6);
+      assert.equal(query.totals.containers, 6);
       const usages = query.items.filter((i) => i.role === 'result');
       const method = usages.find((i) => i.element === 'CONSTRUCTOR');
       assert.deepEqual(
@@ -577,13 +583,13 @@ describe('where-used structured identity', () => {
     declareSystemKind(connection, 'cloud');
     const result = await readGetWhereUsed(
       { connection, logger: undefined },
-      { object_name: 'TARGET', object_type: 'INTF/OI' },
+      { object_name: 'TARGET', object_type: 'INTF/OI', detail: 'medium' },
     );
     const { answer } = await checkedAnswer(
       GetWhereUsedDefinition.outputSchema,
       result,
     );
-    assert.equal(answer.kind, 'answer');
+    assert.ok(answer.kind === 'answer' && answer.detail !== 'terse');
     assert.equal(answer.data.queries[0]?.totals.references_sap, undefined);
   });
 });

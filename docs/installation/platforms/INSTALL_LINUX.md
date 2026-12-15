@@ -147,7 +147,6 @@ the same configuration. See [Installation variants](../INSTALLATION.md#installat
 **Available commands after installation:**
 - `mcp-abap-adt` - stdio (`@mcp-abap-adt/core`), for MCP clients
 - `mcp-abap-adt-http` - Streamable HTTP server (`npm install -g @mcp-abap-adt/http`; credentials from `x-sap-*` headers)
-- `mcp-abap-adt-sse` - SSE server (`npm install -g @mcp-abap-adt/sse`; credentials from `x-sap-*` headers)
 
 **Usage examples:**
 ```bash
@@ -157,8 +156,8 @@ mcp-abap-adt-http --system-type=<onprem|cloud>
 # HTTP server on custom port
 mcp-abap-adt-http --port=8080 --system-type=<onprem|cloud>
 
-# SSE server accessible from network
-mcp-abap-adt-sse --sse-host=0.0.0.0 --sse-port=3001 --system-type=<onprem|cloud>
+# HTTP server accessible from network
+mcp-abap-adt-http --host=0.0.0.0 --port=3000 --system-type=<onprem|cloud>
 
 # stdio with a custom .env file
 mcp-abap-adt --env-path=/path/to/custom/.env --system-type=<onprem|cloud>
@@ -257,7 +256,6 @@ MCP ABAP ADT Server supports two transport protocols:
 
 1. **stdio** (default) - Standard input/output, used by Cline/Cursor (requires .env file)
 2. **http** - Streamable HTTP, `mcp-abap-adt-http` (`@mcp-abap-adt/http`): credentials from each request's `x-sap-*` headers, no `.env`
-3. **sse** - Server-Sent Events, `mcp-abap-adt-sse` (`@mcp-abap-adt/sse`): credentials from the opening `GET`'s `x-sap-*` headers, no `.env`
 
 ### Cline (VS Code Extension)
 
@@ -286,7 +284,7 @@ Uses **stdio** mode (`mcp-abap-adt`; a binary is its transport, there is no `--t
 ```
 
 **Important notes:**
-- `mcp-abap-adt` serves stdio only; HTTP and SSE are `mcp-abap-adt-http` / `mcp-abap-adt-sse`, and `--transport` stops every binary at start
+- `mcp-abap-adt` serves stdio only; Streamable HTTP is `mcp-abap-adt-http`, and `--transport` stops every binary at start
 - Name the env file with `--env` (or `--env-path`, or use `--mcp=<name>`): nothing is looked up in the
   working directory, so a `.env` there is read only when named (`--env-path=./.env`)
 
@@ -380,51 +378,6 @@ Server will be available at: `http://localhost:8080/mcp/stream/http`
 ```
 
 **⚠️ NOTE:** Over HTTP the connection comes only from the headers; a `.env` is read only by `mcp-abap-adt` (stdio).
-
-### SSE Mode (Server-Sent Events)
-
-**⚠️ IMPORTANT:** SSE is its own binary, `mcp-abap-adt-sse` (`npm install -g @mcp-abap-adt/sse`). It reads no `.env`: the `GET` that opens each SSE connection carries the connection in `x-sap-*` headers.
-
-**Starting SSE Server:**
-
-```bash
-# Start the SSE server
-mcp-abap-adt-sse --system-type=<onprem|cloud>
-
-# Or with custom port
-mcp-abap-adt-sse --sse-port=3001 --system-type=<onprem|cloud>
-```
-
-**SSE Server Options:**
-- `--sse-host=<host>` - Server host (default: 127.0.0.1; use 0.0.0.0 for all interfaces)
-- `--sse-port=<port>` - Server port (default: 3001)
-- `--sse-path=<path>` - SSE connection path (default: /sse)
-- `--post-path=<path>` - SSE message post path (default: /messages)
-- `--sse-allowed-hosts=<list>` - Comma-separated exact Host header values for DNS-rebinding protection (includes port, e.g. `localhost:3001`)
-- `--sse-allowed-origins=<list>` - Comma-separated exact Origin header values for DNS-rebinding protection (includes scheme, e.g. `https://app.example.com`)
-- `--sse-enable-dns-protection` - Enable Host/Origin allowlist validation (NOT browser CORS — no Access-Control-Allow-Origin headers are emitted); non-allowlisted Host/Origin → HTTP 403
-
-**Example with custom port and host:**
-```bash
-mcp-abap-adt-sse --sse-port=4100 --sse-host=127.0.0.1 --system-type=<onprem|cloud>
-```
-
-Server will be available at: `http://127.0.0.1:4100/sse`
-
-**Configuration for SSE clients:**
-
-```json
-{
-  "local-mcp-sse": {
-    "disabled": false,
-    "timeout": 60,
-    "type": "sse",
-    "url": "http://localhost:3001/sse"
-  }
-}
-```
-
-**⚠️ NOTE:** SSE mode requires `.env` file to be specified. The server will not start without it.
 
 ## ✅ Step 6: Test Installation
 

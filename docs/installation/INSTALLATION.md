@@ -9,8 +9,8 @@ Platform walk-throughs: [Windows](./platforms/INSTALL_WINDOWS.md), [macOS](./pla
 Two choices make a variant: **which server** and **how it connects to the ABAP system**. They are
 independent — every server connects every way. **The server fixes its tool set** (19.0.0): there
 is no `--exposition`, so choosing the server is choosing the tools. Each server below is stdio; its
-Streamable HTTP and SSE siblings are packages of their own (`@mcp-abap-adt/http`, `sse`, `http-ro`,
-`sse-ro`, `compact-http`, `compact-sse`, `compact-http-ro`, `compact-sse-ro`), and the tiny ones (`tiny`, `tiny-ro` on stdio; `tiny-http`, `tiny-http-ro` on
+Streamable HTTP siblings are packages of their own (`@mcp-abap-adt/http`, `http-ro`,
+`compact-http`, `compact-http-ro`), and the tiny ones (`tiny`, `tiny-ro` on stdio; `tiny-http`, `tiny-http-ro` on
 Streamable HTTP): the model sees the script runs and resources only, and scripts reach the core or core-ro tools.
 
 ### Which server
@@ -27,7 +27,7 @@ Streamable HTTP): the model sees the script runs and resources only, and scripts
 
 | Connection | Authentication (`SAP_AUTH_TYPE`) | What the machine needs besides Node.js |
 |---|---|---|
-| **HTTP** (`SAP_CONNECTION_TYPE=http`) | `basic`, or `jwt` (browser login with a service key; a token you hold goes in the `x-sap-jwt-token` header of the HTTP and SSE binaries, not over stdio) | Nothing. |
+| **HTTP** (`SAP_CONNECTION_TYPE=http`) | `basic`, or `jwt` (browser login with a service key; a token you hold goes in the `x-sap-jwt-token` header of the HTTP binaries, not over stdio) | Nothing. |
 | **RFC** (`SAP_CONNECTION_TYPE=rfc`) | `basic` | The SAP NW RFC library **at run time**: SAP GUI's 64-bit `sapnwrfc.dll` in `System32` on Windows, else the SAP NW RFC SDK. The RFC module comes prebuilt for Linux x64 (glibc), Windows x64 and macOS ARM64; nothing is compiled by `npm install`. |
 | **SNC** (RFC, passwordless) | `snc` | Everything RFC needs, plus an SNC product logged on — typically SAP Secure Login Client. No user, no password in the `.env`. |
 
@@ -102,11 +102,10 @@ read for either. See [Migrating to 17.0.0](../MIGRATION-17.0.md).
 
 After `npm install -g @mcp-abap-adt/core` you have the `mcp-abap-adt` command: stdio, one destination
 through the auth broker. A binary is its transport: `npm install -g @mcp-abap-adt/http` gives
-`mcp-abap-adt-http` (Streamable HTTP), `npm install -g @mcp-abap-adt/sse` gives `mcp-abap-adt-sse`
-(HTTP+SSE); both take credentials only from each request's `x-sap-*` headers. There is no
+`mcp-abap-adt-http` (Streamable HTTP), which takes credentials only from each request's `x-sap-*` headers. There is no
 `--transport` option. `@mcp-abap-adt/compact` gives `mcp-abap-adt-compact`, which takes
-`mcp-abap-adt`'s options; each `-ro` package (`core-ro`, `http-ro`, `sse-ro`, `compact-ro`,
-`compact-http-ro`, `compact-sse-ro`) gives the read-only binary of the same transport, with its
+`mcp-abap-adt`'s options; each `-ro` package (`core-ro`, `http-ro`, `compact-ro`,
+`compact-http-ro`) gives the read-only binary of the same transport, with its
 write counterpart's options. There is no `--exposition` option: the binary fixes its tool set.
 Each binary reads only its own options (`<binary> --help`); another
 binary's, on the command line or in the config file, stops the start, naming the binary that serves
@@ -251,7 +250,7 @@ npx mcp-abap-adt --mcp=TRIAL --system-type=cloud
 
 #### Configuration
 
-`mcp-abap-adt` (stdio) supports **three authentications** — basic (HTTP or RFC), SNC (RFC, passwordless) and JWT with browser login; a JWT you hold goes in the `x-sap-jwt-token` header of `mcp-abap-adt-http` / `mcp-abap-adt-sse` — see [Authentication & Destinations](../user-guide/AUTHENTICATION.md). A destination lives in one of two places:
+`mcp-abap-adt` (stdio) supports **three authentications** — basic (HTTP or RFC), SNC (RFC, passwordless) and JWT with browser login; a JWT you hold goes in the `x-sap-jwt-token` header of `mcp-abap-adt-http` — see [Authentication & Destinations](../user-guide/AUTHENTICATION.md). A destination lives in one of two places:
 
 1. **Named destination** (`--mcp=<destination>`): `service-keys/<destination>.json` and `sessions/<destination>.env`, read field by field
 2. **A `.env` file** (`--env` or `--env-path`): one file, read and written back with a renewed token
@@ -282,8 +281,8 @@ mcp-abap-adt --mcp=TRIAL --system-type=cloud
 
 An XSUAA service key carries the UAA, not the system: state the system's URL as `XSUAA_MCP_URL` in `~/.config/mcp-abap-adt/sessions/TRIAL.env`.
 
-Destinations are served only by `mcp-abap-adt` (stdio). `mcp-abap-adt-http` and `mcp-abap-adt-sse`
-take no destination: a request carrying `x-mcp-destination` is answered `400` ("destinations are served
+Destinations are served only by `mcp-abap-adt` (stdio). `mcp-abap-adt-http`
+takes no destination: a request carrying `x-mcp-destination` is answered `400` ("destinations are served
 only by mcp-abap-adt (stdio); send x-sap-* headers"). See
 [Client Configuration Guide](../user-guide/CLIENT_CONFIGURATION.md) for details.
 
@@ -295,7 +294,7 @@ After installation, create a `.env` file with your SAP connection details:
 
 ```bash
 # Create .env file (basic; a token you hold goes in the x-sap-jwt-token header
-# of mcp-abap-adt-http / mcp-abap-adt-sse, never in a stdio .env)
+# of mcp-abap-adt-http, never in a stdio .env)
 cat > .env << 'EOF'
 SAP_URL=https://your-sap-system.example
 SAP_CONNECTION_TYPE=http
@@ -333,16 +332,11 @@ mcp-abap-adt-http --port=8080 --system-type=<onprem|cloud>
 mcp-abap-adt-http --host=0.0.0.0 --port=3000 --system-type=<onprem|cloud>
 ```
 
-**Example 4: SSE server** (`@mcp-abap-adt/sse`)
-```bash
-mcp-abap-adt-sse --sse-port=3001 --system-type=<onprem|cloud>
-```
-
 #### Command Line Options
 
 Each binary takes only its own options; an option of another binary, or `--transport`, stops the
 start naming the binary that serves it. Every binary takes `--help`, `--version`, `--conf` and
-`--system-type`; the HTTP and SSE binaries also `--state-idle-minutes` (stdio has no idle bound:
+`--system-type`; the HTTP binaries also `--state-idle-minutes` (stdio has no idle bound:
 there it stops the start, removed in 20.1.1); `--exposition` is gone (19.0.0) and stops the start,
 naming the binary that serves the tools it asked for.
 
@@ -374,15 +368,6 @@ naming the binary that serves the tools it asked for.
 
 - `--tls-cert=<path>`, `--tls-key=<path>`, `--tls-ca=<path>` - HTTPS (cert and key together; `--tls-ca`: intermediate certificates sent with the server's certificate, not a trust store for clients)
 
-**`mcp-abap-adt-sse` (HTTP+SSE):**
-- `--sse-host=<host>` - Server host (default: 127.0.0.1; use 0.0.0.0 for all interfaces)
-- `--sse-port=<port>` - Server port (default: 3001)
-- `--sse-path=<path>` - SSE connection path (default: /sse)
-- `--post-path=<path>` - SSE message post path (default: /messages)
-- `--sse-allowed-hosts=<list>` - Comma-separated exact Host header values for DNS-rebinding protection (includes port, e.g. `localhost:3001`)
-- `--sse-allowed-origins=<list>` - Comma-separated exact Origin header values for DNS-rebinding protection (includes scheme, e.g. `https://app.example.com`)
-- `--sse-enable-dns-protection` - Enable Host/Origin allowlist validation (NOT browser CORS — no Access-Control-Allow-Origin headers are emitted); needs at least one list set; non-allowlisted Host/Origin → HTTP 403
-- `--tls-cert=<path>`, `--tls-key=<path>`, `--tls-ca=<path>` - HTTPS (cert and key together; `--tls-ca`: intermediate certificates sent with the server's certificate, not a trust store for clients)
 
 **Environment Variables:**
 
@@ -395,11 +380,6 @@ You can also configure the server using environment variables.
 - `MCP_HTTP_ALLOWED_HOSTS` - Comma-separated exact Host header values (DNS-rebinding protection; includes port, e.g. `localhost:3000`)
 - `MCP_HTTP_ALLOWED_ORIGINS` - Comma-separated exact Origin header values (DNS-rebinding protection; includes scheme)
 - `MCP_HTTP_ENABLE_DNS_PROTECTION` - Enable HTTP Host/Origin allowlist validation (true|false; NOT browser CORS — no Access-Control-Allow-Origin headers are emitted)
-- `MCP_SSE_PORT` - Default SSE port (`mcp-abap-adt-sse`; so are the other `MCP_SSE_*`)
-- `MCP_SSE_HOST` - Default SSE host (default: 127.0.0.1)
-- `MCP_SSE_ALLOWED_HOSTS` - Comma-separated exact Host header values (DNS-rebinding protection; includes port, e.g. `localhost:3001`)
-- `MCP_SSE_ALLOWED_ORIGINS` - Comma-separated exact Origin header values (DNS-rebinding protection; includes scheme)
-- `MCP_SSE_ENABLE_DNS_PROTECTION` - Enable SSE Host/Origin allowlist validation (true|false; NOT browser CORS — no Access-Control-Allow-Origin headers are emitted)
 - `MCP_UNSAFE` - Write named destinations' sessions to disk (true|false)
 - `MCP_BROWSER` - Browser for a login (chrome, edge, firefox, system, headless, none)
 - `MCP_BROWSER_AUTH_PORT` - Login callback port (default 61001)
@@ -425,7 +405,7 @@ You can also configure the server using environment variables.
 - `SAP_USERNAME` - SAP username (for basic auth)
 - `SAP_PASSWORD` - SAP password (for basic auth)
 - `SAP_LANGUAGE` - Logon language (required over RFC) and master language of created objects (e.g., EN, DE)
-- `SAP_JWT_TOKEN` - The session's token, written by `mcp-auth` or the server (a token you hold goes in the `x-sap-jwt-token` header of `mcp-abap-adt-http` / `mcp-abap-adt-sse`)
+- `SAP_JWT_TOKEN` - The session's token, written by `mcp-auth` or the server (a token you hold goes in the `x-sap-jwt-token` header of `mcp-abap-adt-http`)
 - `SAP_REFRESH_TOKEN` - Refresh token for token renewal
 - `SAP_UAA_URL` - UAA URL for OAuth2
 - `SAP_UAA_CLIENT_ID` - UAA Client ID
@@ -444,9 +424,6 @@ mcp-abap-adt --env-path=~/configs/sap-production.env --system-type=<onprem|cloud
 
 # Start a Streamable HTTP server
 mcp-abap-adt-http --port=8080 --system-type=<onprem|cloud>
-
-# Start an SSE server
-mcp-abap-adt-sse --sse-port=3001 --system-type=<onprem|cloud>
 ```
 
 **Example 6: Use stdio transport (for MCP clients)**

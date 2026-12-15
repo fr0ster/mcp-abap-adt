@@ -923,7 +923,7 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
       );
     assert.equal(
       described(typedUri),
-      'add(a: number, b: number) → Adds two numbers; returns the sum; stores nothing.',
+      'add(a: number, b: number) → { sum: number } — Adds two numbers; returns the sum; stores nothing.',
     );
     assert.equal(described(plainUri), 'plain words');
     for (const uri of [typedUri, plainUri]) {

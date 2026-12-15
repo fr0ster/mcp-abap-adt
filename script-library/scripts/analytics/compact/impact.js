@@ -505,35 +505,6 @@ if (args.index !== undefined) {
       : `${first.object_type.slice(0, 4)} ${first.object_name}${roots.length > 1 ? ` and ${roots.length - 1} more` : ''}`;
 }
 
-// ---- the first hop's users, asked at once ------------------------------------------
-
-/** Whether the walk reaches hop `depth`. */
-const reaches = (depth) => depthLimit === undefined || depth <= depthLimit;
-
-/**
- * The users of every target of `level`, in one where-used call on the last
- * key: { queries, gaps }; a failed call is a gap per target, never a throw.
- */
-async function whereUsedOf(level) {
-  try {
-    const answer = await call(
-      'HandlerSystem',
-        { action: 'where_used', objects: level.map((target) => ({ object_type: target.object_type, object_name: target.object_name })), detail: 'medium' },
-      lastKey,
-    );
-    return { queries: answer.queries, gaps: [] };
-  } catch (error) {
-    return {
-      queries: [],
-      gaps: level.map((target) => ({ target: targetKey(target), code: 'where_used_failed', message: String(error?.message ?? error) })),
-    };
-  }
-}
-
-// Hop 1's where-used needs the targets alone, not the development: it is
-// sent now, and the development is worked out while it runs.
-const firstAsked = roots.length > 0 && reaches(1) ? whereUsedOf(roots) : undefined;
-
 // ---- the development --------------------------------------------------------------
 
 let development;
@@ -612,16 +583,19 @@ for (const root of roots) {
   });
 }
 
-// Hop by hop: a hop's users come from its where-used answer alone, so the
-// next hop's where-used is sent while this hop's lines are read; the
-// answers are taken in hop order, so nodes, edges and gaps keep the order
-// one hop after the other gives them.
 let level = roots;
-let depth = 1;
-let asked = firstAsked;
-while (asked !== undefined) {
-  const { queries, gaps: unanswered } = await asked;
-  gaps.push(...unanswered);
+for (let depth = 1; level.length > 0 && (depthLimit === undefined || depth <= depthLimit); depth += 1) {
+  // The users of every target of the hop, in one where-used call.
+  let queries = [];
+  try {
+    queries = (await call(
+      'HandlerSystem',
+      { action: 'where_used', objects: level.map((target) => ({ object_type: target.object_type, object_name: target.object_name })), detail: 'medium' },
+      0,
+    )).queries;
+  } catch (error) {
+    for (const target of level) gaps.push({ target: targetKey(target), code: 'where_used_failed', message: String(error?.message ?? error) });
+  }
   const pairs = [];
   queries.forEach((query, at) => {
     const target = level[at];
@@ -638,7 +612,7 @@ while (asked !== undefined) {
     }
   });
   // Each use's lines: where-used inside the one using object, the line it is on.
-  const linesRead = inLanes(pairs, async ({ target, user }, key) => {
+  const lines = await inLanes(pairs, async ({ target, user }, key) => {
     try {
       const inside = await call(
         'HandlerSystem',
@@ -652,7 +626,7 @@ while (asked !== undefined) {
   });
   const next = new Map();
   const usersAt = new Set();
-  const userIds = pairs.map(({ user }) => {
+  pairs.forEach(({ target, user }, at) => {
     const userTarget = asTarget(user);
     const userId = userTarget === undefined ? `${user.object_type} ${user.object_name}` : targetKey(userTarget);
     usersAt.add(userId);
@@ -668,20 +642,6 @@ while (asked !== undefined) {
         boundary: !within,
       });
     }
-    // A user outside the development is shown with its call site; its own users are not searched.
-    if (within && userTarget !== undefined && FOLLOWED.has(userTarget.object_type) && !visited.has(userId)) {
-      visited.add(userId);
-      next.set(userId, userTarget);
-    }
-    return userId;
-  });
-  byDepth.push({ depth, targets: level.length, users: usersAt.size });
-  level = [...next.values()];
-  depth += 1;
-  asked = level.length > 0 && reaches(depth) ? whereUsedOf(level) : undefined;
-  const lines = await linesRead;
-  pairs.forEach(({ target, user }, at) => {
-    const userId = userIds[at];
     const found = lines[at];
     if (found.failed !== undefined) {
       gaps.push({ target: targetKey(target), user: userId, code: 'in_object_failed', message: found.failed });
@@ -694,7 +654,14 @@ while (asked !== undefined) {
       const place = placeOfSnippet(site.snippet?.uri);
       edges.push({ target: targetKey(target), user: userId, package: user.package ?? null, include: place.include, line: place.line, statement: site.code ?? site.snippet?.content?.trim() ?? null });
     }
+    // A user outside the development is shown with its call site; its own users are not searched.
+    if (within && userTarget !== undefined && FOLLOWED.has(userTarget.object_type) && !visited.has(userId)) {
+      visited.add(userId);
+      next.set(userId, userTarget);
+    }
   });
+  byDepth.push({ depth, targets: level.length, users: usersAt.size });
+  level = [...next.values()];
 }
 
 const graph = {

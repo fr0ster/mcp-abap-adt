@@ -368,7 +368,6 @@ naming the binary that serves the tools it asked for.
 
 - `--tls-cert=<path>`, `--tls-key=<path>`, `--tls-ca=<path>` - HTTPS (cert and key together; `--tls-ca`: intermediate certificates sent with the server's certificate, not a trust store for clients)
 
-
 **Environment Variables:**
 
 You can also configure the server using environment variables.

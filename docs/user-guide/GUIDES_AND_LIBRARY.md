@@ -993,8 +993,14 @@ const library = scriptLibraryProvider();
 const resourceProviders = [guidesProvider({ library }), library];
 ```
 
-The tiny binaries list no MCP prompts: their model calls no tool directly, and the use cases say how
-to do such work with scripts.
+From the same pages the guides offer the prompt catalog (`ResourceProvider.prompts`), listed after
+the nine operation prompts: per use case and workaround a tools prompt, `<group>-<page>`, whose
+steps the model takes with the tools it calls itself (core and compact), and, where the page has a
+library script, a scripts prompt, `<group>-<page>-script`, one run of that script (core, compact and
+tiny) — the four analytics use cases their composing scripts, where a script may run scripts —, and
+the seven per-script prompts `analytics-<script>`. Each is listed only where what it needs is
+served, as a page is; the tiny binaries list the scripts prompts alone, and `--guides=off` leaves
+the nine operation prompts. See [MCP Prompts](PROMPTS.md#the-prompt-catalog).
 
 ## Native resources
 

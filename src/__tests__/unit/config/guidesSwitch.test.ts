@@ -7,8 +7,10 @@
  * repeated, and a launcher's start with it ends there.
  *
  * Hidden, a client finds nothing of the guides: no guide tool, no guide
- * resource, a guide URI is not found, and no instructions text, tool
- * description, resource description or prompt names a guide. Served (the
+ * resource, a guide URI is not found, no instructions text, tool
+ * description, resource description or prompt names a guide, and the
+ * prompts are the nine operation prompts alone — the catalog's come from
+ * the guides provider (prompt catalog spec §6, decision 10). Served (the
  * default), the instructions, the tool and resource lists and every
  * description are what they were before the switch existed
  * (`tests/fixtures/guides/guides-on.json`, recorded then).
@@ -233,6 +235,24 @@ describe('--guides=off: nothing of the guides is listed, read or found', () => {
           ),
           false,
           surface.resources.map((resource) => resource.uri).join(' '),
+        );
+      });
+
+      it(`${set} ${which}: the nine operation prompts alone, no catalog prompt`, async () => {
+        const surface = await surfaceOf(set, providers());
+        assert.deepEqual(
+          surface.prompts.map((prompt) => prompt.name),
+          [
+            'create',
+            'get',
+            'update',
+            'delete',
+            'activate',
+            'check',
+            'unit_test',
+            'where_used',
+            'transport',
+          ],
         );
       });
 

@@ -47,7 +47,7 @@ set, onprem an ECC or S/4HANA system, cloud SAP BTP ABAP Cloud. What is **new in
 - **SAP authorization stays the boundary**: every call runs as the connected SAP user, and the restrictions only take away — [Security](SECURITY.md).
 
 **Work with agents**
-- **MCP prompts**: nine ready-made requests — `create`, `get`, `update`, `delete`, `activate`, `check`, `unit_test`, `where_used`, `transport` — that a client shows as slash commands, each answering the tools to call in order; every binary on onprem and cloud (the `-ro` ones `get`, `check`, `where_used`, `transport`); the tiny binaries list none and are guided by the guides instead — [MCP Prompts](docs/user-guide/PROMPTS.md).
+- **MCP prompts**: nine ready-made requests — `create`, `get`, `update`, `delete`, `activate`, `check`, `unit_test`, `where_used`, `transport` — that a client shows as slash commands, each answering the tools to call in order; every binary on onprem and cloud (the `-ro` ones `get`, `check`, `where_used`, `transport`); with the guides, the prompt catalog beside them — a prompt per use case and workaround, with the tools or as one script run, the tiny binaries the script runs alone — [MCP Prompts](docs/user-guide/PROMPTS.md).
 - **Guides and the script library** (new in 26.6.0): every binary serves guides on what to call and how (`mcp-abap://guide/…`) and a library of ready scripts the model runs by their URI (`mcp-abap://library/…`), found through `ListResources` and the server's instructions; `--script-library=off` hides the library and `--guides=off` the guides — [Guides and the script library](docs/user-guide/GUIDES_AND_LIBRARY.md).
 - **Terse answers**: every tool answers what the next call needs — TSV for a list, every row answered — and `detail` (`terse`, `medium`, `full`, `raw`) chooses the reading before the call — [Answers](#answers).
 - **Batch mode**: record independent calls and send them to SAP together in one ADT batch request (compact binaries, `-ro` included) — [Batch Mode](docs/user-guide/BATCH_MODE.md).
@@ -188,7 +188,7 @@ the obligations of a server that service never runs.
 | [`@mcp-abap-adt/responsible-rules`](https://www.npmjs.com/package/@mcp-abap-adt/responsible-rules) | Apache-2.0 | The rules that name a call's responsible, user and system from `systeminformation` (`SystemContextRules` of the library), and the system type the binaries require. Every server package passes them; the library applies none, so an embedder opts in. |
 | [`@mcp-abap-adt/core-ro`](https://www.npmjs.com/package/@mcp-abap-adt/core-ro), [`http-ro`](https://www.npmjs.com/package/@mcp-abap-adt/http-ro) | AGPL-3.0-only | The read-only servers, `mcp-abap-adt-ro`, and `mcp-abap-adt-http-ro`: `core`'s and `http`'s launcher with the readonly tools (with system and search), the background runs of the long reads, batch mode and, on stdio, the leftover-session list — nothing that changes the system: no high, run, trace-schedule, debugger, leftover-session logoff or resume tool. |
 | [`@mcp-abap-adt/compact-ro`](https://www.npmjs.com/package/@mcp-abap-adt/compact-ro), [`compact-http-ro`](https://www.npmjs.com/package/@mcp-abap-adt/compact-http-ro) | AGPL-3.0-only | The read-only compact servers, `mcp-abap-adt-compact-ro`, and `-compact-http-ro`: the 17 compact tools that change nothing, the background runs of the long reads, `HandlerBatch` and, on stdio, the leftover-session list. |
-| [`@mcp-abap-adt/tiny`](https://www.npmjs.com/package/@mcp-abap-adt/tiny), [`tiny-ro`](https://www.npmjs.com/package/@mcp-abap-adt/tiny-ro), [`tiny-http`](https://www.npmjs.com/package/@mcp-abap-adt/tiny-http), [`tiny-http-ro`](https://www.npmjs.com/package/@mcp-abap-adt/tiny-http-ro) | AGPL-3.0-only | The tiny servers, `mcp-abap-adt-tiny`, `-tiny-ro` (stdio) and `-tiny-http`, `-tiny-http-ro` (Streamable HTTP): the core and core-ro tools, but **the model sees a fixed list** — the script runs and the resources (over HTTP also `SessionOpen`, `SessionClose`) — and reaches the rest through scripts; no allow or deny list changes that list, and `--script-only-actions` stops the start. No prompts are listed. See [Script runs](docs/user-guide/SCRIPT_RUNS.md#the-tiny-binaries). |
+| [`@mcp-abap-adt/tiny`](https://www.npmjs.com/package/@mcp-abap-adt/tiny), [`tiny-ro`](https://www.npmjs.com/package/@mcp-abap-adt/tiny-ro), [`tiny-http`](https://www.npmjs.com/package/@mcp-abap-adt/tiny-http), [`tiny-http-ro`](https://www.npmjs.com/package/@mcp-abap-adt/tiny-http-ro) | AGPL-3.0-only | The tiny servers, `mcp-abap-adt-tiny`, `-tiny-ro` (stdio) and `-tiny-http`, `-tiny-http-ro` (Streamable HTTP): the core and core-ro tools, but **the model sees a fixed list** — the script runs and the resources (over HTTP also `SessionOpen`, `SessionClose`) — and reaches the rest through scripts; no allow or deny list changes that list, and `--script-only-actions` stops the start. Only the prompt catalog's scripts prompts are listed. See [Script runs](docs/user-guide/SCRIPT_RUNS.md#the-tiny-binaries). |
 | [`@mcp-abap-adt/compact-readonly-entries`](https://www.npmjs.com/package/@mcp-abap-adt/compact-readonly-entries), [`compact-modify`](https://www.npmjs.com/package/@mcp-abap-adt/compact-modify) | Apache-2.0 | The compact tools as libraries, split into the half that changes nothing and the half that writes (`compact-readonly-entries` was `compact-readonly` before 19.0.0). |
 
 Twenty-one packages, twelve binaries: six kinds of binary — core, core-ro, compact, compact-ro, tiny and tiny-ro — on
@@ -484,9 +484,14 @@ its tools serve on the system kind: the read-only binaries list `get`, `where_us
 and a prompt with none left is not listed. [PROMPTS.md](docs/user-guide/PROMPTS.md) lists the
 prompts and values per binary and kind.
 
-The tiny binaries' model sees the script runs and the resources only, so they list none of the
-nine; the guides' use cases ([Guides and the script library](docs/user-guide/GUIDES_AND_LIBRARY.md))
-say how to do such work with scripts.
+With the guides, the prompt catalog follows the nine: per use case and workaround of the guides a
+tools prompt (`analytics-change-impact`: the steps with the tools the model calls) and, where the
+page has a library script, a scripts prompt (`analytics-change-impact-script`: one run of the
+script, its `client` argument picking how the long run is launched), and one prompt per analytics
+script (`analytics-corpus`, …), each listed only where what it needs is served. The tiny binaries'
+model sees the script runs and the resources only, so they list none of the nine and the scripts
+prompts alone; `--guides off` leaves the nine. See
+[The prompt catalog](docs/user-guide/PROMPTS.md#the-prompt-catalog).
 
 One example per family. `/get class ZCL_DEMO` on a full binary answers:
 

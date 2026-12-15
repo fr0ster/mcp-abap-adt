@@ -1691,20 +1691,76 @@
         "description": "Works with transport requests and their entries, by the action given."
       },
       {
-        "name": "analytics-corpus",
-        "description": "Reads the ABAP code of a package, a transport, a list of objects or what a root object calls, in parts: each outline first, then only the units the question needs."
+        "name": "analytics-explain-report",
+        "description": "Explain a program, or a set of objects: its purpose, inputs, flow, data and output. Step by step, with this server's tools."
       },
       {
-        "name": "analytics-impact",
-        "description": "Finds what uses the given objects, from their where-used lists, and reads each use where it is."
+        "name": "analytics-change-impact",
+        "description": "What a change to an object would touch: its users, what breaks, what to test and activate together. Step by step, with this server's tools."
       },
       {
-        "name": "analytics-development",
-        "description": "Finds what belongs to a development: its packages and their objects, its transport requests and their objects, and the requests in an object’s version history."
+        "name": "analytics-find-usages",
+        "description": "Where an object, or one part of it, is used, grouped so a long list stays readable. Step by step, with this server's tools."
       },
       {
-        "name": "analytics-classes",
-        "description": "Reads classes in parts: each outline first, then only the methods and local classes the question needs."
+        "name": "analytics-document-development",
+        "description": "Document a development, a transport or a package: what each object does, how they call and use each other, with the lines that show it. Step by step, with this server's tools."
+      },
+      {
+        "name": "development-change-activate",
+        "description": "Change an object safely: read what changes, write it, check, activate, test. Step by step, with this server's tools."
+      },
+      {
+        "name": "development-create-rap",
+        "description": "Create a RAP business object end to end: table, CDS views, behavior, service definition and binding, published. Step by step, with this server's tools."
+      },
+      {
+        "name": "development-run-class-or-fm",
+        "description": "Run code on the system and read its result: a class, a report, a function module. Step by step, with this server's tools."
+      },
+      {
+        "name": "support-debug",
+        "description": "Stop in running code and inspect it: breakpoints, listen, run, stack, variables. Step by step, with this server's tools."
+      },
+      {
+        "name": "support-dump-analysis",
+        "description": "Analyse a short dump: the exception, the failing line, the values, the cause and a fix. Step by step, with this server's tools."
+      },
+      {
+        "name": "support-trace-profile",
+        "description": "Profile a run: trace it, read the hit list, find the hot spots and their database accesses. Step by step, with this server's tools."
+      },
+      {
+        "name": "workaround-helper-class",
+        "description": "Run ABAP no tool runs (a function module, a report with selection values): create a helper class, run it, read its output. Step by step, with this server's tools."
+      },
+      {
+        "name": "workaround-run-sequence",
+        "description": "Run a sequence of function modules, reports or classes, with or without shared state between the steps. Step by step, with this server's tools."
+      },
+      {
+        "name": "workaround-customizing",
+        "description": "Customizing whose value standard logic computes (number range levels, the factory calendar, conversions): call the function module from a helper class. Step by step, with this server's tools."
+      },
+      {
+        "name": "workaround-logs",
+        "description": "Read the logs no tool reads: application log messages (SLG1) and background job logs (SM37), through a helper class. Step by step, with this server's tools."
+      },
+      {
+        "name": "workaround-texts",
+        "description": "Read the long texts no tool reads: object documentation and message long texts (SE61), and SAPscript texts (SO10 and the long texts of documents), through a helper class. Step by step, with this server's tools."
+      },
+      {
+        "name": "workaround-field-catalog",
+        "description": "Read what the resolved field list of a table or structure does not state (offsets, domains, check tables, labels, fixed values) with DDIF_FIELDINFO_GET, through a helper class. Step by step, with this server's tools."
+      },
+      {
+        "name": "workaround-transport-keys",
+        "description": "Read the table keys of a transport request and its tasks (which entries of a table or customizing object it carries), which the transport tools name but do not read. Step by step, with this server's tools."
+      },
+      {
+        "name": "workaround-version-history",
+        "description": "Read the versions of an object whose history ADT does not serve (a package, a view, a message class, text elements, an enhancement other than a source code plugin, an older version of a class enhancement; a data element or a domain where the version tools do not list it) with the version function modules, through a helper class. Step by step, with this server's tools."
       }
     ]
   },
@@ -2120,20 +2176,76 @@
         "description": "Works with transport requests and their entries, by the action given."
       },
       {
-        "name": "analytics-corpus",
-        "description": "Reads the ABAP code of a package, a transport, a list of objects or what a root object calls, in parts: each outline first, then only the units the question needs."
+        "name": "analytics-explain-report",
+        "description": "Explain a program, or a set of objects: its purpose, inputs, flow, data and output. Step by step, with this server's tools."
       },
       {
-        "name": "analytics-impact",
-        "description": "Finds what uses the given objects, from their where-used lists, and reads each use where it is."
+        "name": "analytics-change-impact",
+        "description": "What a change to an object would touch: its users, what breaks, what to test and activate together. Step by step, with this server's tools."
       },
       {
-        "name": "analytics-development",
-        "description": "Finds what belongs to a development: its packages and their objects, its transport requests and their objects, and the requests in an object’s version history."
+        "name": "analytics-find-usages",
+        "description": "Where an object, or one part of it, is used, grouped so a long list stays readable. Step by step, with this server's tools."
       },
       {
-        "name": "analytics-classes",
-        "description": "Reads classes in parts: each outline first, then only the methods and local classes the question needs."
+        "name": "analytics-document-development",
+        "description": "Document a development, a transport or a package: what each object does, how they call and use each other, with the lines that show it. Step by step, with this server's tools."
+      },
+      {
+        "name": "development-change-activate",
+        "description": "Change an object safely: read what changes, write it, check, activate, test. Step by step, with this server's tools."
+      },
+      {
+        "name": "development-create-rap",
+        "description": "Create a RAP business object end to end: table, CDS views, behavior, service definition and binding, published. Step by step, with this server's tools."
+      },
+      {
+        "name": "development-run-class-or-fm",
+        "description": "Run code on the system and read its result: a class, a report, a function module. Step by step, with this server's tools."
+      },
+      {
+        "name": "support-debug",
+        "description": "Stop in running code and inspect it: breakpoints, listen, run, stack, variables. Step by step, with this server's tools."
+      },
+      {
+        "name": "support-dump-analysis",
+        "description": "Analyse a short dump: the exception, the failing line, the values, the cause and a fix. Step by step, with this server's tools."
+      },
+      {
+        "name": "support-trace-profile",
+        "description": "Profile a run: trace it, read the hit list, find the hot spots and their database accesses. Step by step, with this server's tools."
+      },
+      {
+        "name": "workaround-helper-class",
+        "description": "Run ABAP no tool runs (a function module, a report with selection values): create a helper class, run it, read its output. Step by step, with this server's tools."
+      },
+      {
+        "name": "workaround-run-sequence",
+        "description": "Run a sequence of function modules, reports or classes, with or without shared state between the steps. Step by step, with this server's tools."
+      },
+      {
+        "name": "workaround-customizing",
+        "description": "Customizing whose value standard logic computes (number range levels, the factory calendar, conversions): call the function module from a helper class. Step by step, with this server's tools."
+      },
+      {
+        "name": "workaround-logs",
+        "description": "Read the logs no tool reads: application log messages (SLG1) and background job logs (SM37), through a helper class. Step by step, with this server's tools."
+      },
+      {
+        "name": "workaround-texts",
+        "description": "Read the long texts no tool reads: object documentation and message long texts (SE61), and SAPscript texts (SO10 and the long texts of documents), through a helper class. Step by step, with this server's tools."
+      },
+      {
+        "name": "workaround-field-catalog",
+        "description": "Read what the resolved field list of a table or structure does not state (offsets, domains, check tables, labels, fixed values) with DDIF_FIELDINFO_GET, through a helper class. Step by step, with this server's tools."
+      },
+      {
+        "name": "workaround-transport-keys",
+        "description": "Read the table keys of a transport request and its tasks (which entries of a table or customizing object it carries), which the transport tools name but do not read. Step by step, with this server's tools."
+      },
+      {
+        "name": "workaround-version-history",
+        "description": "Read the versions of an object whose history ADT does not serve (a package, a view, a message class, text elements, an enhancement other than a source code plugin, an older version of a class enhancement; a data element or a domain where the version tools do not list it) with the version function modules, through a helper class. Step by step, with this server's tools."
       }
     ]
   }

@@ -109,16 +109,22 @@ const CLOSED: Readonly<Record<string, readonly string[]>> = {
   unit_test: ['object_type', 'include_subpackages'],
   where_used: ['object_type', 'container'],
   transport: ['action', 'object_type'],
-  // The analytics prompts: `client` is required and refused when unknown
-  // (their own suite, `analyticsPrompts.test.ts`), never asked.
-  'analytics-corpus': ['client'],
-  'analytics-impact': ['client'],
-  'analytics-development': ['client'],
-  'analytics-call-graph': ['client'],
-  'analytics-dependency-graph': ['client'],
-  'analytics-excerpt': ['client'],
-  'analytics-classes': ['client'],
 };
+
+/**
+ * The closed arguments of a prompt of the guides' catalog: a scripts
+ * prompt's `client` — required and refused when unknown (its own suites,
+ * `promptCatalog.test.ts`, `analyticsPrompts.test.ts`), never asked —, a
+ * tools prompt's none.
+ */
+function closedOf(prompt: ListedPrompt['prompt']): readonly string[] {
+  return (
+    CLOSED[prompt.name] ??
+    ((prompt.arguments ?? []).some(({ name }) => name === 'client')
+      ? ['client']
+      : [])
+  );
+}
 
 /** The values a description lists: what follows its last `: `, up to the closing period, split at `, `. */
 function listedValues(description: string): readonly string[] {
@@ -135,8 +141,7 @@ function listedValues(description: string): readonly string[] {
  */
 function assertListed(where: string, listed: ListedPrompt): number {
   const { prompt, completions } = listed;
-  const closed = CLOSED[prompt.name];
-  assert.ok(closed, `${where} ${prompt.name} is a known prompt`);
+  const closed = closedOf(prompt);
   let checked = 0;
   for (const argument of prompt.arguments ?? []) {
     const values = completions[argument.name];
@@ -205,11 +210,11 @@ describe('a closed prompt argument lists its completion values in its descriptio
     let checked = 0;
     for (const { systemType, bin, prompts, toolSet } of listings) {
       assert.ok(prompts.length > 0, `${systemType} ${bin} lists prompts`);
-      // A tiny binary lists the analytics prompts alone: its model sees
-      // RunScript and no tool an operation prompt calls.
+      // A tiny binary lists the catalog's scripts prompts alone: its
+      // model sees RunScript and no tool an operation or tools prompt calls.
       if (toolSet.modelCeiling !== undefined) {
         assert.ok(
-          prompts.every(({ prompt }) => prompt.name.startsWith('analytics-')),
+          prompts.every(({ prompt }) => CLOSED[prompt.name] === undefined),
           `${systemType} ${bin}`,
         );
       }
@@ -312,8 +317,9 @@ describe('a closed prompt argument lists its completion values in its descriptio
         const { client, close } = await binaryClient('stdio', kind, standIn);
         try {
           for (const listed of await promptsOf(client)) {
-            // An analytics prompt picks nothing: its `client` is required.
-            if (listed.prompt.name.startsWith('analytics-')) continue;
+            // A catalog prompt picks nothing: a scripts prompt's `client`
+            // is required, a tools prompt has no closed argument.
+            if (CLOSED[listed.prompt.name] === undefined) continue;
             answers += await assertAskedOver(
               client,
               listed,

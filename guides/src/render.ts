@@ -70,6 +70,15 @@ export function hasProperty(schema: unknown, field: string): boolean {
   return propertyOf(schema, field) !== undefined;
 }
 
+/** The description of the property `field` of an input schema; `undefined` where it has none. */
+export function descriptionOf(
+  schema: unknown,
+  field: string,
+): string | undefined {
+  const description = memberOf(propertyOf(schema, field), 'description');
+  return typeof description === 'string' ? description : undefined;
+}
+
 /** The required arguments of an input schema, in its order. */
 export function requiredOf(schema: unknown): string[] {
   return stringsOf(memberOf(schema, 'required'));

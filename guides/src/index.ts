@@ -5,7 +5,9 @@
  * registers it with its server (`resourceProviders`), and passes it the
  * script library it registers beside it; every guide is computed from the
  * server's `ProviderView` when it is read. The layers: tool hints by object
- * class, use cases grouped like the library, and workaround guides.
+ * class, use cases grouped like the library, and workaround guides. From
+ * the same pages it offers the prompt catalog (`ResourceProvider.prompts`):
+ * a prompt per use case and subgroup, plain tools or a library script.
  */
 export {
   COMPACT_EXAMPLES,
@@ -22,6 +24,16 @@ export {
 } from './groups.js';
 export { scriptsGuide } from './hint.js';
 export type { Link, Page, SetText, Step, ToolNames } from './pages.js';
+export {
+  PROMPT_ROWS,
+  type PromptArgument,
+  type PromptRow,
+  type PromptSet,
+  type PromptSubgroup,
+  promptName,
+  providedPrompts,
+  SCRIPT_PROMPTS,
+} from './prompts.js';
 export {
   GUIDE_PREFIX,
   type GuidesOptions,

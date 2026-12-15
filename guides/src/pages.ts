@@ -215,7 +215,7 @@ function named(links: Links, link: Link): string | undefined {
 }
 
 /** Whether every one of `list` is served. */
-function allServed(links: Links, list: readonly Link[]): boolean {
+export function allServed(links: Links, list: readonly Link[]): boolean {
   return list.every((link) => named(links, link) !== undefined);
 }
 

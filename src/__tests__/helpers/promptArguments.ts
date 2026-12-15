@@ -11,11 +11,28 @@
 
 import { TRANSPORT_ACTIONS } from '../../lib/prompts/transportPrompt';
 
-/** The argument whose values a prompt is asked for, one text each. */
+/** The operation prompts lib lists; any other is a provider's (the guides' catalog). */
+const OPERATIONS: readonly string[] = [
+  'create',
+  'get',
+  'update',
+  'delete',
+  'activate',
+  'check',
+  'unit_test',
+  'where_used',
+  'transport',
+];
+
+/**
+ * The argument whose values a prompt is asked for, one text each: an
+ * operation's closed argument, a catalog prompt's `client` (a tools prompt
+ * takes none, so it is asked for nothing).
+ */
 export function closedArgumentOf(
   prompt: string,
 ): 'action' | 'object_type' | 'client' {
-  if (prompt.startsWith('analytics-')) return 'client';
+  if (!OPERATIONS.includes(prompt)) return 'client';
   return prompt === 'transport' ? 'action' : 'object_type';
 }
 
@@ -23,6 +40,11 @@ export function closedArgumentOf(
 const JSON_STAND_INS: Readonly<Record<string, string>> = {
   take: '[{"pattern":"SELECT"}]',
   classes: '["SOME_CLASS"]',
+  root: '{"type":"PROG","name":"SOME_PROGRAM"}',
+  targets: '[{"type":"CLAS","name":"SOME_CLASS"}]',
+  packages: '["SOME_PACKAGE"]',
+  objects: '["SOME_TABLE"]',
+  requests: '["SOME_REQUEST"]',
 };
 
 /** The stand-in value of an argument the user writes. */

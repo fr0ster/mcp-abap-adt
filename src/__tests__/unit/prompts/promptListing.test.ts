@@ -3,7 +3,10 @@
  *
  * - **Test 1.** The prompts every binary lists per declared system type
  *   (`onprem`, `cloud`, `legacy`, none) and what their arguments complete
- *   equal `tests/fixtures/tools/listed-prompts.json`. Legacy lists none.
+ *   equal `tests/fixtures/tools/listed-prompts.json`: lib's operation
+ *   prompts, then the guides' catalog. Legacy lists no operation prompt;
+ *   the catalog reads it as on premise and lists there only what names no
+ *   ABAP tool (no tool declares legacy).
  *   `WRITE_LISTED_PROMPTS=1 npm test -- src/__tests__/unit/prompts/promptListing.test.ts`
  *   writes it first (refused under CI).
  * - **Test 2.** One `prompts/get` per prompt and value of its closed argument
@@ -69,6 +72,19 @@ const LISTED_TYPES: readonly DeclaredType[] = [
   'none',
 ];
 const TEXT_TYPES: readonly DeclaredType[] = ['onprem', 'cloud', 'none'];
+
+/** lib's operation prompts. */
+const OPERATIONS: readonly string[] = [
+  'create',
+  'get',
+  'update',
+  'delete',
+  'activate',
+  'check',
+  'unit_test',
+  'where_used',
+  'transport',
+];
 
 /** The class-include types a compact delete writes empty under the class's lock. */
 const CLASS_INCLUDES = new Set(
@@ -164,7 +180,7 @@ describe('the prompts each binary lists and answers (WRITE_LISTED_PROMPTS=1 rewr
     resetProcessLatchForTests();
     standIn = await adtStandIn();
     listings = await listBinaryPrompts(LISTED_TYPES, standIn);
-    toolsOf = listedPromptTools(listings);
+    toolsOf = await listedPromptTools(listings);
     for (const systemType of TEXT_TYPES) {
       declare(systemType);
       for (const binary of TEXT_BINARIES) {
@@ -203,29 +219,38 @@ describe('the prompts each binary lists and answers (WRITE_LISTED_PROMPTS=1 rewr
     );
   });
 
-  it('test 1: every binary is listed on every kind; legacy lists no prompt, the tiny binaries the analytics prompts alone, the others some', () => {
+  it('test 1: every binary is listed on every kind; legacy lists no operation prompt, the tiny binaries the scripts prompts alone, the others some', () => {
     for (const systemType of LISTED_TYPES) {
       const of = listings.filter((each) => each.systemType === systemType);
       assert.equal(new Set(of.map(({ bin }) => bin)).size, 12);
       for (const { bin, prompts, toolSet } of of) {
-        if (systemType === 'legacy') assert.deepEqual(prompts, [], bin);
-        // A tiny binary's model sees no tool an operation prompt's steps
-        // call; it sees RunScript, which the analytics prompts run.
-        else if (toolSet.modelCeiling !== undefined)
+        // Legacy lists no operation prompt; the catalog reads it as on
+        // premise, each prompt listed where its requirements are served —
+        // there, those naming no ABAP tool (none declares legacy).
+        if (systemType === 'legacy')
           assert.deepEqual(
-            prompts.map(({ prompt }) => prompt.name),
-            [
-              'analytics-corpus',
-              'analytics-impact',
-              'analytics-development',
-              'analytics-call-graph',
-              'analytics-dependency-graph',
-              'analytics-excerpt',
-              'analytics-classes',
-            ],
+            prompts.filter(({ prompt }) => OPERATIONS.includes(prompt.name)),
+            [],
             bin,
           );
-        else assert.ok(prompts.length > 0, `${systemType} ${bin}`);
+        // A tiny binary's model sees no tool an operation prompt's steps
+        // call, nor a tools prompt's; it sees RunScript, which the
+        // catalog's scripts prompts run.
+        else if (toolSet.modelCeiling !== undefined) {
+          assert.ok(prompts.length > 0, `${systemType} ${bin}`);
+          for (const { prompt } of prompts) {
+            assert.ok(
+              prompt.name.endsWith('-script') ||
+                prompt.name.startsWith('analytics-'),
+              `${systemType} ${bin} ${prompt.name}`,
+            );
+            assert.equal(
+              prompt.arguments?.[0]?.name,
+              'client',
+              `${bin} ${prompt.name}`,
+            );
+          }
+        } else assert.ok(prompts.length > 0, `${systemType} ${bin}`);
       }
     }
   });
@@ -264,7 +289,6 @@ describe('the prompts each binary lists and answers (WRITE_LISTED_PROMPTS=1 rewr
           transport,
           backgroundRuns: set.backgroundRuns,
           scriptRuns: set.scriptRuns,
-          library: true,
         },
       );
       for (const prompt of abapPrompts(source)) {

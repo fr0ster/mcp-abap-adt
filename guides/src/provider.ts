@@ -34,6 +34,7 @@ import {
   setText,
   toolsNamed,
 } from './pages.js';
+import { providedPrompts } from './prompts.js';
 import {
   adviceOf,
   compactEntry,
@@ -675,6 +676,9 @@ export function guidesProvider(options: GuidesOptions = {}): ResourceProvider {
     list: (view) => served(view).map((guide) => guide.entry),
     guidePages,
     toolCards: (view) => toolCardsOf(view, library),
+    // The prompt catalog: a prompt per use case and subgroup, from these
+    // pages, after lib's operation prompts.
+    prompts: (kit) => providedPrompts(linksOf(kit.view, library), kit),
     read: (uri, view) => {
       if (!uri.startsWith(GUIDE_PREFIX)) return undefined;
       const name = uri.slice(GUIDE_PREFIX.length);

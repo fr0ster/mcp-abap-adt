@@ -153,7 +153,9 @@ The prompt module is `@mcp-abap-adt/lib/prompts` (`src/lib/prompts/`): the nine 
   `registerAbapPrompts` is the module's one export. `createRegistry()` returns a
   `CompositeHandlersRegistry` (`@mcp-abap-adt/lib/handlers`), the type the function takes. On a
   legacy kind none is registered; a second call on the same server throws the SDK's
-  `Prompt <name> is already registered`.
+  `Prompt <name> is already registered`. It registers the nine operation prompts only: the
+  prompt catalog comes from the guides provider (`ResourceProvider.prompts`), which a server
+  instance (`BaseMcpServer`) hands the kit of its view (`promptKitOf`) and registers after them.
 
 See [PROMPTS.md](../user-guide/PROMPTS.md) for what each binary lists.
 

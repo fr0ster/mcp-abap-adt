@@ -3,7 +3,9 @@
  * tools it listed (its composite branch), `prompts: false` lists none and
  * declares no `prompts` capability, and a registry registering its own tools
  * gets none. The source a server builds equals the test helper's for every
- * binary's set.
+ * binary's set. Without a provider of prompts (no guides) a server and a
+ * plain registration list the nine operation prompts alone; with the
+ * guides provider the operation prompts come first, then the catalog's.
  */
 
 import assert from 'node:assert/strict';
@@ -15,6 +17,7 @@ import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
 import * as z from 'zod';
 import { InMemoryBackgroundRuns } from '../../../../background-runs-memory/src/InMemoryBackgroundRuns';
 import { compactToolSet } from '../../../../compact/src/launcher';
+import { launcherResourceProviders } from '../../../../server-runtime/src/resourceProviders';
 import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
 import type { ServedTransport } from '../../../lib/config/binaries';
 import { HandlerExporter } from '../../../lib/handlers/HandlerExporter';
@@ -26,11 +29,25 @@ import { CompositeHandlersRegistry } from '../../../lib/handlers/registry/Compos
 import { registerAbapPrompts } from '../../../lib/prompts/register';
 import { membersOn } from '../../../lib/prompts/source';
 import type { AbapPrompt, PromptSource } from '../../../lib/prompts/types';
-import { registryOf, type ToolSet } from '../../../lib/toolSet';
+import { fullToolSet, registryOf, type ToolSet } from '../../../lib/toolSet';
+import { listingScriptRunOwner } from '../../helpers/listingScriptRuns';
 import { completionOf } from '../../helpers/promptCalls';
 import { promptSourceFor } from '../../helpers/promptSources';
 import { KINDS, TRANSPORTS, toolSets } from '../../helpers/servedTools';
 import { TestMcpServer } from '../../helpers/TestMcpServer';
+import { ProviderServer } from '../resources/providerStand';
+
+const OPERATIONS = [
+  'create',
+  'get',
+  'update',
+  'delete',
+  'activate',
+  'check',
+  'unit_test',
+  'where_used',
+  'transport',
+];
 
 const silent = { info() {}, debug() {}, warn() {}, error() {} };
 
@@ -89,30 +106,42 @@ const compactOnprem = () =>
   });
 
 describe('BaseMcpServer lists the prompts', () => {
-  it('the compact stdio set on onprem answers prompts/list with all nine', async () => {
+  it('the compact stdio set on onprem answers prompts/list with the nine operation prompts alone (no provider)', async () => {
     const client = await connected(compactOnprem());
     try {
       const { prompts } = await client.listPrompts();
-      // The nine operation prompts, then the analytics prompts with the
-      // partial reads alone (no library on this server): those whose
-      // required input a user supplies.
       assert.deepEqual(
         prompts.map(({ name }) => name),
-        [
-          'create',
-          'get',
-          'update',
-          'delete',
-          'activate',
-          'check',
-          'unit_test',
-          'where_used',
-          'transport',
-          'analytics-corpus',
-          'analytics-impact',
-          'analytics-development',
-          'analytics-classes',
-        ],
+        OPERATIONS,
+      );
+    } finally {
+      await client.close();
+    }
+  });
+
+  it('with the guides provider: the operation prompts, then the catalog prompts', async () => {
+    const server = new ProviderServer({
+      registry: registryOf(fullToolSet, 'stdio', {
+        dataTools: false,
+      }),
+      providers: launcherResourceProviders({}),
+      owner: listingScriptRunOwner(),
+      scriptRunTools: { tools: 'full', scope: 'all' },
+      toolSetKind: 'core',
+    });
+    const client = await connected(server);
+    try {
+      const names = (await client.listPrompts()).prompts.map(
+        ({ name }) => name,
+      );
+      assert.deepEqual(names.slice(0, OPERATIONS.length), OPERATIONS);
+      const provided = names.slice(OPERATIONS.length);
+      assert.ok(provided.includes('analytics-explain-report'), names.join());
+      assert.ok(provided.includes('analytics-explain-report-script'));
+      assert.ok(provided.includes('analytics-corpus'));
+      assert.deepEqual(
+        provided.filter((name) => OPERATIONS.includes(name)),
+        [],
       );
     } finally {
       await client.close();
@@ -407,6 +436,22 @@ const noConnection = () => {
 };
 
 describe('registerAbapPrompts: the opt-in for a plain registration', () => {
+  it('lists the nine operation prompts alone: a plain registration has no provider', async () => {
+    const client = await connected(
+      plainServer(
+        exportedRegistry(new HandlerExporter({ systemType: 'onprem' })),
+      ),
+    );
+    try {
+      assert.deepEqual(
+        (await client.listPrompts()).prompts.map(({ name }) => name),
+        OPERATIONS,
+      );
+    } finally {
+      await client.close();
+    }
+  });
+
   it('registerAllTools alone lists no prompt', async () => {
     const server = new McpServer({ name: 'plain', version: '1' });
     exportedRegistry(

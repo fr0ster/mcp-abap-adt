@@ -470,10 +470,6 @@ describe('every generated call parses against its tool’s listed schema (test 1
             const problems: string[] = [];
             let calls = 0;
             for (const prompt of server.prompts) {
-              // The analytics prompts are read by their own suite
-              // (`analyticsPrompts.test.ts`); without a library here they
-              // hold no step.
-              if (prompt.name.startsWith('analytics-')) continue;
               const values = await completionOf(
                 prompt,
                 closedArgumentOf(prompt.name),

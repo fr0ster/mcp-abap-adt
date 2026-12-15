@@ -217,15 +217,13 @@ liveSuite(
       const used = succeeded('GetWhereUsed FUGR/FF', answered);
       // At terse the structured answer is the terse text.
       assertTerseText(used);
-      const typed = succeeded(
-        'GetWhereUsed FUGR/FF medium',
-        await liveCall('GetWhereUsed', {
-          object_type: 'FUGR/FF',
-          object_name: `${GROUP}|${MODULE}`,
-          detail: 'medium',
-          background: false,
-        }),
-      );
+      const typedAnswer = await liveCall('GetWhereUsed', {
+        object_type: 'FUGR/FF',
+        object_name: `${GROUP}|${MODULE}`,
+        detail: 'medium',
+        background: false,
+      });
+      const typed = succeeded('GetWhereUsed FUGR/FF medium', typedAnswer);
 
       // The structured totals (medium): the numbers known before the call.
       const { answer } = await checkedAnswer(GetWhereUsed.outputSchema, typed);

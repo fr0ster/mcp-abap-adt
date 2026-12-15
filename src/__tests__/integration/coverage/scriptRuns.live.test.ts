@@ -885,34 +885,25 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
       ' */',
       'return { sum: args.a + args.b };',
     ].join('\n');
+    const typedWrite = await liveCall('WriteScript', {
+      script: typed,
+      description: 'my own words',
+    });
     const typedUri = member(
-      payloadOf(
-        succeeded(
-          'WriteScript',
-          await liveCall('WriteScript', {
-            script: typed,
-            description: 'my own words',
-          }),
-        ),
-      ),
+      payloadOf(succeeded('WriteScript', typedWrite)),
       'uri',
     );
+    const plainWrite = await liveCall('WriteScript', {
+      script: 'return 1;',
+      description: 'plain words',
+    });
     const plainUri = member(
-      payloadOf(
-        succeeded(
-          'WriteScript',
-          await liveCall('WriteScript', {
-            script: 'return 1;',
-            description: 'plain words',
-          }),
-        ),
-      ),
+      payloadOf(succeeded('WriteScript', plainWrite)),
       'uri',
     );
+    const listing = await liveCall('ListResources', {});
     const listed = member(
-      payloadOf(
-        succeeded('ListResources', await liveCall('ListResources', {})),
-      ),
+      payloadOf(succeeded('ListResources', listing)),
       'resources',
     );
     assert.ok(Array.isArray(listed));
@@ -926,9 +917,10 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
       'add(a: number, b: number) → { sum: number } — Adds two numbers; returns the sum; stores nothing.',
     );
     assert.equal(described(plainUri), 'plain words');
-    for (const uri of [typedUri, plainUri]) {
-      succeeded('DiscardResource', await liveCall('DiscardResource', { uri }));
-    }
+    const typedDiscarded = await liveCall('DiscardResource', { uri: typedUri });
+    succeeded('DiscardResource', typedDiscarded);
+    const plainDiscarded = await liveCall('DiscardResource', { uri: plainUri });
+    succeeded('DiscardResource', plainDiscarded);
   });
 
   it("RunScript: a script searches the shared package, reads two classes' outlines and returns their method counts", async () => {

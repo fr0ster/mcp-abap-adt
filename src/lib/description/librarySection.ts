@@ -2,9 +2,9 @@
  * The library section of the tools that run a script by its URI
  * (`RunScript`, `RunScripts`, compact `HandlerScriptRun`,
  * `HandlerScriptRuns`): every library script the server serves, generated
- * from its typed header — its URI, what it does and returns (`@description`)
- * and its args (`@input`) with their types, enums, `?` after an optional
- * one and the mode each belongs to. The tool list is what a model always
+ * from its typed header — its URI, what it does and returns (`@description`),
+ * its args (`@input`) with their types, enums, `?` after an optional
+ * one and the mode each belongs to, and the fields it answers (`@output`). The tool list is what a model always
  * reads; a script listed there is called right without a catalog read.
  *
  * Generated, never written: only {@link librarySection} makes one, from the
@@ -18,6 +18,7 @@
 import type { ScriptHeader } from '../scriptHeader/header';
 import {
   fullTypeText,
+  outputText,
   requiredAlternatives,
   type ScriptSchema,
 } from '../scriptHeader/schema';
@@ -41,7 +42,7 @@ export interface LibrarySection {
 
 /** The line the section opens with: how to read the entries below it. */
 export const LIBRARY_SECTION_HEADING =
-  'Library scripts, run by script_uri with args (? marks an optional arg; (with …) the mode it belongs to):';
+  'Library scripts, run by script_uri with args (? marks an optional arg; (with …) the mode it belongs to); returns: the fields the answer holds:';
 
 /**
  * The mode an arg belongs to, as its description names it: the words
@@ -74,11 +75,16 @@ function argsText(input: ScriptSchema): string {
   return parts.join('; ');
 }
 
-/** One script's two lines: its URI and what it does, then its args. */
+/**
+ * One script's lines: its URI and what it does, its args, then the fields
+ * it answers (`returns`, from `@output`; none when it declares no output).
+ */
 function scriptLines(script: LibraryScriptInterface): string[] {
+  const output = script.header.output;
   return [
     `- ${script.uri}: ${script.header.description}`,
     `  args: ${argsText(script.header.input)}`,
+    ...(output === undefined ? [] : [`  returns: ${outputText(output)}`]),
   ];
 }
 

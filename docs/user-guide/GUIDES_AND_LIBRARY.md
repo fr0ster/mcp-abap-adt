@@ -157,9 +157,12 @@ the compact binaries), so their code never enters its context.
 | `mcp-abap://library/<group>/<name>.js` | A script, in the server's set: core and tiny get its core version, compact its compact one. Run it by this URI. It is listed with its interface on one line as its description. |
 
 `ListResources({ query: "library" })` lists each catalog and then each script of its group, the
-script described by its interface on one line, `name(args: types) → what it returns` — for example
-`excerpt(index: string, take: { unit?, include?, from?, to?, pattern? }[], format?: "json"|"lines")
-→ Takes excerpts … Returns the URI of the excerpts, with counts; stores them in a session resource.`
+script described by its interface on one line, `name(args: types) → { answer's fields } — what it
+does` — for example `excerpt(index: string, take: {…}[], format?: "json"|"lines") → { excerpts_uri:
+string, excerpts: integer, lines: integer, stored_in: string, resources, next } — Excerpts a corpus's
+stored code …; stores them in a session resource, returns its URI.` The answer's fields are the
+top-level members of the header's `@output`, a scalar one with its type, an object or array one by
+its name: a chained script reads `index_uri`, not a guessed `index`.
 The model calls a script right from that line alone; it never needs the script's code. The line
 comes from the script's typed header ([Script runs](SCRIPT_RUNS.md#a-scripts-typed-header)), and
 `RunScript` checks a run's `args` against the header's input schema before it starts; a refusal
@@ -172,15 +175,17 @@ by group; nothing where the library is hidden or none of its scripts is shown. O
 its URI and its `@description`, then its args in full — each with its type (an object's members and
 an array's items spelled out, an enum's values), `?` after an optional one, the mode it belongs to
 (`(with root)`, read from an arg description that opens `With …:` or `Without …:`), and
-`give a, or b` for the alternatives. For example:
+`give a, or b` for the alternatives; then the fields its answer holds (`returns:`, from its
+`@output`, as on the interface line). For example:
 
 ```
-- mcp-abap://library/analytics/excerpt.js: Excerpts a corpus's stored code by unit, include, line range or text; reads no SAP. Stores them in a session resource, returns its URI.
+- mcp-abap://library/analytics/excerpt.js: Excerpts a corpus's stored code by unit, include, line range or text, reading no SAP; stores them in a session resource, returns its URI.
   args: index: string, take: { unit?: string, include?: string, from?: integer, to?: integer, pattern?: string }[], format?: "json"|"lines"
+  returns: { excerpts_uri: string, excerpts: integer, lines: integer, stored_in: string, resources, next }
 ```
 
 The tool list is what a model always has in its context; listed there, a script is called right
-without a catalog or resource read. The section costs about 5,300 characters on each of the two
+without a catalog or resource read. The section costs about 7,400 characters on each of the two
 run tools with the shipped library (core, tiny and compact alike). The description rules hold the
 hand-written purpose and notes; the section is the headers' own text, kept out of those rules and
 checked against the headers instead.

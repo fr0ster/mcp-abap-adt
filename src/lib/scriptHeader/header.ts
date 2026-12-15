@@ -39,6 +39,7 @@ import {
 } from '../json';
 import {
   membersText,
+  outputText,
   readSchema,
   type ScriptSchema,
   schemaJsonText,
@@ -248,11 +249,14 @@ export function parseScriptHeader(
 
 /**
  * A header's interface on one line, what a script's resource description
- * shows: `name(args: types) → description`, each arg with its type, an
- * enum's values, `?` after an optional one.
+ * shows: `name(args: types) → { fields } — description`, each arg with its
+ * type, an enum's values, `?` after an optional one; the answer's fields
+ * from `@output` (`outputText`), left out when the script declares none.
  */
 export function scriptSignature(header: ScriptHeader): string {
-  return `${header.name}(${membersText(header.input)}) → ${header.description}`;
+  const answer =
+    header.output === undefined ? '' : `${outputText(header.output)} — `;
+  return `${header.name}(${membersText(header.input)}) → ${answer}${header.description}`;
 }
 
 /** What in `args` breaks the header's `@input`, each with its place under `at`. */

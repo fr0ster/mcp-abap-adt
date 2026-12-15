@@ -161,8 +161,31 @@ describe('scriptSignature', () => {
   it('shows the args with their types, enum values and ? for an optional one, then what it returns', () => {
     assert.equal(
       scriptSignature(header(FULL)),
-      'word-stats(text: string, letter_case: "fold"|"keep", top?: integer, root?: { type, name }, names?: string[]) → Counts the words of a text; returns the count; stores nothing.',
+      'word-stats(text: string, letter_case: "fold"|"keep", top?: integer, root?: { type, name }, names?: string[]) → { words: integer } — Counts the words of a text; returns the count; stores nothing.',
     );
+  });
+
+  it('names the fields of the answer: a scalar with its type, an object or array by its name; none without @output', () => {
+    const read = header(
+      script([
+        '@script answer',
+        '@description Returns the URIs.',
+        '@input {"type": "object", "properties": {}}',
+        '@output {"type": "object", "properties": {"index_uri": {"type": "string"}, "count": {"type": ["integer", "null"]}, "mode": {"enum": ["a", "b"]}, "resources": {"type": "array", "items": {"type": "string"}}, "facts": {"type": "object", "properties": {"x": {"type": "string"}}}, "loose": {}}}',
+      ]),
+    );
+    assert.equal(
+      scriptSignature(read),
+      'answer() → { index_uri: string, count: integer|null, mode: "a"|"b", resources, facts, loose } — Returns the URIs.',
+    );
+    const bare = header(
+      script([
+        '@script bare',
+        '@description Returns nothing.',
+        '@input {"type": "object"}',
+      ]),
+    );
+    assert.equal(scriptSignature(bare), 'bare() → Returns nothing.');
   });
 
   it('writes a long argument list short: {…} for an object, a string by its name, enums and arrays kept', () => {

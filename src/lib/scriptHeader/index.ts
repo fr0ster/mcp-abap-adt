@@ -19,6 +19,7 @@ export {
   fullTypeText,
   membersText,
   memberTypeText,
+  outputText,
   readSchema,
   requiredAlternatives,
   SCHEMA_TYPES,

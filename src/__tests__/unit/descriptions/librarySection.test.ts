@@ -52,6 +52,16 @@ const FIXTURE = `/**
  *   },
  *   "anyOf": [{"required": ["package"]}, {"required": ["objects"]}]
  * }
+ * @output {
+ *   "type": "object",
+ *   "properties": {
+ *     "index_uri": {"type": "string"},
+ *     "count": {"type": "integer"},
+ *     "mode": {"enum": ["a", "b"]},
+ *     "resources": {"type": "array", "items": {"type": "object", "properties": {"uri": {"type": "string"}}}},
+ *     "facts": {"type": "object", "properties": {"x": {"type": "string"}}}
+ *   }
+ * }
  */
 return 1;`;
 
@@ -62,7 +72,7 @@ function fixtureHeader() {
 }
 
 describe('the library section, rendered from headers', () => {
-  it('lists a script by group: its URI and description, then its args in full with their modes', () => {
+  it('lists a script by group: its URI and description, its args in full with their modes, then the fields it answers', () => {
     const section = librarySection([
       {
         group: 'g',
@@ -77,6 +87,7 @@ describe('the library section, rendered from headers', () => {
         'g:',
         '- mcp-abap://library/g/sample.js: Reads the sample; stores nothing, returns its count.',
         '  args: package?: string (with package), objects?: { type: "CLAS"|"INTF", name: string }[] (with objects), depth?: integer (without package), number?: integer|string, format?: "json"|"lines"; give package, or objects',
+        '  returns: { index_uri: string, count: integer, mode: "a"|"b", resources, facts }',
       ].join('\n'),
     );
   });
@@ -279,6 +290,24 @@ describe('the run tools of every binary list the served library scripts', () => 
               description.includes(`${property.name}?: `) ||
                 description.includes(`${property.name}: `),
               `${script.uri}: ${property.name}`,
+            );
+          }
+          // The fields the answer holds, every top-level one by name.
+          const output = script.header.output;
+          assert.ok(output !== undefined, `${script.uri} declares @output`);
+          const returns = description
+            .split('\n')
+            .slice(
+              description
+                .split('\n')
+                .indexOf(`- ${script.uri}: ${script.header.description}`),
+            )
+            .find((line) => line.startsWith('  returns: '));
+          assert.ok(returns !== undefined, `${script.uri}: returns`);
+          for (const property of output.properties ?? []) {
+            assert.ok(
+              returns.includes(` ${property.name}`),
+              `${script.uri} returns ${property.name}`,
             );
           }
         }

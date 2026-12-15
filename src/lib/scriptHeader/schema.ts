@@ -362,6 +362,40 @@ function membersOf(schema: ScriptSchema, short: boolean): string {
   return [members.join(', '), ...give].filter((part) => part !== '').join('; ');
 }
 
+/** The types a member is shown with in {@link outputText}: a value, not a structure. */
+const SCALAR_TYPES: readonly SchemaType[] = [
+  'string',
+  'number',
+  'integer',
+  'boolean',
+  'null',
+];
+
+/** Whether `schema` is a value (an enum, or only scalar types), not an object or array. */
+function isScalar(schema: ScriptSchema): boolean {
+  if (schema.enum !== undefined) return true;
+  const types = schema.types ?? [];
+  return types.length > 0 && types.every((type) => SCALAR_TYPES.includes(type));
+}
+
+/**
+ * What a script answers, on one line, from its `@output`: an object's
+ * top-level members by name, each scalar one with its type
+ * (`{ index_uri: string, objects: integer, resources, next }`), an object
+ * or array member by its name alone; a schema with no members, its type.
+ * The names are the fields a caller reads from the answer.
+ */
+export function outputText(schema: ScriptSchema): string {
+  const properties = schema.properties ?? [];
+  if (properties.length === 0) return typeText(schema, true);
+  const members = properties.map((property) =>
+    isScalar(property.schema)
+      ? `${property.name}: ${typeText(property.schema)}`
+      : property.name,
+  );
+  return `{ ${members.join(', ')} }`;
+}
+
 /** The type of one member on one line, as `membersText` writes it. */
 export function memberTypeText(schema: ScriptSchema): string {
   return typeText(schema);

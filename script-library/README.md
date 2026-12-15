@@ -30,8 +30,9 @@ serves others (`LibraryScript[]`, and a `UseText` per group from `parseUse`).
 | `mcp-abap://library/<group>/<name>.js` | `script` | The script's code, in the server's set. Its description is its interface on one line. |
 
 `ListResources` lists each catalog, then each visible script of its group, the script's description
-its interface on one line from its header — `name(args: types) → what it returns` (an enum's values,
-`?` after an optional arg, `give a, or b` for alternatives), the description saying whether it stores
+its interface on one line from its header — `name(args: types) → { fields } — what it does` (an
+enum's values, `?` after an optional arg, `give a, or b` for alternatives; the answer's top-level
+fields from `@output`, a scalar one with its type), the description saying whether it stores
 resources: `ListResources({ query: "library" })` finds them, so the model needs neither the catalog
 nor the code to call a script right.
 
@@ -40,7 +41,8 @@ group, URI and typed header, and the server puts them into the descriptions of i
 (`RunScript` and `RunScripts`; compact `HandlerScriptRun` and `HandlerScriptRuns`) as a generated
 library section: one entry per script, by group — its URI, its `@description`, and its args in full
 (each type, an enum's values, `?` after an optional one, the mode an arg belongs to as its
-description opens `With …:`, and `give a, or b` for alternatives). The tool list is what a model
+description opens `With …:`, and `give a, or b` for alternatives), then `returns:` with the fields
+its answer holds (`@output`). The tool list is what a model
 always reads, so it calls a library script right without a catalog read. Where the library is off,
 or none of its scripts is visible, the section is absent. The server's instructions carry one line
 of this provider: "The ready scripts of the library and their interfaces — what each does and

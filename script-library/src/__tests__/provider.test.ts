@@ -124,7 +124,7 @@ describe('the script library: what a view serves', () => {
     assert.equal(coreA.entry.kind, 'script');
     assert.equal(
       coreA.entry.description,
-      'a(scope: string, parallel: number) → Reads the classes. Returns a resource URI; stores nothing.',
+      'a(scope: string, parallel: number) → string — Reads the classes. Returns a resource URI; stores nothing.',
     );
     assert.equal(coreA.text, SCRIPTS[0]?.code);
     assert.equal(provider.read(B_URI, core)?.text, SCRIPTS[1]?.code);
@@ -180,8 +180,8 @@ describe('the script library: what a view serves', () => {
           .filter((entry) => entry.kind === 'script')
           .map((entry) => entry.description),
         [
-          'a(scope: string, parallel: number) → Reads the classes. Returns a resource URI; stores nothing.',
-          'b(scope: string) → Reads the programs. Returns a resource URI; stores nothing.',
+          'a(scope: string, parallel: number) → string — Reads the classes. Returns a resource URI; stores nothing.',
+          'b(scope: string) → string — Reads the programs. Returns a resource URI; stores nothing.',
         ],
       );
     } finally {
@@ -213,7 +213,7 @@ describe('the script library: what a view serves', () => {
     assert.ok(a.includes('`scope` (string): What the script reads'));
     assert.ok(
       a.includes(
-        '- Interface: `a(scope: string, parallel: number) → Reads the classes. Returns a resource URI; stores nothing.`',
+        '- Interface: `a(scope: string, parallel: number) → string — Reads the classes. Returns a resource URI; stores nothing.`',
       ),
       a,
     );

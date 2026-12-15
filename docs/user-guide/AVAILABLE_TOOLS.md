@@ -2407,7 +2407,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `max_hits_per_object` (integer, optional) - The most hits answered per object, across its sources; absent, no limit. When an object has more, truncated.by_object_cap is true.
 - `object_filter` (string, optional) - Glob applied to object names within each package (e.g. "Z*").
 - `object_types` (array, optional) - Object types to scan, by main type: PROG (programs and program includes), FUGR, CLAS, INTF, DDLS, BDEF, DDLX, SRVD. Default: all of them.
-- `packages` (array, required) - Packages to scan. Each entry is an exact package name or a mask: `*` stands for zero or more characters, `?` for one character, and a namespace prefix may lead it; `+`, `_`, `%` and `#` are characters of the name.
+- `packages` (array, required) - Packages to scan. Each entry is an exact package name or a mask: `*` stands for zero or more characters, `?` for one character, and a namespace prefix may lead it; `+`, `_`, `%` and `#` are characters of the name. A mask walks every package it matches, each with its subpackages unless include_subpackages is false: the more packages it matches, the longer the search runs.
 - `query` (string, required) - Primary substring to match (case-insensitive, ABAP CS).
 - `query2` (string, optional) - Optional second substring. When set, both query and query2 must appear on the same line.
 - `version` (string, optional, one of: `active`, `inactive`, `workingArea`) - The version every source is read at. Default active.

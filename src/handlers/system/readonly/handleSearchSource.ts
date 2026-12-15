@@ -201,7 +201,7 @@ export const TOOL_DEFINITION = {
       .array(z.string().min(1))
       .min(1)
       .describe(
-        'Packages to scan. Each entry is an exact package name or a mask: `*` stands for zero or more characters, `?` for one character, and a namespace prefix may lead it; `+`, `_`, `%` and `#` are characters of the name.',
+        'Packages to scan. Each entry is an exact package name or a mask: `*` stands for zero or more characters, `?` for one character, and a namespace prefix may lead it; `+`, `_`, `%` and `#` are characters of the name. A mask walks every package it matches, each with its subpackages unless include_subpackages is false: the more packages it matches, the longer the search runs.',
       ),
     include_subpackages: z
       .boolean()

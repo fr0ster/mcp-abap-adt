@@ -2398,7 +2398,7 @@ function systemProperties(
       .describe(
         said(actions, {
           search_source:
-            'packages to scan, each an exact package name or a mask (`*` zero or more characters, `?` one character; `+`, `_`, `%` and `#` are characters of the name).',
+            'packages to scan, each an exact package name or a mask (`*` zero or more characters, `?` one character; `+`, `_`, `%` and `#` are characters of the name). A mask walks every package it matches, each with its subpackages unless include_subpackages is false: the more packages it matches, the longer the search runs.',
         }),
       ),
     include_subpackages: z

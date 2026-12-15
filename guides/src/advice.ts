@@ -116,8 +116,9 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
     text: 'Goes into subpackages unless told not to; narrow it by packages and an object filter to keep the answer small.',
   },
   GetWhereUsed: {
-    text: 'Static uses only: a name a program holds in a variable is not found; search the source for it (`SearchSource`). A function module is named by its name alone or as `GROUP|MODULE`.',
+    text: 'Static uses only: a name a program holds in a variable is not found; search the source for it (`SearchSource`). A function module is named by its name alone or as `GROUP|MODULE`. A widely used object has hundreds of users and SAP pages nothing: the terse answer opens with the counts by type — narrow with `enable_only_types` or `disable_types` (SAP’s own scope) before a medium or full read.',
     names: ['SearchSource'],
+    property: 'enable_only_types',
   },
   GetEnhancements: {
     text: 'Lists the source code plugins at an object’s enhancement points; a class enhancement (pre-, post- and overwrite methods, added methods) is not among them: its code is read by `mcp-abap://library/workaround/read-class-enhancement.js`, by the enhancement’s name or by the class.',
@@ -209,8 +210,9 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
     text: 'Records many small calls to send together: fewer round trips than one call each.',
   },
   'search:HandlerSystem': {
-    text: '`where_used` lists static uses only: a name a program holds in a variable is found by `search_source`. A function module is named by its name alone or as `GROUP|MODULE`.',
+    text: '`where_used` lists static uses only: a name a program holds in a variable is found by `search_source`. A function module is named by its name alone or as `GROUP|MODULE`. A widely used object has hundreds of users and SAP pages nothing: the terse answer opens with the counts by type — narrow with `enable_only_types` or `disable_types` (SAP’s own scope) before a medium or full read.',
     values: ['where_used', 'search_source'],
+    property: 'enable_only_types',
   },
   'transport:HandlerSystem': {
     text: 'Find an open request of your task with `transports` before you create one.',

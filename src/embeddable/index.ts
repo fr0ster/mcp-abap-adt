@@ -127,6 +127,24 @@ export {
   runtimeDirectory,
   sapAnswerOf,
 } from '../lib/leftoverSessions/index.js';
+/**
+ * The MCP protocol era 2026-07-28: its wire constants, the readers of a
+ * request's `_meta`, and what an instance states for `server/discover`
+ * (`BaseMcpServer.discovery()`). A host's shim answers that era from them;
+ * it tells the instance the era of each request (`setRequestEra`).
+ */
+export {
+  CLIENT_CAPABILITIES_META,
+  claimedVersion,
+  MODERN_PROTOCOL_VERSION,
+  namesTasksExtension,
+  PROTOCOL_VERSION_META,
+  type ProtocolEra,
+  type ProtocolOption,
+  SERVER_INFO_META,
+  type ServerDiscovery,
+  TASKS_EXTENSION,
+} from '../lib/protocol/modern.js';
 export {
   currentRequestSignal,
   RequestAbortedError,

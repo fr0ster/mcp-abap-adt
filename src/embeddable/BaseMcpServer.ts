@@ -9,6 +9,11 @@ import {
   type RegisteredPrompt,
   type RegisteredTool,
 } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { mergeCapabilities } from '@modelcontextprotocol/sdk/shared/protocol.js';
+import type {
+  Implementation,
+  ServerCapabilities,
+} from '@modelcontextprotocol/sdk/types.js';
 import * as z from 'zod';
 import type { HandlerContext } from '../handlers/interfaces.js';
 import {
@@ -213,6 +218,7 @@ import type {
   ListedPromptTool,
   PromptSource,
 } from '../lib/prompts/types.js';
+import type { ProtocolEra, ServerDiscovery } from '../lib/protocol/modern.js';
 import { getRequestContext } from '../lib/requestContext.js';
 import {
   currentRequestSignal,
@@ -774,6 +780,18 @@ export abstract class BaseMcpServer extends McpServer {
    */
   private requestCarriesHandle = false;
 
+  /** The protocol era of the request served now (`setRequestEra`). */
+  private era: ProtocolEra = 'legacy';
+
+  /** The identity the instance was constructed with (`discovery()`). */
+  private readonly serverInfo: Implementation;
+
+  /** The instructions `initialize` carries, none when empty (`discovery()`). */
+  private readonly instructions: string | undefined;
+
+  /** The capabilities the SDK registered, as merged by it (`discovery()`). */
+  private registeredCapabilities: ServerCapabilities = {};
+
   /** The ends of the long sessions that ended without the instance close (the idle bound), every one. */
   private sessionEnding: Promise<void> | undefined;
 
@@ -1174,19 +1192,36 @@ export abstract class BaseMcpServer extends McpServer {
     const setKind: ProviderSetKind =
       options.toolSetKind ??
       (options.scriptRunTools?.tools === 'compact' ? 'compact' : 'core');
-    super(
-      {
-        name: options.name,
-        version: options.version ?? '1.0.0',
-        // What the server is and where its guidance starts (spec §5).
-        description: serverDescriptionFor(options.resourceProviders ?? []),
-      },
-      {
-        // Fixed at construction (the SDK's `ServerOptions`): the family and
-        // the providers the host gives (spec §5).
-        instructions: instructionsFor(setKind, options.resourceProviders ?? []),
-      },
+    const serverInfo: Implementation = {
+      name: options.name,
+      version: options.version ?? '1.0.0',
+      // What the server is and where its guidance starts (spec §5).
+      description: serverDescriptionFor(options.resourceProviders ?? []),
+    };
+    // Fixed at construction (the SDK's `ServerOptions`): the family and
+    // the providers the host gives (spec §5).
+    const instructions = instructionsFor(
+      setKind,
+      options.resourceProviders ?? [],
     );
+    super(serverInfo, { instructions });
+    this.serverInfo = serverInfo;
+    // `initialize` carries the instructions only when they are not empty.
+    this.instructions = instructions === '' ? undefined : instructions;
+    // The capabilities as the SDK registers them, recorded through its
+    // public `registerCapabilities` (tools, prompts, resources), so
+    // `discovery()` states what `initialize` answers without reading the
+    // SDK's privates. Recorded after the SDK took them: one it refused
+    // (after connect) is not recorded.
+    const sdkServer = this.server;
+    const register = sdkServer.registerCapabilities.bind(sdkServer);
+    sdkServer.registerCapabilities = (capabilities: ServerCapabilities) => {
+      register(capabilities);
+      this.registeredCapabilities = mergeCapabilities(
+        this.registeredCapabilities,
+        capabilities,
+      );
+    };
     this.setKind = setKind;
     this.structuredContent = options.structuredContent === true;
     this.readOnlyHint = readOnlyHintOption(options.toolAnnotations);
@@ -1682,6 +1717,34 @@ export abstract class BaseMcpServer extends McpServer {
   protected setConnectionContext(context: ConnectionContext): void {
     systemContextFromConfiguration();
     this.connectionContext = context;
+  }
+
+  /**
+   * What `server/discover` states of this instance (the 2026-07-28 era,
+   * spec §2): its identity and instructions as given at construction, and
+   * the capabilities the SDK registered for its tools, prompts and
+   * resources — what the legacy `initialize` answers.
+   */
+  discovery(): ServerDiscovery {
+    return {
+      serverInfo: this.serverInfo,
+      instructions: this.instructions,
+      capabilities: this.registeredCapabilities,
+    };
+  }
+
+  /**
+   * The protocol era of the request this instance serves now, set by the
+   * host: on stdio the era the connection's first request pinned, on
+   * Streamable HTTP the POST's. Default `'legacy'`.
+   */
+  setRequestEra(era: ProtocolEra): void {
+    this.era = era;
+  }
+
+  /** The era of the request served now (`setRequestEra`). */
+  protected requestEra(): ProtocolEra {
+    return this.era;
   }
 
   /**

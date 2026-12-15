@@ -1,6 +1,7 @@
 /**
- * Every shipped library script has a complete header whose `@set` and
- * `@group` are its place, exists in both sets, and names in `@calls` only
+ * Every shipped library script has a complete typed header whose
+ * `@script`, `@set` and `@group` are its place, whose description says
+ * whether it stores resources as its `@output` declares, exists in both sets, and names in `@calls` only
  * tools a script of its set may call on a server serving that set whole.
  * The analytics group ships its three scripts.
  *
@@ -43,9 +44,20 @@ describe('the shipped scripts’ headers', () => {
     for (const script of SHIPPED_SCRIPTS) {
       const where = `${script.group}/${script.set}/${script.name}.js`;
       const header = parseHeader(script.code);
-      assert.ok(!('missing' in header), `${where}: ${JSON.stringify(header)}`);
+      assert.ok(!('problems' in header), `${where}: ${JSON.stringify(header)}`);
       assert.equal(header.set, script.set, where);
       assert.equal(header.group, script.group, where);
+      assert.equal(header.script.name, script.name, where);
+      // Whether it stores resources is said in words, as its @output
+      // declares it.
+      const stores = (header.script.output?.properties ?? []).some(
+        (each) => each.name === 'resources',
+      );
+      assert.equal(
+        header.script.description.includes('; stores'),
+        stores,
+        `${where}: ${header.script.description}`,
+      );
     }
   });
 
@@ -69,7 +81,7 @@ describe('the shipped scripts’ headers', () => {
     };
     for (const script of SHIPPED_SCRIPTS) {
       const header = parseHeader(script.code);
-      assert.ok(!('missing' in header));
+      assert.ok(!('problems' in header));
       for (const tool of header.calls) {
         assert.ok(
           views[script.set].scriptTools.has(tool),

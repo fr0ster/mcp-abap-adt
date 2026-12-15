@@ -1,23 +1,42 @@
 /**
- * @summary Reads application logs (SLG1), which no tool reads: the log
- * headers from the log table BALHDR, by log object, subobject, external
- * number (a * pattern), date and user, or by log number; then all their
- * messages with one call of BAPI_APPLICATIONLOG_GETDETAIL for the whole
- * list, inside a temporary helper class it creates in $TMP, runs and
- * deletes at the end, also when a step failed. The headers are read with
- * the SQL read where the server serves it (no class is created when no log
- * matches), else by the helper class itself.
- * @arg [lognumbers] string[] The log numbers, as SLG1 shows them (leading zeros may be left out).
- * @arg [object] string The log object.
- * @arg [subobject] string The log subobject, or a pattern with *.
- * @arg [external_id] string The external number, or a pattern with *.
- * @arg [from] string The earliest log date, YYYY-MM-DD.
- * @arg [to] string The latest log date, YYYY-MM-DD.
- * @arg [user] string The user who wrote the log.
- * @arg [language] string The one-letter SAP language key of the message texts (default the logon language).
- * @arg [package] string The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
- * @arg [transport] string The transport request for a package that is not local.
- * @returns { stored_in, resources, next, counts, stored, refused?, route?, class_name?, deleted? }: the result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text }] }], route, class_name?, deleted? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text); route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
+ * @script read-application-logs
+ * @description Reads application logs (SLG1) with their messages, through the
+ * SQL read or a temporary helper class it deletes. Returns the index of the
+ * stored result with counts, the route and the helper class; stores each log
+ * in a session resource.
+ * @input {
+ *   "type": "object",
+ *   "description": "Reads application logs (SLG1), which no tool reads: the log headers from the log table BALHDR, by log object, subobject, external number (a * pattern), date and user, or by log number; then all their messages with one call of BAPI_APPLICATIONLOG_GETDETAIL for the whole list, inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. The headers are read with the SQL read where the server serves it (no class is created when no log matches), else by the helper class itself.",
+ *   "properties": {
+ *     "lognumbers": {"type": "array", "items": {"type": "string"}, "description": "The log numbers, as SLG1 shows them (leading zeros may be left out)."},
+ *     "object": {"type": "string", "description": "The log object."},
+ *     "subobject": {"type": "string", "description": "The log subobject, or a pattern with *."},
+ *     "external_id": {"type": "string", "description": "The external number, or a pattern with *."},
+ *     "from": {"type": "string", "description": "The earliest log date, YYYY-MM-DD."},
+ *     "to": {"type": "string", "description": "The latest log date, YYYY-MM-DD."},
+ *     "user": {"type": "string", "description": "The user who wrote the log."},
+ *     "language": {"type": "string", "description": "The one-letter SAP language key of the message texts (default the logon language)."},
+ *     "package": {"type": "string", "description": "The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package)."},
+ *     "transport": {"type": "string", "description": "The transport request for a package that is not local."}
+ *   },
+ *   "anyOf": [{"required": ["lognumbers"]}, {"required": ["object"]}]
+ * }
+ * @output {
+ *   "type": "object",
+ *   "description": "The result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text }] }], route, class_name?, deleted? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text); route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "properties": {
+ *     "stored_in": {"type": "string"},
+ *     "resources": {"type": "array"},
+ *     "next": {"type": "array"},
+ *     "counts": {"type": "object"},
+ *     "stored": {"type": "integer"},
+ *     "refused": {"type": "array"},
+ *     "route": {"type": "string"},
+ *     "class_name": {"type": "string"},
+ *     "deleted": {"type": "boolean"}
+ *   },
+ *   "required": ["stored_in", "resources", "next", "counts", "stored"]
+ * }
  * @calls CreateClass
  * @calls UpdateClass
  * @calls ActivateClass

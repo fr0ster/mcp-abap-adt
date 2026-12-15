@@ -1,17 +1,37 @@
 /**
- * @summary Reads object documentation and message long texts (SE61
- * documents: a data element's, a function module's, a class's, a message's
- * long text, …), which no tool reads: each document's newest active
- * version, line by line in SAP's ITF. With the SQL read served it reads the
- * document tables (DOKHL, DOKTL) and creates nothing; else it calls DOCU_GET
- * for each document inside a temporary helper class it creates in $TMP,
- * runs and deletes at the end, also when a step failed.
- * @arg [documents] object[] The documents, each { id, object, language?, type? }: id the document class (DE data element, FU function module, CL class, NA message long text, …), object its name as SE61 keeps it, language a one-letter SAP language key (else the top-level language), type E or T (else any).
- * @arg [messages] object[] Message long texts, each { class, number, language? }: the message class and the message number; read as the document NA <class><number>.
- * @arg [language] string The one-letter SAP language key of every document that names none.
- * @arg [package] string The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).
- * @arg [transport] string The transport request for a package that is not local.
- * @returns { stored_in, resources, next, counts, stored, refused?, route?, class_name?, deleted? }: the result, JSON { documents: [{ id, object, language, type, version, state, lines } or { id, object, language, missing }], route, class_name?, deleted? }: each document as asked, in order; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state); route is sql or helper-class, and class_name the helper class, deleted. It is stored unit by unit, each document a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
+ * @script read-documentation
+ * @description Reads object documentation and message long texts (SE61) in
+ * SAP's ITF, through the SQL read or a temporary helper class it deletes.
+ * Returns the index of the stored result with counts, the route and the
+ * helper class; stores each document in a session resource.
+ * @input {
+ *   "type": "object",
+ *   "description": "Reads object documentation and message long texts (SE61 documents: a data element's, a function module's, a class's, a message's long text, …), which no tool reads: each document's newest active version, line by line in SAP's ITF. With the SQL read served it reads the document tables (DOKHL, DOKTL) and creates nothing; else it calls DOCU_GET for each document inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed.",
+ *   "properties": {
+ *     "documents": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "object": {"type": "string"}, "language": {"type": "string"}, "type": {"enum": ["E", "T"]}}, "required": ["id", "object"]}, "description": "The documents, each { id, object, language?, type? }: id the document class (DE data element, FU function module, CL class, NA message long text, …), object its name as SE61 keeps it, language a one-letter SAP language key (else the top-level language), type E or T (else any)."},
+ *     "messages": {"type": "array", "items": {"type": "object", "properties": {"class": {"type": "string"}, "number": {"type": ["integer", "string"]}, "language": {"type": "string"}}, "required": ["class", "number"]}, "description": "Message long texts, each { class, number, language? }: the message class and the message number; read as the document NA <class><number>."},
+ *     "language": {"type": "string", "description": "The one-letter SAP language key of every document that names none."},
+ *     "package": {"type": "string", "description": "The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package)."},
+ *     "transport": {"type": "string", "description": "The transport request for a package that is not local."}
+ *   },
+ *   "anyOf": [{"required": ["documents"]}, {"required": ["messages"]}]
+ * }
+ * @output {
+ *   "type": "object",
+ *   "description": "The result, JSON { documents: [{ id, object, language, type, version, state, lines } or { id, object, language, missing }], route, class_name?, deleted? }: each document as asked, in order; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state); route is sql or helper-class, and class_name the helper class, deleted. It is stored unit by unit, each document a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "properties": {
+ *     "stored_in": {"type": "string"},
+ *     "resources": {"type": "array"},
+ *     "next": {"type": "array"},
+ *     "counts": {"type": "object"},
+ *     "stored": {"type": "integer"},
+ *     "refused": {"type": "array"},
+ *     "route": {"type": "string"},
+ *     "class_name": {"type": "string"},
+ *     "deleted": {"type": "boolean"}
+ *   },
+ *   "required": ["stored_in", "resources", "next", "counts", "stored"]
+ * }
  * @calls HandlerCreate
  * @calls HandlerLock
  * @calls HandlerUpdate

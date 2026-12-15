@@ -334,7 +334,12 @@ describe('the index', () => {
             .list(view)
             .map((entry) => entry.uri)
             .filter((uri) => uri !== `${GUIDE_PREFIX}index`),
-          ...(shown ? library.list(view).map((entry) => entry.uri) : []),
+          ...(shown
+            ? library
+                .list(view)
+                .filter((entry) => entry.kind === 'catalog')
+                .map((entry) => entry.uri)
+            : []),
         ];
         assert.deepEqual(
           rows.map((row) => row.uri),

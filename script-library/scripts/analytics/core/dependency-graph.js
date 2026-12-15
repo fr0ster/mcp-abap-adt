@@ -1,13 +1,30 @@
 /**
- * @summary Builds the dependency graph of a corpus: which object uses which,
- * read from the code of its units and the declarations of its outlines —
- * static method calls and attributes, NEW, CAST, CREATE OBJECT … TYPE,
- * TYPE REF TO, CALL FUNCTION with a literal name, SUBMIT, PERFORM … IN
- * PROGRAM, INCLUDE, INHERITING FROM and INTERFACES. A target held in a
- * variable (a dynamic call) is no edge.
- * @arg index string The URI of the corpus index the corpus script answered (index_uri).
- * @arg [development] string The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark.
- * @returns { graph_uri, nodes, edges, stored_in, resources, next }: the URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units }; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
+ * @script dependency-graph
+ * @description Builds the dependency graph of a corpus from its resources:
+ * which object uses which. Returns the URI of the graph, with counts; stores
+ * the graph in a session resource.
+ * @input {
+ *   "type": "object",
+ *   "description": "Builds the dependency graph of a corpus: which object uses which, read from the code of its units and the declarations of its outlines — static method calls and attributes, NEW, CAST, CREATE OBJECT … TYPE, TYPE REF TO, CALL FUNCTION with a literal name, SUBMIT, PERFORM … IN PROGRAM, INCLUDE, INHERITING FROM and INTERFACES. A target held in a variable (a dynamic call) is no edge.",
+ *   "properties": {
+ *     "index": {"type": "string", "description": "The URI of the corpus index the corpus script answered (index_uri)."},
+ *     "development": {"type": "string", "description": "The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark."}
+ *   },
+ *   "required": ["index"]
+ * }
+ * @output {
+ *   "type": "object",
+ *   "description": "The URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units }; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "properties": {
+ *     "graph_uri": {"type": "string"},
+ *     "nodes": {"type": "integer"},
+ *     "edges": {"type": "integer"},
+ *     "stored_in": {"type": "string"},
+ *     "resources": {"type": "array"},
+ *     "next": {"type": "array"}
+ *   },
+ *   "required": ["graph_uri", "nodes", "edges", "stored_in", "resources", "next"]
+ * }
  * @calls ReadResource
  * @calls WriteResource
  * @set core

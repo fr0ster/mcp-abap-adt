@@ -1,31 +1,40 @@
 /**
- * @summary Reads the version history ADT does not serve (a package, a view,
- * a message class, an enhancement implementation, a data element or a domain
- * where the version tools list none, …): SVRS_GET_VERSION_DIRECTORY_46 lists the versions and, when asked, one
- * version's code is read — a program include (REPS) with
- * SVRS_GET_REPS_FROM_OBJECT; an enhancement implementation (ENHO), any
- * version, the way SAP's own version compare reads it
- * (CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then GET_DATA): a class
- * enhancement's E and EIMP includes and a summary of what it adds, a hook
- * implementation's sources by position, a BAdI implementation's BAdIs,
- * classes, flags and filter values, an interface enhancement's methods,
- * attributes and events, a function group enhancement's parameters per
- * function module, a Web Dynpro enhancement's controllers, new code and
- * views; a data element (DTED) or a domain (DOMD), any version, with
- * SVRS_GET_VERSION_DTED_40 / SVRS_GET_VERSION_DOMD_40, rendered as text: a
- * data element's domain, type, length, decimals and texts by language
- * (description, short, medium, long and heading labels), a domain's type,
- * length, decimals, conversion exit, value table, descriptions and fixed
- * values with their texts. No tool runs a function module, so
- * all of it runs inside a temporary helper class it creates in $TMP, runs
- * and deletes at the end, also when a step failed. The executable form of
- * the version-history workaround.
- * @arg name string The object's name as the version directory (VRSD) keeps it: a program include padded with = as SAP pads it, a class enhancement by its own name.
- * @arg type string The version object type (VRSD-OBJTYPE): DTED data element, DOMD domain, DEVC package, VIED view, TABD table, MSAD message class, MESS message, ENHO enhancement implementation, REPS program or include source; DTEL, DOMA, VIEW, TABL and MSAG are taken for theirs.
- * @arg [version] number A version to read (0 or 'active': the active one): its code for REPS and ENHO, its definition as text for DTED and DOMD.
- * @arg [package] string The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).
- * @arg [transport] string The transport request for a package that is not local.
- * @returns { stored_in, resources, next, counts, stored, refused?, name, type, class_name, deleted, note? }: the result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted }: the versions as the directory lists them (0 the active one), with a plain note when there is none; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; class_name is the helper class, deleted. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
+ * @script read-version-history
+ * @description Reads the version history ADT does not serve and, when asked,
+ * one version's code or definition, through a temporary helper class it
+ * deletes. Returns the index of the stored result with counts, the object and
+ * the helper class; stores the version list and each code entry in session
+ * resources.
+ * @input {
+ *   "type": "object",
+ *   "description": "Reads the version history ADT does not serve (a package, a view, a message class, an enhancement implementation, a data element or a domain where the version tools list none, …): SVRS_GET_VERSION_DIRECTORY_46 lists the versions and, when asked, one version's code is read — a program include (REPS) with SVRS_GET_REPS_FROM_OBJECT; an enhancement implementation (ENHO), any version, the way SAP's own version compare reads it (CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then GET_DATA): a class enhancement's E and EIMP includes and a summary of what it adds, a hook implementation's sources by position, a BAdI implementation's BAdIs, classes, flags and filter values, an interface enhancement's methods, attributes and events, a function group enhancement's parameters per function module, a Web Dynpro enhancement's controllers, new code and views; a data element (DTED) or a domain (DOMD), any version, with SVRS_GET_VERSION_DTED_40 / SVRS_GET_VERSION_DOMD_40, rendered as text: a data element's domain, type, length, decimals and texts by language (description, short, medium, long and heading labels), a domain's type, length, decimals, conversion exit, value table, descriptions and fixed values with their texts. No tool runs a function module, so all of it runs inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. The executable form of the version-history workaround.",
+ *   "properties": {
+ *     "name": {"type": "string", "description": "The object's name as the version directory (VRSD) keeps it: a program include padded with = as SAP pads it, a class enhancement by its own name."},
+ *     "type": {"type": "string", "description": "The version object type (VRSD-OBJTYPE): DTED data element, DOMD domain, DEVC package, VIED view, TABD table, MSAD message class, MESS message, ENHO enhancement implementation, REPS program or include source; DTEL, DOMA, VIEW, TABL and MSAG are taken for theirs."},
+ *     "version": {"type": ["integer", "string"], "description": "A version to read (0 or 'active': the active one): its code for REPS and ENHO, its definition as text for DTED and DOMD."},
+ *     "package": {"type": "string", "description": "The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package)."},
+ *     "transport": {"type": "string", "description": "The transport request for a package that is not local."}
+ *   },
+ *   "required": ["name", "type"]
+ * }
+ * @output {
+ *   "type": "object",
+ *   "description": "The result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted }: the versions as the directory lists them (0 the active one), with a plain note when there is none; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; class_name is the helper class, deleted. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "properties": {
+ *     "stored_in": {"type": "string"},
+ *     "resources": {"type": "array"},
+ *     "next": {"type": "array"},
+ *     "counts": {"type": "object"},
+ *     "stored": {"type": "integer"},
+ *     "refused": {"type": "array"},
+ *     "name": {"type": "string"},
+ *     "type": {"type": "string"},
+ *     "class_name": {"type": "string"},
+ *     "deleted": {"type": "boolean"},
+ *     "note": {"type": "string"}
+ *   },
+ *   "required": ["stored_in", "resources", "next", "counts", "stored", "name", "type", "class_name", "deleted"]
+ * }
  * @calls CreateClass
  * @calls UpdateClass
  * @calls ActivateClass

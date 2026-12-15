@@ -59,12 +59,24 @@ function fixture(
 ): LibraryScript {
   const code = [
     '/**',
-    ` * @summary ${summary}`,
-    ' * @arg scope string What the script reads',
-    ...(parallel
-      ? [' * @arg parallel number How many session keys it uses']
-      : []),
-    ' * @returns A resource URI.',
+    ` * @script ${name}`,
+    ` * @description ${summary} Returns a resource URI; stores nothing.`,
+    ` * @input ${JSON.stringify({
+      type: 'object',
+      properties: {
+        scope: { type: 'string', description: 'What the script reads' },
+        ...(parallel
+          ? {
+              parallel: {
+                type: 'number',
+                description: 'How many session keys it uses',
+              },
+            }
+          : {}),
+      },
+      required: parallel ? ['scope', 'parallel'] : ['scope'],
+    })}`,
+    ' * @output {"type": "string", "description": "A resource URI."}',
     ...calls.map((tool) => ` * @calls ${tool}`),
     ` * @set ${set}`,
     ' * @group ga',
@@ -73,7 +85,7 @@ function fixture(
     `return '${set} ${name}';`,
   ].join('\n');
   const header = parseHeader(code);
-  assert.ok(!('missing' in header), JSON.stringify(header));
+  assert.ok(!('problems' in header), JSON.stringify(header));
   return { group: 'ga', set, name, header, code };
 }
 

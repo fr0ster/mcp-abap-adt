@@ -1,6 +1,7 @@
 /**
  * The generator (`tools/generate.mjs`, `npm run library:generate`) refuses
- * a script whose header's `@set` or `@group` is not its directory's
+ * a script whose header's `@script` is not its file name, or whose `@set`
+ * or `@group` is not its directory's
  * (`scripts/<group>/<set>/`), naming the source file, and writes nothing;
  * the provider serves a script by its path and relies on that. It runs on a
  * temporary tree (`--sources`, `--out`), in a child node.
@@ -35,8 +36,8 @@ after(() => rmSync(work, { recursive: true, force: true }));
 
 let trees = 0;
 
-/** A tree holding `ga/core/a.js` with `@set` and `@group` as given; the run's result. */
-function generate(set: string, group: string) {
+/** A tree holding `ga/core/a.js` with `@script`, `@set` and `@group` as given; the run's result. */
+function generate(set: string, group: string, script = 'a') {
   trees += 1;
   const sources = join(work, `tree-${trees}`);
   mkdirSync(join(sources, 'ga', 'core'), { recursive: true });
@@ -44,8 +45,10 @@ function generate(set: string, group: string) {
     join(sources, 'ga', 'core', 'a.js'),
     [
       '/**',
-      ' * @summary Reads.',
-      ' * @returns A URI.',
+      ` * @script ${script}`,
+      ' * @description Reads. Returns a URI; stores nothing.',
+      ' * @input {"type": "object", "properties": {}}',
+      ' * @output {"type": "string"}',
       ' * @calls GetClass',
       ` * @set ${set}`,
       ` * @group ${group}`,
@@ -72,6 +75,14 @@ describe('the generator', () => {
     const run = generate('core', 'ga');
     assert.equal(run.status, 0, run.stderr);
     assert.ok(readFileSync(run.out, 'utf8').includes("name: 'a',"));
+  });
+
+  it('refuses a script whose @script is not its file name, naming the file', () => {
+    const run = generate('core', 'ga', 'b');
+    assert.notEqual(run.status, 0);
+    assert.ok(run.stderr.includes('scripts/ga/core/a.js'), run.stderr);
+    assert.ok(run.stderr.includes('@script'), run.stderr);
+    assert.equal(run.written, false);
   });
 
   it('refuses a script whose @set is not its directory’s, naming the file', () => {

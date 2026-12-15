@@ -1,13 +1,34 @@
 /**
- * @summary Builds the call graph of a corpus: which unit calls which —
- * PERFORM, CALL FUNCTION with a literal name, static method calls and the
- * calls of a class's own methods — read from the code of its units — and a
- * report's GET <node> event fed by its logical database's PUT_<node> form. A
- * target held in a variable (a dynamic call) is no edge; a call through an
- * instance reference is listed as unresolved.
- * @arg index string The URI of the corpus index the corpus script answered (index_uri).
- * @arg [development] string The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark.
- * @returns { graph_uri, overview_uri, nodes, edges, unresolved, stored_in, resources, next }: the URIs of the graph and of its overview, and counts. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, and outside_uri, the objects it calls but did not read, each with its slice (`<corpus> / call graph of <TYPE> <OBJECT>`: JSON { object, units, calls, called_by }, its calls and the calls to it, unresolved ones marked) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units }, whole; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
+ * @script call-graph
+ * @description Builds the call graph of a corpus from the code its resources
+ * hold: which unit calls which (PERFORM, CALL FUNCTION with a literal name,
+ * static and own method calls; a dynamic call is no edge). Returns the URIs
+ * of the graph and of its overview, with counts; stores the graph, its
+ * overview and a slice per object in session resources.
+ * @input {
+ *   "type": "object",
+ *   "description": "Builds the call graph of a corpus: which unit calls which — PERFORM, CALL FUNCTION with a literal name, static method calls and the calls of a class's own methods — read from the code of its units — and a report's GET <node> event fed by its logical database's PUT_<node> form. A target held in a variable (a dynamic call) is no edge; a call through an instance reference is listed as unresolved.",
+ *   "properties": {
+ *     "index": {"type": "string", "description": "The URI of the corpus index the corpus script answered (index_uri)."},
+ *     "development": {"type": "string", "description": "The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark."}
+ *   },
+ *   "required": ["index"]
+ * }
+ * @output {
+ *   "type": "object",
+ *   "description": "The URIs of the graph and of its overview, and counts. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, and outside_uri, the objects it calls but did not read, each with its slice (`<corpus> / call graph of <TYPE> <OBJECT>`: JSON { object, units, calls, called_by }, its calls and the calls to it, unresolved ones marked) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units }, whole; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "properties": {
+ *     "graph_uri": {"type": "string"},
+ *     "overview_uri": {"type": "string"},
+ *     "nodes": {"type": "integer"},
+ *     "edges": {"type": "integer"},
+ *     "unresolved": {"type": "integer"},
+ *     "stored_in": {"type": "string"},
+ *     "resources": {"type": "array"},
+ *     "next": {"type": "array"}
+ *   },
+ *   "required": ["graph_uri", "overview_uri", "nodes", "edges", "unresolved", "stored_in", "resources", "next"]
+ * }
  * @calls ReadResource
  * @calls WriteResource
  * @set core

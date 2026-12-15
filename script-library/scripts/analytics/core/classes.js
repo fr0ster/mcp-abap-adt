@@ -1,16 +1,30 @@
 /**
- * @summary Reads classes and stores each one, structured, in resources of
- * this session: an overview per class — its description, package,
- * superclass, interfaces, friends, aliases, attributes, constants, types,
- * events and methods with their declarations and visibility, its local and
- * test classes, and which of the other given classes it uses and is used
- * by — each line pointing to the resource that holds its code; a resource
- * for the class definition, one for each method implementation, one for
- * each local class, local interface and test class, one for each
- * interface the classes implement, and an index for excerpt.
- * @arg classes array The class names to read, e.g. ["ZCL_A", "ZCL_B"].
- * @arg [name] string The name of the set, which starts the description of its index (default CLAS <first class> and N more).
- * @returns { stored_in, resources, next, not_read? }: resources lists every resource written, each { uri, holds } with one line saying what it holds — per class its overview first, then its definition, its method implementations, its local and test classes, its units for excerpt —, then the interfaces and the index; next says to read each class's overview and to find lines with excerpt. not_read names a class that could not be read, with SAP's words. The overview is plain text; every declaration in it carries its line in the definition resource, and every unit of code the URI of its resource.
+ * @script classes
+ * @description Reads classes and stores each one, structured, in session
+ * resources: an overview per class, its definition, method implementations,
+ * local and test classes, the interfaces it implements, and an index for
+ * excerpt. Returns the resources it wrote, each with what it holds, and the
+ * next steps; stores resources.
+ * @input {
+ *   "type": "object",
+ *   "description": "Reads classes and stores each one, structured, in resources of this session: an overview per class — its description, package, superclass, interfaces, friends, aliases, attributes, constants, types, events and methods with their declarations and visibility, its local and test classes, and which of the other given classes it uses and is used by — each line pointing to the resource that holds its code; a resource for the class definition, one for each method implementation, one for each local class, local interface and test class, one for each interface the classes implement, and an index for excerpt.",
+ *   "properties": {
+ *     "classes": {"type": "array", "items": {"type": "string"}, "description": "The class names to read, e.g. [\"ZCL_A\", \"ZCL_B\"]."},
+ *     "name": {"type": "string", "description": "The name of the set, which starts the description of its index (default CLAS <first class> and N more)."}
+ *   },
+ *   "required": ["classes"]
+ * }
+ * @output {
+ *   "type": "object",
+ *   "description": "Resources lists every resource written, each { uri, holds } with one line saying what it holds — per class its overview first, then its definition, its method implementations, its local and test classes, its units for excerpt —, then the interfaces and the index; next says to read each class's overview and to find lines with excerpt. not_read names a class that could not be read, with SAP's words. The overview is plain text; every declaration in it carries its line in the definition resource, and every unit of code the URI of its resource.",
+ *   "properties": {
+ *     "stored_in": {"type": "string"},
+ *     "resources": {"type": "array"},
+ *     "next": {"type": "array"},
+ *     "not_read": {"type": "array"}
+ *   },
+ *   "required": ["stored_in", "resources", "next"]
+ * }
  * @calls GetClass
  * @calls GetLocalDefinitions
  * @calls GetLocalTypes

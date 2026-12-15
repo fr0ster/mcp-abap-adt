@@ -2,16 +2,19 @@
  * The script library's provider (spec §4): `mcp-abap://library/<group>`,
  * a group's catalog (kind `catalog`), and `mcp-abap://library/<group>/<name>.js`,
  * a script of the server's set (kind `script`), which the model runs by its
- * URI. Only catalogs are listed. Everything is decided from the view when
+ * URI. Each catalog is listed, then each visible script of its group, the
+ * script's description its interface on one line (`scriptSignature`, from
+ * its typed header). Everything is decided from the view when
  * it is asked: a script is visible where every tool it calls is a
  * script's and where it can be run by its URI; a hidden script is neither
  * read nor named in its catalog, and a catalog with no visible script is
  * neither listed nor read.
  */
-import type {
-  ProviderEntry,
-  ProviderView,
-  ResourceProvider,
+import {
+  type ProviderEntry,
+  type ProviderView,
+  type ResourceProvider,
+  scriptSignature,
 } from '@mcp-abap-adt/lib/embeddable';
 import {
   catalogUri,
@@ -44,9 +47,9 @@ export function shippedLibrary(): {
 } {
   const scripts = SHIPPED_SCRIPTS.map((source): LibraryScript => {
     const header = parseHeader(source.code);
-    if ('missing' in header) {
+    if ('problems' in header) {
       throw new Error(
-        `The shipped script ${source.group}/${source.set}/${source.name}.js misses ${header.missing.join(', ')}`,
+        `The shipped script ${source.group}/${source.set}/${source.name}.js has a header that cannot be read: ${header.problems.join('; ')}`,
       );
     }
     return { ...source, header };
@@ -120,10 +123,29 @@ export function scriptLibraryProvider(
     );
   };
 
+  /** A script as it is listed and read: its interface on one line as its description. */
+  const scriptServed = (script: LibraryScript): Served =>
+    servedOf(
+      scriptUri(script),
+      'script',
+      scriptSignature(script.header.script),
+      script.code,
+      SCRIPT_MIME,
+    );
+  const scriptEntry = (script: LibraryScript): ProviderEntry =>
+    scriptServed(script).entry;
+
   return {
     prefix: LIBRARY_PREFIX,
     list: (view) =>
-      groups.flatMap((group) => catalog(group, view)?.entry ?? []),
+      groups.flatMap((group) => {
+        const listed = catalog(group, view);
+        if (listed === undefined) return [];
+        return [
+          listed.entry,
+          ...visibleIn(group, view).map((script) => scriptEntry(script)),
+        ];
+      }),
     read: (uri, view) => {
       if (!uri.startsWith(LIBRARY_PREFIX)) return undefined;
       const group = groups.find((each) => uri === catalogUri(each));
@@ -131,18 +153,10 @@ export function scriptLibraryProvider(
       const script = scripts.find(
         (each) => scriptUri(each) === uri && visible(each, view),
       );
-      return script === undefined
-        ? undefined
-        : servedOf(
-            uri,
-            'script',
-            script.header.summary,
-            script.code,
-            SCRIPT_MIME,
-          );
+      return script === undefined ? undefined : scriptServed(script);
     },
     instructionLines: (setKind) => [
-      '`ListResources` with query `library` lists the script library groups this server offers.',
+      "`ListResources` with query `library` lists the script library this server offers: each group's catalog, and each script with its interface on one line — its args with their types, and what it returns.",
       // The analysis chain, where the library holds its scripts for the set.
       ...(ANALYSIS_CHAIN.every((name) =>
         scripts.some(

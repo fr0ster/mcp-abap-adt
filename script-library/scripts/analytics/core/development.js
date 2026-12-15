@@ -1,17 +1,37 @@
 /**
- * @summary Computes a development and writes it as a resource: its
- * packages, namespace and transport requests, and its members — its own
- * objects, its enhancement implementations, and the standard sources it
- * modifies, each modification a block the Modification Assistant marked
- * with one of its requests. A mark whose request is not in the system (a
- * trace of a patch) is dropped; one of a request in the system that is not
- * the development's is listed at the boundary as a foreign modification.
- * @arg [root] object The object the development is around, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module); give this or packages.
- * @arg [packages] array The development's packages, each with its subpackages (default the root's main package; none for a standard root: SAP's packages are no development).
- * @arg [transports] array The development's transport requests (default those in the root's version history, where the set reads one).
- * @arg [namespace] string The development's namespace (default the root's: /NS/, Z or Y; none for standard).
- * @arg [name] string The development's name, which starts its resource's description (default the root, else the first package).
- * @returns { development_uri, members, boundary, markers, dropped_requests, gaps, stored_in, resources, next }: the URI of the development resource and its counts — members by kind (own, enhancement, modification), foreign modifications at the boundary, the marks found, counted and dropped by rule (not in the system, another development's), and the requests whose standard objects carry no counted modification (a patch: one entry per request, not a gap per object). The resource is JSON { name, development, members, boundary, markers, dropped_requests, requests_checked, request_entries, gaps }; give its URI to corpus, impact or a graph as development. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
+ * @script development
+ * @description Computes a development: its packages, namespace, transport
+ * requests and members (own objects, enhancement implementations,
+ * modifications of standard sources). Returns the URI of the development
+ * resource, with counts; stores it in a session resource.
+ * @input {
+ *   "type": "object",
+ *   "description": "Computes a development and writes it as a resource: its packages, namespace and transport requests, and its members — its own objects, its enhancement implementations, and the standard sources it modifies, each modification a block the Modification Assistant marked with one of its requests. A mark whose request is not in the system (a trace of a patch) is dropped; one of a request in the system that is not the development's is listed at the boundary as a foreign modification.",
+ *   "properties": {
+ *     "root": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"], "description": "The object the development is around, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module); give this or packages."},
+ *     "packages": {"type": "array", "items": {"type": "string"}, "description": "The development's packages, each with its subpackages (default the root's main package; none for a standard root: SAP's packages are no development)."},
+ *     "transports": {"type": "array", "items": {"type": "string"}, "description": "The development's transport requests (default those in the root's version history, where the set reads one)."},
+ *     "namespace": {"type": "string", "description": "The development's namespace (default the root's: /NS/, Z or Y; none for standard)."},
+ *     "name": {"type": "string", "description": "The development's name, which starts its resource's description (default the root, else the first package)."}
+ *   },
+ *   "anyOf": [{"required": ["root"]}, {"required": ["packages"]}]
+ * }
+ * @output {
+ *   "type": "object",
+ *   "description": "The URI of the development resource and its counts — members by kind (own, enhancement, modification), foreign modifications at the boundary, the marks found, counted and dropped by rule (not in the system, another development's), and the requests whose standard objects carry no counted modification (a patch: one entry per request, not a gap per object). The resource is JSON { name, development, members, boundary, markers, dropped_requests, requests_checked, request_entries, gaps }; give its URI to corpus, impact or a graph as development. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "properties": {
+ *     "development_uri": {"type": "string"},
+ *     "members": {"type": "object"},
+ *     "boundary": {"type": "integer"},
+ *     "markers": {"type": "object"},
+ *     "dropped_requests": {"type": "integer"},
+ *     "gaps": {"type": "integer"},
+ *     "stored_in": {"type": "string"},
+ *     "resources": {"type": "array"},
+ *     "next": {"type": "array"}
+ *   },
+ *   "required": ["development_uri", "members", "boundary", "markers", "dropped_requests", "gaps", "stored_in", "resources", "next"]
+ * }
  * @calls GetPackageContents
  * @calls GetPackage
  * @calls ReadTransportObjects

@@ -126,7 +126,7 @@ for (const set of SETS) {
       const server = new ClassesServer();
       await classesOf(set, server);
       const header = parseHeader(codeOf(set, 'classes'));
-      assert.ok(!('missing' in header), JSON.stringify(header));
+      assert.ok(!('problems' in header), JSON.stringify(header));
       const called = [...new Set(server.calls.map((call) => call.name))].sort();
       assert.deepEqual(called, [...header.calls].sort());
     });

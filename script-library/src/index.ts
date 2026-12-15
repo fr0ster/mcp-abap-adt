@@ -12,7 +12,7 @@ export {
   parseUse,
   type UseText,
 } from './catalog.js';
-export { parseHeader, type ScriptArg, type ScriptHeader } from './header.js';
+export { type LibraryHeader, parseHeader } from './header.js';
 export {
   type LibraryOptions,
   scriptLibraryProvider,

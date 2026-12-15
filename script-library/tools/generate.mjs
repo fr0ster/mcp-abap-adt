@@ -135,8 +135,14 @@ if (existsSync(SOURCES)) {
         }
         const code = readFileSync(join(setDir, file), 'utf8');
         // The provider serves a script by its path: its header must say
-        // the same group and set.
+        // the same name, group and set.
         const source = `scripts/${group}/${set}/${file}`;
+        const headerScript = headerTag(code, 'script');
+        if (headerScript !== name) {
+          fail(
+            `${source}: its @script is "${headerScript}", its file name says "${name}"`,
+          );
+        }
         const headerSet = headerTag(code, 'set');
         const headerGroup = headerTag(code, 'group');
         if (headerSet !== set) {

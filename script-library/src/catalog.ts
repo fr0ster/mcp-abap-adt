@@ -1,14 +1,19 @@
 /**
  * A group's catalog (spec §4): the group's use text (`USE.md`) and, for
- * each script the view may see, its section, URI, summary, args, result,
- * calls and the shallowest run the view allows. Plain code, no pattern.
+ * each script the view may see, its section and what its typed header
+ * declares — its interface on one line, description, args, what it returns
+ * —, its calls and the shallowest run the view allows. Generated from the
+ * headers; plain code, no pattern.
  */
 import {
+  memberTypeText,
   type ProviderSetKind,
   type ProviderView,
+  type ScriptSchema,
+  scriptSignature,
   uriRunnable,
 } from '@mcp-abap-adt/lib/embeddable';
-import type { ScriptHeader } from './header.js';
+import type { LibraryHeader } from './header.js';
 
 /**
  * A group's use text, read from its `USE.md`: an intro, which names no
@@ -30,7 +35,7 @@ export interface LibraryScript {
   readonly group: string;
   readonly set: 'core' | 'compact';
   readonly name: string;
-  readonly header: ScriptHeader;
+  readonly header: LibraryHeader;
   readonly code: string;
 }
 
@@ -161,14 +166,17 @@ export function visible(script: LibraryScript, view: ProviderView): boolean {
 }
 
 /**
- * The args of an example run: each required arg by name, an optional one
- * (`[name]`) left out. No value is filled in: a script reads the run's
- * bound of calls in flight from `mcp.parallelCalls`.
+ * The args of an example run: each required arg by name — where none is
+ * required, those of the first alternative the input names (`anyOf`). No
+ * value is filled in: a script reads the run's bound of calls in flight
+ * from `mcp.parallelCalls`.
  */
 function exampleArgs(script: LibraryScript): string {
-  const parts = script.header.args.flatMap((arg) =>
-    arg.optional === true ? [] : [arg.name],
-  );
+  const input = script.header.script.input;
+  const parts =
+    (input.required ?? []).length > 0
+      ? (input.required ?? [])
+      : (input.anyOf?.[0]?.required ?? []);
   return parts.length === 0 ? '{}' : `{ ${parts.join(', ')} }`;
 }
 
@@ -184,6 +192,27 @@ function exampleLine(script: LibraryScript, view: ProviderView): string {
   return `- Run from a script: \`mcp.call('${run}', ${input})\``;
 }
 
+/** An object schema's members, one line each: name, type, optional, description. */
+function memberLines(schema: ScriptSchema, indent: string): string[] {
+  return (schema.properties ?? []).map((property) => {
+    const optional = (schema.required ?? []).includes(property.name)
+      ? ''
+      : ', optional';
+    const words = property.schema.description;
+    return `${indent}- \`${property.name}\` (${memberTypeText(property.schema)}${optional})${words === undefined ? '' : `: ${words}`}`;
+  });
+}
+
+/** What a script returns, from its `@output`: its words and its members; absent, nothing. */
+function returnsLines(output: ScriptSchema | undefined): string[] {
+  if (output === undefined) return ['- Returns: nothing'];
+  const members = memberLines(output, '  ');
+  return [
+    `- Returns: ${output.description ?? memberTypeText(output)}`,
+    ...members,
+  ];
+}
+
 /** The block of one visible script: its heading, section and facts. */
 function scriptBlock(
   script: LibraryScript,
@@ -191,24 +220,30 @@ function scriptBlock(
   section: string | undefined,
 ): string {
   const { header } = script;
+  const input = header.script.input;
   const args =
-    header.args.length === 0
+    (input.properties ?? []).length === 0
       ? ['- Args: none']
-      : [
-          '- Args:',
-          ...header.args.map(
-            (arg) =>
-              `  - \`${arg.name}\` (${arg.type}${arg.optional === true ? ', optional' : ''}): ${arg.description}`,
-          ),
-        ];
+      : ['- Args:', ...memberLines(input, '  ')];
+  const alternatives = (input.anyOf ?? []).flatMap((alternative) =>
+    (alternative.required ?? []).length === 0
+      ? []
+      : [(alternative.required ?? []).join(' and ')],
+  );
   return [
     `## ${script.name}`,
     '',
     ...(section === undefined || section === '' ? [] : [section, '']),
     `- URI: \`${scriptUri(script)}\``,
-    `- Summary: ${header.summary}`,
+    `- Interface: \`${scriptSignature(header.script)}\``,
+    ...(input.description === undefined
+      ? []
+      : [`- What it does: ${input.description}`]),
     ...args,
-    `- Returns: ${header.returns}`,
+    ...(alternatives.length === 0
+      ? []
+      : [`- Give: ${alternatives.join(', or ')}`]),
+    ...returnsLines(header.script.output),
     `- Calls: ${header.calls.map((tool) => `\`${tool}\``).join(', ')}`,
     ...whenServed(header.callsWhenServed, view),
     exampleLine(script, view),

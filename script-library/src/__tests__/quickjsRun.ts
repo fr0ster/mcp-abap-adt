@@ -7,6 +7,10 @@
  * test sees which calls were in flight together.
  */
 import { readFileSync } from 'node:fs';
+import {
+  schemaProblems,
+  scriptArgsProblems,
+} from '@mcp-abap-adt/lib/embeddable';
 import { ScriptPump } from '../../../script-runs/src/runner/pump';
 import { QUICKJS_STACK_BYTES } from '../../../script-runs/src/runner/threads';
 import type {
@@ -99,23 +103,59 @@ export async function runScript(
     },
     bound,
   );
+  // A shipped script's run is checked against its typed header: args its
+  // @input refuses must make the script fail too (the server would refuse
+  // them before the run), and its answer must match its @output.
+  const shipped = SHIPPED.get(script);
+  const argsRefused =
+    shipped === undefined
+      ? []
+      : scriptArgsProblems(shipped.header.script, args);
   pump.start(script, JSON.stringify(args));
   const end = await ended;
   if (end.type === 'failed') {
     throw new Error(`the script failed: ${end.error.message}`);
   }
-  // Every run of a shipped script is checked against the answer contract.
-  if (SHIPPED_CODE.has(script)) {
-    const refusal = answerContractRefusal(end.result);
-    if (refusal !== undefined) {
-      throw new Error(`the answer breaks the contract: ${refusal}`);
+  if (shipped !== undefined) {
+    if (argsRefused.length > 0) {
+      throw new Error(
+        `the header's @input refuses args the script ran with: ${argsRefused.join('; ')}`,
+      );
+    }
+    const output = shipped.header.script.output;
+    if (output === undefined) {
+      if (end.result !== undefined) {
+        throw new Error(
+          'the header declares no @output, and the script returned a value',
+        );
+      }
+    } else {
+      const problems =
+        end.result === undefined
+          ? ['result: none returned']
+          : schemaProblems(output, end.result, 'result');
+      if (problems.length > 0) {
+        throw new Error(
+          `the answer does not match the header's @output: ${problems.join('; ')}`,
+        );
+      }
+    }
+    // A script that declares stored resources answers by the library's
+    // resource contract.
+    if ((output?.properties ?? []).some((each) => each.name === 'resources')) {
+      const refusal = answerContractRefusal(end.result);
+      if (refusal !== undefined) {
+        throw new Error(`the answer breaks the contract: ${refusal}`);
+      }
     }
   }
   return end.result;
 }
 
-/** The code of every shipped script: a run of one is checked against the contract. */
-const SHIPPED_CODE = new Set(shippedLibrary().scripts.map((each) => each.code));
+/** Every shipped script by its code: a run of one is checked against its header. */
+const SHIPPED = new Map(
+  shippedLibrary().scripts.map((each) => [each.code, each]),
+);
 
 /** A member of a JSON object, or `undefined`. */
 function memberOf(

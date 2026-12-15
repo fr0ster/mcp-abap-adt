@@ -1,13 +1,31 @@
 /**
- * @summary Takes excerpts of a corpus's code from its resources alone, never
- * reading SAP again: the lines of a unit or of an include by range, or every
- * line that holds a text, each line with its include and its line there.
- * With a text and neither unit nor include it searches every unit of the
- * corpus — the search of code already read.
- * @arg index string The URI of the corpus index the corpus script answered (index_uri).
- * @arg take array What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (`CLAS ZCL_X / method RUN`); include, an include's name or URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored.
- * @arg [format] string How the excerpts resource is written: json (the default) or lines — plain text, each excerpt a line `# <unit>` and then one line per line taken, `<INCLUDE>:<line> <text>` (`+<unit line> <text>` where no include is known), the shortest form to read or quote.
- * @returns { excerpts_uri, excerpts, lines, stored_in, resources, next }: the URI of the excerpts resource and its counts. The resource is JSON { corpus, index_uri, excerpts }, each excerpt { take, unit, lines: [{ unit_line, include, include_line, text }] }, or with format lines the plain text; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
+ * @script excerpt
+ * @description Takes excerpts of a corpus's code from its resources alone, by
+ * unit, include, line range or text, never reading SAP again. Returns the URI
+ * of the excerpts, with counts; stores them in a session resource.
+ * @input {
+ *   "type": "object",
+ *   "description": "Takes excerpts of a corpus's code from its resources alone, never reading SAP again: the lines of a unit or of an include by range, or every line that holds a text, each line with its include and its line there. With a text and neither unit nor include it searches every unit of the corpus — the search of code already read.",
+ *   "properties": {
+ *     "index": {"type": "string", "description": "The URI of the corpus index the corpus script answered (index_uri)."},
+ *     "take": {"type": "array", "items": {"type": "object", "properties": {"unit": {"type": "string"}, "include": {"type": "string"}, "from": {"type": "integer"}, "to": {"type": "integer"}, "pattern": {"type": "string"}}}, "description": "What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (`CLAS ZCL_X / method RUN`); include, an include's name or URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored."},
+ *     "format": {"enum": ["json", "lines"], "description": "How the excerpts resource is written: json (the default) or lines — plain text, each excerpt a line `# <unit>` and then one line per line taken, `<INCLUDE>:<line> <text>` (`+<unit line> <text>` where no include is known), the shortest form to read or quote."}
+ *   },
+ *   "required": ["index", "take"]
+ * }
+ * @output {
+ *   "type": "object",
+ *   "description": "The URI of the excerpts resource and its counts. The resource is JSON { corpus, index_uri, excerpts }, each excerpt { take, unit, lines: [{ unit_line, include, include_line, text }] }, or with format lines the plain text; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "properties": {
+ *     "excerpts_uri": {"type": "string"},
+ *     "excerpts": {"type": "integer"},
+ *     "lines": {"type": "integer"},
+ *     "stored_in": {"type": "string"},
+ *     "resources": {"type": "array"},
+ *     "next": {"type": "array"}
+ *   },
+ *   "required": ["excerpts_uri", "excerpts", "lines", "stored_in", "resources", "next"]
+ * }
  * @calls ReadResource
  * @calls WriteResource
  * @set core

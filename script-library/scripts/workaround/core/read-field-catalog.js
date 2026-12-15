@@ -1,17 +1,36 @@
 /**
- * @summary Reads the field catalog of tables, structures and database
- * views: each field's offset, domain, check table, internal type and
- * lengths, conversion exit, labels and fixed values — what the resolved
- * field list of GetDdicFields does not state — added to that list. The
- * field list comes from GetDdicFields where it is served, read for every
- * object side by side; the rest from DDIF_FIELDINFO_GET with DO_NOT_WRITE
- * (it writes nothing), called inside a temporary helper class it creates in
- * $TMP, runs and deletes at the end, also when a step failed.
- * @arg objects string[] The tables, structures or database views.
- * @arg [language] string The one-letter SAP language key of the labels and fixed value texts (default the logon language).
- * @arg [package] string The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
- * @arg [transport] string The transport request for a package that is not local.
- * @returns { stored_in, resources, next, counts, stored, refused?, class_name, deleted }: the result, JSON { objects: [{ name, object_type?, description?, fields: [{ name, key?, data_element?, type?, length?, decimals?, include?, level?, text?, position, offset, domain?, check_table?, internal_type, internal_length, output_length, reference?, conversion_exit?, lowercase?, labels?, fixed_values? }], includes? } or { name, missing }], class_name, deleted }: per object its fields in order, the list's facts with the catalog's added (labels short, medium, long and heading; fixed values each { low, high?, text }); missing says why an object has no catalog. It is stored unit by unit, each object's field catalog a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
+ * @script read-field-catalog
+ * @description Reads the field catalog of tables, structures and database
+ * views (offsets, domains, check tables, internal types, labels, fixed
+ * values) through a temporary helper class it deletes. Returns the index of
+ * the stored result with counts and the helper class; stores each object's
+ * catalog in a session resource.
+ * @input {
+ *   "type": "object",
+ *   "description": "Reads the field catalog of tables, structures and database views: each field's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed values — what the resolved field list of GetDdicFields does not state — added to that list. The field list comes from GetDdicFields where it is served, read for every object side by side; the rest from DDIF_FIELDINFO_GET with DO_NOT_WRITE (it writes nothing), called inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed.",
+ *   "properties": {
+ *     "objects": {"type": "array", "items": {"type": "string"}, "description": "The tables, structures or database views."},
+ *     "language": {"type": "string", "description": "The one-letter SAP language key of the labels and fixed value texts (default the logon language)."},
+ *     "package": {"type": "string", "description": "The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package)."},
+ *     "transport": {"type": "string", "description": "The transport request for a package that is not local."}
+ *   },
+ *   "required": ["objects"]
+ * }
+ * @output {
+ *   "type": "object",
+ *   "description": "The result, JSON { objects: [{ name, object_type?, description?, fields: [{ name, key?, data_element?, type?, length?, decimals?, include?, level?, text?, position, offset, domain?, check_table?, internal_type, internal_length, output_length, reference?, conversion_exit?, lowercase?, labels?, fixed_values? }], includes? } or { name, missing }], class_name, deleted }: per object its fields in order, the list's facts with the catalog's added (labels short, medium, long and heading; fixed values each { low, high?, text }); missing says why an object has no catalog. It is stored unit by unit, each object's field catalog a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "properties": {
+ *     "stored_in": {"type": "string"},
+ *     "resources": {"type": "array"},
+ *     "next": {"type": "array"},
+ *     "counts": {"type": "object"},
+ *     "stored": {"type": "integer"},
+ *     "refused": {"type": "array"},
+ *     "class_name": {"type": "string"},
+ *     "deleted": {"type": "boolean"}
+ *   },
+ *   "required": ["stored_in", "resources", "next", "counts", "stored", "class_name", "deleted"]
+ * }
  * @calls CreateClass
  * @calls UpdateClass
  * @calls ActivateClass

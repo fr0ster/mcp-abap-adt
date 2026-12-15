@@ -1,6 +1,7 @@
 /**
- * The library script header (spec §4): the `@` lines of a script's leading
- * `/** … *\/` block, read by plain code.
+ * The library script header (spec §4): the script's typed header (lib's
+ * `parseScriptHeader`) and the library's own tags — `@calls`, `@set`,
+ * `@group` —, read by plain code.
  *
  * Runs in the unit suite: nothing leaves the process.
  */
@@ -10,12 +11,16 @@ import { parseHeader } from '../index';
 
 const FULL = [
   '/**',
-  ' * @summary Reads the classes of a package.',
-  ' * @arg package string The package whose classes are read',
-  ' * @arg parallel number How many session keys the script uses',
-  ' * @returns The URI of the index resource and the counts.',
+  ' * @script classes',
+  ' * @description Reads the classes of a package. Returns the URI of the',
+  ' * index resource and the counts; stores resources.',
+  ' * @input {"type": "object", "properties": {',
+  ' *   "package": {"type": "string", "description": "The package whose classes are read"}',
+  ' * }, "required": ["package"]}',
+  ' * @output {"type": "object", "properties": {"index_uri": {"type": "string"}}}',
   ' * @calls GetClass',
   ' * @calls GetPackageContents',
+  ' * @calls [GetSqlQuery]',
   ' * @set core',
   ' * @group analytics',
   ' */',
@@ -30,142 +35,64 @@ function without(tag: string): string {
 }
 
 describe('parseHeader', () => {
-  it('parses a full header', () => {
-    assert.deepEqual(parseHeader(FULL), {
-      summary: 'Reads the classes of a package.',
-      args: [
-        {
-          name: 'package',
+  it('parses a full header: the typed interface and the library tags', () => {
+    const header = parseHeader(FULL);
+    assert.ok(!('problems' in header), JSON.stringify(header));
+    assert.equal(header.script.name, 'classes');
+    assert.equal(
+      header.script.description,
+      'Reads the classes of a package. Returns the URI of the index resource and the counts; stores resources.',
+    );
+    assert.deepEqual(header.script.inputSource, {
+      type: 'object',
+      properties: {
+        package: {
           type: 'string',
           description: 'The package whose classes are read',
         },
-        {
-          name: 'parallel',
-          type: 'number',
-          description: 'How many session keys the script uses',
-        },
-      ],
-      returns: 'The URI of the index resource and the counts.',
-      calls: ['GetClass', 'GetPackageContents'],
-      callsWhenServed: [],
-      set: 'core',
-      group: 'analytics',
+      },
+      required: ['package'],
     });
+    assert.deepEqual(header.calls, ['GetClass', 'GetPackageContents']);
+    assert.deepEqual(header.callsWhenServed, ['GetSqlQuery']);
+    assert.equal(header.set, 'core');
+    assert.equal(header.group, 'analytics');
   });
 
-  it('names each missing tag', () => {
-    for (const tag of ['summary', 'returns', 'calls', 'set', 'group']) {
-      assert.deepEqual(parseHeader(without(tag)), { missing: [tag] }, tag);
-    }
-    assert.deepEqual(parseHeader(without('summary').replace('@set', 'x')), {
-      missing: ['summary', 'set'],
+  it('names a missing library tag', () => {
+    assert.deepEqual(parseHeader(without('calls')), {
+      problems: ['@calls is missing'],
     });
-  });
-
-  it('takes a script without args', () => {
-    const parsed = parseHeader(without('arg'));
-    assert.ok(!('missing' in parsed));
-    assert.deepEqual(parsed.args, []);
-  });
-
-  it('names a set that is neither core nor compact, and an arg without a description', () => {
+    assert.deepEqual(parseHeader(without('group')), {
+      problems: ['@group is missing'],
+    });
     assert.deepEqual(parseHeader(FULL.replace('@set core', '@set full')), {
-      missing: ['set'],
+      problems: ['@set must be core or compact'],
     });
     assert.deepEqual(
-      parseHeader(
-        FULL.replace(
-          '@arg package string The package whose classes are read',
-          '@arg package string',
-        ),
-      ),
-      { missing: ['arg'] },
+      parseHeader(FULL.replace('@calls [GetSqlQuery]', '@calls []')),
+      {
+        problems: ['@calls is missing'],
+      },
     );
   });
 
-  it('keeps a multi-word arg description, and a continued line', () => {
-    const parsed = parseHeader(
-      FULL.replace(
-        ' * @returns The URI',
-        ' * @returns The URI\n *   of the index resource,\n * and then',
-      ),
-    );
-    assert.ok(!('missing' in parsed));
-    assert.equal(
-      parsed.args[0]?.description,
-      'The package whose classes are read',
-    );
-    assert.equal(
-      parsed.returns,
-      'The URI of the index resource, and then of the index resource and the counts.',
-    );
-  });
-
-  it('reads an arg in brackets as optional, and refuses empty brackets', () => {
-    const parsed = parseHeader(
-      FULL.replace('@arg parallel number', '@arg [parallel] number'),
-    );
-    assert.ok(!('missing' in parsed));
-    assert.deepEqual(parsed.args[1], {
-      name: 'parallel',
-      type: 'number',
-      description: 'How many session keys the script uses',
-      optional: true,
+  it('passes on the typed header’s problems, and names a script without one', () => {
+    assert.deepEqual(parseHeader(without('input')), {
+      problems: ['@input is missing'],
     });
-    assert.equal('optional' in (parsed.args[0] ?? {}), false);
-    assert.deepEqual(
-      parseHeader(FULL.replace('@arg parallel number', '@arg [] number')),
-      { missing: ['arg'] },
-    );
-  });
-
-  it('reads a tool in brackets as one called only where served, and needs one called always', () => {
-    const parsed = parseHeader(
-      FULL.replace(
-        ' * @calls GetClass',
-        ' * @calls GetClass\n * @calls [GetSqlQuery]',
-      ),
-    );
-    assert.ok(!('missing' in parsed));
-    assert.deepEqual(parsed.calls, ['GetClass', 'GetPackageContents']);
-    assert.deepEqual(parsed.callsWhenServed, ['GetSqlQuery']);
-    assert.deepEqual(
-      parseHeader(
-        FULL.replace(' * @calls GetClass', ' * @calls [GetClass]').replace(
-          ' * @calls GetPackageContents',
-          ' * @calls [GetPackageContents]',
-        ),
-      ),
-      { missing: ['calls'] },
-    );
-    assert.deepEqual(
-      parseHeader(
-        FULL.replace(' * @calls GetClass', ' * @calls GetClass\n * @calls []'),
-      ),
-      { missing: ['calls'] },
-    );
-  });
-
-  it('reads only the leading block, after white space', () => {
-    assert.ok(!('missing' in parseHeader(`\n\n  ${FULL}`)));
-    const later = `const x = 1;\n${FULL}`;
-    assert.deepEqual(parseHeader(later), {
-      missing: ['summary', 'returns', 'calls', 'set', 'group'],
+    assert.deepEqual(parseHeader('return 1'), {
+      problems: ['no typed header (@script)'],
+    });
+    const old = FULL.replace(' * @script classes\n', '');
+    assert.deepEqual(parseHeader(old), {
+      problems: ['no typed header (@script)'],
     });
   });
 
-  it('has everything missing in a file without a leading block', () => {
-    for (const code of [
-      '',
-      "mcp.call('GetClass', {});",
-      '/* @summary not a doc block */',
-      '/** @summary never closed',
-    ]) {
-      assert.deepEqual(
-        parseHeader(code),
-        { missing: ['summary', 'returns', 'calls', 'set', 'group'] },
-        code,
-      );
-    }
+  it('a script without @output returns nothing', () => {
+    const header = parseHeader(without('output'));
+    assert.ok(!('problems' in header));
+    assert.equal(header.script.output, undefined);
   });
 });

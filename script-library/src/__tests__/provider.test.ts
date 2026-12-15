@@ -99,7 +99,7 @@ describe('the script library: what a view serves', () => {
     const empty = scriptLibraryProvider({ scripts: [], useTexts: {} });
     for (const setKind of ['core', 'compact'] as const) {
       assert.deepEqual(empty.instructionLines?.(setKind), [
-        '`ListResources` with query `library` lists the script library groups this server offers.',
+        "`ListResources` with query `library` lists the script library this server offers: each group's catalog, and each script with its interface on one line — its args with their types, and what it returns.",
       ]);
       // The shipped library holds the analysis chain: its line names it.
       const lines = scriptLibraryProvider().instructionLines?.(setKind) ?? [];
@@ -120,7 +120,10 @@ describe('the script library: what a view serves', () => {
     const coreA = provider.read(A_URI, core);
     assert.ok(coreA !== undefined);
     assert.equal(coreA.entry.kind, 'script');
-    assert.equal(coreA.entry.description, 'Reads the classes.');
+    assert.equal(
+      coreA.entry.description,
+      'a(scope: string, parallel: number) → Reads the classes. Returns a resource URI; stores nothing.',
+    );
     assert.equal(coreA.text, SCRIPTS[0]?.code);
     assert.equal(provider.read(B_URI, core)?.text, SCRIPTS[1]?.code);
     const coreCatalog = catalogOf(core);
@@ -143,28 +146,42 @@ describe('the script library: what a view serves', () => {
     );
   });
 
-  it('lists catalogs only: one per group with a visible script', async () => {
+  it('lists each catalog, then each visible script of its group with its interface on one line', async () => {
     const view = await viewOf();
     assert.deepEqual(
       provider.list(view).map((entry) => [entry.uri, entry.kind]),
-      [[CATALOG_URI, 'catalog']],
+      [
+        [CATALOG_URI, 'catalog'],
+        [A_URI, 'script'],
+        [B_URI, 'script'],
+      ],
     );
     const { client } = await clientFor();
     try {
       const listed = await client.call('ListResources', { query: 'library' });
       assert.equal(listed.isError, false);
-      const [catalog] = provider.list(view);
-      assert.ok(catalog !== undefined);
-      // The listing holds the catalog alone, as the provider lists it.
-      assert.deepEqual(listed.payload.resources, [
-        {
-          uri: CATALOG_URI,
-          description: catalog.description,
-          kind: 'catalog',
+      // The listing holds what the provider lists, the scripts described
+      // by their interface on one line.
+      assert.deepEqual(
+        listed.payload.resources,
+        provider.list(view).map((entry) => ({
+          uri: entry.uri,
+          description: entry.description,
+          kind: entry.kind,
           scope: 'provider',
-          bytes: catalog.bytes,
-        },
-      ]);
+          bytes: entry.bytes,
+        })),
+      );
+      assert.deepEqual(
+        provider
+          .list(view)
+          .filter((entry) => entry.kind === 'script')
+          .map((entry) => entry.description),
+        [
+          'a(scope: string, parallel: number) → Reads the classes. Returns a resource URI; stores nothing.',
+          'b(scope: string) → Reads the programs. Returns a resource URI; stores nothing.',
+        ],
+      );
     } finally {
       await client.close();
     }
@@ -192,7 +209,13 @@ describe('the script library: what a view serves', () => {
     assert.ok(a.includes(`\`${A_URI}\``));
     assert.ok(a.includes('Reads the classes.'));
     assert.ok(a.includes('`scope` (string): What the script reads'));
-    assert.ok(a.includes('A resource URI.'));
+    assert.ok(
+      a.includes(
+        '- Interface: `a(scope: string, parallel: number) → Reads the classes. Returns a resource URI; stores nothing.`',
+      ),
+      a,
+    );
+    assert.ok(a.includes('- Returns: A resource URI.'), a);
     assert.ok(a.includes('`GetClass`'));
     const composition = blockOf(text, 'composition: a, b');
     assert.ok(composition.includes(COMPOSITION));
@@ -229,6 +252,7 @@ describe('the script library under a view that denies GetClass to scripts', () =
       // b still runs by its URI: the refusal is a's alone.
       const start = client.call('RunScript', {
         script_uri: B_URI,
+        args: { scope: 'X' },
         wait: false,
       });
       const top = await running(s, 0);
@@ -291,11 +315,14 @@ describe('the script library: the example follows the view', () => {
   it('leaves an optional arg out of the example, parallel among them', async () => {
     const code = [
       '/**',
-      ' * @summary Reads a scope.',
-      ' * @arg package string The package to read',
-      ' * @arg [objects] array The objects to read instead',
-      ' * @arg [parallel] number How many session keys it uses',
-      ' * @returns A resource URI.',
+      ' * @script c',
+      ' * @description Reads a scope. Returns a resource URI; stores nothing.',
+      ' * @input {"type": "object", "properties": {',
+      ' *   "package": {"type": "string", "description": "The package to read"},',
+      ' *   "objects": {"type": "array", "description": "The objects to read instead"},',
+      ' *   "parallel": {"type": "number", "description": "How many session keys it uses"}',
+      ' * }, "required": ["package"]}',
+      ' * @output {"type": "string", "description": "A resource URI."}',
       ' * @calls GetClass',
       ' * @set core',
       ' * @group gc',
@@ -303,7 +330,7 @@ describe('the script library: the example follows the view', () => {
       "await mcp.call('GetClass', {});",
     ].join('\n');
     const header = parseHeader(code);
-    assert.ok(!('missing' in header));
+    assert.ok(!('problems' in header));
     const own = scriptLibraryProvider({
       scripts: [{ group: 'gc', set: 'core', name: 'c', header, code }],
       useTexts: {},
@@ -364,8 +391,10 @@ describe('the script library: the example follows the view', () => {
 describe('the script library: a tool called only where served', () => {
   const code = [
     '/**',
-    ' * @summary Reads a scope.',
-    ' * @returns A resource URI.',
+    ' * @script d',
+    ' * @description Reads a scope. Returns a resource URI; stores nothing.',
+    ' * @input {"type": "object", "properties": {}}',
+    ' * @output {"type": "string", "description": "A resource URI."}',
     ' * @calls GetClass',
     ' * @calls [GetSqlQuery]',
     ' * @set core',
@@ -374,7 +403,7 @@ describe('the script library: a tool called only where served', () => {
     "await mcp.call('GetClass', {});",
   ].join('\n');
   const header = parseHeader(code);
-  assert.ok(!('missing' in header));
+  assert.ok(!('problems' in header));
   const own = scriptLibraryProvider({
     scripts: [{ group: 'gd', set: 'core', name: 'd', header, code }],
     useTexts: {},

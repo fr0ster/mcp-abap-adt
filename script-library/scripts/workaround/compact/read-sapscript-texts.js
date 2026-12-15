@@ -1,15 +1,35 @@
 /**
- * @summary Reads SAPscript texts (standard texts of SO10, the long texts of
- * documents and master data), which no tool reads: each text's header and
- * lines with READ_TEXT, inside a temporary helper class it creates in $TMP,
- * runs and deletes at the end, also when a step failed. A text named with a
- * * pattern, or without its language, is first looked up in the text
- * headers (STXH) with the SQL read where the server serves it (no class is
- * created when none matches), else by the helper class itself.
- * @arg texts object[] The texts, each { object, name, id, language? }: the text object (TEXT for a standard text), the text name (a * pattern finds every matching one), the text ID (ST for a standard text) and a one-letter SAP language key (absent: every language).
- * @arg [package] string The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
- * @arg [transport] string The transport request for a package that is not local.
- * @returns { stored_in, resources, next, counts, stored, refused?, route?, class_name?, deleted? }: the result, JSON { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read; route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted. It is stored unit by unit, each text a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
+ * @script read-sapscript-texts
+ * @description Reads SAPscript texts (standard texts, long texts) with their
+ * headers and lines, through a temporary helper class it deletes. Returns the
+ * index of the stored result with counts, the route and the helper class;
+ * stores each text in a session resource.
+ * @input {
+ *   "type": "object",
+ *   "description": "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which no tool reads: each text's header and lines with READ_TEXT, inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. A text named with a * pattern, or without its language, is first looked up in the text headers (STXH) with the SQL read where the server serves it (no class is created when none matches), else by the helper class itself.",
+ *   "properties": {
+ *     "texts": {"type": "array", "items": {"type": "object", "properties": {"object": {"type": "string"}, "name": {"type": "string"}, "id": {"type": "string"}, "language": {"type": "string"}}, "required": ["object", "name", "id"]}, "description": "The texts, each { object, name, id, language? }: the text object (TEXT for a standard text), the text name (a * pattern finds every matching one), the text ID (ST for a standard text) and a one-letter SAP language key (absent: every language)."},
+ *     "package": {"type": "string", "description": "The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package)."},
+ *     "transport": {"type": "string", "description": "The transport request for a package that is not local."}
+ *   },
+ *   "required": ["texts"]
+ * }
+ * @output {
+ *   "type": "object",
+ *   "description": "The result, JSON { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read; route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted. It is stored unit by unit, each text a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "properties": {
+ *     "stored_in": {"type": "string"},
+ *     "resources": {"type": "array"},
+ *     "next": {"type": "array"},
+ *     "counts": {"type": "object"},
+ *     "stored": {"type": "integer"},
+ *     "refused": {"type": "array"},
+ *     "route": {"type": "string"},
+ *     "class_name": {"type": "string"},
+ *     "deleted": {"type": "boolean"}
+ *   },
+ *   "required": ["stored_in", "resources", "next", "counts", "stored"]
+ * }
  * @calls HandlerCreate
  * @calls HandlerLock
  * @calls HandlerUpdate

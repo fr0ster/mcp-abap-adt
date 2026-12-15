@@ -59,7 +59,7 @@ function codeOf(set: SetName, name: string): string {
 /** The tools `analytics/<set>/<name>.js` declares in `@calls`. */
 function declared(set: SetName, name: string): string[] {
   const header = parseHeader(codeOf(set, name));
-  assert.ok(!('missing' in header), JSON.stringify(header));
+  assert.ok(!('problems' in header), JSON.stringify(header));
   return [...header.calls, ...header.callsWhenServed].sort();
 }
 

@@ -1,20 +1,40 @@
 /**
- * @summary Reads background jobs (SM37) and their job logs, which no tool
- * reads: the jobs from the job table TBTCO, by name (a * pattern), start
- * date, user and status, or as named; then each job's log lines with
- * BP_JOBLOG_READ, inside a temporary helper class it creates in $TMP, runs
- * and deletes at the end, also when a step failed. The job list is read
- * with the SQL read where the server serves it (no class is created when
- * no job matches), else by the helper class itself.
- * @arg [jobs] object[] The jobs, each { name, count }: the job name and its job count, as SM37 shows them.
- * @arg [name] string A job name, or a pattern with * for any characters; every run of the matching jobs is read.
- * @arg [from] string The earliest start date, YYYY-MM-DD.
- * @arg [to] string The latest start date, YYYY-MM-DD.
- * @arg [user] string The user who scheduled the job.
- * @arg [status] string The job status letters to keep: P scheduled, S released, Y ready, R active, F finished, A cancelled (for example FA).
- * @arg [package] string The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
- * @arg [transport] string The transport request for a package that is not local.
- * @returns { stored_in, resources, next, counts, stored, refused?, route?, class_name?, deleted? }: the result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; route is sql+helper-class or helper-class; class_name is the helper class, deleted. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.
+ * @script read-job-logs
+ * @description Reads background jobs (SM37) and their job logs, through the
+ * SQL read or a temporary helper class it deletes. Returns the index of the
+ * stored result with counts, the route and the helper class; stores each job
+ * with its log in a session resource.
+ * @input {
+ *   "type": "object",
+ *   "description": "Reads background jobs (SM37) and their job logs, which no tool reads: the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named; then each job's log lines with BP_JOBLOG_READ, inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. The job list is read with the SQL read where the server serves it (no class is created when no job matches), else by the helper class itself.",
+ *   "properties": {
+ *     "jobs": {"type": "array", "items": {"type": "object", "properties": {"name": {"type": "string"}, "count": {"type": "string"}}, "required": ["name", "count"]}, "description": "The jobs, each { name, count }: the job name and its job count, as SM37 shows them."},
+ *     "name": {"type": "string", "description": "A job name, or a pattern with * for any characters; every run of the matching jobs is read."},
+ *     "from": {"type": "string", "description": "The earliest start date, YYYY-MM-DD."},
+ *     "to": {"type": "string", "description": "The latest start date, YYYY-MM-DD."},
+ *     "user": {"type": "string", "description": "The user who scheduled the job."},
+ *     "status": {"type": "string", "description": "The job status letters to keep: P scheduled, S released, Y ready, R active, F finished, A cancelled (for example FA)."},
+ *     "package": {"type": "string", "description": "The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package)."},
+ *     "transport": {"type": "string", "description": "The transport request for a package that is not local."}
+ *   },
+ *   "anyOf": [{"required": ["jobs"]}, {"required": ["name"]}]
+ * }
+ * @output {
+ *   "type": "object",
+ *   "description": "The result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; route is sql+helper-class or helper-class; class_name is the helper class, deleted. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "properties": {
+ *     "stored_in": {"type": "string"},
+ *     "resources": {"type": "array"},
+ *     "next": {"type": "array"},
+ *     "counts": {"type": "object"},
+ *     "stored": {"type": "integer"},
+ *     "refused": {"type": "array"},
+ *     "route": {"type": "string"},
+ *     "class_name": {"type": "string"},
+ *     "deleted": {"type": "boolean"}
+ *   },
+ *   "required": ["stored_in", "resources", "next", "counts", "stored"]
+ * }
  * @calls HandlerCreate
  * @calls HandlerLock
  * @calls HandlerUpdate

@@ -1,22 +1,46 @@
 /**
- * @summary Reads the ABAP code of a package, of a list of objects, or of
- * everything a root object reaches by its static references, unit by unit
- * into resources: the code of each method (a local class's too), event
- * block, FORM and function module, a resource per object with its outline
- * and the list of its units, the dynamic-call candidates, and an index of
- * the objects.
- * @arg package string The package whose objects are read; give this, objects, transport, root or development.
- * @arg [objects] array Instead of package, the objects to read, each { type, name }: type CLAS, INTF, PROG or FUGR (or CLAS/OC, INTF/OI, PROG/P, FUGR/F).
- * @arg [transport] string Instead of package, a transport request (or task): its objects are the corpus — one development. An entry for a part of a class reads the class; one for a function module, its function group.
- * @arg [root] object Instead of package, the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.
- * @arg [development] string The URI of a development (development.js's development_uri, or a corpus index with one). Alone: its objects are the corpus, with its modifications and enhancements. With root: the development the walk stays in. An object is inside when its package is in the hierarchy, or when it is in one of the requests and in the namespace.
- * @arg [packages] array With root and no development: the development's packages, each with its subpackages (default the root's main package; none for a standard root).
- * @arg [transports] array With root and no development: the development's transport requests (default those in the root's version history, where the set reads one).
- * @arg [namespace] string With root and no development: the development's namespace (default the root's: /NS/, Z or Y; none for standard).
- * @arg [depth] number With root: at most this many hops of references (0 reads the root alone); absent, the walk goes on inside the development until it finds no new object (for a standard root: the root, its logical database and what the root calls, and what the logical database calls as outlines).
- * @arg [subpackages] boolean With package: read its subpackages' objects too (default false).
- * @arg [name] string The corpus's name, which starts the description of its index, candidates and graphs (default DEVC <package>, or the first object).
- * @returns { index_uri, overview_uri, candidates_uri, objects, units, written, candidates, gaps, not_read, stored_in, resources, next }: the URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready.
+ * @script corpus
+ * @description Reads the ABAP code of a package, a list of objects, a
+ * transport, a development, or everything a root object reaches, unit by
+ * unit. Returns the URIs of the corpus index, its overview and the
+ * dynamic-call candidates, with counts; stores the code in session resources.
+ * @input {
+ *   "type": "object",
+ *   "description": "Reads the ABAP code of a package, of a list of objects, or of everything a root object reaches by its static references, unit by unit into resources: the code of each method (a local class's too), event block, FORM and function module, a resource per object with its outline and the list of its units, the dynamic-call candidates, and an index of the objects.",
+ *   "properties": {
+ *     "package": {"type": "string", "description": "The package whose objects are read; give this, objects, transport, root or development."},
+ *     "objects": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"]}, "description": "Instead of package, the objects to read, each { type, name }: type CLAS, INTF, PROG or FUGR (or CLAS/OC, INTF/OI, PROG/P, FUGR/F)."},
+ *     "transport": {"type": "string", "description": "Instead of package, a transport request (or task): its objects are the corpus — one development. An entry for a part of a class reads the class; one for a function module, its function group."},
+ *     "root": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"], "description": "Instead of package, the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read."},
+ *     "development": {"type": "string", "description": "The URI of a development (development.js's development_uri, or a corpus index with one). Alone: its objects are the corpus, with its modifications and enhancements. With root: the development the walk stays in. An object is inside when its package is in the hierarchy, or when it is in one of the requests and in the namespace."},
+ *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With root and no development: the development's packages, each with its subpackages (default the root's main package; none for a standard root)."},
+ *     "transports": {"type": "array", "items": {"type": "string"}, "description": "With root and no development: the development's transport requests (default those in the root's version history, where the set reads one)."},
+ *     "namespace": {"type": "string", "description": "With root and no development: the development's namespace (default the root's: /NS/, Z or Y; none for standard)."},
+ *     "depth": {"type": "integer", "description": "With root: at most this many hops of references (0 reads the root alone); absent, the walk goes on inside the development until it finds no new object (for a standard root: the root, its logical database and what the root calls, and what the logical database calls as outlines)."},
+ *     "subpackages": {"type": "boolean", "description": "With package: read its subpackages' objects too (default false)."},
+ *     "name": {"type": "string", "description": "The corpus's name, which starts the description of its index, candidates and graphs (default DEVC <package>, or the first object)."}
+ *   },
+ *   "anyOf": [{"required": ["package"]}, {"required": ["objects"]}, {"required": ["transport"]}, {"required": ["root"]}, {"required": ["development"]}]
+ * }
+ * @output {
+ *   "type": "object",
+ *   "description": "The URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready.",
+ *   "properties": {
+ *     "index_uri": {"type": "string"},
+ *     "overview_uri": {"type": "string"},
+ *     "candidates_uri": {"type": "string"},
+ *     "objects": {"type": "integer"},
+ *     "units": {"type": "integer"},
+ *     "written": {"type": "integer"},
+ *     "candidates": {"type": "integer"},
+ *     "gaps": {"type": "integer"},
+ *     "not_read": {"type": "integer"},
+ *     "stored_in": {"type": "string"},
+ *     "resources": {"type": "array"},
+ *     "next": {"type": "array"}
+ *   },
+ *   "required": ["index_uri", "overview_uri", "candidates_uri", "objects", "units", "written", "candidates", "gaps", "not_read", "stored_in", "resources", "next"]
+ * }
  * @calls HandlerGet
  * @calls HandlerGetPartial
  * @calls HandlerSystem

@@ -1,16 +1,38 @@
 /**
- * @summary The reverse dependency graph — the impact of a development: what
- * uses the objects of a corpus, or of a list of targets, and what uses
- * those, up to the full closure; each use with its using object, its
- * package, and the include, line and statement it is on.
- * @arg [index] string The URI of a corpus index (index_uri): the classes, interfaces, programs and function groups' function modules of its development are the targets (a standard object it read only to explain them — called, or an outline one step outside — is not). Give this or targets.
- * @arg [targets] array Instead of index, the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search).
- * @arg [development] string The URI of the development the walk stays in (development.js's development_uri, or a corpus index with one); default the index's, else the one around the first target, from packages, transports and namespace. A user inside it is followed to the closure; a user outside it is shown with its call site, and its own users are not searched.
- * @arg [packages] array Without development: the development's packages, each with its subpackages (default the first target's main package; none for a standard target).
- * @arg [transports] array Without development: the development's transport requests (default those in the first target's version history, where the set reads one).
- * @arg [namespace] string Without development: the development's namespace (default the first target's).
- * @arg [depth] number At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed).
- * @returns { graph_uri, targets, users, edges, gaps, boundary, stored_in, resources, next }: the URI of the graph resource and its counts. The graph is JSON { targets, development, nodes, edges, gaps, by_depth } (by_depth: the targets and users of each hop), each edge { target, user, package, include, line, statement }; read it with ReadResource. The judgement of the impact is the reader's. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.
+ * @script impact
+ * @description Builds the reverse dependency graph of a corpus or of targets:
+ * what uses them, up to the closure, each use with its call site. Returns the
+ * URI of the graph, with counts; stores it in a session resource.
+ * @input {
+ *   "type": "object",
+ *   "description": "The reverse dependency graph — the impact of a development: what uses the objects of a corpus, or of a list of targets, and what uses those, up to the full closure; each use with its using object, its package, and the include, line and statement it is on.",
+ *   "properties": {
+ *     "index": {"type": "string", "description": "The URI of a corpus index (index_uri): the classes, interfaces, programs and function groups' function modules of its development are the targets (a standard object it read only to explain them — called, or an outline one step outside — is not). Give this or targets."},
+ *     "targets": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"]}, "description": "Instead of index, the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search)."},
+ *     "development": {"type": "string", "description": "The URI of the development the walk stays in (development.js's development_uri, or a corpus index with one); default the index's, else the one around the first target, from packages, transports and namespace. A user inside it is followed to the closure; a user outside it is shown with its call site, and its own users are not searched."},
+ *     "packages": {"type": "array", "items": {"type": "string"}, "description": "Without development: the development's packages, each with its subpackages (default the first target's main package; none for a standard target)."},
+ *     "transports": {"type": "array", "items": {"type": "string"}, "description": "Without development: the development's transport requests (default those in the first target's version history, where the set reads one)."},
+ *     "namespace": {"type": "string", "description": "Without development: the development's namespace (default the first target's)."},
+ *     "depth": {"type": "integer", "description": "At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed)."}
+ *   },
+ *   "anyOf": [{"required": ["index"]}, {"required": ["targets"]}]
+ * }
+ * @output {
+ *   "type": "object",
+ *   "description": "The URI of the graph resource and its counts. The graph is JSON { targets, development, nodes, edges, gaps, by_depth } (by_depth: the targets and users of each hop), each edge { target, user, package, include, line, statement }; read it with ReadResource. The judgement of the impact is the reader's. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "properties": {
+ *     "graph_uri": {"type": "string"},
+ *     "targets": {"type": "integer"},
+ *     "users": {"type": "integer"},
+ *     "edges": {"type": "integer"},
+ *     "gaps": {"type": "integer"},
+ *     "boundary": {"type": "integer"},
+ *     "stored_in": {"type": "string"},
+ *     "resources": {"type": "array"},
+ *     "next": {"type": "array"}
+ *   },
+ *   "required": ["graph_uri", "targets", "users", "edges", "gaps", "boundary", "stored_in", "resources", "next"]
+ * }
  * @calls ReadResource
  * @calls GetWhereUsed
  * @calls DescribeByList

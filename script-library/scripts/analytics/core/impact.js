@@ -76,8 +76,13 @@ async function call(tool, input, key) {
   return JSON.parse(textOf(answer));
 }
 
-/** Runs `work(item, key)` over `items` on keys 0..parallel-1; results in order. */
-async function inLanes(items, work) {
+/**
+ * Runs `work(item, key)` over `items` on keys 0..parallel-1; results in
+ * order. `fromTop`: the lanes take the keys from the last down, so work
+ * started beside another lane set (which starts at key 0) meets it only
+ * when both need every key.
+ */
+async function inLanes(items, work, fromTop = false) {
   const results = new Array(items.length);
   let next = 0;
   const lane = async (key) => {
@@ -88,11 +93,33 @@ async function inLanes(items, work) {
     }
   };
   const lanes = [];
-  for (let key = 0; key < Math.min(parallel, items.length); key += 1) {
-    lanes.push(lane(key));
+  for (let at = 0; at < Math.min(parallel, items.length); at += 1) {
+    lanes.push(lane(fromTop ? parallel - 1 - at : at));
   }
   await Promise.all(lanes);
   return results;
+}
+
+/** The last session key: where work beside key 0's runs. With one key, key 0. */
+const lastKey = parallel - 1;
+
+/**
+ * Awaits every one of `promises` — work run side by side — and answers
+ * their values in order; when one failed, throws the error of the first
+ * that failed in that order, once all have ended: no partial answer.
+ */
+async function together(promises) {
+  const ended = await Promise.all(
+    promises.map((promise) =>
+      promise.then(
+        (value) => ({ value }),
+        (error) => ({ error }),
+      ),
+    ),
+  );
+  const failed = ended.find((each) => 'error' in each);
+  if (failed !== undefined) throw failed.error;
+  return ended.map((each) => each.value);
 }
 
 // ---- names and their objects ------------------------------------------------
@@ -315,28 +342,47 @@ async function transportObjects(number, key) {
  */
 async function developmentOf(root, given) {
   const namespace = given?.namespace !== undefined ? String(given.namespace).toUpperCase() : namespaceOf(root.name);
-  let packages;
-  if (Array.isArray(given?.packages)) {
-    packages = await hierarchyOf(given.packages.map((name) => String(name).toUpperCase()));
-  } else if (root.package !== undefined && namespace !== undefined) {
-    packages = await hierarchyOf([await mainPackageOf(root.package)]);
-  } else {
+  // The package hierarchy and the requests need nothing of each other: the
+  // two branches run side by side, the requests' on the keys from the top.
+  const packageBranch = async () => {
+    if (Array.isArray(given?.packages)) {
+      return hierarchyOf(given.packages.map((name) => String(name).toUpperCase()));
+    }
+    if (root.package !== undefined && namespace !== undefined) {
+      return hierarchyOf([await mainPackageOf(root.package)]);
+    }
     // A standard root (no namespace) has no development of its own: SAP's
     // packages are not one, so none is taken and no standard object is inside.
-    packages = new Set();
-  }
-  const transports = Array.isArray(given?.transports)
-    ? given.transports.map((number) => String(number).toUpperCase())
-    : await transportsOf(root);
+    return new Set();
+  };
+  const transportBranch = async () => {
+    const numbers = Array.isArray(given?.transports)
+      ? given.transports.map((number) => String(number).toUpperCase())
+      : await transportsOf(root);
+    const objects = await inLanes(
+      numbers,
+      async (number, key) => {
+        try {
+          return await transportObjects(number, key);
+        } catch (error) {
+          developmentGaps.push({ transport: number, code: 'transport_unread', message: String(error?.message ?? error) });
+          return [];
+        }
+      },
+      true,
+    );
+    return { numbers, objects };
+  };
+  const start = developmentGaps.length;
+  const [packages, { numbers: transports, objects: lists }] = await together([packageBranch(), transportBranch()]);
+  // The gaps in the order one branch after the other gives them: the
+  // packages' first, then the requests', whichever branch ended first.
+  const added = developmentGaps.splice(start);
+  developmentGaps.push(
+    ...added.filter((gap) => gap.package !== undefined),
+    ...added.filter((gap) => gap.package === undefined),
+  );
   const requested = new Set();
-  const lists = await inLanes(transports, async (number, key) => {
-    try {
-      return await transportObjects(number, key);
-    } catch (error) {
-      developmentGaps.push({ transport: number, code: 'transport_unread', message: String(error?.message ?? error) });
-      return [];
-    }
-  });
   for (const list of lists) {
     for (const object of list) requested.add(`${object.type} ${object.name}`);
   }
@@ -370,7 +416,7 @@ async function transportsOf(root) {
   const kind = kinds[root.type];
   if (kind === undefined) return [];
   try {
-    const read = await call('GetObjectVersions', { object_type: kind, object_name: root.name, detail: 'medium' }, 0);
+    const read = await call('GetObjectVersions', { object_type: kind, object_name: root.name, detail: 'medium' }, lastKey);
     return [
       ...new Set(
         (read.versions ?? [])

@@ -109,7 +109,7 @@ export const scriptSavedRun: Note = new Note(
  */
 export const scriptLongRun: Note = new Note(
   minted,
-  "A long read runs as one call that waits (wait absent), which ends with the run. The client's per-tool time limit bounds that call, and a call cut by it stops its run; work larger than that limit is split into runs (by root, package or objects) that each fit.",
+  "A call that waits (wait absent) ends with the run. The client's per-tool time limit bounds that wait, and a call cut by it stops its run; work larger than that limit is split into runs (by root, package or objects) that each fit.",
 );
 
 /**

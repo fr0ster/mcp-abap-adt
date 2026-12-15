@@ -127,7 +127,7 @@ function insideScript(view: ProviderView): string {
 
 function answersWhenEnded(runTools: readonly string[], one: string): string {
   const bound =
-    " A long read is one call that waits (`wait` absent) and answers when the run ended. The client's per-tool time limit bounds that call, and a call cut by it stops its run, so split work larger than that limit into runs (by root, package or objects) that each fit. After a run ended, read the resources it stored with ListResources and ReadResource, starting at the URI its answer names.";
+    " A call that waits (`wait` absent) answers when the run ended. The client's per-tool time limit bounds that wait, and a call cut by it stops its run, so split work larger than that limit into runs (by root, package or objects) that each fit. After a run ended, read the resources it stored with ListResources and ReadResource, starting at the URI its answer names.";
   const task = runTools.includes(one)
     ? ` For ${one}: where the client asks for background tasks, a run started with wait absent or true comes back as a task the client follows; otherwise the call waits.`
     : '';

@@ -278,7 +278,12 @@ describe('prompt descriptions carry no incidental literals and name no tool', ()
   );
 
   it('reads every binary and kind', () => {
-    assert.equal(listings.length, 36);
+    const kinds = TRANSPORTS.reduce(
+      (sum, transport) => sum + Object.keys(toolSets[transport]).length,
+      0,
+    );
+    // Each kind of each transport, listed for onprem, cloud and no system kind.
+    assert.equal(listings.length, kinds * 3);
     assert.ok(prompts.length > 150);
   });
 

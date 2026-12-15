@@ -554,8 +554,11 @@ What the server does with it:
 
 - **`WriteScript`** (and `WriteResource` with `kind: script`) keeps the script with its interface on
   one line as its description, `name(args: types) → description` — each arg with its type, an
-  enum's values, `?` after an optional one, `give a, or b` for alternatives —, and a given
-  `description` after it. `ListResources` shows that line. A typed header that cannot be read
+  enum's values, `?` after an optional one, `give a, or b` for alternatives; a long argument list
+  (above 120 characters) is written short: `{…}` for an object's members, a `string` argument by
+  its name alone —, and nothing else: the header is the one source of the interface, so a
+  `description` argument given with a typed script is ignored. A script without a typed header
+  keeps the `description` it was given. `ListResources` shows that line. A typed header that cannot be read
   refuses the write, `script_header_invalid`, naming each problem.
 - **`RunScript` and `RunScripts`** (compact `HandlerScriptRun`, `HandlerScriptRuns`), a script's own
   `RunScript` included, check the run's `args` against `@input` before anything starts, the

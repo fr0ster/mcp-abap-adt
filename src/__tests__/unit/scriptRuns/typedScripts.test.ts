@@ -68,7 +68,7 @@ async function server(tools: 'full' | 'compact' = 'full') {
 }
 
 describe('a typed script on the server', () => {
-  it('WriteScript keeps its interface on one line, and ListResources shows it', async () => {
+  it('WriteScript keeps its interface on one line alone, a given description ignored, and ListResources shows it', async () => {
     const { client } = await server();
     try {
       const written = await client.call('WriteScript', { script: TYPED });
@@ -89,7 +89,37 @@ describe('a typed script on the server', () => {
       const read = await client.call('ReadResource', {
         uri: described.payload.uri,
       });
-      assert.equal(read.payload.description, `${SIGNATURE} — my copy`);
+      assert.equal(read.payload.description, SIGNATURE);
+      const viaResource = await client.call('WriteResource', {
+        kind: 'script',
+        text: TYPED,
+        description: 'my copy',
+      });
+      const readBack = await client.call('ReadResource', {
+        uri: viaResource.payload.uri,
+      });
+      assert.equal(readBack.payload.description, SIGNATURE);
+    } finally {
+      await client.close();
+    }
+  });
+
+  it('a script without a header keeps the description it was given', async () => {
+    const { client } = await server();
+    try {
+      for (const [tool, args] of [
+        ['WriteScript', { script: 'return 1;', description: 'plain one' }],
+        [
+          'WriteResource',
+          { kind: 'script', text: 'return 2;', description: 'plain two' },
+        ],
+      ] as const) {
+        const written = await client.call(tool, args);
+        const read = await client.call('ReadResource', {
+          uri: written.payload.uri,
+        });
+        assert.equal(read.payload.description, args.description, tool);
+      }
     } finally {
       await client.close();
     }

@@ -74,24 +74,33 @@ function listingEntryOf(reference: ListedResource) {
   return { uri, ...descriptionOf(reference), kind, scope, bytes };
 }
 
+/** What a script's typed header does to the `description` argument, WriteResource's words. */
+const SCRIPT_NOTE_RESOURCE =
+  " For a kind script whose text has a typed header (@script) it is ignored: the header's interface line is the description.";
+
+/** The same, WriteScript's words. */
+const SCRIPT_NOTE_SCRIPT =
+  " Ignored when the script has a typed header (@script): the header's interface line is the description; without a header, this is it.";
+
 /** The `description` argument of WriteResource and WriteScript: printable text on one line. */
-function descriptionField() {
+function descriptionField(scriptNote = '') {
   return {
     description: z
       .string()
       .refine(isPrintableResourceText, { message: RESOURCE_DESCRIPTION_WORDS })
       .optional()
       .describe(
-        'A short summary of what the resource holds, such as an object or a part of it, in one line; shown in the resource listing.',
+        `A short summary of what the resource holds, such as an object or a part of it, in one line; shown in the resource listing.${scriptNote}`,
       ),
   };
 }
 
 /**
  * The description a script is kept with: where its text carries a typed
- * header (`@script`), its interface on one line (`scriptSignature`), the
- * given description after it; else the given one. A header that cannot be
- * read refuses the write (`script_header_invalid`), nothing written.
+ * header (`@script`), its interface on one line (`scriptSignature`) alone —
+ * the header is the one source of the interface, a given description is
+ * not kept —; else the given one. A header that cannot be read refuses the
+ * write (`script_header_invalid`), nothing written.
  */
 export function scriptDescription(
   text: string,
@@ -109,10 +118,7 @@ export function scriptDescription(
       ),
     );
   }
-  const signature = scriptSignature(header);
-  return description === undefined
-    ? signature
-    : `${signature} — ${description}`;
+  return scriptSignature(header);
 }
 
 /**
@@ -221,7 +227,7 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
         .max(127)
         .optional()
         .describe('The MIME type of the text.'),
-      ...descriptionField(),
+      ...descriptionField(SCRIPT_NOTE_RESOURCE),
     };
     const written = async (context: HandlerContext, input: ResourceInput) => {
       const described =
@@ -274,7 +280,7 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
             .describe(
               "The program's body, run as an async function when its uri is passed as script_uri.",
             ),
-          ...descriptionField(),
+          ...descriptionField(SCRIPT_NOTE_SCRIPT),
         }),
       },
       async (context, { script, description }) => {

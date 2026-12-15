@@ -165,6 +165,20 @@ describe('scriptSignature', () => {
     );
   });
 
+  it('writes a long argument list short: {…} for an object, a string by its name, enums and arrays kept', () => {
+    const read = header(
+      script([
+        '@script wide',
+        '@description Returns one.',
+        '@input {"type": "object", "properties": {"alpha_name": {"type": "string"}, "beta_name": {"type": "string"}, "gamma_name": {"type": "string"}, "delta_name": {"type": "string"}, "epsilon_name": {"type": "string"}, "root": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type"]}, "mode": {"enum": ["a", "b"]}, "names": {"type": "array", "items": {"type": "string"}}}, "required": ["alpha_name"]}',
+      ]),
+    );
+    assert.equal(
+      scriptSignature(read),
+      'wide(alpha_name, beta_name?, gamma_name?, delta_name?, epsilon_name?, root?: {…}, mode?: "a"|"b", names?: string[]) → Returns one.',
+    );
+  });
+
   it('names alternatives of which one must be given', () => {
     const read = header(
       script([

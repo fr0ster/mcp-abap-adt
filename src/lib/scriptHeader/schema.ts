@@ -299,7 +299,7 @@ export function schemaProblems(
 }
 
 /** One type of a property on one line: its enum, an array's items, an object's members. */
-function typeText(schema: ScriptSchema): string {
+function typeText(schema: ScriptSchema, short = false): string {
   if (schema.enum !== undefined) {
     return schema.enum.map((each) => JSON.stringify(each)).join('|');
   }
@@ -309,10 +309,11 @@ function typeText(schema: ScriptSchema): string {
     : types
         .map((type) => {
           if (type === 'array' && schema.items !== undefined) {
-            const item = typeText(schema.items);
+            const item = typeText(schema.items, short);
             return item.includes('|') ? `(${item})[]` : `${item}[]`;
           }
           if (type === 'object' && (schema.properties ?? []).length > 0) {
+            if (short) return '{…}';
             const names = (schema.properties ?? []).map((each) =>
               (schema.required ?? []).includes(each.name)
                 ? each.name
@@ -329,12 +330,30 @@ function typeText(schema: ScriptSchema): string {
  * An object schema's members on one line, as a signature's parameters:
  * `root?: { type, name }, depth?: number`, each required one without `?`;
  * an `anyOf` of required-only alternatives after them (`; give a, or b`).
+ * Above 120 characters it is written short: `root?: {…}`, a `string`
+ * member by its name alone.
  */
 export function membersText(schema: ScriptSchema): string {
-  const members = (schema.properties ?? []).map(
-    (property) =>
-      `${property.name}${(schema.required ?? []).includes(property.name) ? '' : '?'}: ${typeText(property.schema)}`,
-  );
+  const full = membersOf(schema, false);
+  return full.length > LONG_MEMBERS ? membersOf(schema, true) : full;
+}
+
+/** Members' text above this many characters is written short. */
+const LONG_MEMBERS = 120;
+
+/**
+ * `membersText`'s text, `short` or not. Short: an object's members are
+ * `{…}` and a plain `string` is left unwritten (a member with no type is a
+ * string); every enum, array and other type stays.
+ */
+function membersOf(schema: ScriptSchema, short: boolean): string {
+  const members = (schema.properties ?? []).map((property) => {
+    const mark = (schema.required ?? []).includes(property.name) ? '' : '?';
+    const type = typeText(property.schema, short);
+    return short && type === 'string'
+      ? `${property.name}${mark}`
+      : `${property.name}${mark}: ${type}`;
+  });
   const alternatives = (schema.anyOf ?? []).map(requiredOnly);
   const give =
     alternatives.length > 0 && alternatives.every((each) => each !== undefined)

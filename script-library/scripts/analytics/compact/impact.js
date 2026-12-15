@@ -1,7 +1,7 @@
 /**
  * @script impact
  * @description Reverse dependency graph of a corpus or targets: what uses them,
- * with call sites. Stores it in a session resource, returns its URI.
+ * with call sites; stores it in a session resource, returns its URI.
  * @input {
  *   "type": "object",
  *   "description": "The reverse dependency graph — the impact of a development: what uses the objects of a corpus, or of a list of targets, and what uses those, up to the full closure; each use with its using object, its package, and the include, line and statement it is on.",

@@ -1,7 +1,7 @@
 /**
  * @script dependency-graph
  * @description Builds the dependency graph of a corpus: which object uses
- * which. Stores it in a session resource and returns its URI, with counts.
+ * which; stores it in a session resource and returns its URI, with counts.
  * @input {
  *   "type": "object",
  *   "description": "Builds the dependency graph of a corpus: which object uses which, read from the code of its units and the declarations of its outlines — static method calls and attributes, NEW, CAST, CREATE OBJECT … TYPE, TYPE REF TO, CALL FUNCTION with a literal name, SUBMIT, PERFORM … IN PROGRAM, INCLUDE, INHERITING FROM and INTERFACES. A target held in a variable (a dynamic call) is no edge.",

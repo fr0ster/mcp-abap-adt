@@ -1,7 +1,7 @@
 /**
  * @script classes
- * @description Reads classes, each structured, into session resources. Returns
- * the URIs written, what each holds, and the next steps.
+ * @description Reads classes, each structured; stores them in session
+ * resources and returns the URIs written, what each holds, and the next steps.
  * @input {
  *   "type": "object",
  *   "description": "Reads classes and stores each one, structured, in resources of this session: an overview per class — its description, package, superclass, interfaces, friends, aliases, attributes, constants, types, events and methods with their declarations and visibility, its local and test classes, and which of the other given classes it uses and is used by — each line pointing to the resource that holds its code; a resource for the class definition, one for each method implementation, one for each local class, local interface and test class, one for each interface the classes implement, and an index for excerpt.",

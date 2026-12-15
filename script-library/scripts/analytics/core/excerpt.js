@@ -1,7 +1,7 @@
 /**
  * @script excerpt
  * @description Excerpts a corpus's stored code by unit, include, line range or
- * text; reads no SAP. Stores them in a session resource, returns its URI.
+ * text, reading no SAP; stores them in a session resource, returns its URI.
  * @input {
  *   "type": "object",
  *   "description": "Takes excerpts of a corpus's code from its resources alone, never reading SAP again: the lines of a unit or of an include by range, or every line that holds a text, each line with its include and its line there. With a text and neither unit nor include it searches every unit of the corpus — the search of code already read.",

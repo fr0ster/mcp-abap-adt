@@ -61,9 +61,13 @@ const GUIDE_INDEX = 'mcp-abap://guide/index';
 const CATALOG = 'mcp-abap://library/analytics';
 const CORPUS = 'mcp-abap://library/analytics/corpus.js';
 const EXPLAIN = 'mcp-abap://guide/usecase/analytics/explain-report';
-/** The corpus script's own error when it is given no args. */
-const ARGS_ERROR =
-  'give package, objects, root, transport or development, one of them';
+/**
+ * The run tool's refusal when the corpus script is given no args: they
+ * are checked against its typed `@input` before anything starts.
+ */
+const ARGS_ERROR = 'script_args_invalid';
+const ARGS_WORDS =
+  'args: give package, or objects, or transport, or root, or development';
 
 const compactSet = compactToolSetOf({
   readOnly: compactReadOnlyEntries,
@@ -349,7 +353,7 @@ for (const binary of BINARIES) {
 
         const read = await served.call('ReadResource', { uri: CORPUS });
         assert.equal(read.isError, false, read.text);
-        assert.ok(read.text.includes('@summary'), read.text);
+        assert.ok(read.text.includes('@script corpus'), read.text);
 
         // The guides name the library the launcher registers beside them.
         const useCase = await served.call('ReadResource', { uri: EXPLAIN });
@@ -357,13 +361,15 @@ for (const binary of BINARIES) {
         assert.ok(useCase.text.includes(CORPUS), useCase.text);
 
         const direct = await runDirect(served, binary.run);
-        assert.equal(direct.isError, false, direct.text);
-        const document: { state?: string } = JSON.parse(direct.text);
-        assert.equal(document.state, 'failed', direct.text);
+        assert.equal(direct.isError, true, direct.text);
         assert.ok(direct.text.includes(ARGS_ERROR), direct.text);
+        assert.ok(direct.text.includes(ARGS_WORDS), direct.text);
+        assert.ok(direct.text.includes('nothing was started'), direct.text);
 
         const nested = await runNested(served, binary.run);
+        assert.equal(nested.isError, true, nested.text);
         assert.ok(nested.text.includes(ARGS_ERROR), nested.text);
+        assert.ok(nested.text.includes(ARGS_WORDS), nested.text);
         assert.equal(
           nested.text.includes('resource_not_available'),
           false,

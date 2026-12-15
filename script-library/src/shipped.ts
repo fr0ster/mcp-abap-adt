@@ -26,8 +26,8 @@ export const SHIPPED_SCRIPTS: readonly ShippedScript[] = [
     name: 'call-graph',
     code: `/**
  * @script call-graph
- * @description Builds the call graph of a corpus: which unit calls which.
- * Stores it in session resources; returns the URIs of the graph and its
+ * @description Builds the call graph of a corpus: which unit calls which;
+ * stores it in session resources and returns the URIs of the graph and its
  * overview, with counts.
  * @input {
  *   "type": "object",
@@ -729,8 +729,8 @@ return {
     name: 'classes',
     code: `/**
  * @script classes
- * @description Reads classes, each structured, into session resources. Returns
- * the URIs written, what each holds, and the next steps.
+ * @description Reads classes, each structured; stores them in session
+ * resources and returns the URIs written, what each holds, and the next steps.
  * @input {
  *   "type": "object",
  *   "description": "Reads classes and stores each one, structured, in resources of this session: an overview per class — its description, package, superclass, interfaces, friends, aliases, attributes, constants, types, events and methods with their declarations and visibility, its local and test classes, and which of the other given classes it uses and is used by — each line pointing to the resource that holds its code; a resource for the class definition, one for each method implementation, one for each local class, local interface and test class, one for each interface the classes implement, and an index for excerpt.",
@@ -3953,7 +3953,7 @@ return {
     code: `/**
  * @script dependency-graph
  * @description Builds the dependency graph of a corpus: which object uses
- * which. Stores it in a session resource and returns its URI, with counts.
+ * which; stores it in a session resource and returns its URI, with counts.
  * @input {
  *   "type": "object",
  *   "description": "Builds the dependency graph of a corpus: which object uses which, read from the code of its units and the declarations of its outlines — static method calls and attributes, NEW, CAST, CREATE OBJECT … TYPE, TYPE REF TO, CALL FUNCTION with a literal name, SUBMIT, PERFORM … IN PROGRAM, INCLUDE, INHERITING FROM and INTERFACES. A target held in a variable (a dynamic call) is no edge.",
@@ -5456,7 +5456,7 @@ return {
     code: `/**
  * @script excerpt
  * @description Excerpts a corpus's stored code by unit, include, line range or
- * text; reads no SAP. Stores them in a session resource, returns its URI.
+ * text, reading no SAP; stores them in a session resource, returns its URI.
  * @input {
  *   "type": "object",
  *   "description": "Takes excerpts of a corpus's code from its resources alone, never reading SAP again: the lines of a unit or of an include by range, or every line that holds a text, each line with its include and its line there. With a text and neither unit nor include it searches every unit of the corpus — the search of code already read.",
@@ -5668,7 +5668,7 @@ return {
     code: `/**
  * @script impact
  * @description Reverse dependency graph of a corpus or targets: what uses them,
- * with call sites. Stores it in a session resource, returns its URI.
+ * with call sites; stores it in a session resource, returns its URI.
  * @input {
  *   "type": "object",
  *   "description": "The reverse dependency graph — the impact of a development: what uses the objects of a corpus, or of a list of targets, and what uses those, up to the full closure; each use with its using object, its package, and the include, line and statement it is on.",
@@ -6356,8 +6356,8 @@ return {
     name: 'call-graph',
     code: `/**
  * @script call-graph
- * @description Builds the call graph of a corpus: which unit calls which.
- * Stores it in session resources; returns the URIs of the graph and its
+ * @description Builds the call graph of a corpus: which unit calls which;
+ * stores it in session resources and returns the URIs of the graph and its
  * overview, with counts.
  * @input {
  *   "type": "object",
@@ -7059,8 +7059,8 @@ return {
     name: 'classes',
     code: `/**
  * @script classes
- * @description Reads classes, each structured, into session resources. Returns
- * the URIs written, what each holds, and the next steps.
+ * @description Reads classes, each structured; stores them in session
+ * resources and returns the URIs written, what each holds, and the next steps.
  * @input {
  *   "type": "object",
  *   "description": "Reads classes and stores each one, structured, in resources of this session: an overview per class — its description, package, superclass, interfaces, friends, aliases, attributes, constants, types, events and methods with their declarations and visibility, its local and test classes, and which of the other given classes it uses and is used by — each line pointing to the resource that holds its code; a resource for the class definition, one for each method implementation, one for each local class, local interface and test class, one for each interface the classes implement, and an index for excerpt.",
@@ -10210,7 +10210,7 @@ return {
     code: `/**
  * @script dependency-graph
  * @description Builds the dependency graph of a corpus: which object uses
- * which. Stores it in a session resource and returns its URI, with counts.
+ * which; stores it in a session resource and returns its URI, with counts.
  * @input {
  *   "type": "object",
  *   "description": "Builds the dependency graph of a corpus: which object uses which, read from the code of its units and the declarations of its outlines — static method calls and attributes, NEW, CAST, CREATE OBJECT … TYPE, TYPE REF TO, CALL FUNCTION with a literal name, SUBMIT, PERFORM … IN PROGRAM, INCLUDE, INHERITING FROM and INTERFACES. A target held in a variable (a dynamic call) is no edge.",
@@ -11667,7 +11667,7 @@ return {
     code: `/**
  * @script excerpt
  * @description Excerpts a corpus's stored code by unit, include, line range or
- * text; reads no SAP. Stores them in a session resource, returns its URI.
+ * text, reading no SAP; stores them in a session resource, returns its URI.
  * @input {
  *   "type": "object",
  *   "description": "Takes excerpts of a corpus's code from its resources alone, never reading SAP again: the lines of a unit or of an include by range, or every line that holds a text, each line with its include and its line there. With a text and neither unit nor include it searches every unit of the corpus — the search of code already read.",
@@ -11879,7 +11879,7 @@ return {
     code: `/**
  * @script impact
  * @description Reverse dependency graph of a corpus or targets: what uses them,
- * with call sites. Stores it in a session resource, returns its URI.
+ * with call sites; stores it in a session resource, returns its URI.
  * @input {
  *   "type": "object",
  *   "description": "The reverse dependency graph — the impact of a development: what uses the objects of a corpus, or of a list of targets, and what uses those, up to the full closure; each use with its using object, its package, and the include, line and statement it is on.",

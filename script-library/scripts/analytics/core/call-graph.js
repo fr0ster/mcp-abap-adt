@@ -1,7 +1,7 @@
 /**
  * @script call-graph
- * @description Builds the call graph of a corpus: which unit calls which.
- * Stores it in session resources; returns the URIs of the graph and its
+ * @description Builds the call graph of a corpus: which unit calls which;
+ * stores it in session resources and returns the URIs of the graph and its
  * overview, with counts.
  * @input {
  *   "type": "object",

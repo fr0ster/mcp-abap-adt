@@ -126,9 +126,11 @@ function insideScript(view: ProviderView): string {
 }
 
 function answersWhenEnded(runTools: readonly string[]): string {
+  const bound =
+    " A long read is one call that waits (`wait` absent) and answers when the run ended. The client's per-tool time limit bounds that call, and a call cut by it stops its run, so split work larger than that limit into runs (by root, package or objects) that each fit. After a run ended, read the resources it stored with ListResources and ReadResource, starting at the URI its answer names.";
   return runTools.length === 1
-    ? `**${runTools[0] ?? ''} answers when the run has ended,** with its result. Call it and wait.`
-    : `**${joined(runTools)} answer when the runs have ended,** with their results. Call them and wait.`;
+    ? `**${runTools[0] ?? ''} answers when the run has ended,** with its result. Call it and wait.${bound}`
+    : `**${joined(runTools)} answer when the runs have ended,** with their results. Call them and wait.${bound}`;
 }
 
 const ANALYTICS = 'mcp-abap://library/analytics';

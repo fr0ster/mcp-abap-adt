@@ -2,7 +2,7 @@
  * The native MCP resources (spec §5): `resources/list` and `resources/read`
  * answer what `ListResources` and `ReadResource` answer — the store's
  * resources of the session and the providers' entries on stdio, the
- * providers' alone over HTTP and SSE —, each served only where its tool is
+ * providers' alone over HTTP —, each served only where its tool is
  * in the model's view (access parity); otherwise the method is not found.
  * No subscription, no paging. On a server instance (`BaseMcpServer`) and
  * on `HandlerExporter`'s `registerOnServer()` path.

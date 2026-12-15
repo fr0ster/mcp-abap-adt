@@ -326,7 +326,7 @@ describe('UpdateSourcePart: a call', () => {
 
 describe('UpdateSourcePart: the sets', () => {
   it('in every full write set, on every transport', () => {
-    for (const transport of ['stdio', 'http', 'sse'] as const) {
+    for (const transport of ['stdio', 'http'] as const) {
       const names = fullToolSet
         .groups(noConnectionContext(), transport, { dataTools: true })
         .flatMap((group) => group.getHandlers())

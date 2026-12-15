@@ -19,7 +19,7 @@ import type {
 } from '@modelcontextprotocol/sdk/shared/transport.js';
 import type { JSONRPCMessage } from '@modelcontextprotocol/sdk/types.js';
 
-/** What the adapter takes: `StreamableHTTPClientTransport` and `SSEClientTransport` both are one. */
+/** What the adapter takes: `StreamableHTTPClientTransport` is one. */
 export interface SdkClientTransport {
   start(): Promise<void>;
   send(message: JSONRPCMessage, options?: TransportSendOptions): Promise<void>;

@@ -22,7 +22,6 @@ import { LiveSessionKeys } from '@mcp-abap-adt/lib/state';
 import { fullToolSet } from '@mcp-abap-adt/lib/tool-set';
 import { main as httpMain } from '../../http/launcher';
 import { RESOURCE_DIRECTORY_REFUSED_LINE } from '../../scriptRuns';
-import { main as sseMain } from '../../sse/launcher';
 import { readCoreConfig } from '../../stdio/config/coreParameters';
 import { launch } from '../../stdio/launcher';
 import { StdioServer } from '../../stdio/StdioServer';
@@ -81,14 +80,6 @@ const LISTENERS = [
     '@mcp-abap-adt/http',
     ['--host=127.0.0.1', '--port=0'],
     'instanceScriptRunOwner',
-  ],
-  [
-    'sse',
-    sseMain,
-    'mcp-abap-adt-sse',
-    '@mcp-abap-adt/sse',
-    ['--sse-host=127.0.0.1', '--sse-port=0'],
-    'scriptRunOwner',
   ],
 ] as const;
 

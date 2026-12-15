@@ -7,7 +7,7 @@
  * call runs in the same ABAP session. A queued call's cancel aborts nothing
  * either: it keeps its place and runs after the call ahead.
  *
- * Over stdio (core), SSE and an embedder (the host's connection), each on
+ * Over stdio (core) and an embedder (the host's connection), each on
  * the ADT stand-in with the shutdown tools' `LockedUpdate` (`LOCK`, `PUT`,
  * `UNLOCK` on the call's connection). Over Streamable HTTP a client's
  * "cancel" is its dropped request: on a pooled instance holding state, the
@@ -24,11 +24,9 @@ import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { format } from 'node:util';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import express from 'express';
 import { StreamableHttpServer } from '../../../../server-runtime/src/http/StreamableHttpServer';
-import { SseServer } from '../../../../server-runtime/src/sse/SseServer';
 import { StdioServer } from '../../../../server-runtime/src/stdio/StdioServer';
 import type { IHttpApplication } from '../../../embeddable/IHttpApplication';
 import { activeTools } from '../../../lib/activeTools';
@@ -189,29 +187,6 @@ const SERVERS: Record<string, (runs: Runs) => Promise<Served>> = {
     return {
       call: (id) => clientCall(client, id),
       close: () => client.close(),
-    };
-  },
-
-  sse: async (runs) => {
-    const sse = new SseServer(countedRegistry(runs), {});
-    const app = express();
-    app.use(express.json());
-    sse.registerRoutes(app as unknown as IHttpApplication);
-    const http = await listen(app);
-    const client = new Client({ name: 'cancel-nothing', version: '1.0.0' });
-    await client.connect(
-      new SSEClientTransport(
-        new URL(`http://127.0.0.1:${(http.address() as AddressInfo).port}/sse`),
-        { requestInit: { headers: basicHeaders() } },
-      ),
-    );
-    return {
-      call: (id) => clientCall(client, id),
-      close: async () => {
-        await client.close();
-        await sse.stop().catch(() => undefined);
-        await closeServer(http);
-      },
     };
   },
 

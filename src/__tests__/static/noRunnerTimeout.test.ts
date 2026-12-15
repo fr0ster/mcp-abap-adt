@@ -56,7 +56,6 @@ describe('the repository', () => {
       'package.json',
       'server-runtime/package.json',
       'server/package.json',
-      'compact-sse-ro/package.json',
     ]) {
       assert.ok(scanned.includes(manifest), manifest);
     }

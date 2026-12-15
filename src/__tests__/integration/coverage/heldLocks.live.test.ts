@@ -5,7 +5,7 @@
  *
  * Measured before the fix (on premise, 2026-11-04): in a stateful session
  * holding a class's lock, SAP answered `200` to an `UNLOCK` naming an
- * invented handle and released the lock; on stdio and SSE the server passed
+ * invented handle and released the lock; on stdio the server passed
  * any handle on. The test creates a class, locks it through `HandlerLock`,
  * and checks that every lock tool refuses a handle the instance did not
  * issue, writing nothing (read back), while the handle the

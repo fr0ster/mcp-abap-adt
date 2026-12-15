@@ -2,7 +2,7 @@
  * An ABAP Cloud system whose `systeminformation` answers but names no user —
  * the field missing, empty, blank, not a string, a body that is no JSON or
  * JSON that is no object — gave no information: on ABAP Cloud, which always
- * has it, one step to the error. On a built instance (http, sse) the call
+ * has it, one step to the error. On a built instance (http) the call
  * answers `system_lookup_failed` and its tool does not run; nothing of the
  * answer is kept, so the next call asks again and, once the system names its
  * user, its tool runs once. (On-premise the same answer goes to the stated

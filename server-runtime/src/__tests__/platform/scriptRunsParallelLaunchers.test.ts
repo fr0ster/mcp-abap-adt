@@ -10,8 +10,8 @@
  *   tools, `none` none — on core-ro, whose run tools carry the hint when
  *   nothing is given.
  *
- * stdio over an in-memory transport, Streamable HTTP and SSE over their own
- * transports on 127.0.0.1:0 beside an ADT stand-in on 127.0.0.1. The
+ * stdio over an in-memory transport, Streamable HTTP over its own
+ * transport on 127.0.0.1:0 beside an ADT stand-in on 127.0.0.1. The
  * readers alone: `src/__tests__/unit/config/readOnlyHintActions.test.ts`.
  */
 
@@ -25,7 +25,6 @@ import {
   type ToolSet,
 } from '@mcp-abap-adt/lib/tool-set';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
@@ -39,8 +38,6 @@ import {
   type HttpLauncherDeps,
   launch as launchHttp,
 } from '../../http/launcher';
-import { readSseConfig } from '../../sse/config/sseParameters';
-import { launch as launchSse, type SseLauncherDeps } from '../../sse/launcher';
 import { readCoreConfig } from '../../stdio/config/coreParameters';
 import { type LauncherDeps, launch as launchStdio } from '../../stdio/launcher';
 
@@ -126,8 +123,8 @@ function stdioDeps(
   };
 }
 
-/** The HTTP and SSE launchers' deps. */
-function listenerDeps(exits: number[]): HttpLauncherDeps & SseLauncherDeps {
+/** The HTTP launcher's deps. */
+function listenerDeps(exits: number[]): HttpLauncherDeps {
   return {
     stderr: () => {},
     exit: (code) => {
@@ -205,55 +202,6 @@ async function http(
   }
 }
 
-async function sse(
-  argv: readonly string[],
-  env: NodeJS.ProcessEnv,
-  yaml: Yaml,
-  toolSet: ToolSet = fullToolSet,
-): Promise<Launched> {
-  cleanEnv(env);
-  const exits: number[] = [];
-  const server = await launchSse(
-    readSseConfig(
-      ['--sse-host=127.0.0.1', '--sse-port=0', ...argv],
-      process.env,
-      yaml,
-    ),
-    {
-      toolSet,
-      program: 'mcp-abap-adt-sse',
-      version: '0.0.0',
-      packageName: '@mcp-abap-adt/sse',
-    },
-    listenerDeps(exits),
-  );
-  assert.ok(server !== undefined, `the SSE launcher exited: ${exits}`);
-  try {
-    const port = server.listeningPort();
-    assert.ok(port !== undefined);
-    const owner: ScriptRunOwner | undefined = Reflect.get(
-      server,
-      'scriptRunOwner',
-    );
-    const headers = sapHeaders();
-    const tools = await listOver(
-      new SSEClientTransport(new URL(`http://127.0.0.1:${port}/sse`), {
-        requestInit: { headers },
-        eventSourceInit: {
-          fetch: (url, init) =>
-            fetch(url, {
-              ...init,
-              headers: { ...(init?.headers ?? {}), ...headers },
-            }),
-        },
-      }),
-    );
-    return { ...ownerFields(owner), tools };
-  } finally {
-    await server.stop();
-  }
-}
-
 const descriptionOf = (tools: readonly Tool[], name: string): string =>
   tools.find((tool) => tool.name === name)?.description ?? '';
 
@@ -278,10 +226,7 @@ const FORMS: ReadonlyArray<
   ['YAML', [], {}, { 'script-runs': { parallel: 4 } }],
 ];
 
-const LISTENERS = [
-  ['http', http, fullReadOnlyToolSet],
-  ['sse', sse, fullReadOnlyToolSet],
-] as const;
+const LISTENERS = [['http', http, fullReadOnlyToolSet]] as const;
 
 for (const [name, launched, roSet] of LISTENERS) {
   describe(`${name}: --script-runs-parallel reaches the owner and the description`, () => {

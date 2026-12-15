@@ -93,7 +93,7 @@ export class ProviderServer extends BaseMcpServer {
     /** The family the instructions name. */
     readonly toolSetKind?: 'core' | 'compact' | undefined;
     /** How native resources are served; absent, the providers alone. */
-    readonly nativeResources?: 'stdio' | 'http' | 'sse' | undefined;
+    readonly nativeResources?: 'stdio' | 'http' | undefined;
   }) {
     super({
       name: 'resource-providers',

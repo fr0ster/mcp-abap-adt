@@ -1,7 +1,7 @@
 /**
  * The tools every binary serves, read as a client reads them (`tools/list`):
- * each of the sixteen binaries' servers — stdio over an in-memory transport,
- * SSE over a real SSE stream, Streamable HTTP over real HTTP — per declared
+ * each of the twelve binaries' servers — stdio over an in-memory transport,
+ * Streamable HTTP over real HTTP — per declared
  * system type (`SAP_SYSTEM_TYPE`, which a launcher requires).
  *
  * `listBinaries` is what the listed-schema test reads (every system type,
@@ -15,7 +15,6 @@
  */
 
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { Prompt, Tool } from '@modelcontextprotocol/sdk/types.js';
@@ -24,15 +23,11 @@ import { compactToolSet as compactStdioSet } from '../../../compact/src/launcher
 import { compactToolSet as compactHttpSet } from '../../../compact-http/src/launcher';
 import { readOnlyToolSet as compactHttpRoSet } from '../../../compact-http-ro/src/launcher';
 import { readOnlyToolSet as compactRoSet } from '../../../compact-ro/src/launcher';
-import { compactToolSet as compactSseSet } from '../../../compact-sse/src/launcher';
-import { readOnlyToolSet as compactSseRoSet } from '../../../compact-sse-ro/src/launcher';
 import { readOnlyToolSet as coreRoSet } from '../../../core-ro/src/launcher';
 import { readOnlyToolSet as httpRoSet } from '../../../http-ro/src/launcher';
 import { StreamableHttpServer } from '../../../server-runtime/src/http/StreamableHttpServer';
 import { launcherResourceProviders } from '../../../server-runtime/src/resourceProviders';
-import { SseServer } from '../../../server-runtime/src/sse/SseServer';
 import { StdioServer } from '../../../server-runtime/src/stdio/StdioServer';
-import { readOnlyToolSet as sseRoSet } from '../../../sse-ro/src/launcher';
 import { toolSet as tinyStdioSet } from '../../../tiny/src/launcher';
 import { toolSet as tinyHttpSet } from '../../../tiny-http/src/launcher';
 import { toolSet as tinyHttpRoSet } from '../../../tiny-http-ro/src/launcher';
@@ -79,7 +74,7 @@ export interface Listing {
   readonly tools: readonly ListedTool[];
 }
 
-export const TRANSPORTS: readonly ServedTransport[] = ['stdio', 'http', 'sse'];
+export const TRANSPORTS: readonly ServedTransport[] = ['stdio', 'http'];
 export const KINDS: readonly ToolSetKind[] = [
   'core',
   'core-ro',
@@ -101,21 +96,17 @@ export const toolSets: Record<ServedTransport, Record<ToolSetKind, ToolSet>> = {
     compact: compactHttpSet,
     'compact-ro': compactHttpRoSet,
   },
-  sse: {
-    core: fullToolSet,
-    'core-ro': sseRoSet,
-    compact: compactSseSet,
-    'compact-ro': compactSseRoSet,
-  },
 };
 
-/** The transports a tiny binary is served on: no SSE one. */
-export type TinyTransport = Exclude<ServedTransport, 'sse'>;
-export const TINY_TRANSPORTS: readonly TinyTransport[] = ['stdio', 'http'];
+/** The transports a tiny binary is served on: both. */
+export const TINY_TRANSPORTS: readonly ServedTransport[] = ['stdio', 'http'];
 export const TINY_KINDS: readonly TinyKind[] = ['tiny', 'tiny-ro'];
 
 /** Each tiny binary's own tool set, as its command hands it to `main`. */
-export const tinyToolSets: Record<TinyTransport, Record<TinyKind, ToolSet>> = {
+export const tinyToolSets: Record<
+  ServedTransport,
+  Record<TinyKind, ToolSet>
+> = {
   stdio: { tiny: tinyStdioSet, 'tiny-ro': tinyRoSet },
   http: { tiny: tinyHttpSet, 'tiny-ro': tinyHttpRoSet },
 };
@@ -129,8 +120,8 @@ export interface ServedBinary {
 }
 
 /**
- * Every binary the listings start: the four kinds on the three transports,
- * then the two tiny kinds on stdio and Streamable HTTP.
+ * Every binary the listings start: the four kinds on the two transports,
+ * then the two tiny kinds on both.
  */
 export const SERVED_BINARIES: readonly ServedBinary[] = [
   ...KINDS.flatMap((kind) =>
@@ -211,39 +202,6 @@ async function stdioTools(toolSet: ToolSet): Promise<ListedTool[]> {
   return listOver(clientSide);
 }
 
-async function sseTools(
-  toolSet: ToolSet,
-  standIn: AdtStandIn,
-): Promise<ListedTool[]> {
-  const sse = new SseServer(registryOf(toolSet, 'sse', { dataTools: true }), {
-    host: '127.0.0.1',
-    port: 0,
-    batch: { keepRawParts: false },
-    ...backgroundRunsOf(toolSet),
-    ...scriptRunsOf(toolSet),
-    ...launcherProviders(),
-  });
-  await sse.start();
-  const port = boundPort(sse);
-  const headers = sapHeaders(standIn.url);
-  try {
-    return await listOver(
-      new SSEClientTransport(new URL(`http://127.0.0.1:${port}/sse`), {
-        requestInit: { headers },
-        eventSourceInit: {
-          fetch: (url, init) =>
-            fetch(url, {
-              ...init,
-              headers: { ...(init?.headers ?? {}), ...headers },
-            }),
-        },
-      }),
-    );
-  } finally {
-    await sse.stop();
-  }
-}
-
 async function httpTools(
   toolSet: ToolSet,
   standIn: AdtStandIn,
@@ -283,8 +241,7 @@ export interface BinaryClient {
 
 /**
  * A client of the `kind` binary on `transport`, its server started as
- * {@link listBinaries} starts it (SAP headers naming `standIn` over HTTP
- * and SSE). The caller declares `SAP_SYSTEM_TYPE` first.
+ * {@link listBinaries} starts it (SAP headers naming `standIn` over HTTP). The caller declares `SAP_SYSTEM_TYPE` first.
  */
 export function binaryClient(
   transport: ServedTransport,
@@ -317,36 +274,6 @@ export async function toolSetClient(
     return { client, close: () => client.close() };
   }
   const headers = sapHeaders(standIn.url);
-  if (transport === 'sse') {
-    const sse = new SseServer(registryOf(toolSet, 'sse', { dataTools: true }), {
-      host: '127.0.0.1',
-      port: 0,
-      batch: { keepRawParts: false },
-      ...backgroundRunsOf(toolSet),
-      ...scriptRunsOf(toolSet),
-    });
-    await sse.start();
-    const port = boundPort(sse);
-    await client.connect(
-      new SSEClientTransport(new URL(`http://127.0.0.1:${port}/sse`), {
-        requestInit: { headers },
-        eventSourceInit: {
-          fetch: (url, init) =>
-            fetch(url, {
-              ...init,
-              headers: { ...(init?.headers ?? {}), ...headers },
-            }),
-        },
-      }),
-    );
-    return {
-      client,
-      close: async () => {
-        await client.close();
-        await sse.stop();
-      },
-    };
-  }
   const mcp = new StreamableHttpServer(
     registryOf(toolSet, 'http', { dataTools: true }),
     {
@@ -392,9 +319,7 @@ export async function listBinaries(
       const tools =
         transport === 'stdio'
           ? await stdioTools(toolSet)
-          : transport === 'sse'
-            ? await sseTools(toolSet, standIn)
-            : await httpTools(toolSet, standIn);
+          : await httpTools(toolSet, standIn);
       listings.push({ systemType, bin, tools });
     }
   }
@@ -488,7 +413,7 @@ export async function listBinaryPrompts(
 const SYSTEM_KINDS: readonly SystemKind[] = ['onprem', 'cloud'];
 
 /**
- * `tools/list` of all sixteen binaries on both variants, `onprem` and
+ * `tools/list` of all twelve binaries on both variants, `onprem` and
  * `cloud`: one entry per tool, binary and variant. Restores
  * `SAP_SYSTEM_TYPE` and the process latch as it found them. Each server
  * has its launcher's resource providers, so the guide tools they bring are

@@ -1,6 +1,6 @@
 /**
  * `host`, `port` and `tls` beside an embedder's `app` are refused at
- * construction of `StreamableHttpServer` and `SseServer`, naming them
+ * construction of `StreamableHttpServer`, naming them
  * (D26 E7): they configure the server's own listener and were read by
  * nothing there.
  */
@@ -11,18 +11,12 @@ import { CompositeHandlersRegistry } from '@mcp-abap-adt/lib/handlers';
 import express from 'express';
 import { assertThrows } from '../../../src/__tests__/helpers/assertions';
 import { StreamableHttpServer } from '../http/StreamableHttpServer';
-import { SseServer } from '../sse/SseServer';
 
 for (const [_name, construct] of [
   [
     'StreamableHttpServer',
     (opts: ConstructorParameters<typeof StreamableHttpServer>[1]) =>
       new StreamableHttpServer(new CompositeHandlersRegistry([]), opts),
-  ],
-  [
-    'SseServer',
-    (opts: ConstructorParameters<typeof SseServer>[1]) =>
-      new SseServer(new CompositeHandlersRegistry([]), opts),
   ],
 ] as const) {
   describe(format('%s', _name), () => {

@@ -2,8 +2,8 @@
  * Nothing stated is ignored: a config file section or value of the wrong
  * shape — a list or a value where a mapping of keys is expected, a mapping
  * or a list where one value is expected — is refused in words naming its
- * key, in every section `mcp-abap-adt-http`'s table reads (the SSE and
- * stdio tables: their own suites). An empty value and YAML null are not
+ * key, in every section `mcp-abap-adt-http`'s table reads (the stdio
+ * table: its own suite). An empty value and YAML null are not
  * given, as before.
  */
 

@@ -9,7 +9,7 @@
  * first birth sends no `tools/list_changed`.
  *
  * Against the ADT stand-in, through real servers: stdio over an in-memory
- * transport, SSE over a real stream, Streamable HTTP over real HTTP — each
+ * transport, Streamable HTTP over real HTTP — each
  * serving a probe tool and a stand-in abapGit tool (`ListAbapGitRepos`)
  * whose handler sends one probe request.
  */
@@ -23,13 +23,11 @@ import type {
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { ToolListChangedNotificationSchema } from '@modelcontextprotocol/sdk/types.js';
 import * as z from 'zod';
 import { StreamableHttpServer } from '../../../../server-runtime/src/http/StreamableHttpServer';
-import { SseServer } from '../../../../server-runtime/src/sse/SseServer';
 import type { IDestinations } from '../../../../server-runtime/src/stdio/auth/IAuthBrokerFactory';
 import { StdioServer } from '../../../../server-runtime/src/stdio/StdioServer';
 import { abapGitServed } from '../../../lib/abapGit/availability';
@@ -365,32 +363,6 @@ async function sessionOver(
   }
 }
 
-async function sseSession(standIn: AdtStandIn): Promise<Session> {
-  const sse = new SseServer(registry(), { host: '127.0.0.1', port: 0 });
-  await sse.start();
-  const headers = sapHeaders(standIn.url);
-  try {
-    return await sessionOver(
-      new SSEClientTransport(
-        new URL(`http://127.0.0.1:${boundPort(sse)}/sse`),
-        {
-          requestInit: { headers },
-          eventSourceInit: {
-            fetch: (url, init) =>
-              fetch(url, {
-                ...init,
-                headers: { ...(init?.headers ?? {}), ...headers },
-              }),
-          },
-        },
-      ),
-      standIn,
-    );
-  } finally {
-    await sse.stop();
-  }
-}
-
 async function httpSession(standIn: AdtStandIn): Promise<Session> {
   const mcp = new StreamableHttpServer(registry(), {
     host: '127.0.0.1',
@@ -413,7 +385,6 @@ async function httpSession(standIn: AdtStandIn): Promise<Session> {
 }
 
 for (const [transport, session] of [
-  ['SSE', sseSession],
   ['Streamable HTTP', httpSession],
 ] as const) {
   describe(`${transport}: listed without a request, served by the discovery of the system the call reaches`, () => {

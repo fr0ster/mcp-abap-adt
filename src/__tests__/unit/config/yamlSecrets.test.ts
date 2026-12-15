@@ -42,8 +42,8 @@ describe('YAML holds configuration, never a secret or the session', () => {
     ],
     [
       'two levels down',
-      { sse: { tls: { 'ca-passphrase': VALUE } } },
-      'sse.tls.ca-passphrase',
+      { http: { tls: { 'ca-passphrase': VALUE } } },
+      'http.tls.ca-passphrase',
     ],
     ['inside a list', { http: { x: [{ token: VALUE }] } }, 'http.x.0.token'],
   ] satisfies [string, Record<string, unknown>, string][]) {

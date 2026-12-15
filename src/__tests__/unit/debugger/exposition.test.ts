@@ -32,11 +32,11 @@ describe('the debug set', () => {
         .groups({ connection: undefined } as any, 'stdio', { dataTools: false })
         .map((g) => g.getName());
 
-    it('mcp-abap-adt (and -http, -sse) serves it always', () => {
+    it('mcp-abap-adt (and -http) serves it always', () => {
       assert.ok(groupsOf(fullToolSet).includes('DebugHandlers'));
     });
 
-    it('mcp-abap-adt-ro (and -http-ro, -sse-ro) never', () => {
+    it('mcp-abap-adt-ro (and -http-ro) never', () => {
       assert.ok(!groupsOf(fullReadOnlyToolSet).includes('DebugHandlers'));
     });
 

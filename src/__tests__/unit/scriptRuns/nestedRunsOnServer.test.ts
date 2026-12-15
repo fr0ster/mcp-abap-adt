@@ -6,7 +6,7 @@
  * sub-run sees that same script view; and a client's cancellation of a
  * waiting `RunScript` / `HandlerScriptRun` stops its run and so its tree.
  * The cancellation cases cover the shared server's handling of the SDK's
- * request signal over the in-memory transport — no stdio or SSE transport
+ * request signal over the in-memory transport — no stdio transport
  * runs here.
  *
  * Runs in the unit suite: a real `McpServer` over the SDK's in-memory

@@ -2,7 +2,7 @@
  * `--enable-data-tools` / `MCP_ENABLE_DATA_TOOLS` / YAML `enable-data-tools`:
  * one shared row in every binary's table, read CLI over environment over
  * YAML, off when no form gives it (spec §2). Each case runs through the
- * three readers — stdio's, Streamable HTTP's and SSE's — so a table that
+ * two readers — stdio's and Streamable HTTP's — so a table that
  * lacks the row, or reads it otherwise, fails on its own.
  */
 
@@ -19,11 +19,6 @@ import {
   readHttpConfig,
 } from '../../../../server-runtime/src/http/config/httpParameters';
 import { httpHelp } from '../../../../server-runtime/src/http/launcher';
-import {
-  readSseConfig,
-  SSE_PARAMETERS,
-} from '../../../../server-runtime/src/sse/config/sseParameters';
-import { sseHelp } from '../../../../server-runtime/src/sse/launcher';
 import {
   CORE_PARAMETERS,
   readCoreConfig,
@@ -62,7 +57,7 @@ interface Binary {
   readonly help: () => string;
 }
 
-/** The three readers; HTTP and SSE need a system type to start, not to read. */
+/** The two readers; HTTP needs a system type to start, not to read. */
 const BINARIES: readonly Binary[] = [
   {
     name: 'stdio',
@@ -75,12 +70,6 @@ const BINARIES: readonly Binary[] = [
     read: (argv, env, yaml) => readHttpConfig(argv, env, yaml).enableDataTools,
     table: HTTP_PARAMETERS,
     help: () => httpHelp(),
-  },
-  {
-    name: 'SSE',
-    read: (argv, env, yaml) => readSseConfig(argv, env, yaml).enableDataTools,
-    table: SSE_PARAMETERS,
-    help: () => sseHelp(),
   },
 ];
 
@@ -211,12 +200,11 @@ const SETS: ReadonlyArray<readonly [ToolSetKind, ToolSet, readonly string[]]> =
 const HELPS = {
   stdio: coreHelp,
   http: httpHelp,
-  sse: sseHelp,
 } as const;
 
 describe('every binary help states the data tools once, and why', () => {
   for (const [kind, toolSet, data] of SETS) {
-    for (const transport of ['stdio', 'http', 'sse'] as const) {
+    for (const transport of ['stdio', 'http'] as const) {
       const program = BINARY_NAMES[transport][kind].bin;
       it(`${program}`, () => {
         const help = HELPS[transport]({ toolSet, program });

@@ -206,7 +206,7 @@ describe('the prompts each binary lists and answers (WRITE_LISTED_PROMPTS=1 rewr
   it('test 1: every binary is listed on every kind; legacy and the tiny binaries list no prompt, the others some', () => {
     for (const systemType of LISTED_TYPES) {
       const of = listings.filter((each) => each.systemType === systemType);
-      assert.equal(new Set(of.map(({ bin }) => bin)).size, 16);
+      assert.equal(new Set(of.map(({ bin }) => bin)).size, 12);
       for (const { bin, prompts, toolSet } of of) {
         // A tiny binary's model sees no tool a prompt's steps call.
         if (systemType === 'legacy' || toolSet.modelCeiling !== undefined)

@@ -16,15 +16,10 @@ import {
 } from '../../../src/__tests__/helpers/assertions';
 import { readHttpConfig } from '../http/config/httpParameters';
 import { StreamableHttpServer } from '../http/StreamableHttpServer';
-import { readSseConfig } from '../sse/config/sseParameters';
-import { SseServer } from '../sse/SseServer';
 
 const KIND = '--system-type=onprem';
 
-for (const [prefix, read] of [
-  ['http', readHttpConfig],
-  ['sse', readSseConfig],
-] as const) {
+for (const [prefix, read] of [['http', readHttpConfig]] as const) {
   describe(format('the %s launcher', prefix), () => {
     const enable = `--${prefix}-enable-dns-protection`;
     const hosts = `--${prefix}-allowed-hosts`;
@@ -73,11 +68,6 @@ for (const [_name, construct] of [
     'StreamableHttpServer',
     (opts: ConstructorParameters<typeof StreamableHttpServer>[1]) =>
       new StreamableHttpServer(new CompositeHandlersRegistry([]), opts),
-  ],
-  [
-    'SseServer',
-    (opts: ConstructorParameters<typeof SseServer>[1]) =>
-      new SseServer(new CompositeHandlersRegistry([]), opts),
   ],
 ] as const) {
   describe(format('%s', _name), () => {

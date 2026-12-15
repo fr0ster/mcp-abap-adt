@@ -1,10 +1,10 @@
 /**
  * Full and compact behave alike on every transport: the tool set is the only input of a launcher that differs.
  *
- * One parametrised suite runs the same scenario on stdio, Streamable HTTP and
- * SSE, each through two of the six `main`s — the full one as its bin calls
+ * One parametrised suite runs the same scenario on stdio and Streamable HTTP,
+ * each through two of the four `main`s — the full one as its bin calls
  * it (`fullToolSet`), the compact one through its own package's launcher
- * (`compact`, `compact-http`, `compact-sse`) — and asserts that everything
+ * (`compact`, `compact-http`) — and asserts that everything
  * observed is equal except the tool list:
  *
  * - the help (but for the binary's name and the exposition's row and
@@ -12,23 +12,23 @@
  *   `--transport` and an option of another binary stopping the start;
  * - the credentials: what reaches an ADT stand-in for a tool call — the
  *   destination's user (stdio), the `x-sap-*` basic user and the
- *   `x-sap-jwt-token` (Streamable HTTP, SSE);
+ *   `x-sap-jwt-token` (Streamable HTTP);
  * - the failures: the system refusing the credential (`401`) answers the same
  *   tool failure; a request without credentials, or with
- *   `x-mcp-destination`, the same `400` (Streamable HTTP, SSE); a call with
+ *   `x-mcp-destination`, the same `400` (Streamable HTTP); a call with
  *   no destination the same `inspection_only` refusal (stdio);
  * - and, with `debug` in the exposition (full: `readonly,debug`, compact:
  *   `ro,debug`), the debugger's tools on each.
  *
  * The cancellation case: a call cancelled after its connection is ready —
  * while the system lookup an ABAP Cloud call makes first is held at the
- * stand-in — by an MCP cancel (sse) or a dropped request (http) reaches its
+ * stand-in — by a dropped request (http) reaches its
  * tool once the lookup is answered, the same on both sets. The
  * shutdown cases: a write whose update is held at the stand-in
  * when the shutdown starts runs to its end — the `UNLOCK` lands, then the
  * session's logoff, exit `0` — and a call arriving after the latch reaches no
  * tool, the same on both sets. Every case runs
- * in this process against real sockets (HTTP, SSE) or an in-memory MCP
+ * in this process against real sockets (HTTP) or an in-memory MCP
  * transport (stdio), with the process's edges given to `main`.
  */
 
@@ -48,7 +48,6 @@ import {
 } from 'node:test';
 import { format, isDeepStrictEqual } from 'node:util';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
@@ -57,17 +56,12 @@ import * as compactStdio from '../../../compact/src/launcher';
 import * as compactHttp from '../../../compact-http/src/launcher';
 import * as compactHttpRo from '../../../compact-http-ro/src/launcher';
 import * as compactRo from '../../../compact-ro/src/launcher';
-import * as compactSse from '../../../compact-sse/src/launcher';
-import * as compactSseRo from '../../../compact-sse-ro/src/launcher';
 import * as coreRo from '../../../core-ro/src/launcher';
 import { HTTP_PACKAGE, HTTP_VERSION } from '../../../http/src/httpVersion';
 import * as httpRo from '../../../http-ro/src/launcher';
 import { CORE_PACKAGE, CORE_VERSION } from '../../../server/src/coreVersion';
 import { main as httpMain } from '../../../server-runtime/src/http/launcher';
-import { main as sseMain } from '../../../server-runtime/src/sse/launcher';
 import { main as coreMain } from '../../../server-runtime/src/stdio/launcher';
-import { SSE_PACKAGE, SSE_VERSION } from '../../../sse/src/sseVersion';
-import * as sseRo from '../../../sse-ro/src/launcher';
 import * as tiny from '../../../tiny/src/launcher';
 import * as tinyHttp from '../../../tiny-http/src/launcher';
 import * as tinyHttpRo from '../../../tiny-http-ro/src/launcher';
@@ -87,7 +81,7 @@ import {
 import { assertMatchObject } from '../helpers/assertions';
 import { clientTransport } from '../helpers/clientTransport';
 
-type TransportName = 'stdio' | 'http' | 'sse';
+type TransportName = 'stdio' | 'http';
 type SetName = 'full' | 'full-ro' | 'compact' | 'compact-ro';
 
 /** The two families of sets: a `-ro` set reads as its write set does. */
@@ -112,7 +106,7 @@ interface Launcher {
 }
 
 /**
- * The twelve launchers: the full ones as their bins call them, the
+ * The eight launchers: the full ones as their bins call them, the
  * others through their own packages.
  */
 const LAUNCHERS: Record<TransportName, Record<SetName, Launcher>> = {
@@ -178,37 +172,6 @@ const LAUNCHERS: Record<TransportName, Record<SetName, Launcher>> = {
       program: 'mcp-abap-adt-compact-http-ro',
     },
   },
-  sse: {
-    full: {
-      main: (edges) =>
-        sseMain(
-          {
-            toolSet: fullToolSet,
-            program: 'mcp-abap-adt-sse',
-            version: SSE_VERSION,
-            packageName: SSE_PACKAGE,
-          },
-          edges,
-        ),
-      toolSet: fullToolSet,
-      program: 'mcp-abap-adt-sse',
-    },
-    'full-ro': {
-      main: (edges) => sseRo.main(edges),
-      toolSet: sseRo.readOnlyToolSet,
-      program: 'mcp-abap-adt-sse-ro',
-    },
-    compact: {
-      main: (edges) => compactSse.main(edges),
-      toolSet: compactSse.compactToolSet,
-      program: 'mcp-abap-adt-compact-sse',
-    },
-    'compact-ro': {
-      main: (edges) => compactSseRo.main(edges),
-      toolSet: compactSseRo.readOnlyToolSet,
-      program: 'mcp-abap-adt-compact-sse-ro',
-    },
-  },
 };
 
 /**
@@ -262,36 +225,10 @@ const presentedFor = (className: string) => [
   ),
 ];
 
-/** The data of the next `event: <name>` of an SSE stream, read by plain string search. */
-function eventReader(body: ReadableStream<Uint8Array>) {
-  const reader = body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = '';
-  return async (name: string): Promise<string> => {
-    const marker = `event: ${name}\n`;
-    for (;;) {
-      const at = buffer.indexOf(marker);
-      if (at >= 0) {
-        const dataAt = buffer.indexOf('data: ', at + marker.length);
-        const end = dataAt >= 0 ? buffer.indexOf('\n', dataAt) : -1;
-        if (end >= 0) {
-          const data = buffer.slice(dataAt + 'data: '.length, end).trim();
-          buffer = buffer.slice(end + 1);
-          return data;
-        }
-      }
-      const { value, done } = await reader.read();
-      if (done) throw new Error('stream ended');
-      buffer += decoder.decode(value, { stream: true }).split('\r').join('');
-    }
-  };
-}
-
 /** An option of another binary, refused by each transport's table. */
 const OTHER_OPTION: Record<TransportName, string> = {
-  stdio: '--sse-port=3001',
+  stdio: '--http-port=3001',
   http: '--mcp=TRIAL',
-  sse: '--http-port=3001',
 };
 
 const savedEnv = { ...process.env };
@@ -332,7 +269,7 @@ afterEach(async () => {
   for (const started of open.runs.splice(0)) {
     if (started.exits.length === 0) await started.stop();
   }
-  // An SSE connection logs its close once its socket is gone; let it, while
+  // A connection may log its close once its socket is gone; let it, while
   // the console is still silenced.
   for (let turn = 0; turn < 5; turn += 1) {
     await new Promise((resolve) => setImmediate(resolve));
@@ -411,11 +348,8 @@ function fieldOf(value: unknown, key: string): unknown {
  * line: every server here is started on port 0, the system's choice read
  * back, so no test binds a port it chose before the server did.
  */
-function announcedPort(transportName: 'http' | 'sse'): number {
-  const prefix =
-    transportName === 'http'
-      ? '[StreamableHttpServer] Server started on '
-      : '[SseServer] Server started on ';
+function announcedPort(): number {
+  const prefix = '[StreamableHttpServer] Server started on ';
   const lines = consoleError.mock.calls
     .map((call) => call.arguments.map(String).join(' '))
     .filter((line) => line.startsWith(prefix));
@@ -603,23 +537,13 @@ const tokenHeaders = () => ({
   'x-sap-jwt-token': 'parity-token.payload.sig',
 });
 
-/** Streamable HTTP and SSE: credentials only from the headers. */
-async function serveHttpLike(
-  transportName: 'http' | 'sse',
-  launcher: Launcher,
-  set: SetName,
-) {
+/** Streamable HTTP: credentials only from the headers. */
+async function serveHttp(launcher: Launcher, set: SetName) {
   // Each start listens on a port of its own: a client's pooled connection to
   // a stopped server must not meet the next one.
   const at = (port: number) => ({
-    listen:
-      transportName === 'http'
-        ? ['--host=127.0.0.1', `--port=${port}`]
-        : ['--sse-host=127.0.0.1', `--sse-port=${port}`],
-    endpoint:
-      transportName === 'http'
-        ? `http://127.0.0.1:${port}/mcp/stream/http`
-        : `http://127.0.0.1:${port}/sse`,
+    listen: ['--host=127.0.0.1', `--port=${port}`],
+    endpoint: `http://127.0.0.1:${port}/mcp/stream/http`,
   });
   const { listen } = at(0);
   // Read once the server has started and announced its port.
@@ -631,49 +555,41 @@ async function serveHttpLike(
   ) => {
     const client = new Client({ name: 'parity', version: '1.0.0' });
     open.clients.push(client);
-    const transport =
-      transportName === 'http'
-        ? new StreamableHTTPClientTransport(new URL(url), {
-            requestInit: { headers },
-          })
-        : new SSEClientTransport(new URL(url), {
-            requestInit: { headers },
-          });
+    const transport = new StreamableHTTPClientTransport(new URL(url), {
+      requestInit: { headers },
+    });
     await client.connect(clientTransport(transport));
     return client;
   };
 
   /** What a request without credentials, or naming a destination, is answered. */
   const refusedRequest = async (headers: Record<string, string>) => {
-    const response =
-      transportName === 'http'
-        ? await fetch(endpoint, {
-            method: 'POST',
-            headers: {
-              'content-type': 'application/json',
-              accept: 'application/json, text/event-stream',
-              ...headers,
-            },
-            body: JSON.stringify({
-              jsonrpc: '2.0',
-              id: 1,
-              method: 'initialize',
-              params: {
-                protocolVersion: '2025-06-18',
-                capabilities: {},
-                clientInfo: { name: 'parity', version: '1.0.0' },
-              },
-            }),
-          })
-        : await fetch(endpoint, { headers });
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+        ...headers,
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'initialize',
+        params: {
+          protocolVersion: '2025-06-18',
+          capabilities: {},
+          clientInfo: { name: 'parity', version: '1.0.0' },
+        },
+      }),
+    });
     return { status: response.status, body: await response.text() };
   };
 
   const started = await run(launcher, [...listen, '--system-type=onprem']);
-  endpoint = at(announcedPort(transportName)).endpoint;
+  endpoint = at(announcedPort()).endpoint;
   const basicClient = await clientWith(basicHeaders());
   const tools = await names(basicClient);
-  // http and sse write no runtime file: not while a request's
+  // http writes no runtime file: not while a request's
   // connection is held, not after.
   const runtime: Array<'absent' | string[]> = [];
   const basic = await callTwice(basicClient, set, () =>
@@ -704,9 +620,6 @@ async function serveHttpLike(
   };
   await Promise.all([clientA.close(), clientB.close()]);
 
-  // SSE: a POST is routed by its sessionId alone.
-  const sseOnly =
-    transportName === 'sse' ? await ssePosts(endpoint, set) : undefined;
   const exit = await started.stop();
   runtime.push(runtimeState());
 
@@ -719,53 +632,9 @@ async function serveHttpLike(
       noCredentials,
       destinationHeader,
       concurrent,
-      sseOnly,
       exit,
     },
   };
-}
-
-/**
- * SSE: a connection opened by user A; a POST carrying user B's `x-sap-*`
- * headers still runs as A, and a POST carrying `x-mcp-destination` is
- * answered `400`.
- */
-async function ssePosts(endpoint: string, set: SetName) {
-  const controller = new AbortController();
-  try {
-    const response = await fetch(endpoint, {
-      headers: userHeaders('USER_A', 'pass-a'),
-      signal: controller.signal,
-    });
-    const next = eventReader(response.body as ReadableStream<Uint8Array>);
-    const postUrl = new URL(await next('endpoint'), endpoint);
-    const post = (headers: Record<string, string>, body: object) =>
-      fetch(postUrl, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', ...headers },
-        body: JSON.stringify({ jsonrpc: '2.0', id: 7, ...body }),
-      });
-    const call = readCall(set, 'ZCL_PARITY_POST');
-    const accepted = await post(userHeaders('USER_B', 'pass-b'), {
-      method: 'tools/call',
-      params: call,
-    });
-    await next('message');
-    const destination = await post(
-      { ...userHeaders('USER_A', 'pass-a'), 'x-mcp-destination': 'TRIAL' },
-      { method: 'tools/call', params: call },
-    );
-    return {
-      postStatus: accepted.status,
-      postPresented: presentedFor('ZCL_PARITY_POST'),
-      destinationPost: {
-        status: destination.status,
-        body: await destination.text(),
-      },
-    };
-  } finally {
-    controller.abort();
-  }
 }
 
 async function observe(transportName: TransportName, set: SetName) {
@@ -773,7 +642,7 @@ async function observe(transportName: TransportName, set: SetName) {
   const served =
     transportName === 'stdio'
       ? await serveStdio(launcher, set)
-      : await serveHttpLike(transportName, launcher, set);
+      : await serveHttp(launcher, set);
   return {
     tools: served.tools,
     observed: {
@@ -815,7 +684,6 @@ const COMPACT_DEBUG = [
 for (const transportName of [
   'stdio',
   'http',
-  'sse',
 ] satisfies ReadonlyArray<TransportName>) {
   describe(
     format('%s: the four binaries differ only in their tools', transportName),
@@ -882,21 +750,6 @@ for (const transportName of [
             a: [basicOf('USER_A', 'pass-a')],
             b: [basicOf('USER_B', 'pass-b')],
           });
-          if (transportName === 'sse') {
-            const postBody = fieldOf(
-              fieldOf(served.sseOnly, 'destinationPost'),
-              'body',
-            );
-            assert.ok(
-              typeof postBody === 'string' &&
-                postBody.includes(DESTINATIONS_ONLY_STDIO_WORDS),
-            );
-            assert.deepStrictEqual(served.sseOnly, {
-              postStatus: 202,
-              postPresented: [basicOf('USER_A', 'pass-a')],
-              destinationPost: { status: 400, body: postBody },
-            });
-          }
         }
         assert.deepStrictEqual(full.observed.transportGone.exits, [1]);
         assert.ok(
@@ -914,7 +767,7 @@ for (const transportName of [
         assert.ok(!compact.tools.includes('GetClass'));
         // The leftover-session tools are stdio's: every one on
         // a write binary and the list and logoff on a -ro one there; none on
-        // any http or sse binary, compact ones included.
+        // any http binary, compact ones included.
         const onStdio = transportName === 'stdio';
         // The long session is Streamable HTTP's: SessionOpen and SessionClose
         // on the full sets, HandlerSession on the compact ones, on http alone.
@@ -1184,32 +1037,19 @@ const BINARIES_OF: Record<
       pkg: '@mcp-abap-adt/compact-http-ro',
     },
   },
-  sse: {
-    full: { bin: 'mcp-abap-adt-sse', pkg: '@mcp-abap-adt/sse' },
-    'full-ro': { bin: 'mcp-abap-adt-sse-ro', pkg: '@mcp-abap-adt/sse-ro' },
-    compact: {
-      bin: 'mcp-abap-adt-compact-sse',
-      pkg: '@mcp-abap-adt/compact-sse',
-    },
-    'compact-ro': {
-      bin: 'mcp-abap-adt-compact-sse-ro',
-      pkg: '@mcp-abap-adt/compact-sse-ro',
-    },
-  },
 };
 
 const GONE = 'is gone (19.0.0): the binary fixes its tool set, so remove it';
 
 /**
  * The binary fixes the tool set: `--exposition` and the config file's
- * `exposition` stop each of the twelve binaries with the sentence of the
+ * `exposition` stop each of the eight binaries with the sentence of the
  * word, naming the binary of its own transport — through the binary, not
  * only the table.
  */
 for (const transportName of [
   'stdio',
   'http',
-  'sse',
 ] satisfies ReadonlyArray<TransportName>) {
   describe(
     format(
@@ -1280,7 +1120,6 @@ for (const transportName of [
 for (const transportName of [
   'stdio',
   'http',
-  'sse',
 ] satisfies ReadonlyArray<TransportName>) {
   describe(
     format(
@@ -1313,7 +1152,7 @@ for (const transportName of [
           assert.ok(
             help.includes(`npm i -g ${b[pair].pkg}, then ${b[pair].bin}\n`),
           );
-          for (const other of ['stdio', 'http', 'sse'] as const) {
+          for (const other of ['stdio', 'http'] as const) {
             if (other === transportName) continue;
             for (const binary of Object.values(BINARIES_OF[other])) {
               assert.ok(!help.includes(`npm i -g ${binary.pkg},`));
@@ -1325,15 +1164,13 @@ for (const transportName of [
   );
 }
 
-type TinyTransport = Exclude<TransportName, 'sse'>;
 type TinySet = 'tiny' | 'tiny-ro';
 
 /**
- * The four tiny launchers, through their own packages: two per transport,
- * none on SSE.
+ * The four tiny launchers, through their own packages: two per transport.
  */
 const TINY_LAUNCHERS: Record<
-  TinyTransport,
+  TransportName,
   Record<TinySet, Launcher & { pkg: string }>
 > = {
   stdio: {
@@ -1375,7 +1212,7 @@ const TINY_LAUNCHERS: Record<
 for (const transportName of [
   'stdio',
   'http',
-] satisfies ReadonlyArray<TinyTransport>) {
+] satisfies ReadonlyArray<TransportName>) {
   describe(
     format(
       '%s: each tiny binary’s help names its own tools and binaries of its transport alone',
@@ -1402,7 +1239,7 @@ for (const transportName of [
           );
           const own = b[set === 'tiny' ? 'full' : 'full-ro'];
           assert.ok(help.includes(`npm i -g ${own.pkg}, then ${own.bin}\n`));
-          for (const other of ['stdio', 'http', 'sse'] as const) {
+          for (const other of ['stdio', 'http'] as const) {
             if (other === transportName) continue;
             for (const binary of Object.values(BINARIES_OF[other])) {
               assert.ok(!help.includes(`npm i -g ${binary.pkg},`));
@@ -1442,7 +1279,6 @@ for (const transportName of [
 for (const transportName of [
   'stdio',
   'http',
-  'sse',
 ] satisfies ReadonlyArray<TransportName>) {
   describe(
     format(
@@ -1486,26 +1322,18 @@ for (const transportName of [
           await client.connect(clientSide);
         } else {
           started = await run(launcher, [
-            ...(transportName === 'http'
-              ? ['--host=127.0.0.1', '--port=0']
-              : ['--sse-host=127.0.0.1', '--sse-port=0']),
+            '--host=127.0.0.1',
+            '--port=0',
             '--system-type=onprem',
           ]);
-          const port = announcedPort(transportName);
-          const url =
-            transportName === 'http'
-              ? `http://127.0.0.1:${port}/mcp/stream/http`
-              : `http://127.0.0.1:${port}/sse`;
+          const port = announcedPort();
+          const url = `http://127.0.0.1:${port}/mcp/stream/http`;
           const headers = basicHeaders();
           await client.connect(
             clientTransport(
-              transportName === 'http'
-                ? new StreamableHTTPClientTransport(new URL(url), {
-                    requestInit: { headers },
-                  })
-                : new SSEClientTransport(new URL(url), {
-                    requestInit: { headers },
-                  }),
+              new StreamableHTTPClientTransport(new URL(url), {
+                requestInit: { headers },
+              }),
             ),
           );
         }
@@ -1622,71 +1450,44 @@ async function until(done: () => boolean, limitMs = 10_000): Promise<void> {
 
 /**
  * One read on a cloud system, its system lookup held at the stand-in, and
- * while it is held: over SSE an MCP cancel — which aborts nothing, a tool
- * call cannot be cancelled; over Streamable HTTP, whose requests are each
- * their own, the client closing its request — which ends no call. Then the
- * lookup answered: whether the read reached the stand-in, and how the
- * server exited.
+ * while it is held, over Streamable HTTP, whose requests are each their own,
+ * the client closing its request — which ends no call. Then the lookup
+ * answered: whether the read reached the stand-in, and how the server
+ * exited.
  */
-async function cancelledRead(
-  transportName: Exclude<TransportName, 'stdio'>,
-  set: SetName,
-) {
-  const launcher = LAUNCHERS[transportName][set];
+async function cancelledRead(set: SetName) {
+  const launcher = LAUNCHERS.http[set];
   const className = 'ZCL_PARITY_CANCEL';
   const call = readCall(set, className);
   const hold = standIn.hold((r) => r.url.includes('systeminformation'));
   const controller = new AbortController();
-  let started: Run;
-  let client: Client | undefined;
-  let done: Promise<unknown>;
-
-  if (transportName === 'sse') {
-    started = await run(launcher, [
-      '--sse-host=127.0.0.1',
-      '--sse-port=0',
-      '--system-type=cloud',
-    ]);
-    const port = announcedPort('sse');
-    client = new Client({ name: 'parity', version: '1.0.0' });
-    open.clients.push(client);
-    await client.connect(
-      new SSEClientTransport(new URL(`http://127.0.0.1:${port}/sse`), {
-        requestInit: { headers: basicHeaders() },
-      }),
-    );
-    done = client
-      .callTool(call, undefined, { signal: controller.signal })
-      .catch(() => 'cancelled');
-  } else {
-    started = await run(launcher, [
-      '--host=127.0.0.1',
-      '--port=0',
-      '--system-type=cloud',
-    ]);
-    const port = announcedPort('http');
-    done = fetch(`http://127.0.0.1:${port}/mcp/stream/http`, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        accept: 'application/json, text/event-stream',
-        ...basicHeaders(),
-      },
-      body: JSON.stringify({
-        jsonrpc: '2.0',
-        id: 1,
-        method: 'tools/call',
-        params: call,
-      }),
-      signal: controller.signal,
-    })
-      .then((response) => response.text())
-      .catch(() => 'cancelled');
-  }
+  const started = await run(launcher, [
+    '--host=127.0.0.1',
+    '--port=0',
+    '--system-type=cloud',
+  ]);
+  const port = announcedPort();
+  const done = fetch(`http://127.0.0.1:${port}/mcp/stream/http`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+      ...basicHeaders(),
+    },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: call,
+    }),
+    signal: controller.signal,
+  })
+    .then((response) => response.text())
+    .catch(() => 'cancelled');
 
   await hold.arrived;
   controller.abort();
-  // A cancel (sse) or a dropped request (http) aborts nothing: the call is
+  // A dropped request aborts nothing: the call is
   // live, its signal not aborted.
   await new Promise((resolve) => setTimeout(resolve, 150));
   assert.ok(activeTools().length > 0);
@@ -1700,49 +1501,33 @@ async function cancelledRead(
   const reached = standIn.requests.some((r) =>
     r.url.includes(className.toLowerCase()),
   );
-  await client?.close();
   const exit = await started.stop();
   return { reached, exit };
 }
 
 /**
- * http and sse: the window is the connection's system lookup, held. Over
- * Streamable HTTP the client closing its request ends no call, and over SSE
- * an MCP cancel aborts nothing: the tool runs once the lookup is answered (a stdio
- * process has its system information from its start; a queued call that
- * is sent a cancel keeps its place: `stateful/noCallCancel.test.ts`).
+ * http: the window is the connection's system lookup, held. Over Streamable
+ * HTTP the client closing its request ends no call: the tool runs once the
+ * lookup is answered (a stdio process has its system information from its
+ * start; a queued call that is sent a cancel keeps its place:
+ * `stateful/noCallCancel.test.ts`).
  */
-for (const transportName of ['http', 'sse'] satisfies ReadonlyArray<
-  Exclude<TransportName, 'stdio'>
->) {
-  describe(
-    format(
-      '%s: a call during its system lookup, then a cancel or a dropped request, on both sets',
-      transportName,
-    ),
-    () => {
-      it(
-        transportName === 'http'
-          ? 'the request closed ends no call: the read reaches the system'
-          : 'an MCP cancel aborts nothing: the read reaches the system',
-        async () => {
-          const full = await cancelledRead(transportName, 'full');
-          const compact = await cancelledRead(transportName, 'compact');
-          assert.deepStrictEqual(full, { reached: true, exit: 0 });
-          assert.deepStrictEqual(compact, full);
-        },
-      );
-    },
-  );
-}
+describe('http: a call during its system lookup, then a dropped request, on both sets', () => {
+  it('the request closed ends no call: the read reaches the system', async () => {
+    const full = await cancelledRead('full');
+    const compact = await cancelledRead('compact');
+    assert.deepStrictEqual(full, { reached: true, exit: 0 });
+    assert.deepStrictEqual(compact, full);
+  });
+});
 
 /**
- * http and sse on ABAP Cloud: the first call that reaches the system asks
+ * http on ABAP Cloud: the first call that reaches the system asks
  * for its system information before its tool runs. A refused lookup is that
  * call's answer, its tool never run; the next call is not barred — it asks
  * again, and its tool runs once.
  */
-for (const transportName of ['http', 'sse'] satisfies ReadonlyArray<
+for (const transportName of ['http'] satisfies ReadonlyArray<
   Exclude<TransportName, 'stdio'>
 >) {
   describe(
@@ -1755,27 +1540,19 @@ for (const transportName of ['http', 'sse'] satisfies ReadonlyArray<
         it(format('%s', set), async () => {
           const launcher = LAUNCHERS[transportName][set];
           const started = await run(launcher, [
-            ...(transportName === 'http'
-              ? ['--host=127.0.0.1', '--port=0']
-              : ['--sse-host=127.0.0.1', '--sse-port=0']),
+            '--host=127.0.0.1',
+            '--port=0',
             '--system-type=cloud',
           ]);
-          const port = announcedPort(transportName);
-          const url =
-            transportName === 'http'
-              ? `http://127.0.0.1:${port}/mcp/stream/http`
-              : `http://127.0.0.1:${port}/sse`;
+          const port = announcedPort();
+          const url = `http://127.0.0.1:${port}/mcp/stream/http`;
           const client = new Client({ name: 'parity', version: '1.0.0' });
           open.clients.push(client);
           await client.connect(
             clientTransport(
-              transportName === 'http'
-                ? new StreamableHTTPClientTransport(new URL(url), {
-                    requestInit: { headers: basicHeaders() },
-                  })
-                : new SSEClientTransport(new URL(url), {
-                    requestInit: { headers: basicHeaders() },
-                  }),
+              new StreamableHTTPClientTransport(new URL(url), {
+                requestInit: { headers: basicHeaders() },
+              }),
             ),
           );
           const isLookup = (r: { url: string }) =>
@@ -1907,7 +1684,7 @@ const shutdownRefusalOf = (outcome: Record<string, unknown>) => ({
 
 /**
  * A write whose update is held at the stand-in when the shutdown starts
- * (stdio: stdin's end; http and sse: `SIGTERM`), and a call accepted before
+ * (stdio: stdin's end; http: `SIGTERM`), and a call accepted before
  * the latch whose body — or, over stdio, whose message — arrives after it.
  */
 async function shutdownCase(transportName: TransportName, set: SetName) {
@@ -1922,7 +1699,6 @@ async function shutdownCase(transportName: TransportName, set: SetName) {
   // The late call: sent after the trigger, its answer not read (the
   // transport closes with the process); only whether it reached the system.
   let late: () => Promise<unknown>;
-  let done = () => {};
 
   if (transportName === 'stdio') {
     const envFile = path.join(workdir, 'shutdown.env');
@@ -1975,13 +1751,13 @@ async function shutdownCase(transportName: TransportName, set: SetName) {
     started.processLike.stdin.emit('end');
     late = () =>
       client.callTool(writeCall(set, lateClass)).catch(() => undefined);
-  } else if (transportName === 'http') {
+  } else {
     started = await run(launcher, [
       '--host=127.0.0.1',
       '--port=0',
       '--system-type=onprem',
     ]);
-    const port = announcedPort('http');
+    const port = announcedPort();
     // Compact's write over HTTP runs under a lock the instance holds, and a
     // lock is taken only inside a long session (spec §1.2): the session
     // opened first, the lock in it, its state_handle in the header of the
@@ -2064,86 +1840,6 @@ async function shutdownCase(transportName: TransportName, set: SetName) {
     await new Promise((r) => setTimeout(r, 100));
     started.processLike.emit('SIGTERM');
     late = () => pending.finish().catch(() => undefined);
-  } else {
-    started = await run(launcher, [
-      '--sse-host=127.0.0.1',
-      '--sse-port=0',
-      '--system-type=onprem',
-    ]);
-    const port = announcedPort('sse');
-    const controller = new AbortController();
-    done = () => controller.abort();
-    const stream = await fetch(`http://127.0.0.1:${port}/sse`, {
-      headers: basicHeaders(),
-      signal: controller.signal,
-    });
-    const next = eventReader(stream.body as ReadableStream<Uint8Array>);
-    const postPath = await next('endpoint');
-    // Compact's write runs under a lock the connection's instance holds:
-    // the lock first, its answer the stream's first message.
-    let write = writeCall(set, className);
-    if (set === 'compact') {
-      await fetch(new URL(postPath, `http://127.0.0.1:${port}`), {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          jsonrpc: '2.0',
-          id: 0,
-          method: 'tools/call',
-          params: {
-            name: 'HandlerLock',
-            arguments: { object_type: 'CLASS', object_name: className },
-          },
-        }),
-      });
-      const message: unknown = JSON.parse(await next('message'));
-      const result =
-        typeof message === 'object' && message !== null && 'result' in message
-          ? message.result
-          : undefined;
-      const content =
-        typeof result === 'object' && result !== null && 'content' in result
-          ? result.content
-          : undefined;
-      const first = Array.isArray(content) ? content[0] : undefined;
-      write = underLock(
-        write,
-        lockHandleOf(
-          typeof first === 'object' &&
-            first !== null &&
-            'text' in first &&
-            typeof first.text === 'string'
-            ? first.text
-            : '',
-        ),
-      );
-    }
-    await fetch(new URL(postPath, `http://127.0.0.1:${port}`), {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        jsonrpc: '2.0',
-        id: 1,
-        method: 'tools/call',
-        params: write,
-      }),
-    });
-    await hold.arrived;
-    const pending = halfPost(
-      port,
-      postPath,
-      {},
-      {
-        jsonrpc: '2.0',
-        id: 2,
-        method: 'tools/call',
-        params: writeCall(set, lateClass),
-      },
-    );
-    await pending.sent;
-    await new Promise((r) => setTimeout(r, 100));
-    started.processLike.emit('SIGTERM');
-    late = () => pending.finish().catch(() => undefined);
   }
 
   const lateSent = late();
@@ -2160,7 +1856,6 @@ async function shutdownCase(transportName: TransportName, set: SetName) {
   hold.release();
   await lateSent;
   await new Promise((r) => setTimeout(r, 100));
-  done();
   const log = standIn.requests;
   const update = log.findIndex(isUpdate);
   return {
@@ -2176,7 +1871,6 @@ async function shutdownCase(transportName: TransportName, set: SetName) {
 for (const transportName of [
   'stdio',
   'http',
-  'sse',
 ] satisfies ReadonlyArray<TransportName>) {
   describe(format('%s: the shutdown, on both sets', transportName), () => {
     it('a held write is not awaited: its session logged off under it, exit 0, no UNLOCK; a call after the latch reaches no tool', async () => {

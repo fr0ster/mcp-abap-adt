@@ -2,7 +2,7 @@
  * A call recorded in a communication batch reaches its handler through the
  * batch's recorder: the recorder keeps the system kind the server states
  * for the call's connection (`systemType`), with `SAP_SYSTEM_TYPE` unset —
- * as on an HTTP/SSE server or in an embedder. Only `createAbapConnection`
+ * as on an HTTP server or in an embedder. Only `createAbapConnection`
  * is a fake here; `systemKindOf` is the real one.
  */
 

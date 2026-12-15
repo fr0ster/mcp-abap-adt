@@ -4,7 +4,7 @@
  * changes the system, and a read-only set changes nothing — and no resume
  * in any: a stdio process is born on the one leftover session of its
  * destination at its start, before any tool call, so a resume tool could
- * only refuse. The leftover-session tools are stdio's only: an http or sse
+ * only refuse. The leftover-session tools are stdio's only: an http
  * binary lists none (`toolSet.test.ts`).
  */
 

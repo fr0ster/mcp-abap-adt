@@ -21,7 +21,6 @@ import {
   HTTP_PARAMETERS,
   readHttpConfig,
 } from '../../http/config/httpParameters';
-import { readSseConfig, SSE_PARAMETERS } from '../../sse/config/sseParameters';
 import {
   CORE_PARAMETERS,
   readCoreConfig,
@@ -57,16 +56,6 @@ const LAUNCHERS: readonly Launcher[] = [
     nested: {
       yaml: { http: { json_response: true } },
       key: 'http.json_response',
-    },
-  },
-  {
-    name: 'mcp-abap-adt-sse',
-    table: SSE_PARAMETERS,
-    read: readSseConfig,
-    flags: ['--sse-enable-dns-protection', '--batch-keep-raw-parts'],
-    nested: {
-      yaml: { sse: { allowed_hosts: ['a'] } },
-      key: 'sse.allowed_hosts',
     },
   },
 ];

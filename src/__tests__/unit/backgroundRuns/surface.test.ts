@@ -541,7 +541,7 @@ describe('where the background-run tools are served: beside the run tools and th
     ['core-ro', fullReadOnlyToolSet, true],
   ] satisfies ReadonlyArray<[string, ToolSet, boolean]>) {
     it(format('%s: served %s', _kind, set), () => {
-      for (const transport of ['stdio', 'http', 'sse'] as const) {
+      for (const transport of ['stdio', 'http'] as const) {
         const tools = namesOf(
           registryOf(set, transport, { dataTools: false }).getHandlerGroups(),
         );
@@ -572,7 +572,7 @@ describe('where the background-run tools are served: beside the run tools and th
   ] satisfies ReadonlyArray<[string, ToolSet, boolean]>) {
     it(format('%s: served, HandlerProfileRun %s', _kind, set), () => {
       assert.equal(set.backgroundRuns, true);
-      for (const transport of ['stdio', 'http', 'sse'] as const) {
+      for (const transport of ['stdio', 'http'] as const) {
         const tools = namesOf(
           registryOf(set, transport, { dataTools: false }).getHandlerGroups(),
         );

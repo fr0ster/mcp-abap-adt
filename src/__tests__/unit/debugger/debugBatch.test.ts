@@ -865,7 +865,7 @@ describe('which sets serve the debugger batch tools', () => {
     );
   const context = { connection: undefined as never };
   it('DebugBatch* only in full, HandlerDebugBatch only in compact', () => {
-    for (const transport of ['stdio', 'http', 'sse'] as const) {
+    for (const transport of ['stdio', 'http'] as const) {
       const full = namesOf(
         fullToolSet.groups(context, transport, { dataTools: false }),
       );

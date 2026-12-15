@@ -2,7 +2,7 @@
  * Regression (#110): the per-request/per-session master language
  * (`x-sap-language`) must NOT leak across requests, sessions, or connection
  * modes via the process-global system-context cache. `createAdtClient` reads
- * masterLanguage from the request scope when one is active (HTTP/SSE) and only
+ * masterLanguage from the request scope when one is active (HTTP) and only
  * falls back to the process context outside any scope (stdio).
  */
 

@@ -175,7 +175,7 @@ it('the instance closes while a call’s system lookup is on the wire: the logof
       .catch(() => 'the session ended');
     await held.arrived;
     // The client closed: its transport closes, and the instance is closed —
-    // as an SSE stream's close does.
+    // as stdio's close does.
     await s.client.close();
     assert.equal(await first, 'the session ended');
     await closeInstance(s.server);

@@ -3,7 +3,7 @@
  * install from the published runtime graph.
  *
  * The repository is not an npm workspace: CI installs with the root `npm ci`,
- * so core's, http's and sse's imports resolve from the root `node_modules` in
+ * so core's and http's imports resolve from the root `node_modules` in
  * development, and the root manifest holds the broker and the stores as
  * devDependencies. That install says nothing about what a user gets. What
  * this reads instead is each package's published manifest and the import
@@ -13,8 +13,7 @@
  * own `exports`:
  *
  * - lib, the http packages (http, compact-http, http-ro, compact-http-ro,
- *   tiny-http, tiny-http-ro) and the sse packages (sse, compact-sse, sse-ro, compact-sse-ro) declare
- *   and reach no auth-broker, auth-stores or interfaces-auth-broker;
+ *   tiny-http, tiny-http-ro) declare and reach no auth-broker, auth-stores or interfaces-auth-broker;
  *   server-runtime declares them and reaches them;
  *   core, compact, core-ro, compact-ro, tiny and tiny-ro reach them only
  *   through server-runtime, declaring none;
@@ -24,10 +23,9 @@
  * - background-runs-memory, script-runs, guides, script-library and
  *   responsible-rules take lib as a peer (the binary package owns it: spec
  *   §2a); a peer counts as declared;
- * - http reaches no sse and sse no http; neither reaches core;
+ * - http reaches no core;
  * - the stdio packages (core, compact, core-ro, compact-ro, tiny, tiny-ro),
- *   the http
- *   packages and the sse packages reach server-runtime's path of their
+ *   and the http packages reach server-runtime's path of their
  *   transport, no other
  *   transport's path of it and no file of another transport's directory of
  *   it, and no other binary package;
@@ -38,11 +36,11 @@
  *   neither half and no other transport;
  * - every package a file of a package imports is declared in that package's
  *   own published dependencies, so a packed install resolves it — and, for
- *   core, http and sse, present in the root manifest, so the root install
+ *   core and http, present in the root manifest, so the root install
  *   that development and CI use resolves it too;
  * - no source of a transport (tests included) reaches into another
- *   transport's directory by a relative path — server-runtime's stdio, http
- *   and sse directories counted as stdio's, http's and sse's.
+ *   transport's directory by a relative path — server-runtime's stdio and
+ *   http directories counted as stdio's and http's.
  *
  * The packages come from one table.
  */
@@ -87,13 +85,11 @@ const RUNTIME = '@mcp-abap-adt/server-runtime';
 const RUNTIME_PATHS: Record<string, readonly string[]> = {
   stdio: [`${RUNTIME}/stdio`, `${RUNTIME}/stdio/server`, `${RUNTIME}/auth`],
   http: [`${RUNTIME}/http`, `${RUNTIME}/http/server`],
-  sse: [`${RUNTIME}/sse`, `${RUNTIME}/sse/server`],
 };
 /** The runtime's directory of each transport, under its `src` and its `dist`. */
 const RUNTIME_DIRS: Record<string, string> = {
   stdio: 'stdio',
   http: 'http',
-  sse: 'sse',
 };
 /** The files of server-runtime in another transport's directory than `runtimePath`'s. */
 const inOtherRuntimeDir = (runtimePath: string, file: string): boolean =>
@@ -116,16 +112,12 @@ const otherRuntimePaths = (runtimePath: string): string[] =>
 const TRANSPORTS = [
   '@mcp-abap-adt/core',
   '@mcp-abap-adt/http',
-  '@mcp-abap-adt/sse',
   '@mcp-abap-adt/compact',
   '@mcp-abap-adt/compact-http',
-  '@mcp-abap-adt/compact-sse',
   '@mcp-abap-adt/core-ro',
   '@mcp-abap-adt/http-ro',
-  '@mcp-abap-adt/sse-ro',
   '@mcp-abap-adt/compact-ro',
   '@mcp-abap-adt/compact-http-ro',
-  '@mcp-abap-adt/compact-sse-ro',
   '@mcp-abap-adt/tiny',
   '@mcp-abap-adt/tiny-ro',
   '@mcp-abap-adt/tiny-http',
@@ -247,17 +239,9 @@ const PACKAGES: Row[] = [
   {
     name: '@mcp-abap-adt/http',
     dir: 'http',
-    forbidden: [...CHAIN_STATE, '@mcp-abap-adt/sse', '@mcp-abap-adt/core'],
+    forbidden: [...CHAIN_STATE, '@mcp-abap-adt/core'],
     required: [RUNTIME, '@mcp-abap-adt/lib'],
     runtimePath: `${RUNTIME}/http`,
-  },
-  // sse: the runtime's sse paths, and no broker or store through them.
-  {
-    name: '@mcp-abap-adt/sse',
-    dir: 'sse',
-    forbidden: [...CHAIN_STATE, '@mcp-abap-adt/http', '@mcp-abap-adt/core'],
-    required: [RUNTIME, '@mcp-abap-adt/lib'],
-    runtimePath: `${RUNTIME}/sse`,
   },
   // The servers' launch code: the broker and the stores, lib and its two
   // state packages as peers (the binary package owns them), no binary package.
@@ -282,7 +266,7 @@ const PACKAGES: Row[] = [
   {
     name: '@mcp-abap-adt/core',
     dir: 'server',
-    forbidden: ['@mcp-abap-adt/http', '@mcp-abap-adt/sse'],
+    forbidden: ['@mcp-abap-adt/http'],
     undeclared: CHAIN_STATE,
     required: [RUNTIME, '@mcp-abap-adt/lib'],
     reaches: ['@mcp-abap-adt/auth-broker', '@mcp-abap-adt/auth-stores'],
@@ -304,14 +288,6 @@ const PACKAGES: Row[] = [
     'forbidden',
     `${RUNTIME}/http`,
   ),
-  // sse: no broker or store, through the runtime or otherwise.
-  compactOver(
-    '@mcp-abap-adt/compact-sse',
-    'compact-sse',
-    RUNTIME,
-    'forbidden',
-    `${RUNTIME}/sse`,
-  ),
   // The six read-only packages: each over its transport's launcher.
   readOnlyOver(
     '@mcp-abap-adt/core-ro',
@@ -330,14 +306,6 @@ const PACKAGES: Row[] = [
     `${RUNTIME}/http`,
   ),
   readOnlyOver(
-    '@mcp-abap-adt/sse-ro',
-    'sse-ro',
-    RUNTIME,
-    'forbidden',
-    false,
-    `${RUNTIME}/sse`,
-  ),
-  readOnlyOver(
     '@mcp-abap-adt/compact-ro',
     'compact-ro',
     RUNTIME,
@@ -352,14 +320,6 @@ const PACKAGES: Row[] = [
     'forbidden',
     true,
     `${RUNTIME}/http`,
-  ),
-  readOnlyOver(
-    '@mcp-abap-adt/compact-sse-ro',
-    'compact-sse-ro',
-    RUNTIME,
-    'forbidden',
-    true,
-    `${RUNTIME}/sse`,
   ),
   // The four tiny packages: each over its transport's launcher.
   tinyOver(
@@ -403,18 +363,14 @@ const SIBLING_DIRS = [
   'server-runtime',
   'server',
   'http',
-  'sse',
   'compact',
   'compact-http',
-  'compact-sse',
   'compact-readonly-entries',
   'compact-modify',
   'core-ro',
   'http-ro',
-  'sse-ro',
   'compact-ro',
   'compact-http-ro',
-  'compact-sse-ro',
   'tiny',
   'tiny-ro',
   'tiny-http',
@@ -799,182 +755,43 @@ describe('no transport reaches another by a relative path, tests included', () =
       .map((rel) => path.join(ROOT, dir, rel));
 
   for (const [dir, others] of [
-    [
-      'server/src',
-      ['http', 'server-runtime/src/http', 'sse', 'server-runtime/src/sse'],
-    ],
-    [
-      'server-runtime/src/stdio',
-      ['http', 'server-runtime/src/http', 'sse', 'server-runtime/src/sse'],
-    ],
-    [
-      'http/src',
-      ['server', 'server-runtime/src/stdio', 'sse', 'server-runtime/src/sse'],
-    ],
-    [
-      'server-runtime/src/http',
-      ['server', 'server-runtime/src/stdio', 'sse', 'server-runtime/src/sse'],
-    ],
-    [
-      'sse/src',
-      ['server', 'server-runtime/src/stdio', 'http', 'server-runtime/src/http'],
-    ],
-    [
-      'server-runtime/src/sse',
-      ['server', 'server-runtime/src/stdio', 'http', 'server-runtime/src/http'],
-    ],
-    [
-      'compact/src',
-      [
-        'http',
-        'server-runtime/src/http',
-        'sse',
-        'server-runtime/src/sse',
-        'compact-http',
-        'compact-sse',
-      ],
-    ],
-    [
-      'compact-http/src',
-      [
-        'server',
-        'server-runtime/src/stdio',
-        'sse',
-        'server-runtime/src/sse',
-        'compact',
-        'compact-sse',
-      ],
-    ],
-    [
-      'compact-sse/src',
-      [
-        'server',
-        'server-runtime/src/stdio',
-        'http',
-        'server-runtime/src/http',
-        'compact',
-        'compact-http',
-      ],
-    ],
+    ['server/src', ['http', 'server-runtime/src/http']],
+    ['server-runtime/src/stdio', ['http', 'server-runtime/src/http']],
+    ['http/src', ['server', 'server-runtime/src/stdio']],
+    ['server-runtime/src/http', ['server', 'server-runtime/src/stdio']],
+    ['compact/src', ['http', 'server-runtime/src/http', 'compact-http']],
+    ['compact-http/src', ['server', 'server-runtime/src/stdio', 'compact']],
     [
       'core-ro/src',
-      [
-        'http',
-        'server-runtime/src/http',
-        'sse',
-        'server-runtime/src/sse',
-        'compact',
-        'compact-http',
-        'compact-sse',
-      ],
+      ['http', 'server-runtime/src/http', 'compact', 'compact-http'],
     ],
     [
       'http-ro/src',
-      [
-        'server',
-        'server-runtime/src/stdio',
-        'sse',
-        'server-runtime/src/sse',
-        'compact',
-        'compact-http',
-        'compact-sse',
-      ],
-    ],
-    [
-      'sse-ro/src',
-      [
-        'server',
-        'server-runtime/src/stdio',
-        'http',
-        'server-runtime/src/http',
-        'compact',
-        'compact-http',
-        'compact-sse',
-      ],
+      ['server', 'server-runtime/src/stdio', 'compact', 'compact-http'],
     ],
     [
       'compact-ro/src',
-      [
-        'http',
-        'server-runtime/src/http',
-        'sse',
-        'server-runtime/src/sse',
-        'compact',
-        'compact-http',
-        'compact-sse',
-      ],
+      ['http', 'server-runtime/src/http', 'compact', 'compact-http'],
     ],
     [
       'compact-http-ro/src',
-      [
-        'server',
-        'server-runtime/src/stdio',
-        'sse',
-        'server-runtime/src/sse',
-        'compact',
-        'compact-http',
-        'compact-sse',
-      ],
-    ],
-    [
-      'compact-sse-ro/src',
-      [
-        'server',
-        'server-runtime/src/stdio',
-        'http',
-        'server-runtime/src/http',
-        'compact',
-        'compact-http',
-        'compact-sse',
-      ],
+      ['server', 'server-runtime/src/stdio', 'compact', 'compact-http'],
     ],
     [
       'tiny/src',
-      [
-        'http',
-        'server-runtime/src/http',
-        'sse',
-        'server-runtime/src/sse',
-        'compact',
-        'compact-http',
-        'compact-sse',
-      ],
+      ['http', 'server-runtime/src/http', 'compact', 'compact-http'],
     ],
     [
       'tiny-ro/src',
-      [
-        'http',
-        'server-runtime/src/http',
-        'sse',
-        'server-runtime/src/sse',
-        'compact',
-        'compact-http',
-        'compact-sse',
-      ],
+      ['http', 'server-runtime/src/http', 'compact', 'compact-http'],
     ],
     [
       'tiny-http/src',
-      [
-        'server',
-        'server-runtime/src/stdio',
-        'sse',
-        'server-runtime/src/sse',
-        'compact',
-        'compact-http',
-        'compact-sse',
-      ],
+      ['server', 'server-runtime/src/stdio', 'compact', 'compact-http'],
     ],
     [
       'tiny-http-ro/src',
-      [
-        'server',
-        'server-runtime/src/stdio',
-        'sse',
-        'server-runtime/src/sse',
-        'compact',
-        'compact-http',
-        'compact-sse',
-      ],
+      ['server', 'server-runtime/src/stdio', 'compact', 'compact-http'],
     ],
   ] satisfies [string, string[]][]) {
     it(format('%s', dir), () => {

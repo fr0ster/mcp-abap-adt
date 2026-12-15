@@ -1,7 +1,7 @@
 /**
  * The session keep-alive under the MCP transports (24.0.1): the instance
  * that holds a connection to SAP pings it once idle, whatever the MCP
- * client's transport — stdio's one instance, an SSE stream's instance.
+ * client's transport — here stdio's one instance.
  * Against the ADT stand-in, on the real clock with an interval of a few
  * milliseconds (the fake-clock cases are `src/__tests__/unit/keepAlive/`).
  */
@@ -19,7 +19,6 @@ import {
   probeGroup,
 } from '../../../../src/__tests__/helpers/adtStandIn';
 import { SESSION_KEEP_ALIVE_URL } from '../../../../src/lib/sessionKeepAlive';
-import { sseStand } from '../../sse/__tests__/shutdown/harness';
 import type { IDestinations } from '../../stdio/auth/IAuthBrokerFactory.js';
 import { StdioServer } from '../../stdio/StdioServer.js';
 
@@ -77,16 +76,5 @@ describe('the session keep-alive under the MCP transports', () => {
     await until(() => pings(standIn).length >= 1);
     const probe = standIn.requests.find((r) => r.url.endsWith('/probe/a'));
     assert.equal(pings(standIn)[0]?.session, probe?.session);
-  });
-
-  it('SSE: a stream’s connection to SAP is pinged once idle', async () => {
-    const s = await sseStand({ server: { sessionKeepAliveMs: INTERVAL_MS } });
-    cleanups.push(() => s.close());
-    const connection = await s.open();
-    await connection.call('ProbeAdt', { id: 'a' }, 1);
-    assert.equal((await connection.answer(1)).isError, false);
-    await until(() => pings(s.standIn).length >= 1);
-    const probe = s.standIn.requests.find((r) => r.url.endsWith('/probe/a'));
-    assert.equal(pings(s.standIn)[0]?.session, probe?.session);
   });
 });

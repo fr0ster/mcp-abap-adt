@@ -40,8 +40,8 @@ describe('secondCopyLine', () => {
 
   it('three entries: the first two copies', () => {
     assert.equal(
-      secondCopyLine([FIRST, SECOND, THIRD], '@mcp-abap-adt/sse'),
-      lineFor('@mcp-abap-adt/sse'),
+      secondCopyLine([FIRST, SECOND, THIRD], '@mcp-abap-adt/compact-http'),
+      lineFor('@mcp-abap-adt/compact-http'),
     );
   });
 

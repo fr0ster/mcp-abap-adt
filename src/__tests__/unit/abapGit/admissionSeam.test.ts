@@ -8,7 +8,7 @@
  * - a denied compact action is refused, nothing run;
  * - cloud `PullAbapGitRepo` with `background: true` is refused, nothing sent;
  * - with no `IAccessChecks` configured, the import refusal still runs;
- * - an SSE and a Streamable HTTP instance under a request-only signal refuse
+ * - a Streamable HTTP instance under a request-only signal refuses
  *   link;
  * - an admitted call with an argument of the wrong type still gets the
  *   SDK's own validation error (the delegation is intact).
@@ -21,12 +21,10 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import * as z from 'zod';
 import { StreamableHttpServer } from '../../../../server-runtime/src/http/StreamableHttpServer';
-import { SseServer } from '../../../../server-runtime/src/sse/SseServer';
 import type { IDestinations } from '../../../../server-runtime/src/stdio/auth/IAuthBrokerFactory';
 import { StdioServer } from '../../../../server-runtime/src/stdio/StdioServer';
 import type { AbapGitRestrictionSignal } from '../../../lib/abapGit/admission';
@@ -389,40 +387,6 @@ describe('every instance factory carries the restriction signal', () => {
   afterEach(() => {
     if (previousType === undefined) delete process.env.SAP_SYSTEM_TYPE;
     else process.env.SAP_SYSTEM_TYPE = previousType;
-  });
-
-  it('SSE: link refused under a request-only signal', async () => {
-    const runs: string[] = [];
-    const sse = new SseServer(
-      new CompositeHandlersRegistry([abapGitGroup(runs)]),
-      { host: '127.0.0.1', port: 0, abapGitRestrictions: REQUEST_ONLY },
-    );
-    await sse.start();
-    const headers = sapHeaders(sap.url);
-    const client = new Client({ name: 'abapgit-seam', version: '1' });
-    try {
-      await client.connect(
-        new SSEClientTransport(
-          new URL(`http://127.0.0.1:${boundPort(sse)}/sse`),
-          {
-            requestInit: { headers },
-            eventSourceInit: {
-              fetch: (url, init) =>
-                fetch(url, {
-                  ...init,
-                  headers: { ...(init?.headers ?? {}), ...headers },
-                }),
-            },
-          },
-        ),
-      );
-      const answer = await client.callTool(LINK);
-      assert.match(textOf(answer), /abapgit_import_not_allowed/);
-      assert.deepEqual(runs, []);
-    } finally {
-      await client.close();
-      await sse.stop();
-    }
   });
 
   it('Streamable HTTP: link refused under a request-only signal', async () => {

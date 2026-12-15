@@ -69,7 +69,7 @@ const SETS: ReadonlyArray<readonly [ToolSetKind, ToolSet, readonly string[]]> =
     ],
   ];
 
-const TRANSPORTS: readonly ServedTransport[] = ['stdio', 'http', 'sse'];
+const TRANSPORTS: readonly ServedTransport[] = ['stdio', 'http'];
 
 const namesOfGroups = (groups: readonly IHandlerGroup[]): string[] =>
   groups.flatMap((group) =>

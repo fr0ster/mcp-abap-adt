@@ -4,7 +4,7 @@
  * language: the CLI, the environment and YAML forms reach the same
  * `CoreConfig` fields, each with the form it came from, beside
  * `--connection-type` and in its form (`SAP_X` → `--x` → `x`); and in the
- * HTTP and SSE binaries, whose credentials come only from `x-sap-*` headers,
+ * HTTP binaries, whose credentials come only from `x-sap-*` headers,
  * their CLI or YAML form stops the start like every other destination option.
  */
 
@@ -119,7 +119,7 @@ describe('the CLI and YAML forms reach the same fields', () => {
   });
 });
 
-/** The HTTP and SSE binaries' refusal of destination options, alone. */
+/** The HTTP binaries' refusal of destination options, alone. */
 const FOREIGN: ParameterTable = {
   program: 'mcp-abap-adt-http',
   rows: [],

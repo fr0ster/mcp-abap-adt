@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { format } from 'node:util';
 import { HTTP_PARAMETERS } from '../../../../server-runtime/src/http/config/httpParameters';
-import { SSE_PARAMETERS } from '../../../../server-runtime/src/sse/config/sseParameters';
 import { CORE_PARAMETERS } from '../../../../server-runtime/src/stdio/config/coreParameters';
 import {
   BATCH_KEEP_RAW_PARTS_ROW,
@@ -108,7 +107,6 @@ describe('batch.keepRawParts — CLI, env, YAML', () => {
   for (const [_binary, table] of [
     ['mcp-abap-adt', CORE_PARAMETERS],
     ['mcp-abap-adt-http', HTTP_PARAMETERS],
-    ['mcp-abap-adt-sse', SSE_PARAMETERS],
   ] satisfies [string, typeof CORE_PARAMETERS][]) {
     it(format('%s reads it', _binary), () => {
       assert.ok(table.rows.includes(BATCH_KEEP_RAW_PARTS_ROW));

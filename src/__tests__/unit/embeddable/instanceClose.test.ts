@@ -1,6 +1,6 @@
 /**
  * The instance close — the client closed its connection
- * (an SSE stream, an embedder's own close): in the tick it begins, the
+ * (an embedder's own close): in the tick it begins, the
  * instance latch, the logoff of every connection the instance owns and the
  * interruption of every call of the instance; nothing waits for a running
  * call. Then the state let go (no undo sent) and the MCP server's close. One

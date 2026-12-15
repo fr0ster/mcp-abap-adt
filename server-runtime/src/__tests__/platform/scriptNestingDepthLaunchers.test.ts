@@ -7,7 +7,7 @@
  * at their own values.
  *
  * Runs in `npm test`: stdio with its server's start replaced (no transport
- * opens), Streamable HTTP and SSE listening on 127.0.0.1:0 with no client.
+ * opens), Streamable HTTP listening on 127.0.0.1:0 with no client.
  * The readers alone: `src/__tests__/unit/scriptRuns/nestingDepth.test.ts`.
  */
 
@@ -21,8 +21,6 @@ import {
   type HttpLauncherDeps,
   launch as launchHttp,
 } from '../../http/launcher';
-import { readSseConfig } from '../../sse/config/sseParameters';
-import { launch as launchSse, type SseLauncherDeps } from '../../sse/launcher';
 import { readCoreConfig } from '../../stdio/config/coreParameters';
 import { type LauncherDeps, launch as launchStdio } from '../../stdio/launcher';
 import { StdioServer } from '../../stdio/StdioServer';
@@ -46,8 +44,8 @@ function cleanEnv(extra: NodeJS.ProcessEnv = {}): void {
 const processLike = () =>
   Object.assign(new EventEmitter(), { stdin: new EventEmitter() });
 
-/** The HTTP and SSE launchers' deps. */
-function listenerDeps(exits: number[]): HttpLauncherDeps & SseLauncherDeps {
+/** The HTTP launcher's deps. */
+function listenerDeps(exits: number[]): HttpLauncherDeps {
   return {
     stderr: () => {},
     exit: (code) => {
@@ -138,31 +136,6 @@ const http: Launched = async (argv, env, yaml) => {
   }
 };
 
-const sse: Launched = async (argv, env, yaml) => {
-  cleanEnv(env);
-  const exits: number[] = [];
-  const server = await launchSse(
-    readSseConfig(
-      ['--sse-host=127.0.0.1', '--sse-port=0', ...argv],
-      process.env,
-      yaml,
-    ),
-    {
-      toolSet: fullToolSet,
-      program: 'mcp-abap-adt-sse',
-      version: '0.0.0',
-      packageName: '@mcp-abap-adt/sse',
-    },
-    listenerDeps(exits),
-  );
-  assert.ok(server !== undefined, `the SSE launcher exited: ${exits}`);
-  try {
-    return ownerOf(server, 'scriptRunOwner');
-  } finally {
-    await server.stop();
-  }
-};
-
 const FORMS = (
   depth: number,
 ): ReadonlyArray<
@@ -176,7 +149,6 @@ const FORMS = (
 const LAUNCHERS = [
   ['stdio', stdio],
   ['http', http],
-  ['sse', sse],
 ] as const;
 
 for (const [name, launched] of LAUNCHERS) {

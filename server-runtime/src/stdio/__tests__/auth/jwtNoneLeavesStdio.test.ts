@@ -4,7 +4,7 @@
  * session store's format, so nothing but the handler table decides — stops
  * the start at the startup check with `destination_refused`, its words
  * and the hint saying where the token goes: the `x-sap-jwt-token` header of
- * `mcp-abap-adt-http` / `mcp-abap-adt-sse`, or `mcp-auth` for stdio. No
+ * `mcp-abap-adt-http`, or `mcp-auth` for stdio. No
  * broker and no provider is built, nothing reaches the system, and the
  * token appears in no line.
  */
@@ -138,7 +138,7 @@ it('a jwt / none --env file stops the start: destination_refused, its words and 
   ]);
   assert.equal(
     JWT_NONE_HINT,
-    'a token you hold is sent in the x-sap-jwt-token header to mcp-abap-adt-http or mcp-abap-adt-sse; for stdio, create the session with mcp-auth',
+    'a token you hold is sent in the x-sap-jwt-token header to mcp-abap-adt-http; for stdio, create the session with mcp-auth',
   );
 
   // The check's read of the destination was refused, as destination_refused,

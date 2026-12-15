@@ -13,8 +13,8 @@ export const PAGE_END = '<!-- batch-handlers:end -->';
 
 const SET_TITLES = {
   compact:
-    'Compact sets (`mcp-abap-adt-compact`, `-compact-http`, `-compact-sse`, and their `-ro` binaries for the reads)',
-  core: 'Core sets (`mcp-abap-adt`, `-http`, `-sse`, and their `-ro` binaries): envelopes',
+    'Compact sets (`mcp-abap-adt-compact`, `-compact-http`, and their `-ro` binaries for the reads)',
+  core: 'Core sets (`mcp-abap-adt`, `-http`, and their `-ro` binaries): envelopes',
 } as const;
 
 const cell = (text: string) => text.replace(/\|/g, '\\|');

@@ -1,6 +1,6 @@
 /**
  * Each launcher serves the data tools only when its configuration turns them
- * on (`--enable-data-tools`, spec §3): stdio, Streamable HTTP and SSE, each
+ * on (`--enable-data-tools`, spec §3): stdio and Streamable HTTP, each
  * started in-process against the ADT stand-in, list them with the flag and
  * none of them without it. stdio is checked for the compact set too.
  */
@@ -19,7 +19,6 @@ import {
   mock,
 } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import {
   CallToolResultSchema,
@@ -29,8 +28,6 @@ import * as z from 'zod';
 import { compactToolSet } from '../../../../compact/src/launcher';
 import { readHttpConfig } from '../../../../server-runtime/src/http/config/httpParameters';
 import { launch as launchHttp } from '../../../../server-runtime/src/http/launcher';
-import { readSseConfig } from '../../../../server-runtime/src/sse/config/sseParameters';
-import { launch as launchSse } from '../../../../server-runtime/src/sse/launcher';
 import { readCoreConfig } from '../../../../server-runtime/src/stdio/config/coreParameters';
 import { launch as launchStdio } from '../../../../server-runtime/src/stdio/launcher';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
@@ -339,73 +336,6 @@ async function httpNames(
   }
 }
 
-/** SSE: the launcher on a free port; the tool names its stream lists. */
-async function sseNames(
-  flag: boolean,
-  structured?: boolean,
-  toolSet: ToolSet = fullToolSet,
-): Promise<string[]> {
-  const config = readSseConfig(
-    [
-      '--system-type=onprem',
-      '--sse-host=127.0.0.1',
-      `--sse-port=0`,
-      ...(flag ? [FLAG] : []),
-      ...(structured === undefined
-        ? []
-        : ['--structured-content=' + structured]),
-    ],
-    process.env,
-    null,
-  );
-  const exits: number[] = [];
-  const server = await launchSse(
-    config,
-    {
-      toolSet: structured === undefined ? toolSet : withStructuredTool(toolSet),
-      program: 'mcp-abap-adt-sse',
-      version: '0.0.0-test',
-      packageName: '@mcp-abap-adt/sse',
-    },
-    {
-      stderr: () => {},
-      exit: (code) => exits.push(code),
-      processLike: processLike(),
-    },
-  );
-  assert.ok(server !== undefined, `the SSE launcher exited: ${exits}`);
-  const port = boundPort(server);
-  const headers = sapHeaders();
-  const client = new Client({ name: 'data-tools', version: '1' });
-  try {
-    await client.connect(
-      new SSEClientTransport(new URL(`http://127.0.0.1:${port}/sse`), {
-        requestInit: { headers },
-        eventSourceInit: {
-          fetch: (url, init) =>
-            fetch(url, {
-              ...init,
-              headers: { ...(init?.headers ?? {}), ...headers },
-            }),
-        },
-      }),
-    );
-    const listed = await client.listTools();
-    checkStructured(listed, structured);
-    if (structured !== undefined)
-      checkFrameCall(
-        CallToolResultSchema.parse(
-          await client.callTool({ name: FRAME_TOOL, arguments: {} }),
-        ),
-        structured,
-      );
-    return listed.tools.map((tool) => tool.name);
-  } finally {
-    await client.close().catch(() => undefined);
-    await server.stop();
-  }
-}
-
 describe('the stdio launcher', () => {
   it('serves the data tools with --enable-data-tools', async () => {
     assert.deepEqual(
@@ -448,16 +378,6 @@ describe('the Streamable HTTP launcher', () => {
   });
 });
 
-describe('the SSE launcher', () => {
-  it('serves the data tools with --enable-data-tools', async () => {
-    assert.deepEqual(dataIn(await sseNames(true), FULL_DATA), FULL_DATA);
-  });
-
-  it('serves none of them without it', async () => {
-    assert.deepEqual(dataIn(await sseNames(false), FULL_DATA), []);
-  });
-});
-
 describe('structured content launcher wiring', () => {
   for (const [name, toolSet] of [
     ['full', fullToolSet],
@@ -469,9 +389,6 @@ describe('structured content launcher wiring', () => {
       });
       it(name + ' HTTP ' + enabled, async () => {
         await httpNames(false, enabled, toolSet);
-      });
-      it(name + ' SSE ' + enabled, async () => {
-        await sseNames(false, enabled, toolSet);
       });
     }
   }

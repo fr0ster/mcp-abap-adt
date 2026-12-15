@@ -4,7 +4,7 @@ import * as z from 'zod';
 /**
  * A transport close that ends the session is the instance's close: an
  * embedder's `BaseMcpServer` on its own connected transport (the default
- * `transportCloseEndsSession`) — no launcher, no SSE wrapper — whose client
+ * `transportCloseEndsSession`) — no launcher — whose client
  * disconnects gets, in that tick, the instance latched, the logoff sent to
  * every connection it owns (its own and a tool's fresh one), the running
  * call interrupted and the held state let go (its idle bound never armed

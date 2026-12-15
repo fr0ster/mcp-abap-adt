@@ -5,7 +5,7 @@
  * everywhere; a list names exactly the tools that carry it (tool patterns
  * only — a value pattern stops the start); a tool not matched carries no
  * `annotations` key at all. The same list from the CLI, the environment,
- * YAML and the lib option (`toolAnnotations`), on stdio, an SSE session,
+ * YAML and the lib option (`toolAnnotations`), on stdio,
  * a Streamable HTTP request and an exporter's registration.
  *
  * Runs in the unit suite: in-memory transports, and listeners on
@@ -17,13 +17,11 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { after, afterEach, before, describe, it } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { StreamableHttpServer } from '../../../../server-runtime/src/http/StreamableHttpServer';
-import { SseServer } from '../../../../server-runtime/src/sse/SseServer';
 import { readCoreConfig } from '../../../../server-runtime/src/stdio/config/coreParameters';
 import {
   type LauncherDeps,
@@ -314,7 +312,7 @@ describe('readOnlyHint: CLI, environment, YAML and the lib option give one listi
   });
 });
 
-describe('readOnlyHint on the exporter, an SSE session and a Streamable HTTP request', () => {
+describe('readOnlyHint on the exporter and a Streamable HTTP request', () => {
   let standIn: AdtStandIn;
   before(async () => {
     standIn = await adtStandIn();
@@ -441,37 +439,6 @@ describe('readOnlyHint on the exporter, an SSE session and a Streamable HTTP req
 
   it('an exporter with read-only script runs, given []: none', async () => {
     withoutAnnotationsKey(await readOnlyRuns([]), []);
-  });
-
-  it("an SSE session's tools/list carries it", async () => {
-    const toolSet = toolSets.sse.core;
-    const sse = new SseServer(registryOf(toolSet, 'sse', { dataTools: true }), {
-      host: '127.0.0.1',
-      port: 0,
-      ...scriptRunsOf(toolSet),
-      toolAnnotations: { readOnlyHint: ['GetClass'] },
-    });
-    await sse.start();
-    try {
-      const port = sse.listeningPort();
-      assert.ok(port !== undefined);
-      const headers = sapHeaders();
-      const tools = await listOver(
-        new SSEClientTransport(new URL(`http://127.0.0.1:${port}/sse`), {
-          requestInit: { headers },
-          eventSourceInit: {
-            fetch: (url, init) =>
-              fetch(url, {
-                ...init,
-                headers: { ...(init?.headers ?? {}), ...headers },
-              }),
-          },
-        }),
-      );
-      assert.deepEqual(hinted(tools), ['GetClass']);
-    } finally {
-      await sse.stop();
-    }
   });
 
   it("a Streamable HTTP request's tools/list carries it", async () => {

@@ -1,6 +1,6 @@
 /**
- * The launchers' script runs (spec §3.1, §5.1, §5.5): each of the three —
- * stdio, Streamable HTTP, SSE — makes one owner of the process's script
+ * The launchers' script runs (spec §3.1, §5.1, §5.5): each of the two —
+ * stdio, Streamable HTTP — makes one owner of the process's script
  * runs where its tool set serves them, hands it to every instance it makes,
  * which then lists the script-run tools, and to its shutdown, which kills
  * every child the owner holds in the trigger's tick; stdio's own logoffs at
@@ -19,7 +19,6 @@ import fsModule, { type PathLike } from 'node:fs';
 import { sep } from 'node:path';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { ScriptRunOwner } from '@mcp-abap-adt/lib/embeddable';
-import { headerContext } from '@mcp-abap-adt/lib/http-transport';
 import { fullToolSet } from '@mcp-abap-adt/lib/tool-set';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
@@ -30,18 +29,11 @@ import {
   SCRIPT_RUNS_NOT_INSTALLED_LINE,
   SCRIPT_RUNS_NOT_SERVED_LINE,
 } from '../../scriptRuns';
-import { main as sseMain } from '../../sse/launcher';
 import { readCoreConfig } from '../../stdio/config/coreParameters';
 import { launch } from '../../stdio/launcher';
 import { StdioServer } from '../../stdio/StdioServer';
 
 const FULL = ['RunScript', 'StopScript', 'GetScriptRun'];
-/** What a stream's GET states: an SSE instance's connection source. */
-const CREDENTIALS = {
-  'x-sap-url': 'https://sap.invalid',
-  'x-sap-client': '100',
-  'x-sap-jwt-token': 'header.payload.signature',
-};
 
 const savedEnv = process.env;
 beforeEach(() => {
@@ -270,7 +262,7 @@ describe('stdio: the launcher’s script runs', () => {
   });
 });
 
-type Listener = typeof httpMain | typeof sseMain;
+type Listener = typeof httpMain;
 const LISTENERS: ReadonlyArray<
   readonly [
     string,
@@ -295,25 +287,6 @@ const LISTENERS: ReadonlyArray<
           };
         }
       ).createPerRequestServer(),
-  ],
-  [
-    'sse',
-    sseMain,
-    'mcp-abap-adt-sse',
-    ['--sse-host=127.0.0.1', '--sse-port=0'],
-    (server) => {
-      const instance = (
-        server as {
-          createSessionServer(): {
-            init(context: ReturnType<typeof headerContext>): void;
-            connect(transport: InMemoryTransport): Promise<void>;
-          };
-        }
-      ).createSessionServer();
-      // The stream's instance as a GET makes it: its context, its tools.
-      instance.init(headerContext(CREDENTIALS));
-      return instance;
-    },
   ],
 ];
 

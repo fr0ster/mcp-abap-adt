@@ -1,8 +1,7 @@
 /**
  * An instance's long session and its key (spec §1.1, §2.4):
  *
- * - an instance that is its long session (stdio's, an SSE connection's, an
- *   embedder's) gets its key from the host's registry at construction; one
+ * - an instance that is its long session (stdio's, an embedder's) gets its key from the host's registry at construction; one
  *   with a `longSession` (Streamable HTTP) only when the session opens; the
  *   routing server (`beginsLongSession: false`) never;
  * - the key lives as long as the session: a handle redraw of the instance's

@@ -1,6 +1,6 @@
 /**
- * The transport's close and the session's end. By default (stdio, an SSE
- * stream, an embedder's connected transport) the transport's close is the
+ * The transport's close and the session's end. By default (stdio, an
+ * embedder's connected transport) the transport's close is the
  * session's end — the instance's close: its connection is logged off, every
  * live call's signal aborts, and a call still waiting before its tool — here
  * its system lookup — never reaches it. A host with a

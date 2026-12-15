@@ -7,9 +7,9 @@
  * (`NOT_CONNECTED`), so every end joins the first.
  *
  * The ends that are a transport's — an instance's connections at the pool's
- * disposal, an SSE close, shutdown — run against the ADT stand-in in
+ * disposal, shutdown — run against the ADT stand-in in
  * `unit/shutdown/lockHeldLogoff.test.ts`, `undoFailsLogoff.test.ts` and the
- * http, sse and server shutdown suites; the stdio connection kept after its
+ * http and server shutdown suites; the stdio connection kept after its
  * caller cancelled in `server-runtime/src/stdio/__tests__/cancel/lateConnect.test.ts`.
  */
 

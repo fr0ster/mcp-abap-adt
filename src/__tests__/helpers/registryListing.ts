@@ -1,5 +1,5 @@
 /**
- * What the registry declares each of the sixteen binaries lists, per declared
+ * What the registry declares each of the twelve binaries lists, per declared
  * system type, read from the tool definitions without starting a server:
  * each binary's set on its transport (`--enable-data-tools` on, as the
  * listings in `servedTools.ts` are made), the resource tools every server

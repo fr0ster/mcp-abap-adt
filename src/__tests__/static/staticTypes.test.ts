@@ -71,12 +71,10 @@ describe('production sources', () => {
         'server/src',
         'server-runtime/src',
         'http/src',
-        'sse/src',
         'compact-modify/src',
         'compact-readonly-entries/src',
         'background-runs-memory/src',
         'responsible-rules/src',
-        'compact-sse-ro/src',
       ].filter((dir) => !directories.includes(dir)),
       [],
     );

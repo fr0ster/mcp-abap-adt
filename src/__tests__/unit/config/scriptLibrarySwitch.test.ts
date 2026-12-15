@@ -15,7 +15,6 @@ import { EventEmitter } from 'node:events';
 import { describe, it } from 'node:test';
 import { readHttpConfig } from '../../../../server-runtime/src/http/config/httpParameters';
 import { main as httpMain } from '../../../../server-runtime/src/http/launcher';
-import { readSseConfig } from '../../../../server-runtime/src/sse/config/sseParameters';
 import { readCoreConfig } from '../../../../server-runtime/src/stdio/config/coreParameters';
 import { scriptLibraryRefusal } from '../../../lib/config';
 import type { YamlConfig } from '../../../lib/config/yamlConfig';
@@ -33,7 +32,6 @@ const READERS: ReadonlyArray<readonly [string, Reader]> = [
     'Streamable HTTP',
     (argv, env, yaml) => readHttpConfig(argv, env, yaml).scriptLibrary,
   ],
-  ['SSE', (argv, env, yaml) => readSseConfig(argv, env, yaml).scriptLibrary],
 ];
 
 const refusedAs =

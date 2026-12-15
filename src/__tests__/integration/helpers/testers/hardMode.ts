@@ -59,7 +59,6 @@ import { type ChildProcess, spawn } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import path from 'node:path';
-import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
 import { getDefaultEnvironment } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import {
@@ -106,13 +105,12 @@ const REPO = repositoryRoot(__dirname);
 
 export interface HardModeConfig {
   enabled: boolean;
-  transport: 'http' | 'sse' | 'stdio';
+  transport: 'http' | 'stdio';
   http_url: string;
-  sse_url: string;
   mcp_destination?: string; // --mcp=<dest> (auth-broker / service key)
   env_destination?: string; // --env=<dest> (session .env from default folder)
   env_path?: string; // --env-path=<path> (explicit .env file)
-  // http/sse only: auth headers sent to a running server
+  // http only: auth headers sent to a running server
   headers?: Record<string, string>;
   /**
    * http only: launch the Streamable HTTP binary on a free port of this
@@ -159,11 +157,9 @@ export function getHardModeConfig(
   const envPath = textAt(hard, 'env_path');
   return {
     enabled: memberOf(hard, 'enabled') === true,
-    transport:
-      transport === 'sse' || transport === 'stdio' ? transport : 'http',
+    transport: transport === 'stdio' ? transport : 'http',
     http_url:
       textAt(hard, 'http_url') ?? 'http://127.0.0.1:3000/mcp/stream/http',
-    sse_url: textAt(hard, 'sse_url') ?? 'http://127.0.0.1:3001/sse',
     ...(mcpDestination !== undefined && { mcp_destination: mcpDestination }),
     ...(envDestination !== undefined && { env_destination: envDestination }),
     ...(envPath !== undefined && { env_path: envPath }),
@@ -233,10 +229,8 @@ const PACKAGE_DIRS = [
   'server-runtime',
   'server',
   'http',
-  'sse',
   'compact',
   'compact-http',
-  'compact-sse',
 ];
 
 let siblings: string | undefined;
@@ -1008,7 +1002,7 @@ function parentLogOn(kind: ConfiguredSystemKind): () => Promise<void> {
 /**
  * The hard-mode server of the test config, always guarded: the stdio binary
  * of `set`, the Streamable HTTP binary of `set` (`launch_http`), or a server
- * already running (`http_url`, `sse_url`) whose answers are read the same
+ * already running (`http_url`) whose answers are read the same
  * way. A contract test of stdio launch flags may explicitly select stdio
  * independently of the configured transport.
  */
@@ -1047,9 +1041,7 @@ export async function createHardModeClient(
     launch: async () => {
       const session = new McpSession(
         clientTransport(
-          hard.transport === 'http'
-            ? new StreamableHTTPClientTransport(new URL(hard.http_url), options)
-            : new SSEClientTransport(new URL(hard.sse_url), options),
+          new StreamableHTTPClientTransport(new URL(hard.http_url), options),
         ),
       );
       await session.initialize();

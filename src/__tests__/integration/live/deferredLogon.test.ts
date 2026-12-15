@@ -251,7 +251,6 @@ function installedRelease(): { bin: string; compactBin: string } {
       'responsible-rules',
       'server-runtime',
       'http',
-      'sse',
       'server',
       'compact-readonly-entries',
       'compact-modify',

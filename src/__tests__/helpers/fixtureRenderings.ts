@@ -7,20 +7,15 @@
 
 import { InMemoryBackgroundRuns } from '@mcp-abap-adt/background-runs-memory';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { compactToolSet as compactStdioSet } from '../../../compact/src/launcher';
 import { compactToolSet as compactHttpSet } from '../../../compact-http/src/launcher';
 import { readOnlyToolSet as compactHttpRoSet } from '../../../compact-http-ro/src/launcher';
 import { readOnlyToolSet as compactRoSet } from '../../../compact-ro/src/launcher';
-import { compactToolSet as compactSseSet } from '../../../compact-sse/src/launcher';
-import { readOnlyToolSet as compactSseRoSet } from '../../../compact-sse-ro/src/launcher';
 import { readOnlyToolSet as coreRoSet } from '../../../core-ro/src/launcher';
 import { readOnlyToolSet as httpRoSet } from '../../../http-ro/src/launcher';
 import { StreamableHttpServer } from '../../../server-runtime/src/http/StreamableHttpServer';
-import { SseServer } from '../../../server-runtime/src/sse/SseServer';
 import { StdioServer } from '../../../server-runtime/src/stdio/StdioServer';
-import { readOnlyToolSet as sseRoSet } from '../../../sse-ro/src/launcher';
 import type { SapEnvironment } from '../../lib/handlers/interfaces';
 import { TOOL_SEARCH_META_KEY } from '../../lib/toolSearch';
 import {
@@ -303,12 +298,6 @@ const toolSets: Record<ServedTransport, Record<ToolSetKind, ToolSet>> = {
     compact: compactHttpSet,
     'compact-ro': compactHttpRoSet,
   },
-  sse: {
-    core: fullToolSet,
-    'core-ro': sseRoSet,
-    compact: compactSseSet,
-    'compact-ro': compactSseRoSet,
-  },
 };
 
 const sapHeaders = (url: string) => ({
@@ -413,43 +402,6 @@ async function stdioSurface(
   return listOver(new Client({ name: 'surface', version: '1' }), clientSide);
 }
 
-async function sseSurface(
-  kind: ToolSetKind,
-  standIn: AdtStandIn,
-): Promise<Record<string, Schema>> {
-  const sse = new SseServer(
-    registryOf(toolSets.sse[kind], 'sse', { dataTools: true }),
-    {
-      host: '127.0.0.1',
-      port: 0,
-      backgroundRuns: new InMemoryBackgroundRuns(),
-      ...scriptRunsOf(toolSets.sse[kind]),
-    },
-  );
-  await sse.start();
-  const port = portOf(sse);
-  const headers = sapHeaders(standIn.url);
-  try {
-    return await listOver(
-      new Client({ name: 'surface', version: '1' }),
-      new SSEClientTransport(new URL(`http://127.0.0.1:${port}/sse`), {
-        requestInit: { headers },
-        eventSourceInit: {
-          fetch: (url, init) =>
-            fetch(url, {
-              ...init,
-              headers: { ...(init?.headers ?? {}), ...headers },
-            }),
-        },
-      }),
-    );
-  } finally {
-    // The listener closed and every stream's instance close settled, so
-    // none lands after the test.
-    await sse.stop();
-  }
-}
-
 async function httpSurface(
   kind: ToolSetKind,
   standIn: AdtStandIn,
@@ -502,14 +454,12 @@ export const binOf = (transport: ServedTransport, kind: ToolSetKind) =>
 /** Every binary's surface on each transport, as the transport test reads them. */
 export async function transportSurfaces(
   standIn: AdtStandIn,
-): Promise<{ http: Surface; stdio: Surface; sse: Surface }> {
+): Promise<{ http: Surface; stdio: Surface }> {
   const http: Surface = {};
   const stdio: Surface = {};
-  const sse: Surface = {};
   for (const kind of KINDS) {
     http[binOf('http', kind)] = await httpSurface(kind, standIn);
     stdio[binOf('stdio', kind)] = await stdioSurface(kind);
-    sse[binOf('sse', kind)] = await sseSurface(kind, standIn);
   }
-  return { http, stdio, sse };
+  return { http, stdio };
 }

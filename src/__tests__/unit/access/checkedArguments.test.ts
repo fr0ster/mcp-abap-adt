@@ -30,7 +30,7 @@ import {
   type ToolSet,
 } from '../../../lib/toolSet';
 
-const TRANSPORTS: readonly ServedTransport[] = ['stdio', 'http', 'sse'];
+const TRANSPORTS: readonly ServedTransport[] = ['stdio', 'http'];
 
 /** Every entry `set` serves on any transport, the data tools included, by name. */
 function entriesOf(set: ToolSet): ReadonlyMap<string, HandlerEntry> {

@@ -1,5 +1,5 @@
 /**
- * Held locks on every transport (#4): stdio, Streamable HTTP and SSE. Each
+ * Held locks on every transport (#4): stdio and Streamable HTTP. Each
  * instance owns a `HeldLocks`, so a write, a delete or an unlock under a
  * `lock_handle` is sent only when that instance's own `HandlerLock` issued
  * the handle. SAP releases the session's lock on an UNLOCK whatever handle
@@ -10,7 +10,7 @@
  * under test are compact `HandlerLock` / `HandlerUnlock` / `HandlerUpdate` /
  * `HandlerDelete`. An unknown handle and another instance's get one answer:
  * on Streamable HTTP it names the `state_handle` that routes a call to its
- * instance; on stdio and SSE, which route nothing by it, it says a lock
+ * instance; on stdio, which routes nothing by it, it says a lock
  * handle works only in the instance that issued it.
  */
 
@@ -25,12 +25,11 @@ import type {
   StandInRequest,
 } from '../../../../src/__tests__/helpers/adtStandIn';
 import { httpStand } from '../../http/__tests__/shutdown/harness';
-import { sseStand } from '../../sse/__tests__/shutdown/harness';
 import { stand as stdioStand } from '../../stdio/__tests__/helpers/loginStand';
 
 // The words a write or an unlock under a handle the instance does not hold
 // answers, copied here, never imported: the test is the copy. Streamable
-// HTTP routes by the state_handle, stdio and SSE do not.
+// HTTP routes by the state_handle, stdio does not.
 const NOT_HELD_ROUTED =
   'lock_handle is not held by this instance: send the state_handle HandlerLock answered as the state_handle argument (or in the x-mcp-state-handle header)';
 const NOT_HELD_HERE =
@@ -57,8 +56,7 @@ interface TransportStand {
   /**
    * After the release of the instance's last lock: every transport keeps
    * its instance and its SAP session — on Streamable HTTP the long session
-   * keeps it in the pool, nothing logged off; stdio and SSE are their long
-   * session.
+   * keeps it in the pool, nothing logged off; stdio is its long session.
    */
   afterRelease(): Promise<void>;
   close(): Promise<void>;
@@ -81,28 +79,6 @@ async function onStdio(): Promise<TransportStand> {
     session: async () => ({
       call: async (name, args) => textOf(await s.callTool(name, args)),
     }),
-    afterRelease: async () => {},
-    close: () => s.close(),
-  };
-}
-
-/** SSE: a session is a connection, its instance its own. */
-async function onSse(): Promise<TransportStand> {
-  const s = await sseStand({ groups: groups() });
-  return {
-    adt: s.standIn,
-    notHeld: NOT_HELD_HERE,
-    session: async () => {
-      const connection = await s.open();
-      let id = 0;
-      return {
-        call: async (name, args) => {
-          id += 1;
-          await connection.call(name, args, id);
-          return connection.answer(id);
-        },
-      };
-    },
     afterRelease: async () => {},
     close: () => s.close(),
   };
@@ -153,7 +129,6 @@ async function onHttp(): Promise<TransportStand> {
 const TRANSPORTS: Array<[string, () => Promise<TransportStand>]> = [
   ['stdio', onStdio],
   ['Streamable HTTP', onHttp],
-  ['SSE', onSse],
 ];
 
 const sent = (requests: StandInRequest[]) =>
@@ -390,10 +365,10 @@ describe("every transport's instance has its own held-lock owner", () => {
     }
   });
 
-  for (const [_transport, standOf] of [
-    ['Streamable HTTP', onHttp],
-    ['SSE', onSse],
-  ] satisfies [string, () => Promise<TransportStand>][]) {
+  for (const [_transport, standOf] of [['Streamable HTTP', onHttp]] satisfies [
+    string,
+    () => Promise<TransportStand>,
+  ][]) {
     it(
       format(
         "%s: another instance refuses the first one's handle, and locks into an owner of its own",

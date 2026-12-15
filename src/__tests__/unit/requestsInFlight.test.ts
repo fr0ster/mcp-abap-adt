@@ -8,7 +8,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { HTTP_PARAMETERS } from '../../../server-runtime/src/http/config/httpParameters';
-import { SSE_PARAMETERS } from '../../../server-runtime/src/sse/config/sseParameters';
 import { CORE_PARAMETERS } from '../../../server-runtime/src/stdio/config/coreParameters';
 import {
   ParameterRefusal,
@@ -68,7 +67,7 @@ describe('the requests in flight are the consumer’s', () => {
   });
 
   it('every binary reads it', () => {
-    for (const table of [CORE_PARAMETERS, HTTP_PARAMETERS, SSE_PARAMETERS]) {
+    for (const table of [CORE_PARAMETERS, HTTP_PARAMETERS]) {
       assert.ok(table.rows.includes(REQUESTS_IN_FLIGHT_ROW));
     }
   });

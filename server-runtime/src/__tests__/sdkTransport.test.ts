@@ -10,7 +10,7 @@
  * - The SDK transport's own events reach the handler the protocol stored.
  * - `sessionId` is the SDK transport's when it has one, and absent when not.
  *
- * Streamable HTTP and SSE serving `tools/list` through the adapter is
+ * Streamable HTTP serving `tools/list` through the adapter is
  * `src/__tests__/unit/launchers/dataToolsAtStart.test.ts`, over the real
  * launchers.
  */

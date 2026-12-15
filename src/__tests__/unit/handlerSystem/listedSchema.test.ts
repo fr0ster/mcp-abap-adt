@@ -2,7 +2,7 @@
  * `HandlerSystem`'s listed schema (D25, DO21): one flat object, `action`
  * required, every other property optional; each action takes exactly its
  * full tool's arguments, named and typed as there, and the takes table
- * names them. Served by every compact binary — stdio, Streamable HTTP, SSE,
+ * names them. Served by every compact binary — stdio, Streamable HTTP,
  * the `-ro` ones included —, whose SDK refuses a malformed argument before
  * dispatch, in `HandlerSystem`'s name: one of the action itself, and one of
  * another action (D25-Q3, option A).
@@ -162,8 +162,6 @@ const BINARIES: ReadonlyArray<readonly [ServedTransport, ToolSetKind]> = [
   ['stdio', 'compact-ro'],
   ['http', 'compact'],
   ['http', 'compact-ro'],
-  ['sse', 'compact'],
-  ['sse', 'compact-ro'],
 ];
 
 /** Calls refused by the listed schema: a malformed argument of the action, and of another. */

@@ -255,7 +255,7 @@ describe('the envelope tools on the surface', () => {
       readOnly: compactReadOnlyEntries,
       data: compactDataEntries,
     });
-    for (const transport of ['stdio', 'http', 'sse'] as const) {
+    for (const transport of ['stdio', 'http'] as const) {
       for (const set of [fullToolSet, fullReadOnlyToolSet]) {
         const names = namesOf(set, transport);
         assert.deepStrictEqual(

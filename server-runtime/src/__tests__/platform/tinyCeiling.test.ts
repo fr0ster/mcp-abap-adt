@@ -402,7 +402,7 @@ describe('tiny over Streamable HTTP: the ceiling and the long session', () => {
     }
   });
 
-  it('streamableHttpSurface of tiny-http: the long session, nothing stdio-only, no SSE binary', () => {
+  it('streamableHttpSurface of tiny-http: the long session, nothing stdio-only', () => {
     const surface = streamableHttpSurface(tinyHttpToolSet, {
       dataTools: false,
     });
@@ -414,7 +414,6 @@ describe('tiny over Streamable HTTP: the ceiling and the long session', () => {
     assert.deepEqual(surface.binaries, {
       stdio: 'mcp-abap-adt-tiny',
       http: 'mcp-abap-adt-tiny-http',
-      sse: undefined,
     });
   });
 });

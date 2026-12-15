@@ -6,7 +6,7 @@
  * carried no kind and fell back to `SAP_SYSTEM_TYPE`). A phase's item view
  * is asserted directly; `ListTransports`, one direct read now, answers on
  * such a connection too. `SAP_SYSTEM_TYPE` is unset in every case here: the
- * kind comes from the declaration alone, as on an HTTP/SSE server or in an
+ * kind comes from the declaration alone, as on an HTTP server or in an
  * embedder.
  */
 

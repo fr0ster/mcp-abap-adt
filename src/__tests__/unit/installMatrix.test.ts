@@ -13,10 +13,10 @@
  * `lib`, everything below it a peer, and this test proves the result in each
  * layout of the spec:
  *
- *   1. global, each wrapper in one command with its former base (all nine);
+ *   1. global, each wrapper in one command with its former base (all six);
  *   2. global, wrapper and base in two commands, either order (one wrapper per
- *      transport, the three in one prefix per order);
- *   3. local, the default (hoisted) install of all sixteen binaries;
+ *      transport, the two in one prefix per order);
+ *   3. local, the default (hoisted) install of all twelve binaries;
  *   4. local, `--install-strategy=nested`, plain and compact of each transport;
  *   5. a version skew the ranges allow: the binaries at the release version, the
  *      runtime at a later patch — still one copy;
@@ -42,7 +42,7 @@
  * connection) to the public one. The test asserts it was never asked for a
  * package of the release it does not serve.
  *
- * **Cost.** One `npm pack` of the twenty-five packages, then about twenty
+ * **Cost.** One `npm pack` of the twenty-one packages, then about twenty
  * installs, four at a time (third-party packages from npm's cache when it has
  * them). `SKIP_INSTALL_MATRIX=true` skips it, and says so.
  */
@@ -72,7 +72,7 @@ const execFileAsync = promisify(execFile);
 
 const SKIPPED = process.env.SKIP_INSTALL_MATRIX === 'true';
 
-type Transport = 'stdio' | 'http' | 'sse';
+type Transport = 'stdio' | 'http';
 
 interface Binary {
   /** The npm name without the scope. */
@@ -110,7 +110,6 @@ const READ_HALF = ['compact-readonly-entries'];
 const BINARIES = {
   core: binary('core', 'mcp-abap-adt', 'stdio', [], 'server'),
   http: binary('http', 'mcp-abap-adt-http', 'http'),
-  sse: binary('sse', 'mcp-abap-adt-sse', 'sse'),
   compact: binary('compact', 'mcp-abap-adt-compact', 'stdio', BOTH_HALVES),
   'compact-http': binary(
     'compact-http',
@@ -118,15 +117,8 @@ const BINARIES = {
     'http',
     BOTH_HALVES,
   ),
-  'compact-sse': binary(
-    'compact-sse',
-    'mcp-abap-adt-compact-sse',
-    'sse',
-    BOTH_HALVES,
-  ),
   'core-ro': binary('core-ro', 'mcp-abap-adt-ro', 'stdio'),
   'http-ro': binary('http-ro', 'mcp-abap-adt-http-ro', 'http'),
-  'sse-ro': binary('sse-ro', 'mcp-abap-adt-sse-ro', 'sse'),
   'compact-ro': binary(
     'compact-ro',
     'mcp-abap-adt-compact-ro',
@@ -137,12 +129,6 @@ const BINARIES = {
     'compact-http-ro',
     'mcp-abap-adt-compact-http-ro',
     'http',
-    READ_HALF,
-  ),
-  'compact-sse-ro': binary(
-    'compact-sse-ro',
-    'mcp-abap-adt-compact-sse-ro',
-    'sse',
     READ_HALF,
   ),
   tiny: binary('tiny', 'mcp-abap-adt-tiny', 'stdio'),
@@ -161,9 +147,6 @@ const FORMER_BASE: Record<string, BinaryName> = {
   'compact-http': 'http',
   'compact-http-ro': 'http',
   'http-ro': 'http',
-  'compact-sse': 'sse',
-  'compact-sse-ro': 'sse',
-  'sse-ro': 'sse',
 };
 
 const sourceVersion = (dir: string): string =>
@@ -440,7 +423,7 @@ describe('one @mcp-abap-adt/lib per server process, in every install layout', ()
     }
 
     // 2. Global, wrapper and base in two commands, either order.
-    const wrappers = ['compact', 'http-ro', 'compact-sse'] as const;
+    const wrappers = ['compact', 'http-ro'] as const;
     const bases = wrappers.map((wrapper) => FORMER_BASE[wrapper] as BinaryName);
     for (const [order, first, second] of [
       ['wrappers first', wrappers, bases],
@@ -460,8 +443,8 @@ describe('one @mcp-abap-adt/lib per server process, in every install layout', ()
       });
     }
 
-    // 3. Local, the default (hoisted) install of all sixteen.
-    start('local, hoisted, all sixteen', async () => {
+    // 3. Local, the default (hoisted) install of all twelve.
+    start('local, hoisted, all twelve', async () => {
       const dir = freshDir('l3');
       await localInstall(release, dir, Object.keys(BINARIES));
       return {
@@ -477,7 +460,6 @@ describe('one @mcp-abap-adt/lib per server process, in every install layout', ()
     for (const [plain, compact] of [
       ['core', 'compact'],
       ['http', 'compact-http'],
-      ['sse', 'compact-sse'],
     ] as const) {
       start(`local, nested, ${plain} and ${compact}`, async () => {
         const dir = freshDir(`l4-${plain}`);
@@ -694,17 +676,16 @@ describe('one @mcp-abap-adt/lib per server process, in every install layout', ()
     }
   });
 
-  it('3. local, the default install of all sixteen binaries', {
+  it('3. local, the default install of all twelve binaries', {
     skip,
   }, async () => {
-    await check('local, hoisted, all sixteen');
+    await check('local, hoisted, all twelve');
   });
 
   describe('4. local, --install-strategy=nested', () => {
     for (const [plain, compact] of [
       ['core', 'compact'],
       ['http', 'compact-http'],
-      ['sse', 'compact-sse'],
     ]) {
       it(`${plain} and ${compact}`, { skip }, async () => {
         await check(`local, nested, ${plain} and ${compact}`);

@@ -67,7 +67,7 @@ export function setOf(kind: ToolSetKind): ToolSet {
   throw new Error(`no tool set ${kind}`);
 }
 
-export const TRANSPORTS: readonly ServedTransport[] = ['stdio', 'http', 'sse'];
+export const TRANSPORTS: readonly ServedTransport[] = ['stdio', 'http'];
 export const SYSTEM_TYPES: readonly SystemType[] = [
   'onprem',
   'cloud',

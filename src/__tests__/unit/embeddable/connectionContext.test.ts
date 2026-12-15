@@ -1,7 +1,7 @@
 /**
  * A server's connection context is its source: a destination's
  * settings and `getProvider` (core), or the request headers through
- * `headerSource` (http, sse). No token is read, no refresher is looked up,
+ * `headerSource` (http). No token is read, no refresher is looked up,
  * and the settings carry no secret. A connection is built once and kept:
  * it presents the credential the source answers (`CurrentCredential`), a
  * new credential object put in force on it.

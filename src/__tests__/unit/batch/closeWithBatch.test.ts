@@ -1,7 +1,7 @@
 /**
  * An instance's end with a batch open (spec §8): nothing recorded is sent.
  *
- * - The instance close (`closeInstance`: stdio's client close, an SSE close,
+ * - The instance close (`closeInstance`: stdio's client close,
  *   the pool's eviction, the process shutdown) drops the batch — mode off,
  *   its signal aborted, the batch connection and the answers gone — in the
  *   tick the close begins; no envelope goes out, and every recorded handler

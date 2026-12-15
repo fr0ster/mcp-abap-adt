@@ -1,6 +1,6 @@
 /**
  * Each launcher applies the access restrictions its start read (spec §2):
- * stdio, Streamable HTTP and SSE, each started in-process against the ADT
+ * stdio and Streamable HTTP, each started in-process against the ADT
  * stand-in, leave a denied tool out of `tools/list`, write the start line
  * once through `deps.stderr` (a pooled HTTP server once, not per instance),
  * and check a call against the allowed packages; a malformed entry stops the
@@ -22,12 +22,9 @@ import {
   mock,
 } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { readHttpConfig } from '../../../../server-runtime/src/http/config/httpParameters';
 import { launch as launchHttp } from '../../../../server-runtime/src/http/launcher';
-import { readSseConfig } from '../../../../server-runtime/src/sse/config/sseParameters';
-import { launch as launchSse } from '../../../../server-runtime/src/sse/launcher';
 import { readCoreConfig } from '../../../../server-runtime/src/stdio/config/coreParameters';
 import { launch as launchStdio } from '../../../../server-runtime/src/stdio/launcher';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
@@ -289,84 +286,5 @@ describe('the Streamable HTTP launcher', () => {
         error instanceof ParameterRefusal &&
         error.words.startsWith('Invalid --deny-actions entry "Del*ete"'),
     );
-  });
-});
-
-describe('the SSE launcher', () => {
-  it('leaves a denied tool out and writes the line once', async () => {
-    const port = await freePort();
-    const config = readSseConfig(
-      [
-        '--system-type=onprem',
-        '--sse-host=127.0.0.1',
-        `--sse-port=${port}`,
-        // WriteScript: a resource tool, attached beside the set, matches.
-        '--deny-actions=DeleteClass,WriteScript',
-      ],
-      process.env,
-      null,
-    );
-    const stderr = mock.fn((_line: string) => {});
-    const exits: number[] = [];
-    const server = await launchSse(
-      config,
-      {
-        toolSet: fullToolSet,
-        program: 'mcp-abap-adt-sse',
-        version: '0.0.0-test',
-        packageName: '@mcp-abap-adt/sse',
-      },
-      { stderr, exit: (code) => exits.push(code), processLike: processLike() },
-    );
-    assert.ok(server !== undefined, `the SSE launcher exited: ${exits}`);
-    const headers = sapHeaders();
-    const client = new Client({ name: 'access', version: '1' });
-    try {
-      await client.connect(
-        new SSEClientTransport(new URL(`http://127.0.0.1:${port}/sse`), {
-          requestInit: { headers },
-          eventSourceInit: {
-            fetch: (url, init) =>
-              fetch(url, {
-                ...init,
-                headers: { ...(init?.headers ?? {}), ...headers },
-              }),
-          },
-        }),
-      );
-      const names = (await client.listTools()).tools.map((tool) => tool.name);
-      assert.equal(names.includes('DeleteClass'), false);
-      assert.equal(names.includes('WriteScript'), false);
-      assert.ok(names.includes('WriteResource'));
-    } finally {
-      await client.close().catch(() => undefined);
-      await server.stop();
-    }
-    const lines = stderr.mock.calls.map((call) => String(call.arguments[0]));
-    assert.deepEqual(startLines(lines), [`${LINE} deny-actions 2`]);
-  });
-
-  it('writes none-line with nothing configured', async () => {
-    const port = await freePort();
-    const config = readSseConfig(
-      ['--system-type=onprem', '--sse-host=127.0.0.1', `--sse-port=${port}`],
-      process.env,
-      null,
-    );
-    const stderr = mock.fn((_line: string) => {});
-    const server = await launchSse(
-      config,
-      {
-        toolSet: fullToolSet,
-        program: 'mcp-abap-adt-sse',
-        version: '0.0.0-test',
-        packageName: '@mcp-abap-adt/sse',
-      },
-      { stderr, exit: () => {}, processLike: processLike() },
-    );
-    assert.ok(server !== undefined);
-    await server.stop();
-    const lines = stderr.mock.calls.map((call) => String(call.arguments[0]));
-    assert.deepEqual(startLines(lines), [`${LINE} none`]);
   });
 });

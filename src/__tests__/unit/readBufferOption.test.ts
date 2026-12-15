@@ -9,7 +9,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { HTTP_PARAMETERS } from '../../../server-runtime/src/http/config/httpParameters';
-import { SSE_PARAMETERS } from '../../../server-runtime/src/sse/config/sseParameters';
 import { CORE_PARAMETERS } from '../../../server-runtime/src/stdio/config/coreParameters';
 import {
   ParameterRefusal,
@@ -200,7 +199,7 @@ describe('the read buffer: on and unbounded unless told otherwise', () => {
   });
 
   it('every binary reads both rows, and its YAML template carries both keys', () => {
-    for (const table of [CORE_PARAMETERS, HTTP_PARAMETERS, SSE_PARAMETERS]) {
+    for (const table of [CORE_PARAMETERS, HTTP_PARAMETERS]) {
       assert.ok(table.rows.includes(READ_BUFFER_ROW));
       assert.ok(table.rows.includes(READ_BUFFER_MB_ROW));
       const template = parametersTemplate(table);

@@ -6,9 +6,8 @@
  * TypeScript program with its type checker: what a name resolves to, never
  * what it is called.
  *
- * - `instanceof` of a chain class: every package's `src` (lib, core, http,
- *   sse).
- * - a thrown value's use: core, http and sse whole, and lib's auth, HTTP
+ * - `instanceof` of a chain class: every package's `src` (lib, core, http).
+ * - a thrown value's use: core and http whole, and lib's auth, HTTP
  *   transport and embeddable server. lib's handlers and their libraries carry
  *   ADT errors, whose text is the tool's data; how they convert a
  *   refusal is the audit's, with its own list.
@@ -40,13 +39,7 @@ import {
   tsFiles,
 } from '../unit/sources/helpers/failureScan';
 
-const PACKAGES = [
-  'src',
-  'server/src',
-  'server-runtime/src',
-  'http/src',
-  'sse/src',
-];
+const PACKAGES = ['src', 'server/src', 'server-runtime/src', 'http/src'];
 const THROWN_SCOPE = [
   'src/lib/auth',
   'src/lib/httpTransport',
@@ -54,7 +47,6 @@ const THROWN_SCOPE = [
   'server/src',
   'server-runtime/src',
   'http/src',
-  'sse/src',
 ];
 
 /**

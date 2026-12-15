@@ -3,7 +3,7 @@
  * `session-keep-alive-minutes`: one shared row in every binary's table, read
  * CLI over environment over YAML, an empty value not given, 10 when no form
  * gives it, `0` off, anything else refused naming its form. Each case runs
- * through the three readers — stdio's, Streamable HTTP's and SSE's.
+ * through the two readers — stdio's and Streamable HTTP's.
  */
 
 import assert from 'node:assert/strict';
@@ -11,9 +11,6 @@ import { describe, it } from 'node:test';
 import { readHttpConfig } from '../../../../server-runtime/src/http/config/httpParameters';
 import { httpHelp } from '../../../../server-runtime/src/http/launcher';
 import { StreamableHttpServer } from '../../../../server-runtime/src/http/StreamableHttpServer';
-import { readSseConfig } from '../../../../server-runtime/src/sse/config/sseParameters';
-import { sseHelp } from '../../../../server-runtime/src/sse/launcher';
-import { SseServer } from '../../../../server-runtime/src/sse/SseServer';
 import { readCoreConfig } from '../../../../server-runtime/src/stdio/config/coreParameters';
 import { coreHelp } from '../../../../server-runtime/src/stdio/launcher';
 import {
@@ -51,12 +48,6 @@ const BINARIES: ReadonlyArray<{
     read: (argv, env, yaml) =>
       readHttpConfig(argv, env, yaml).sessionKeepAliveMinutes,
     help: () => httpHelp(),
-  },
-  {
-    name: 'SSE',
-    read: (argv, env, yaml) =>
-      readSseConfig(argv, env, yaml).sessionKeepAliveMinutes,
-    help: () => sseHelp(),
   },
 ];
 
@@ -123,21 +114,13 @@ for (const binary of BINARIES) {
   });
 }
 
-describe('an embedder’s sessionKeepAliveMs on the HTTP and SSE servers', () => {
+describe('an embedder’s sessionKeepAliveMs on the HTTP server', () => {
   it('is refused at construction, before any client traffic', () => {
     const registry = () => new CompositeHandlersRegistry([]);
     for (const value of [-1, 1.5, 2 ** 31]) {
       assert.throws(
         () =>
           new StreamableHttpServer(registry(), {
-            systemType: 'onprem',
-            sessionKeepAliveMs: value,
-          }),
-        /Invalid sessionKeepAliveMs/,
-      );
-      assert.throws(
-        () =>
-          new SseServer(registry(), {
             systemType: 'onprem',
             sessionKeepAliveMs: value,
           }),

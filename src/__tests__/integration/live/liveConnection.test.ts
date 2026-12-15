@@ -224,7 +224,6 @@ if (ENV_PATHS.length === 0) {
         'responsible-rules',
         'server-runtime',
         'http',
-        'sse',
         'server',
       ]);
       bin = installedFile(workdir, 'core', 'bin', 'mcp-abap-adt.js');

@@ -12,13 +12,11 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { parallelCallsRefusal } from '@mcp-abap-adt/lib/embeddable';
 import { readHttpConfig } from '../http/config/httpParameters';
-import { readSseConfig } from '../sse/config/sseParameters';
 import { readCoreConfig } from '../stdio/config/coreParameters';
 
 const READERS = [
   ['core', readCoreConfig],
   ['http', readHttpConfig],
-  ['sse', readSseConfig],
 ] as const;
 
 for (const [name, read] of READERS) {

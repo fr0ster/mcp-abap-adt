@@ -71,14 +71,6 @@ const ALLOWED: ReadonlyMap<string, string> = new Map([
     'src/handlers/include/readonly/handleGetIncludesList.ts:TYPE',
     'The ABAP keyword `INCLUDE TYPE` (a structure include in a type definition), compared with the word after `INCLUDE`, not an object type; it is also a search name (`TYPE/DG`), which this literal does not mean.',
   ],
-  [
-    'src/lib/clients.ts:HTTP/SSE',
-    'The two HTTP transports named together, not a type code.',
-  ],
-  [
-    'src/lib/requestContext.ts:HTTP/SSE',
-    'The two HTTP transports named together, not a type code.',
-  ],
 ]);
 
 describe('type codes in production source come from the tables', () => {

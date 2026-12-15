@@ -316,10 +316,7 @@ describe("a run's cleanup", () => {
   });
 
   for (const [transport, endsSession] of [
-    [
-      'a transport whose close ends the session (stdio, SSE, an embedder)',
-      true,
-    ],
+    ['a transport whose close ends the session (stdio, an embedder)', true],
     ['a transport per request (Streamable HTTP)', false],
   ] as const) {
     it(`the instance's transport close: ${transport}`, async () => {

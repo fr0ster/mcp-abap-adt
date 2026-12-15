@@ -23,10 +23,8 @@ const manifests = {
   lib: json('package.json'),
   core: json('server/package.json'),
   http: json('http/package.json'),
-  sse: json('sse/package.json'),
   compact: json('compact/package.json'),
   'compact-http': json('compact-http/package.json'),
-  'compact-sse': json('compact-sse/package.json'),
   'background-runs-memory': json('background-runs-memory/package.json'),
   'script-runs': json('script-runs/package.json'),
   guides: json('guides/package.json'),
@@ -41,16 +39,14 @@ const manifests = {
   'tiny-ro': json('tiny-ro/package.json'),
   'tiny-http': json('tiny-http/package.json'),
   'tiny-http-ro': json('tiny-http-ro/package.json'),
-  'sse-ro': json('sse-ro/package.json'),
   'compact-ro': json('compact-ro/package.json'),
   'compact-http-ro': json('compact-http-ro/package.json'),
-  'compact-sse-ro': json('compact-sse-ro/package.json'),
 };
 const version: string = manifests.lib.version;
 const major = version.split('.')[0];
 
 describe('release metadata names the version npm will carry', () => {
-  it('the twenty-five packages are released together', () => {
+  it('the twenty-one packages are released together', () => {
     for (const [name, manifest] of Object.entries(manifests)) {
       assert.equal(`${name} ${manifest.version}`, `${name} ${version}`);
     }
@@ -104,7 +100,7 @@ describe('release metadata names the version npm will carry', () => {
     assert.equal(peers, 11);
   });
 
-  // The runtime is a library of the sixteen servers, not a server: it carries
+  // The runtime is a library of the twelve servers, not a server: it carries
   // no binary and has no MCP Registry entry of its own.
   it('server-runtime has no registry entry: no binary, no mcpName, no server*.json naming it', () => {
     const runtime = manifests['server-runtime'];
@@ -124,8 +120,8 @@ describe('release metadata names the version npm will carry', () => {
   // The MCP Registry: one entry per server package, published separately
   // (`mcp-publisher publish <file>`) — a different tool list or transport is
   // a different server. The entry names the package's transport: stdio for
-  // the six destination servers, Streamable HTTP and SSE for the ten
-  // listeners, which take their credentials from x-sap-* headers.
+  // the six destination servers, Streamable HTTP for the six listeners,
+  // which take their credentials from x-sap-* headers.
   const entries: Array<
     [
       string,
@@ -154,11 +150,50 @@ describe('release metadata names the version npm will carry', () => {
     ],
     ['server-tiny-http.json', manifests['tiny-http'], 'streamable-http'],
     ['server-tiny-http-ro.json', manifests['tiny-http-ro'], 'streamable-http'],
-    ['server-sse.json', manifests.sse, 'sse'],
-    ['server-compact-sse.json', manifests['compact-sse'], 'sse'],
-    ['server-sse-ro.json', manifests['sse-ro'], 'sse'],
-    ['server-compact-sse-ro.json', manifests['compact-sse-ro'], 'sse'],
   ];
+
+  // HTTP+SSE was removed in 26.6.0 (owner, 2026-12-15): no released
+  // directory, no registry file and no server-runtime export names it. The
+  // one place this is asserted; no other test repeats it.
+  it('no package, bin, export or registry file names sse', () => {
+    const releaseDirs: string[] = json('tools/release-dirs.json');
+    const sseDirs = ['sse', 'sse-ro', 'compact-sse', 'compact-sse-ro'];
+    assert.deepStrictEqual(
+      releaseDirs.filter((dir) => sseDirs.includes(dir)),
+      [],
+    );
+    for (const dir of sseDirs) {
+      assert.equal(
+        `${dir} exists: ${fs.existsSync(path.join(root, dir))}`,
+        `${dir} exists: false`,
+      );
+    }
+    assert.deepStrictEqual(
+      fs
+        .readdirSync(root)
+        .filter(
+          (file) =>
+            file.startsWith('server') &&
+            file.endsWith('.json') &&
+            file.includes('sse'),
+        ),
+      [],
+    );
+    const runtime = manifests['server-runtime'];
+    assert.deepStrictEqual(
+      [
+        ...Object.keys(runtime.exports ?? {}),
+        ...Object.keys(runtime.typesVersions?.['*'] ?? {}),
+      ].filter((key) => key.includes('sse')),
+      [],
+    );
+    for (const manifest of Object.values(manifests)) {
+      assert.deepStrictEqual(
+        Object.keys(manifest.bin ?? {}).filter((bin) => bin.includes('sse')),
+        [],
+      );
+    }
+  });
 
   it('every server package has its entry, and no other entry exists', () => {
     const files = fs
@@ -196,7 +231,6 @@ describe('release metadata names the version npm will carry', () => {
         const url = {
           stdio: undefined,
           'streamable-http': 'http://localhost:{MCP_HTTP_PORT}/mcp/stream/http',
-          sse: 'http://localhost:{MCP_SSE_PORT}/sse',
         }[transport];
         assert.equal(served.url, url);
         const variables = (entry.packages[0].environmentVariables ?? []).map(
@@ -205,11 +239,7 @@ describe('release metadata names the version npm will carry', () => {
         if (transport === 'stdio') {
           assert.equal(served.headers, undefined);
         } else {
-          assert.ok(
-            variables.includes(
-              transport === 'sse' ? 'MCP_SSE_PORT' : 'MCP_HTTP_PORT',
-            ),
-          );
+          assert.ok(variables.includes('MCP_HTTP_PORT'));
           assert.equal(
             served.headers.find((h: { name: string }) => h.name === 'x-sap-url')
               ?.isRequired,

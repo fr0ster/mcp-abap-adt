@@ -243,7 +243,7 @@ describe('the four tool sets', () => {
 
   it('a registry of a set lists the same tools', () => {
     for (const [, set] of SETS) {
-      for (const transport of ['stdio', 'http', 'sse'] as const) {
+      for (const transport of ['stdio', 'http'] as const) {
         assert.deepStrictEqual(
           namesOf(
             registryOf(set, transport, { dataTools: false }).getHandlerGroups(),
@@ -295,7 +295,7 @@ describe('the four tool sets', () => {
 /**
  * The leftover-session tools are stdio's only (the owner): the
  * runtime files exist for stdio, where the process serves one user. An http
- * or sse server holds many sessions of different users, so none of its
+ * server holds many sessions of different users, so none of its
  * binaries — compact ones included — lists a leftover-session tool, and its
  * help names none. stdio keeps the list and the logoff on every set, and no
  * set serves a resume: a stdio process is born on the one leftover session
@@ -327,7 +327,7 @@ describe('the leftover-session tools are served on stdio only', () => {
       ],
     );
     for (const [kind, set] of SETS) {
-      for (const transport of ['stdio', 'http', 'sse'] as const) {
+      for (const transport of ['stdio', 'http'] as const) {
         assert.deepStrictEqual(
           {
             kind,
@@ -342,7 +342,7 @@ describe('the leftover-session tools are served on stdio only', () => {
     }
   });
 
-  for (const transport of ['http', 'sse'] as const) {
+  for (const transport of ['http'] as const) {
     it(
       format(
         '%s: no set lists a leftover-session tool, and no help names one',
@@ -540,7 +540,7 @@ describe('the ATC tools', () => {
     'ListATCResults',
     'GetATCResult',
   ];
-  const transports: ServedTransport[] = ['stdio', 'http', 'sse'];
+  const transports: ServedTransport[] = ['stdio', 'http'];
 
   for (const [kind, set] of [
     ['core', fullToolSet],
@@ -684,7 +684,7 @@ describe('the full and the compact binaries duplicate no tool', () => {
 });
 
 /** Every binary's own name, by transport and kind. */
-const TRANSPORTS: readonly ServedTransport[] = ['stdio', 'http', 'sse'];
+const TRANSPORTS: readonly ServedTransport[] = ['stdio', 'http'];
 
 /**
  * The removed `--exposition`: one sentence per word, naming the binary of the
@@ -705,7 +705,7 @@ describe('--exposition is gone: each word stops the start with its sentence', ()
       case 'low':
         return family === 'core'
           ? LOW_SET_GONE
-          : `${gone}; the low set is gone from mcp-abap-adt / -http / -sse, and this binary serves its analogue, the compact tools`;
+          : `${gone}; the low set is gone from mcp-abap-adt / -http, and this binary serves its analogue, the compact tools`;
       case 'compact':
         return `${gone}; the compact tools are served by ${n('compact')}, those that change nothing by ${n('compact-ro')}`;
       case 'high':
@@ -727,7 +727,7 @@ describe('--exposition is gone: each word stops the start with its sentence', ()
     }
   };
 
-  // tiny and tiny-ro: stdio and Streamable HTTP only, no SSE binary.
+  // Every kind on stdio and Streamable HTTP.
   it('the binaries are the owner’s names', () => {
     assert.deepStrictEqual(
       TRANSPORTS.map((t) =>
@@ -749,12 +749,6 @@ describe('--exposition is gone: each word stops the start with its sentence', ()
           'mcp-abap-adt-compact-http-ro @mcp-abap-adt/compact-http-ro',
           'mcp-abap-adt-tiny-http @mcp-abap-adt/tiny-http',
           'mcp-abap-adt-tiny-http-ro @mcp-abap-adt/tiny-http-ro',
-        ],
-        [
-          'mcp-abap-adt-sse @mcp-abap-adt/sse',
-          'mcp-abap-adt-sse-ro @mcp-abap-adt/sse-ro',
-          'mcp-abap-adt-compact-sse @mcp-abap-adt/compact-sse',
-          'mcp-abap-adt-compact-sse-ro @mcp-abap-adt/compact-sse-ro',
         ],
       ],
     );
@@ -789,9 +783,9 @@ describe('--exposition is gone: each word stops the start with its sentence', ()
           '--exposition is gone (19.0.0): the binary fixes its tool set, so remove it; the compact debugger is always served by `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`), and by no -ro binary',
         compact:
           '--exposition is gone (19.0.0): the binary fixes its tool set, so remove it; the compact tools are served by `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`), those that change nothing by `mcp-abap-adt-compact-ro` (`@mcp-abap-adt/compact-ro`)',
-        low: 'the low set is gone from mcp-abap-adt / -http / -sse; use mcp-abap-adt-compact (or -compact-http / -compact-sse)',
+        low: 'the low set is gone from mcp-abap-adt / -http; use mcp-abap-adt-compact (or -compact-http)',
         compactLow:
-          '--exposition is gone (19.0.0): the binary fixes its tool set, so remove it; the low set is gone from mcp-abap-adt / -http / -sse, and this binary serves its analogue, the compact tools',
+          '--exposition is gone (19.0.0): the binary fixes its tool set, so remove it; the low set is gone from mcp-abap-adt / -http, and this binary serves its analogue, the compact tools',
         other:
           '--exposition is gone (19.0.0): the binary fixes its tool set, so remove it; `mcp-abap-adt` (`@mcp-abap-adt/core`) serves readonly, high and debug, `mcp-abap-adt-ro` (`@mcp-abap-adt/core-ro`) the readonly tools alone',
         compactOther:
@@ -940,8 +934,8 @@ describe('the TOOLS section of each set’s help', () => {
     );
     assert.ok(
       fullReadOnlyToolSet
-        .toolsHelp('sse')
-        .includes('npm i -g @mcp-abap-adt/sse, then mcp-abap-adt-sse'),
+        .toolsHelp('http')
+        .includes('npm i -g @mcp-abap-adt/http, then mcp-abap-adt-http'),
     );
     assert.ok(
       compact

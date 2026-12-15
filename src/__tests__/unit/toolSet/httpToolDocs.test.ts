@@ -6,7 +6,7 @@
  * tools (`SessionOpen`, `SessionClose`; compact `HandlerSession`). The pages
  * (`npm run docs:tools`, and compact's `docs:tools`) render that as their
  * Streamable HTTP section, taken from the registration the HTTP server uses
- * (`streamableHttpSurface`); the stdio and SSE parts claim none of it. A page
+ * (`streamableHttpSurface`); the stdio part claims none of it. A page
  * left stale after the surface changed goes red here.
  */
 
@@ -59,7 +59,7 @@ const COMPACT = read('compact', 'docs', 'AVAILABLE_TOOLS.md');
 
 const HTTP_HEADING = '## Streamable HTTP Binaries';
 
-/** The page before its Streamable HTTP section: the stdio and SSE part. */
+/** The page before its Streamable HTTP section: the stdio part. */
 function stdioPart(page: string): string {
   const at = page.indexOf(HTTP_HEADING);
   assert.ok(at > 0);
@@ -174,18 +174,13 @@ describe('the full tool pages (npm run docs:tools)', () => {
     );
   });
 
-  it('the stdio and SSE part of each page lists no session tool, declares no state_handle and no longer says HTTP serves the stdio set minus the leftover tools alone', () => {
+  it('the stdio part of each page lists no session tool, declares no state_handle and no longer says HTTP serves the stdio set minus the leftover tools alone', () => {
     for (const page of [ALL, READONLY]) {
       const part = stdioPart(page);
       assert.ok(!part.includes('#### SessionOpen'));
       assert.ok(!part.includes('#### SessionClose'));
       assert.ok(!part.includes(STATE_HANDLE_ARGUMENT_WORDS));
     }
-    assert.ok(
-      !READONLY.includes(
-        '(and `mcp-abap-adt-http-ro`, `mcp-abap-adt-sse-ro`: the same set without',
-      ),
-    );
   });
 });
 
@@ -203,7 +198,7 @@ describe('the compact tool page (compact docs:tools)', () => {
     assert.ok(COMPACT.includes(section));
   });
 
-  it('its stdio and SSE part lists no HandlerSession and no longer says HTTP serves the stdio set minus the leftover tools alone', () => {
+  it('its stdio part lists no HandlerSession and no longer says HTTP serves the stdio set minus the leftover tools alone', () => {
     const part = stdioPart(COMPACT);
     assert.ok(!part.includes('### HandlerSession'));
     assert.ok(!part.includes(STATE_HANDLE_ARGUMENT_WORDS));

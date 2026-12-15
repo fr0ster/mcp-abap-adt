@@ -62,7 +62,7 @@ const SERVED = { dataTools: false };
 
 function entriesOf(
   set: typeof fullToolSet,
-  transport: 'stdio' | 'http' | 'sse' = 'stdio',
+  transport: 'stdio' | 'http' = 'stdio',
 ): HandlerEntry[] {
   return set
     .groups(noConnectionContext(), transport, SERVED)

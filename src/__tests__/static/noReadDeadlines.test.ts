@@ -29,23 +29,19 @@ const PACKAGES = [
   'src',
   'compact/src',
   'compact-http/src',
-  'compact-sse/src',
   'compact-readonly-entries/src',
   'compact-modify/src',
   'server/src',
   'server-runtime/src',
   'http/src',
-  'sse/src',
   'core-ro/src',
   'http-ro/src',
   'tiny/src',
   'tiny-ro/src',
   'tiny-http/src',
   'tiny-http-ro/src',
-  'sse-ro/src',
   'compact-ro/src',
   'compact-http-ro/src',
-  'compact-sse-ro/src',
 ];
 
 /** The reads that took a fixed deadline before, file by file. */

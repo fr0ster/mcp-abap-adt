@@ -21,7 +21,6 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { InMemoryScriptRuns } from '../../../../script-runs/src/InMemoryScriptRuns';
 import { readHttpConfig } from '../../../../server-runtime/src/http/config/httpParameters';
-import { readSseConfig } from '../../../../server-runtime/src/sse/config/sseParameters';
 import { readCoreConfig } from '../../../../server-runtime/src/stdio/config/coreParameters';
 import { ScriptRunOwner } from '../../../lib/scriptRuns/owner';
 import {
@@ -100,7 +99,6 @@ describe('ScriptRunOwner scriptNestingDepth', () => {
 const READERS = [
   ['core', readCoreConfig],
   ['http', readHttpConfig],
-  ['sse', readSseConfig],
 ] as const;
 
 for (const [name, read] of READERS) {

@@ -13,7 +13,6 @@ import { afterEach, describe, it, mock } from 'node:test';
 import type { InstanceReadBuffer } from '@mcp-abap-adt/lib/embeddable';
 import { fullToolSet } from '@mcp-abap-adt/lib/tool-set';
 import { main as httpMain } from '../../http/launcher';
-import { main as sseMain } from '../../sse/launcher';
 import { readCoreConfig } from '../../stdio/config/coreParameters';
 import { launch } from '../../stdio/launcher';
 import { StdioServer } from '../../stdio/StdioServer';
@@ -57,7 +56,7 @@ const edges = (argv: string[]) => {
   };
 };
 
-type Listener = typeof httpMain | typeof sseMain;
+type Listener = typeof httpMain;
 const LISTENERS: ReadonlyArray<
   readonly [string, Listener, string, string, string[]]
 > = [
@@ -67,13 +66,6 @@ const LISTENERS: ReadonlyArray<
     'mcp-abap-adt-http',
     '@mcp-abap-adt/http',
     ['--host=127.0.0.1', '--port=0'],
-  ],
-  [
-    'sse',
-    sseMain,
-    'mcp-abap-adt-sse',
-    '@mcp-abap-adt/sse',
-    ['--sse-host=127.0.0.1', '--sse-port=0'],
   ],
 ];
 

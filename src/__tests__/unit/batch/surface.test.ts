@@ -65,7 +65,7 @@ const SETS: ReadonlyArray<readonly [ToolSetKind, ToolSet]> = [
     }),
   ],
 ];
-const TRANSPORTS: readonly ServedTransport[] = ['stdio', 'http', 'sse'];
+const TRANSPORTS: readonly ServedTransport[] = ['stdio', 'http'];
 const isCompact = (kind: ToolSetKind) =>
   kind === 'compact' || kind === 'compact-ro';
 
@@ -509,7 +509,7 @@ describe('the batch tools at work', () => {
           readOnly: compactReadOnlyEntries,
           data: compactDataEntries,
         }),
-        'sse',
+        'stdio',
         { dataTools: false },
       ),
       {

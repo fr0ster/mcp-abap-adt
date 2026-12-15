@@ -1,7 +1,7 @@
 /**
  * The client's cancellation reaches a `RunScripts` / `HandlerScriptRuns`
  * call (spec: "Cancelling the call"): on an instance whose transport's close
- * ends its session — stdio, an SSE stream, an embedder's connected
+ * ends its session — stdio, an embedder's connected
  * transport — a client's `notifications/cancelled` for the call stops every
  * script of it, running or queued, and logs their connections off; the
  * instance serves the next call. On an instance whose host connects a
@@ -25,10 +25,8 @@ import {
 } from '@mcp-abap-adt/compact-readonly-entries';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { JSONRPCMessage } from '@modelcontextprotocol/sdk/types.js';
-import { SseServer } from '../../../../server-runtime/src/sse/SseServer';
 import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
 import {
   activeTools,
@@ -46,7 +44,6 @@ import {
   registryOf,
   type ToolSet,
 } from '../../../lib/toolSet';
-import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
 import {
   type FakeChild,
   fakeRunner,
@@ -208,7 +205,7 @@ for (const [kind, set, tool] of [
   ['compact', compactSet, 'HandlerScriptRuns'],
 ] as const) {
   describe(`${tool}: the client's cancellation`, () => {
-    it(`stdio and SSE: a cancelled ${tool} stops every script, logs their connections off, and the instance serves the next call`, async () => {
+    it(`stdio: a cancelled ${tool} stops every script, logs their connections off, and the instance serves the next call`, async () => {
       const s = await stand(set, true);
       const before = activeTools().length;
       try {
@@ -246,7 +243,7 @@ for (const [kind, set, tool] of [
       }
     });
 
-    it(`stdio and SSE: a cancelled ${tool} over its bound stops the running script; the queued ones never start`, async () => {
+    it(`stdio: a cancelled ${tool} over its bound stops the running script; the queued ones never start`, async () => {
       const s = await stand(set, true, 1);
       const before = activeTools().length;
       try {
@@ -298,77 +295,3 @@ for (const [kind, set, tool] of [
     });
   });
 }
-
-describe('RunScripts over SSE: the client cancellation', () => {
-  let standIn: AdtStandIn;
-  beforeEach(async () => {
-    standIn = await adtStandIn();
-    mock.method(console, 'error', () => {});
-  });
-  afterEach(async () => {
-    mock.restoreAll();
-    await standIn.close();
-  });
-
-  it('a cancelled RunScripts stops every script and logs their connections off; the stream serves the next call', async () => {
-    const events: string[] = [];
-    const runner = fakeRunner(events);
-    const owner = new ScriptRunOwner({
-      store: new RecordingStore(events),
-      runner,
-    });
-    const ends = recordedEnds(owner);
-    const sse = new SseServer(
-      registryOf(fullToolSet, 'sse', { dataTools: false }),
-      {
-        host: '127.0.0.1',
-        port: 0,
-        scriptRunOwner: owner,
-        systemType: 'onprem',
-      },
-    );
-    await sse.start();
-    const port = sse.listeningPort();
-    assert.ok(port !== undefined);
-    const client = new Client({ name: 'run-scripts-cancel', version: '1.0.0' });
-    try {
-      await client.connect(
-        new SSEClientTransport(new URL(`http://127.0.0.1:${port}/sse`), {
-          requestInit: {
-            headers: {
-              'x-sap-url': standIn.url,
-              'x-sap-client': '100',
-              'x-sap-login': 'CANCEL_USER',
-              'x-sap-password': 'cancel-password',
-            },
-          },
-        }),
-      );
-      const s = { events, runner, client, received: [] };
-      const call = cancellableCall(s, 'RunScripts', ['wait 1', 'wait 2']);
-      const children = await running(s, 2);
-      const before = standIn.logoffs();
-      call.cancel();
-      await until(() => children.every((child) => child.kills.length > 0));
-      await allStopped(ends, 2);
-      await until(() => standIn.logoffs() >= before + 2);
-      // Exactly the two runs' connections: the stream's own is not logged off.
-      await turns();
-      assert.equal(standIn.logoffs(), before + 2);
-      assert.ok('error' in (await call.done));
-      const next = client.callTool({
-        name: 'RunScripts',
-        arguments: { runs: [{ script: 'return 3' }] },
-      });
-      const [child] = await running(s, 1, 2);
-      assert.ok(child !== undefined);
-      child.done(3);
-      const answer = await next;
-      assert.notEqual(answer.isError, true);
-      assert.match(JSON.stringify(answer.content), /finished/);
-    } finally {
-      await client.close();
-      await sse.stop().catch(() => undefined);
-    }
-  });
-});

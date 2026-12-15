@@ -21,7 +21,6 @@ import type { LauncherEdges, LibInstance } from '@mcp-abap-adt/lib/config';
 import { fullToolSet } from '@mcp-abap-adt/lib/tool-set';
 import { repositoryRoot } from '../../../../src/__tests__/helpers/repoRoot';
 import { main as httpMain } from '../../http/launcher';
-import { main as sseMain } from '../../sse/launcher';
 import { main as stdioMain } from '../../stdio/launcher';
 
 const REGISTRY = Symbol.for('@mcp-abap-adt/lib/instances');
@@ -75,7 +74,6 @@ function recordingEdges(argv: string[] = []) {
 const TRANSPORTS = [
   ['stdio', stdioMain],
   ['http', httpMain],
-  ['sse', sseMain],
 ] as const;
 
 for (const [name, main] of TRANSPORTS) {
@@ -122,8 +120,8 @@ for (const [name, main] of TRANSPORTS) {
 }
 
 /**
- * Each binary names ITS package: the nine wrappers are called here; the
- * three plain bins (`server`, `http`, `sse`) pass their version module's
+ * Each binary names ITS package: the ten wrappers are called here; the
+ * two plain bins (`server`, `http`) pass their version module's
  * name, checked against their own manifest.
  *
  * The other packages' modules are required at run time: this package's
@@ -141,16 +139,13 @@ describe('each binary passes its own package name', () => {
   > = [
     ['compact', require('../../../../compact/src/launcher').main],
     ['compact-http', require('../../../../compact-http/src/launcher').main],
-    ['compact-sse', require('../../../../compact-sse/src/launcher').main],
     ['core-ro', require('../../../../core-ro/src/launcher').main],
     ['http-ro', require('../../../../http-ro/src/launcher').main],
-    ['sse-ro', require('../../../../sse-ro/src/launcher').main],
     ['compact-ro', require('../../../../compact-ro/src/launcher').main],
     [
       'compact-http-ro',
       require('../../../../compact-http-ro/src/launcher').main,
     ],
-    ['compact-sse-ro', require('../../../../compact-sse-ro/src/launcher').main],
     ['tiny', require('../../../../tiny/src/launcher').main],
     ['tiny-ro', require('../../../../tiny-ro/src/launcher').main],
     ['tiny-http', require('../../../../tiny-http/src/launcher').main],
@@ -174,7 +169,6 @@ describe('each binary passes its own package name', () => {
       () => require('../../../../server/src/coreVersion').CORE_PACKAGE,
     ],
     ['http', () => require('../../../../http/src/httpVersion').HTTP_PACKAGE],
-    ['sse', () => require('../../../../sse/src/sseVersion').SSE_PACKAGE],
   ] as const) {
     it(`${dir}'s version module names its manifest's package`, () => {
       assert.equal(read(), manifestName(dir));
@@ -184,7 +178,6 @@ describe('each binary passes its own package name', () => {
   for (const [dir, bin, constant] of [
     ['server', 'mcp-abap-adt.js', 'CORE_PACKAGE'],
     ['http', 'mcp-abap-adt-http.js', 'HTTP_PACKAGE'],
-    ['sse', 'mcp-abap-adt-sse.js', 'SSE_PACKAGE'],
   ] as const) {
     it(`${dir}'s bin passes it`, () => {
       const source = readFileSync(join(ROOT, dir, 'bin', bin), 'utf8');
@@ -224,11 +217,6 @@ describe("the old launcher paths: 19.1.0's options, the path's own package", () 
       'http',
       require('../../../../http/src/launcher').main,
     ],
-    [
-      '@mcp-abap-adt/sse/launcher',
-      'sse',
-      require('../../../../sse/src/launcher').main,
-    ],
   ];
 
   for (const [modulePath, dir, main] of oldPaths) {
@@ -245,7 +233,7 @@ describe("the old launcher paths: 19.1.0's options, the path's own package", () 
       );
       assert.deepEqual(record.exits, [1]);
       assert.deepEqual(record.stderr, [lineFor(manifestName(dir))]);
-      // The path's own package: `@mcp-abap-adt/core`, `/http`, `/sse`.
+      // The path's own package: `@mcp-abap-adt/core`, `/http`.
       assert.ok(
         record.stderr[0]?.includes(
           `reinstall ${modulePath.split('/launcher')[0]} `,

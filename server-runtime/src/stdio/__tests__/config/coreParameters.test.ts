@@ -1,6 +1,7 @@
 /**
  * `mcp-abap-adt`'s own parameter table: its
- * help lists no HTTP or SSE option, every option of another binary and
+ * help lists no HTTP option, nor any of the removed SSE binaries, every
+ * option of another binary and
  * `--transport` stop the start with their words, the shared rows are in it,
  * and its YAML template and validation come from it.
  */
@@ -36,12 +37,12 @@ import { coreHelp, main } from '../../launcher';
 import { StdioServer } from '../../StdioServer';
 
 const STDIO_SENTENCE =
-  '`--transport` is gone: `mcp-abap-adt` serves stdio; for Streamable HTTP run `mcp-abap-adt-http`, for SSE `mcp-abap-adt-sse` (compact: `mcp-abap-adt-compact-http`, `mcp-abap-adt-compact-sse`)';
-const SSE_WORDS = 'SSE is served by `mcp-abap-adt-sse` (`@mcp-abap-adt/sse`)';
+  '`--transport` is gone: `mcp-abap-adt` serves stdio; for Streamable HTTP run `mcp-abap-adt-http` (compact: `mcp-abap-adt-compact-http`)';
+// SSE was removed in 26.6.0: its options name the Streamable HTTP binary.
+const SSE_WORDS = 'SSE was removed in 26.6.0; use mcp-abap-adt-http';
 const HTTP_WORDS =
   'Streamable HTTP is served by `mcp-abap-adt-http` (`@mcp-abap-adt/http`)';
-const TLS_WORDS =
-  'TLS is an option of `mcp-abap-adt-http` and `mcp-abap-adt-sse`';
+const TLS_WORDS = 'TLS is an option of `mcp-abap-adt-http`';
 
 const savedArgv = process.argv;
 const savedEnv = process.env;
@@ -309,11 +310,11 @@ describe('--stdio-message-limit is a row of core', () => {
 // stdio has no idle bound (20.1.1): the parameter is gone from core's table.
 // Stated to stdio — the CLI flag, the YAML key — it stops the start in the
 // removed parameter's words, never ignored, so a configuration that states a
-// bound learns it has none. MCP_STATE_IDLE_MINUTES is the HTTP and SSE
+// bound learns it has none. MCP_STATE_IDLE_MINUTES is the HTTP
 // binaries' variable: stdio does not read it (an environment is inherited).
 describe('--state-idle-minutes is gone from core', () => {
   const GONE =
-    'was removed from `mcp-abap-adt` in 20.1.1: stdio has no idle bound — held state ends by its stop tool, the client closing stdin, the backend or the shutdown; remove it from the configuration (the HTTP and SSE binaries keep it)';
+    'was removed from `mcp-abap-adt` in 20.1.1: stdio has no idle bound — held state ends by its stop tool, the client closing stdin, the backend or the shutdown; remove it from the configuration (the HTTP binaries keep it)';
 
   // Each row's title, written as shown.
   for (const [shown, argv, env, form] of [

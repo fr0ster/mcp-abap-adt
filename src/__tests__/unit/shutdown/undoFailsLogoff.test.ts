@@ -2,7 +2,7 @@
  * Held state and its logoff: a held state whose undo
  * would fail every time — the stand-in refuses the debugger stop.
  *
- * - At shutdown (core, http, sse) and at an SSE close no undo is sent: the
+ * - At shutdown (core, http) no undo is sent: the
  *   logoff of every connection the instance owns, the state's own included,
  *   ends the state; exit `0`, no line.
  * - When the pool would let its instance go, and at the idle bound's stop,
@@ -14,7 +14,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, it, mock } from 'node:test';
 import { httpStand } from '../../../../server-runtime/src/http/__tests__/shutdown/harness';
-import { sseStand } from '../../../../server-runtime/src/sse/__tests__/shutdown/harness';
 import { stand as coreStand } from '../../../../server-runtime/src/stdio/__tests__/helpers/loginStand';
 import { ownedConnections } from '../../../lib/ownedConnections';
 import { assertMatchObject } from '../../helpers/assertions';
@@ -133,44 +132,6 @@ it("http, at the idle bound's stop: a state-logger line, every connection logged
     );
     await until(() => ownedConnections().length === 0);
     await until(() => s.standIn.logoffs() === connectsOf(s.standIn.requests));
-  } finally {
-    await s.close();
-  }
-});
-
-it('sse, at shutdown: no undo sent, every connection logged off, exit 0', async () => {
-  const s = await sseStand();
-  try {
-    const connection = await s.open();
-    await connection.call('HoldState', { id: 'S' }, 1);
-    await connection.answer(1);
-    refusesStop(s.standIn);
-    s.processLike.emit('SIGTERM');
-    assert.equal(await s.exited, 0);
-    assert.deepStrictEqual(s.stderr, []);
-    assert.deepStrictEqual(ownedConnections(), []);
-    await until(() => s.standIn.logoffs() === s.connects());
-    assert.equal(s.standIn.logoffs(), 2);
-    assert.equal(stopSent(s.standIn.requests), false);
-  } finally {
-    await s.close();
-  }
-});
-
-it('sse, at an SSE close: no undo sent, every connection logged off, no line', async () => {
-  const s = await sseStand();
-  try {
-    const connection = await s.open();
-    await connection.call('HoldState', { id: 'S' }, 1);
-    await connection.answer(1);
-    refusesStop(s.standIn);
-    connection.close();
-    await until(() => ownedConnections().length === 0);
-    await until(() => s.standIn.logoffs() === s.connects());
-    assert.equal(s.standIn.logoffs(), 2);
-    await new Promise((r) => setTimeout(r, 50));
-    assert.deepStrictEqual(s.stateErrors, []);
-    assert.equal(stopSent(s.standIn.requests), false);
   } finally {
     await s.close();
   }

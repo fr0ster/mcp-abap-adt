@@ -7,8 +7,7 @@
  * configured URL and a refusal in an argument. Any host and port.
  *
  * The sources: stdio's endpoints file beside the destination's `.env`;
- * Streamable HTTP's `x-abapgit-*` headers per call; SSE's on the opening
- * GET, held by that stream's instance — through real dispatch over the ADT
+ * Streamable HTTP's `x-abapgit-*` headers per call — through real dispatch over the ADT
  * stand-in, a stand-in abapGit tool answering the user it was bound to.
  */
 
@@ -17,11 +16,9 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
+import type { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import * as z from 'zod';
 import { StreamableHttpServer } from '../../../../server-runtime/src/http/StreamableHttpServer';
-import { SseServer } from '../../../../server-runtime/src/sse/SseServer';
 import {
   type ApprovedEndpoint,
   type ApprovedEndpointConfig,
@@ -488,39 +485,6 @@ afterEach(() => {
   notifyConnectionResetListeners();
 });
 
-/**
- * An SSE client: `opening` on the stream's opening GET only, `posts` on
- * every POST of a message (each with the SAP headers).
- */
-async function sseClient(
-  port: number,
-  sap: Record<string, string>,
-  opening: Record<string, string> = {},
-  posts: Record<string, string> = {},
-): Promise<Client> {
-  const client = new Client({ name: 'abapgit-binding', version: '1' });
-  await client.connect(
-    new SSEClientTransport(new URL(`http://127.0.0.1:${port}/sse`), {
-      requestInit: { headers: { ...sap, ...posts } },
-      eventSourceInit: {
-        fetch: (url, init) =>
-          fetch(url, {
-            ...init,
-            headers: { ...(init?.headers ?? {}), ...sap, ...opening },
-          }),
-      },
-    }),
-  );
-  return client;
-}
-
-/** Other git headers, as a POST might carry them. */
-const otherGitHeaders: Record<string, string> = {
-  'x-abapgit-remote': REPO,
-  'x-abapgit-user': 'post-user',
-  'x-abapgit-token': 'post-token',
-};
-
 describe('real dispatch: where a call’s endpoint comes from', () => {
   let standIn: AdtStandIn;
   beforeEach(async () => {
@@ -529,55 +493,6 @@ describe('real dispatch: where a call’s endpoint comes from', () => {
   });
   afterEach(async () => {
     await standIn.close();
-  });
-
-  it('SSE: the opening GET’s headers are held by that stream’s instance, for every call, and by no other stream; a POST’s headers change nothing', async () => {
-    const sse = new SseServer(registry(), { host: '127.0.0.1', port: 0 });
-    await sse.start();
-    const port = boundPort(sse);
-    try {
-      const stated = await sseClient(
-        port,
-        sapHeaders(standIn.url),
-        gitHeaders,
-        otherGitHeaders,
-      );
-      const postOnly = await sseClient(
-        port,
-        sapHeaders(standIn.url),
-        {},
-        otherGitHeaders,
-      );
-      const plain = await sseClient(port, sapHeaders(standIn.url));
-      try {
-        const call = (client: Client) =>
-          client.callTool({ name: 'ListAbapGitRepos', arguments: {} });
-        assert.equal(textOf(await call(stated)), 'header-user');
-        assert.equal(textOf(await call(stated)), 'header-user');
-        assert.equal(textOf(await call(plain)), 'none');
-        // A POST's own git headers change nothing: the stream's are the
-        // opening GET's, and a stream that stated none has none.
-        assert.equal(textOf(await call(postOnly)), 'none');
-      } finally {
-        await stated.close();
-        await plain.close();
-        await postOnly.close();
-      }
-      // A stream opened after the first closed starts with none.
-      const after = await sseClient(port, sapHeaders(standIn.url));
-      try {
-        assert.equal(
-          textOf(
-            await after.callTool({ name: 'ListAbapGitRepos', arguments: {} }),
-          ),
-          'none',
-        );
-      } finally {
-        await after.close();
-      }
-    } finally {
-      await sse.stop();
-    }
   });
 
   it('Streamable HTTP: a second call on the same handle without the headers binds nothing', async () => {

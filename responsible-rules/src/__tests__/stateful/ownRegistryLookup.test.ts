@@ -96,7 +96,7 @@ const settings = (standIn: AdtStandIn) => ({
 const credential = () =>
   new BasicAuthProvider('LOOKUP_USER', 'lookup-password');
 
-/** A built instance, as http and sse build theirs. */
+/** A built instance, as http builds its own. */
 async function builtInstance(standIn: AdtStandIn, seen: Seen) {
   const server = new OwnStand({
     name: 'own-registry-lookup',

@@ -1,7 +1,6 @@
 /**
- * No launcher writes `process.env` (D26 B4): `mcp-abap-adt-http` and
- * `mcp-abap-adt-sse` pass the system type they resolved to the server they
- * start, and the process environment is the same after the start as
+ * No launcher writes `process.env` (D26 B4): `mcp-abap-adt-http` passes
+ * the system type it resolved to the server it starts, and the process environment is the same after the start as
  * before it — with `SAP_SYSTEM_TYPE` absent from it. (stdio: the env-file
  * cases of `stdio/__tests__/launcherDestination.test.ts`.)
  */
@@ -12,7 +11,6 @@ import { afterEach, it } from 'node:test';
 import { format } from 'node:util';
 import { fullToolSet } from '@mcp-abap-adt/lib/tool-set';
 import { main as httpMain } from '../../http/launcher';
-import { main as sseMain } from '../../sse/launcher';
 
 const savedEnv = process.env;
 const running: Array<{ stop(): Promise<void> }> = [];
@@ -36,7 +34,6 @@ const edges = (argv: string[], lines: string[]) => ({
 
 for (const [program, main, port] of [
   ['mcp-abap-adt-http', httpMain, '--port=0'],
-  ['mcp-abap-adt-sse', sseMain, '--sse-port=0'],
 ] as const) {
   it(
     format(
@@ -60,14 +57,7 @@ for (const [program, main, port] of [
           version: '0.0.0',
           packageName: '@mcp-abap-adt/test',
         },
-        edges(
-          ['--system-type=cloud', '--host=127.0.0.1', port].map((a) =>
-            program === 'mcp-abap-adt-sse' && a === '--host=127.0.0.1'
-              ? '--sse-host=127.0.0.1'
-              : a,
-          ),
-          lines,
-        ),
+        edges(['--system-type=cloud', '--host=127.0.0.1', port], lines),
       );
       // Registered for afterEach before any assertion: a failing one must
       // not leave the listener open, or the file never ends (node:test does

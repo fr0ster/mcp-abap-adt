@@ -1,7 +1,7 @@
 /**
  * A set's own model ceiling reaches every caller (tiny design, "Code"):
  * `registryOf` and `restrictedStart` serve a ceiling-carrying set under its
- * ceiling when no option is given — so the SSE launcher and an embedder get
+ * ceiling when no option is given — so an embedder gets
  * it as the stdio and HTTP launchers do — and an explicit option wins.
  *
  * Runs in the unit suite; nothing leaves the process.
@@ -58,7 +58,7 @@ describe("a set's model ceiling, with no option given", () => {
   it('the script view is the whole set under the lists', () => {
     const scripts = registryOf(
       tinyToolSet,
-      'sse',
+      'stdio',
       served,
     ).getScriptHandlerGroups();
     assert.ok(scripts !== undefined);

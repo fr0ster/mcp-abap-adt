@@ -6,7 +6,7 @@
  *   shutdown) closes it.
  * - `SessionOpen` (full) and `HandlerSession` `action: 'open'` (compact) are
  *   served only on the Streamable HTTP binaries — every kind, the `-ro` ones
- *   included, marked `[read-only]`; stdio and SSE list neither.
+ *   included, marked `[read-only]`; stdio lists neither.
  * - While a communication batch or a debugger batch is open, open runs at
  *   once, is not recorded, and leaves the batch open: as the batch's own
  *   control tools, it bypasses recording and its refusal of connectionless
@@ -173,7 +173,7 @@ describe('where the session tools are served', () => {
         const http = namesOf(set, 'http');
         const open = http.find((d) => d.name === tool);
         assert.equal(open?.description.startsWith('[read-only] '), true);
-        for (const transport of ['stdio', 'sse'] as const) {
+        for (const transport of ['stdio'] as const) {
           const names = namesOf(set, transport).map((d) => d.name);
           assert.deepStrictEqual(
             names.filter((n) => SESSION_TOOLS.includes(n)),

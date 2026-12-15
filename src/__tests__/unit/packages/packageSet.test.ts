@@ -1,5 +1,5 @@
 /**
- * The package set: twenty-five packages, sixteen of them a binary each.
+ * The package set: twenty-one packages, twelve of them a binary each.
  *
  * Every package of this repository builds (every file its `exports` map —
  * or, without one, its `main` — names in `dist` is there after
@@ -7,7 +7,7 @@
  * the file, and every dependency range is a registry range — a sibling of
  * this repository by its version range, never a `file:`, `link:`,
  * `workspace:`, git or URL specifier. The lockfile installs nothing by
- * link. The four kinds of binary, each on stdio, Streamable HTTP and SSE,
+ * link. The four kinds of binary, each on stdio and Streamable HTTP,
  * and the two tiny kinds, on stdio and Streamable HTTP, are the owner's
  * names.
  */
@@ -35,27 +35,19 @@ const PACKAGES: ReadonlyArray<readonly [string, string, string | null]> = [
   ['server-runtime', '@mcp-abap-adt/server-runtime', null],
   ['server', '@mcp-abap-adt/core', 'mcp-abap-adt'],
   ['http', '@mcp-abap-adt/http', 'mcp-abap-adt-http'],
-  ['sse', '@mcp-abap-adt/sse', 'mcp-abap-adt-sse'],
   ['compact', '@mcp-abap-adt/compact', 'mcp-abap-adt-compact'],
   ['compact-http', '@mcp-abap-adt/compact-http', 'mcp-abap-adt-compact-http'],
-  ['compact-sse', '@mcp-abap-adt/compact-sse', 'mcp-abap-adt-compact-sse'],
   ['core-ro', '@mcp-abap-adt/core-ro', 'mcp-abap-adt-ro'],
   ['http-ro', '@mcp-abap-adt/http-ro', 'mcp-abap-adt-http-ro'],
   ['tiny', '@mcp-abap-adt/tiny', 'mcp-abap-adt-tiny'],
   ['tiny-ro', '@mcp-abap-adt/tiny-ro', 'mcp-abap-adt-tiny-ro'],
   ['tiny-http', '@mcp-abap-adt/tiny-http', 'mcp-abap-adt-tiny-http'],
   ['tiny-http-ro', '@mcp-abap-adt/tiny-http-ro', 'mcp-abap-adt-tiny-http-ro'],
-  ['sse-ro', '@mcp-abap-adt/sse-ro', 'mcp-abap-adt-sse-ro'],
   ['compact-ro', '@mcp-abap-adt/compact-ro', 'mcp-abap-adt-compact-ro'],
   [
     'compact-http-ro',
     '@mcp-abap-adt/compact-http-ro',
     'mcp-abap-adt-compact-http-ro',
-  ],
-  [
-    'compact-sse-ro',
-    '@mcp-abap-adt/compact-sse-ro',
-    'mcp-abap-adt-compact-sse-ro',
   ],
 ];
 
@@ -161,12 +153,12 @@ function accepts(range: string, version: string): boolean {
 }
 
 describe('the package set', () => {
-  it('the release list (RELEASE_DIRS, which publish-all.sh, verify-registry.mjs and CI read) and this list name the same twenty-five packages', () => {
+  it('the release list (RELEASE_DIRS, which publish-all.sh, verify-registry.mjs and CI read) and this list name the same twenty-one packages', () => {
     const listed = PACKAGES.map(([dir]) => dir);
     const sorted = (dirs: readonly string[]) => [...dirs].sort();
     for (const dirs of [RELEASE_DIRS, listed]) {
-      assert.equal(dirs.length, 25);
-      assert.equal(new Set(dirs).size, 25);
+      assert.equal(dirs.length, 21);
+      assert.equal(new Set(dirs).size, 21);
     }
     // The order is the release list's own concern (dependency order).
     assert.deepStrictEqual(sorted(RELEASE_DIRS), sorted(listed));
@@ -188,9 +180,9 @@ describe('the package set', () => {
     assert.ok(!verify.includes("'release-dirs.json'"));
   });
 
-  it('is twenty-five packages, every manifest kept by .gitignore’s exceptions', () => {
+  it('is twenty-one packages, every manifest kept by .gitignore’s exceptions', () => {
     const ignore = fs.readFileSync(path.join(ROOT, '.gitignore'), 'utf8');
-    assert.equal(PACKAGES.length, 25);
+    assert.equal(PACKAGES.length, 21);
     for (const [dir, name] of PACKAGES) {
       assert.equal(manifestOf(dir).name, name);
       assert.equal(manifestOf(dir).workspaces, undefined);
@@ -355,8 +347,8 @@ describe('the package set', () => {
     ['responsible-rules', ['@mcp-abap-adt/lib']],
   ];
 
-  it('sixteen binary packages, none depending on another', () => {
-    assert.equal(BINARIES.length, 16);
+  it('twelve binary packages, none depending on another', () => {
+    assert.equal(BINARIES.length, 12);
     for (const [dir, name] of BINARIES) {
       const manifest = manifestOf(dir);
       const edges = (

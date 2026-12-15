@@ -1,6 +1,6 @@
 /**
  * The HTTP-transport shutdown: one sequence for http
- * and sse — the latch and the transport's `begin` in the trigger's tick,
+ * — the latch and the transport's `begin` in the trigger's tick,
  * stop listening, then the logoffs at once: every connection the process
  * owns logged off and every running call interrupted, in one tick; no
  * running tool awaited; then `release`, exit `0`. A later signal while a

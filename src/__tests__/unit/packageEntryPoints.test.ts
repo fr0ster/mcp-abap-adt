@@ -46,7 +46,6 @@ const packages: Array<[label: string, dir: string]> = [
   ['@mcp-abap-adt/server-runtime', path.join(root, 'server-runtime')],
   ['@mcp-abap-adt/core', path.join(root, 'server')],
   ['@mcp-abap-adt/http', path.join(root, 'http')],
-  ['@mcp-abap-adt/sse', path.join(root, 'sse')],
 ];
 
 for (const [_label, dir] of packages) {

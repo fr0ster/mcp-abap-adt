@@ -1,6 +1,6 @@
 /**
  * `mcp-abap-adt-http`'s own parameter table:
- * its help lists no destination or SSE option, every option of another
+ * its help lists no destination option, nor one of the removed SSE binaries, every option of another
  * binary and `--transport` stop the start with their words, the shared rows
  * are in it, and its YAML template and validation come from it.
  */
@@ -29,8 +29,9 @@ import { httpHelp, main } from '../../launcher';
 import { StreamableHttpServer } from '../../StreamableHttpServer';
 
 const HTTP_SENTENCE =
-  '`--transport` is gone: `mcp-abap-adt-http` serves Streamable HTTP; for stdio run `mcp-abap-adt`, for SSE `mcp-abap-adt-sse`';
-const SSE_WORDS = 'SSE is served by `mcp-abap-adt-sse` (`@mcp-abap-adt/sse`)';
+  '`--transport` is gone: `mcp-abap-adt-http` serves Streamable HTTP; for stdio run `mcp-abap-adt`';
+// SSE was removed in 26.6.0: its options name the Streamable HTTP binary.
+const SSE_WORDS = 'SSE was removed in 26.6.0; use mcp-abap-adt-http';
 const DESTINATION_WORDS =
   'destinations and logins are served only by `mcp-abap-adt` (stdio); send `x-sap-*` headers';
 

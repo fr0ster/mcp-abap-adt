@@ -77,7 +77,7 @@ const SETS: ReadonlyArray<readonly [string, ToolSet]> = [
     }),
   ],
 ];
-const TRANSPORTS: readonly ServedTransport[] = ['stdio', 'http', 'sse'];
+const TRANSPORTS: readonly ServedTransport[] = ['stdio', 'http'];
 
 /** Every entry of every set on every transport, and the resource tools, by tool name. */
 function registered(): Map<string, HandlerEntry[]> {

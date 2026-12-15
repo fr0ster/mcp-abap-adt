@@ -740,7 +740,7 @@ describe('HandlerUpdatePartial: the sets', () => {
       data: () => [],
       modify: compactModifyEntries,
     });
-    for (const transport of ['stdio', 'http', 'sse'] as const) {
+    for (const transport of ['stdio', 'http'] as const) {
       const names = set
         .groups(noConnectionContext(), transport, { dataTools: true })
         .flatMap((group) => group.getHandlers())

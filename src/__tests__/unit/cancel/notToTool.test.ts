@@ -1,6 +1,6 @@
 /**
  * A tool call cannot be cancelled; it ends with its result or with the
- * session. In core (stdio), SSE and an embedded server a client's MCP cancel
+ * session. In core (stdio) and an embedded server a client's MCP cancel
  * aborts nothing: the call runs to its end and reaches its tool. Over
  * Streamable HTTP, whose requests are each their own, the client closing its
  * request ends no call either: a dropped request closes nothing, and the
@@ -23,11 +23,9 @@ import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { format } from 'node:util';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import express from 'express';
 import { StreamableHttpServer } from '../../../../server-runtime/src/http/StreamableHttpServer';
-import { SseServer } from '../../../../server-runtime/src/sse/SseServer';
 import { StdioServer } from '../../../../server-runtime/src/stdio/StdioServer';
 import type { IHttpApplication } from '../../../embeddable/IHttpApplication';
 import { activeTools } from '../../../lib/activeTools';
@@ -185,29 +183,6 @@ const SERVERS: Record<string, () => Promise<Served>> = {
       },
       close: async () => {
         await mcp.stop().catch(() => undefined);
-        await closeServer(http);
-      },
-    };
-  },
-
-  sse: async () => {
-    const sse = new SseServer(registry(), {});
-    const app = express();
-    app.use(express.json());
-    sse.registerRoutes(app as unknown as IHttpApplication);
-    const http = await listen(app);
-    const client = new Client({ name: 'not-to-tool', version: '1.0.0' });
-    await client.connect(
-      new SSEClientTransport(
-        new URL(`http://127.0.0.1:${(http.address() as AddressInfo).port}/sse`),
-        { requestInit: { headers: basicHeaders() } },
-      ),
-    );
-    return {
-      call: (id) => clientCall(client, id),
-      close: async () => {
-        await client.close();
-        await sse.stop().catch(() => undefined);
         await closeServer(http);
       },
     };

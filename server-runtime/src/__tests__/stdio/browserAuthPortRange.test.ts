@@ -1,6 +1,6 @@
 /**
  * The login callback port is one an identity provider has registered: it
- * stays 1-65535, and 0 — which the HTTP and SSE listener ports accept — is
+ * stays 1-65535, and 0 — which the HTTP listener port accepts — is
  * refused.
  */
 import assert from 'node:assert/strict';

@@ -20,7 +20,6 @@ import { join } from 'node:path';
 import { beforeEach, describe, it, mock } from 'node:test';
 import { handleHandlerGetData } from '../../../compact-readonly-entries/src/handlers/handleHandlerGetData';
 import { readHttpConfig } from '../../../server-runtime/src/http/config/httpParameters';
-import { readSseConfig } from '../../../server-runtime/src/sse/config/sseParameters';
 import { readCoreConfig } from '../../../server-runtime/src/stdio/config/coreParameters';
 import {
   readEnvFileContext,
@@ -120,14 +119,9 @@ describe('the SQL line break is a start parameter of the consumer', () => {
     const http = ['--system-type=onprem', ...argv];
     assert.equal(readCoreConfig(argv, {}).sqlLineBreak, 'lf');
     assert.equal(readHttpConfig(http, {}).sqlLineBreak, 'lf');
-    assert.equal(readSseConfig(http, {}).sqlLineBreak, 'lf');
     assert.equal(readCoreConfig([], {}).sqlLineBreak, undefined);
     assert.equal(
       readHttpConfig(['--system-type=onprem'], {}).sqlLineBreak,
-      undefined,
-    );
-    assert.equal(
-      readSseConfig(['--system-type=onprem'], {}).sqlLineBreak,
       undefined,
     );
   });

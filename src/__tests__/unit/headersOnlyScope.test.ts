@@ -1,5 +1,5 @@
 /**
- * http/sse take request values only from headers (D26 D2), and an explicit
+ * http takes request values only from headers (D26 D2), and an explicit
  * debugger option beats the environment (D6). A request scope made from
  * headers states every key — an absent header is an absent value — so the
  * process's `SAP_RESPONSIBLE`, `SAP_MASTER_SYSTEM` and `SAP_DEBUG_*` are not
@@ -56,7 +56,7 @@ afterEach(() => {
 const inRequest = <T>(headers: Record<string, string>, fn: () => T): T =>
   runWithRequestContext(requestContextFromHeaders(headers), fn);
 
-describe('a request without the headers (http/sse)', () => {
+describe('a request without the headers (http)', () => {
   it('has no responsible and no master system, not the process values', () => {
     const stated = inRequest({}, () => getStatedSystemContext());
     assert.equal(stated.responsible, undefined);

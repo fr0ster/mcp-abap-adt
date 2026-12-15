@@ -283,9 +283,28 @@ describe('the scripts guide', () => {
     const sentence =
       'where the client asks for background tasks, a run started with wait absent or true comes back as a task the client follows; otherwise the call waits.';
     const core1 = textOf(await core(), 'scripts');
-    assert.ok(core1.includes(`For RunScript: ${sentence}`), core1);
+    assert.ok(
+      core1.includes(
+        `**RunScript: ${sentence.slice(0, -1)} and answers when the run has ended,** with its result.`,
+      ),
+      core1,
+    );
+    assert.equal(
+      core1.includes('**RunScript answers when the run has ended,**'),
+      false,
+    );
+    assert.ok(
+      core1.includes(
+        '**RunScripts answers when the runs have ended,** with their results. Call it and wait.',
+      ),
+    );
     const compact1 = textOf(await compact(), 'scripts');
-    assert.ok(compact1.includes(`For HandlerScriptRun: ${sentence}`), compact1);
+    assert.ok(
+      compact1.includes(
+        `**HandlerScriptRun: ${sentence.slice(0, -1)} and answers when the run has ended,** with its result.`,
+      ),
+      compact1,
+    );
     for (const text of [core1, compact1]) {
       for (const name of [
         'Claude',

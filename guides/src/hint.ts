@@ -128,12 +128,15 @@ function insideScript(view: ProviderView): string {
 function answersWhenEnded(runTools: readonly string[], one: string): string {
   const bound =
     " A call that waits answers when the run ended. The client's per-tool time limit bounds that wait, and a call cut by it stops its run, so split work larger than that limit into runs (by root, package or objects) that each fit. After a run ended, read the resources it stored with ListResources and ReadResource, starting at the URI its answer names.";
-  const task = runTools.includes(one)
-    ? ` For ${one}: where the client asks for background tasks, a run started with wait absent or true comes back as a task the client follows; otherwise the call waits.`
+  const lead = runTools.includes(one)
+    ? `**${one}: where the client asks for background tasks, a run started with wait absent or true comes back as a task the client follows; otherwise the call waits and answers when the run has ended,** with its result.`
     : '';
-  return runTools.length === 1
-    ? `**${runTools[0] ?? ''} answers when the run has ended,** with its result. Call it and wait.${bound}${task}`
-    : `**${joined(runTools)} answer when the runs have ended,** with their results. Call them and wait.${bound}${task}`;
+  const several = runTools.filter((name) => name !== one);
+  const rest = several.map(
+    (name) =>
+      `**${name} answers when the runs have ended,** with their results. Call it and wait.`,
+  );
+  return `${[lead, ...rest].filter((part) => part !== '').join(' ')}${bound}`;
 }
 
 const ANALYTICS = 'mcp-abap://library/analytics';

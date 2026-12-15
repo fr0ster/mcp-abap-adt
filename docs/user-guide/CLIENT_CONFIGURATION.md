@@ -475,7 +475,7 @@ Nothing is stored, shared or cached across requests.
 
 ## Long script runs
 
-A long read runs as one `RunScript` call that waits (`wait` absent) and answers when the run ended. The client's per-tool time limit bounds that call, and a call cut by it is cancelled and stops its run. Raise the limit in the client when a run needs longer, and split work larger than any limit into runs (by root, package or objects) that each fit.
+A client that asks for background tasks (MCP 2026-07-28, the tasks extension) runs a `RunScript` call (compact `HandlerScriptRun`) as a task, below. A client without tasks makes one synchronous call that waits and answers when the run ended: the client's per-tool time limit bounds that wait, and a call cut by it is cancelled and stops its run. For such a client, raise the limit when a run needs longer, and split work larger than any limit into runs (by root, package or objects) that each fit.
 
 | Client | Per-tool time limit | Example |
 | --- | --- | --- |
@@ -483,9 +483,9 @@ A long read runs as one `RunScript` call that waits (`wait` absent) and answers 
 | Claude Code | the `MCP_TOOL_TIMEOUT` environment variable, in milliseconds (default about 28 hours); a `timeout` field in milliseconds in the server's `.mcp.json` entry overrides it for that server | `MCP_TOOL_TIMEOUT=600000` |
 | Antigravity (agy) | `timeoutSeconds` in the server's entry of `mcp_config.json` (default 180 seconds per tool call; a negative value turns it off) | `"timeoutSeconds": 600` |
 
-In Codex a long run can be given to a subagent, so the main agent's context is not spent; the subagent's call is bound by `tool_timeout_sec` as well.
+In Codex and Antigravity a long run is given to a subagent, which makes the one synchronous call with a long per-tool timeout (the settings above), so the main agent's context is not spent; the subagent's call is bound by that limit as well.
 
-A client that speaks MCP 2026-07-28 and names the tasks extension gets every `RunScript` call (compact `HandlerScriptRun`) that has `wait` absent or true as a task on stdio, and over Streamable HTTP inside a long session, not only a long one: the call answers at once with the task, and the client polls `tasks/get` until the run ended, so the per-tool limit does not bound the run ([A run as a task](SCRIPT_RUNS.md#a-run-as-a-task)). The tool's description and the scripts guide say so to the model: where the client asks for background tasks, such a run comes back as a task the client follows; `wait: false` keeps the answer with the run's handle, and `RunScripts` stays a waiting call. Claude Code runs a tool call as a task when the server offers the extension (measured on a bench server, 2026-12-15), so there the turn ends after the task answer and the result is reported after the task's notification; Codex and Antigravity do not name the extension, and keep the waiting call, bound by the limits in the table above (for them the subagent route stays).
+A client that speaks MCP 2026-07-28 and names the tasks extension gets every `RunScript` call (compact `HandlerScriptRun`) that has `wait` absent or true as a task on stdio, and over Streamable HTTP inside a long session (outside one every `RunScript` is refused `long_session_required`, with tasks or without), not only a long one: the call answers at once with the task, and the client polls `tasks/get` until the run ended, so the per-tool limit does not bound the run ([A run as a task](SCRIPT_RUNS.md#a-run-as-a-task)). The tool's description and the scripts guide say so to the model: where the client asks for background tasks, such a run comes back as a task the client follows; `wait: false` keeps the answer with the run's handle, and `RunScripts` stays a waiting call. Claude Code runs a tool call as a task when the server offers the extension (measured on a bench server, 2026-12-15), so there the turn ends after the task answer and the result is reported after the task's notification; Codex and Antigravity do not name the extension, and keep the waiting call, bound by the limits in the table above (for them the subagent route stays).
 
 ## Security Considerations
 

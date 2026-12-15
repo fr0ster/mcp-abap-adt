@@ -704,7 +704,7 @@ The proxy is **not** part of the main server's runtime. It is a standalone utili
 - Retry with exponential backoff
 - Service key-based MCP server URL discovery
 - Request/response logging with sensitive data redaction
-- Eager authentication (browser opens on startup for stdio mode)
+- A transparent HTTP/HTTPS proxy that only fills in headers when they are needed; it also has a control mode, a separate MCP server that helps bring the proxy up
 
 ---
 

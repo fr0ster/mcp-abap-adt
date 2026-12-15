@@ -21564,13 +21564,12 @@ tools of this server, stopping at the first failed step.
   {
     group: 'support',
     text: `Scripts that help find why something fails or is slow: short dumps, the debugger, profiler traces
-and logs. The group holds no script yet; until it does, the guides' support use cases say how to do
-this work with scripts of your own.
+and logs. The group holds no script yet; until it does, do this work with scripts of your own.
 `,
   },
   {
     group: 'workaround',
-    text: `Scripts that do what no tool of this server does, the way the workaround guides describe: each
+    text: `Scripts that do what no tool of this server does: each
 creates a temporary class in \`$TMP\` (or the package given) implementing \`if_oo_adt_classrun\`, runs
 it, takes its result from the console output, and deletes it at the end, also when a step failed —
 an error then says whether the class was deleted, and names it when it was not. The class runs as

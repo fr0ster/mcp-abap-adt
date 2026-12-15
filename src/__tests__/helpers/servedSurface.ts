@@ -19,6 +19,7 @@ import {
 } from '@mcp-abap-adt/lib/tool-set';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { MemoryResourceStore } from '../../../server-runtime/src/resourceStore';
 import type { ResourceProvider } from '../../lib/resources/providers';
 import { ProviderServer } from '../unit/resources/providerStand';
 import { stand } from '../unit/scriptRuns/runHarness';
@@ -111,6 +112,75 @@ export async function surfaceOf(
         description: prompt.description ?? '',
       })),
     };
+  } finally {
+    await client.close();
+    await server.close();
+  }
+}
+
+/**
+ * Every body a client can read from a server of `set` serving `providers`:
+ * each resource `ListResources` lists, read with `ReadResource`, and each
+ * prompt `prompts/get` renders with no arguments (a prompt that needs
+ * arguments is read with a placeholder per declared argument). Where a body
+ * is read from: the key.
+ */
+export async function bodiesOf(
+  set: SurfaceSet,
+  providers: readonly ResourceProvider[],
+): Promise<ReadonlyArray<readonly [string, string]>> {
+  const owner = stand().owner;
+  Object.assign(owner, { resources: new MemoryResourceStore() });
+  const server = new ProviderServer({
+    registry:
+      set === 'core'
+        ? registryOf(fullToolSet, 'stdio', { dataTools: false })
+        : registryOf(compactSet, 'stdio', { dataTools: false }),
+    providers,
+    owner,
+    scriptRunTools: {
+      tools: set === 'core' ? 'full' : 'compact',
+      scope: 'all',
+    },
+    toolSetKind: set,
+  });
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+  const client = new Client({ name: 'bodies', version: '1.0.0' });
+  await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
+  const bodies: Array<readonly [string, string]> = [];
+  try {
+    const listed = await client.callTool({
+      name: 'ListResources',
+      arguments: {},
+    });
+    const first = Array.isArray(listed.content) ? listed.content[0] : undefined;
+    const document: { resources?: { uri: string }[] } = JSON.parse(
+      first !== undefined && first.type === 'text' ? String(first.text) : '{}',
+    );
+    for (const { uri } of document.resources ?? []) {
+      const read = await client.callTool({
+        name: 'ReadResource',
+        arguments: { uri },
+      });
+      bodies.push([`resource ${uri}`, JSON.stringify(read.content)]);
+    }
+    if (client.getServerCapabilities()?.prompts !== undefined) {
+      for (const prompt of (await client.listPrompts()).prompts) {
+        const args: Record<string, string> = {};
+        for (const argument of prompt.arguments ?? [])
+          args[argument.name] = 'x';
+        try {
+          const got = await client.getPrompt({
+            name: prompt.name,
+            arguments: args,
+          });
+          bodies.push([`prompt ${prompt.name}`, JSON.stringify(got.messages)]);
+        } catch {
+          // A prompt that refuses placeholder arguments has no body to read.
+        }
+      }
+    }
+    return bodies;
   } finally {
     await client.close();
     await server.close();

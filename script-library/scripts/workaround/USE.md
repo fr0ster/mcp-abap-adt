@@ -1,4 +1,4 @@
-Scripts that do what no tool of this server does, the way the workaround guides describe: each
+Scripts that do what no tool of this server does: each
 creates a temporary class in `$TMP` (or the package given) implementing `if_oo_adt_classrun`, runs
 it, takes its result from the console output, and deletes it at the end, also when a step failed —
 an error then says whether the class was deleted, and names it when it was not. The class runs as

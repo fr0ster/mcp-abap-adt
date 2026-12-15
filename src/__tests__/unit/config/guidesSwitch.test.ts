@@ -34,6 +34,7 @@ import type { YamlConfig } from '../../../lib/config/yamlConfig';
 import { fullToolSet, registryOf } from '../../../lib/toolSet';
 import { repositoryRoot } from '../../helpers/repoRoot';
 import {
+  bodiesOf,
   type Surface,
   type SurfaceSet,
   surfaceOf,
@@ -251,6 +252,30 @@ describe('--guides=off: nothing of the guides is listed, read or found', () => {
         }
       });
     }
+
+    it(`${set}: no resource or prompt body names a guide, the library's catalogs among them`, async () => {
+      const bodies = await bodiesOf(
+        set,
+        launcherResourceProviders({ guides: false }),
+      );
+      assert.ok(
+        bodies.some(([where]) =>
+          where.includes('mcp-abap://library/workaround'),
+        ),
+        'the workaround catalog is read',
+      );
+      assert.ok(
+        bodies.some(([where]) => where.startsWith('prompt ')),
+        'a prompt is read',
+      );
+      for (const [where, text] of bodies) {
+        assert.equal(
+          text.toLowerCase().includes('guide'),
+          false,
+          `${where}: ${text}`,
+        );
+      }
+    });
 
     it(`${set}: a guide URI is not found`, async () => {
       const server = new ProviderServer({

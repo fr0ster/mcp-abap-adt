@@ -48,6 +48,7 @@ const NOT_FOUND = {
 let s: HttpStand;
 let runner: ReturnType<typeof fakeRunner>;
 let store: RecordingStore;
+let events: string[];
 let nextId = 1;
 
 interface PoolInternals {
@@ -57,7 +58,7 @@ const pool = () => (s.mcp as unknown as { pool: PoolInternals }).pool;
 
 beforeEach(async () => {
   mock.method(console, 'error', () => {});
-  const events: string[] = [];
+  events = [];
   store = new RecordingStore(events);
   runner = fakeRunner(events);
   s = await httpStand({
@@ -374,11 +375,26 @@ describe('a run as a task, inside a long session', () => {
     );
   });
 
-  it('SessionClose: -32602, the route gone', async () => {
+  it("SessionClose with no lock held while a task runs: the run stopped (stopped_by 'session_closed'), every SAP session logged off, then -32602, the route gone", async () => {
     const handle = await open();
-    const { taskId } = await startTask(handle);
-    await s.call('SessionClose', { state_handle: handle });
+    const { taskId, child } = await startTask(handle);
+    const closed = await s.call('SessionClose', { state_handle: handle });
+    assert.equal(closed.isError, false, closed.text);
+    // The run is stopped (stopped_by 'session_closed'): its child killed;
+    // the session's records end with it, its unread answer never kept.
+    await until(() => child.kills.length > 0);
+    await until(() => events.includes('end session'));
+    assert.deepEqual(store.finished, []);
+    await until(() => s.standIn.logoffs() > 0);
     await turns(40);
+    const sessions = [
+      ...new Set(
+        s.standIn.requests
+          .filter((r) => !r.url.includes('logoff'))
+          .map((r) => r.session),
+      ),
+    ];
+    assert.deepStrictEqual(s.standIn.loggedOff().sort(), sessions.sort());
     assert.ok(pool().taskInstance(taskId) === undefined, 'the route is gone');
     assert.deepEqual(
       errorOfPosted(await taskRequest('tasks/get', taskId)),

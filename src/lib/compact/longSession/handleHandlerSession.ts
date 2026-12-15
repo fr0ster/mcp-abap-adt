@@ -31,7 +31,10 @@ export function handlerSessionParts(
 
 const ACTION_WORDS: ReadonlyArray<readonly [SessionAction, string]> = [
   ['open', 'open: open a long session and answer its state_handle.'],
-  ['close', 'close: close the long session the state_handle names.'],
+  [
+    'close',
+    'close: close the long session the state_handle names (its script runs stopped); refused while it holds a lock, which is released first.',
+  ],
 ];
 
 /** `HandlerSession`'s description and schema with `actions`. */

@@ -10,7 +10,7 @@ export const TOOL_DEFINITION = {
     runParts({
       tag: 'read-only',
       purpose: purpose(
-        'Closes the long session a state handle names, logging off its SAP sessions and so releasing their locks.',
+        'Closes the long session a state handle names, stopping its script runs and logging off its SAP sessions; refused while it holds a lock, which is released first.',
       ),
     }),
   ),

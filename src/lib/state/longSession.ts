@@ -39,6 +39,8 @@ export interface LongSessionPort {
   open(): void;
   /** Whether the long session is open. */
   isOpen(): boolean;
+  /** How many locks the instance holds now: a close is refused while any is held. */
+  heldLocks(): number;
   /**
    * Asks for the instance's close, which the host runs once the call's
    * answer is written; answers what the instance holds now.

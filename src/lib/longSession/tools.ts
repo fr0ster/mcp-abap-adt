@@ -12,9 +12,13 @@
  *   is ending (the idle bound's or a stop's cleanup running), `state is not
  *   available`: an ending handle is never reopened. Nothing is sent and no
  *   connection taken.
- * - close: on the instance the call's handle reached, asks for its close and
- *   answers that the session is closed, naming what the instance held (its
- *   locks, a batch, a debug session). The close itself is the host's, once
+ * - close: refused `long_session_locked` while the instance holds a lock
+ *   (the system was changed under it: release it first; nothing is stopped).
+ *   Otherwise, on the instance the call's handle reached, asks for its close
+ *   and answers that the session is closed, naming what the instance held (a
+ *   batch, a debug session; its locks, always 0 now). The close stops every
+ *   script run of the session (`stopped_by: 'session_closed'`) and drops its
+ *   tasks' routes: a task of the closed session answers not found. The close itself is the host's, once
  *   this answer is written: the pool takes the instance out of its index and
  *   runs the instance close (`closeInstance`) — every connection it owns
  *   logged off, which releases the locks; an open batch dropped with
@@ -72,6 +76,11 @@ export async function closeLongSession(
       isError: true,
       content: [{ type: 'text', text: STATE_UNAVAILABLE_WORDS }],
     };
+  }
+  // A lock held in the session: the system was changed under it, so the
+  // close is refused and nothing is stopped (owner, 2026-12-15).
+  if (session.heldLocks() > 0) {
+    throw new ServerRefusal('long_session_locked');
   }
   const held = session.close();
   return {

@@ -81,6 +81,7 @@ export type FailureCode =
   | 'envelope_node_structure'
   | 'long_session_unavailable'
   | 'long_session_required'
+  | 'long_session_locked'
   | 'state_unavailable'
   | 'connection_provider_failed'
   | 'no_connection'

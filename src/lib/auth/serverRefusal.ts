@@ -62,6 +62,7 @@ export type ServerRefusalCode =
   | 'envelope_node_structure'
   | 'long_session_unavailable'
   | 'long_session_required'
+  | 'long_session_locked'
   | 'state_unavailable'
   | 'connection_provider_failed'
   | 'no_connection'
@@ -378,6 +379,14 @@ export const LONG_SESSION_REQUIRED_WORDS =
   'open a long session first (SessionOpen, or HandlerSession with action open) and pass its state_handle';
 
 /**
+ * A long session's close while it holds a lock (owner, 2026-12-15): the
+ * system was changed under that lock, so the close is refused and nothing
+ * is stopped; once every lock is released the close goes through.
+ */
+export const LONG_SESSION_LOCKED_WORDS =
+  'the long session holds a lock: an object was locked for a change in it. Release each lock first (unlock it with the tool that took it, giving its lock_handle and this state_handle), then close the session';
+
+/**
  * The session tools on an instance whose host keeps no long session for it
  * (only the Streamable HTTP server gives one).
  */
@@ -672,6 +681,7 @@ const WORDS: Readonly<Record<FixedCode, string>> = {
   envelope_unavailable: ENVELOPE_UNAVAILABLE_WORDS,
   long_session_unavailable: LONG_SESSION_UNAVAILABLE_WORDS,
   long_session_required: LONG_SESSION_REQUIRED_WORDS,
+  long_session_locked: LONG_SESSION_LOCKED_WORDS,
   state_unavailable: STATE_ENDED_WORDS,
   connection_provider_failed: CONNECTION_PROVIDER_FAILED_WORDS,
   abapgit_not_served: ABAPGIT_NOT_SERVED_WORDS,

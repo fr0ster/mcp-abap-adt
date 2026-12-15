@@ -18,6 +18,7 @@ import { BaseMcpServer } from '@mcp-abap-adt/lib/embeddable';
 import type { HandlerContext } from '@mcp-abap-adt/lib/handlers';
 import { isLogoff } from '../../../../src/__tests__/helpers/adtStandIn';
 import { assertMatchObject } from '../../../../src/__tests__/helpers/assertions';
+import { LONG_SESSION_LOCKED_WORDS } from '../../../../src/lib/auth/serverRefusal';
 import { CompactBatchHandlersGroup } from '../../../../src/lib/compact/batch/group';
 import { CompactLongSessionHandlersGroup } from '../../../../src/lib/compact/longSession/group';
 import { LongSessionHandlersGroup } from '../../../../src/lib/handlers/groups/LongSessionHandlersGroup';
@@ -97,8 +98,6 @@ function watchUnindexing(): Array<{ closing: boolean }> {
 
 it('SessionClose answers that the session is closed and names what it held; the instance is unindexed and closed in that tick; every SAP session logged off once', async () => {
   const handle = await openSession();
-  const locked = await s.call('HandlerLock', { ...LOCK, state_handle: handle });
-  assert.equal(locked.isError, false);
   const probed = await s.call('ProbeAdt', { id: 'one', state_handle: handle });
   assert.equal(probed.isError, false);
   assert.equal(s.standIn.logoffs(), 0);
@@ -108,7 +107,7 @@ it('SessionClose answers that the session is closed and names what it held; the 
   assert.equal(closed.isError, false);
   assert.deepStrictEqual(JSON.parse(closed.text), {
     closed: true,
-    held: { locks: 1, batch: false, envelopes: 0, debug_session: false },
+    held: { locks: 0, batch: false, envelopes: 0, debug_session: false },
   });
 
   await until(() => poolSize() === 0);
@@ -310,38 +309,44 @@ it('an embedder stop awaits a running instance close whose logoff is not answere
   assert.equal(stopped, true);
 });
 
-it('close ends what the session held: a lock taken inside it is logged off and the handle refused', async () => {
+it('close while the session holds a lock is refused, naming the lock and how to release it: nothing stopped or logged off; after the unlock it closes', async () => {
   const handle = handleOf((await s.call('SessionOpen', {})).text);
   const locked = await s.call('HandlerLock', { ...LOCK, state_handle: handle });
   assert.equal(locked.isError, false);
-  assert.equal(
-    (JSON.parse(locked.text) as { state_handle: string }).state_handle,
-    handle,
-  );
+  const { lock_handle } = JSON.parse(locked.text) as { lock_handle: string };
   assert.equal(poolSize(), 1);
 
-  const closed = await s.call('SessionClose', { state_handle: handle });
-  assert.equal(closed.isError, false);
-  assert.deepStrictEqual(JSON.parse(closed.text), {
-    closed: true,
-    held: { locks: 1, batch: false, envelopes: 0, debug_session: false },
-  });
-  await until(() => s.standIn.logoffs() === 1);
-  const lockSession = s.standIn.requests.find((r) =>
-    r.url.includes('_action=LOCK'),
-  )?.session;
-  assert.deepStrictEqual(s.standIn.loggedOff(), [lockSession]);
-  assert.equal(poolSize(), 0);
+  for (const [tool, args] of [
+    ['SessionClose', {}],
+    ['HandlerSession', { action: 'close' }],
+  ] as const) {
+    const refused = await s.call(tool, { ...args, state_handle: handle });
+    assert.equal(refused.isError, true, refused.text);
+    assert.ok(refused.text.includes(LONG_SESSION_LOCKED_WORDS), refused.text);
+  }
+  await turns(20);
+  assert.equal(s.standIn.logoffs(), 0);
+  assert.equal(poolSize(), 1);
+  assert.equal(
+    (await s.call('ProbeAdt', { id: 'after', state_handle: handle })).isError,
+    false,
+  );
 
-  const after = await s.call('HandlerSession', {
-    action: 'close',
+  const unlocked = await s.call('HandlerLock', {
+    ...LOCK,
+    action: 'unlock',
+    lock_handle,
     state_handle: handle,
   });
-  assert.deepStrictEqual(after, {
-    status: 200,
-    text: NOT_AVAILABLE,
-    isError: true,
+  assert.equal(unlocked.isError, false, unlocked.text);
+  const closed = await s.call('SessionClose', { state_handle: handle });
+  assert.equal(closed.isError, false, closed.text);
+  assert.deepStrictEqual(JSON.parse(closed.text), {
+    closed: true,
+    held: { locks: 0, batch: false, envelopes: 0, debug_session: false },
   });
+  await until(() => s.standIn.logoffs() === 1);
+  assert.equal(poolSize(), 0);
 });
 
 it('a close whose batch was the only thing held beside the session: the pool runs no disposal on the closed instance', async (t) => {

@@ -31,7 +31,10 @@ import {
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { HeldLocks, LongSession } from '../../../embeddable';
-import { LONG_SESSION_REQUIRED_WORDS } from '../../../lib/auth/serverRefusal';
+import {
+  LONG_SESSION_LOCKED_WORDS,
+  LONG_SESSION_REQUIRED_WORDS,
+} from '../../../lib/auth/serverRefusal';
 import { noopLogger } from '../../../lib/handlerLogger';
 import { STATE_HANDLE_ARGUMENT_WORDS } from '../../../lib/state/stateHandleArgument';
 import { compactToolSetOf, registryOf } from '../../../lib/toolSet';
@@ -150,7 +153,7 @@ describe('longSession', () => {
     return content.map((item) => item.text ?? '').join('');
   };
 
-  it('opens, refuses a lock without a handle, admits it with one (useRequestHandle, no subclass), and asks for the close', async () => {
+  it('opens, refuses a lock without a handle, admits it with one (useRequestHandle, no subclass), and refuses the close while it is held', async () => {
     const connection = recordingConnection();
     const longSession = new LongSession();
     const server = new TestMcpServer({
@@ -218,14 +221,17 @@ describe('longSession', () => {
     );
     assert.equal(connection.requests.length, sentBefore);
 
-    // Close: the instance's close asked, for the host to run.
-    assert.equal(server.closeAsked(), false);
+    // Close while the lock is held: refused, the close not asked.
     const closed = await client.callTool({
       name: 'HandlerSession',
       arguments: { action: 'close', state_handle: handle },
     });
-    assert.notEqual(closed.isError, true, textOf(closed));
-    assert.equal(server.closeAsked(), true);
+    assert.equal(closed.isError, true);
+    assert.ok(
+      textOf(closed).includes(LONG_SESSION_LOCKED_WORDS),
+      textOf(closed),
+    );
+    assert.equal(server.closeAsked(), false);
   });
 
   it('absent: the instance is its long session, a lock is not refused for it', async () => {

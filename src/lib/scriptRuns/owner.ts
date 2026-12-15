@@ -187,6 +187,8 @@ export class ScriptRunOwner implements ScriptRunChildren {
   private readonly calls = new Set<CallScope>();
   /** `killAll()` ran: no call opens and no run starts from here. */
   private shutDown = false;
+  /** Told each handle a successful discard removed (`onDiscard`). */
+  private readonly discardListeners = new Set<(handle: string) => void>();
   private readonly port: StartPort;
   readonly resources: IResourceStore | undefined;
   /** How many of a run's calls are in flight at once (`ScriptRunOwnerOptions.parallelCalls`). */
@@ -295,6 +297,19 @@ export class ScriptRunOwner implements ScriptRunChildren {
    */
   start(input: ScriptRunStartInput): Promise<StartAnswer | StartRefusal> {
     return startScriptRun(this.port, input);
+  }
+
+  /**
+   * `listener` is told the handle of each run a discard removed, after the
+   * discard succeeded (a host's routes by handle go with it: the
+   * 2026-07-28 tasks on Streamable HTTP). Answers the unsubscribe. A
+   * listener must not throw.
+   */
+  onDiscard(listener: (handle: string) => void): () => void {
+    this.discardListeners.add(listener);
+    return () => {
+      this.discardListeners.delete(listener);
+    };
   }
 
   /** The session's run `handle` (spec §4); `undefined` for an unknown handle and another session's alike. */
@@ -612,6 +627,7 @@ export class ScriptRunOwner implements ScriptRunChildren {
     if (held !== undefined && this.runs.get(handle) === held) {
       this.runs.delete(handle);
     }
+    for (const listener of [...this.discardListeners]) listener(handle);
     return { handle, state: 'discarded' };
   }
 }

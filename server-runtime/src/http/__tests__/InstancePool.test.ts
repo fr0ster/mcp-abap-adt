@@ -640,3 +640,101 @@ describe('unique handles across the pool', () => {
     assert.equal(second.stateHandle, hex(3));
   });
 });
+
+describe('task routes (MCP Tasks spec §7.2)', () => {
+  /** An instance kept for its long session, two tasks routed to it, and another's one. */
+  async function routed(pool: InstancePool<Fake>) {
+    const kept: Fake[] = [];
+    for (let i = 0; i < 2; i += 1) {
+      await pool.serve({}, create, async (instance) => {
+        instance.set(true);
+        kept.push(instance);
+      });
+    }
+    const [a, b] = kept;
+    assert.ok(a !== undefined && b !== undefined);
+    pool.recordTask('T-a1', a);
+    pool.recordTask('T-a2', a);
+    pool.recordTask('T-b1', b);
+    return { a, b };
+  }
+
+  const routesOf = (pool: InstancePool<Fake>) =>
+    ['T-a1', 'T-a2', 'T-b1'].map((id) => pool.taskInstance(id));
+
+  it('taskInstance answers the recorded instance by task id alone; undefined for an unknown id and after dropTask', async () => {
+    const pool = new InstancePool<Fake>();
+    const { a, b } = await routed(pool);
+    assert.deepEqual(routesOf(pool), [a, a, b]);
+    assert.equal(pool.taskInstance('T-unknown'), undefined);
+    pool.dropTask('T-a1');
+    assert.deepEqual(routesOf(pool), [undefined, a, b]);
+    pool.dropTask('T-unknown');
+    assert.deepEqual(routesOf(pool), [undefined, a, b]);
+  });
+
+  it('a task recorded during the work of a request routes once the instance is kept', async () => {
+    const pool = new InstancePool<Fake>();
+    let inst!: Fake;
+    await pool.serve({}, create, async (instance) => {
+      inst = instance;
+      instance.set(true);
+      pool.recordTask('T-early', instance);
+    });
+    assert.equal(pool.taskInstance('T-early'), inst);
+  });
+
+  it('the idle stop (the instance empties on its own): every route of it is gone, the other instance keeps its own', async () => {
+    const pool = new InstancePool<Fake>();
+    const { b } = await routed(pool);
+    const [a] = [pool.taskInstance('T-a1')];
+    assert.ok(a !== undefined);
+    a.set(false);
+    await tick();
+    assert.deepEqual(routesOf(pool), [undefined, undefined, b]);
+  });
+
+  it('the eviction after a request outside a long session: no route stays', async () => {
+    const pool = new InstancePool<Fake>();
+    await pool.serve({}, create, async (instance) => {
+      pool.recordTask('T-once', instance);
+    });
+    assert.equal(pool.taskInstance('T-once'), undefined);
+  });
+
+  it("the long session's close: every route of the instance is gone with it", async () => {
+    class Closing extends Fake {
+      closeRequested = false;
+      closeAsked() {
+        return this.closeRequested;
+      }
+      async instanceClose() {
+        this.held = false;
+      }
+    }
+    const pool = new InstancePool<Closing>();
+    let made = 0;
+    const make = () => new Closing(++made);
+    let inst!: Closing;
+    await pool.serve({}, make, async (instance) => {
+      inst = instance;
+      instance.set(true);
+    });
+    pool.recordTask('T-close', inst);
+    await pool.serve({ handle: inst.stateHandle }, make, async (instance) => {
+      instance.closeRequested = true;
+    });
+    assert.equal(pool.taskInstance('T-close'), undefined);
+    // An instance that left gets no route any more.
+    pool.recordTask('T-late', inst);
+    assert.equal(pool.taskInstance('T-late'), undefined);
+  });
+
+  it('the shutdown: every route is gone', async () => {
+    const pool = new InstancePool<Fake>();
+    await routed(pool);
+    const failures = await pool.shutdown();
+    assert.deepEqual(failures, []);
+    assert.deepEqual(routesOf(pool), [undefined, undefined, undefined]);
+  });
+});

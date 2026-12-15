@@ -23,6 +23,13 @@
  * idle bound is the instance state's own (`InstanceState`), and an instance it
  * empties leaves through `onEmpty` like any other.
  *
+ * The pool also routes the 2026-07-28 era's tasks (spec §7.2): a task id
+ * (a script run's handle, a bearer secret like the state handle) names the
+ * long session's instance that started it (`recordTask`), until the route
+ * is dropped (`dropTask`: the run discarded) or the instance leaves the pool
+ * — every route of it goes with it. The route is all the pool knows: the
+ * instance's long session checks the task.
+ *
  * The pool knows `InstanceState` and nothing of what the state is.
  */
 import type { IncomingHttpHeaders } from 'node:http';
@@ -185,6 +192,10 @@ export class InstancePool<T extends Poolable> {
    */
   private readonly ordinals = new WeakMap<T, number>();
   private nextOrdinal = 1;
+  /** task id → the instance that started it. */
+  private readonly taskRoutes = new Map<string, T>();
+  /** instance → its task ids: every route of an instance goes when it leaves. */
+  private readonly routesOf = new Map<T, Set<string>>();
 
   private nameOf(instance: T): string {
     let n = this.ordinals.get(instance);
@@ -230,7 +241,48 @@ export class InstancePool<T extends Poolable> {
     this.index.set(now, entry);
   }
 
+  /**
+   * The task `taskId` routes to `instance` (spec §7.2), the long session's
+   * instance whose call started it. An instance that left the pool gets
+   * none.
+   */
+  recordTask(taskId: string, instance: T): void {
+    if (this.closed.has(instance)) return;
+    this.dropTask(taskId);
+    this.taskRoutes.set(taskId, instance);
+    let routes = this.routesOf.get(instance);
+    if (routes === undefined) {
+      routes = new Set();
+      this.routesOf.set(instance, routes);
+    }
+    routes.add(taskId);
+  }
+
+  /** The instance the task `taskId` routes to, by its id alone; `undefined` for none. */
+  taskInstance(taskId: string): T | undefined {
+    return this.taskRoutes.get(taskId);
+  }
+
+  /** The task `taskId` routes nowhere any more. */
+  dropTask(taskId: string): void {
+    const instance = this.taskRoutes.get(taskId);
+    if (instance === undefined) return;
+    this.taskRoutes.delete(taskId);
+    const routes = this.routesOf.get(instance);
+    routes?.delete(taskId);
+    if (routes?.size === 0) this.routesOf.delete(instance);
+  }
+
+  /** Every task route of `instance` goes: it leaves the pool. */
+  private dropRoutes(instance: T): void {
+    const routes = this.routesOf.get(instance);
+    if (routes === undefined) return;
+    this.routesOf.delete(instance);
+    for (const taskId of routes) this.taskRoutes.delete(taskId);
+  }
+
   private drop(instance: T): void {
+    this.dropRoutes(instance);
     const entry = this.held.get(instance);
     if (!entry) return;
     entry.unsubscribe();
@@ -417,6 +469,7 @@ export class InstancePool<T extends Poolable> {
   private async terminalClose(instance: T): Promise<void> {
     if (this.closed.has(instance)) return;
     this.closed.add(instance);
+    this.dropRoutes(instance);
     await instance.terminalClose?.();
   }
 

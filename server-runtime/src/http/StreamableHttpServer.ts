@@ -81,6 +81,8 @@ import {
   ModernEraShim,
   type ShimTarget,
   stampedResult,
+  TASK_METHODS,
+  taskAnswer,
   unsupportedVersionError,
 } from '../protocol/index.js';
 import { RUNTIME_VERSION } from '../runtimeVersion.js';
@@ -504,6 +506,8 @@ export class StreamableHttpServer extends BaseMcpServer {
     this.allowedOrigins = opts?.allowedOrigins;
     this.enableDnsRebindingProtection = opts?.enableDnsRebindingProtection;
     this.protocol = opts?.protocol ?? 'auto';
+    // A discarded run's task routes nowhere any more (spec §7.2).
+    opts?.scriptRunOwner?.onDiscard((handle) => this.pool.dropTask(handle));
     // Register handlers once for shared MCP server
     this.registerHandlers(this.handlersRegistry);
   }
@@ -678,7 +682,9 @@ export class StreamableHttpServer extends BaseMcpServer {
   /**
    * A POST of the 2026-07-28 era (spec §1, §7.2): refused or answered in
    * band before any header is read; then the binding's headers; then
-   * `server/discover` from a fresh instance, and any other message through the pool as the legacy path serves it,
+   * `server/discover` from a fresh instance, a `tasks/*` from the long
+   * session its task id routes to — never taking that instance's turn —,
+   * and any other message through the pool as the legacy path serves it,
    * on a one-exchange transport behind the shim.
    */
   private async serveModern(
@@ -737,6 +743,19 @@ export class StreamableHttpServer extends BaseMcpServer {
       }
       return;
     }
+    if (era.isRequest && TASK_METHODS.has(era.method)) {
+      // Routed by the task id alone; the long session's instance checks it.
+      const taskId = jsonAt(params, 'taskId');
+      const instance =
+        typeof taskId === 'string' ? this.pool.taskInstance(taskId) : undefined;
+      const answer = await taskAnswer(
+        era.method,
+        taskId,
+        instance?.scriptRunTasks(),
+      );
+      res.status(200).json({ jsonrpc: '2.0', id, ...answer });
+      return;
+    }
     // The request's own source, from its x-sap-* headers alone.
     const context = headerContext(req.headers);
     const handle = handleFrom(req.headers, body);
@@ -791,6 +810,7 @@ export class StreamableHttpServer extends BaseMcpServer {
     const shim = new ModernEraShim(exchange, {
       era: 'modern',
       target: server,
+      onTaskCreated: (taskId) => this.pool.recordTask(taskId, server),
     });
     const disconnected = new Promise<undefined>((resolve) =>
       res.once('close', () => resolve(undefined)),

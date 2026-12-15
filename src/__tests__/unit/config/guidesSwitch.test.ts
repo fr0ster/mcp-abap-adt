@@ -13,16 +13,18 @@
  * the guides provider (prompt catalog spec §6, decision 10). Served (the
  * default), the instructions, the tool and resource lists and every
  * description are what they were before the switch existed
- * (`tests/fixtures/guides/guides-on.json`, recorded then).
+ * (`tests/fixtures/guides/guides-on.json`, recorded then; recorded again
+ * with `WRITE_GUIDES_ON=1` where a change to what is served is intended —
+ * the diff read before it is committed).
  *
  * Runs in the unit suite; nothing leaves the process.
  */
 
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, describe, it } from 'node:test';
+import { afterEach, before, describe, it } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { readHttpConfig } from '../../../../server-runtime/src/http/config/httpParameters';
@@ -192,18 +194,31 @@ function textsOf(surface: Surface): ReadonlyArray<readonly [string, string]> {
   ];
 }
 
+/** The recorded surface; `WRITE_GUIDES_ON=1` records it again first (refused under CI). */
+const GUIDES_ON = join(
+  repositoryRoot(__dirname),
+  'tests/fixtures/guides/guides-on.json',
+);
+
 describe('--guides=on: what a client sees is what it saw before the switch', () => {
-  const recorded: Record<string, Surface> = JSON.parse(
-    readFileSync(
-      join(repositoryRoot(__dirname), 'tests/fixtures/guides/guides-on.json'),
-      'utf8',
-    ),
-  );
+  before(async () => {
+    if (process.env.WRITE_GUIDES_ON !== '1') return;
+    if (process.env.CI) throw new Error('WRITE_GUIDES_ON is refused under CI');
+    const surfaces: Record<string, Surface> = {};
+    for (const set of SETS) {
+      surfaces[set] = await surfaceOf(set, launcherResourceProviders({}));
+      resetProcessLatchForTests();
+    }
+    writeFileSync(GUIDES_ON, `${JSON.stringify(surfaces, null, 2)}\n`);
+  });
+
+  const recorded = (): Record<string, Surface> =>
+    JSON.parse(readFileSync(GUIDES_ON, 'utf8'));
 
   for (const set of SETS) {
     it(`${set}: the default providers give the recorded surface, byte for byte`, async () => {
       const surface = await surfaceOf(set, launcherResourceProviders({}));
-      assert.deepEqual(surface, recorded[set]);
+      assert.deepEqual(surface, recorded()[set]);
     });
 
     it(`${set}: --guides=on is the default`, async () => {
@@ -211,7 +226,7 @@ describe('--guides=on: what a client sees is what it saw before the switch', () 
         set,
         launcherResourceProviders({ guides: true }),
       );
-      assert.deepEqual(surface, recorded[set]);
+      assert.deepEqual(surface, recorded()[set]);
     });
   }
 });

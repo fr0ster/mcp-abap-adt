@@ -874,6 +874,63 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
     });
   });
 
+  it('WriteScript keeps a typed script with its header line alone, an untyped one with its description', async () => {
+    if (!scriptRunsHere()) return;
+    const typed = [
+      '/**',
+      ' * @script add',
+      ' * @description Adds two numbers; returns the sum; stores nothing.',
+      ' * @input {"type": "object", "properties": {"a": {"type": "number"}, "b": {"type": "number"}}, "required": ["a", "b"]}',
+      ' * @output {"type": "object", "properties": {"sum": {"type": "number"}}, "required": ["sum"]}',
+      ' */',
+      'return { sum: args.a + args.b };',
+    ].join('\n');
+    const typedUri = member(
+      payloadOf(
+        succeeded(
+          'WriteScript',
+          await liveCall('WriteScript', {
+            script: typed,
+            description: 'my own words',
+          }),
+        ),
+      ),
+      'uri',
+    );
+    const plainUri = member(
+      payloadOf(
+        succeeded(
+          'WriteScript',
+          await liveCall('WriteScript', {
+            script: 'return 1;',
+            description: 'plain words',
+          }),
+        ),
+      ),
+      'uri',
+    );
+    const listed = member(
+      payloadOf(
+        succeeded('ListResources', await liveCall('ListResources', {})),
+      ),
+      'resources',
+    );
+    assert.ok(Array.isArray(listed));
+    const described = (uri: unknown) =>
+      member(
+        listed.find((resource) => member(resource, 'uri') === uri),
+        'description',
+      );
+    assert.equal(
+      described(typedUri),
+      'add(a: number, b: number) → Adds two numbers; returns the sum; stores nothing.',
+    );
+    assert.equal(described(plainUri), 'plain words');
+    for (const uri of [typedUri, plainUri]) {
+      succeeded('DiscardResource', await liveCall('DiscardResource', { uri }));
+    }
+  });
+
   it("RunScript: a script searches the shared package, reads two classes' outlines and returns their method counts", async () => {
     if (!scriptRunsHere()) return;
     const named = outlineCase();

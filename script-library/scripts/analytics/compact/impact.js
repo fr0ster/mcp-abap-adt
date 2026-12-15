@@ -517,7 +517,8 @@ const reaches = (depth) => depthLimit === undefined || depth <= depthLimit;
  * chunk, the chunks' calls side by side on the keys from the top: where
  * the destination has no communication batch the server reads a call's
  * targets one after the other, so one call per key divides that. A failed
- * call is a gap per target of its chunk, never a throw.
+ * call is a gap per target of its chunk; an answer without its queries
+ * fails the run.
  */
 async function whereUsedOf(level) {
   const width = Math.min(parallel, level.length);
@@ -528,19 +529,22 @@ async function whereUsedOf(level) {
   const answered = await inLanes(
     chunks,
     async (chunk, key) => {
+      let answer;
       try {
-        const answer = await call(
+        answer = await call(
           'HandlerSystem',
           { action: 'where_used', objects: chunk.map((target) => ({ object_type: target.object_type, object_name: target.object_name })), detail: 'medium' },
           key,
         );
-        return { queried: chunk.map((target, at) => ({ target, query: answer.queries[at] })), gaps: [] };
       } catch (error) {
         return {
           queried: [],
           gaps: chunk.map((target) => ({ target: targetKey(target), code: 'where_used_failed', message: String(error?.message ?? error) })),
         };
       }
+      // Read outside the try: an answer without its queries fails the run, as
+      // it did before; only a failed call is a gap.
+      return { queried: chunk.map((target, at) => ({ target, query: answer.queries[at] })), gaps: [] };
     },
     true,
   );

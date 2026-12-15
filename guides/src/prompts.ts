@@ -106,6 +106,21 @@ const ON_PREMISE: Link = { kind: 'onprem' };
 const NESTED: Link = { nestedRuns: true };
 /** Code runs on the system: a script run is one; none runs on legacy (owner, 2026-12-15). */
 const CODE_RUNS: Link = { codeRuns: true };
+/**
+ * The model reads what a run stored: lib's read paragraph, in every text
+ * that launches a run, names `ListResources` and `ReadResource`; such a
+ * prompt is offered only where the model calls both.
+ */
+const READS_STORED: readonly Link[] = [
+  {
+    caller: 'model',
+    link: { tool: { core: 'ListResources', compact: 'ListResources' } },
+  },
+  {
+    caller: 'model',
+    link: { tool: { core: 'ReadResource', compact: 'ReadResource' } },
+  },
+];
 /** The excerpt step a composing analytics script leaves to the model (decision 7). */
 const EXCERPT_AFTER: Step = {
   text: 'After the run, take the lines that prove each claim with the excerpt script, on the corpus index the run answered: its next names that run with the index filled in.',
@@ -182,7 +197,7 @@ function scriptsRow(
     group,
     subgroup: 'scripts',
     sets: SCRIPTS_SETS,
-    requires: [CODE_RUNS, ...requires],
+    requires: [CODE_RUNS, ...READS_STORED, ...requires],
     script,
     arguments: [],
     ...(after.length === 0 ? {} : { after }),
@@ -712,7 +727,10 @@ function perScriptPrompt(
   script: string,
 ): ProvidedPrompt | undefined {
   const { view } = kit;
-  if (!uriRunnable(view, 'model') || !allServed(links, [CODE_RUNS])) {
+  if (
+    !uriRunnable(view, 'model') ||
+    !allServed(links, [CODE_RUNS, ...READS_STORED])
+  ) {
     return undefined;
   }
   const uri = `${LIBRARY_PREFIX}analytics/${script}.js`;

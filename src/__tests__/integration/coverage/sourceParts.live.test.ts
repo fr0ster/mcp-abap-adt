@@ -578,6 +578,59 @@ liveSuite(['onprem', 'cloud'], 'Source code read in parts', () => {
     }
   });
 
+  it('a function group: its main program, its size and its metadata document, through GetFunctionGroup and HandlerGet', async () => {
+    const group = configured('function_group_name');
+    if (group === undefined) {
+      throw new Error('source_parts_read: no function_group_name');
+    }
+    const source = await liveCall('GetFunctionGroup', {
+      function_group_name: group,
+      part: 'source',
+    });
+    const text = sourceOf(source);
+    assert.ok(text.toUpperCase().includes('FUNCTION-POOL'), text);
+    const size = await liveCall('GetFunctionGroup', {
+      function_group_name: group,
+      part: 'size',
+    });
+    await checkSize('GetFunctionGroup size', size, {
+      tool: 'GetFunctionGroup',
+      args: { function_group_name: group, part: 'source' },
+    });
+    const metadata = await liveCall('GetFunctionGroup', {
+      function_group_name: group,
+      part: 'metadata',
+    });
+    assert.equal(
+      payloadOf('GetFunctionGroup metadata', metadata).part,
+      'metadata',
+    );
+    const compactSource = await liveCall('HandlerGet', {
+      object_type: 'FUNCTION_GROUP',
+      object_name: group,
+      part: 'source',
+    });
+    assert.equal(sourceOf(compactSource), text);
+    const compactSize = await liveCall('HandlerGet', {
+      object_type: 'FUNCTION_GROUP',
+      object_name: group,
+      part: 'size',
+    });
+    await checkSize('HandlerGet FUNCTION_GROUP size', compactSize, {
+      tool: 'GetFunctionGroup',
+      args: { function_group_name: group, part: 'source' },
+    });
+    const compactMetadata = await liveCall('HandlerGet', {
+      object_type: 'FUNCTION_GROUP',
+      object_name: group,
+      part: 'metadata',
+    });
+    assert.equal(
+      payloadOf('HandlerGet FUNCTION_GROUP metadata', compactMetadata).part,
+      'metadata',
+    );
+  });
+
   it('a class: its kinds, and every part equal to its lines', async () => {
     const name = configured('class_name');
     if (name === undefined) throw new Error('source_parts_read: no class_name');

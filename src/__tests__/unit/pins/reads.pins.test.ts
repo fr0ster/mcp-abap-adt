@@ -1,8 +1,10 @@
 /**
  * Repository reads, pinned on each variant on `recordingConnection` with
  * real adt-clients code: a transaction, an object's structure, a package
- * and a behavior implementation's metadata and source; compact HandlerGet's
- * package read by object_name with no part (its metadata). SAP's answers are
+ * and a behavior implementation's metadata and source; a function group's
+ * main program and its metadata document, through GetFunctionGroup and
+ * compact HandlerGet (a call with no part reads what part source reads:
+ * `compactGetNamesAndParts.test.ts`, `readTools/getPart.test.ts`). SAP's answers are
  * the documents the corpus captured, or a minimal one where it has none.
  */
 import { describe } from 'node:test';
@@ -38,6 +40,22 @@ const IMPLEMENTATION = [
   {
     status: 200,
     data: corpusBody('read-metadata-class--01-classes-zbpmcpshriroot'),
+  },
+];
+
+/** A function group's metadata, as the corpus captured it. */
+const GROUP = [
+  {
+    status: 200,
+    data: corpusBody('read-metadata-function-group--01-groups-zmcpshrfgrp'),
+  },
+];
+
+/** A function group's main program (the function pool). */
+const POOL = [
+  {
+    status: 200,
+    data: 'FUNCTION-POOL zmcp_shr_fgrp.\nINCLUDE lzmcp_shr_fgrptop.\nINCLUDE lzmcp_shr_fgrpuxx.\n',
   },
 ];
 
@@ -92,27 +110,6 @@ describe('onprem', () => {
       variant: 'onprem',
       stand: 'recording',
       args: { package_name: 'ZMCP_SHR_PKG' },
-      answers: PACKAGE,
-      expected: [
-        {
-          method: 'GET',
-          url: '/sap/bc/adt/packages/zmcp_shr_pkg?version=active',
-          headers: {
-            Accept:
-              'application/vnd.sap.adt.packages.v2+xml, application/vnd.sap.adt.packages.v1+xml',
-          },
-          body: undefined,
-        },
-      ],
-    },
-    // HandlerGet names a package by object_name too, and with no part
-    // reads what a package has instead of a source: its metadata, the
-    // same one request as GetPackage.
-    {
-      tool: 'HandlerGet',
-      variant: 'onprem',
-      stand: 'recording',
-      args: { object_type: 'PACKAGE', object_name: 'ZMCP_SHR_PKG' },
       answers: PACKAGE,
       expected: [
         {
@@ -226,27 +223,6 @@ describe('cloud', () => {
         },
       ],
     },
-    // HandlerGet names a package by object_name too, and with no part
-    // reads what a package has instead of a source: its metadata, the
-    // same one request as GetPackage.
-    {
-      tool: 'HandlerGet',
-      variant: 'cloud',
-      stand: 'recording',
-      args: { object_type: 'PACKAGE', object_name: 'ZMCP_SHR_PKG' },
-      answers: PACKAGE,
-      expected: [
-        {
-          method: 'GET',
-          url: '/sap/bc/adt/packages/zmcp_shr_pkg?version=active',
-          headers: {
-            Accept:
-              'application/vnd.sap.adt.packages.v2+xml, application/vnd.sap.adt.packages.v1+xml',
-          },
-          body: undefined,
-        },
-      ],
-    },
     {
       tool: 'GetBehaviorImplementation',
       variant: 'cloud',
@@ -284,6 +260,220 @@ describe('cloud', () => {
           headers: {
             Accept: 'text/plain',
           },
+          body: undefined,
+        },
+      ],
+    },
+  ]);
+});
+
+/**
+ * A function group has a source, its main program: GetFunctionGroup and
+ * compact HandlerGet read it with part source (or size, from the same one
+ * read), and the group's metadata document with part metadata.
+ */
+describe('function group', () => {
+  pinCases([
+    {
+      tool: 'GetFunctionGroup',
+      variant: 'onprem',
+      stand: 'recording',
+      args: { function_group_name: 'ZMCP_SHR_FGRP', part: 'source' },
+      answers: POOL,
+      expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/functions/groups/zmcp_shr_fgrp/source/main?version=active',
+          headers: { Accept: 'text/plain' },
+          body: undefined,
+        },
+      ],
+    },
+    {
+      tool: 'GetFunctionGroup',
+      variant: 'onprem',
+      stand: 'recording',
+      args: { function_group_name: 'ZMCP_SHR_FGRP', part: 'size' },
+      answers: POOL,
+      expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/functions/groups/zmcp_shr_fgrp/source/main?version=active',
+          headers: { Accept: 'text/plain' },
+          body: undefined,
+        },
+      ],
+    },
+    {
+      tool: 'GetFunctionGroup',
+      variant: 'onprem',
+      stand: 'recording',
+      args: { function_group_name: 'ZMCP_SHR_FGRP', part: 'metadata' },
+      answers: GROUP,
+      expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/functions/groups/zmcp_shr_fgrp?version=active',
+          headers: { Accept: '*/*' },
+          body: undefined,
+        },
+      ],
+    },
+    {
+      tool: 'HandlerGet',
+      variant: 'onprem',
+      stand: 'recording',
+      args: {
+        object_type: 'FUNCTION_GROUP',
+        object_name: 'ZMCP_SHR_FGRP',
+        part: 'source',
+      },
+      answers: POOL,
+      expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/functions/groups/zmcp_shr_fgrp/source/main?version=active',
+          headers: { Accept: 'text/plain' },
+          body: undefined,
+        },
+      ],
+    },
+    {
+      tool: 'HandlerGet',
+      variant: 'onprem',
+      stand: 'recording',
+      args: {
+        object_type: 'FUNCTION_GROUP',
+        object_name: 'ZMCP_SHR_FGRP',
+        part: 'size',
+      },
+      answers: POOL,
+      expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/functions/groups/zmcp_shr_fgrp/source/main?version=active',
+          headers: { Accept: 'text/plain' },
+          body: undefined,
+        },
+      ],
+    },
+    {
+      tool: 'HandlerGet',
+      variant: 'onprem',
+      stand: 'recording',
+      args: {
+        object_type: 'FUNCTION_GROUP',
+        object_name: 'ZMCP_SHR_FGRP',
+        part: 'metadata',
+      },
+      answers: GROUP,
+      expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/functions/groups/zmcp_shr_fgrp?version=active',
+          headers: { Accept: '*/*' },
+          body: undefined,
+        },
+      ],
+    },
+    {
+      tool: 'GetFunctionGroup',
+      variant: 'cloud',
+      stand: 'recording',
+      args: { function_group_name: 'ZMCP_SHR_FGRP', part: 'source' },
+      answers: POOL,
+      expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/functions/groups/zmcp_shr_fgrp/source/main?version=active',
+          headers: { Accept: 'text/plain' },
+          body: undefined,
+        },
+      ],
+    },
+    {
+      tool: 'GetFunctionGroup',
+      variant: 'cloud',
+      stand: 'recording',
+      args: { function_group_name: 'ZMCP_SHR_FGRP', part: 'size' },
+      answers: POOL,
+      expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/functions/groups/zmcp_shr_fgrp/source/main?version=active',
+          headers: { Accept: 'text/plain' },
+          body: undefined,
+        },
+      ],
+    },
+    {
+      tool: 'GetFunctionGroup',
+      variant: 'cloud',
+      stand: 'recording',
+      args: { function_group_name: 'ZMCP_SHR_FGRP', part: 'metadata' },
+      answers: GROUP,
+      expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/functions/groups/zmcp_shr_fgrp?version=active',
+          headers: { Accept: '*/*' },
+          body: undefined,
+        },
+      ],
+    },
+    {
+      tool: 'HandlerGet',
+      variant: 'cloud',
+      stand: 'recording',
+      args: {
+        object_type: 'FUNCTION_GROUP',
+        object_name: 'ZMCP_SHR_FGRP',
+        part: 'source',
+      },
+      answers: POOL,
+      expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/functions/groups/zmcp_shr_fgrp/source/main?version=active',
+          headers: { Accept: 'text/plain' },
+          body: undefined,
+        },
+      ],
+    },
+    {
+      tool: 'HandlerGet',
+      variant: 'cloud',
+      stand: 'recording',
+      args: {
+        object_type: 'FUNCTION_GROUP',
+        object_name: 'ZMCP_SHR_FGRP',
+        part: 'size',
+      },
+      answers: POOL,
+      expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/functions/groups/zmcp_shr_fgrp/source/main?version=active',
+          headers: { Accept: 'text/plain' },
+          body: undefined,
+        },
+      ],
+    },
+    {
+      tool: 'HandlerGet',
+      variant: 'cloud',
+      stand: 'recording',
+      args: {
+        object_type: 'FUNCTION_GROUP',
+        object_name: 'ZMCP_SHR_FGRP',
+        part: 'metadata',
+      },
+      answers: GROUP,
+      expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/functions/groups/zmcp_shr_fgrp?version=active',
+          headers: { Accept: '*/*' },
           body: undefined,
         },
       ],

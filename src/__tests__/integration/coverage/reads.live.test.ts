@@ -219,9 +219,10 @@ liveSuite(['onprem', 'cloud'], 'Repository reads', () => {
  * beside its metadata document. SAP's own group `SUSR`, read only.
  */
 liveSuite(['onprem'], 'Function group reads', () => {
-  it('GetFunctionGroup reads the main program, its size and its metadata document', async () => {
+  it('GetFunctionGroup reads the main program (part source), its size and its metadata document', async () => {
     const source = await liveCall('GetFunctionGroup', {
       function_group_name: 'SUSR',
+      part: 'source',
     });
     assert.ok(
       succeeded('GetFunctionGroup source', source)
@@ -247,10 +248,11 @@ liveSuite(['onprem'], 'Function group reads', () => {
     );
   });
 
-  it('HandlerGet reads the function group as GetFunctionGroup does: no part its source, part metadata its document', async () => {
+  it('HandlerGet reads the function group as GetFunctionGroup does: part source its main program, part metadata its document', async () => {
     const source = await liveCall('HandlerGet', {
       object_type: 'FUNCTION_GROUP',
       object_name: 'SUSR',
+      part: 'source',
     });
     assert.ok(
       succeeded('HandlerGet FUNCTION_GROUP', source)

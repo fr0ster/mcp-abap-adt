@@ -14,8 +14,14 @@ The model has three ways in, and needs no tool list to use them.
   `ListResources` lists them, its `query` keeps those whose URI or description holds every word,
   `ReadResource` reads one, and the run tool (`RunScript`; `HandlerScriptRun` on the compact
   binaries) runs a script by its URI (`script_uri`). Each provider adds its own lines after it, for
-  example where the guides' index is. The instructions are fixed when the server starts: they name
-  no tool the access configuration might deny. What a server actually offers is in the guides.
+  example where the guides' index is; the library's line says that its ready scripts and their
+  interfaces are listed in the run tool's description. The instructions are fixed when the server
+  starts: they name no tool the access configuration might deny. What a server actually offers is
+  in the guides.
+- **The run tools' descriptions.** Where the library is served, `RunScript` and `RunScripts`
+  (`HandlerScriptRun` and `HandlerScriptRuns` on the compact binaries) list every library script
+  this server serves, generated from the typed headers (see the script library below): the tool
+  list is what a model always reads.
 - **`ListResources` with a `query`.** The listing holds the session's resources, then every
   provider's entries (`scope` `provider`). Words in `query` narrow it, case-insensitively, against
   each entry's URI and description: `ListResources({ query: "guide" })`.
@@ -156,7 +162,28 @@ script described by its interface on one line, `name(args: types) → what it re
 → Takes excerpts … Returns the URI of the excerpts, with counts; stores them in a session resource.`
 The model calls a script right from that line alone; it never needs the script's code. The line
 comes from the script's typed header ([Script runs](SCRIPT_RUNS.md#a-scripts-typed-header)), and
-`RunScript` checks a run's `args` against the header's input schema before it starts.
+`RunScript` checks a run's `args` against the header's input schema before it starts; a refusal
+quotes that schema.
+
+**The run tools list the library too.** The descriptions of `RunScript` and `RunScripts`
+(`HandlerScriptRun` and `HandlerScriptRuns` on the compact binaries) end with a library section,
+generated from the headers of the scripts this server serves — the same set `ListResources` lists,
+by group; nothing where the library is hidden or none of its scripts is shown. One entry per script:
+its URI and its `@description`, then its args in full — each with its type (an object's members and
+an array's items spelled out, an enum's values), `?` after an optional one, the mode it belongs to
+(`(with root)`, read from an arg description that opens `With …:` or `Without …:`), and
+`give a, or b` for the alternatives. For example:
+
+```
+- mcp-abap://library/analytics/excerpt.js: Excerpts a corpus's stored code by unit, include, line range or text; reads no SAP. Stores them in a session resource, returns its URI.
+  args: index: string, take: { unit?: string, include?: string, from?: integer, to?: integer, pattern?: string }[], format?: "json"|"lines"
+```
+
+The tool list is what a model always has in its context; listed there, a script is called right
+without a catalog or resource read. The section costs about 5,300 characters on each of the two
+run tools with the shipped library (core, tiny and compact alike). The description rules hold the
+hand-written purpose and notes; the section is the headers' own text, kept out of those rules and
+checked against the headers instead.
 
 A script is shown only where every tool it calls is a tool scripts may call on this server, and
 where it can be run by its URI ([Access restrictions](ACCESS_RESTRICTIONS.md#script-library)). Every

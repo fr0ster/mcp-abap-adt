@@ -367,6 +367,64 @@ export function memberTypeText(schema: ScriptSchema): string {
   return typeText(schema);
 }
 
+/** Whether `schema` states more than one alternative at its top: an enum of several values, several types. */
+function severalAlternatives(schema: ScriptSchema): boolean {
+  if (schema.enum !== undefined) return schema.enum.length > 1;
+  return (schema.types ?? []).length > 1;
+}
+
+/**
+ * One type in full, as a description of a run's args lists it: an enum's
+ * values, an array's items, an object's members each with its own type and
+ * `?` after an optional one — nothing written short.
+ */
+export function fullTypeText(schema: ScriptSchema): string {
+  if (schema.enum !== undefined) {
+    return schema.enum.map((each) => JSON.stringify(each)).join('|');
+  }
+  const types = schema.types ?? [];
+  if (types.length === 0) return 'any';
+  return types
+    .map((type) => {
+      if (type === 'array' && schema.items !== undefined) {
+        const item = fullTypeText(schema.items);
+        return severalAlternatives(schema.items) ? `(${item})[]` : `${item}[]`;
+      }
+      if (type === 'object' && (schema.properties ?? []).length > 0) {
+        return `{ ${fullMembersText(schema)} }`;
+      }
+      return type;
+    })
+    .join('|');
+}
+
+/** An object schema's members in full: `name: type`, `?` after an optional one. */
+export function fullMembersText(schema: ScriptSchema): string {
+  return (schema.properties ?? [])
+    .map((property) => {
+      const mark = (schema.required ?? []).includes(property.name) ? '' : '?';
+      return `${property.name}${mark}: ${fullTypeText(property.schema)}`;
+    })
+    .join(', ');
+}
+
+/**
+ * The alternatives of an `anyOf` that only require members, each as
+ * `a and b`; `undefined` when there is none or one of them states more.
+ */
+export function requiredAlternatives(
+  schema: ScriptSchema,
+): readonly string[] | undefined {
+  const alternatives = (schema.anyOf ?? []).map(requiredOnly);
+  if (alternatives.length === 0) return undefined;
+  const words: string[] = [];
+  for (const each of alternatives) {
+    if (each === undefined) return undefined;
+    words.push(each);
+  }
+  return words;
+}
+
 /** A JSON object's text on one line: what a refusal quotes. */
 export function schemaJsonText(source: JsonObject): string {
   return JSON.stringify(source);

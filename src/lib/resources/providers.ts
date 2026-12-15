@@ -8,6 +8,7 @@
  * to the model and to scripts, and the access decision. It reads no
  * environment.
  */
+import type { LibraryScriptInterface } from '../description/librarySection.js';
 import type { GuidePage, ToolCard } from './guideTools.js';
 import type { ProviderKind } from './index.js';
 import type { ProviderSetKind, ProviderView } from './providerView.js';
@@ -48,6 +49,12 @@ export interface ResourceProvider {
   guidePages?(view: ProviderView): readonly GuidePage[];
   /** The tools this provider can tell about in `view` (FindTool). */
   toolCards?(view: ProviderView): readonly ToolCard[];
+  /**
+   * The scripts this provider serves in `view` to be run by their URI,
+   * each with its group and typed header: the run tools' descriptions list
+   * them (`librarySection`), in this order.
+   */
+  scriptInterfaces?(view: ProviderView): readonly LibraryScriptInterface[];
 }
 
 /** Whether `character` is white space (`String.prototype.trim`'s set). */

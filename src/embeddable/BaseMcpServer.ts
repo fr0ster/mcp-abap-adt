@@ -142,8 +142,10 @@ import {
 } from '../lib/debugger/ownConnectionTools.js';
 import {
   batchable,
+  librarySection,
   partsOfDescription,
   toolDescription,
+  withLibrarySection,
   withParallelCallsNote,
   withScriptRunsParallelNote,
 } from '../lib/description';
@@ -691,6 +693,13 @@ export abstract class BaseMcpServer extends McpServer {
 
   /** The provider view, built on its first use after a registration (`providerView`). */
   private builtProviderView: ProviderView | undefined;
+
+  /**
+   * The run tools registered for the model through the call site (`RunScript`,
+   * `RunScripts` and their compact forms), by name: their descriptions get
+   * the library section once the view is built (`describeLibraryScripts`).
+   */
+  private readonly runToolsRegistered = new Map<string, RegisteredTool>();
 
   /** The script-run tools the host stated (`scriptRunTools`). */
   private readonly scriptRunTools: ScriptRunToolsStatement | undefined;
@@ -2787,6 +2796,7 @@ export abstract class BaseMcpServer extends McpServer {
                 inferred),
             ];
       this.registerSiteGroups(groups, scriptGroups, true);
+      this.describeLibraryScripts();
       this.registerGuideTools(
         (guideGroups) =>
           handlersRegistry.filterImplicitGroups?.(guideGroups) ?? guideGroups,
@@ -2823,6 +2833,52 @@ export abstract class BaseMcpServer extends McpServer {
       }
     }
     this.serveNativeResources();
+  }
+
+  /**
+   * The library section on the model's run tools (`RunScript`, `RunScripts`,
+   * compact `HandlerScriptRun`, `HandlerScriptRuns`), once the other tools
+   * are registered and the view can be built: the scripts the providers
+   * serve in that view (`scriptInterfaces`), generated from their typed
+   * headers (`librarySection`) — the tool list is what a model always
+   * reads. None where no provider serves a script in this view. The
+   * registered description and the view's tool are both updated, before
+   * the guide tools read the view. A registry that registers its own tools
+   * keeps its run tools' descriptions as it registered them.
+   */
+  private describeLibraryScripts(): void {
+    if (this.resourceProviders.length === 0) return;
+    if (this.runToolsRegistered.size === 0) return;
+    const view = this.providerView();
+    const section = librarySection(
+      this.resourceProviders.flatMap(
+        (provider) => provider.scriptInterfaces?.(view) ?? [],
+      ),
+    );
+    for (const [name, registered] of this.runToolsRegistered) {
+      const listed = this.modelViewTools.get(name);
+      if (listed === undefined) continue;
+      const description = withLibrarySection(listed.description, section);
+      if (description === listed.description) continue;
+      registered.update({ description });
+      // The view's tool as registered now: its schemas still read lazily.
+      const tool: ViewTool = {
+        name,
+        description,
+        get inputSchema(): unknown {
+          return listed.inputSchema;
+        },
+        get outputSchema(): unknown {
+          return listed.outputSchema;
+        },
+        ...(listed.search === undefined ? {} : { search: listed.search }),
+      };
+      this.modelViewTools.set(name, tool);
+      if (this.scriptViewTools?.get(name) === listed) {
+        this.scriptViewTools.set(name, tool);
+      }
+      this.builtProviderView = undefined;
+    }
   }
 
   /**
@@ -3152,7 +3208,7 @@ export abstract class BaseMcpServer extends McpServer {
             arms.push(BatchRecordedArm);
           outputSchema = withAcknowledgments(outputSchema, arms);
         }
-        registerStructuredTool(
+        const registered = registerStructuredTool(
           this,
           entry.toolDefinition.name,
           {
@@ -3168,6 +3224,9 @@ export abstract class BaseMcpServer extends McpServer {
           this.structuredContent,
           wrappedHandler,
         );
+        if (startsScriptRun(toolName)) {
+          this.runToolsRegistered.set(toolName, registered);
+        }
       }
     }
     if (prompts) this.registerListedPrompts(promptTools);

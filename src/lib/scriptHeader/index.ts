@@ -15,9 +15,12 @@ export {
   scriptSignature,
 } from './header';
 export {
+  fullMembersText,
+  fullTypeText,
   membersText,
   memberTypeText,
   readSchema,
+  requiredAlternatives,
   SCHEMA_TYPES,
   type SchemaType,
   type ScriptSchema,

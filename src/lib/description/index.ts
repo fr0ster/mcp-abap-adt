@@ -18,6 +18,14 @@ export {
   type WriteTool,
 } from './kinds';
 export {
+  LIBRARY_SECTION_HEADING,
+  type LibraryScriptInterface,
+  type LibrarySection,
+  librarySection,
+  modeOf,
+  withLibrarySection,
+} from './librarySection';
+export {
   batchable,
   classLocalIncludes,
   envelopable,

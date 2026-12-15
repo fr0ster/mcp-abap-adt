@@ -84,6 +84,16 @@ export {
   SourcedCredential,
 } from '../lib/credentialSources.js';
 /**
+ * The run tools' library section: the scripts a provider serves to be run
+ * by their URI (`ResourceProvider.scriptInterfaces`), as their
+ * descriptions list them.
+ */
+export {
+  type LibraryScriptInterface,
+  type LibrarySection,
+  librarySection,
+} from '../lib/description/librarySection.js';
+/**
  * Closing an embedder's own instance when its client closed: the latch of that instance, its connections logged off at once and
  * its calls interrupted in the same tick — no running tool awaited —, its
  * state let go, its MCP server closed. The shutdown machinery itself is the launchers'

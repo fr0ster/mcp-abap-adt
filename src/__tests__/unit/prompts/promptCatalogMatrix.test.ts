@@ -9,7 +9,11 @@
  * launchers' providers), its view reused across library (served, absent,
  * and one that shows every script whatever the view — the prompts' own
  * requirements alone), `client` (the four values) and transport
- * (`stateHandle` false / true). The combinations are walked, not sampled.
+ * (`stateHandle` false / true). `PROMPT_MATRIX_FULL=1` (`npm run
+ * test:prompt-matrix`, the release gate's run) walks the whole product;
+ * by default a deterministic covering subset (`casesOf`): every pair of
+ * values of narrowing, kind, nesting and keys meets once, every value of
+ * one against everything else on, and the reused modes walked whole.
  * For each:
  *
  * - the server lists lib's operation prompts and then exactly what the
@@ -29,6 +33,8 @@
  *   where their helper-class calls are a script's (`CLASS` on compact);
  * - the library lists no script for something switched off (the same
  *   written-out rules);
+ * - tiny's scripts reach the whole core (tiny-ro: core-ro) set, and a denied
+ *   tool or value is not a script's;
  * - a tools prompt never mentions a script and shows a step to take; the
  *   four client texts of a scripts prompt differ in the launch paragraph
  *   alone.
@@ -781,14 +787,19 @@ function checkPrompt(
           ),
         ].join('\n'),
       );
-      for (const word of [
-        'script',
-        'scripts',
-        'runscript',
-        'handlerscriptrun',
-      ]) {
-        assert.ok(!words.includes(word), `${name}: ${word}`);
-      }
+      // No word holding "script" (RunScripts, GetScriptRun, HandlerScriptGet
+      // included) but "description(s)" and SAPscript (a text kind), which
+      // merely contain it.
+      assert.deepEqual(
+        words.filter(
+          (word) =>
+            word.includes('script') &&
+            !word.startsWith('descript') &&
+            word !== 'sapscript',
+        ),
+        [],
+        name,
+      );
       // A step to take: a tool of the model's, a tool hint or a workaround.
       assert.ok(
         toolsIn(text, KNOWN).length > 0 ||
@@ -927,66 +938,155 @@ async function fullView(
   return server.view;
 }
 
-/** Walks every narrowing, kind, nesting and keys of the set `setName`. */
+/**
+ * Whether the full product is walked (`PROMPT_MATRIX_FULL=1`, the release
+ * gate's run); else the default covering subset.
+ */
+const FULL_PRODUCT = process.env.PROMPT_MATRIX_FULL === '1';
+
+/** One server instance's place in the product: a narrowing, a kind, a nesting depth, session keys. */
+interface Case {
+  readonly narrowing: Narrowing;
+  readonly kind: Kind;
+  readonly nestingDepth: number;
+  readonly sessionKeys: number;
+}
+
+/**
+ * The cases of a set whose narrowings are `narrowings` (the first is none).
+ * Full: every narrowing × kind × nesting × keys. Default, a deterministic
+ * covering subset: narrowing none with every kind × nesting × keys (each
+ * single-dimension extreme against everything on), and each other narrowing
+ * `i` with every kind `j`, its nesting `(i + j) mod 2` and its keys
+ * `(⌊i/2⌋ + ⌊j/2⌋) mod 2` — so every pair of values of any two of narrowing,
+ * kind, nesting and keys meets at least once (kind × keys from four
+ * narrowings on). The library, client and transport modes are walked whole
+ * on every instance: they reuse its view.
+ */
+function casesOf(narrowings: readonly Narrowing[]): Case[] {
+  const cases: Case[] = [];
+  narrowings.forEach((narrowing, i) => {
+    KINDS.forEach((kind, j) => {
+      if (FULL_PRODUCT || i === 0) {
+        for (const nestingDepth of NESTING) {
+          for (const sessionKeys of KEYS) {
+            cases.push({ narrowing, kind, nestingDepth, sessionKeys });
+          }
+        }
+        return;
+      }
+      const nesting = NESTING[(i + j) % 2];
+      const keys = KEYS[(Math.floor(i / 2) + Math.floor(j / 2)) % 2];
+      assert.ok(nesting !== undefined && keys !== undefined);
+      cases.push({ narrowing, kind, nestingDepth: nesting, sessionKeys: keys });
+    });
+  });
+  return cases;
+}
+
+/** The set whose tools tiny's scripts reach: core for tiny, core-ro for tiny-ro. */
+function reachedBy(setName: string): string | undefined {
+  if (!setName.startsWith('tiny')) return undefined;
+  return setName.endsWith('-ro') ? 'core-ro' : 'core';
+}
+
+/**
+ * Tiny's scripts reach the whole core (tiny-ro: core-ro) set unless the
+ * access lists narrow it (owner, 2026-12-15): with no narrowing a script's
+ * tools are the core set's, and a denied tool or value is not a script's.
+ */
+function checkTinyReach(
+  label: string,
+  view: ProviderView,
+  narrowing: Narrowing,
+  reached: ProviderView | undefined,
+): void {
+  if (reached === undefined) return;
+  if (narrowing.label === 'none') {
+    assert.deepEqual(
+      [...view.scriptTools.keys()].sort(),
+      [...reached.scriptTools.keys()].sort(),
+      `${label}: tiny's scripts reach the whole core set`,
+    );
+  }
+  for (const entry of narrowing.denied ?? []) {
+    const dot = entry.indexOf('.');
+    const tool = dot < 0 ? entry : entry.slice(0, dot);
+    const value = dot < 0 ? undefined : entry.slice(dot + 1);
+    const served = view.scriptTools.get(tool);
+    assert.ok(
+      served === undefined ||
+        (value !== undefined && !offersValue(served, value)),
+      `${label}: ${entry} denied is not a script's`,
+    );
+  }
+}
+
+/** Walks the cases of the set `setName`. */
 async function walk(setName: string): Promise<void> {
   const set = TOOL_SETS[setName];
   assert.ok(set);
   const transport = setName.includes('-http') ? 'http' : 'stdio';
   const fulls = new Map<Kind, ProviderView>();
-  for (const kind of KINDS)
+  const reaches = new Map<Kind, ProviderView>();
+  const reachedName = reachedBy(setName);
+  const reachedSet =
+    reachedName === undefined ? undefined : TOOL_SETS[reachedName];
+  for (const kind of KINDS) {
     fulls.set(kind, await fullView(set, transport, kind));
+    if (reachedSet !== undefined) {
+      reaches.set(kind, await fullView(reachedSet, transport, kind));
+    }
+  }
   const onprem = fulls.get('onprem');
   assert.ok(onprem);
-  for (const narrowing of narrowingsOf(onprem)) {
-    for (const kind of KINDS) {
-      const full = fulls.get(kind);
-      assert.ok(full);
-      for (const nestingDepth of NESTING) {
-        for (const sessionKeys of KEYS) {
-          const label = `${setName} ${narrowing.label} ${kind} nesting ${nestingDepth} keys ${sessionKeys}`;
-          const server = await serverOf({
-            set,
-            transport,
-            narrowing,
-            kind,
-            nestingDepth,
-            sessionKeys,
-            library: true,
-            guides: true,
-          });
-          tally.servers += 1;
-          try {
-            const { view, client } = server;
-            // The server lists the operations, then what the guides offer.
-            const listed = await listedNames(client);
-            const offered = (
-              guidesWith(scriptLibraryProvider()).prompts?.(
-                promptKitOf(view, false),
-              ) ?? []
-            ).map(({ name }) => name);
-            assert.deepEqual(
-              listed.filter((name) => !OPERATIONS.includes(name)),
-              offered,
-              `${label}: the server lists what the guides offer`,
-            );
-            if (kind === 'legacy') assert.deepEqual(listed, [], label);
-            for (const name of CATALOG) {
-              if (listed.includes(name)) continue;
-              tally.notFound += 1;
-              await assertNotFound(
-                client.getPrompt({ name, arguments: {} }),
-                `${label} ${name}`,
-              );
-            }
-            for (const mode of LIBRARY_MODES) {
-              checkListing(label, view, kind, mode, full);
-            }
-            checkLibrary(label, view, kind);
-          } finally {
-            await server.close();
-          }
-        }
+  for (const { narrowing, kind, nestingDepth, sessionKeys } of casesOf(
+    narrowingsOf(onprem),
+  )) {
+    const full = fulls.get(kind);
+    assert.ok(full);
+    const label = `${setName} ${narrowing.label} ${kind} nesting ${nestingDepth} keys ${sessionKeys}`;
+    const server = await serverOf({
+      set,
+      transport,
+      narrowing,
+      kind,
+      nestingDepth,
+      sessionKeys,
+      library: true,
+      guides: true,
+    });
+    tally.servers += 1;
+    try {
+      const { view, client } = server;
+      checkTinyReach(label, view, narrowing, reaches.get(kind));
+      // The server lists the operations, then what the guides offer.
+      const listed = await listedNames(client);
+      const offered = (
+        guidesWith(scriptLibraryProvider()).prompts?.(
+          promptKitOf(view, false),
+        ) ?? []
+      ).map(({ name }) => name);
+      assert.deepEqual(
+        listed.filter((name) => !OPERATIONS.includes(name)),
+        offered,
+        `${label}: the server lists what the guides offer`,
+      );
+      if (kind === 'legacy') assert.deepEqual(listed, [], label);
+      for (const name of CATALOG) {
+        if (listed.includes(name)) continue;
+        tally.notFound += 1;
+        await assertNotFound(
+          client.getPrompt({ name, arguments: {} }),
+          `${label} ${name}`,
+        );
       }
+      for (const mode of LIBRARY_MODES) {
+        checkListing(label, view, kind, mode, full);
+      }
+      checkLibrary(label, view, kind);
+    } finally {
+      await server.close();
     }
   }
 }
@@ -1052,6 +1152,8 @@ describe('nothing switched off is shown, over every set and switch', () => {
             guidesWith(scriptLibraryProvider()).prompts?.(
               promptKitOf(server.view, false),
             ) ?? [];
+          // Tiny words a tool step as a call inside a script of the model's own.
+          let scriptCalls = 0;
           for (const prompt of prompts) {
             const client = TOOLS_NAMES.includes(prompt.name)
               ? undefined
@@ -1068,7 +1170,15 @@ describe('nothing switched off is shown, over every set and switch', () => {
               renderInstruction(prompt.instruction(args)),
               `${setName} ${prompt.name}`,
             );
+            scriptCalls += content.text
+              .split('\n')
+              .filter((line) => line.startsWith(SCRIPT_CALL)).length;
           }
+          assert.equal(
+            scriptCalls > 0,
+            setName === 'tiny',
+            `${setName}: ${scriptCalls} script-call lines`,
+          );
         } finally {
           await server.close();
         }

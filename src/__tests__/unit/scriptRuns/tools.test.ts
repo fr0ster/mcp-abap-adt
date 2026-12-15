@@ -35,7 +35,7 @@ import {
   scriptRunLimitWords,
   serverRefusalOf,
 } from '../../../lib/auth/serverRefusal';
-import { partsOfDescription } from '../../../lib/description';
+import { partsOfDescription, scriptTaskRoute } from '../../../lib/description';
 import { noopLogger } from '../../../lib/handlerLogger';
 import type { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
 import { noConnectionContext } from '../../../lib/handlers/registry/expositionRegistry';
@@ -1072,9 +1072,12 @@ describe('RunScripts and HandlerScriptRuns', () => {
     const runScript = partsOfDescription(
       entryNamed('RunScript').toolDefinition.description,
     );
+    // Every note of RunScript but the task route: RunScripts never becomes a task.
     assert.deepEqual(
       parts?.notes?.map((note) => note.text),
-      runScript?.notes?.map((note) => note.text),
+      runScript?.notes
+        ?.map((note) => note.text)
+        .filter((text) => text !== scriptTaskRoute.text),
     );
     assert.equal(
       entryNamed('HandlerScriptRuns').toolDefinition.description,

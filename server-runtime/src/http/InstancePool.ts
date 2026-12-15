@@ -314,6 +314,23 @@ export class InstancePool<T extends Poolable> {
     }
   }
 
+  /**
+   * Work outside any instance's turn (a modern `server/discover`, a
+   * `tasks/*` routed by its task id): admitted as `serve` admits — refused
+   * with `PoolClosedError` once the pool stops admitting — and awaited by
+   * the shutdown as a served request is.
+   */
+  async aside(work: () => Promise<void>): Promise<void> {
+    if (!this.admitting) throw new PoolClosedError();
+    const run = work();
+    this.active.add(run);
+    try {
+      await run;
+    } finally {
+      this.active.delete(run);
+    }
+  }
+
   private route(
     request: { handle?: string | undefined; refuseUnknown?: boolean },
     create: () => T,

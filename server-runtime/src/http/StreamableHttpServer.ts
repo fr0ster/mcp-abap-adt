@@ -725,35 +725,44 @@ export class StreamableHttpServer extends BaseMcpServer {
     const message = parsed.data;
     // A header this server no longer serves is refused, never ignored.
     refuseDestinationHeader(req.headers);
+    // Neither takes a pool instance's turn, but both are admitted as every
+    // POST is: once the shutdown stops admission, `503` (PoolClosedError).
     if (era.isRequest && era.method === 'server/discover') {
-      // A fresh instance states what every call's instance states; it
-      // serves nothing and is closed after the answer.
-      const instance = this.createPerRequestServer();
-      try {
-        res.status(200).json({
-          jsonrpc: '2.0',
-          id,
-          result: discoverResult(
-            instance.discovery(),
-            instance.servesScriptTasks(),
-          ),
-        });
-      } finally {
-        await instance.close();
-      }
+      await this.pool.aside(async () => {
+        // A fresh instance states what every call's instance states; it
+        // serves nothing and is closed after the answer.
+        const instance = this.createPerRequestServer();
+        try {
+          res.status(200).json({
+            jsonrpc: '2.0',
+            id,
+            result: discoverResult(
+              instance.discovery(),
+              instance.servesScriptTasks(),
+            ),
+          });
+        } finally {
+          await instance.close();
+        }
+      });
       return;
     }
     if (era.isRequest && TASK_METHODS.has(era.method)) {
-      // Routed by the task id alone; the long session's instance checks it.
-      const taskId = jsonAt(params, 'taskId');
-      const instance =
-        typeof taskId === 'string' ? this.pool.taskInstance(taskId) : undefined;
-      const answer = await taskAnswer(
-        era.method,
-        taskId,
-        instance?.scriptRunTasks(),
-      );
-      res.status(200).json({ jsonrpc: '2.0', id, ...answer });
+      const method = era.method;
+      await this.pool.aside(async () => {
+        // Routed by the task id alone; the long session's instance checks it.
+        const taskId = jsonAt(params, 'taskId');
+        const instance =
+          typeof taskId === 'string'
+            ? this.pool.taskInstance(taskId)
+            : undefined;
+        const answer = await taskAnswer(
+          method,
+          taskId,
+          instance?.scriptRunTasks(),
+        );
+        res.status(200).json({ jsonrpc: '2.0', id, ...answer });
+      });
       return;
     }
     // The request's own source, from its x-sap-* headers alone; `ping` is a

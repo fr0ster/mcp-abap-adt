@@ -24,6 +24,7 @@ import {
 } from '../../../../src/__tests__/unit/scriptRuns/runHarness';
 import { ScriptRunHandlersGroup } from '../../../../src/lib/handlers/groups/ScriptRunHandlersGroup';
 import { ScriptRunOwner } from '../../../../src/lib/scriptRuns/owner';
+import { POOL_CLOSED_WORDS } from '../InstancePool';
 import { decodeMcpName } from '../modernRoute';
 import {
   errorOfPosted,
@@ -400,6 +401,53 @@ describe('modern requests through the pool', () => {
     );
     assert.equal(posted.status, 202);
     assert.equal(posted.text, '');
+  });
+});
+
+describe('admission during the shutdown', () => {
+  /** A `tasks/get` of an id no session holds. */
+  const taskGet = () => ({
+    jsonrpc: '2.0',
+    id: nextId++,
+    method: 'tasks/get',
+    params: { taskId: 'no-such-task', _meta: modernMeta(true) },
+  });
+
+  it('server/discover and tasks/get are answered before it, 503 after it — as a legacy POST', async () => {
+    const s = await standWith();
+    const headers = basicHeaders(s.standIn.url);
+    const before = [
+      await post(
+        s.url,
+        modern('server/discover'),
+        modernHeaders('server/discover'),
+      ),
+      await post(s.url, taskGet(), {
+        ...headers,
+        ...modernHeaders('tasks/get', 'no-such-task'),
+      }),
+    ];
+    for (const posted of before) assert.equal(posted.status, 200, posted.text);
+
+    s.mcp.beginShutdown();
+    const after = [
+      await post(
+        s.url,
+        modern('server/discover'),
+        modernHeaders('server/discover'),
+      ),
+      await post(s.url, taskGet(), {
+        ...headers,
+        ...modernHeaders('tasks/get', 'no-such-task'),
+      }),
+      await post(s.url, legacy('tools/list'), headers),
+    ];
+    for (const posted of after) {
+      assert.deepEqual(
+        { status: posted.status, text: posted.text },
+        { status: 503, text: POOL_CLOSED_WORDS },
+      );
+    }
   });
 });
 

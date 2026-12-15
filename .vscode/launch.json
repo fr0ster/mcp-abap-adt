@@ -4,25 +4,6 @@
     {
       "type": "node",
       "request": "launch",
-      "name": "MCP Server - SSE",
-      "program": "${workspaceFolder}/sse/bin/mcp-abap-adt-sse.js",
-      "args": [],
-      "outFiles": [
-        "${workspaceFolder}/dist/**/*.js",
-        "${workspaceFolder}/sse/dist/**/*.js",
-        "${workspaceFolder}/server-runtime/dist/**/*.js"
-      ],
-      "sourceMaps": true,
-      "skipFiles": ["<node_internals>/**"],
-      "console": "internalConsole",
-      "env": {
-        "NODE_ENV": "development",
-        "MCP_SSE_PORT": "3001"
-      }
-    },
-    {
-      "type": "node",
-      "request": "launch",
       "name": "MCP Server - StreamableHTTP",
       "program": "${workspaceFolder}/http/bin/mcp-abap-adt-http.js",
       "args": [],

@@ -14,7 +14,6 @@ function parseArgs(argv) {
     failFast: false,
     suffix: '',
     httpUrl: 'http://127.0.0.1:3000/mcp/stream/http',
-    sseUrl: 'http://127.0.0.1:3001/sse',
     protocol: '',
     protocols: [],
   };
@@ -38,7 +37,6 @@ function parseArgs(argv) {
     else if (key === 'case' && value) args.caseName = value;
     else if (key === 'suffix' && value) args.suffix = value;
     else if (key === 'http-url' && value) args.httpUrl = value;
-    else if (key === 'sse-url' && value) args.sseUrl = value;
     else if (key === 'protocol' && value) args.protocol = value.toLowerCase();
     else if (key === 'protocols' && value) {
       args.protocols = value
@@ -66,7 +64,6 @@ function runOne(protocol, args) {
   if (args.suffix) cmdArgs.push(`--suffix=${args.suffix}_${protocol.toUpperCase()}`);
 
   if (protocol === 'http') cmdArgs.push(`--url=${args.httpUrl}`);
-  if (protocol === 'sse') cmdArgs.push(`--url=${args.sseUrl}`);
 
   console.log(`\n=== ${protocol.toUpperCase()} ===`);
   console.log(`node ${cmdArgs.join(' ')}`);
@@ -94,15 +91,12 @@ function main() {
       if (hard.http_url && args.httpUrl === 'http://127.0.0.1:3000/mcp/stream/http') {
         args.httpUrl = String(hard.http_url);
       }
-      if (hard.sse_url && args.sseUrl === 'http://127.0.0.1:3001/sse') {
-        args.sseUrl = String(hard.sse_url);
-      }
     } catch {
       // ignore YAML parse issues; runner will use CLI defaults
     }
   }
 
-  const supported = new Set(['http', 'sse', 'stdio']);
+  const supported = new Set(['http', 'stdio']);
 
   let protocols = args.protocols.filter((p) => supported.has(p));
   if (protocols.length === 0) {
@@ -112,7 +106,7 @@ function main() {
 
   if (protocols.length === 0) {
     console.error(
-      'No valid protocol selected. Use --protocol=http|sse|stdio or set environment.integration_hard_mode.transport',
+      'No valid protocol selected. Use --protocol=http|stdio or set environment.integration_hard_mode.transport',
     );
     process.exit(2);
   }

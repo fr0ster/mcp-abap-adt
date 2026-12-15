@@ -108,8 +108,8 @@ console.log(JSON.stringify(rows, null, 2));
 // the model (9 on stdio, 11 on Streamable HTTP). Collected and
 // dumped as JSON to stderr at the end (stdout carries only the rows JSON
 // above, so `list-tools.ts > /tmp/tools.json` stays parseable).
-type Transport = 'stdio' | 'http' | 'sse';
-const EVERY_TRANSPORT: readonly Transport[] = ['stdio', 'http', 'sse'];
+type Transport = 'stdio' | 'http';
+const EVERY_TRANSPORT: readonly Transport[] = ['stdio', 'http'];
 const SETS: ReadonlyArray<readonly [string, ToolSet, readonly Transport[]]> = [
   ['core', fullToolSet, EVERY_TRANSPORT],
   ['core-ro', fullReadOnlyToolSet, EVERY_TRANSPORT],

@@ -49,12 +49,12 @@ fi
 # first: background-runs-memory, script-runs, guides, script-library, responsible-rules,
 # compact-readonly-entries and compact-modify take lib as a peer (the binary
 # package owns it). server-runtime takes lib, background-runs-memory,
-# script-runs and responsible-rules as peers and holds the stdio, Streamable
-# HTTP and SSE launch code; every binary package depends on it (and on lib,
+# script-runs and responsible-rules as peers and holds the stdio and Streamable
+# HTTP launch code; every binary package depends on it (and on lib,
 # background-runs-memory, script-runs and responsible-rules), so it goes
 # before the binaries. The compact binaries depend on
-# compact-readonly-entries, the three writing ones (compact, compact-http,
-# compact-sse) on compact-modify too. No binary package depends on another,
+# compact-readonly-entries, the two writing ones (compact and
+# compact-http) on compact-modify too. No binary package depends on another,
 # so their order among themselves does not matter.
 #
 # Read under `set -e`: a failed read (an unreadable or malformed list) ends

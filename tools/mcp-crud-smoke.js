@@ -12,7 +12,6 @@ const { Client } = require('@modelcontextprotocol/sdk/client/index.js');
 const {
   StreamableHTTPClientTransport,
 } = require('@modelcontextprotocol/sdk/client/streamableHttp.js');
-const { SSEClientTransport } = require('@modelcontextprotocol/sdk/client/sse.js');
 const { StdioClientTransport } = require('@modelcontextprotocol/sdk/client/stdio.js');
 
 function printHelp() {
@@ -23,11 +22,9 @@ Usage:
   node tools/mcp-crud-smoke.js [options]
 
 Options:
-  --transport=<http|sse|stdio>   Transport type (default: http)
-  --url=<url>                    MCP URL for http/sse
-                                 defaults:
-                                   http -> http://127.0.0.1:3000/mcp/stream/http
-                                   sse  -> http://127.0.0.1:3001/sse
+  --transport=<http|stdio>       Transport type (default: http)
+  --url=<url>                    MCP URL for http
+                                 default: http://127.0.0.1:3000/mcp/stream/http
   --config=<path>                YAML config path (default: tests/test-config.yaml)
   --suite=<name>                 YAML suite name (default: create_program)
   --case=<name>                  Run only one test case from suite
@@ -45,7 +42,6 @@ Stdio options:
 
 Examples:
   node tools/mcp-crud-smoke.js --transport=http
-  node tools/mcp-crud-smoke.js --transport=sse --url=http://127.0.0.1:3001/sse
   node tools/mcp-crud-smoke.js --transport=stdio --suffix=SMOKE01
   node tools/mcp-crud-smoke.js --case=builder_program --fail-fast
 `);
@@ -215,11 +211,6 @@ async function createTransport(args) {
         : 'http://127.0.0.1:3000/mcp/stream/http';
     return new StreamableHTTPClientTransport(new URL(url));
   }
-  if (transportType === 'sse') {
-    const url =
-      args.url && args.url.trim() ? args.url.trim() : 'http://127.0.0.1:3001/sse';
-    return new SSEClientTransport(new URL(url));
-  }
   if (transportType === 'stdio') {
     const stdioArgs =
       args.stdioArgs.length > 0
@@ -260,8 +251,6 @@ async function main() {
       hard.http_url
     ) {
       args.url = String(hard.http_url);
-    } else if (args.transport === 'sse' && hard.sse_url) {
-      args.url = String(hard.sse_url);
     }
   }
   if (!args.stdioCommandExplicit && hard.stdio_command) {

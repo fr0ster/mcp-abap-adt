@@ -2,9 +2,9 @@
 # it from npm (nothing of the checkout goes in). Every service has a profile of
 # its own name, so a bare `up` starts nothing: name the variant.
 #
-#   Streamable HTTP and SSE — credentials only from x-sap-* headers:
+#   Streamable HTTP — credentials only from x-sap-* headers:
 #     docker compose -f docker/docker-compose.yml up -d http
-#     curl http://localhost:3000/mcp/health        (SSE variants: port 3001)
+#     curl http://localhost:3000/mcp/health
 #
 #   stdio — a named destination from ./service-keys and ./sessions:
 #     docker compose -f docker/docker-compose.yml run --rm -T core --mcp=<name>
@@ -40,15 +40,6 @@ x-http: &http
   restart: unless-stopped
   ports:
     - "127.0.0.1:3000:3000"
-  environment:
-    - SAP_SYSTEM_TYPE
-  logging: *logging
-
-# HTTP+SSE on 3001, the SSE binary's own port.
-x-sse: &sse
-  restart: unless-stopped
-  ports:
-    - "127.0.0.1:3001:3001"
   environment:
     - SAP_SYSTEM_TYPE
   logging: *logging
@@ -125,27 +116,3 @@ services:
     profiles: ["tiny-http-ro"]
     build: { <<: *build, args: { VARIANT: tiny-http-ro, MCP_ABAP_ADT_VERSION: "${MCP_ABAP_ADT_VERSION:-latest}" } }
     image: mcp-abap-adt/tiny-http-ro
-
-  sse:
-    <<: *sse
-    profiles: ["sse"]
-    build: { <<: *build, args: { VARIANT: sse, MCP_ABAP_ADT_VERSION: "${MCP_ABAP_ADT_VERSION:-latest}" } }
-    image: mcp-abap-adt/sse
-
-  compact-sse:
-    <<: *sse
-    profiles: ["compact-sse"]
-    build: { <<: *build, args: { VARIANT: compact-sse, MCP_ABAP_ADT_VERSION: "${MCP_ABAP_ADT_VERSION:-latest}" } }
-    image: mcp-abap-adt/compact-sse
-
-  sse-ro:
-    <<: *sse
-    profiles: ["sse-ro"]
-    build: { <<: *build, args: { VARIANT: sse-ro, MCP_ABAP_ADT_VERSION: "${MCP_ABAP_ADT_VERSION:-latest}" } }
-    image: mcp-abap-adt/sse-ro
-
-  compact-sse-ro:
-    <<: *sse
-    profiles: ["compact-sse-ro"]
-    build: { <<: *build, args: { VARIANT: compact-sse-ro, MCP_ABAP_ADT_VERSION: "${MCP_ABAP_ADT_VERSION:-latest}" } }
-    image: mcp-abap-adt/compact-sse-ro

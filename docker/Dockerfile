@@ -10,7 +10,6 @@
 #   stdio (destinations, logins):  core (mcp-abap-adt), compact, core-ro (mcp-abap-adt-ro), compact-ro,
 #                                  tiny, tiny-ro
 #   Streamable HTTP (x-sap-*):     http, compact-http, http-ro, compact-http-ro, tiny-http, tiny-http-ro
-#   HTTP+SSE (x-sap-*):            sse, compact-sse, sse-ro, compact-sse-ro
 #
 # Only @mcp-abap-adt/<VARIANT> is installed, with what it depends on.
 # MCP_ABAP_ADT_VERSION is that package's version (default `latest`).
@@ -62,8 +61,8 @@ RUN set -eu; \
   case "$VARIANT" in \
     core) bin=mcp-abap-adt ;; \
     core-ro) bin=mcp-abap-adt-ro ;; \
-    compact|compact-ro|http|http-ro|sse|sse-ro|compact-http|compact-http-ro|compact-sse|compact-sse-ro|tiny|tiny-ro|tiny-http|tiny-http-ro) bin="mcp-abap-adt-$VARIANT" ;; \
-    *) echo "VARIANT=$VARIANT is not a server variant: core, compact, core-ro, compact-ro, tiny, tiny-ro, http, compact-http, http-ro, compact-http-ro, tiny-http, tiny-http-ro, sse, compact-sse, sse-ro, compact-sse-ro" >&2; exit 1 ;; \
+    compact|compact-ro|http|http-ro|compact-http|compact-http-ro|tiny|tiny-ro|tiny-http|tiny-http-ro) bin="mcp-abap-adt-$VARIANT" ;; \
+    *) echo "VARIANT=$VARIANT is not a server variant: core, compact, core-ro, compact-ro, tiny, tiny-ro, http, compact-http, http-ro, compact-http-ro, tiny-http, tiny-http-ro" >&2; exit 1 ;; \
   esac; \
   npm init -y > /dev/null; \
   case "$PACKAGE_SOURCE" in \
@@ -116,17 +115,6 @@ EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD ["node", "-e", "require('http').get('http://127.0.0.1:' + (process.env.MCP_HTTP_PORT || 3000) + '/mcp/health', (r) => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"]
 
-# HTTP+SSE: credentials only from the x-sap-* headers of the GET that opens
-# each SSE connection. 3001 is the SSE binary's own default port.
-FROM runtime AS sse-listener
-ENV MCP_SSE_HOST=0.0.0.0 \
-    MCP_SSE_PORT=3001
-USER node
-WORKDIR /home/node
-EXPOSE 3001
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD ["node", "-e", "require('http').get('http://127.0.0.1:' + (process.env.MCP_SSE_PORT || 3001) + '/mcp/health', (r) => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"]
-
 # =========================
 # The variants: each runs its own binary
 # =========================
@@ -165,18 +153,6 @@ ENTRYPOINT ["mcp-abap-adt-tiny-http"]
 
 FROM streamable-http AS tiny-http-ro
 ENTRYPOINT ["mcp-abap-adt-tiny-http-ro"]
-
-FROM sse-listener AS sse
-ENTRYPOINT ["mcp-abap-adt-sse"]
-
-FROM sse-listener AS compact-sse
-ENTRYPOINT ["mcp-abap-adt-compact-sse"]
-
-FROM sse-listener AS sse-ro
-ENTRYPOINT ["mcp-abap-adt-sse-ro"]
-
-FROM sse-listener AS compact-sse-ro
-ENTRYPOINT ["mcp-abap-adt-compact-sse-ro"]
 
 # The image is the stage VARIANT names.
 FROM ${VARIANT}

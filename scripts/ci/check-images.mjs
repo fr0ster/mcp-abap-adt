@@ -9,7 +9,7 @@
 // tarball, none from the registry, and @mcp-abap-adt/server-runtime (which
 // every binary package depends on) is among them; its binary answers
 // --version with its package's version (this checkout's). stdio images: a tools/list over stdin (`docker run -i`) answers.
-// Streamable HTTP and SSE images: /mcp/health answers 200 and the image's own
+// Streamable HTTP images: /mcp/health answers 200 and the image's own
 // HEALTHCHECK passes; a tools/list and a tools/call with x-sap-* basic
 // credentials answer, and the call reaches an ADT stand-in
 // (scripts/ci/adt-stand-in.mjs) with exactly that credential. A -ro image
@@ -43,10 +43,6 @@ const VARIANTS = {
   'compact-http': { dir: 'compact-http', transport: 'http' },
   'http-ro': { dir: 'http-ro', transport: 'http' },
   'compact-http-ro': { dir: 'compact-http-ro', transport: 'http' },
-  sse: { dir: 'sse', transport: 'sse' },
-  'compact-sse': { dir: 'compact-sse', transport: 'sse' },
-  'sse-ro': { dir: 'sse-ro', transport: 'sse' },
-  'compact-sse-ro': { dir: 'compact-sse-ro', transport: 'sse' },
   tiny: { dir: 'tiny', transport: 'stdio' },
   'tiny-ro': { dir: 'tiny-ro', transport: 'stdio' },
   'tiny-http': { dir: 'tiny-http', transport: 'http' },
@@ -391,34 +387,6 @@ async function rpcAnswer(res, id) {
   return JSON.parse(text);
 }
 
-/** Reads `event: <name>` blocks of an SSE stream. */
-function eventReader(body) {
-  const reader = body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = '';
-  return async () => {
-    for (;;) {
-      const end = buffer.indexOf('\n\n');
-      if (end >= 0) {
-        const block = buffer.slice(0, end);
-        buffer = buffer.slice(end + 2);
-        let event = 'message';
-        let data = '';
-        for (const line of block.split('\n')) {
-          if (line.startsWith('event:'))
-            event = line.slice('event:'.length).trim();
-          else if (line.startsWith('data:'))
-            data += line.slice('data:'.length).trim();
-        }
-        return { event, data };
-      }
-      const { value, done } = await reader.read();
-      if (done) throw new Error('the SSE stream ended');
-      buffer += decoder.decode(value, { stream: true }).split('\r').join('');
-    }
-  };
-}
-
 async function untilHealthy(url) {
   const deadline = Date.now() + 60_000;
   for (;;) {
@@ -546,8 +514,8 @@ async function tinySessionCall(variant, post) {
   return runs;
 }
 
-/** Streamable HTTP and SSE: health, the image's HEALTHCHECK, tools/list and a call against the stand-in. */
-async function checkListener(variant, image, transport) {
+/** Streamable HTTP: health, the image's HEALTHCHECK, tools/list and a call against the stand-in. */
+async function checkListener(variant, image) {
   if (!networkMade) {
     docker(['network', 'create', network]);
     networkMade = true;
@@ -573,7 +541,7 @@ async function checkListener(variant, image, transport) {
     '/stand-in.mjs',
     '8080',
   ]);
-  const inner = transport === 'http' ? 3000 : 3001;
+  const inner = 3000;
   containers.add(server);
   docker([
     'run',
@@ -627,84 +595,30 @@ async function checkListener(variant, image, transport) {
     'x-sap-login': USER,
     'x-sap-password': PASSWORD,
   };
-  let list;
   let call;
-  if (transport === 'http') {
-    const post = (body) =>
-      fetch(`${base}/mcp/stream/http`, {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          accept: 'application/json, text/event-stream',
-          ...headers,
-        },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(60_000),
-      });
-    list = await rpcAnswer(await post(toolsList), 2);
-    if (isTiny(variant)) {
-      call = await tinySessionCall(variant, post);
-    } else {
-      const res = await post(callOf(variant));
-      check(
-        variant,
-        'tools/call with x-sap-* answers 200',
-        res.status === 200,
-        `${res.status}`,
-      );
-      call = await rpcAnswer(res, 3);
-    }
+  const post = (body) =>
+    fetch(`${base}/mcp/stream/http`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+        ...headers,
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(60_000),
+    });
+  const list = await rpcAnswer(await post(toolsList), 2);
+  if (isTiny(variant)) {
+    call = await tinySessionCall(variant, post);
   } else {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 120_000);
-    try {
-      const res = await fetch(`${base}/sse`, {
-        headers,
-        signal: controller.signal,
-      });
-      check(
-        variant,
-        'GET /sse with x-sap-* opens the stream',
-        res.status === 200,
-        `${res.status}`,
-      );
-      const next = eventReader(res.body);
-      let opened = await next();
-      while (opened.event !== 'endpoint') opened = await next();
-      const endpoint = new URL(opened.data, base);
-      const answers = new Map();
-      const answer = async (id) => {
-        while (!answers.has(id)) {
-          const { event, data } = await next();
-          if (event !== 'message') continue;
-          const message = JSON.parse(data);
-          if (message.id !== undefined) answers.set(message.id, message);
-        }
-        return answers.get(id);
-      };
-      const post = (body) =>
-        fetch(endpoint, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify(body),
-        });
-      await post(initialize);
-      await answer(1);
-      await post(initialized);
-      await post(toolsList);
-      list = await answer(2);
-      const accepted = await post(callOf(variant));
-      check(
-        variant,
-        'tools/call is accepted (202)',
-        accepted.status === 202,
-        `${accepted.status}`,
-      );
-      call = await answer(3);
-    } finally {
-      clearTimeout(timer);
-      controller.abort();
-    }
+    const res = await post(callOf(variant));
+    check(
+      variant,
+      'tools/call with x-sap-* answers 200',
+      res.status === 200,
+      `${res.status}`,
+    );
+    call = await rpcAnswer(res, 3);
   }
   checkToolList(
     variant,
@@ -794,7 +708,7 @@ try {
           await stdioToolList(image, `${network}-${variant}`),
         );
       } else {
-        await checkListener(variant, image, transport);
+        await checkListener(variant, image);
       }
     } catch (error) {
       check(

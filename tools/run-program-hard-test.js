@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Runs one high-handler integration suite in hard mode (against a running
-// MCP server over HTTP or SSE):
+// MCP server over Streamable HTTP):
 //
-//   node tools/run-program-hard-test.js [--transport=http|sse] [--http-url=…]
-//     [--sse-url=…] [--env-path=…] [--suffix=…]
+//   node tools/run-program-hard-test.js [--transport=http] [--http-url=…]
+//     [--env-path=…] [--suffix=…]
 //     [--file=src/__tests__/integration/high/<area>/<Suite>.test.ts]
 //
 // `--file` names the suite's source; it must be an existing file under
@@ -21,7 +21,6 @@ function parseArgs(argv) {
   const args = {
     transport: 'http',
     httpUrl: 'http://127.0.0.1:3000/mcp/stream/http',
-    sseUrl: 'http://127.0.0.1:3001/sse',
     envPath: '',
     suffix: '',
     file: 'src/__tests__/integration/high/program/ProgramHighHandlers.test.ts',
@@ -35,7 +34,6 @@ function parseArgs(argv) {
 
     if (key === 'transport' && value) args.transport = value.toLowerCase();
     else if (key === 'http-url' && value) args.httpUrl = value;
-    else if (key === 'sse-url' && value) args.sseUrl = value;
     else if (key === 'env-path' && value) args.envPath = value;
     else if (key === 'suffix' && value) args.suffix = value;
     else if (key === 'file' && value) args.file = value;
@@ -84,8 +82,6 @@ function main() {
 
   if (args.transport === 'http') {
     env.INTEGRATION_HARD_HTTP_URL = args.httpUrl;
-  } else if (args.transport === 'sse') {
-    env.INTEGRATION_HARD_SSE_URL = args.sseUrl;
   }
   if (args.envPath) {
     env.MCP_ENV_PATH = args.envPath;

@@ -2,7 +2,7 @@
  * Session keys and the one registry of the live ones (spec §1.1, §2.3, §2.4).
  *
  * Every long session gets a session key when it begins — stdio: the
- * instance's start; SSE: the connection's instance; Streamable HTTP: its
+ * instance's start; Streamable HTTP: its
  * `SessionOpen` — 128 random bits, never shown to a caller. Caller-visible
  * state is stored under it. The key lives exactly as long as its long
  * session: a redraw of the instance's state handle (`InstanceState`) does not

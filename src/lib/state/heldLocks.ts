@@ -12,8 +12,7 @@
  * ends it in SAP. No clock of its own.
  *
  * Every transport gives each instance its own (#4): the Streamable HTTP
- * server each pooled instance, the SSE server each connection's instance,
- * the stdio server its one instance. SAP releases a session's lock on an
+ * server each pooled instance, the stdio server its one instance. SAP releases a session's lock on an
  * UNLOCK whatever handle it names, so only the handles kept here tell a
  * lock this instance took from one it did not.
  */
@@ -31,7 +30,7 @@ export const LOCK_NOT_HELD_WORDS =
 
 /**
  * The same refusal where the host routes nothing by a `state_handle` (stdio,
- * SSE, an embedder's instance): a lock handle works only in the instance
+ * an embedder's instance): a lock handle works only in the instance
  * that issued it.
  */
 export const LOCK_NOT_HELD_HERE_WORDS =

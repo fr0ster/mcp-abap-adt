@@ -5,7 +5,7 @@
  *
  * Held in the process by the host, never in a module: a server instance
  * creates its own unless its host hands it one, and a transport server that
- * makes an instance per request (Streamable HTTP) or per stream (SSE) hands
+ * makes an instance per request (Streamable HTTP) hands
  * every instance its own owner, so a discard that reaches another instance
  * of the same server finds the run. A handle is not authorization: the
  * caller is checked against the strategy before a control is looked up

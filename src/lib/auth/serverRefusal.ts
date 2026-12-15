@@ -171,11 +171,11 @@ export const INSPECTION_ONLY_WORDS =
 export const FRESH_CONNECTION_UNAVAILABLE_WORDS =
   'This operation needs an ABAP session of its own; the connection was given by the host, which supplied no fresh-connection factory (`freshConnection`)';
 
-/** HTTP and SSE: a request without credentials. */
+/** Streamable HTTP: a request without credentials. */
 export const CREDENTIALS_REQUIRED_WORDS =
   "this server takes credentials only from the request's headers: send x-sap-url with x-sap-jwt-token, or with x-sap-login and x-sap-password";
 
-/** HTTP and SSE: a request carrying `x-mcp-destination`, refused as `destination_refused`. */
+/** Streamable HTTP: a request carrying `x-mcp-destination`, refused as `destination_refused`. */
 export const DESTINATIONS_ONLY_STDIO_WORDS =
   'destinations are served only by mcp-abap-adt (stdio); send x-sap-* headers';
 

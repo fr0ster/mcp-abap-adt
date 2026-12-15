@@ -25,7 +25,7 @@ export function newDebuggerId(): string {
 
 /**
  * A value the request scope states for `key`: a scope that carries the key
- * (http/sse state every header, an absent one as `undefined`) answers alone;
+ * (http states every header, an absent one as `undefined`) answers alone;
  * otherwise (stdio, a destination's `.env` entered where it had a value)
  * the scope's value, else the environment's.
  */
@@ -97,7 +97,7 @@ export function resolveBreakpointConflict(
 ): BreakpointConflict {
   const scope = getRequestContext();
   const inScope = scope?.debugBreakpointConflict?.trim() || undefined;
-  // A scope that carries the key (http/sse) is answered by its header or
+  // A scope that carries the key (http) is answered by its header or
   // the option; the environment only where it carries none (stdio).
   const environment =
     scope !== undefined && 'debugBreakpointConflict' in scope

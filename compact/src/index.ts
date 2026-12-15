@@ -10,6 +10,6 @@
  * executing), composed by `compactToolSetOf` of `@mcp-abap-adt/lib/tool-set`. A
  * consumer that wants only one capability imports that package directly; this one
  * is the stdio server that serves both. Streamable HTTP is
- * `@mcp-abap-adt/compact-http`, SSE `@mcp-abap-adt/compact-sse`.
+ * `@mcp-abap-adt/compact-http`.
  */
 export { COMPACT_VERSION, compactToolSet, main } from './launcher';

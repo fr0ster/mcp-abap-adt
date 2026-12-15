@@ -116,7 +116,7 @@ export interface InstanceStateOptions {
   /**
    * The host's index of handles in use: a handle it answers `true` for is
    * drawn again, at creation and at rotation, so no two instances of one host
-   * share a handle. Absent (stdio, SSE): every draw stands.
+   * share a handle. Absent (stdio): every draw stands.
    */
   isTaken?: (handle: string) => boolean;
   /** The random source (16 bytes asked); default `crypto.randomBytes`. For tests. */
@@ -395,8 +395,8 @@ export class InstanceState {
   }
 
   /**
-   * What every host does before it lets an instance go (stdio at exit, SSE
-   * when a session closes, the pool at shutdown): dispose; wait until settled —
+   * What every host does before it lets an instance go (stdio at exit, the
+   * pool at shutdown): dispose; wait until settled —
    * a disposal that threw may still have cleanup finishing on its own; once
    * more what is still held; settle; answer what is left. No timer: an AMDP
    * session settles when its last event batch arrives.

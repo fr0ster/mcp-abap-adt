@@ -216,7 +216,7 @@ const closedRefusals = new WeakMap<object, boolean>();
  * sent. Known by the object, recorded at construction, never by its shape or
  * its message. Answered as the shutdown refusal when the process's shutdown
  * latched it (`byProcess`); as `instance_closed` when only the instance closed
- * (an SSE stream's close — the server keeps running).
+ * (a transport's close — the server keeps running).
  */
 export class ClosedInstanceRefusal extends Error {
   constructor(byProcess: boolean) {

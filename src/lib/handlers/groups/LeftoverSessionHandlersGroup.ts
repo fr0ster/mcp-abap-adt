@@ -15,7 +15,7 @@ import {
 } from '../interfaces.js';
 
 /**
- * The leftover-session tools (every stdio binary; no http or sse binary
+ * The leftover-session tools (every stdio binary; no http binary
  * serves them): the SAP sessions an ended process left open, listed or
  * logged off by the user. None resumes one: a stdio process is born on the
  * one leftover of its destination at its start, before any tool call. Each

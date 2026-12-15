@@ -180,8 +180,8 @@ export interface HandlerContext {
   };
   /**
    * The instance's long session (`LongSession`), given by a host whose
-   * instances last one request each (Streamable HTTP); absent on stdio and
-   * SSE, whose instance keeps its session between calls.
+   * instances last one request each (Streamable HTTP); absent on stdio,
+   * whose instance keeps its session between calls.
    */
   longSession?: LongSessionPort;
   /**

@@ -1,5 +1,5 @@
 /**
- * The shutdown of a program — core's, http's and sse's launchers: installed by the launcher only, so an embedder's process is never
+ * The shutdown of a program — core's and http's launchers: installed by the launcher only, so an embedder's process is never
  * taken over.
  *
  * **What starts it.** The first trigger — a signal (`SIGTERM`, `SIGINT`,

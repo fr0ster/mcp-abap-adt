@@ -16,7 +16,7 @@
  *   instance's tracking (`track`) as soon as it exists, before its
  *   `connect()` (an instance closed while the host's factory ran refuses it
  *   there, nothing sent): the instance close
- *   (`closeInstance` — an SSE stream that closed, stdio's transport, an
+ *   (`closeInstance` — stdio's transport, an
  *   embedder's session-ending transport) logs it off at once with the
  *   instance's own, in the same tick, which cuts it. A run of another
  *   instance is untouched. Over Streamable HTTP a run exists only inside a

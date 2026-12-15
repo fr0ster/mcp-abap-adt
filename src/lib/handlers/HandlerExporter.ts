@@ -579,7 +579,7 @@ export interface HandlerExporterOptions extends ToolActionPolicy {
    * an entry that cannot be an endpoint makes the constructor throw an
    * `ApprovedEndpointError` naming its place (`abapGitEndpoints: endpoint
    * <n>`), never a value. As at `BaseMcpServer`, a remote the
-   * request context carries (the server's own HTTP or SSE transport, when
+   * request context carries (the server's own HTTP transport, when
    * the exporter is called inside one of its requests) replaces this list
    * for that call. Absent: no endpoint.
    */
@@ -1164,8 +1164,8 @@ export class HandlerExporter {
    * connects: each where its tool is in that registration's model view,
    * answered as `ListResources` and `ReadResource` answer them there —
    * on `stdio` the store's resources of the server's session (its key kept
-   * here, never handed out) and the providers' entries; on `http` and
-   * `sse` the providers' entries alone. Nothing where `registerOnServer`
+   * here, never handed out) and the providers' entries; on `http` the
+   * providers' entries alone. Nothing where `registerOnServer`
    * registered no resource tool on `server`.
    */
   registerNativeResources(

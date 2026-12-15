@@ -1,6 +1,6 @@
 /**
  * The idle bound on held state: the user's one exception to "no timeouts"
- * (2026-10-10), for the server variants only (Streamable HTTP, SSE). Held
+ * (2026-10-10), for the server variants only (Streamable HTTP). Held
  * state ends when the USER has not called for this many minutes. Waiting for
  * the server is never timed: a tool call in flight pauses the bound, and a
  * part's own background work (a listener's re-poll) is not a call. The

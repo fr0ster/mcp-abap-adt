@@ -1,5 +1,5 @@
 /**
- * The shutdown of an HTTP transport's program — http and sse, one sequence
+ * The shutdown of an HTTP transport's program — http, one sequence
  *: installed by the launcher only, so an embedder's
  * process is never taken over.
  *

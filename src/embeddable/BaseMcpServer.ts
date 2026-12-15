@@ -512,15 +512,15 @@ export abstract class BaseMcpServer extends McpServer {
 
   /**
    * Connection context: the instance's one source — set once for
-   * stdio, per request for Streamable HTTP (also on a pooled instance), once
-   * per SSE connection, at construction for an embedder's injected connection.
+   * stdio, per request for Streamable HTTP (also on a pooled instance), at
+   * construction for an embedder's injected connection.
    */
   protected connectionContext: ConnectionContext | null = null;
 
   /**
    * The connection built from the source, kept until SAP ended its session.
    * It presents the credential the source answered last: stdio's provider
-   * (the same one for the process's life), an SSE connection's headers, each
+   * (the same one for the process's life), each
    * Streamable HTTP request's headers (`CurrentCredential`).
    */
   private built: BuiltConnection | undefined;
@@ -817,7 +817,7 @@ export abstract class BaseMcpServer extends McpServer {
   /**
    * Whether a client's cancellation reaches a call of the tools that run
    * several scripts (`RunScripts`, `HandlerScriptRuns`): where the
-   * transport's close ends the session (stdio, an SSE stream, an embedder's
+   * transport's close ends the session (stdio, an embedder's
    * connected transport), the SDK aborts a request's signal only for the
    * client's `notifications/cancelled`. Not where the host connects a
    * transport per request (`transportCloseEndsSession: false`, Streamable
@@ -873,8 +873,8 @@ export abstract class BaseMcpServer extends McpServer {
     systemType?: SapEnvironment | undefined;
     /**
      * `false`: the instance's kind is `systemType` alone — the kind its
-     * server fixed at its own construction (`StreamableHttpServer`,
-     * `SseServer` hand each instance theirs), `SAP_SYSTEM_TYPE` not read.
+     * server fixed at its own construction (`StreamableHttpServer` hands
+     * each instance its own), `SAP_SYSTEM_TYPE` not read.
      * Absent: an embedder's instance, `SAP_SYSTEM_TYPE` at construction
      * its fallback.
      */
@@ -970,8 +970,7 @@ export abstract class BaseMcpServer extends McpServer {
     /**
      * The owner of the running background runs (their controls, by
      * `run_handle`): handed by a host that serves one client through several
-     * instances (Streamable HTTP's per-request instances, SSE's per-stream
-     * ones), so `DiscardBackgroundRun` reaching any of them cancels a
+     * instances (Streamable HTTP's per-request instances), so `DiscardBackgroundRun` reaching any of them cancels a
      * running read. Absent: the instance holds its own.
      */
     backgroundRunOwner?: BackgroundRunOwner | undefined;
@@ -1036,7 +1035,7 @@ export abstract class BaseMcpServer extends McpServer {
     /**
      * Whether and how this instance serves the native `resources/list` and
      * `resources/read` (spec §5), each only where its own tool of that
-     * name is in the model's view. Absent, `http` or `sse`: the providers'
+     * name is in the model's view. Absent or `http`: the providers'
      * entries alone — a native request names no session (over Streamable
      * HTTP a session is named only by its `state_handle`). `stdio`: an
      * explicit opt-in for a host whose instance is one session (stdio's
@@ -1061,7 +1060,7 @@ export abstract class BaseMcpServer extends McpServer {
     /**
      * The locks this instance holds between requests, created by the host
      * for this instance alone (every transport: the Streamable HTTP pool's
-     * instances, each SSE connection's, stdio's one): held state, ended by
+     * instances, stdio's one): held state, ended by
      * the UNLOCK. A write, a delete or an unlock under a `lock_handle` is
      * sent only under a handle kept here. Absent: the instance makes its
      * own, as it is constructed.
@@ -1072,8 +1071,8 @@ export abstract class BaseMcpServer extends McpServer {
      * last one request each (Streamable HTTP) for this instance alone: held
      * state while open, so the host keeps the instance and its SAP
      * connection for the calls that carry its handle. Absent: the session
-     * tools answer `long_session_unavailable` (stdio, SSE: the instance
-     * keeps its session).
+     * tools answer `long_session_unavailable` (stdio: the instance keeps
+     * its session).
      */
     longSession?: LongSession | undefined;
     /**
@@ -1082,7 +1081,7 @@ export abstract class BaseMcpServer extends McpServer {
      * store of caller-visible state is reached through, and the end of a
      * long session's store state. The instance's long session gets its key
      * there when it begins — at construction when the instance is its long
-     * session (stdio, SSE: no `longSession`), at the long session's open
+     * session (stdio: no `longSession`), at the long session's open
      * otherwise — and retires it when the session ends: the instance close,
      * or the long session's end by the idle bound. Absent: the instance
      * makes its own over the stores it is given (`sessionStoresOf`: the
@@ -1095,7 +1094,7 @@ export abstract class BaseMcpServer extends McpServer {
      * `false`: the instance serves no long session of its own (the
      * Streamable HTTP routing server, which only routes to its pooled
      * instances): no key is minted at its start. Absent: an instance
-     * without `longSession` is its long session (stdio, SSE, an
+     * without `longSession` is its long session (stdio, an
      * embedder's), its key minted at construction.
      */
     beginsLongSession?: false | undefined;
@@ -1136,7 +1135,7 @@ export abstract class BaseMcpServer extends McpServer {
     adtHeaderPairs?: AdtHeaderPairs | undefined;
     /**
      * Whether the transport's close is the end of this instance's session
-     * (default `true`): stdio's transport, an SSE stream, an embedder's
+     * (default `true`): stdio's transport, an embedder's
      * connected transport — its close is then the instance's close
      * (`closeInstance`): the instance latched, the logoff sent at once to
      * every connection it owns, every live call interrupted, its state let
@@ -1154,7 +1153,7 @@ export abstract class BaseMcpServer extends McpServer {
      * `state_handle` (`withStateHandle`; a tool declaring its own keeps it):
      * stated by a host that routes a call to the instance holding its state
      * by that argument (Streamable HTTP's pool), so a client that sets no
-     * header can send it. Default `false`: stdio and SSE register the
+     * header can send it. Default `false`: stdio registers the
      * schemas as the tools declare them.
      */
     stateHandleArgument?: boolean | undefined;
@@ -1192,7 +1191,7 @@ export abstract class BaseMcpServer extends McpServer {
      * The approved git endpoints the host configured, checked
      * (`parseApprovedEndpoints`): stdio's endpoints file beside the
      * destination's `.env`. Absent: none — a request may still state its
-     * own in its `x-abapgit-*` headers (Streamable HTTP, SSE).
+     * own in its `x-abapgit-*` headers (Streamable HTTP).
      */
     abapGitEndpoints?: readonly ApprovedEndpoint[] | undefined;
     /**
@@ -1314,8 +1313,8 @@ export abstract class BaseMcpServer extends McpServer {
         }),
       });
     if (this.longSession === undefined) {
-      // The instance is its long session (stdio's process, an SSE
-      // connection's instance): the key is minted at its start.
+      // The instance is its long session (stdio's process, an embedder's
+      // instance): the key is minted at its start.
       if (options.beginsLongSession !== false) {
         this.currentSessionKey = this.liveSessionKeys.begin();
       }
@@ -1376,7 +1375,7 @@ export abstract class BaseMcpServer extends McpServer {
     // (`closeInstance`), in that tick: the instance latched, every connection
     // it owns sent its logoff, every live call interrupted, its state let go.
     // A client's cancel aborts nothing (`trackCall`). The close is one per
-    // instance: a launcher's or an SSE stream's close joins it, nothing runs
+    // instance: a launcher's or a transport's close joins it, nothing runs
     // twice. A host with a transport per request (http) states that its
     // transport's close is no session's end: nothing is wired, and a dropped
     // request ends no call.
@@ -1673,7 +1672,7 @@ export abstract class BaseMcpServer extends McpServer {
   /**
    * After the idle bound's stop, whatever its undo answered: the connections
    * held state owns are closed with a logoff. The instance itself lives on
-   * (an SSE connection's): its own connection is kept — unless the stop let
+   * (a stdio process's): its own connection is kept — unless the stop let
    * go of locks held in it, whose handles are gone: then it is logged off
    * too, and the logoff releases those locks in SAP; the next call logs on
    * afresh. A package lock's own session goes the same way. A host whose
@@ -1725,7 +1724,7 @@ export abstract class BaseMcpServer extends McpServer {
 
   /**
    * Sets the instance's source: a `ConnectionSource` to build from
-   * (core: the destination; http and sse: the request's headers), or an
+   * (core: the destination; http: the request's headers), or an
    * injected connection used as given. Nothing is read or sent here; the
    * process configuration joins the process context (the fallback after the
    * request's headers and the source's own statement).
@@ -1831,7 +1830,7 @@ export abstract class BaseMcpServer extends McpServer {
    * Whether calls are admitted by the long session (spec §1.2): only on a
    * host whose instances last one request each and route by the
    * `state_handle` (`stateHandleArgument`, Streamable HTTP), and that gives
-   * the instance its long session. Everywhere else — stdio, SSE, an
+   * the instance its long session. Everywhere else — stdio, an
    * embedder's own transport — the instance is inside its long session.
    */
   private admitsByLongSession(): boolean {
@@ -2082,8 +2081,8 @@ export abstract class BaseMcpServer extends McpServer {
    * place passes on, and it ends without reaching its tool. The process
    * shutdown (stdio's client close included) interrupts every call — the
    * queued ones leave without sending — and logs the connector off at once,
-   * under the running call (`logOffAtOnce`); an SSE close ends the session,
-   * so its queued calls leave too.
+   * under the running call (`logOffAtOnce`); a transport's close ends the
+   * session, so its queued calls leave too.
    */
   private enterMainFlow(signal: AbortSignal): Promise<() => void> {
     const before = this.mainFlow;
@@ -2194,8 +2193,8 @@ export abstract class BaseMcpServer extends McpServer {
    * The read buffer for a context of the instance's own call: the
    * instance's buffer under one scope, the instance's own
    * (`readBufferScope`) — the host decides who reaches an instance (a kept
-   * Streamable HTTP instance is reached by its handle, an SSE stream and the
-   * stdio process serve their own calls), or the scope the host gave
+   * Streamable HTTP instance is reached by its handle, the stdio process
+   * serves its own calls), or the scope the host gave
    * (`readBufferScope`: an embedder's long session, shared by its instances).
    * None when the instance has no scope (no buffer of its own and none
    * given), and none for a
@@ -3042,7 +3041,7 @@ export abstract class BaseMcpServer extends McpServer {
    * The native `resources/list` and `resources/read` (spec §5), once the
    * tools are registered and the view can be built: each where its tool is
    * in the model's view, through the port the tools use — on stdio bound
-   * to the instance's session, over HTTP and SSE the providers alone
+   * to the instance's session, over HTTP the providers alone
    * (`nativeResources`). None where the instance serves no resources: a
    * custom registry's own resource tools stay its own.
    */
@@ -3073,7 +3072,7 @@ export abstract class BaseMcpServer extends McpServer {
 
   /**
    * The port of one native request, in its signal: the tools' port on
-   * stdio; over HTTP and SSE the providers alone, no session key
+   * stdio; over HTTP the providers alone, no session key
    * (`providers-only`).
    */
   private nativeResourcePort(mode: NativeResourcesTransport): ResourceTools {

@@ -107,7 +107,7 @@ export function adtClientOf(
 
 /** The system context a client is built with. */
 function createOptions(): IAdtClientOptions | undefined {
-  // Inside a request scope (HTTP/SSE, or an embedding host's own), the scope
+  // Inside a request scope (Streamable HTTP, or an embedding host's own), the scope
   // decides masterLanguage, and responsible/masterSystem when it carries them —
   // never a value a previous request left in the process cache. stdio has no
   // scope → the process context. See getCreateSystemContext.

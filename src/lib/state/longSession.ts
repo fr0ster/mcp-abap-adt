@@ -16,8 +16,8 @@
  * ends what SAP held). No clock of its own.
  *
  * Given only by a host whose instances last one request each (the
- * Streamable HTTP server); stdio and SSE keep their instance between calls
- * and give none.
+ * Streamable HTTP server); stdio keeps its instance between calls
+ * and gives none.
  */
 import type { StatePart } from './InstanceState';
 

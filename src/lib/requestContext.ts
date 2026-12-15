@@ -3,7 +3,7 @@ import './instance.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
 
 /**
- * Request/session-scoped context for values that arrive per HTTP/SSE request
+ * Request/session-scoped context for values that arrive per HTTP request
  * (e.g. the `x-sap-language` header) and must NOT live in a process-global
  * cache, otherwise they leak across requests, sessions, and connection modes
  * (direct-header vs broker/destination). An embedding host that serves several
@@ -61,8 +61,7 @@ export interface RequestContext {
   /**
    * The one approved git endpoint the request states (spec §5.2):
    * `x-abapgit-remote`, `x-abapgit-user`, `x-abapgit-token`, for this
-   * request only (Streamable HTTP), or for the stream that stated them on
-   * its opening GET (SSE). `undefined` when none of the three is given.
+   * request only (Streamable HTTP). `undefined` when none of the three is given.
    */
   abapGitRemote?: AbapGitRemoteHeaders | undefined;
 }
@@ -95,14 +94,14 @@ function headerValue(
 }
 
 /**
- * The request scope an HTTP/SSE request states in its headers, every key
+ * The request scope an HTTP request states in its headers, every key
  * present (24.0.0): `x-sap-language` as `masterLanguage` (#110),
  * `x-sap-responsible` / `x-sap-master-system` as `responsible` /
  * `masterSystem`, and `x-sap-debug-terminal-id` / `x-sap-debug-ide-id` /
  * `x-sap-debug-breakpoint-conflict` as `debugTerminalId` / `debugIdeId` /
  * `debugBreakpointConflict` — `undefined` when the header carries no value.
  * So a request that states none is answered by none of the process's
- * `SAP_RESPONSIBLE`, `SAP_MASTER_SYSTEM` or `SAP_DEBUG_*`: http/sse take
+ * `SAP_RESPONSIBLE`, `SAP_MASTER_SYSTEM` or `SAP_DEBUG_*`: http takes
  * request values from headers only. The login and the connection's
  * parameters (the rules, the cloud lookup) still fill the responsible.
  * `x-abapgit-remote`, `x-abapgit-user` and `x-abapgit-token` are the

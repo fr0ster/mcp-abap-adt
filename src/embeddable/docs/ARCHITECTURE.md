@@ -10,7 +10,6 @@ credentials from one place only:
 |---|---|---|
 | `StdioServer` | `@mcp-abap-adt/core` (bin `mcp-abap-adt`) | the one destination the process serves, through the auth broker |
 | `StreamableHttpServer` | `@mcp-abap-adt/http` (bin `mcp-abap-adt-http`) | each request's `x-sap-*` headers |
-| `SseServer` | `@mcp-abap-adt/sse` (bin `mcp-abap-adt-sse`) | the `x-sap-*` headers of the `GET` that opens each SSE connection |
 
 The handlers, the tool sets and the failure reader are lib's, and every server shares them. An application that embeds the tools uses `HandlerExporter` (`@mcp-abap-adt/lib/handlers`); lib ships no server class for it.
 
@@ -20,7 +19,7 @@ The handlers, the tool sets and the failure reader are lib's, and every server s
 
 ```typescript
 type ConnectionContext = (
-  | { kind: 'built'; source: ConnectionSource }        // core: the destination; http, sse: headers
+  | { kind: 'built'; source: ConnectionSource }        // core: the destination; http: headers
   | { kind: 'injected'; connection: AbapConnection }   // an embedder's connection, used as given
 ) & { sessionId: string; metadata?: Record<string, unknown> };
 
@@ -75,7 +74,6 @@ A server sets its context with `setConnectionContext(context)`:
   destinations)`.
 - `StreamableHttpServer` sets it per request, with `headerContext(req.headers)` from
   `@mcp-abap-adt/lib/http-transport`. A pooled instance also gets it on every request it serves.
-- `SseServer` sets it once per SSE connection, from its `GET`.
 - A `BaseMcpServer` subclass that holds a connection the host gave sets it at construction, `{ kind: 'injected', connection }`.
 
 Setting it reads nothing and sends nothing.
@@ -202,14 +200,14 @@ named by its handle (`stateHandle`). Held state ends after `stateIdleMinutes` wi
 (default 30 when the option is absent, so an embedder that passes nothing keeps the bound). The
 option `NO_IDLE_BOUND` (exported from `@mcp-abap-adt/lib/embeddable` and `@mcp-abap-adt/lib/state`)
 states none: no timer is ever armed — the stdio server states it, because its life and its state are
-the client's (Streamable HTTP and SSE keep their bound). An embedder states it the same way
+the client's (Streamable HTTP keeps its bound). An embedder states it the same way
 (`stateIdleMinutes: NO_IDLE_BOUND` on its `BaseMcpServer`, 26.5.7) when it keeps
 an instance as long as a session of its own: the instance's state then lasts as long as the
 embedder keeps it, and ends when the embedder closes the instance. It also ends through its own stop tool, `dispose()` / `shutdownState()`, or the
 system. `idle()` resolves when every tool call of the instance has settled.
 
 **The long session and its key (26.5.1).** Every instance serves its calls in a long session —
-stdio's process, an SSE connection, a Streamable HTTP pooled instance from its `SessionOpen` to its
+stdio's process, a Streamable HTTP pooled instance from its `SessionOpen` to its
 close or idle end, an embedder's instance — and the state a caller sees (locks, read envelopes,
 the debug session, session resources, script and background runs) is that session's. When the
 session begins the instance takes a session key (`SessionKey`: 128 random bits as 32 hex
@@ -272,8 +270,8 @@ sent (the logoff ends the state) —; then `letGoOfState()` (no idle bound any m
 server and its transport closed. **A transport close that ends the session is the instance's
 close**: unless the host states `transportCloseEndsSession: false` (a transport per request, as
 Streamable HTTP), `BaseMcpServer` wires the protocol's `onclose` to `closeInstance(this)` — stdio's
-transport, an SSE stream, an embedder's connected transport. Every other path joins the same
-promise: the SSE stream-close wrapper (which also takes the session out of its routing map), the
+transport, an embedder's connected transport. Every other path joins the same
+promise: the
 stdio launcher's shutdown (its process-wide `logOffAtOnce` first; the logoffs already under way
 are joined, never sent twice), and a later `terminalClose()`, which also waits for the instance's
 logoffs under way. The pool runs the undo and the terminal close when an instance leaves it.
@@ -314,7 +312,7 @@ completed — written, and its `flushGoodbye()` settled (`LeftoverSessions.track
 failed — stdio, HTTP connections only (an RFC connection has none) — it is there for
 `ListLeftoverSessions` and `LogoffLeftoverSession` of a later stdio process of the same
 destination, or for that process's start to take up when it is the destination's only one.
-Streamable HTTP and SSE keep no runtime files. A server run from source through
+Streamable HTTP keeps no runtime files. A server run from source through
 `tsx` (the integration tests' served servers) gets only `SIGINT` and `SIGTERM` from it: `tsx`
 forwards those two to the script it runs, and `SIGHUP` or `SIGQUIT` reach the wrapper, not the
 server (measured 2026-10-19) — send them to the server's own process. An installed bin runs on
@@ -331,8 +329,7 @@ place in it. A connection's **parameters** — the responsible and master system
 the debugger's request user — are made once, with the connection,
 per destination (the resolved credential and its target system: a new session of them — a
 replacement after a lost session, a new logon after a gone leftover — keeps them): on stdio at the
-start (`bornAtStart`, or the leftover session's file), a failure ending the process; on SSE once
-per stream and on Streamable HTTP when the pooled instance's connection is created
+start (`bornAtStart`, or the leftover session's file), a failure ending the process; on Streamable HTTP when the pooled instance's connection is created
 (`buildConnection` → `requireSystem`), a failure that call's answer — the connection ends, nothing
 is kept, and the next call that creates one asks again. Only a host's (injected) connection, or a
 lookup whose parameters were not kept, is asked by the first call on it (`systemBeforeTool` →
@@ -381,7 +378,7 @@ the spent connection back (`connectionReleased`) and takes the replacement (`get
 before its tool runs, so only the call that met the loss fails; it is not replayed.
 
 **A connection is replaced only when SAP lost its session**, or when a new credential
-arrives where the credential is the request's (http, sse); stdio's source answers the same
+arrives where the credential is the request's (http); stdio's source answers the same
 provider for the process's life: `getConnection` builds a new instance for the next call, and the replaced one is logged
 off once no call works on it any more — each call's use is counted when `getConnection` hands the
 connection out, before any await, and ends with `connectionReleased(connection)` — called
@@ -397,7 +394,7 @@ session of its destination, at its start — and otherwise the user's to see and
 two explicit tools; with several the server picks none.
 
 - **The owner** (`LeftoverSessions`, `src/lib/leftoverSessions/`): one per process, created by the
-  host — core's launcher (stdio); http's and sse's create none, since one such server holds the
+  host — core's launcher (stdio); http's creates none, since one such server holds the
   sessions of many users; an embedder decides whether to give one — and handed to the instances as
   `leftoverSessions`. It holds no module global. The directory is `runtimeDirectory(base?)`:
   `<config dir>/runtime`, the same config dir as `sessions/` (`--auth-broker-path`, else
@@ -426,7 +423,7 @@ two explicit tools; with several the server picks none.
   destination (`ConnectionContext.destination`, set by `StdioServer`). Nothing is asked of SAP
   to write it (`sessionOf` → `sessionIdentity(destination, settings, login)`).
 - **The tools** (`ListLeftoverSessions` / `LogoffLeftoverSession`; compact
-  `HandlerLeftoverSession{List,Logoff}`) — in every stdio binary, none in an http or sse binary
+  `HandlerLeftoverSession{List,Logoff}`) — in every stdio binary, none in an http binary
   (`ToolSet.groups(context, transport, served)`), and no resume tool anywhere — are
   `connectionless` entries: the tool wrapper calls them without `getConnection` (a list or a
   logoff must not log on) and hands them the instance's port (`HandlerContext.leftoverSessions`). The port
@@ -478,7 +475,7 @@ their answers are kept is the host's: a strategy.
   answer to a failed read leads to; only SAP answers reach it — a credential
   refusal ends the call, a failed envelope and anything else are thrown) and
   `lineMatchStrategy` (which lines are hits), options of `BaseMcpServer`
-  (and `StdioServer`, `StreamableHttpServer`, `SseServer`, whose launchers pass
+  (and `StdioServer`, `StreamableHttpServer`, whose launchers pass
   the shipped `skipSapAnswers` and `substringLineMatch`), put by `BaseMcpServer`
   into every context it builds and kept in every derived one (a long call's
   own connection, a background run's). The context fields are internal;
@@ -507,7 +504,7 @@ their answers are kept is the host's: a strategy.
   keyed by session; 16 running per session (`BACKGROUND_RUNS_PER_SESSION`; a kept answer counts
   nothing), no process-wide limit, no TTL; the handle is the host's
   `prefix` (an instance id) and 128 random bits as hex. Created by each launcher and handed to its
-  instances (`backgroundRuns` on `StdioServer`, `StreamableHttpServer`, `SseServer`,
+  instances (`backgroundRuns` on `StdioServer`, `StreamableHttpServer`,
   `BaseMcpServer`); no module global, and no default: an instance without
   one answers `background_runs_unavailable` to `background: true` (checked before any connection)
   and to the three tools.
@@ -532,7 +529,7 @@ connection logged off; then the
   `background: true` instead of running in the foreground.
 - **Its ends.** Owned by the strategy, the connection is not reached by any instance's terminal
   close (`closeOwnedConnections`). The run is its long session's: the session's end — `closeInstance`
-  (an SSE stream's close, stdio's transport, a Streamable HTTP `SessionClose`, an embedder's
+  (stdio's transport, a Streamable HTTP `SessionClose`, an embedder's
   session-ending transport) or a Streamable HTTP long session's idle end — retires the key, cuts
   the session's running runs (`cutBackgroundRuns()`: each run's connection logged off at once,
   which cuts it), waits for the store calls in flight, then calls `endSession(key)`; another
@@ -729,8 +726,8 @@ The user's view is [Guides and the script library](../../../docs/user-guide/GUID
 
 - **`instructionsFor(setKind, providers): string`** (`@mcp-abap-adt/lib/embeddable`): the server's `instructions` — a fixed opening line (where resources are listed, searched and read, and that the run tool of `setKind`, `RunScript` or `HandlerScriptRun`, runs a script by `script_uri`), then each provider's `instructionLines(setKind)`, one per line. The SDK fixes `instructions` when the server is constructed, so it is built from constructor inputs only, never from the access view: no tool list.
 - **`BaseMcpServer`** sends them at initialize: from its new option **`toolSetKind?: 'core' | 'compact'`** and `resourceProviders`. The family is resolved once, at construction — `toolSetKind`; absent, compact when `scriptRunTools.tools` is, else core — and both the instructions and the provider view name it. Give `toolSetKind` the registry's family, **`toolSetKindOf(registry)`** (`@mcp-abap-adt/lib/handlers`: the family `registryOf` declares, else `undefined`): `registerHandlers` runs after construction, so the instructions cannot read it there. A `BaseMcpServer` subclass and the server-runtime classes pass their registry's family themselves. Every server now answers initialize with `instructions`; without providers it is the opening line alone. A server that takes no provider gets no new option.
-- **`registerNativeResources(server, port, view, transport)`**: the protocol's `resources/list` and `resources/read` on `server`, answered through `port()` (a `ResourceTools`, `resourceTools(…)`, made per request inside the request's signal) — `resources/list` as `{ uri, name: uri, description, mimeType }` per entry, `resources/read` as the entry's text and MIME type. `resources/list` is registered only where `ListResources` is in `view.modelTools`, `resources/read` only where `ReadResource` is; otherwise the method answers "method not found" (`-32601`), and with neither no resources capability is declared. A URI nobody serves is `RESOURCE_NOT_FOUND` (`-32002`). No subscription, no paging, no templates. `transport` is `'stdio' | 'http' | 'sse'` (`NativeResourcesTransport`): on `http` and `sse` hand it a `providers-only` port; only provider entries (`scope` `provider`) are listed or read there whatever the port holds. Call it after the tools are registered and before the server connects (the SDK takes capabilities only before).
-- **`BaseMcpServer`** registers them itself after `registerHandlers`, where it serves resources (a store or providers), through its tools' port; its new option **`nativeResources?: 'stdio' | 'http' | 'sse' | false`** says how. Absent, `http` or `sse`: the providers' entries alone — a native request names no session (over Streamable HTTP a session is named only by its `state_handle`), so no written resource is listed or read, session, global or operator, even to a request with a valid `x-mcp-state-handle`. `stdio` is an explicit opt-in for a host whose instance is one session: the native methods are then answered inside it — the session's written resources and the providers' entries, as `ListResources` answers. `false`: none. A method is served only where the model's tool of that name is the server's own — a `ResourceHandlersGroup` tool answering through the port the native methods use (`answersThroughPort`) —, decided for list and read separately: a `ListResources` or `ReadResource` a registry serves itself (a handler group of its own, or `registerAllTools`) answers as that registry decides, so its native method is not served. A server that takes no provider serves no native resources, and gets no new option. The server-runtime classes: stdio passes `stdio`, Streamable HTTP `http`, SSE `sse`; their options (`StdioServerOptions`, `StreamableHttpServerOptions`, `SseServerOptions`) take `resourceProviders`.
+- **`registerNativeResources(server, port, view, transport)`**: the protocol's `resources/list` and `resources/read` on `server`, answered through `port()` (a `ResourceTools`, `resourceTools(…)`, made per request inside the request's signal) — `resources/list` as `{ uri, name: uri, description, mimeType }` per entry, `resources/read` as the entry's text and MIME type. `resources/list` is registered only where `ListResources` is in `view.modelTools`, `resources/read` only where `ReadResource` is; otherwise the method answers "method not found" (`-32601`), and with neither no resources capability is declared. A URI nobody serves is `RESOURCE_NOT_FOUND` (`-32002`). No subscription, no paging, no templates. `transport` is `'stdio' | 'http'` (`NativeResourcesTransport`): on `http` hand it a `providers-only` port; only provider entries (`scope` `provider`) are listed or read there whatever the port holds. Call it after the tools are registered and before the server connects (the SDK takes capabilities only before).
+- **`BaseMcpServer`** registers them itself after `registerHandlers`, where it serves resources (a store or providers), through its tools' port; its new option **`nativeResources?: 'stdio' | 'http' | false`** says how. Absent or `http`: the providers' entries alone — a native request names no session (over Streamable HTTP a session is named only by its `state_handle`), so no written resource is listed or read, session, global or operator, even to a request with a valid `x-mcp-state-handle`. `stdio` is an explicit opt-in for a host whose instance is one session: the native methods are then answered inside it — the session's written resources and the providers' entries, as `ListResources` answers. `false`: none. A method is served only where the model's tool of that name is the server's own — a `ResourceHandlersGroup` tool answering through the port the native methods use (`answersThroughPort`) —, decided for list and read separately: a `ListResources` or `ReadResource` a registry serves itself (a handler group of its own, or `registerAllTools`) answers as that registry decides, so its native method is not served. A server that takes no provider serves no native resources, and gets no new option. The server-runtime classes: stdio passes `stdio`, Streamable HTTP `http`; their options (`StdioServerOptions`, `StreamableHttpServerOptions`) take `resourceProviders`.
 - **`HandlerExporter`** gains **`instructions(): string`** (`instructionsFor('core', resourceProviders)`) and **`registerNativeResources(server, transport)`**: after `registerOnServer(server, …)`, it registers the native methods on that server with that registration's view and its session-bound port — the session key kept inside, never handed to you. Nothing is registered where `registerOnServer` registered no resource tool on that server. Pass `instructions()` as `instructions` to your `McpServer`'s constructor:
 
 ```typescript
@@ -1063,7 +1060,7 @@ creates.
 - **Held state.** `InstanceBatch` is a `StatePart`, attached to the instance's `InstanceState` at
   construction (`BaseMcpServer`'s `batch` option): `holdsState()` is true while a batch is open or
   answers are kept — what keeps an HTTP instance in the pool between requests — so batch state is
-  under the idle bound wherever the host states one (Streamable HTTP, SSE; stdio states none), the
+  under the idle bound wherever the host states one (Streamable HTTP; stdio states none), the
   one clock that touches it. `dispose()` (the pool's
   undo, the idle bound) is `drop()`.
 - **The instance's end.** The instance close (`closeInstance`) lets go of the state without
@@ -1074,8 +1071,8 @@ creates.
   each waiting handler ends with `RequestAbortedError`, and its answer is built and let go with
   the batch; no part's rejection is left unhandled.
 - **Who creates it.** core's launcher, one for its one instance (`StdioServer`'s `batch`);
-  `StreamableHttpServer` and `SseServer` take `batch?: { keepRawParts }` and create one per pooled
-  instance (`createPerRequestServer`) / per SSE connection; a `BaseMcpServer` takes the
+  `StreamableHttpServer` takes `batch?: { keepRawParts }` and creates one per pooled
+  instance (`createPerRequestServer`); a `BaseMcpServer` takes the
   embedder's. `keepRawParts` is `--batch-keep-raw-parts` / `MCP_BATCH_KEEP_RAW_PARTS` / YAML
   `batch.keepRawParts` (`BATCH_KEEP_RAW_PARTS_ROW`, in every binary's table; default `false`).
   Absent, the batch tools answer `batch_mode_unavailable`.
@@ -1194,30 +1191,6 @@ await server.start(); // standalone, or registers its routes on `app` (registerR
   requests awaited, every instance's state undone, then logged off, what could not be undone
   reported by ordinal.
 
-### SseServer (`@mcp-abap-adt/sse`)
-
-```typescript
-const server = new SseServer(registry, { host, port, ssePath, postPath, app, tls, ... });
-await server.start();
-```
-
-- **Opening a connection.** A `GET` on `ssePath` (default `/sse`) builds one `BaseMcpServer` for
-  that connection. Its source is that `GET`'s `x-sap-*` headers, shared with no other connection.
-- **Messages.** A `POST` on `postPath` (default `/messages`) is routed by its `sessionId` alone.
-  Its own `x-sap-*` headers are not read.
-- **Refusals.** A `GET` without credentials, and a `GET` or `POST` carrying `x-mcp-destination`,
-  are answered `400`.
-- **Closing a connection.** One cleanup per connection, installed before the first setup await:
-  the response's `close`, the stream's failure and a rejected `connect` all reach it. The session
-  leaves the routing map first; then the instance close (above), as stdio's client close — its
-  connections logged off at once, its calls interrupted (no tool awaited, no state undo), its
-  state let go, its MCP server and stream closed. An instance whose connection closed during setup
-  is never routed to.
-- **Shutdown** (`stopListening()`, `releaseConnections()`): every connection of the process
-  logged off at once and every running tool interrupted (`logOffAtOnce`), then every stream
-  ended. `stop()`, for an embedder: the instance close of every connection, joined where one is
-  already closing.
-
 ### The consumer's connection (`@mcp-abap-adt/lib`)
 
 An application that has its own connection hands it to `HandlerExporter`:
@@ -1235,7 +1208,7 @@ background runs. Without it such a connection's background runs are refused
 `background_runs_unavailable` ("… the connection the host gave answers no URL, and the host stated no
 `system` …"); give two systems two keys, since runs are kept per system, client and user. A consumer
 that gives credentials per request builds a server instance per request with its connection.
-Alternatively it mounts `StreamableHttpServer` or `SseServer` on its own app (the `app` option),
+Alternatively it mounts `StreamableHttpServer` on its own app (the `app` option),
 where the header rules above hold.
 
 #### The long session (`stateHandleArgument` and `longSession`)
@@ -1380,7 +1353,7 @@ export async function handleCreatePackage(context: HandlerContext, args: CreateP
 - **Availability.** A tool is registered only if its `available_in` includes the instance's
   system type: the `systemType` option, else `SAP_SYSTEM_TYPE` — not required by lib (an
   embedder or `HandlerExporter` constructs without one); the binaries require it
-  (`@mcp-abap-adt/responsible-rules`' `SYSTEM_TYPE_ROW`): stdio and the http/sse binaries do not
+  (`@mcp-abap-adt/responsible-rules`' `SYSTEM_TYPE_ROW`): stdio and the http binaries do not
   start without one, stdio's inspection-only mode included. A base server with none stated (an
   embedder's own transport host) filters nothing — every tool of its set is listed, no `cloud`
   default — and refuses every call that would reach the system (`system_type_required`).

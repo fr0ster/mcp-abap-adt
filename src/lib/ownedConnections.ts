@@ -17,7 +17,7 @@
  * - **the terminal close** (`closeOwnedConnections(instance)`): every
  *   connection the instance owns — the one it built, held state's own,
  *   package lock sessions, fresh connections still open. The instance close
- *   (`closeInstance`: an SSE stream that closed, an embedder's close) runs
+ *   (`closeInstance`: a transport that closed, an embedder's close) runs
  *   it at once, under the requests in flight, without a state undo; the
  *   pool's eviction and the idle bound run it after their undo, whatever
  *   the undo answered;

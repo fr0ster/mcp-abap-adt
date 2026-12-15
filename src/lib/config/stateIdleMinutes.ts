@@ -5,7 +5,7 @@
  * or not a number is refused at startup, named in the form it was given.
  *
  * The row itself is lib's shared `STATE_IDLE_ROW` (`authParameters.ts`), in
- * the HTTP and SSE binaries' tables (stdio has no idle bound); this reads it
+ * the HTTP binaries' tables (stdio has no idle bound); this reads it
  * alone.
  */
 

@@ -1,8 +1,7 @@
 /**
  * The header connection source: what the Streamable
- * HTTP and the SSE transports take credentials from — only the `x-sap-*`
- * headers of a request (http: each request; sse: the `GET` that opens a
- * connection) — and how a request they refuse is answered. One
+ * HTTP transport takes credentials from — only the `x-sap-*`
+ * headers of each request — and how a request they refuse is answered. One
  * implementation for both transports, so neither imports the other.
  *
  * Nothing is stored, shared or cached here: each call builds its own

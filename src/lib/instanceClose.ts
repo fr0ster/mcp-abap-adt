@@ -2,11 +2,11 @@
  * **The instance close**: how an instance ends when its
  * client closed its connection — a transport close that ends the session
  * (`BaseMcpServer` wires its protocol's `onclose` here unless the host states
- * `transportCloseEndsSession: false`: stdio's transport, an SSE stream, an
- * embedder's connected transport), an SSE stream that closed, an embedder's
+ * `transportCloseEndsSession: false`: stdio's transport, an
+ * embedder's connected transport), an embedder's
  * own close, Streamable HTTP's pool after a long session's close call was
  * answered. One promise per instance; a second caller joins it, so the
- * launchers' and the SSE wrapper's closes add nothing: no second logoff.
+ * launchers' closes add nothing: no second logoff.
  *
  * In this order, nothing waiting for a running tool:
  *

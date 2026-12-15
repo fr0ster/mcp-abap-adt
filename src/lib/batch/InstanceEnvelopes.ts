@@ -9,7 +9,7 @@
  * global or a singleton. It is a part of the instance's held state
  * (`StatePart`): while an envelope is open, the instance holds state — kept
  * in the HTTP pool between requests, and under the held state's idle bound
- * over Streamable HTTP and SSE. Nothing of its own runs on a clock.
+ * over Streamable HTTP. Nothing of its own runs on a clock.
  *
  * The owner sends nothing. An envelope ends by its claim (execution), a
  * discard, or the owner's disposal; a claim takes it out of the owner in

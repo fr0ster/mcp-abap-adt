@@ -221,7 +221,7 @@ export interface CallSite {
    * answer of a call that may not run where it came — one that creates
    * state outside a long session, one whose handle names no open long
    * session —, `undefined` when it runs. Only a Streamable HTTP instance
-   * refuses anything: on stdio and SSE, and in a script run, every call is
+   * refuses anything: on stdio, and in a script run, every call is
    * inside its long session.
    */
   sessionAdmission(entry: HandlerEntry, args: ToolArgs): CallAnswer | undefined;

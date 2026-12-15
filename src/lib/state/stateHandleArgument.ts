@@ -2,7 +2,7 @@
  * The `state_handle` argument a host whose instances last one request each
  * (Streamable HTTP) declares on every tool: the pool routes a call by it, and
  * an LLM — which sets no header — can only send what a schema declares.
- * stdio and SSE keep their instance between calls and declare nothing.
+ * stdio keeps its instance between calls and declares nothing.
  */
 import * as z from 'zod';
 import type { ToolArgs } from '../handlers/interfaces.js';

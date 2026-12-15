@@ -22,7 +22,7 @@ export const SYSTEM_TYPE_ROW: Parameter = {
 };
 
 /**
- * The start's words for a listener (Streamable HTTP, SSE) whose system kind
+ * The start's words for a listener (Streamable HTTP) whose system kind
  * no parameter states: the same shape as stdio's, which names the
  * destination and the `--env` file — a listener has neither.
  */

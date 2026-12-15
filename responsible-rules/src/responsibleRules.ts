@@ -3,7 +3,7 @@
  * master system every call on it takes, which also name the debugger's
  * request user and a background run's caller — from its system's
  * `systeminformation`, once, when the connection is created (stdio: at the
- * start; SSE: per stream; Streamable HTTP: per instance's connection).
+ * start; Streamable HTTP: per instance's connection).
  *
  * A destination is the credentials and the ABAP system. `systeminformation`
  * with the information wins. Without it:
@@ -67,7 +67,7 @@ function parametersFor(
 /**
  * The responsible rules, for lib's `systemContextRules` option
  * (`BaseMcpServer`, `TestMcpServer`, `HandlerExporter`, a handler
- * group's context). core, http and sse pass them with lib's
+ * group's context). core and http pass them with lib's
  * `defaultSystemContextResolver`.
  */
 export const responsibleRules: SystemContextRules = { parametersFor };

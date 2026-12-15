@@ -7,6 +7,6 @@ This product includes software developed as part of the mcp-abap-adt project
 Licensed under the Apache License, Version 2.0. See LICENSE.
 
 The standalone server that uses this package is distributed separately as
-@mcp-abap-adt/core, @mcp-abap-adt/http and @mcp-abap-adt/sse under the GNU
+@mcp-abap-adt/core and @mcp-abap-adt/http under the GNU
 Affero General Public License v3.0 only. It is not part of this package, and
 nothing here is subject to its terms.

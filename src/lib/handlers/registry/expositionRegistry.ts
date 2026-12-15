@@ -1,6 +1,6 @@
 /**
  * The groups of the object-oriented handler sets: `fullToolSet`
- * (`@mcp-abap-adt/lib/tool-set`) builds core's, http's and sse's from
+ * (`@mcp-abap-adt/lib/tool-set`) builds core's and http's from
  * `readonly,high,debug`, so none copies it and none imports another's; an
  * embedder may build any other combination.
  */

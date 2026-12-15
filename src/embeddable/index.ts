@@ -3,7 +3,7 @@
  *
  * This is the Apache-2.0 half of the project. It carries no transport: a host
  * application supplies its own, which is what makes it embeddable. The
- * standalone server — stdio, SSE and streamable HTTP, the launcher and the CLI —
+ * standalone server — stdio and streamable HTTP, the launcher and the CLI —
  * is the separate `@mcp-abap-adt/core` package and is AGPL-3.0-only.
  *
  * Keeping them apart is the point. A network service that linked the AGPL
@@ -106,7 +106,7 @@ export { type ClosableInstance, closeInstance } from '../lib/instanceClose.js';
  * providers)` is the text passed as its `instructions`;
  * `registerNativeResources(server, port, view, transport)` adds
  * `resources/list` and `resources/read` over a port (`resourceTools`) —
- * `providers-only` on `http` and `sse`. `BaseMcpServer` does both itself;
+ * `providers-only` on `http`. `BaseMcpServer` does both itself;
  * `HandlerExporter` has `instructions()` and `registerNativeResources(server,
  * transport)`.
  */
@@ -115,7 +115,7 @@ export { instructionsFor, serverDescriptionFor } from '../lib/instructions.js';
  * The owner of the process's runtime session files (leftover sessions of a
  * killed process, listed, resumed or logged off by the user): created by the
  * host, handed to its instances (`leftoverSessions`). Without one an
- * instance keeps no file. core (stdio) creates one; http and sse do not — one
+ * instance keeps no file. core (stdio) creates one; http does not — one
  * such server holds the sessions of many users.
  */
 export {

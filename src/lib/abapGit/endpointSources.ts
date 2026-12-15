@@ -6,9 +6,7 @@
  *   handed to the server (`abapGitEndpoints`);
  * - **Streamable HTTP:** the request's `x-abapgit-remote`, `x-abapgit-user`
  *   and `x-abapgit-token` headers — one approved endpoint, for that call
- *   only;
- * - **SSE:** the same headers on the stream's opening GET, held by that
- *   stream's instance and dropped with it.
+ *   only.
  *
  * The headers reach here through the request context
  * (`requestContextFromHeaders`), entered around each dispatch.
@@ -34,8 +32,8 @@ export type CallEndpoints =
 
 /**
  * The call's approved endpoints: the request's headers, when it states any
- * (one endpoint, for this request or stream only); else `configured`, the
- * server's (stdio's file; none on HTTP and SSE). A header endpoint that
+ * (one endpoint, for this request only); else `configured`, the
+ * server's (stdio's file; none on HTTP). A header endpoint that
  * cannot be one is refused in fixed words naming the headers, never a value.
  */
 export function endpointsOfCall(

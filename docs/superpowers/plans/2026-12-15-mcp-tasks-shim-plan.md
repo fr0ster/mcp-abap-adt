@@ -65,7 +65,7 @@ repository `mcp-abap-adt-bench`, beside this checkout.
 - **Tests run low-memory:**
   `bash -c 'npm run test:build && node tools/run-tests.mjs --concurrency 1 <repo-relative .test.ts paths>'`.
   Per task: compile (`npm run build`), the affected suites, a live proof. The full suite and every CI
-  static step run once, in Task 7.
+  static step run once, in Task 9.
 - **Every rule mutated once:** for each new rule, break it, watch its test go red, restore it. Say which in the
   commit message body.
 - **Commits:** small and focused, trailers:
@@ -675,9 +675,85 @@ repository `mcp-abap-adt-bench`, beside this checkout.
 - [ ] **Step 6: Live proof:** one Claude run (stdio) on the long case: the model's text after the task answer shows
   it treated the call as a background task (the turn ends, the result is reported after the task notification).
 
-### Task 7: Proof and the release gate
+### Task 7: Analytics prompts per use case, with a client argument
 
-**Files:** none of the product; bench results in the bench repository.
+Owner, 2026-12-15. One MCP prompt per analytics use case, whose text tells the agent how to launch the long run for
+the client it is.
+
+**Files:**
+- Modify: `src/lib/prompts/register.ts`, `src/lib/prompts/served.ts` (the new prompts, registered like the existing
+  ones), `src/lib/prompts/completion.ts` (completion of `client`), the prompts page of the user guide and
+  `CHANGELOG.md`
+- Create: `src/lib/prompts/analytics.ts` (the seven prompt definitions and the four launch paragraphs)
+- Test: `src/__tests__/unit/prompts/analyticsPrompts.test.ts`
+- Read first: the typed headers (`@input`, `@output`) of `script-library/scripts/analytics/core/` and
+  `script-library/scripts/analytics/compact/`: `corpus`, `impact`, `development`, `call-graph`, `dependency-graph`,
+  `excerpt`, `classes`; the probe report
+  `/home/okyslytsia/prj/mcp-abap-adt-bench/results/20261215-tasks-and-subagents-probe.md`.
+
+- [ ] **Step 1: Write the failing tests** (`analyticsPrompts.test.ts`), each asserting exact values:
+  - Core lists exactly seven new prompts named `analytics-corpus`, `analytics-impact`, `analytics-development`,
+    `analytics-call-graph`, `analytics-dependency-graph`, `analytics-excerpt`, `analytics-classes`; compact lists the
+    same seven. Each prompt's arguments are exactly the script's `@input` fields (name, required flag, description
+    taken from the header) plus `client` (required, description names the four values).
+  - `client` completion: `completion/complete` for argument `client` with prefix `""` answers `claude`, `codex`,
+    `antigravity`, `other`; prefix `c` answers `claude`, `codex`; prefix `z` answers `[]`.
+  - Core texts name the run tool `RunScript`, compact texts `HandlerScriptRun`, and each names the script's URI.
+  - Per use case the four texts (`client` = `claude`, `codex`, `antigravity`, `other`) are identical outside one
+    paragraph: remove the launch paragraph (marked in the source by one constant per client) and the four remainders
+    are byte-equal. The launch paragraphs: `claude` runs the call as an MCP task (the run tool called once; the
+    client follows the task; the model reports when the result arrives); `codex` hands the run to a subagent (Codex
+    `[agents] enabled = true`, the server's `tool_timeout_sec` above the run time) and goes on; `antigravity` hands
+    it to a subagent (`invoke_subagent`, `timeoutSeconds` above the run time); `other` makes one waiting call, with
+    the work split into runs that fit the client's per-tool limit.
+  - Every text, in all four, asks the agent to read the stored resources from the run's index (ListResources,
+    ReadResource) and to state why it does each step.
+  - An unknown `client` value is refused with the prompt arguments' own error (the existing prompts' wording).
+  - Access narrowing: with the run tool denied (core `RunScript`, compact `HandlerScriptRun`), the seven prompts are
+    not listed and `prompts/get` answers not found, as the existing prompts do for a denied tool (follow
+    `served.ts`'s check); with it allowed they are listed.
+  - Naming: no text names a consumer or embedder application; client names appear only in the launch paragraphs
+    and the `client` description.
+- [ ] **Step 2: Run; expect FAIL. Implement** the definitions in `analytics.ts`, register them in `register.ts` and
+  `served.ts`, add the `client` completion.
+- [ ] **Step 3: Mutate each rule once:** drop one launch paragraph, change a prompt's run tool, let a denied tool
+  keep its prompt, add a client value to completion; each makes its test red; restore.
+- [ ] **Step 4: Docs:** the prompts page of the user guide (each prompt, its arguments, the four client values and
+  what each changes), `CHANGELOG.md` entry with the date.
+- [ ] **Step 5: Commit:** `feat(prompts): analytics prompts per use case with a client argument`.
+
+### Task 8: `--guides on|off`
+
+Owner, 2026-12-15, for the matrix's guides-off arm.
+
+**Files:**
+- Modify: `src/lib/config/authParameters.ts` (a `GUIDES_ROW` beside `SCRIPT_LIBRARY_ROW`, its parse, the README row
+  and the `CLI_OPTIONS` row), every binary's option table (the same places `--script-library` is listed in each
+  binary), the server instructions and tool descriptions that point to guides, the guide tool and guide resource
+  registration, the config README, `CLI_OPTIONS` documentation and `CHANGELOG.md`
+- Test: the tests that pin `--script-library` (mirror them), `src/__tests__/unit/guidesSwitch.test.ts`
+
+- [ ] **Step 1: Write the failing tests:**
+  - Parsing mirrors `--script-library` exactly: CLI `--guides on|off`, env `MCP_GUIDES`, YAML `guides.enabled`,
+    default on; precedence and invalid-value answers equal to the `--script-library` ones (copy its cases, change
+    the names).
+  - Every binary's table lists `--guides` (the test that walks the binaries' tables for `--script-library` walks it
+    for `--guides` too).
+  - Off: `tools/list` has no guide tool, `resources/list` no guide resource, reading a guide URI is not found, and no
+    server instructions text and no tool description names a guide (assert absence of the guide tool names, the
+    guide URI scheme and the word `guide` in the instructions and in every description).
+  - On: the instructions, the tool and resource lists and the descriptions are byte-identical to the current
+    output (compare with a recording taken before the change, committed as a fixture).
+- [ ] **Step 2: Run; expect FAIL. Implement** by mirroring `SCRIPT_LIBRARY_ROW`.
+- [ ] **Step 3: Mutate each rule once:** a guide tool left in the list when off, a guide resource left, a pointer left
+  in the instructions, a pointer left in one description, the default flipped; each makes its test red; restore.
+- [ ] **Step 4: Docs:** `CLI_OPTIONS`, the config README row, `CHANGELOG.md` entry with the date.
+- [ ] **Step 5: Commit:** `feat(config): --guides on|off`.
+
+### Task 9: Proof and the release gate
+
+**Files:** none of the product; bench results and bench steps in the bench repository
+(`/home/okyslytsia/prj/mcp-abap-adt-bench`; local commits, never pushed).
 
 - [ ] **Step 1: Full suite and CI static steps once:** `npm test` (save the full log), `npm run lint:check`,
   `npm run build` on a clean tree (`git status` clean after it), `npm run test:install`, `npm audit
@@ -691,8 +767,25 @@ repository `mcp-abap-adt-bench`, beside this checkout.
   - Claude with `MCP_PROTOCOL_NEGOTIATION=legacy`: still works (blocking).
   - A sweep on the modern era: the bench's tool sweep (or one run of the matrix case per server: core, compact,
     tiny, and their `-ro` twins) proves every tool still answers.
-- [ ] **Step 4: Release gate (owner's):** matrix 2 with arc-1 on this build: every agent on the modern era, every tool
-  working, results no worse than 26.5. Results committed in the bench repository.
-- [ ] **Step 5: Before the PR:** delete `docs/superpowers/specs/2026-12-15-mcp-tasks-shim-design.md` and this plan
+- [ ] **Step 4: Investigate the forced close.** Bench core and compact runs end with exit 1 "Not finished at the
+  forced close: the logoffs" (seen since Task 1). Reproduce on one core and one compact run, find which side leaves
+  the logoffs unfinished (this server's shutdown, or the bench harness's close), fix the cause on the side it belongs
+  to (a product fix is a commit with a test in this PR; a harness fix a local bench commit), and show a run that
+  ends exit 0. Before matrix 2.
+- [ ] **Step 5: Bench steps** (local commits in the bench repository, never pushed): a run option
+  `--start prompt:<name>` that starts the case by the named prompt (`prompts/get` with the agent's `client` value:
+  `claude`, `codex`, `antigravity` for agy) instead of the plain case prompt; passing `--guides off` through to the
+  server's command line; both recorded in each run's metadata so a report row names its arm.
+- [ ] **Step 6: Release gate (owner's), matrix 2.** The base matrix is unchanged: core, tiny, compact and arc-1, every
+  agent on the modern era, every tool working, results no worse than 26.5. It gets two more comparisons besides
+  arc-1:
+  - **Use-case prompt vs plain request:** the same case started once by the analytics prompt (with the agent's
+    `client` value) and once by the plain case prompt.
+  - **Guides on vs off:** the same case with `--guides off`.
+  Both arms run on the core and compact servers, cases `rfbila00-discovery` and `enhancement-graph`, agents `codex`,
+  `claude`, `agy`, 2 repetitions each. The report tables add, per arm: requests, input and output tokens, tokens
+  while a long run works, script-vs-hand reads, superfluous calls, guide reads, checklist score (blind). Results
+  committed in the bench repository.
+- [ ] **Step 7: Before the PR:** delete `docs/superpowers/specs/2026-12-15-mcp-tasks-shim-design.md` and this plan
   (commit `docs: the tasks-shim spec and plan leave — implemented`); the PR description carries the release order
   (lib first, floors to `^26.6.0`), the `npm deprecate` lines of Task 5, and the `ci.yml` wording for a `ci/*` change.

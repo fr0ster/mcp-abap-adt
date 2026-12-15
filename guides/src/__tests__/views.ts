@@ -71,7 +71,7 @@ export interface Served {
   readonly nestingDepth?: number;
   readonly transport?: 'stdio' | 'http';
   /** The system type the instance states; absent, `onprem`; `none`, none. */
-  readonly systemType?: 'onprem' | 'cloud' | 'none';
+  readonly systemType?: 'onprem' | 'cloud' | 'legacy' | 'none';
 }
 
 /** A provider stand that hands out the view its instance built. */

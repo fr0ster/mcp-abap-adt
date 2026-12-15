@@ -105,6 +105,7 @@ export const WORKAROUNDS: readonly Page[] = [
       {
         text: 'Do it all in one script and delete the class at the end, also when a step failed. Write the result as one line per value, or as JSON, so the script can parse it.',
         needs: [DELETE_CLASS],
+        inScript: true,
       },
       {
         text: 'A worked example of all of this, which reads the code of a class enhancement:',
@@ -113,6 +114,7 @@ export const WORKAROUNDS: readonly Page[] = [
       {
         text: 'Do it all in one script. Write the result as one line per value, or as JSON, so the script can parse it. The class stays on the system: name it in the answer.',
         unless: [DELETE_CLASS],
+        inScript: true,
       },
       {
         text: 'Mind what it does: the class runs as your user and its database changes and commits are real.',
@@ -130,6 +132,7 @@ export const WORKAROUNDS: readonly Page[] = [
         text: 'Steps that share nothing: one script runs the classes and reports in order on one session, keeps each output, and stops at the first failure.',
         needs: [RUN_ANY],
         see: [RUN_CLASS, RUN_PROGRAM],
+        inScript: true,
       },
       {
         text: 'Steps that must share state (one logical unit of work, memory, a function module and the commit after it): every run is its own session, so put the whole sequence into one helper class: its main method calls them in order, commits once at the end, and writes each step’s result.',

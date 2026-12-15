@@ -7,18 +7,25 @@
  *
  * - **tools** (`<group>-<page>`, core and compact): the page's steps the
  *   model takes with the tools it calls itself — the page rendered with
- *   every tool link checked for the model alone, and no library script;
- * - **scripts** (`<group>-<page>-script`, core, compact and tiny): one run
- *   of the page's library script, launched as the user's MCP client runs a
- *   long call (`client`), the page rendered with every tool link checked
- *   for a script; and the seven per-script prompts (`analytics-<script>`),
- *   one per analytics library script.
+ *   every tool link checked for the model alone, no library script and no
+ *   script at all (a step worded as a script of its own is left out);
+ * - **scripts** (`<group>-<page>-script`, core, compact and tiny): the
+ *   script route alone — one run of the page's library script, launched as
+ *   the user's MCP client runs a long call (`client`), what the run does
+ *   (its header's description), the row's follow-up after it (the analytics
+ *   excerpt, decision 7) and the read notes; never the page's own steps,
+ *   which the script takes — but on tiny, whose model calls no ABAP tool,
+ *   the page's steps that need a tool, worded as calls inside a script of
+ *   the model's own where a script may call that tool; and the seven
+ *   per-script prompts
+ *   (`analytics-<script>`), one per analytics library script.
  *
  * Nothing switched off is shown: a row is listed only on its sets, where
- * the page, the row's requirements and (scripts) its script and a run by
- * URI are served; a tools prompt names only the model's tools, a scripts
- * prompt only a script's. Words a client is named in are lib's launch
- * paragraphs, reached through the kit.
+ * the page, the row's requirements and (scripts) its script, a run by URI
+ * and a system code runs on (`{ codeRuns }`, not legacy) are served; a
+ * tools prompt only where one of its steps names a tool the model calls,
+ * and naming only the model's tools. Words a client is named in are lib's
+ * launch paragraphs, reached through the kit.
  */
 import {
   type PromptKit,
@@ -35,6 +42,9 @@ import {
   type Links,
   type Page,
   renderPage,
+  type Step,
+  stepLine,
+  stepsTakeable,
 } from './pages.js';
 import { descriptionOf, requiredOf } from './render.js';
 import { USE_CASES, type UseCaseGroup } from './useCases.js';
@@ -77,6 +87,12 @@ export interface PromptRow {
   readonly arguments: readonly PromptArgument[];
   /** Arguments of which at least one is given: none given is refused `<prompt>: give <a> or <b>.` */
   readonly oneOf?: readonly string[];
+  /**
+   * Scripts rows: what the model does after the run (the analytics
+   * excerpt, decision 7), each shown where its links are served, with them
+   * named; never a step the script takes.
+   */
+  readonly after?: readonly Step[];
 }
 
 const TOOLS_SETS: readonly PromptSet[] = ['core', 'compact'];
@@ -85,6 +101,13 @@ const SCRIPTS_SETS: readonly PromptSet[] = ['core', 'compact', 'tiny'];
 const ON_PREMISE: Link = { kind: 'onprem' };
 /** A script may run library scripts below itself: a composing script runs (decision 7). */
 const NESTED: Link = { nestedRuns: true };
+/** Code runs on the system: a script run is one; none runs on legacy (owner, 2026-12-15). */
+const CODE_RUNS: Link = { codeRuns: true };
+/** The excerpt step a composing analytics script leaves to the model (decision 7). */
+const EXCERPT_AFTER: Step = {
+  text: 'After the run, take the lines that prove each claim with the excerpt script, on the corpus index the run answered: its next names that run with the index filled in.',
+  needs: [{ script: 'analytics/excerpt' }],
+};
 
 /** A required string argument of a tools row. */
 function says(name: string, description: string): PromptArgument {
@@ -95,6 +118,31 @@ function says(name: string, description: string): PromptArgument {
 function may(name: string, description: string): PromptArgument {
   return { name, description, required: false, json: false };
 }
+
+/**
+ * A read of what a development holds — a package's objects or a transport
+ * request's — that the model calls: what the document-development tools
+ * prompt starts from (its page names it through the tool hints alone).
+ */
+const DEVELOPMENT_READ: Link = {
+  anyOf: [
+    {
+      tool: {
+        core: 'GetPackageContents',
+        compact: 'HandlerGet',
+        compactValue: 'PACKAGE',
+        compactPart: 'contents',
+      },
+    },
+    {
+      tool: {
+        core: 'ReadTransportObjects',
+        compact: 'HandlerGet',
+        compactValue: 'TRANSPORT',
+      },
+    },
+  ],
+};
 
 const OBJECT_TYPE = says(
   'object_type',
@@ -124,22 +172,27 @@ function scriptsRow(
   page: string,
   script: string,
   requires: readonly Link[],
+  after: readonly Step[] = [],
 ): PromptRow {
   return {
     page,
     group,
     subgroup: 'scripts',
     sets: SCRIPTS_SETS,
-    requires,
+    requires: [CODE_RUNS, ...requires],
     script,
     arguments: [],
+    ...(after.length === 0 ? {} : { after }),
   };
 }
 
 /** The catalog (spec §6.1): 18 tools rows, 9 scripts rows. */
 export const PROMPT_ROWS: readonly PromptRow[] = [
   toolsRow('analytics', 'explain-report', [
-    says('program', 'The program (a report) to explain, by its name.'),
+    says(
+      'program',
+      'The program (a report) to explain, by its name; or a set of objects, by their types and names.',
+    ),
   ]),
   toolsRow('analytics', 'change-impact', [
     says('object', 'The object that is to change, by its name.'),
@@ -166,7 +219,7 @@ export const PROMPT_ROWS: readonly PromptRow[] = [
         'The transport request whose objects are documented; give this or package.',
       ),
     ],
-    { oneOf: ['package', 'transport'] },
+    { oneOf: ['package', 'transport'], requires: [DEVELOPMENT_READ] },
   ),
   toolsRow('development', 'change-activate', [
     says(
@@ -194,8 +247,8 @@ export const PROMPT_ROWS: readonly PromptRow[] = [
   ]),
   toolsRow('support', 'dump-analysis', [
     says(
-      'dump_id',
-      "The short dump's id; where it is not known, the user, time or program to find the dump by.",
+      'dump',
+      'The short dump to analyse: its id, or the user, the time or the program to find it by in the dump list.',
     ),
   ]),
   toolsRow('support', 'trace-profile', [
@@ -279,16 +332,28 @@ export const PROMPT_ROWS: readonly PromptRow[] = [
     ],
     { requires: [ON_PREMISE] },
   ),
-  scriptsRow('analytics', 'explain-report', 'analytics/explain-report', [
-    NESTED,
-  ]),
-  scriptsRow('analytics', 'change-impact', 'analytics/change-impact', [NESTED]),
+  scriptsRow(
+    'analytics',
+    'explain-report',
+    'analytics/explain-report',
+    [NESTED],
+    [EXCERPT_AFTER],
+  ),
+  scriptsRow(
+    'analytics',
+    'change-impact',
+    'analytics/change-impact',
+    [NESTED],
+    [EXCERPT_AFTER],
+  ),
+  // find-usages reads no corpus: nothing to excerpt; the read note covers its graph.
   scriptsRow('analytics', 'find-usages', 'analytics/find-usages', [NESTED]),
   scriptsRow(
     'analytics',
     'document-development',
     'analytics/document-development',
     [NESTED],
+    [EXCERPT_AFTER],
   ),
   scriptsRow('workaround', 'logs', 'workaround/read-application-logs', [
     ON_PREMISE,
@@ -385,18 +450,26 @@ interface TakenArgument {
   readonly json: boolean;
 }
 
-/** The `@input` members of `header`, required before optional, each as a prompt takes it. */
-function headerArguments(header: ScriptHeader): TakenArgument[] {
+/**
+ * The `@input` members of `header`, required before optional, each as a
+ * prompt takes it; `undefined` where a member has no description — no
+ * prompt is generated with an argument it cannot describe.
+ */
+function headerArguments(header: ScriptHeader): TakenArgument[] | undefined {
   const required = header.input.required ?? [];
-  const members = (header.input.properties ?? []).map(
-    ({ name, schema }): TakenArgument => ({
+  const members: TakenArgument[] = [];
+  for (const { name, schema } of header.input.properties ?? []) {
+    if (schema.description === undefined || schema.description === '') {
+      return undefined;
+    }
+    members.push({
       name,
-      description: schema.description ?? '',
+      description: schema.description,
       required: required.includes(name),
       // A string is taken as given; any other type is written as JSON.
       json: !(schema.types?.length === 1 && schema.types[0] === 'string'),
-    }),
-  );
+    });
+  }
   return [
     ...members.filter((member) => member.required),
     ...members.filter((member) => !member.required),
@@ -491,11 +564,24 @@ function toolsPrompt(
   page: Page,
 ): ProvidedPrompt | undefined {
   // The model's tools alone, and no library script: the model takes each
-  // step with the tools it calls itself.
-  const own = linksFor(links, 'model', undefined);
+  // step with the tools it calls itself —
+  // and no script either (owner, 2026-12-15): no step worded as a script
+  // of its own, no pointer to the scripts guide.
+  const own: Links = {
+    ...linksFor(links, 'model', undefined),
+    scriptsGuide: () => false,
+  };
   if (!allServed(own, row.requires ?? [])) return undefined;
-  const text = renderPage(own, page);
-  if (text === undefined) return undefined;
+  const steps: Page = {
+    ...page,
+    steps: page.steps.filter((step) => step.inScript !== true),
+  };
+  const text = renderPage(own, steps);
+  // Listed only where one of its steps can be taken — a tool, a tool
+  // hint or a workaround served for the model: words alone are no process.
+  if (text === undefined || !stepsTakeable(own, steps)) {
+    return undefined;
+  }
   const name = promptName(row);
   const taken = row.arguments.filter((argument) =>
     allServed(own, argument.needs ?? []),
@@ -524,12 +610,53 @@ function toolsPrompt(
   };
 }
 
-/** The notes of a prompt that launches a run, for `client`: lib's paragraphs, in their order. */
+/** Whether `link` stands for a tool (an `anyOf`'s, an `on`'s, a `caller`'s included). */
+function namesTool(link: Link): boolean {
+  if ('tool' in link) return true;
+  if ('anyOf' in link) return link.anyOf.some(namesTool);
+  if ('on' in link || 'caller' in link) return namesTool(link.link);
+  return false;
+}
+
+/** Whether `link` is a library script's or a script run's: what the run itself takes. */
+function runsScript(link: Link): boolean {
+  return 'script' in link || 'nestedRuns' in link || 'scriptsGuide' in link;
+}
+
+/**
+ * On tiny, the page's steps that need a tool, worded as calls inside a
+ * script of the model's own (owner, 2026-12-15): tiny's model calls no
+ * ABAP tool, its scripts do. Each is shown where its tools are a script's
+ * on this set (`run` checks them for a script), never a step the library
+ * script takes (one needing a script or a script run).
+ */
+function scriptCallLines(run: Links, page: Page): string[] {
+  return page.steps.flatMap((step) => {
+    const needs = step.needs ?? [];
+    if (!needs.some(namesTool) || needs.some(runsScript)) return [];
+    const line = stepLine(run, step);
+    return line === undefined
+      ? []
+      : [`In a script of your own, with mcp.call: ${line}`];
+  });
+}
+
+/**
+ * The notes of a prompt that launches a run, for `client`: lib's launch
+ * paragraph, what the model does after the run (`after`), then lib's read
+ * and explain paragraphs.
+ */
 function runNotes(
   kit: PromptKit,
   client: ReturnType<PromptKit['client']>,
+  after: readonly string[] = [],
 ): readonly string[] {
-  return [kit.launchParagraph(client), kit.readParagraph, kit.explainParagraph];
+  return [
+    kit.launchParagraph(client),
+    ...after,
+    kit.readParagraph,
+    kit.explainParagraph,
+  ];
 }
 
 /** The scripts prompt of `row`; `undefined` where it is not served. */
@@ -545,15 +672,29 @@ function scriptsPrompt(
   }
   // A script's tools: the run calls them, not the model.
   const run = linksFor(links, 'script', links.library);
-  if (!allServed(run, [...(row.requires ?? []), { script: row.script }])) {
+  if (
+    !allServed(run, [
+      ...page.requires,
+      ...(row.requires ?? []),
+      { script: row.script },
+    ])
+  ) {
     return undefined;
   }
   const uri = `${LIBRARY_PREFIX}${row.script}.js`;
   const header = headerOf(run.library, view, uri);
-  const text = renderPage(run, page);
-  if (header === undefined || text === undefined) return undefined;
+  const taken = header === undefined ? undefined : headerArguments(header);
+  if (header === undefined || taken === undefined) return undefined;
   const name = promptName(row);
-  const taken = headerArguments(header);
+  // The script route alone: the run, what follows it; never the page's
+  // own steps, which the script takes.
+  const after = [
+    ...(row.after ?? []).flatMap((step) => {
+      const line = stepLine(run, step);
+      return line === undefined ? [] : [line];
+    }),
+    ...(setOf(view) === 'tiny' ? scriptCallLines(run, page) : []),
+  ];
   return {
     name,
     description: `${page.summary} One run of the library script ${header.name}.js.`,
@@ -564,10 +705,10 @@ function scriptsPrompt(
       return {
         headline: [
           `The use case "${page.title}", for ${kit.literal(values)}.`,
-          text.trimEnd(),
+          `One run of the library script ${uri}: ${header.description}`,
         ].join('\n'),
         steps: [runStep(view, uri, values)],
-        notes: runNotes(kit, client),
+        notes: runNotes(kit, client, after),
       };
     },
   };
@@ -580,12 +721,14 @@ function perScriptPrompt(
   script: string,
 ): ProvidedPrompt | undefined {
   const { view } = kit;
-  if (!uriRunnable(view, 'model')) return undefined;
+  if (!uriRunnable(view, 'model') || !allServed(links, [CODE_RUNS])) {
+    return undefined;
+  }
   const uri = `${LIBRARY_PREFIX}analytics/${script}.js`;
   const header = headerOf(links.library, view, uri);
-  if (header === undefined) return undefined;
+  const taken = header === undefined ? undefined : headerArguments(header);
+  if (header === undefined || taken === undefined) return undefined;
   const name = `analytics-${script}`;
-  const taken = headerArguments(header);
   return {
     name,
     description: header.description,

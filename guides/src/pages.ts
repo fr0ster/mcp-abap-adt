@@ -63,7 +63,9 @@ export type Link =
   /** Served where the server states this system kind; nowhere where it states none; never named. */
   | { readonly kind: AbapSystemKind }
   /** Served where `link` is, its tools checked for `caller` alone; never named. */
-  | { readonly caller: Caller; readonly link: Link };
+  | { readonly caller: Caller; readonly link: Link }
+  /** Served where code runs on the system (`view.codeRuns`: not on legacy); never named. */
+  | { readonly codeRuns: true };
 
 /** One step of a page. */
 export interface Step {
@@ -76,6 +78,12 @@ export interface Step {
   readonly unless?: readonly Link[];
   /** Named after the text where served; the step stays where none is. */
   readonly see?: readonly Link[];
+  /**
+   * Worded as work inside a script of the model's own ("in one script"):
+   * left out of a tools prompt, whose model calls each tool itself and
+   * hears of no script (owner, 2026-12-15); a guide page shows it.
+   */
+  readonly inScript?: true;
 }
 
 /** A use case or a workaround. */
@@ -206,6 +214,9 @@ function named(links: Links, link: Link): string | undefined {
   if ('kind' in link) {
     return links.view.systemKind === link.kind ? '' : undefined;
   }
+  if ('codeRuns' in link) {
+    return links.view.codeRuns ? '' : undefined;
+  }
   if ('caller' in link) {
     return named({ ...links, caller: link.caller }, link.link) === undefined
       ? undefined
@@ -219,8 +230,8 @@ export function allServed(links: Links, list: readonly Link[]): boolean {
   return list.every((link) => named(links, link) !== undefined);
 }
 
-/** A step as the page shows it; `undefined` where it is left out. */
-function stepLine(links: Links, step: Step): string | undefined {
+/** A step as the page shows it, its served links named after its text; `undefined` where it is left out. */
+export function stepLine(links: Links, step: Step): string | undefined {
   if (step.only !== undefined && step.only !== links.view.setKind) {
     return undefined;
   }
@@ -289,6 +300,33 @@ export function renderPage(links: Links, page: Page): string | undefined {
   ].join('\n');
 }
 
+/** The tool `link` names, served for `caller`, by its name alone; an `anyOf`'s, an `on`'s and a `caller`'s included. */
+function visitTools(
+  links: Links,
+  link: Link,
+  caller: Caller | undefined,
+  names: string[],
+): void {
+  if ('anyOf' in link) {
+    for (const each of link.anyOf) visitTools(links, each, caller, names);
+  } else if ('on' in link) {
+    visitTools(links, link.link, caller, names);
+  } else if ('caller' in link) {
+    visitTools(links, link.link, link.caller, names);
+  } else if ('tool' in link) {
+    const { view } = links;
+    const name =
+      view.setKind === 'compact' ? link.tool.compact : link.tool.core;
+    if (
+      name !== undefined &&
+      servedTool(view, link.tool, caller) !== undefined &&
+      !names.includes(name)
+    ) {
+      names.push(name);
+    }
+  }
+}
+
 /**
  * The tools `page` names in `links`' view, served (FindTool's use-case
  * facet): its requirements' and its steps' tool links, an `anyOf`'s and
@@ -296,35 +334,49 @@ export function renderPage(links: Links, page: Page): string | undefined {
  */
 export function toolsNamed(links: Links, page: Page): string[] {
   const names: string[] = [];
-  const visit = (link: Link, caller: Caller | undefined): void => {
-    if ('anyOf' in link) {
-      for (const each of link.anyOf) visit(each, caller);
-    } else if ('on' in link) {
-      visit(link.link, caller);
-    } else if ('caller' in link) {
-      visit(link.link, link.caller);
-    } else if ('tool' in link) {
-      const { view } = links;
-      const name =
-        view.setKind === 'compact' ? link.tool.compact : link.tool.core;
-      if (
-        name !== undefined &&
-        servedTool(view, link.tool, caller) !== undefined &&
-        !names.includes(name)
-      ) {
-        names.push(name);
-      }
-    }
-  };
-  for (const link of page.requires) visit(link, links.caller);
+  for (const link of page.requires) {
+    visitTools(links, link, links.caller, names);
+  }
   for (const step of page.steps) {
     for (const link of [
       ...(step.needs ?? []),
       ...(step.unless ?? []),
       ...(step.see ?? []),
     ]) {
-      visit(link, links.caller);
+      visitTools(links, link, links.caller, names);
     }
   }
   return names;
+}
+
+/** Whether `link`, served, gives a caller something to take: a tool, a tool hint or a workaround (an `anyOf`'s, an `on`'s, a `caller`'s included). */
+function takeable(links: Links, link: Link): boolean {
+  if ('anyOf' in link) return link.anyOf.some((each) => takeable(links, each));
+  if ('on' in link) return takeable(links, link.link);
+  if ('caller' in link) {
+    return takeable({ ...links, caller: link.caller }, link.link);
+  }
+  if ('tool' in link) {
+    return servedTool(links.view, link.tool, links.caller) !== undefined;
+  }
+  if ('hint' in link) return links.hint(link.hint);
+  if ('workaround' in link) return links.workaround(link.workaround);
+  return false;
+}
+
+/**
+ * Whether a step `page` shows in `links`' view can be taken: its `needs`
+ * or `see` name a served tool (for `links.caller`), tool hint or
+ * workaround. A page of words alone is no process to start. `false` where
+ * the page is not served.
+ */
+export function stepsTakeable(links: Links, page: Page): boolean {
+  if (!allServed(links, page.requires)) return false;
+  return page.steps.some(
+    (step) =>
+      stepLine(links, step) !== undefined &&
+      [...(step.needs ?? []), ...(step.see ?? [])].some((link) =>
+        takeable(links, link),
+      ),
+  );
 }

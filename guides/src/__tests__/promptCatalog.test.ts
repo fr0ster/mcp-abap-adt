@@ -15,6 +15,7 @@ import {
   type ProvidedPrompt,
   type ProviderView,
   promptKitOf,
+  type ResourceProvider,
 } from '@mcp-abap-adt/lib/embeddable';
 import { fullToolSet, tinyToolSet } from '@mcp-abap-adt/lib/tool-set';
 import { scriptLibraryProvider } from '../../../script-library/src/provider';
@@ -34,6 +35,7 @@ import {
   USE_CASES,
   WORKAROUNDS,
 } from '../index';
+import { stepsTakeable } from '../pages';
 import {
   compactReadOnlySet,
   compactSet,
@@ -122,13 +124,18 @@ const SCRIPT_ANSWERED = ['index', 'development', 'name', 'take', 'format'];
 /** The client names a text may carry only in its launch paragraph. */
 const CLIENT_NAMES = ['claude', 'codex', 'antigravity'];
 
-/** The prompts the guides offer in `view`, beside the script library unless `library` is false. */
+/**
+ * The prompts the guides offer in `view`, beside the script library unless
+ * `library` is false — or beside the library given.
+ */
 function promptsOf(
   view: ProviderView,
-  library = true,
+  library: boolean | ResourceProvider = true,
 ): readonly ProvidedPrompt[] {
   const guides = guidesProvider(
-    library ? { library: scriptLibraryProvider() } : {},
+    library === false
+      ? {}
+      : { library: library === true ? scriptLibraryProvider() : library },
   );
   return guides.prompts?.(promptKitOf(view, false)) ?? [];
 }
@@ -361,8 +368,11 @@ describe('the prompt catalog', () => {
             },
           ],
         ]);
+        // lib's launch paragraph, the excerpt after the run (decision
+        // 7), then lib's read and explain paragraphs.
         assert.deepEqual(instruction.notes, [
           launchParagraph(client, false),
+          'After the run, take the lines that prove each claim with the excerpt script, on the corpus index the run answered: its next names that run with the index filled in. — `mcp-abap://library/analytics/excerpt.js`',
           READ_PARAGRAPH,
           EXPLAIN_PARAGRAPH,
         ]);
@@ -478,5 +488,300 @@ describe('the prompt catalog', () => {
       text,
     );
     assert.ok(text.endsWith(EXPLAIN_PARAGRAPH));
+  });
+
+  it('a scripts prompt renders the script route alone: one numbered step, no page step, only the run and read tools', async () => {
+    const known = new Set<string>();
+    for (const set of [fullToolSet, compactSet]) {
+      const view = await viewOf(set);
+      for (const name of [
+        ...view.modelTools.keys(),
+        ...view.scriptTools.keys(),
+      ]) {
+        known.add(name);
+      }
+    }
+    for (const [set, run] of [
+      [fullToolSet, 'RunScript'],
+      [compactSet, 'HandlerScriptRun'],
+      [tinyToolSet, 'RunScript'],
+    ] as const) {
+      const prompts = promptsOf(await viewOf(set)).filter((prompt) =>
+        SCRIPTS_NAMES.includes(prompt.name),
+      );
+      assert.equal(prompts.length, SCRIPTS_NAMES.length);
+      for (const prompt of prompts) {
+        const text = renderInstruction(
+          prompt.instruction({ ...requiredArgs(prompt), client: 'other' }),
+        );
+        const numbered = text
+          .split('\n')
+          .filter(
+            (line) =>
+              line.length > 2 &&
+              line[0] !== undefined &&
+              line[0] >= '0' &&
+              line[0] <= '9' &&
+              line.includes('. '),
+          );
+        assert.equal(
+          numbered.length,
+          1,
+          `${prompt.name}: ${numbered.join(' | ')}`,
+        );
+        assert.ok(
+          numbered[0]?.startsWith(`1. Script: call ${run} with`),
+          prompt.name,
+        );
+        assert.ok(!text.includes('\n# '), `${prompt.name}: no page heading`);
+        // A tool step on tiny is a call inside a script of the model's own;
+        // the chain is never the model's.
+        const scriptCalls = text
+          .split('\n')
+          .filter((line) => line.startsWith('In a script of your own'));
+        if (set !== tinyToolSet) assert.deepEqual(scriptCalls, [], prompt.name);
+        const rest = text
+          .split('\n')
+          .filter((line) => !line.startsWith('In a script of your own'))
+          .join('\n');
+        assert.ok(!rest.includes('of your own'), prompt.name);
+        if (prompt.name !== 'analytics-corpus') {
+          assert.ok(!text.includes('corpus.js'), `${prompt.name}: no chain`);
+        }
+        assert.deepEqual(
+          [...known]
+            .filter((tool) => {
+              let at = rest.indexOf(tool);
+              while (at >= 0) {
+                const before = rest[at - 1] ?? ' ';
+                const after = rest[at + tool.length] ?? ' ';
+                const word = (c: string) =>
+                  (c >= 'a' && c <= 'z') ||
+                  (c >= 'A' && c <= 'Z') ||
+                  (c >= '0' && c <= '9') ||
+                  c === '_';
+                if (!word(before) && !word(after)) return true;
+                at = rest.indexOf(tool, at + 1);
+              }
+              return false;
+            })
+            .filter(
+              (tool) => ![run, 'ListResources', 'ReadResource'].includes(tool),
+            ),
+          [],
+          prompt.name,
+        );
+      }
+    }
+  });
+
+  it('legacy: no code runs, so no scripts or per-script prompt; and no tools prompt without a tool to take', async () => {
+    for (const set of [fullToolSet, compactSet, tinyToolSet]) {
+      assert.deepEqual(
+        await namesOf(set, { systemType: 'legacy' }),
+        [],
+        'legacy',
+      );
+    }
+    // The library shows no script where no code runs.
+    const legacy = await viewOf(fullToolSet, { systemType: 'legacy' });
+    assert.deepEqual(
+      scriptLibraryProvider()
+        .list(legacy)
+        .filter((entry) => entry.kind === 'script'),
+      [],
+    );
+    // The prompts' own requirement, not the library's alone: a library
+    // that serves its scripts whatever the system still offers none.
+    const library = scriptLibraryProvider();
+    const running = (view: ProviderView): ProviderView => ({
+      ...view,
+      codeRuns: true,
+    });
+    const regardless: ResourceProvider = {
+      ...library,
+      list: (view) => library.list(running(view)),
+      read: (uri, view) => library.read(uri, running(view)),
+      scriptInterfaces: (view) =>
+        library.scriptInterfaces?.(running(view)) ?? [],
+    };
+    for (const set of [fullToolSet, compactSet, tinyToolSet]) {
+      const names = promptsOf(
+        await viewOf(set, { systemType: 'legacy' }),
+        regardless,
+      ).map(({ name }) => name);
+      assert.deepEqual(
+        names.filter((name) => SCRIPTS_NAMES.includes(name)),
+        [],
+      );
+    }
+  });
+
+  it('an @input member without a description generates no prompt, never an empty argument description', async () => {
+    const library = scriptLibraryProvider();
+    const corpus = 'mcp-abap://library/analytics/corpus.js';
+    const undescribed: ResourceProvider = {
+      ...library,
+      scriptInterfaces: (view) =>
+        (library.scriptInterfaces?.(view) ?? []).map((each) =>
+          each.uri !== corpus
+            ? each
+            : {
+                ...each,
+                header: {
+                  ...each.header,
+                  input: {
+                    ...each.header.input,
+                    properties: (each.header.input.properties ?? []).map(
+                      ({ name, schema }, at) => ({
+                        name,
+                        schema:
+                          at === 0
+                            ? { ...schema, description: undefined }
+                            : schema,
+                      }),
+                    ),
+                  },
+                },
+              },
+        ),
+    };
+    const prompts = promptsOf(await viewOf(fullToolSet), undescribed);
+    assert.ok(!prompts.some(({ name }) => name === 'analytics-corpus'));
+    for (const prompt of prompts) {
+      for (const { name, description } of argumentsOf(prompt)) {
+        assert.ok(
+          description !== undefined && description !== '',
+          `${prompt.name} ${name}`,
+        );
+      }
+    }
+  });
+
+  it('tiny words a tool step as a call inside a script, where a script may call that tool', async () => {
+    const view = await viewOf(tinyToolSet);
+    // tiny's scripts reach the core set by default: the where-used and the
+    // source search among them.
+    assert.ok(view.scriptTools.has('GetWhereUsed'));
+    assert.ok(view.scriptTools.has('SearchSource'));
+    assert.ok(!view.modelTools.has('GetWhereUsed'));
+    const lines = async (served: Served, set = tinyToolSet) =>
+      renderInstruction(
+        promptNamed(
+          promptsOf(await viewOf(set, served)),
+          'analytics-find-usages-script',
+        ).instruction({
+          client: 'other',
+          targets: '[{"type":"CLAS","name":"ZCL_A"}]',
+        }),
+      )
+        .split('\n')
+        .filter((line) => line.startsWith('In a script of your own'));
+    const tiny = await lines({});
+    assert.ok(
+      tiny.some((line) => line.includes('`GetWhereUsed`')),
+      tiny.join('\n'),
+    );
+    assert.ok(
+      tiny.some((line) => line.includes('`SearchSource`')),
+      tiny.join('\n'),
+    );
+    const denied = await lines({ denied: ['SearchSource'] });
+    assert.ok(
+      !denied.some((line) => line.includes('SearchSource')),
+      denied.join('\n'),
+    );
+    assert.ok(denied.some((line) => line.includes('`GetWhereUsed`')));
+    assert.deepEqual(await lines({}, fullToolSet), []);
+  });
+
+  it('a page is takeable where a step it shows names a served tool, tool hint or workaround; words alone are not', async () => {
+    const view = await viewOf(fullToolSet);
+    const links = {
+      view,
+      guidePrefix: 'mcp-abap://guide/',
+      hint: () => true,
+      workaround: () => false,
+      scriptsGuide: () => false,
+      library: undefined,
+      caller: 'model' as const,
+    };
+    const page = (steps: Parameters<typeof stepsTakeable>[1]['steps']) => ({
+      name: 'probe',
+      title: 'Probe',
+      summary: 'A probe.',
+      requires: [],
+      steps,
+    });
+    assert.equal(stepsTakeable(links, page([{ text: 'Words.' }])), false);
+    assert.equal(
+      stepsTakeable(
+        links,
+        page([{ text: 'A hint.', see: [{ hint: 'package' }] }]),
+      ),
+      true,
+    );
+    assert.equal(
+      stepsTakeable(
+        links,
+        page([
+          { text: 'A tool.', needs: [{ tool: { core: 'GetWhereUsed' } }] },
+        ]),
+      ),
+      true,
+    );
+    assert.equal(
+      stepsTakeable(
+        { ...links, hint: () => false },
+        page([{ text: 'An unserved hint.', see: [{ hint: 'package' }] }]),
+      ),
+      false,
+    );
+  });
+
+  it('a tools prompt never mentions a script, on any set and kind (owner, 2026-12-15)', async () => {
+    /** The words of `text`: its runs of letters, lower-cased. */
+    const wordsOf = (text: string): string[] => {
+      const words: string[] = [];
+      let word = '';
+      for (const c of `${text} `) {
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) word += c;
+        else if (word !== '') {
+          words.push(word.toLowerCase());
+          word = '';
+        }
+      }
+      return words;
+    };
+    const tools = new Set(TOOLS_NAMES);
+    let read = 0;
+    for (const set of Object.values(TOOL_SETS)) {
+      for (const systemType of ['onprem', 'cloud'] as const) {
+        for (const prompt of promptsOf(await viewOf(set, { systemType }))) {
+          if (!tools.has(prompt.name)) continue;
+          const args: Record<string, string> = {};
+          for (const { name } of argumentsOf(prompt)) args[name] = 'X';
+          const text = [
+            prompt.description,
+            renderInstruction(prompt.instruction(args)),
+            ...argumentsOf(prompt).map(({ description }) => description ?? ''),
+          ].join('\n');
+          read += 1;
+          const words = wordsOf(text);
+          for (const word of [
+            'script',
+            'scripts',
+            'runscript',
+            'handlerscriptrun',
+          ]) {
+            assert.ok(
+              !words.includes(word),
+              `${prompt.name}: ${word}\n${text}`,
+            );
+          }
+        }
+      }
+    }
+    assert.ok(read > 50, `${read} tools prompts read`);
   });
 });

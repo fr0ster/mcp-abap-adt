@@ -4,9 +4,9 @@
  * - **Test 1.** The prompts every binary lists per declared system type
  *   (`onprem`, `cloud`, `legacy`, none) and what their arguments complete
  *   equal `tests/fixtures/tools/listed-prompts.json`: lib's operation
- *   prompts, then the guides' catalog. Legacy lists no operation prompt;
- *   the catalog reads it as on premise and lists there only what names no
- *   ABAP tool (no tool declares legacy).
+ *   prompts, then the guides' catalog. Legacy lists none: no operation
+ *   prompt, no catalog prompt with a tool to take, and no scripts prompt
+ *   (no code runs there).
  *   `WRITE_LISTED_PROMPTS=1 npm test -- src/__tests__/unit/prompts/promptListing.test.ts`
  *   writes it first (refused under CI).
  * - **Test 2.** One `prompts/get` per prompt and value of its closed argument
@@ -72,19 +72,6 @@ const LISTED_TYPES: readonly DeclaredType[] = [
   'none',
 ];
 const TEXT_TYPES: readonly DeclaredType[] = ['onprem', 'cloud', 'none'];
-
-/** lib's operation prompts. */
-const OPERATIONS: readonly string[] = [
-  'create',
-  'get',
-  'update',
-  'delete',
-  'activate',
-  'check',
-  'unit_test',
-  'where_used',
-  'transport',
-];
 
 /** The class-include types a compact delete writes empty under the class's lock. */
 const CLASS_INCLUDES = new Set(
@@ -219,20 +206,16 @@ describe('the prompts each binary lists and answers (WRITE_LISTED_PROMPTS=1 rewr
     );
   });
 
-  it('test 1: every binary is listed on every kind; legacy lists no operation prompt, the tiny binaries the scripts prompts alone, the others some', () => {
+  it('test 1: every binary is listed on every kind; legacy lists no prompt, the tiny binaries the scripts prompts alone, the others some', () => {
     for (const systemType of LISTED_TYPES) {
       const of = listings.filter((each) => each.systemType === systemType);
       assert.equal(new Set(of.map(({ bin }) => bin)).size, 12);
       for (const { bin, prompts, toolSet } of of) {
-        // Legacy lists no operation prompt; the catalog reads it as on
-        // premise, each prompt listed where its requirements are served —
-        // there, those naming no ABAP tool (none declares legacy).
-        if (systemType === 'legacy')
-          assert.deepEqual(
-            prompts.filter(({ prompt }) => OPERATIONS.includes(prompt.name)),
-            [],
-            bin,
-          );
+        // Legacy lists no prompt: no operation prompt; no catalog tools
+        // prompt, none of its steps having a tool to take (no tool declares
+        // legacy); and no scripts prompt, since no code runs there (owner,
+        // 2026-12-15).
+        if (systemType === 'legacy') assert.deepEqual(prompts, [], bin);
         // A tiny binary's model sees no tool an operation prompt's steps
         // call, nor a tools prompt's; it sees RunScript, which the
         // catalog's scripts prompts run.

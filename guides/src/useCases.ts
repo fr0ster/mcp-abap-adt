@@ -181,8 +181,13 @@ export const USE_CASES: readonly UseCase[] = [
     requires: [WHERE_USED],
     steps: [
       {
-        text: 'List where the object is used. For many objects, run the lists in one script and write the result to a resource.',
+        text: 'List where the object is used.',
         needs: [WHERE_USED],
+      },
+      {
+        text: 'For many objects, run the lists in one script and write the result to a resource.',
+        needs: [WHERE_USED],
+        inScript: true,
       },
       {
         text: 'For one method or one routine, narrow the users down: run the corpus script over them and the call graph from its index, and keep the units that call that part.',
@@ -260,11 +265,13 @@ export const USE_CASES: readonly UseCase[] = [
         only: 'core',
         text: 'In one script: write the change, check it, then activate it together with its related objects. Stop at the first failed step: no activation after a failed write.',
         needs: [ACTIVATE_GROUP],
+        inScript: true,
       },
       {
         only: 'compact',
         text: 'In one script: lock, write the change with the lock handle, check, activate it together with its related objects, unlock. Stop at the first failed step, with no activation after a failed write, and unlock also after a failure.',
         needs: [LOCK, UPDATE, ACTIVATE_GROUP],
+        inScript: true,
       },
       {
         text: 'Run the unit tests of what you changed and of its users.',
@@ -301,6 +308,7 @@ export const USE_CASES: readonly UseCase[] = [
       },
       {
         text: 'Write each object in one script per stage, stopping at the first failure; read the activation messages when an activation fails.',
+        inScript: true,
       },
     ],
     answer:
@@ -361,24 +369,28 @@ export const USE_CASES: readonly UseCase[] = [
         text: 'In one script: start listening and wait on one session, and start the code on another, without awaiting it first; when it stops, read the stack and the variables that matter, step, then stop the debugger.',
         needs: [LISTEN, DEBUG_WAIT, TWO_KEYS],
         see: [{ scriptsGuide: true }],
+        inScript: true,
       },
       {
         only: 'core',
         text: 'Start listening and wait in one call or script, and start the code by a separate call or run, without awaiting it from the waiting one: a script with one session key cannot run it beside the wait. When it stops, read the stack and the variables that matter, step, then stop the debugger.',
         needs: [LISTEN, DEBUG_WAIT],
         unless: [TWO_KEYS],
+        inScript: true,
       },
       {
         only: 'compact',
         text: 'In one script: listen on one session and start the code on another, without awaiting it first. The listen answers a `debuggee_id`: attach to it, then read the stack and the variables that matter and step; end the debug state at the end.',
         needs: [LISTEN, ATTACH, TWO_KEYS],
         see: [{ scriptsGuide: true }],
+        inScript: true,
       },
       {
         only: 'compact',
         text: 'Listen in one call or script, and start the code by a separate call or run, without awaiting it from the listening one: a script with one session key cannot run it beside the listen. The listen answers a `debuggee_id`: attach to it, then read the stack and the variables that matter and step; end the debug state at the end.',
         needs: [LISTEN, ATTACH],
         unless: [TWO_KEYS],
+        inScript: true,
       },
       {
         text: 'Start the code with the run tools, or with a helper class when there is no tool to start it.',

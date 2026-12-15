@@ -213,3 +213,61 @@ liveSuite(['onprem', 'cloud'], 'Repository reads', () => {
     });
   });
 });
+
+/**
+ * A function group has a source — its main program, the function pool — read
+ * beside its metadata document. SAP's own group `SUSR`, read only.
+ */
+liveSuite(['onprem'], 'Function group reads', () => {
+  it('GetFunctionGroup reads the main program, its size and its metadata document', async () => {
+    const source = await liveCall('GetFunctionGroup', {
+      function_group_name: 'SUSR',
+    });
+    assert.ok(
+      succeeded('GetFunctionGroup source', source)
+        .text.toUpperCase()
+        .includes('LSUSRTOP'),
+      source.text,
+    );
+    const size = await liveCall('GetFunctionGroup', {
+      function_group_name: 'SUSR',
+      part: 'size',
+    });
+    assert.ok(
+      succeeded('GetFunctionGroup size', size).text.includes('source/main'),
+      size.text,
+    );
+    const metadata = await liveCall('GetFunctionGroup', {
+      function_group_name: 'SUSR',
+      part: 'metadata',
+    });
+    assert.ok(
+      succeeded('GetFunctionGroup metadata', metadata).text.includes('SUSR'),
+      metadata.text,
+    );
+  });
+
+  it('HandlerGet reads the function group as GetFunctionGroup does: no part its source, part metadata its document', async () => {
+    const source = await liveCall('HandlerGet', {
+      object_type: 'FUNCTION_GROUP',
+      object_name: 'SUSR',
+    });
+    assert.ok(
+      succeeded('HandlerGet FUNCTION_GROUP', source)
+        .text.toUpperCase()
+        .includes('LSUSRTOP'),
+      source.text,
+    );
+    const metadata = await liveCall('HandlerGet', {
+      object_type: 'FUNCTION_GROUP',
+      object_name: 'SUSR',
+      part: 'metadata',
+    });
+    assert.ok(
+      !succeeded('HandlerGet FUNCTION_GROUP metadata', metadata)
+        .text.toUpperCase()
+        .includes('LSUSRTOP'),
+      metadata.text,
+    );
+  });
+});

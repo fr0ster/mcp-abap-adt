@@ -62,14 +62,18 @@ const made = [];
 /** The SAP system the runs reached, where one named it. */
 let system;
 
+/** The session keys this run may use: 0 .. mcp.parallelCalls - 1. */
+const parallel = mcp.parallelCalls;
+
 /**
- * Runs the library script `name` with `input`, one level down, and answers
- * its result. A run refused or not finished ends this one with its error,
- * naming the script: the message is JSON { script, state, stopped_by?, error }.
+ * Runs the library script `name` with `input`, one level down, on session
+ * key `key`, and answers { script, args, ran } once it ended. A run refused
+ * or not finished ends this one with its error, naming the script: the
+ * message is JSON { script, state, stopped_by?, error }.
  */
-async function run(name, input) {
+async function started(name, input, key) {
   const script = `${LIBRARY}${name}.js`;
-  const answer = await mcp.call(RUN_TOOL, { script_uri: script, args: input });
+  const answer = await mcp.call(RUN_TOOL, { script_uri: script, args: input }, { session: key });
   if (answer.isError) {
     throw new Error(JSON.stringify({ script, state: 'refused', error: { message: textOf(answer) } }));
   }
@@ -84,9 +88,41 @@ async function run(name, input) {
       }),
     );
   }
+  return { script, args: input, ran };
+}
+
+/** Records a finished run in `made` and answers its result. */
+function recorded({ script, args: input, ran }) {
   if (system === undefined && typeof ran.system === 'string') system = ran.system;
   made.push({ script, args: input, answer: ran.result });
   return ran.result;
+}
+
+/** Runs the library script `name` with `input` on key 0 and answers its result. */
+async function run(name, input) {
+  return recorded(await started(name, input, 0));
+}
+
+/**
+ * Runs the scripts `runs` ([name, input] each) side by side, each on its
+ * own session key — a run holds its key until it ends, so two at once need
+ * two keys; with one key they run one after the other —, and answers their
+ * results in the order given. They are recorded in that order, whatever
+ * order they end in; when one fails, this run ends with the error of the
+ * first that failed in that order, once all have ended.
+ */
+async function runTogether(runs) {
+  const ended = await Promise.all(
+    runs.map(([name, input], at) =>
+      started(name, input, Math.min(at, parallel - 1)).then(
+        (each) => ({ each }),
+        (error) => ({ error }),
+      ),
+    ),
+  );
+  const failed = ended.find((one) => 'error' in one);
+  if (failed !== undefined) throw failed.error;
+  return ended.map(({ each }) => recorded(each));
 }
 
 /** An answer's counts: its numbers, and its objects of numbers (members by kind). */
@@ -180,8 +216,11 @@ const development = await run('development', {
   ...(args.transports === undefined ? {} : { transports: args.transports }),
 });
 const corpus = await run('corpus', { development: development.development_uri });
-const callGraph = await run('call-graph', { index: corpus.index_uri });
-const dependencyGraph = await run('dependency-graph', { index: corpus.index_uri });
+// The two graphs read the corpus alone, not each other: they run side by side.
+const [callGraph, dependencyGraph] = await runTogether([
+  ['call-graph', { index: corpus.index_uri }],
+  ['dependency-graph', { index: corpus.index_uri }],
+]);
 
 return await answer({
   label: `DEVC ${args.packages[0]} / development documentation`,

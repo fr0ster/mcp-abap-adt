@@ -25,7 +25,12 @@ import {
   FixtureServer,
   PACKAGE,
 } from './fixtures/analyticsCorpus';
-import { runScript } from './quickjsRun';
+import {
+  canonical,
+  canonicalResources,
+  inFlightTogether,
+  runScript,
+} from './quickjsRun';
 import { compactSet, viewOf } from './stand';
 
 const SETS = ['core', 'compact'] as const;
@@ -424,6 +429,94 @@ for (const set of SETS) {
           },
         );
         await failed;
+      });
+    }
+
+    for (const { name, args, label } of [
+      {
+        name: 'explain-report',
+        args: { root: ROOT },
+        label: 'PROG ZROOT / explain report',
+      },
+      {
+        name: 'document-development',
+        args: { packages: [PACKAGE] },
+        label: `DEVC ${PACKAGE} / development documentation`,
+      },
+    ]) {
+      /** Whether `call` asks for the run of `script`. */
+      const asks =
+        (script: string) =>
+        (call: { name: string; args: JsonValue }): boolean =>
+          call.name === runToolOf(set) &&
+          objectOf(call.args).script_uri === `${LIBRARY}${script}.js`;
+
+      it(`${name}: call-graph and dependency-graph run side by side, each on its own key`, async () => {
+        const { server } = await useCase(set, name, args);
+        assert.ok(
+          inFlightTogether(
+            server.calls,
+            asks('call-graph'),
+            asks('dependency-graph'),
+          ),
+          JSON.stringify(
+            server.calls
+              .filter((call) => call.name === runToolOf(set))
+              .map(({ session, start, end }) => ({ session, start, end })),
+          ),
+        );
+      });
+
+      it(`${name}: answers as one run after the other does — the same resources, the record in the same order`, async () => {
+        const together = new RunningServer(set);
+        const apart = new RunningServer(set);
+        const both = await runScript(codeOf(set, name), args, together);
+        const one = await runScript(codeOf(set, name), args, apart, 1);
+        // With one key the runs are one after the other.
+        const asked = apart.calls.filter(
+          (call) => call.name === runToolOf(set),
+        );
+        assert.ok(asked.every((call) => call.session === 0));
+        assert.equal(
+          inFlightTogether(
+            apart.calls,
+            asks('call-graph'),
+            asks('dependency-graph'),
+          ),
+          false,
+        );
+        assert.equal(
+          canonical(together.resources, both),
+          canonical(apart.resources, one),
+        );
+        assert.deepEqual(
+          canonicalResources(together.resources),
+          canonicalResources(apart.resources),
+        );
+      });
+
+      it(`${name}: a failed call-graph beside a finished dependency-graph ends it with call-graph's error, no record written`, async () => {
+        const server = new RunningServer(set, 'call-graph');
+        const failed = assert.rejects(
+          runScript(codeOf(set, name), args, server),
+          (thrown: unknown) => {
+            assert.ok(thrown instanceof Error);
+            const prefix = 'the script failed: ';
+            assert.ok(thrown.message.startsWith(prefix), thrown.message);
+            const error = objectOf(
+              JSON.parse(thrown.message.slice(prefix.length)),
+            );
+            assert.equal(error.script, `${LIBRARY}call-graph.js`);
+            assert.equal(error.state, 'failed');
+            return true;
+          },
+        );
+        await failed;
+        // dependency-graph was asked beside it and ended: no partial answer.
+        assert.ok(
+          server.ran.some((run) => run.uri === `${LIBRARY}dependency-graph.js`),
+        );
+        assert.equal(server.described(label), undefined);
       });
     }
   });

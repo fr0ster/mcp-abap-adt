@@ -26,13 +26,13 @@ API key or client login of its own. Whoever can reach it is served:
 
 - **stdio:** the client that started the process. Nothing is exposed on a
   network.
-- **HTTP / SSE:** anyone who can open a connection to the port. Each request
+- **HTTP:** anyone who can open a connection to the port. Each request
   is served with the SAP credentials that request carries (`x-sap-*` headers),
   or with a configured destination's.
 
 Access is therefore controlled where the server is reached:
 - **Bind address.** The default is `127.0.0.1`, which serves this machine only. `--host=0.0.0.0` opens all interfaces; do that only behind the measures below.
-- **Host and Origin allowlists** with DNS-rebinding protection: `--http-enable-dns-protection` with `--http-allowed-hosts` / `--http-allowed-origins` (and their `--sse-*` and YAML forms; see `docs/user-guide/CLI_OPTIONS.md`). These check the `Host` and `Origin` headers; they are not authentication.
+- **Host and Origin allowlists** with DNS-rebinding protection: `--http-enable-dns-protection` with `--http-allowed-hosts` / `--http-allowed-origins` (and their YAML forms; see `docs/user-guide/CLI_OPTIONS.md`). These check the `Host` and `Origin` headers; they are not authentication.
 - **A firewall, a reverse proxy with authentication, or a private network**, chosen by the deployer.
 
 **A destination is the operator's grant.** Over HTTP, anyone who can reach a
@@ -49,11 +49,10 @@ The server serves HTTPS when it is given a certificate and its key:
 ```bash
 mcp-abap-adt-http --host=0.0.0.0 --port=3000 --system-type=<onprem|cloud> \
   --tls-cert=/path/server.crt --tls-key=/path/server.key [--tls-ca=/path/ca.crt]
-# HTTP+SSE: mcp-abap-adt-sse takes the same --tls-* options
 ```
 
 ```yaml
-http:            # or sse:
+http:
   tls:
     cert: /path/server.crt
     key: /path/server.key
@@ -92,7 +91,7 @@ http:            # or sse:
   off later by their user (the leftover-session tools). Each file is
   deleted only once its session's logoff completed (written, and SAP answered
   it or its connection failed); a forced close exits before that, so its
-  sessions keep their files. An HTTP or SSE server writes
+  sessions keep their files. An HTTP server writes
   none and serves no leftover-session tool: it holds the sessions of many users.
   - **A runtime file is a bearer secret.** Its cookies act as that SAP user for
     as long as the session lives, locks included. On Linux and macOS the
@@ -115,8 +114,8 @@ http:            # or sse:
     unknown.
 - **State handles.** State that outlives one call — a lock, a debug session,
   a read envelope, a session resource, a script or background run — is created
-  only inside a long session and belongs to it: on stdio the process, on SSE
-  the client's SSE session, over Streamable HTTP the session `SessionOpen`
+  only inside a long session and belongs to it: on stdio the process, over
+  Streamable HTTP the session `SessionOpen`
   opens, whose `state_handle` later calls send back (a call that would create
   state without one is refused, nothing sent). The handle identifies an LLM
   session's state; ownership is the long session, never the SAP user, so two
@@ -139,7 +138,7 @@ http:            # or sse:
   An unknown task id and one of an ended session answer the same.
 - **The read buffer** (`--read-buffer`, on by default) holds, in the server
   process's memory only, the source text and class outlines the partial reads
-  fetched, per server instance (the stdio process, an SSE stream, a kept
+  fetched, per server instance (the stdio process, a kept
   Streamable HTTP instance, an embedder's instance): every call of that
   instance reads the same kept texts. A kept text is used only after SAP
   answered `304 Not Modified` to the conditional request on that read. It is
@@ -160,9 +159,9 @@ http:            # or sse:
   listed and discarded by **every caller who can reach the server**: naming
   `MCP_RESOURCE_DIR` shares its contents, and the authority to discard them,
   with all of them. Who can reach the server is its configuration — stdio one
-  user, a local HTTP or SSE server the machine's users, a published one
+  user, a local HTTP server the machine's users, a published one
   whoever it admits. Set it for stdio or a single-user container only, not
-  for an HTTP or SSE server reachable by several users (a recommendation: the
+  for an HTTP server reachable by several users (a recommendation: the
   server accepts it on every transport). Records are opened only as regular
   files of the directory's two subdirectories, never through a link, and no
   larger than the store writes. One residual is accepted: a subdirectory
@@ -188,8 +187,8 @@ that stderr out of shared logs.
 ## Deployment checklist
 
 - **stdio:** protect the machine and the destination's files.
-- **HTTP / SSE on one machine:** keep `127.0.0.1`.
-- **HTTP / SSE reachable from elsewhere:**
+- **HTTP on one machine:** keep `127.0.0.1`.
+- **HTTP reachable from elsewhere:**
   - HTTPS (`--tls-cert`/`--tls-key`);
   - DNS-rebinding protection with allowlists;
   - access restricted by a firewall or an authenticating proxy;

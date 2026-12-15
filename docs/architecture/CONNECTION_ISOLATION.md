@@ -18,27 +18,26 @@ In previous versions, the server used a global connection cache that could be ov
 
 A connection belongs to the `BaseMcpServer` instance that built it, and that instance belongs to one session or one request:
 
-- **stdio** (`@mcp-abap-adt/core`): one instance for the life of the process, serving its one destination; its connection is built at the process's start, before the MCP transport opens (the destination's one leftover session taken up, or a logon; a failure ends the process) — with `--deferred-logon` by the first tool call that needs it instead (a logon, or with `--restore-session` the leftover session taken up; a failure is that call's answer, `no_connection` when the system cannot be reached, and the next call builds again) — and kept for the instance's life: only a session SAP already lost replaces it. On stdio the user is fixed for the process: the session is renewed (refresh token, or a new login when the refresh fails) and written back by the same provider — the same user — so the leftover-session tools' caller is the destination the instance serves (matched from the process's own settings and credential, with no request to SAP), and the background-run tools' caller is the user of the session the instance keeps — every tool runs in SAP as that user. HTTP and SSE never keep a connection across credentials.
-- **SSE** (`@mcp-abap-adt/sse`): one instance per SSE connection, its credential from the `GET` that opened it.
+- **stdio** (`@mcp-abap-adt/core`): one instance for the life of the process, serving its one destination; its connection is built at the process's start, before the MCP transport opens (the destination's one leftover session taken up, or a logon; a failure ends the process) — with `--deferred-logon` by the first tool call that needs it instead (a logon, or with `--restore-session` the leftover session taken up; a failure is that call's answer, `no_connection` when the system cannot be reached, and the next call builds again) — and kept for the instance's life: only a session SAP already lost replaces it. On stdio the user is fixed for the process: the session is renewed (refresh token, or a new login when the refresh fails) and written back by the same provider — the same user — so the leftover-session tools' caller is the destination the instance serves (matched from the process's own settings and credential, with no request to SAP), and the background-run tools' caller is the user of the session the instance keeps — every tool runs in SAP as that user. HTTP never keeps a connection across credentials.
 - **HTTP (streamable)** (`@mcp-abap-adt/http`): one instance per request, or the pooled one of the open long session its `state_handle` names; either way the request's own headers give its credential, so a request never sees another request's.
 
-**State is the long session's, not the user's** (26.5.1). Each instance's long session — stdio's process, an SSE connection's session, a Streamable HTTP `SessionOpen` — has a session key of its own, and every piece of caller-visible state (locks, read envelopes, the debug session, session resources, script and background runs) is stored under it. Two sessions of one technical SAP user see nothing of each other's state; a new session inherits nothing. The SAP user still identifies a connection — a script run's own connection must authenticate as the starting session's user (`script_owner_mismatch`) — but owns nothing. Global resources (`MCP_RESOURCE_DIR`) are the one exception by design: every caller who can reach the server reads, lists and discards them.
+**State is the long session's, not the user's** (26.5.1). Each instance's long session — stdio's process, a Streamable HTTP `SessionOpen` — has a session key of its own, and every piece of caller-visible state (locks, read envelopes, the debug session, session resources, script and background runs) is stored under it. Two sessions of one technical SAP user see nothing of each other's state; a new session inherits nothing. The SAP user still identifies a connection — a script run's own connection must authenticate as the starting session's user (`script_owner_mismatch`) — but owns nothing. Global resources (`MCP_RESOURCE_DIR`) are the one exception by design: every caller who can reach the server reads, lists and discards them.
 
 Each instance has one **connection source** (`ConnectionSource`, `src/embeddable/ConnectionContext.ts`), filled by its package; per call it answers the **settings** (URL, client, authentication type, connection type -- no secret) and the **credential** (a `SourcedCredential`: the `IAuthProvider` one of the three sources made — `credentialFromDestination`, `credentialFromHeaders`, `credentialFromSapConfig` — the only credential the connection factory takes):
 
 | Package | Source | Settings | Credential |
 |:---|:---|:---|:---|
 | core (stdio) | `destinationSource` | `IDestinations.settingsFor(destination)` | `IDestinations.getProvider(destination, { signal })`, as `credentialFromDestination` |
-| http, sse | `headerSource` (`@mcp-abap-adt/lib/http-transport`) | `x-sap-url`, `x-sap-client` | built from `x-sap-jwt-token`, or `x-sap-login` and `x-sap-password`, owned by that request (http) or connection (sse) |
+| http | `headerSource` (`@mcp-abap-adt/lib/http-transport`) | `x-sap-url`, `x-sap-client` | built from `x-sap-jwt-token`, or `x-sap-login` and `x-sap-password`, owned by that request |
 | an embedder | `{ kind: 'injected', connection }` | — | the consumer's connection, used as given |
 
-A request to http or sse without credentials is answered `400`, and so is one carrying `x-mcp-destination`: destinations are served only by core, over stdio.
+A request to http without credentials is answered `400`, and so is one carrying `x-mcp-destination`: destinations are served only by core, over stdio.
 
 ### Implementation Details
 
 #### 1. A credential per destination, shared; a credential per header request, not
 
-`AuthBrokerFactory` (core) builds one broker, and one provider, for the process's destination, and hands the provider out counted (so that shutdown can wait for what is in flight). A connection built from headers has a credential of its own, built from those headers, and shares nothing: nothing is stored, shared or cached across requests (http) or connections (sse). The one exception is held state (a debug session): the connections it opened stay with it until it ends.
+`AuthBrokerFactory` (core) builds one broker, and one provider, for the process's destination, and hands the provider out counted (so that shutdown can wait for what is in flight). A connection built from headers has a credential of its own, built from those headers, and shares nothing: nothing is stored, shared or cached across requests. The one exception is held state (a debug session): the connections it opened stay with it until it ends.
 
 #### 2. Request-scoped values
 
@@ -46,15 +45,15 @@ Values that belong to one request, such as the master language of created object
 
 #### 3. Connection construction
 
-`BaseMcpServer.getConnection(signal)` resolves the source, then builds the connector in one place (`src/lib/connectionFactory.ts`) from the settings and credential, and calls `connect()` — once per credential object: kept while the source answers the same one, built anew for a new one (http, sse). stdio's source answers the same provider for the process's life, so only a session SAP already lost replaces its connection, built with that same provider. The factory builds no credential from `settings.authType`.
+`BaseMcpServer.getConnection(signal)` resolves the source, then builds the connector in one place (`src/lib/connectionFactory.ts`) from the settings and credential, and calls `connect()` — once per credential object: kept while the source answers the same one, built anew for a new one (http). stdio's source answers the same provider for the process's life, so only a session SAP already lost replaces its connection, built with that same provider. The factory builds no credential from `settings.authType`.
 
 ### Session Lifecycle
 
-1. **Session Creation**: stdio starts, a client opens an SSE connection, or an HTTP request arrives: a server instance is created (or, for HTTP, the pooled one a `state_handle` names is taken)
-2. **Source**: the destination (stdio) or the headers (http, sse) become the instance's `ConnectionSource`
-3. **Connection Creation**: stdio's launcher builds and connects the connector at the start, before the transport opens (`connectAtStart`), any failure ending the process with exit `1`; http, sse and an embedder's instance at the first tool call, which resolves the source and builds and connects it. With the connection the server makes its parameters — the responsible, the user, the system — by `@mcp-abap-adt/responsible-rules` (the servers; an embedder only when it passes the rules), once per destination
+1. **Session Creation**: stdio starts, or an HTTP request arrives: a server instance is created (or, for HTTP, the pooled one a `state_handle` names is taken)
+2. **Source**: the destination (stdio) or the headers (http) become the instance's `ConnectionSource`
+3. **Connection Creation**: stdio's launcher builds and connects the connector at the start, before the transport opens (`connectAtStart`), any failure ending the process with exit `1`; http and an embedder's instance at the first tool call, which resolves the source and builds and connects it. With the connection the server makes its parameters — the responsible, the user, the system — by `@mcp-abap-adt/responsible-rules` (the servers; an embedder only when it passes the rules), once per destination
 4. **Renewal**: a `401` is put to the credential (`rejected`); a renewed token gets the request one more attempt. A header credential is fixed: nothing renews it
-5. **The end**: on `SIGTERM`/`SIGINT`/`SIGHUP`/`SIGQUIT` (`SIGBREAK` on Windows) — and on stdio's stdin closing or a broken pipe on it, or an SSE stream closing, for that instance — every ADT session is logged off at once and the running tools interrupted, with no wait for a tool, and each logoff is let finish (`flushGoodbye()`, until SAP answered it or its transport failed); core's factory then waits for provider calls in flight and flushes its broker. Over Streamable HTTP a dropped request closes nothing: the instance ends after its work, or at its state's stop or the idle bound
+5. **The end**: on `SIGTERM`/`SIGINT`/`SIGHUP`/`SIGQUIT` (`SIGBREAK` on Windows) — and on stdio's stdin closing or a broken pipe on it, for that instance — every ADT session is logged off at once and the running tools interrupted, with no wait for a tool, and each logoff is let finish (`flushGoodbye()`, until SAP answered it or its transport failed); core's factory then waits for provider calls in flight and flushes its broker. Over Streamable HTTP a dropped request closes nothing: the instance ends after its work, or at its state's stop or the idle bound
 
 ### The stateful window and the main flow
 
@@ -65,8 +64,7 @@ answered. The server sets no tool's session stateful (`tools/stateful-sites.json
 
 **One MCP session = one connector = one main flow.** The calls of an instance that
 work on its connection run strictly one after another, whatever the client sends at
-once — the server enforces it. The shared connections are stdio's kept one and an SSE
-connection's; Streamable HTTP builds one per request. Every send on the instance's
+once — the server enforces it. The shared connection is stdio's kept one; Streamable HTTP builds one per request. Every send on the instance's
 connection is inside the order; the system lookup (`systeminformation`, once per destination)
 comes with the connection, when it is created, before any tool can use it; a background run, a listed
 long read and the debugger tools that work on the debugger's own connections are
@@ -82,7 +80,7 @@ replaces nothing. Over Streamable HTTP the held connection takes each request's 
 when SAP ended that session.
 
 - **Compact's `HandlerLock`** leaves the lock in the session until `HandlerLock` `action: unlock`
-  (the consumer's choice) where the connection lives across calls — stdio and SSE —
+  (the consumer's choice) where the connection lives across calls — stdio —
   with every call between them stateless; the instance's logoff ends it at the
   latest. Over Streamable HTTP the lock is taken inside a long session (`SessionOpen`;
   without one it is refused `long_session_required`, nothing sent) and is its state: a request on
@@ -94,7 +92,7 @@ when SAP ended that session.
 - **A tool call cannot be cancelled**: it ends with its result or with the session.
   A client's cancel aborts nothing — a queued call keeps its place, a running one
   runs to its end; no logoff, no new session. When the client closes its connection
-  (stdio's stdin, an SSE stream) and at the process shutdown, the instance's sessions
+  (stdio's stdin) and at the process shutdown, the instance's sessions
   are logged off at once and its calls interrupted — nothing waits for a running tool
   or a request in flight; over Streamable HTTP a dropped request closes nothing.
 - **A reopen only when SAP lost the session**: stdio's source answers the same
@@ -106,7 +104,7 @@ when SAP ended that session.
 ### Benefits
 
 1. **Security**: no data leakage between clients: nothing about a connection is global
-2. **Multi-Tenancy**: over http and sse, clients may connect to different SAP systems at once, each with its own headers
+2. **Multi-Tenancy**: over http, clients may connect to different SAP systems at once, each with its own headers
 3. **One login**: stdio's destination logs in through its one provider, whose logins are serialised
 
 ## Example Flow

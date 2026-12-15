@@ -103,7 +103,7 @@ The exporter's own paths take the host's git credentials and restrictions as opt
 - `abapGitEndpoints` — the approved git endpoints, as `BaseMcpServer`'s: a call whose remote
   is one of them, or one of its trusted aliases, goes to SAP with that endpoint's credential; any
   other goes without one. As at `BaseMcpServer`, a remote the request context carries comes
-  first (`x-abapgit-*` on a request of the server's own HTTP or SSE transport, when the exporter
+  first (`x-abapgit-*` on a request of the server's own HTTP transport, when the exporter
   is called inside one); without one, this list. Checked once, at construction: an
   entry that cannot be an endpoint throws `ApprovedEndpointError` naming its place
   (`abapGitEndpoints: endpoint <n>`), never a value.
@@ -369,7 +369,7 @@ migration from the 26.2.0 option — is in
 
 **Resource providers (26.6.0).** `resourceProviders` (read-only resources under a URI prefix of their own) are served on `registerOnServer()` and `getHandlerEntries()`: `ListResources` lists them after the store's resources, `ReadResource` reads them, a provider `script` entry runs by its URI as `script_uri`, and none is written or discarded. Each path asks the providers with its own `ProviderView`, built from the tools it registers or hands out. Without a store (and without `scriptRuns`), `ListResources` and `ReadResource` are served for the providers alone. `createRegistry()` carries the access decision's predicate (`accessMay()`) for a server's view. See [the embedder's guide](../../src/embeddable/docs/ARCHITECTURE.md).
 
-**Instructions and native resources (26.6.0).** `instructions()` answers the text to pass as `instructions` to your `McpServer` (`instructionsFor('core', resourceProviders)`). `registerNativeResources(server, transport)`, after `registerOnServer(server, …)` and before the server connects, adds the protocol's `resources/list` and `resources/read`, answered as `ListResources` and `ReadResource` answer on that registration — each only where its tool is registered; on `stdio` inside the server's session, on `http` and `sse` the providers' entries alone. See [the embedder's guide](../../src/embeddable/docs/ARCHITECTURE.md) and [Guides and the script library](../user-guide/GUIDES_AND_LIBRARY.md).
+**Instructions and native resources (26.6.0).** `instructions()` answers the text to pass as `instructions` to your `McpServer` (`instructionsFor('core', resourceProviders)`). `registerNativeResources(server, transport)`, after `registerOnServer(server, …)` and before the server connects, adds the protocol's `resources/list` and `resources/read`, answered as `ListResources` and `ReadResource` answer on that registration — each only where its tool is registered; on `stdio` inside the server's session, on `http` the providers' entries alone. See [the embedder's guide](../../src/embeddable/docs/ARCHITECTURE.md) and [Guides and the script library](../user-guide/GUIDES_AND_LIBRARY.md).
 
 **Resources (26.5.2).** When `scriptRuns.owner` has an `IResourceStore` (`owner.resources`, from
 `@mcp-abap-adt/lib/resources`), every path serves `ReadResource`, `WriteResource`, `WriteScript`

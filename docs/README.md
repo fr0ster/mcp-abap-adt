@@ -39,7 +39,7 @@ Complete installation instructions for different platforms and environments.
 Documentation for end users: configuration, usage, and available tools.
 
 - `CLIENT_CONFIGURATION.md` - How to configure MCP clients to connect to the server
-- `AUTHENTICATION.md` - The three stdio authentications, destinations, service key locations, the HTTP/SSE headers, what a client sees when a call fails, and the abapGit remotes' credentials (approved endpoints, any git host over HTTPS)
+- `AUTHENTICATION.md` - The three stdio authentications, destinations, service key locations, the HTTP headers, what a client sees when a call fails, and the abapGit remotes' credentials (approved endpoints, any git host over HTTPS)
 - Configurator (auto-config): `@mcp-abap-adt/configurator` (repo: `mcp-abap-adt-conf`)
 - `AVAILABLE_TOOLS.md` - Complete list of available MCP tools and their descriptions
 - `CLI_OPTIONS.md` - Complete command-line options reference

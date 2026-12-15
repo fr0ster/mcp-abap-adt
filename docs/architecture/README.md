@@ -9,7 +9,7 @@ The repository holds twenty-five npm packages (not npm workspaces; each is built
 | Directory | Package | Role |
 |---|---|---|
 | `src/` (root) | `@mcp-abap-adt/lib` | Handlers, handler groups, configuration, auth, connection factory — everything an embedding server needs |
-| `server-runtime/` | `@mcp-abap-adt/server-runtime` | The launch code of every server, no command of its own: the stdio launcher, `StdioServer` and the destination layer (`/stdio`, `/stdio/server`, `/auth`), the Streamable HTTP launcher and server (`/http`, `/http/server`), the HTTP+SSE launcher and server (`/sse`, `/sse/server`); installed with every server package |
+| `server-runtime/` | `@mcp-abap-adt/server-runtime` | The launch code of every server, no command of its own: the stdio launcher, `StdioServer` and the destination layer (`/stdio`, `/stdio/server`, `/auth`), the Streamable HTTP launcher and server (`/http`, `/http/server`); installed with every server package |
 | `server/` | `@mcp-abap-adt/core` | The `mcp-abap-adt` command: its bin and its version; its exports re-export server-runtime's stdio paths |
 | `background-runs-memory/` | `@mcp-abap-adt/background-runs-memory` | The in-memory store of background runs (`IBackgroundRuns` of lib); every server package depends on it, and server-runtime's launchers create it |
 | `script-runs/` | `@mcp-abap-adt/script-runs` | Script runs (26.2.0): the runner — a model's JavaScript program over QuickJS in a child process under Node's permission model —, its launch, the in-memory store (`IScriptRuns` of lib) and `scriptRunOwner`; every server package depends on it, and server-runtime's launchers create the owner (Node 22.13 or later) |
@@ -17,11 +17,11 @@ The repository holds twenty-five npm packages (not npm workspaces; each is built
 | `script-library/` | `@mcp-abap-adt/script-library` | The script library (`mcp-abap://library/…`): one `ResourceProvider` of lib serving ready scripts (core and compact versions, from `scripts/`, shipped as the generated `src/shipped.ts`) and one catalog per group, filtered by the server's provider view |
 | `responsible-rules/` | `@mcp-abap-adt/responsible-rules` | The rules that make a connection's responsible, user and system from its `systeminformation` (`SystemContextRules` of lib), and the system type the binaries require; every server package depends on it, and server-runtime's launchers pass them; lib applies none |
 | `compact-readonly-entries/`, `compact-modify/` | `@mcp-abap-adt/compact-readonly-entries`, `@mcp-abap-adt/compact-modify` | The two halves of the compact tool set |
-| `http/`, `sse/` | `@mcp-abap-adt/http`, `@mcp-abap-adt/sse` | The `mcp-abap-adt-http` and `mcp-abap-adt-sse` commands: their bins and versions; their exports re-export server-runtime's http and sse paths |
-| `compact/`, `compact-http/`, `compact-sse/` | `@mcp-abap-adt/compact`, `compact-http`, `compact-sse` | The compact commands: server-runtime's launcher of each transport with the compact tool list |
-| `core-ro/`, `http-ro/`, `sse-ro/` | `@mcp-abap-adt/core-ro`, `http-ro`, `sse-ro` | The read-only commands (`mcp-abap-adt-ro`, `-http-ro`, `-sse-ro`): server-runtime's launcher of each transport with the read-only tool set |
-| `tiny/`, `tiny-ro/`, `tiny-http/`, `tiny-http-ro/` | `@mcp-abap-adt/tiny`, `tiny-ro`, `tiny-http`, `tiny-http-ro` | The tiny commands (`mcp-abap-adt-tiny`, `-tiny-ro` on stdio; `-tiny-http`, `-tiny-http-ro` on Streamable HTTP; no SSE): server-runtime's launcher with the core or core-ro tools under a fixed model ceiling (`tinyToolSet` and its siblings of lib), so the model sees the script runs and resources only |
-| `compact-ro/`, `compact-http-ro/`, `compact-sse-ro/` | `@mcp-abap-adt/compact-ro`, `compact-http-ro`, `compact-sse-ro` | The read-only compact commands: server-runtime's launcher of each transport with the compact half that changes nothing |
+| `http/` | `@mcp-abap-adt/http` | The `mcp-abap-adt-http` command: its bin and version; its exports re-export server-runtime's http paths |
+| `compact/`, `compact-http/` | `@mcp-abap-adt/compact`, `compact-http` | The compact commands: server-runtime's launcher of each transport with the compact tool list |
+| `core-ro/`, `http-ro/` | `@mcp-abap-adt/core-ro`, `http-ro` | The read-only commands (`mcp-abap-adt-ro`, `-http-ro`): server-runtime's launcher of each transport with the read-only tool set |
+| `tiny/`, `tiny-ro/`, `tiny-http/`, `tiny-http-ro/` | `@mcp-abap-adt/tiny`, `tiny-ro`, `tiny-http`, `tiny-http-ro` | The tiny commands (`mcp-abap-adt-tiny`, `-tiny-ro` on stdio; `-tiny-http`, `-tiny-http-ro` on Streamable HTTP): server-runtime's launcher with the core or core-ro tools under a fixed model ceiling (`tinyToolSet` and its siblings of lib), so the model sees the script runs and resources only |
+| `compact-ro/`, `compact-http-ro/` | `@mcp-abap-adt/compact-ro`, `compact-http-ro` | The read-only compact commands: server-runtime's launcher of each transport with the compact half that changes nothing |
 
 The binary fixes the tool set (19.0.0): there is no `--exposition`. See
 [Handlers Management](../user-guide/HANDLERS_MANAGEMENT.md).
@@ -34,7 +34,7 @@ A process that loads two copies of `lib` splits it: the server enters a request 
 and the handlers read the other, so a compact create was refused with
 `system_context_missing`. 19.1.0 did that when a wrapper and
 its former base were installed globally in one command (`compact` with `core`, `http-ro`
-with `http`, `compact-sse-ro` with `sse`, …): each wrapper depended on its base, a binary
+with `http`, `compact-http-ro` with `http`, …): each wrapper depended on its base, a binary
 package, and npm placed the base at the global root with its own `lib` (measured, #303).
 
 What made the second copy was **a binary package depending on another binary package**.
@@ -84,7 +84,6 @@ broken install) instead of letting it surface as a refused tool call.
 A binary is its transport, each reading its own parameter table:
 - **StdioServer** — `mcp-abap-adt` (`server-runtime/src/stdio/launcher.ts`, `@mcp-abap-adt/core`), standard input/output for MCP clients
 - **StreamableHttpServer** — `mcp-abap-adt-http` (`server-runtime/src/http/launcher.ts`, `@mcp-abap-adt/http`)
-- **SseServer** — `mcp-abap-adt-sse` (`server-runtime/src/sse/launcher.ts`, `@mcp-abap-adt/sse`)
 
 ### Embedding the handlers
 

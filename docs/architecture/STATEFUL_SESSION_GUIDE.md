@@ -44,7 +44,7 @@ reach into the connection's session.
 - **The long session, on every transport** (since 26.5.1): every call runs in a long session,
   and every piece of state a call creates and the next call uses — a lock, a batch, a debug
   session, a read envelope, a session resource, a script or background run — is that session's:
-  on stdio the process, on SSE the client's SSE session, over Streamable HTTP the session
+  on stdio the process, over Streamable HTTP the session
   `SessionOpen` opens. Each long session has a session key (128 random bits, never shown, never
   reused); the stores keep the state under it, and a new session inherits nothing, whatever its
   SAP user. Over Streamable HTTP a call that would create state without a long session's
@@ -63,7 +63,7 @@ reach into the connection's session.
   instance's connection is in the order; a background run, a listed long read and the
   debugger tools that work on the debugger's own connections are outside it.
 - **Compact `HandlerLock` → `HandlerUpdate { lock_handle }` → `HandlerLock` `action: unlock`**: on
-  stdio and SSE, where the connection lives across calls, the lock stays in the
+  stdio, where the connection lives across calls, the lock stays in the
   session between the calls — the consumer's choice. Every call between them is
   stateless; the `UNLOCK` reaches the lock's context. A session may hold locks of several objects at
   once; a second lock of the same object is SAP's to refuse, and that refusal reaches the caller as
@@ -98,7 +98,7 @@ reach into the connection's session.
   runs. Each long session is its own instance
   with its own handle; the model keeps its handles (no list tool).
 - **A tool call cannot be cancelled**: a client's cancel aborts nothing — the call
-  runs to its end; no logoff, no new session. The client's close (stdio, SSE) and the
+  runs to its end; no logoff, no new session. The client's close (stdio) and the
   process shutdown log the instance's sessions off at once — the locks go with them —
   and interrupt its calls; over Streamable HTTP a dropped request closes nothing.
 - **A reopen only when SAP lost the session**: stdio keeps its connection for the

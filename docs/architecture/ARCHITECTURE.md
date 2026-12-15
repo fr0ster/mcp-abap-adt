@@ -101,13 +101,13 @@ This allows `IAdtObject<TConfig, TState>` to provide a uniform CRUD interface ac
 
 ---
 
-### 2.3 Request credentials (HTTP/SSE headers)
+### 2.3 Request credentials (HTTP headers)
 
 | Attribute | Value |
 |:---|:---|
 | **Responsibility** | Turns the connection headers of a request into a `ConnectionSource`: settings and a credential |
 | **Where** | `src/lib/credentialSources.ts` (`credentialFromHeaders`), `src/lib/httpTransport/headerSource.ts` (`headerSource`, `headerContext`, the two `400` sentences) — `@mcp-abap-adt/lib/http-transport` |
-| **Runtime role** | The only credential `@mcp-abap-adt/http` (per request) and `@mcp-abap-adt/sse` (per SSE connection, from its opening `GET`) take; stdio has no request headers |
+| **Runtime role** | The only credential `@mcp-abap-adt/http` (per request) takes; stdio has no request headers |
 
 | Method | Headers |
 |:---|:---|
@@ -161,7 +161,7 @@ The server calls `getProvider(destination)` and hands the provider to the connec
 | **Runtime role** | Built by the broker for a destination; the connector calls its four methods |
 | **Dependencies** | `@mcp-abap-adt/interfaces-auth`, `-auth-sap`, `-utils`, `axios`, `express`, `open` |
 
-core (stdio) supports three authentications, each served by one handler (`server-runtime/src/stdio/auth/handlers/`); `jwt` / `none` is refused — a token you hold is http's and sse's `x-sap-jwt-token` header (`TokenAuthProvider.fixed`):
+core (stdio) supports three authentications, each served by one handler (`server-runtime/src/stdio/auth/handlers/`); `jwt` / `none` is refused — a token you hold is http's `x-sap-jwt-token` header (`TokenAuthProvider.fixed`):
 
 | Authentication | `SAP_AUTH_TYPE` / `SAP_GRANT_TYPE` | Provider |
 |:---|:---|:---|
@@ -239,7 +239,7 @@ Each step accumulates results in `TState`, providing full audit trail of the ope
 |:---|:---|
 | **Responsibility** | MCP protocol adapter -- translates MCP tool calls into ADT client operations |
 | **Runtime role** | Primary application entry point; one composition root per binary |
-| **Packages** | `@mcp-abap-adt/server-runtime` (`server-runtime/`, no command): the launch code of the three transports; `@mcp-abap-adt/core` (`server/`, `mcp-abap-adt`: stdio), `@mcp-abap-adt/http` (`http/`, `mcp-abap-adt-http`: Streamable HTTP), `@mcp-abap-adt/sse` (`sse/`, `mcp-abap-adt-sse`: HTTP+SSE), each its bin and version over the runtime, on `@mcp-abap-adt/lib`, `@mcp-abap-adt/background-runs-memory`, `@mcp-abap-adt/script-runs` and `@mcp-abap-adt/responsible-rules`; the compact and `-ro` packages are one call each of the runtime's `main` of their transport with another tool set (Composition Roots below) — and the four tiny packages (`tiny`, `tiny-ro`, `tiny-http`, `tiny-http-ro`: the core or core-ro set under a fixed model ceiling) — sixteen binaries in all, none depending on another |
+| **Packages** | `@mcp-abap-adt/server-runtime` (`server-runtime/`, no command): the launch code of the two transports; `@mcp-abap-adt/core` (`server/`, `mcp-abap-adt`: stdio), `@mcp-abap-adt/http` (`http/`, `mcp-abap-adt-http`: Streamable HTTP), each its bin and version over the runtime, on `@mcp-abap-adt/lib`, `@mcp-abap-adt/background-runs-memory`, `@mcp-abap-adt/script-runs` and `@mcp-abap-adt/responsible-rules`; the compact and `-ro` packages are one call each of the runtime's `main` of their transport with another tool set (Composition Roots below) — and the four tiny packages (`tiny`, `tiny-ro`, `tiny-http`, `tiny-http-ro`: the core or core-ro set under a fixed model ceiling) — sixteen binaries in all, none depending on another |
 | **Dependencies** | All packages above + `@modelcontextprotocol/sdk`, `zod`; `@mcp-abap-adt/auth-broker` and `@mcp-abap-adt/auth-stores` are `server-runtime`'s dependencies, so every server installs them, and only its stdio paths (`/stdio`, `/stdio/server`, `/auth`) load them |
 
 #### The three packages and their connection sources
@@ -252,7 +252,7 @@ interface ConnectionSource {
   resolve(signal: AbortSignal): Promise<{ settings: SapConfig; credential: SourcedCredential; systemContext? }>;
 }
 type Source =
-  | { kind: 'built'; source: ConnectionSource }        // core: a destination; http, sse: the headers
+  | { kind: 'built'; source: ConnectionSource }        // core: a destination; http: the headers
   | { kind: 'injected'; connection: AbapConnection };  // embedded: the consumer's, used as given
 ```
 
@@ -260,7 +260,6 @@ type Source =
 |:---|:---|:---|
 | core (stdio) | `destinationSource(destination, factory)`: `settingsFor`, `getProvider(destination, { signal })`, `systemContextFor` | kept for the instance's life: `getProvider` answers the same provider for the process (the user is fixed; the session is renewed and written back by that provider); replaced only when SAP already lost the session, built with that same provider |
 | http | `headerSource(req.headers)` per request, on a new instance or the pooled one its `state_handle` names | one per request |
-| sse | `headerSource` of the `GET` that opened the connection | one per SSE connection |
 | embedder | `{ kind: 'injected', connection }` (a `BaseMcpServer` subclass's) | the consumer's, never connected or wrapped |
 
 **Where a configuration enters the type system.** Input from outside the type system is checked
@@ -269,14 +268,13 @@ where it is read; past that point nothing checks again what the type proves:
 | Source | Where it enters | Who checks |
 |:---|:---|:---|
 | stdio destination: its means, its URL sources, the start parameters | `AuthBrokerFactory.readSettings` | the server, before any connection opens: an RFC destination states one address, its client and language and no URL (`checkDestinationStatement`, `DestinationAddressRefusal`) |
-| HTTP / SSE: `x-sap-*` headers | `credentialFromHeaders` | the server: `x-sap-url` required; the result is an `ISapHttpConfig` |
+| HTTP: `x-sap-*` headers | `credentialFromHeaders` | the server: `x-sap-url` required; the result is an `ISapHttpConfig` |
 | embedder: a typed `SapConfig` (`setConfigOverride`, `createAbapConnection`, the exported factories) | the embedder's code | the embedder: an embedder that reads configuration from outside the type system (an env file, the environment, YAML) validates it before it builds an `ISapConfig`, narrowed on `connectionType`, a literal of its shape; the server uses it as typed |
 | embedder: an injected `IAbapConnection` / `freshConnection` | the embedder's code | the embedder; `getBaseUrl()` is read as typed — `undefined` over RFC, then the injecting host's `system` identifies the system of its background runs |
 
 The dependency rule is a test (`src/__tests__/unit/packages/dependencyRule.test.ts`): the published
-lib and the http and sse packages declare and reach no broker, stores or `interfaces-auth-broker`;
-`server-runtime` declares them and only its stdio paths reach them; http and sse never reach each
-other; no binary package depends on another (`packageSet.test.ts`), and `lib` is a peer of every
+lib and the http package declare and reach no broker, stores or `interfaces-auth-broker`;
+`server-runtime` declares them and only its stdio paths reach them; no binary package depends on another (`packageSet.test.ts`), and `lib` is a peer of every
 package below the binaries — see [One `lib` per server process](README.md#one-lib-per-server-process-1920).
 
 #### The stateful window and the main flow
@@ -311,7 +309,7 @@ work on its connection run strictly one after another (`BaseMcpServer.enterMainF
 in the registered tool wrapper). The next waits until the previous settled, with no
 timeout. **A tool call cannot be cancelled**: it ends with its result or with the
 session — a client's cancel aborts nothing, a queued call keeps its place. When the
-client closes its connection (stdio's stdin, an SSE stream) and at the process
+client closes its connection (stdio's stdin) and at the process
 shutdown, the running calls are interrupted, the queued ones never start, and every
 connection the instance owns is logged off at once (`closeInstance`, `logOffAtOnce`):
 nothing waits for a running tool or a request in flight — the logoff releases the locks,
@@ -340,13 +338,13 @@ because they work on a connection of their own: a background run, a listed long 
 (its fresh connection) and the debugger tools, whose SAP work is on the debugger's own connections (every `Debug*`, `AmdpDebug*` and `HandlerDebug*` tool; the `MemorySnapshot*` tools read the instance's connection and stay in the flow) (`src/lib/debugger/ownConnectionTools.ts`). The flow
 is entered after the connection is ready, so concurrent callers still share one
 `connect()`; once in the flow, a queued call checks its connection again (`isStaleBuilt`): when the call ahead found the session lost, it gives the spent connection back and takes the replacement before its tool runs, so only the call that met the loss fails (it is not replayed). Over Streamable HTTP the held connection takes each request's credential (`CurrentCredential`: a renewed token, a new basic pair — the same user) in the same SAP session; only a session SAP ended replaces it. On stdio the instance's connection is born at the process's start, before the transport opens (`StdioServer.connectAtStart` → `bornAtStart` → `buildConnection`): the destination's one leftover session taken up (`resumedSession`; with none or several, a logon), so no call is in the flow then; there is no resume tool. The list and the logoff take no turn: neither touches the instance's connection. The connections that are shared this way are stdio's kept one and an
-SSE connection's; Streamable HTTP builds one per request. A connection's **parameters** — the
+Streamable HTTP builds one per request. A connection's **parameters** — the
 responsible and master system a create fills, which also name the debugger's request user and a
 background run's caller — are made once, together with the connection, per destination (the
 resolved credential and its target system — URL, client, wire —, not the session): on stdio at the
 start (`bornAtStart`, or the leftover session's file), a failure ending the process before the
 transport opens — with `--deferred-logon` at the first tool call that builds the connection
-(`getConnection`, `birthEntry` with `--restore-session`), a failure that call's answer; on SSE once per stream, on Streamable HTTP when the pooled instance's connection is
+(`getConnection`, `birthEntry` with `--restore-session`), a failure that call's answer; on Streamable HTTP when the pooled instance's connection is
 created (`buildConnection` → `requireSystem`), a failure that call's answer — the connection ends
 and nothing is kept, so the next call that creates one asks again. Never after a tool: **no tool
 runs twice**. The lookup (`systeminformation`, through the resolver the host passes; none by
@@ -364,7 +362,7 @@ keeps its parameters (`destinationSystems`), known per credential object and tar
 injected connection has them made by its first call (`systemBeforeTool`), inside the main flow.
 
 - **Compact's `HandlerLock`** keeps the lock across calls until `HandlerLock` `action: unlock` —
-  the consumer's choice — where the connection lives across calls (stdio, SSE): the
+  the consumer's choice — where the connection lives across calls (stdio): the
   lock's ABAP context stays in the session (its `sap-contextid` cookie is kept), the
   calls between run stateless and outside it, and the `UNLOCK` reaches it. At the
   latest the instance's logoff ends it: a logoff releases the session's locks. Over
@@ -376,29 +374,29 @@ injected connection has them made by its first call (`systemBeforeTool`), inside
   `HandlerSession` `action: 'close'` —, the idle bound) or until SAP ends the session.
 - **A tool call cannot be cancelled.** A client's cancel aborts nothing: the call
   runs to its end; nothing is logged off and no session is reopened. The client's
-  close (stdio, SSE) and the process shutdown are what end a running tool: its
+  close (stdio) and the process shutdown are what end a running tool: its
   sessions logged off at once.
 - **A reopen only when SAP already lost the session.** stdio keeps its connection
   for the instance's life; http builds one per request (a pooled instance too, from
-  that request's headers), sse one per SSE connection.
+  that request's headers).
 - **On stdio the caller is the kept session's user.** The user is fixed for the
   process: the session is renewed (refresh token, or a new login when the refresh
   fails) and written back — the same user — so the caller of the background-run tools
   is always the user of the session the instance keeps — every tool runs in SAP as that
   user — and the caller of the leftover-session tools is the destination the process
-  serves. HTTP and SSE never keep a connection across
+  serves. HTTP never keeps a connection across
   credentials, and keep no runtime session file: the leftover-session tools are stdio's
-  (one http or sse server holds the sessions of many users).
+  (one http server holds the sessions of many users).
 
 #### Composition Roots
 
-`server-runtime/src/stdio/launcher.ts` (core), `server-runtime/src/http/launcher.ts` and `server-runtime/src/sse/launcher.ts` wire each
+`server-runtime/src/stdio/launcher.ts` (core), `server-runtime/src/http/launcher.ts` wire each
 binary. Each `main({ toolSet, program, version, packageName })` takes the tools as a `ToolSet`
 (`@mcp-abap-adt/lib/tool-set`) and nothing else of them, and the binary fixes it: the full
-bins pass `fullToolSet`, the read-only packages (`core-ro/`, `http-ro/`, `sse-ro/`)
-`fullReadOnlyToolSet`, the compact packages (`compact/`, `compact-http/`, `compact-sse/`)
+bins pass `fullToolSet`, the read-only packages (`core-ro/`, `http-ro/`)
+`fullReadOnlyToolSet`, the compact packages (`compact/`, `compact-http/`)
 `compactToolSetOf` with the two halves' entry builders, and the read-only compact ones
-(`compact-ro/`, `compact-http-ro/`, `compact-sse-ro/`) `compactReadOnlyToolSetOf` with the read-only
+(`compact-ro/`, `compact-http-ro/`) `compactReadOnlyToolSetOf` with the read-only
 half — so the four sets share every transport's behaviour:
 
 ```
@@ -412,7 +410,7 @@ main({ toolSet, program, version, packageName })
   │                                                   //   both halves, debug tools, background runs, ...
   ├── a background-run store only if toolSet.backgroundRuns
   ├── core only: AuthBrokerFactory                    // the destination, the startup check
-  └── StdioServer | StreamableHttpServer | SseServer
+  └── StdioServer | StreamableHttpServer
 ```
 
 #### Handler Architecture
@@ -500,7 +498,6 @@ saying how a call of it behaves in batch mode: "Recordable: …", "When <argumen
 |:---|:---|:---|:---|:---|
 | stdio | core | `StdioServer` | Kept while the destination's provider is the same | Single persistent session |
 | HTTP | http | `StreamableHttpServer` | Per request, from its headers | Stateless outside a long session; state only inside one (`SessionOpen`), its pooled instance reached by `state_handle` |
-| SSE | sse | `SseServer` | Per connection, from its opening `GET` | Map by session ID |
 
 All transports extend `BaseMcpServer` which handles handler registration, connection context management, and per-request context injection.
 
@@ -514,7 +511,7 @@ routed by the pool to that session's instance and checked by the long session al
 [architecture](../../src/embeddable/docs/ARCHITECTURE.md#streamablehttpserver-mcp-abap-adthttp).
 
 **The long session and its key (26.5.1).** Every instance serves calls in a long session: stdio's
-process, an SSE connection's session, a Streamable HTTP pooled instance from its `SessionOpen` to
+process, a Streamable HTTP pooled instance from its `SessionOpen` to
 its `SessionClose` or idle bound, an embedder's instance. When it begins the instance takes a
 session key (`SessionKey`, 128 random bits, never shown to a caller, never reused) from the
 host's one live-key registry (`LiveSessionKeys`, `src/lib/state/sessionKeys.ts`, handed to every
@@ -546,14 +543,13 @@ the lock SAP's text is the authority its hash is compared with.
 | Host | Owner | Lifetime |
 |:---|:---|:---|
 | stdio | one buffer, made at start | the process |
-| SSE | one per SSE connection's instance | the connection |
 | Streamable HTTP | one per pooled instance, made with it (the routing server holds none); a call reads through it only while its instance holds state at the call's start — in practice, inside a long session (`readBufferOnlyWhileHolding`) | the kept instance: a long session's calls on one `state_handle`; a one-request call reads whole, with no class metadata request, as in 26.0.0 |
 | embedder | the embedder: one `InstanceReadBuffer` per long session, its scope (`buffer.scope(<session key>)`) handed to every instance of the session as `BaseMcpServer`'s `readBuffer` (or to every call as `HandlerContext.readBuffer`); absent, no buffer | the long session, whatever instances and connections its calls use |
 
 - **One scope per instance, or the session's.** A call reads through `HandlerContext.readBuffer`:
   in the binaries the instance's buffer under the instance's one scope
   (`BaseMcpServer.readBufferScope`, keyed by the instance itself), so every call of an instance
-  reads the same kept texts — a kept Streamable HTTP instance (a long session), an SSE stream, the
+  reads the same kept texts — a kept Streamable HTTP instance (a long session), the
   stdio process; for an embedder the session's scope it hands each instance
   (`BaseMcpServer`'s `readBufferScope` option), so the instances a session builds per request,
   each with its own connection, share what the session kept. Within a long session a renewed
@@ -566,7 +562,7 @@ the lock SAP's text is the authority its hash is compared with.
   optional, and `DEFAULT_READ_BUFFER_MB` is gone); a bound in megabytes (`--read-buffer-mb`; an
   entry weighs its text, key and `ETag` × 2 bytes plus 256) drops the entries used longest ago
   first. In the binaries the bound is per instance: N instances
-  (SSE connections, kept HTTP instances) hold up to N times it. `--read-buffer=false` gives the hosts
+  (kept HTTP instances) hold up to N times it. `--read-buffer=false` gives the hosts
   `false`: none. An embedder's bound is its session buffer's (`maxMegabytes`), shared by the
   session's scopes in it.
 
@@ -765,7 +761,7 @@ graph TD
     SAP["SAP ABAP System<br/>(ADT REST API)"]
 
     Client -->|"MCP protocol<br/>(stdio/http/sse)"| Proxy
-    Client -->|"MCP protocol<br/>(stdio/http/sse)"| Server
+    Client -->|"MCP protocol<br/>(stdio/http)"| Server
     Proxy -->|"Authenticated HTTP"| Server
     Server --> Registry
     Registry --> Handlers
@@ -813,7 +809,7 @@ The system has three distinct IoC boundaries:
 
 | Boundary | What is Inverted | Composition Point |
 |:---|:---|:---|
-| **Auth** | The credential a connector presents | the instance's `ConnectionSource` answers it (an `IAuthProvider`): `AuthBrokerFactory.getProvider` (core) or the headers (http, sse); the connector never builds one |
+| **Auth** | The credential a connector presents | the instance's `ConnectionSource` answers it (an `IAuthProvider`): `AuthBrokerFactory.getProvider` (core) or the headers (http); the connector never builds one |
 | **Transport** | HTTP communication with SAP | `AdtClient` constructor receives `IAbapConnection` |
 | **Handlers** | Tool behavior per transport/mode | `CompositeHandlersRegistry` receives `IHandlerGroup[]` |
 
@@ -829,10 +825,10 @@ The system has three distinct IoC boundaries:
 6. Assembles the registry of the tool set it is given (`registryOf(toolSet, transport, served, denied)`: the transport, whether the data tools are served, the denied actions)
 7. Starts `StdioServer` with `destinationSource`
 
-`server-runtime/src/http/launcher.ts` and `server-runtime/src/sse/launcher.ts` refuse a second copy of `lib` the same way, read their configuration, assemble the
-registry of the tool set they are given and start their server; neither has a broker, a store
-or a login. `compact/`, `compact-http/` and `compact-sse/` are each one call of the runtime's
-`main` of their transport with the compact tool set; the six `-ro` packages one call each with a read-only set.
+`server-runtime/src/http/launcher.ts` refuses a second copy of `lib` the same way, reads its configuration, assembles the
+registry of the tool set it is given and starts its server; it has a broker, a store
+or a login. `compact/` and `compact-http/` are each one call of the runtime's
+`main` of their transport with the compact tool set; the four `-ro` packages one call each with a read-only set.
 
 No other file in the system creates concrete cross-package dependencies.
 
@@ -886,9 +882,8 @@ An embedder that has its own connection hands it to `HandlerExporter` (`register
 
 Each binary reads its own parameter table through lib's machinery (`src/lib/config/authParameters.ts`):
 `CORE_PARAMETERS` (`server-runtime/src/stdio/config/coreParameters.ts`: the destination, browser and login rows),
-`HTTP_PARAMETERS` (`server-runtime/src/http/config/httpParameters.ts`) and `SSE_PARAMETERS`
-(`server-runtime/src/sse/config/sseParameters.ts`), each beside lib's shared rows (`--conf`,
-`--system-type`; `--state-idle-minutes` and the TLS rows in http and sse — stdio has no idle bound
+and `HTTP_PARAMETERS` (`server-runtime/src/http/config/httpParameters.ts`), each beside lib's shared rows (`--conf`,
+`--system-type`; `--state-idle-minutes` and the TLS rows in http — stdio has no idle bound
 and refuses it as a removed parameter), and the tool set's removed `--exposition`. A table gives:
 - CLI arguments, environment variables and YAML keys (`--conf <path>`; configuration only, a secret-looking key is refused); CLI beats env beats YAML
 - the help text, the `--conf` template and the YAML validation
@@ -964,7 +959,7 @@ registers one.
 |:---|:---|:---|
 | Local development with Claude Code | Main server | stdio |
 | Team deployment on BTP | Main server + proxy | HTTP |
-| Read-only monitoring | Read-only server (`mcp-abap-adt-http-ro` / `-sse-ro`) | HTTP/SSE |
+| Read-only monitoring | Read-only server (`mcp-abap-adt-http-ro`) | HTTP |
 | Custom IDE integration | Main server (as npm dependency) | Embedded via `HandlerExporter` |
 | Multi-system landscape | Main server + proxy (multi-destination) | HTTP |
 
@@ -1028,17 +1023,17 @@ For troubleshooting:
 ### 7.4 Strengths
 
 - **Strict interface isolation** prevents accidental coupling between packages
-- **Three authentications over stdio** -- basic, SNC, JWT with browser login -- and a JWT you hold in the HTTP and SSE headers, covering on-premise through BTP cloud
+- **Three authentications over stdio** -- basic, SNC, JWT with browser login -- and a JWT you hold in the HTTP headers, covering on-premise through BTP cloud
 - **Operation chain model** provides atomic, auditable CRUD sequences with automatic lock/unlock
 - **Exposition control** enables deployment profiles (read-only, full CRUD; the single-step lock / write / unlock flow is the compact binaries' since 19.0.0)
-- **Transport flexibility** (stdio, HTTP, SSE) adapts to different client architectures
+- **Transport flexibility** (stdio, Streamable HTTP) adapts to different client architectures
 - **22+ ABAP object types** with uniform interface -- broad coverage with consistent API
 
 ### 7.5 Risks
 
 | Risk | Mitigation |
 |:---|:---|
-| A login racing another for the callback port | stdio serves one destination per process, whose provider serializes its own logins; http and sse log nobody in |
+| A login racing another for the callback port | stdio serves one destination per process, whose provider serializes its own logins; http logs nobody in |
 | Large handler count (~150 tools) may overwhelm AI model context | the `-ro` and compact binaries serve shorter lists |
 | XML parsing of ADT responses is fragile across SAP versions | `fast-xml-parser` with per-object-type parsers; integration tests validate against real systems |
 | Service key files stored on filesystem | Configurable directory; `unsafe` flag controls file vs. in-memory storage |

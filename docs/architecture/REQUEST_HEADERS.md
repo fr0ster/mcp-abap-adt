@@ -586,7 +586,7 @@ The kept pairs live in an `AdtHeaderPairs` owner the host creates and hands to i
 (`adtHeaderPairs` option of `BaseMcpServer`, exported from
 `@mcp-abap-adt/lib/embeddable` with its port type `AdtHeaderPort`). Pass every instance the same
 `new AdtHeaderPairs()` to share what one learned; without it each instance keeps its own. The
-library's Streamable HTTP and SSE servers create one per process and share it between their
+library's Streamable HTTP server creates one per process and shares it between its
 instances; the stdio server's one instance keeps its own.
 
 adt-clients' `enableAcceptCorrection` is gone (interfaces-adt 20): drop it.

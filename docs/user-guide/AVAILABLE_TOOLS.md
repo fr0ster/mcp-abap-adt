@@ -14,13 +14,13 @@ Generated from the tool definitions the server builds (not from docs).
 
 The binary fixes its tool set (19.0.0); there is no `--exposition`.
 
-- `readonly` -> [Read-Only Group](#read-only-group): `mcp-abap-adt` (and `-http`, `-sse`). The read-only binaries (`mcp-abap-adt-ro`, `-http-ro`, `-sse-ro`) serve a set of their own, listed exactly in [AVAILABLE_TOOLS_READONLY.md](AVAILABLE_TOOLS_READONLY.md): this group, the system and search tools, the background-run tools of the long reads, and on stdio the leftover-session list — none of the run tools (`RuntimeRunClass`, `RuntimeRunProgram`, `RuntimeCreateProfilerTraceParameters`) or the leftover-session logoff, which change the system
-- `high` -> [High-Level Group](#high-level-group): `mcp-abap-adt`, `-http`, `-sse`
-- `debug` -> [Debug Group](#debug-group): `mcp-abap-adt`, `-http`, `-sse`; no `-ro` binary
-- every stdio binary -> [Session Group](#session-group) (leftover SAP sessions of an ended process: list, and in the full binaries logoff). No http or sse binary serves them: such a server holds the sessions of many users and writes no session file
-- every Streamable HTTP binary (`-http`, `-http-ro`, `-tiny-http`, `-tiny-http-ro`) -> [Streamable HTTP Binaries](#streamable-http-binaries): the optional `state_handle` argument on every tool, and the long session (`SessionOpen`, `SessionClose`). No stdio or SSE binary serves these
+- `readonly` -> [Read-Only Group](#read-only-group): `mcp-abap-adt` (and `-http`). The read-only binaries (`mcp-abap-adt-ro`, `-http-ro`) serve a set of their own, listed exactly in [AVAILABLE_TOOLS_READONLY.md](AVAILABLE_TOOLS_READONLY.md): this group, the system and search tools, the background-run tools of the long reads, and on stdio the leftover-session list — none of the run tools (`RuntimeRunClass`, `RuntimeRunProgram`, `RuntimeCreateProfilerTraceParameters`) or the leftover-session logoff, which change the system
+- `high` -> [High-Level Group](#high-level-group): `mcp-abap-adt`, `-http`
+- `debug` -> [Debug Group](#debug-group): `mcp-abap-adt`, `-http`; no `-ro` binary
+- every stdio binary -> [Session Group](#session-group) (leftover SAP sessions of an ended process: list, and in the full binaries logoff). No http binary serves them: such a server holds the sessions of many users and writes no session file
+- every Streamable HTTP binary (`-http`, `-http-ro`, `-tiny-http`, `-tiny-http-ro`) -> [Streamable HTTP Binaries](#streamable-http-binaries): the optional `state_handle` argument on every tool, and the long session (`SessionOpen`, `SessionClose`). No stdio binary serves these
 - read envelopes (collect independent read calls under an `envelope_handle`, send them together, get every result by its number; see [BATCH_MODE.md](BATCH_MODE.md#envelopes-in-the-core-binaries)): `CreateReadEnvelope`, `ExecuteReadEnvelope`, `DiscardReadEnvelope` and `ListReadEnvelopes`, in every binary on this page; each read an envelope admits declares the optional `envelope_handle` and its description ends with one sentence about it. Compact batch mode (`HandlerBatch`) is the compact binaries'. The debugger batch of the full binaries is in the [Debug Group](#debug-group): `DebugBatchBegin`, `DebugBatchEnd`, and `DebugBatchAnswers`, which reads its answers
-- compact -> [the compact package](../../compact/README.md): `mcp-abap-adt-compact` and `mcp-abap-adt-compact-ro` (and `-compact-http`, `-compact-sse`, each with its `-ro`)
+- compact -> [the compact package](../../compact/README.md): `mcp-abap-adt-compact` and `mcp-abap-adt-compact-ro` (and `-compact-http`, with its `-ro`)
 
 ## Structured answers
 
@@ -6537,10 +6537,10 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 <a id="streamable-http-binaries"></a>
 ## Streamable HTTP Binaries
 
-`mcp-abap-adt-sse` (SSE) serves the tools of `mcp-abap-adt` without `ListLeftoverSessions`, `LogoffLeftoverSession`, which are stdio's only. `mcp-abap-adt-http` (Streamable HTTP) serves the same tools, and beside them:
+`mcp-abap-adt-http` (Streamable HTTP) serves the tools of `mcp-abap-adt` without `ListLeftoverSessions`, `LogoffLeftoverSession`, which are stdio's only, and beside them:
 
-- **The `state_handle` argument.** On `mcp-abap-adt-http` (Streamable HTTP) every tool declares one more, optional argument, `state_handle` (string): "The state_handle SessionOpen (compact HandlerSession open) answered: the call runs inside that long session, on the server instance that holds its state. Without it the call runs on a new instance, and a call that would create state (a lock, a batch, a debug session, a read envelope, a resource, a run) is refused." A tool whose own schema declares `state_handle` (the debugger tools) keeps its own declaration, required where it is required. No stdio or SSE binary declares it; the parameters listed per tool on this page are the stdio ones, without it.
-- **The long session:** `SessionOpen`, `SessionClose`, served by no stdio or SSE binary. Their parameters below are the ones `mcp-abap-adt-http` registers, `state_handle` included.
+- **The `state_handle` argument.** On `mcp-abap-adt-http` (Streamable HTTP) every tool declares one more, optional argument, `state_handle` (string): "The state_handle SessionOpen (compact HandlerSession open) answered: the call runs inside that long session, on the server instance that holds its state. Without it the call runs on a new instance, and a call that would create state (a lock, a batch, a debug session, a read envelope, a resource, a run) is refused." A tool whose own schema declares `state_handle` (the debugger tools) keeps its own declaration, required where it is required. No stdio binary declares it; the parameters listed per tool on this page are the stdio ones, without it.
+- **The long session:** `SessionOpen`, `SessionClose`, served by no stdio binary. Their parameters below are the ones `mcp-abap-adt-http` registers, `state_handle` included.
 
 <a id="sessionopen-streamable-http"></a>
 ### SessionOpen (Streamable HTTP)

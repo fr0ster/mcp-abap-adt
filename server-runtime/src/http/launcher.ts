@@ -108,7 +108,7 @@ export function httpHelp(
   const program = options.program ?? 'mcp-abap-adt-http';
   return generateHelp(httpParameters(toolSet, program), {
     description:
-      "  MCP server for SAP ABAP systems via ADT, over Streamable HTTP: credentials only from\n  each request's x-sap-* headers. stdio (destinations, logins) is mcp-abap-adt, SSE\n  mcp-abap-adt-sse; a binary is its transport.",
+      "  MCP server for SAP ABAP systems via ADT, over Streamable HTTP: credentials only from\n  each request's x-sap-* headers. stdio (destinations, logins) is mcp-abap-adt; a\n  binary is its transport.",
     sections: [
       toolSet.toolsHelp('http'),
       HELP_SECTIONS,
@@ -220,7 +220,7 @@ export async function launch(
     stateLogger: stderrStateLogger,
     host: config.host,
     port: config.port,
-    // As stated: `false` gives SSE streams; absent, the server's default.
+    // As stated: `false` gives event streams; absent, the server's default.
     enableJsonResponse: config.httpJsonResponse,
     path: config.httpPath,
     logger: noopLogger,

@@ -182,9 +182,8 @@ function parameterLines(schema, heading = '**Parameters:**') {
 /**
  * The page's Streamable HTTP section: what `-compact-http` and
  * `-compact-http-ro` serve beside their stdio sets — taken from lib's
- * `streamableHttpSurface`, the registration the HTTP server uses — and that
- * the SSE binaries serve none of it. One section for both: they add the same
- * tools (checked).
+ * `streamableHttpSurface`, the registration the HTTP server uses. One
+ * section for both: they add the same tools (checked).
  */
 function httpSection(surfaces) {
   const names = (surface) =>
@@ -202,9 +201,9 @@ function httpSection(surfaces) {
     ...new Set(surfaces.flatMap((surface) => surface.stdioOnly)),
   ];
   let md = `## ${HTTP_HEADING}\n\n`;
-  md += `${list(surfaces.map((s) => s.binaries.sse))} (SSE) serve the tools of ${list(surfaces.map((s) => s.binaries.stdio))}${stdioOnly.length === 0 ? '' : ` without ${list(stdioOnly)}, which are stdio's only`}. ${list(surfaces.map((s) => s.binaries.http))} (Streamable HTTP) serve the same tools, and beside them:\n\n`;
-  md += `- **The \`state_handle\` argument.** Every tool they serve declares one more, optional argument, \`state_handle\` (string): "${first.stateHandleWords}" A tool whose own schema declares \`state_handle\` (the debugger tools) keeps its own declaration, required where it is required. No stdio or SSE binary declares it; the parameters listed per tool above are the stdio ones, without it.\n`;
-  md += `- **The long session:** ${list(first.sessionTools.map((tool) => tool.name))}, served by no stdio or SSE binary. Its parameters below are the ones these binaries register, \`state_handle\` included.\n\n`;
+  md += `${list(surfaces.map((s) => s.binaries.http))} (Streamable HTTP) serve the tools of ${list(surfaces.map((s) => s.binaries.stdio))}${stdioOnly.length === 0 ? '' : ` without ${list(stdioOnly)}, which are stdio's only`}, and beside them:\n\n`;
+  md += `- **The \`state_handle\` argument.** Every tool they serve declares one more, optional argument, \`state_handle\` (string): "${first.stateHandleWords}" A tool whose own schema declares \`state_handle\` (the debugger tools) keeps its own declaration, required where it is required. No stdio binary declares it; the parameters listed per tool above are the stdio ones, without it.\n`;
+  md += `- **The long session:** ${list(first.sessionTools.map((tool) => tool.name))}, served by no stdio binary. Its parameters below are the ones these binaries register, \`state_handle\` included.\n\n`;
   for (const tool of first.sessionTools) {
     md += `### ${tool.name} (Streamable HTTP)\n\n`;
     md += `**Description:** ${tool.description}\n\n`;
@@ -225,13 +224,13 @@ function page(entries, surfaces) {
   md +=
     '- Debugger verbs: `@mcp-abap-adt/compact`, served by the write binaries always, by no `-ro` binary\n';
   md +=
-    '- Leftover-session tools: `@mcp-abap-adt/lib`, on stdio only (`mcp-abap-adt-compact`, `mcp-abap-adt-compact-ro`): the list and the logoff in both; no `-compact-http` or `-compact-sse` binary serves them\n';
+    '- Leftover-session tools: `@mcp-abap-adt/lib`, on stdio only (`mcp-abap-adt-compact`, `mcp-abap-adt-compact-ro`): the list and the logoff in both; no `-compact-http` binary serves them\n';
   md +=
     '- Background-run tools: `@mcp-abap-adt/lib`, in every compact binary: they read the long reads called with `background: true` (without it a long read answers its result in the call), and in the write binaries a `HandlerProfileRun` called with `background: true`\n';
   md +=
     "- Batch mode: `HandlerBatch` of `@mcp-abap-adt/lib`, in every compact binary, on every transport. Every other tool's description, as the server lists it, ends with one sentence saying how a call of it behaves in batch mode: recordable, recordable for the arguments it names, or run outside batch mode; the descriptions on this page are the tools' own, without it ([Batch Mode](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/BATCH_MODE.md))\n";
   md +=
-    '- Commands: `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`) serves every tool under Tools; `mcp-abap-adt-compact-ro` (`@mcp-abap-adt/compact-ro`) the read-only half, the background-run tools and the leftover-session list and logoff. `-compact-sse` and `-compact-sse-ro` serve the same without the leftover-session tools; `-compact-http` and `-compact-http-ro` the same, with what [Streamable HTTP Binaries](#streamable-http-binaries) adds\n\n';
+    '- Commands: `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`) serves every tool under Tools; `mcp-abap-adt-compact-ro` (`@mcp-abap-adt/compact-ro`) the read-only half, the background-run tools and the leftover-session list and logoff. `-compact-http` and `-compact-http-ro` serve the same without the leftover-session tools, with what [Streamable HTTP Binaries](#streamable-http-binaries) adds\n\n';
   md += '## How it works\n\n';
   md +=
     'One tool per OPERATION, with the object in `object_type`: `HandlerCreate` with\n';

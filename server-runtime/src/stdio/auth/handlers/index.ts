@@ -4,7 +4,7 @@
  * docs' table and a test; nothing else. `jwt` / `none` (a token you hold) is
  * not one: it is refused like any authentication not here, and the
  * refusal says where it went — the `x-sap-jwt-token` header of
- * `mcp-abap-adt-http` / `mcp-abap-adt-sse`.
+ * `mcp-abap-adt-http`.
  */
 
 import { UnsupportedAuthenticationError } from '../destinationFailure';

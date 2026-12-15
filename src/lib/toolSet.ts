@@ -2,7 +2,7 @@
  * `@mcp-abap-adt/lib/tool-set` — what a server serves, as an input of its
  * launcher.
  *
- * core's, http's and sse's `main({ toolSet, program, version })` take a
+ * core's and http's `main({ toolSet, program, version })` take a
  * `ToolSet` and nothing else of the tools: everything a launcher does —
  * options, credentials, cancellation, failures, shutdown — is its transport's,
  * the same for any set.
@@ -13,32 +13,32 @@
  * `--enable-data-tools` (`MCP_ENABLE_DATA_TOOLS`, `enable-data-tools`), off by
  * default (SAP API Policy FAQ v1.3, Q33; the customer decides), handed to
  * `groups` as {@link ServedTools}. There are four sets, one per kind of
- * binary, each served on stdio, Streamable HTTP and SSE:
+ * binary, each served on stdio and Streamable HTTP:
  *
  * | Set | Binaries | Tools |
  * |---|---|---|
- * | {@link fullToolSet} | `mcp-abap-adt`, `-http`, `-sse` | readonly (with system and search), high, debug, background runs, the debugger batch; on stdio the leftover-session list and logoff; on Streamable HTTP `SessionOpen`, `SessionClose` |
- * | {@link fullReadOnlyToolSet} | `mcp-abap-adt-ro`, `-http-ro`, `-sse-ro` | readonly (with system and search), background runs of the long reads; on stdio the leftover-session list and logoff; on Streamable HTTP `SessionOpen`, `SessionClose` |
- * | `compactToolSetOf` | `mcp-abap-adt-compact`, `-compact-http`, `-compact-sse` | the compact readonly and modify halves, the compact debugger, background runs, `HandlerBatch`, `HandlerDebugBatch`; on stdio the leftover-session list and logoff; on Streamable HTTP `HandlerSession` |
- * | `compactReadOnlyToolSetOf` | `mcp-abap-adt-compact-ro`, `-compact-http-ro`, `-compact-sse-ro` | the compact readonly half, background runs of the long reads, `HandlerBatch`; on stdio the leftover-session list and logoff; on Streamable HTTP `HandlerSession` |
+ * | {@link fullToolSet} | `mcp-abap-adt`, `-http` | readonly (with system and search), high, debug, background runs, the debugger batch; on stdio the leftover-session list and logoff; on Streamable HTTP `SessionOpen`, `SessionClose` |
+ * | {@link fullReadOnlyToolSet} | `mcp-abap-adt-ro`, `-http-ro` | readonly (with system and search), background runs of the long reads; on stdio the leftover-session list and logoff; on Streamable HTTP `SessionOpen`, `SessionClose` |
+ * | `compactToolSetOf` | `mcp-abap-adt-compact`, `-compact-http` | the compact readonly and modify halves, the compact debugger, background runs, `HandlerBatch`, `HandlerDebugBatch`; on stdio the leftover-session list and logoff; on Streamable HTTP `HandlerSession` |
+ * | `compactReadOnlyToolSetOf` | `mcp-abap-adt-compact-ro`, `-compact-http-ro` | the compact readonly half, background runs of the long reads, `HandlerBatch`; on stdio the leftover-session list and logoff; on Streamable HTTP `HandlerSession` |
  *
  * **The tiny sets** ({@link tinyToolSet}, {@link tinyReadOnlyToolSet} on
  * stdio; {@link tinyHttpToolSet}, {@link tinyHttpReadOnlyToolSet} on
- * Streamable HTTP; no SSE binary) are core's and core-ro's sets under a fixed
+ * Streamable HTTP) are core's and core-ro's sets under a fixed
  * model ceiling (`modelCeiling`): the model sees only the script-run and
  * resource tools — and on Streamable HTTP the long session — whatever allow
  * and deny say; scripts reach the set under allow / deny.
  *
  * **The leftover-session tools are stdio's**: the
  * runtime session files exist for stdio, where the process serves one user.
- * An http or sse server holds many sessions of different users: it writes no
+ * An http server holds many sessions of different users: it writes no
  * session file, and none of its binaries lists a leftover-session tool — the
  * transport a set is served on is the one dimension beside the kind.
  *
  * **The long-session tools are Streamable HTTP's**: its instances last one
  * request each unless they hold state, and the model keeps one — with its SAP
- * connection — by opening a long session. stdio and SSE keep their instance
- * between calls, and none of their binaries lists a session tool. Every kind
+ * connection — by opening a long session. stdio keeps its instance between
+ * calls, and none of its binaries lists a session tool. Every kind
  * serves it, the `-ro` ones included: it changes nothing in the system.
  *
  * No `-ro` set serves the debugger or a run of code; each serves the
@@ -255,14 +255,10 @@ function accessOptionsOf(
 export interface StreamableHttpSurface {
   /** Which kind of binary serves the set. */
   readonly kind: BinaryKind;
-  /**
-   * The set's binaries on each transport; `sse` is `undefined` for a kind
-   * with no SSE binary (tiny).
-   */
+  /** The set's binaries on each transport. */
   readonly binaries: {
     readonly stdio: string;
     readonly http: string;
-    readonly sse: string | undefined;
   };
   /**
    * The tools only Streamable HTTP serves (the long session), in
@@ -311,8 +307,6 @@ export function streamableHttpSurface(
     binaries: {
       stdio: BINARIES.stdio[toolSet.kind].bin,
       http: BINARIES.http[toolSet.kind].bin,
-      // A kind with no SSE binary has none to name.
-      sse: binaryOf('sse', toolSet.kind)?.bin,
     },
     sessionTools: http
       .filter((entry) => !stdio.has(entry.toolDefinition.name))
@@ -332,7 +326,7 @@ const servesLeftoverSessions = (transport: ServedTransport): boolean =>
 /**
  * The long session is Streamable HTTP's: its instances last one request each
  * unless they hold state, and the model keeps one by opening a long session.
- * stdio and SSE keep their instance between calls.
+ * stdio keeps its instance between calls.
  */
 const servesLongSession = (transport: ServedTransport): boolean =>
   transport === 'http';
@@ -408,8 +402,8 @@ const COMPACT_DEBUG_BATCH_LINE =
   "the debugger batch: HandlerDebugBatch (action 'begin', 'end', 'answers') — calls at the stopped ABAP debuggee or the AMDP break recorded, sent together in one envelope, answered by number";
 
 /**
- * The object-oriented tool set of `mcp-abap-adt`, `mcp-abap-adt-http` and
- * `mcp-abap-adt-sse`: readonly (with system and search), high, debug and the
+ * The object-oriented tool set of `mcp-abap-adt` and `mcp-abap-adt-http`:
+ * readonly (with system and search), high, debug and the
  * background runs; on stdio the leftover-session list and logoff.
  */
 export const fullToolSet: ToolSet = {
@@ -472,9 +466,8 @@ export const fullToolSet: ToolSet = {
 };
 
 /**
- * The read-only object-oriented tool set of `mcp-abap-adt-ro`,
- * `mcp-abap-adt-http-ro` and `mcp-abap-adt-sse-ro`: readonly (with system and
- * search) and the background runs of its long reads; on stdio the
+ * The read-only object-oriented tool set of `mcp-abap-adt-ro` and
+ * `mcp-abap-adt-http-ro`: readonly (with system and search) and the background runs of its long reads; on stdio the
  * leftover-session list. Nothing in it changes the system (the owner's
  * decision): no high, no debugger, no run of a class or a program, no trace
  * schedule, no leftover-session logoff.
@@ -686,8 +679,8 @@ export interface CompactHalves {
 export type CompactReadOnlyHalf = Pick<CompactHalves, 'readOnly' | 'data'>;
 
 /**
- * The compact tool set of `mcp-abap-adt-compact`, `-compact-http` and
- * `-compact-sse`, composed of the two halves' entry builders: both halves in
+ * The compact tool set of `mcp-abap-adt-compact` and `-compact-http`,
+ * composed of the two halves' entry builders: both halves in
  * one group, the four debugger tools, the background-run tools beside the
  * run tool and, on stdio, every leftover-session tool — and no search, so the list is
  * short by construction.
@@ -756,8 +749,8 @@ export function compactToolSetOf(halves: CompactHalves): ToolSet {
 }
 
 /**
- * The read-only compact tool set of `mcp-abap-adt-compact-ro`,
- * `-compact-http-ro` and `-compact-sse-ro`: the half that changes nothing
+ * The read-only compact tool set of `mcp-abap-adt-compact-ro` and
+ * `-compact-http-ro`: the half that changes nothing
  * (`compactReadOnlyEntries` of `@mcp-abap-adt/compact-readonly-entries`); on
  * stdio the leftover-session list; the background runs of its long reads.
  * No modify half, no debugger, no leftover-session logoff, no run of code.
@@ -830,7 +823,7 @@ export function readOnlyToolNames(): ReadonlySet<string> {
     data: () => [],
   });
   for (const set of [fullReadOnlyToolSet, compactReadOnly]) {
-    for (const transport of ['stdio', 'http', 'sse'] as const) {
+    for (const transport of ['stdio', 'http'] as const) {
       for (const group of set.groups(
         noConnectionContext(),
         transport,

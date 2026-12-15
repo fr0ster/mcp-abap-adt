@@ -150,8 +150,8 @@ AUTHENTICATIONS (exactly three; a .env or service key stating another is refused
     snc     SAP_AUTH_TYPE=snc              RFC only, no user, no password
     jwt     SAP_AUTH_TYPE=jwt, SAP_GRANT_TYPE=authorization_code   browser login
   A token you hold (SAP_GRANT_TYPE=none) is not served over stdio: send it in the
-  x-sap-jwt-token header to mcp-abap-adt-http or mcp-abap-adt-sse, or create the
-  session with mcp-auth.
+  x-sap-jwt-token header to mcp-abap-adt-http, or create the session with
+  mcp-auth.
 
 SAP CONNECTION (.env file; secrets and the session live here, never in YAML):
 
@@ -235,8 +235,8 @@ SAP CONNECTION (.env file; secrets and the session live here, never in YAML):
                                    refuses if so (a start without take-over always asks). First
                                    found: the destination's .env; the environment
 
-  Streamable HTTP and SSE are served by mcp-abap-adt-http (@mcp-abap-adt/http) and
-  mcp-abap-adt-sse (@mcp-abap-adt/sse), with credentials from each request's x-sap-* headers.
+  Streamable HTTP is served by mcp-abap-adt-http (@mcp-abap-adt/http), with credentials
+  from each request's x-sap-* headers.
 
 GENERATING A .ENV:
   Install the CLI: npm install -g @mcp-abap-adt/auth-broker-cli
@@ -278,7 +278,7 @@ EXAMPLES:
 }
 
 /**
- * core's help: its own table (no HTTP or SSE option), the set's TOOLS
+ * core's help: its own table (no HTTP option), the set's TOOLS
  * section, the environment. A sibling command (`mcp-abap-adt-ro`,
  * `mcp-abap-adt-compact`, `mcp-abap-adt-compact-ro`) passes its own set and
  * name.
@@ -291,8 +291,8 @@ export function coreHelp(
   return generateHelp(coreParameters(toolSet, program), {
     description:
       '  MCP server for SAP ABAP systems via ADT (ABAP Development Tools), over stdio:\n' +
-      '  one destination through the auth broker. Streamable HTTP is mcp-abap-adt-http,\n' +
-      '  SSE mcp-abap-adt-sse; a binary is its transport.',
+      '  one destination through the auth broker. Streamable HTTP is mcp-abap-adt-http;\n' +
+      '  a binary is its transport.',
     sections: [toolSet.toolsHelp('stdio'), V2_HELP_SECTIONS, examples(program)],
   });
 }

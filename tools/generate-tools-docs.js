@@ -427,8 +427,8 @@ function loadToolsFromHandlers() {
 }
 
 /**
- * The tools a read-only binary serves (`mcp-abap-adt-ro`, `-http-ro`,
- * `-sse-ro`): `fullReadOnlyToolSet` of the build on stdio, in the set's
+ * The tools a read-only binary serves (`mcp-abap-adt-ro`, `-http-ro`):
+ * `fullReadOnlyToolSet` of the build on stdio, in the set's
  * order, each with the parameters it takes there, filed under the
  * read-only level.
  */
@@ -703,26 +703,25 @@ const HTTP_HEADING = 'Streamable HTTP Binaries';
  * registers (`streamableHttpSurface` of the build).
  */
 function stateHandleRule(surface) {
-  return `On \`${surface.binaries.http}\` (Streamable HTTP) every tool declares one more, optional argument, \`state_handle\` (string): "${surface.stateHandleWords}" A tool whose own schema declares \`state_handle\` (the debugger tools) keeps its own declaration, required where it is required. No stdio or SSE binary declares it; the parameters listed per tool on this page are the stdio ones, without it.`;
+  return `On \`${surface.binaries.http}\` (Streamable HTTP) every tool declares one more, optional argument, \`state_handle\` (string): "${surface.stateHandleWords}" A tool whose own schema declares \`state_handle\` (the debugger tools) keeps its own declaration, required where it is required. No stdio binary declares it; the parameters listed per tool on this page are the stdio ones, without it.`;
 }
 
 /**
  * The Streamable HTTP section of a page: what the set's HTTP binary serves
  * beside its stdio set — taken from `streamableHttpSurface` of the build,
- * the registration the HTTP server uses — and that its SSE binary serves
- * none of it.
+ * the registration the HTTP server uses.
  */
 function httpSectionMarkdown(surface) {
-  const { stdio, http, sse } = surface.binaries;
+  const { stdio, http } = surface.binaries;
   const without =
     surface.stdioOnly.length === 0
       ? ''
       : ` without ${surface.stdioOnly.map((name) => `\`${name}\``).join(', ')}, which are stdio's only`;
   let md = `<a id="${anchorFromHeading(HTTP_HEADING)}"></a>\n`;
   md += `## ${HTTP_HEADING}\n\n`;
-  md += `\`${sse}\` (SSE) serves the tools of \`${stdio}\`${without}. \`${http}\` (Streamable HTTP) serves the same tools, and beside them:\n\n`;
+  md += `\`${http}\` (Streamable HTTP) serves the tools of \`${stdio}\`${without}, and beside them:\n\n`;
   md += `- **The \`state_handle\` argument.** ${stateHandleRule(surface)}\n`;
-  md += `- **The long session:** ${surface.sessionTools.map((tool) => `\`${tool.name}\``).join(', ')}, served by no stdio or SSE binary. Their parameters below are the ones \`${http}\` registers, \`state_handle\` included.\n\n`;
+  md += `- **The long session:** ${surface.sessionTools.map((tool) => `\`${tool.name}\``).join(', ')}, served by no stdio binary. Their parameters below are the ones \`${http}\` registers, \`state_handle\` included.\n\n`;
   for (const tool of surface.sessionTools) {
     md += `<a id="${anchorFromHeading(`${tool.name} (Streamable HTTP)`)}"></a>\n`;
     md += `### ${tool.name} (Streamable HTTP)\n`;
@@ -778,13 +777,13 @@ function generateMarkdown(tools, surface, listedPrompts) {
 
   md += `## Handler Sets\n\n`;
   md += `The binary fixes its tool set (19.0.0); there is no \`--exposition\`.\n\n`;
-  md += `- \`readonly\` -> [Read-Only Group](#read-only-group): \`mcp-abap-adt\` (and \`-http\`, \`-sse\`). The read-only binaries (\`mcp-abap-adt-ro\`, \`-http-ro\`, \`-sse-ro\`) serve a set of their own, listed exactly in [AVAILABLE_TOOLS_READONLY.md](AVAILABLE_TOOLS_READONLY.md): this group, the system and search tools, the background-run tools of the long reads, and on stdio the leftover-session list — none of the run tools (\`RuntimeRunClass\`, \`RuntimeRunProgram\`, \`RuntimeCreateProfilerTraceParameters\`) or the leftover-session logoff, which change the system\n`;
-  md += `- \`high\` -> [High-Level Group](#high-level-group): \`mcp-abap-adt\`, \`-http\`, \`-sse\`\n`;
-  md += `- \`debug\` -> [Debug Group](#debug-group): \`mcp-abap-adt\`, \`-http\`, \`-sse\`; no \`-ro\` binary\n`;
-  md += `- every stdio binary -> [Session Group](#session-group) (leftover SAP sessions of an ended process: list, and in the full binaries logoff). No http or sse binary serves them: such a server holds the sessions of many users and writes no session file\n`;
-  md += `- every Streamable HTTP binary (\`-http\`, \`-http-ro\`, \`-tiny-http\`, \`-tiny-http-ro\`) -> [${HTTP_HEADING}](#${anchorFromHeading(HTTP_HEADING)}): the optional \`state_handle\` argument on every tool, and the long session (${surface.sessionTools.map((tool) => `\`${tool.name}\``).join(', ')}). No stdio or SSE binary serves these\n`;
+  md += `- \`readonly\` -> [Read-Only Group](#read-only-group): \`mcp-abap-adt\` (and \`-http\`). The read-only binaries (\`mcp-abap-adt-ro\`, \`-http-ro\`) serve a set of their own, listed exactly in [AVAILABLE_TOOLS_READONLY.md](AVAILABLE_TOOLS_READONLY.md): this group, the system and search tools, the background-run tools of the long reads, and on stdio the leftover-session list — none of the run tools (\`RuntimeRunClass\`, \`RuntimeRunProgram\`, \`RuntimeCreateProfilerTraceParameters\`) or the leftover-session logoff, which change the system\n`;
+  md += `- \`high\` -> [High-Level Group](#high-level-group): \`mcp-abap-adt\`, \`-http\`\n`;
+  md += `- \`debug\` -> [Debug Group](#debug-group): \`mcp-abap-adt\`, \`-http\`; no \`-ro\` binary\n`;
+  md += `- every stdio binary -> [Session Group](#session-group) (leftover SAP sessions of an ended process: list, and in the full binaries logoff). No http binary serves them: such a server holds the sessions of many users and writes no session file\n`;
+  md += `- every Streamable HTTP binary (\`-http\`, \`-http-ro\`, \`-tiny-http\`, \`-tiny-http-ro\`) -> [${HTTP_HEADING}](#${anchorFromHeading(HTTP_HEADING)}): the optional \`state_handle\` argument on every tool, and the long session (${surface.sessionTools.map((tool) => `\`${tool.name}\``).join(', ')}). No stdio binary serves these\n`;
   md += `- read envelopes (collect independent read calls under an \`envelope_handle\`, send them together, get every result by its number; see [BATCH_MODE.md](BATCH_MODE.md#envelopes-in-the-core-binaries)): \`CreateReadEnvelope\`, \`ExecuteReadEnvelope\`, \`DiscardReadEnvelope\` and \`ListReadEnvelopes\`, in every binary on this page; each read an envelope admits declares the optional \`envelope_handle\` and its description ends with one sentence about it. Compact batch mode (\`HandlerBatch\`) is the compact binaries'. The debugger batch of the full binaries is in the [Debug Group](#debug-group): \`DebugBatchBegin\`, \`DebugBatchEnd\`, and \`DebugBatchAnswers\`, which reads its answers\n`;
-  md += `- compact -> [the compact package](../../compact/README.md): \`mcp-abap-adt-compact\` and \`mcp-abap-adt-compact-ro\` (and \`-compact-http\`, \`-compact-sse\`, each with its \`-ro\`)\n\n`;
+  md += `- compact -> [the compact package](../../compact/README.md): \`mcp-abap-adt-compact\` and \`mcp-abap-adt-compact-ro\` (and \`-compact-http\`, with its \`-ro\`)\n\n`;
 
   if (tools.some((tool) => tool.hasStructuredOutput))
     md += `${STRUCTURED_ANSWER_GUIDE}\n\n`;
@@ -996,11 +995,11 @@ function generateEnvironmentMarkdown(tools, envName, envLabel, envDescription) {
 
 /** What the read-only page lists, said on the page. */
 const READ_ONLY_PAGE_INTRO =
-  "Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there — taken from `fullReadOnlyToolSet`, the set the read-only binaries use. `mcp-abap-adt-sse-ro` serves them without `ListLeftoverSessions`, which is stdio's only, and `mcp-abap-adt-http-ro` the same, with what its [Streamable HTTP section](#streamable-http-binaries) adds. Nothing here changes the system: no high, run, debugger, leftover-session logoff or resume tool; the background-run tools serve the long reads called with `background: true`; without it a long read answers its result in the call. The read envelopes are served here (`CreateReadEnvelope`, `ExecuteReadEnvelope`, `DiscardReadEnvelope`, `ListReadEnvelopes`, [BATCH_MODE.md](BATCH_MODE.md#envelopes-in-the-core-binaries)); compact batch mode (`HandlerBatch`) is the compact binaries'. `mcp-abap-adt` serves these and more: [all tools](AVAILABLE_TOOLS.md).";
+  "Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there — taken from `fullReadOnlyToolSet`, the set the read-only binaries use. `mcp-abap-adt-http-ro` serves them without `ListLeftoverSessions`, which is stdio's only, with what its [Streamable HTTP section](#streamable-http-binaries) adds. Nothing here changes the system: no high, run, debugger, leftover-session logoff or resume tool; the background-run tools serve the long reads called with `background: true`; without it a long read answers its result in the call. The read envelopes are served here (`CreateReadEnvelope`, `ExecuteReadEnvelope`, `DiscardReadEnvelope`, `ListReadEnvelopes`, [BATCH_MODE.md](BATCH_MODE.md#envelopes-in-the-core-binaries)); compact batch mode (`HandlerBatch`) is the compact binaries'. `mcp-abap-adt` serves these and more: [all tools](AVAILABLE_TOOLS.md).";
 
 /** What the high-level page says beside its tools. */
 const HIGH_PAGE_INTRO =
-  'The high-level tools of `mcp-abap-adt`, `-http` and `-sse`.';
+  'The high-level tools of `mcp-abap-adt` and `-http`.';
 
 function main() {
   console.log('🔍 Reading the built tool sets...');

@@ -1,7 +1,7 @@
 /**
  * `mcp-abap-adt-http`'s parameter table: the Streamable HTTP
  * listener, beside lib's shared rows and the TLS rows. No destination,
- * login or SSE option is here; the CLI or YAML form of one — or any form of
+ * login or removed SSE option is here; the CLI or YAML form of one — or any form of
  * `--transport`, which is gone — stops the start naming the binary that serves
  * it. Their environment variables are not read.
  */

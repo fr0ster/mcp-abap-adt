@@ -3,7 +3,7 @@
  *
  * Each binary has a table of its own: `mcp-abap-adt` (core) the
  * destination, browser and login rows; `mcp-abap-adt-http` the Streamable HTTP
- * rows; `mcp-abap-adt-sse` the SSE rows. Each row names a parameter in its
+ * rows. Each row names a parameter in its
  * forms — CLI, environment variable and YAML key. The reader, the YAML
  * validator, the `--conf` template and the help text all read the table, so a
  * form cannot exist in one place and be missing in another, and an option of
@@ -124,7 +124,8 @@ export interface Parameter {
 
 /**
  * A parameter that is not this binary's: gone (`--transport`), another
- * binary's (`--sse-port` in core), or one this binary refuses although the
+ * binary's (`--port` in core), one removed with its transport (`--sse-port`:
+ * SSE was removed in 26.6.0), or one this binary refuses although the
  * parameter lives on (`--script-only-actions` under a model ceiling). Its CLI
  * and YAML forms — and its listed environment names — stop the start with
  * `words(form)`.
@@ -150,7 +151,7 @@ export interface RemovedParameter {
    */
   readonly yaml?: readonly string[];
   /**
-   * The refusal, given the form the user used (`--sse-port`, `MCP_SSE_PORT`,
+   * The refusal, given the form the user used (`--sse-port`, `MCP_TRANSPORT`,
    * `sse (config file)`) and the value it carried, as given: the text after
    * `=` or the next argument (CLI), the variable's value (env), the key's
    * value (YAML); `undefined` when the form carried none. Most refusals read
@@ -999,8 +1000,8 @@ export const STATE_IDLE_YAML = 'state-idle-minutes';
 /**
  * `--state-idle-minutes` / `MCP_STATE_IDLE_MINUTES` / `state-idle-minutes`:
  * the idle bound on held state, the owner's one exception to "no timeouts",
- * as main reads it (a whole number, 30 to 35 791, default 30), in the HTTP
- * and SSE binaries' tables. stdio has no idle bound: core's table refuses
+ * as main reads it (a whole number, 30 to 35 791, default 30), in the
+ * Streamable HTTP binaries' tables. stdio has no idle bound: core's table refuses
  * the CLI flag and the YAML key as a removed parameter, and does not read
  * the environment variable (another binary's).
  */
@@ -1508,7 +1509,7 @@ export const ENABLE_DATA_TOOLS_YAML = 'enable-data-tools';
  * `GetSqlQuery` and `GetTableContents`, compact `HandlerGetData`. `true` or
  * `false`, default `false`; an empty value or YAML null is not given (the
  * next form decides, as for every row), and any other value is refused at
- * startup. In every binary's table: on Streamable HTTP and SSE it is a start parameter of the
+ * startup. In every binary's table: on Streamable HTTP it is a start parameter of the
  * server, never a request header. SAP API Policy FAQ v1.3 (June 2026), Q33,
  * is the reason for the default; whether to turn it on is the customer's.
  */
@@ -1688,7 +1689,7 @@ export const SHUTDOWN_TIMEOUT_ROW: Parameter = {
 };
 
 /**
- * The TLS rows, read by `mcp-abap-adt-http` and `mcp-abap-adt-sse`:
+ * The TLS rows, read by `mcp-abap-adt-http`:
  * `--tls-cert` / `--tls-key` / `--tls-ca`, `MCP_TLS_*`, YAML
  * `<transport>.tls.*` as before.
  */
@@ -1757,9 +1758,8 @@ export function tlsConfigOf(
 /** The removed-parameter sentences, per binary family (verbatim). */
 export const TRANSPORT_GONE = {
   stdio:
-    '`--transport` is gone: `mcp-abap-adt` serves stdio; for Streamable HTTP run `mcp-abap-adt-http`, for SSE `mcp-abap-adt-sse` (compact: `mcp-abap-adt-compact-http`, `mcp-abap-adt-compact-sse`)',
-  http: '`--transport` is gone: `mcp-abap-adt-http` serves Streamable HTTP; for stdio run `mcp-abap-adt`, for SSE `mcp-abap-adt-sse`',
-  sse: '`--transport` is gone: `mcp-abap-adt-sse` serves SSE; for stdio run `mcp-abap-adt`, for Streamable HTTP `mcp-abap-adt-http`',
+    '`--transport` is gone: `mcp-abap-adt` serves stdio; for Streamable HTTP run `mcp-abap-adt-http` (compact: `mcp-abap-adt-compact-http`)',
+  http: '`--transport` is gone: `mcp-abap-adt-http` serves Streamable HTTP; for stdio run `mcp-abap-adt`',
 } as const;
 
 /** `--transport` / `MCP_TRANSPORT` / YAML `transport`, with any value: the binary's sentence. */
@@ -1774,16 +1774,15 @@ export function transportRemoved(
   };
 }
 
-export const SSE_ELSEWHERE =
-  'SSE is served by `mcp-abap-adt-sse` (`@mcp-abap-adt/sse`)';
+/** SSE (HTTP+SSE) was removed in 26.6.0; its Streamable HTTP twin serves the same tools. */
+export const SSE_ELSEWHERE = 'SSE was removed in 26.6.0; use mcp-abap-adt-http';
 export const HTTP_ELSEWHERE =
   'Streamable HTTP is served by `mcp-abap-adt-http` (`@mcp-abap-adt/http`)';
-export const TLS_ELSEWHERE =
-  'TLS is an option of `mcp-abap-adt-http` and `mcp-abap-adt-sse`';
+export const TLS_ELSEWHERE = 'TLS is an option of `mcp-abap-adt-http`';
 export const DESTINATIONS_ELSEWHERE =
   'destinations and logins are served only by `mcp-abap-adt` (stdio); send `x-sap-*` headers';
 
-/** The SSE options, in a binary that is not `mcp-abap-adt-sse`. */
+/** The options of the removed SSE binaries, in every binary. */
 export const SSE_OPTIONS_REMOVED: RemovedParameter = {
   cli: [
     '--sse-host',
@@ -1812,7 +1811,7 @@ export const TLS_OPTIONS_REMOVED: RemovedParameter = {
 };
 
 /**
- * The destination and login options, in the HTTP and SSE binaries: their
+ * The destination and login options, in the Streamable HTTP binaries: their
  * credentials come only from the `x-sap-*` headers.
  */
 export const DESTINATION_OPTIONS_REMOVED: RemovedParameter = {

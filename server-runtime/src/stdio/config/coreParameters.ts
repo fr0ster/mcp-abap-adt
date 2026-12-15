@@ -1,6 +1,6 @@
 /**
  * `mcp-abap-adt`'s parameter table: the destination, the
- * browser and the login, beside lib's shared rows. Nothing of the HTTP or SSE
+ * browser and the login, beside lib's shared rows. Nothing of the HTTP
  * binaries is here; the CLI or YAML form of one of their options — or any
  * form of `--transport`, which is gone — stops the start naming the binary
  * that serves it. Their environment variables are not read.
@@ -382,7 +382,7 @@ const ALLOW_DESTINATION_HEADER_REMOVED = {
   cli: ['--allow-destination-header'],
   yaml: ['allow-destination-header'],
   words: (form: string) =>
-    `${form} is gone: \`mcp-abap-adt\` serves the destination it is started with (--mcp, --env, --env-path); the HTTP and SSE binaries take credentials only from \`x-sap-*\` headers`,
+    `${form} is gone: \`mcp-abap-adt\` serves the destination it is started with (--mcp, --env, --env-path); the HTTP binaries take credentials only from \`x-sap-*\` headers`,
 };
 
 /**
@@ -391,15 +391,15 @@ const ALLOW_DESTINATION_HEADER_REMOVED = {
  * the backend's answer or the process's shutdown ends them, never the
  * server's clock. The CLI flag and the YAML key, stated to stdio, stop the
  * start, so a configuration that states a bound is never silently ignored.
- * `MCP_STATE_IDLE_MINUTES` is not read: it is the HTTP and SSE binaries'
+ * `MCP_STATE_IDLE_MINUTES` is not read: it is the HTTP binaries'
  * environment variable, and a binary does not read another binary's (an
- * environment is inherited). The HTTP and SSE binaries keep the bound.
+ * environment is inherited). The HTTP binaries keep the bound.
  */
 export const STATE_IDLE_REMOVED_FROM_STDIO: RemovedParameter = {
   cli: [STATE_IDLE_CLI],
   yaml: [STATE_IDLE_YAML],
   words: (form: string) =>
-    `${form} was removed from \`mcp-abap-adt\` in 20.1.1: stdio has no idle bound — held state ends by its stop tool, the client closing stdin, the backend or the shutdown; remove it from the configuration (the HTTP and SSE binaries keep it)`,
+    `${form} was removed from \`mcp-abap-adt\` in 20.1.1: stdio has no idle bound — held state ends by its stop tool, the client closing stdin, the backend or the shutdown; remove it from the configuration (the HTTP binaries keep it)`,
 };
 
 /** Removed in 16.0.0: its only purpose was to switch off the working directory's .env. */

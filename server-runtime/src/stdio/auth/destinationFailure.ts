@@ -48,7 +48,7 @@ export class DestinationRefusal extends ServerRefusal {
  * destination's refusal.
  */
 export const JWT_NONE_HINT =
-  'a token you hold is sent in the x-sap-jwt-token header to mcp-abap-adt-http or mcp-abap-adt-sse; for stdio, create the session with mcp-auth';
+  'a token you hold is sent in the x-sap-jwt-token header to mcp-abap-adt-http; for stdio, create the session with mcp-auth';
 
 /**
  * The hint of a session record the store refused as not of its format.

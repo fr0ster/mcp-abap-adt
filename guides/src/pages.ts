@@ -7,16 +7,19 @@
  * whose requirements are not served, or with no step left, is neither
  * listed nor read. The guides check no value of their own: a tool or a
  * value counts as served where the caller's map has the tool and its
- * registered schema offers the value.
+ * registered schema offers the value (lib's `offersValue`).
  */
 import {
+  type AbapSystemKind,
+  type Caller,
+  offersValue,
   type ProviderSetKind,
   type ProviderView,
   type ResourceProvider,
   uriRunnable,
 } from '@mcp-abap-adt/lib/embeddable';
 import type { ToolGroup } from './groups.js';
-import { DISPATCH_FIELDS, enumOf, hasProperty } from './render.js';
+import { enumOf, hasProperty } from './render.js';
 
 /** Words, the same on every set or one text per set's names. */
 export type SetText =
@@ -28,13 +31,16 @@ export type SetText =
  * with `compactValue`, only where the tool's registered schema offers that
  * value of one of its dispatch fields (`HandlerCreate` with `CLASS`); with
  * `compactProperty`, only where its schema has that argument
- * (`HandlerGetData`'s `sql_query`, gone where `sql` is denied).
+ * (`HandlerGetData`'s `sql_query`, gone where `sql` is denied); with
+ * `compactPart`, only where its schema's `part` enum lists that part
+ * (`HandlerGet` `PACKAGE` with `contents`).
  */
 export interface ToolNames {
   readonly core?: string;
   readonly compact?: string;
   readonly compactValue?: string;
   readonly compactProperty?: string;
+  readonly compactPart?: string;
 }
 
 /** What a page links to. */
@@ -53,7 +59,11 @@ export type Link =
   /** Served where a script run has at least this many session keys; never named. */
   | { readonly sessionKeys: number }
   /** On the set `on`, served where `link` is; on the other, always; never named. */
-  | { readonly on: ProviderSetKind; readonly link: Link };
+  | { readonly on: ProviderSetKind; readonly link: Link }
+  /** Served where the server states this system kind; nowhere where it states none; never named. */
+  | { readonly kind: AbapSystemKind }
+  /** Served where `link` is, its tools checked for `caller` alone; never named. */
+  | { readonly caller: Caller; readonly link: Link };
 
 /** One step of a page. */
 export interface Step {
@@ -93,6 +103,12 @@ export interface Links {
   readonly scriptsGuide: () => boolean;
   /** The script library beside the guides, when the host registers one. */
   readonly library: ResourceProvider | undefined;
+  /**
+   * Whose tools a tool link is checked against: the model's or a script's.
+   * Absent, either (a guide page: the model calls the tool, or a script
+   * does).
+   */
+  readonly caller?: Caller;
 }
 
 const LIBRARY_PREFIX = 'mcp-abap://library/';
@@ -112,27 +128,31 @@ function scriptGroup(path: string): string {
 /**
  * The tool `names` stands for on this view's set, as a page names it —
  * with its value on compact (`HandlerSystem` `where_used`) —, where served:
- * in the model's or a script's tools, its registered schema offering the
- * value and the argument asked for.
+ * in `caller`'s tools (the model's or a script's; absent, either), its
+ * registered schema offering the value, the argument and the part asked
+ * for.
  */
 export function servedTool(
   view: ProviderView,
   names: ToolNames,
+  caller?: Caller,
 ): string | undefined {
   const compact = view.setKind === 'compact';
   const name = compact ? names.compact : names.core;
   if (name === undefined) return undefined;
   const value = compact ? names.compactValue : undefined;
   const property = compact ? names.compactProperty : undefined;
-  const tools = [view.modelTools.get(name), view.scriptTools.get(name)];
+  const part = compact ? names.compactPart : undefined;
+  const tools = [
+    caller === 'script' ? undefined : view.modelTools.get(name),
+    caller === 'model' ? undefined : view.scriptTools.get(name),
+  ];
   const offered = tools.some(
     (tool) =>
       tool !== undefined &&
-      (value === undefined ||
-        DISPATCH_FIELDS.some((field) =>
-          enumOf(tool.inputSchema, field).includes(value),
-        )) &&
-      (property === undefined || hasProperty(tool.inputSchema, property)),
+      (value === undefined || offersValue(tool, value)) &&
+      (property === undefined || hasProperty(tool.inputSchema, property)) &&
+      (part === undefined || enumOf(tool.inputSchema, 'part').includes(part)),
   );
   if (!offered) return undefined;
   return value === undefined ? `\`${name}\`` : `\`${name}\` \`${value}\``;
@@ -183,7 +203,15 @@ function named(links: Links, link: Link): string | undefined {
       ? ''
       : undefined;
   }
-  return servedTool(links.view, link.tool);
+  if ('kind' in link) {
+    return links.view.systemKind === link.kind ? '' : undefined;
+  }
+  if ('caller' in link) {
+    return named({ ...links, caller: link.caller }, link.link) === undefined
+      ? undefined
+      : '';
+  }
+  return servedTool(links.view, link.tool, links.caller);
 }
 
 /** Whether every one of `list` is served. */
@@ -268,32 +296,34 @@ export function renderPage(links: Links, page: Page): string | undefined {
  */
 export function toolsNamed(links: Links, page: Page): string[] {
   const names: string[] = [];
-  const visit = (link: Link): void => {
+  const visit = (link: Link, caller: Caller | undefined): void => {
     if ('anyOf' in link) {
-      for (const each of link.anyOf) visit(each);
+      for (const each of link.anyOf) visit(each, caller);
     } else if ('on' in link) {
-      visit(link.link);
+      visit(link.link, caller);
+    } else if ('caller' in link) {
+      visit(link.link, link.caller);
     } else if ('tool' in link) {
       const { view } = links;
       const name =
         view.setKind === 'compact' ? link.tool.compact : link.tool.core;
       if (
         name !== undefined &&
-        servedTool(view, link.tool) !== undefined &&
+        servedTool(view, link.tool, caller) !== undefined &&
         !names.includes(name)
       ) {
         names.push(name);
       }
     }
   };
-  for (const link of page.requires) visit(link);
+  for (const link of page.requires) visit(link, links.caller);
   for (const step of page.steps) {
     for (const link of [
       ...(step.needs ?? []),
       ...(step.unless ?? []),
       ...(step.see ?? []),
     ]) {
-      visit(link);
+      visit(link, links.caller);
     }
   }
   return names;

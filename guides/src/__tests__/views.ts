@@ -70,6 +70,8 @@ export interface Served {
   /** How deep a script may run scripts below itself; absent, the owner's default. */
   readonly nestingDepth?: number;
   readonly transport?: 'stdio' | 'http';
+  /** The system type the instance states; absent, `onprem`; `none`, none. */
+  readonly systemType?: 'onprem' | 'cloud' | 'none';
 }
 
 /** A provider stand that hands out the view its instance built. */
@@ -117,7 +119,11 @@ export async function viewOf(
     parallelCalls: served.parallelCalls,
     scriptNestingDepth: served.nestingDepth,
   });
-  const server = new ViewServer({ registry, owner });
+  const server = new ViewServer({
+    registry,
+    owner,
+    systemType: served.systemType,
+  });
   try {
     return server.view();
   } finally {

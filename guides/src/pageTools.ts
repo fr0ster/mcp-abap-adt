@@ -5,17 +5,19 @@
  */
 import type { Link, ToolNames } from './pages.js';
 
-/** A tool link. */
+/** A tool link; on compact with a value and, where given, a part (`HandlerGet` `PACKAGE` `contents`). */
 function tool(
   core: string | undefined,
   compact: string | undefined,
   compactValue?: string,
+  compactPart?: string,
 ): { readonly tool: ToolNames } {
   return {
     tool: {
       ...(core === undefined ? {} : { core }),
       ...(compact === undefined ? {} : { compact }),
       ...(compactValue === undefined ? {} : { compactValue }),
+      ...(compactPart === undefined ? {} : { compactPart }),
     },
   };
 }

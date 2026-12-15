@@ -8,6 +8,7 @@
  * the type system, read with checks.
  */
 import {
+  DISPATCH_FIELDS,
   type ProviderView,
   type ResourceProvider,
   uriRunnable,
@@ -22,13 +23,8 @@ import {
 import type { GroupTool } from './compactGroups.js';
 import { SCRIPT_EXAMPLES } from './scriptExamples.js';
 
-/** The fields a compact tool dispatches on, as its schemas name them. */
-export const DISPATCH_FIELDS = [
-  'object_type',
-  'action',
-  'operation',
-  'target_type',
-] as const;
+/** The fields a compact tool dispatches on, as its schemas name them: lib's one list. */
+export { DISPATCH_FIELDS };
 
 /** One field a compact tool dispatches on. */
 export type DispatchField = (typeof DISPATCH_FIELDS)[number];

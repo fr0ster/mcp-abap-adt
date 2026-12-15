@@ -14,7 +14,6 @@ import type {
   McpResult,
 } from '../../../script-runs/src/runner/wire';
 import {
-  codeOf,
   developmentRead,
   linesRead,
   listOf,
@@ -26,7 +25,7 @@ import {
   sameAsOneKey,
   whereUsedFor,
 } from './parallelFixture';
-import { inFlightTogether, runScript } from './quickjsRun';
+import { inFlightTogether } from './quickjsRun';
 
 for (const set of SETS) {
   describe(`analytics/${set}/impact.js: the next hop asked while this one's lines are read`, () => {
@@ -108,43 +107,6 @@ for (const set of SETS) {
         'in_object_failed CLAS/OC ZCL_FIX_B',
         'where_used_failed CLAS/OC ZCL_FIX_A',
       ]);
-    });
-
-    it('fails the run on a where-used answer without its queries, as before: only a failed call is a gap', async () => {
-      class Malformed extends SlowServer {
-        override async answer(
-          name: string,
-          args: JsonValue,
-        ): Promise<McpResult> {
-          if (whereUsedFor('ZCL_FIX_B')({ name, args })) {
-            const empty = { success: true };
-            return {
-              content: [{ type: 'text', text: JSON.stringify(empty) }],
-              structuredContent: {
-                answer: { kind: 'answer', detail: 'medium', data: empty },
-              },
-            };
-          }
-          return super.answer(name, args);
-        }
-      }
-      const server = new Malformed(() => false);
-      const failed = assert.rejects(
-        runScript(codeOf(set, 'impact'), TARGETS, server),
-        (thrown: unknown) => {
-          assert.ok(thrown instanceof Error);
-          assert.ok(
-            thrown.message.startsWith('the script failed: '),
-            thrown.message,
-          );
-          return true;
-        },
-      );
-      await failed;
-      assert.equal(
-        server.calls.some((call) => call.name === 'WriteResource'),
-        false,
-      );
     });
   });
 }

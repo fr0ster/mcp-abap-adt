@@ -111,6 +111,8 @@ export function parseHeader(
     if (tag.text.startsWith('[') && tag.text.endsWith(']')) {
       const tool = tag.text.slice(1, -1);
       if (tool === '') badCall = true;
+      // A tool called only where served takes no value.
+      else if (tool.includes(' ')) callTooLong = true;
       else callsWhenServed.push(tool);
     } else {
       const call = callOf(tag.text);

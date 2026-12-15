@@ -103,6 +103,12 @@ describe('parseHeader', () => {
       { problems: ['@calls takes a tool and at most one value'] },
     );
     assert.deepEqual(
+      parseHeader(
+        FULL.replace('@calls [GetSqlQuery]', '@calls [HandlerGet PACKAGE]'),
+      ),
+      { problems: ['@calls takes a tool and at most one value'] },
+    );
+    assert.deepEqual(
       parseHeader(FULL.replace('@set core', '@runs corpus\n * @set core')),
       { problems: ['@runs names <group>/<name>'] },
     );

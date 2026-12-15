@@ -95,7 +95,7 @@ export class ProviderServer extends BaseMcpServer {
     /** How native resources are served; absent, the providers alone. */
     readonly nativeResources?: 'stdio' | 'http' | undefined;
     /** The system type the instance states; absent, `onprem`; `none`, none. */
-    readonly systemType?: 'onprem' | 'cloud' | 'none' | undefined;
+    readonly systemType?: 'onprem' | 'cloud' | 'legacy' | 'none' | undefined;
   }) {
     const systemType = options.systemType ?? 'onprem';
     super({

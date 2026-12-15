@@ -619,6 +619,63 @@ describe('the script library: the system kind, a dispatch value and the scripts 
     }
   });
 
+  it('legacy is onprem: a @kind onprem script is listed and run there, hidden on cloud and with no kind', async () => {
+    // Calls only tools a legacy server lists: the kind alone decides.
+    const code = [
+      '/**',
+      ' * @script on-premise',
+      ' * @description Stores a note. Returns a resource URI; stores one resource.',
+      ' * @input {"type": "object", "properties": {}}',
+      ' * @output {"type": "string", "description": "A resource URI."}',
+      ' * @calls WriteResource',
+      ' * @kind onprem',
+      ' * @set core',
+      ' * @group gk',
+      ' */',
+      "return 'ok';",
+    ].join('\n');
+    const header = parseHeader(code);
+    assert.ok(!('problems' in header), JSON.stringify(header));
+    const own = scriptLibraryProvider({
+      scripts: [{ group: 'gk', set: 'core', name: 'on-premise', header, code }],
+      useTexts: {},
+    });
+    const uri = uriOf('gk', 'on-premise');
+    const legacy = await viewOf({ systemType: 'legacy' });
+    assert.equal(legacy.systemKind, 'onprem');
+    assert.ok(own.read(uri, legacy) !== undefined, 'read on legacy');
+    assert.deepEqual(
+      own.list(legacy).map((entry) => entry.uri),
+      [`${LIBRARY_PREFIX}gk`, uri],
+    );
+    for (const systemType of ['cloud', 'none'] as const) {
+      assert.equal(own.read(uri, await viewOf({ systemType })), undefined);
+    }
+    const { client, stand: s } = await clientFor({
+      systemType: 'legacy',
+      library: own,
+    });
+    try {
+      const start = client.call('RunScript', {
+        script_uri: uri,
+        args: {},
+        wait: false,
+      });
+      const child = await running(s, 0);
+      assert.equal((await start).payload.state, 'running');
+      assert.equal(programOf(child), code);
+      child.done('ok');
+    } finally {
+      await client.close();
+    }
+    // The shipped workaround scripts stay hidden on legacy, by their tools:
+    // a legacy server lists none of the class tools they call.
+    assert.equal(legacy.scriptTools.has('CreateClass'), false);
+    for (const name of workarounds) {
+      assert.equal(library.read(uriOf('workaround', name), legacy), undefined);
+    }
+  });
+
   /** A fixture script of `analytics` that runs the scripts `runs` by their URI. */
   function composer(name: string, runs: readonly string[]): LibraryScript {
     const code = [

@@ -68,7 +68,7 @@ interface Served {
   /** Absent: no owner of script runs. */
   readonly owner?: { readonly parallelCalls?: number } | undefined;
   /** The system type the server states; absent, `onprem`. */
-  readonly systemType?: 'onprem' | 'cloud' | 'none';
+  readonly systemType?: 'onprem' | 'cloud' | 'legacy' | 'none';
 }
 
 function registryFor(set: ToolSet, served: Served): CompositeHandlersRegistry {
@@ -296,10 +296,20 @@ describe('the provider view', () => {
       (await viewOf(fullToolSet, { systemType: 'none' })).systemKind,
       undefined,
     );
+    // legacy is an on-premise system (owner, 2026-12-15).
+    assert.equal(
+      (await viewOf(fullToolSet, { systemType: 'legacy' })).systemKind,
+      'onprem',
+    );
   });
 
   it("an exporter's view states the exporter's kind", async () => {
-    for (const systemType of ['onprem', 'cloud', undefined] as const) {
+    for (const [systemType, kind] of [
+      ['onprem', 'onprem'],
+      ['cloud', 'cloud'],
+      ['legacy', 'onprem'],
+      [undefined, undefined],
+    ] as const) {
       const provider = fakeProvider();
       const entries = new HandlerExporter({
         ...(systemType === undefined ? {} : { systemType }),
@@ -313,7 +323,7 @@ describe('the provider view', () => {
         { connection: sapConnection('from', 'RUN_USER'), logger: noopLogger },
         {},
       );
-      assert.equal(provider.views.at(-1)?.systemKind, systemType);
+      assert.equal(provider.views.at(-1)?.systemKind, kind, systemType);
     }
   });
 

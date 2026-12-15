@@ -144,7 +144,7 @@ export interface Served {
   /** The binary's `--enable-data-tools`: the SQL and table reads served. */
   readonly dataTools?: boolean;
   /** The system type the instance states; absent, `onprem`; `none`, none. */
-  readonly systemType?: 'onprem' | 'cloud' | 'none';
+  readonly systemType?: 'onprem' | 'cloud' | 'legacy' | 'none';
   /** The library registered; absent, the fixtures' (`provider`). */
   readonly library?: ResourceProvider;
 }

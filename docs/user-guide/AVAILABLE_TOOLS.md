@@ -4869,6 +4869,8 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 **Source:** `src/handlers/script_run/handleRunScript.ts`
 
+**Prompt:** the `analytics-call-graph`, `analytics-classes`, `analytics-corpus`, `analytics-dependency-graph`, `analytics-development`, `analytics-excerpt`, `analytics-impact` prompts ask the model to call this tool ([PROMPTS.md](PROMPTS.md)).
+
 **Parameters:**
 - `args` (object, optional) - A JSON object the program reads as the global args, with either script or script_uri; absent, args is {}.
 - `script` (string, optional) - The program's body, run as an async function: mcp.call(name, args) calls a tool of this session and resolves to the tool's result; the value the body gives back with return is the run's result.

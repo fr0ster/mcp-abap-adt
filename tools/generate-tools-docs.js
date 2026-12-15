@@ -589,6 +589,52 @@ function listingOf(listed, kind, binary) {
   return shown;
 }
 
+/** What each \`client\` value changes in an analytics prompt's text: its launch paragraph alone. */
+const ANALYTICS_CLIENT_WORDS = [
+  [
+    'claude',
+    'the run call is made once and comes back as an MCP task (Claude Code asks for background tasks); the client follows the task, and the model reports the result when the task completes',
+  ],
+  [
+    'codex',
+    'the run call is handed to a subagent, which makes the one waiting call, and the model goes on; Codex needs \`[agents] enabled = true\` and the server\'s \`tool_timeout_sec\` above the run time',
+  ],
+  [
+    'antigravity',
+    'the run call is handed to a subagent (\`invoke_subagent\`), which makes the one waiting call; the server\'s \`timeoutSeconds\` must be above the run time',
+  ],
+  [
+    'other',
+    "the run call is one waiting call, bounded by the client's per-tool time limit; work that may take longer is split into smaller runs that each fit",
+  ],
+];
+
+/** The analytics prompts: each with its arguments, as the core stdio binary lists them on \`onprem\`, and the four \`client\` values. */
+function analyticsSection(listed) {
+  const key = 'onprem mcp-abap-adt';
+  const names = (listed.listings[key] || []).filter((name) =>
+    name.startsWith('analytics-'),
+  );
+  let md = `## Analytics prompts\n\n`;
+  md += `One prompt per analytics script of the library (\`mcp-abap://library/analytics/<name>.js\`). Its text asks the model to run the script by its URI — with \`RunScript\` on the core binaries, \`HandlerScriptRun\` on compact — with the arguments the user gave, then to read what the run stored from its index with \`ListResources\` and \`ReadResource\`, and to say why it takes each step. A prompt's arguments are its script's \`@input\` members (an argument whose type is not a string is written as JSON, e.g. \`["ZCL_A","ZCL_B"]\`; one that is not JSON is refused \`<prompt>: <argument> is written as JSON.\`) and the required \`client\`. They are listed where the run tool is: a binary that denies \`RunScript\` (compact \`HandlerScriptRun\`) lists none of them, and \`prompts/get\` answers not found. A long run is launched as the client runs one ([Long script runs](CLIENT_CONFIGURATION.md#long-script-runs)); \`client\` picks that paragraph, and the four texts of a prompt differ in it alone:\n\n`;
+  for (const [value, words] of ANALYTICS_CLIENT_WORDS) {
+    md += `- \`${value}\`: ${words}.\n`;
+  }
+  md += `\nAny other value is refused \`<prompt>: client is one of claude, codex, antigravity, other.\`\n\n`;
+  for (const name of names) {
+    const entry = listed.prompts[name].find((candidate) =>
+      candidate.listedBy.includes(key),
+    );
+    const prompt = entry.value.prompt;
+    md += `### \`${name}\`\n\n${prompt.description}\n\n`;
+    for (const argument of prompt.arguments || []) {
+      md += `- \`${argument.name}\`${argument.required ? ' (required)' : ''}: ${argument.description}\n`;
+    }
+    md += `\n`;
+  }
+  return md;
+}
+
 function generatePromptsMarkdown(listed) {
   const binaries = [
     ...new Set(Object.keys(listed.listings).map((key) => key.split(' ')[1])),
@@ -597,20 +643,22 @@ function generatePromptsMarkdown(listed) {
   md += `Generated from the prompts every binary lists (\`tests/fixtures/tools/listed-prompts.json\`, by \`npm run docs:tools\`), not from docs.\n\n`;
   md += `## What a prompt is\n\n`;
   md += `A prompt is a ready-made request the MCP client offers the user. Claude Code, in [its own words](https://code.claude.com/docs/en/mcp.md#use-mcp-prompts-as-commands), "lists each MCP prompt as \`/servername:promptname (MCP)\`. Typing \`/mcp__servername__promptname\` also runs it." For a server named \`abap\`, \`get\` is listed as \`/abap:get (MCP)\`, and \`/mcp__abap__get class ZCL_DEMO\` runs it. Other clients show prompts in their own pickers. The server answers with an instruction that names the tools to call, in order, with the arguments filled from the values the user gave. The model follows the instruction with the tools the same binary serves.\n\n`;
-  md += `Nine prompts: \`create\`, \`get\`, \`update\`, \`delete\`, \`activate\`, \`check\`, \`unit_test\`, \`where_used\`, \`transport\`. The object prompts take \`object_type\` and \`name\` (a function module also takes \`function_group\`, except in \`unit_test\`, whose run names the module alone and covers the ABAP Unit tests of its whole function group); \`object_type\`, \`transport\`'s \`action\` and \`where_used\`'s \`container\` complete in lower case and are accepted in any case. Each binary lists the prompts its tools serve, and the \`object_type\` values its tools serve on the system kind.\n\n`;
+  md += `Nine operation prompts: \`create\`, \`get\`, \`update\`, \`delete\`, \`activate\`, \`check\`, \`unit_test\`, \`where_used\`, \`transport\`. The object prompts take \`object_type\` and \`name\` (a function module also takes \`function_group\`, except in \`unit_test\`, whose run names the module alone and covers the ABAP Unit tests of its whole function group); \`object_type\`, \`transport\`'s \`action\` and \`where_used\`'s \`container\` complete in lower case and are accepted in any case. Each binary lists the prompts its tools serve, and the \`object_type\` values its tools serve on the system kind. Seven analytics prompts, one per analytics script of the library, follow them ([Analytics prompts](#analytics-prompts)).\n\n`;
   md += `## Autocompletion\n\n`;
   md += `A client that supports MCP completion (\`completion/complete\`) completes a prompt's closed arguments with exactly what this binary serves, matching what the user typed without regard to case:\n\n`;
   md += `- \`object_type\` (every object prompt, \`unit_test\`, \`where_used\`): the values this binary's tools serve on the system kind, after applying the tool policy, in lower case.\n`;
   md += `- \`transport\` \`action\`: the actions this binary serves.\n`;
   md += `- \`transport\` \`object_type\`: the transport object types, when the action given takes one (or no action is given yet).\n`;
   md += `- \`where_used\` \`container\`: the values the where-used tool lists, while the \`object_type\` given so far is \`text_elements\` or none is given yet.\n`;
-  md += `- \`unit_test\` \`include_subpackages\`: \`true\`, \`false\`.\n\n`;
+  md += `- \`unit_test\` \`include_subpackages\`: \`true\`, \`false\`.\n`;
+  md += `- \`client\` (every analytics prompt): \`claude\`, \`codex\`, \`antigravity\`, \`other\`.\n\n`;
   md += `A client without completion reads the same values in the argument's description: each closed argument's description is a short sentence followed by exactly the values its completion offers, from the one list both are built from, e.g. \`What to do with transport requests: create, create_task, list, …\`. The \`transport\` \`object_type\` description names the actions that read it. A prompt's own description states what it does; the tools it asks the model to call are named in its instruction and on the tool pages.\n\n`;
   md += `The lists per binary and kind below are these completions.\n\n`;
   md += `## Refusal\n\n`;
   md += `\`object_type\` (every object prompt, \`unit_test\`, \`where_used\`) and the \`transport\` \`action\` are optional, so a client that checks required arguments itself (Claude Code's slash command, whose hint shows argument names only) still sends the call. When every other required argument is given (\`name\` on the object prompts, \`unit_test\` and \`where_used\`), a \`prompts/get\` without one, or with a value the binary does not serve (unknown, not served on the system kind, or denied), is answered with no error and no call: one line naming the argument and listing the values it takes — the same list as its completion and its description — and telling the model to ask the user, e.g. \`No action was given. The transport prompt takes: create, create_task, list, get, objects, log, add_object, remove_object, move_objects, sort_compress. Ask the user which one they want, then call it again.\` or \`The object_type "<value>" is not served by this server. The <prompt> prompt takes: <list>. Ask the user which one they want, then call it again.\`\n\n`;
   md += `Every other refusal is the protocol's invalid-params error, with no instruction. A required argument that is absent (\`name\` included, so \`get\` with \`{}\` or with only an unserved \`object_type\`) is refused by the MCP SDK's argument check before the prompt runs; one that is blank: \`<prompt>: <argument> is required.\` A \`transport\` \`object_type\` the transport object types do not hold: \`transport: object_type "<value>" is not served by this server; it serves <list>.\` A \`function_group\` given for an \`object_type\` whose steps read none: \`<prompt>: function_group is read with object_type function_module only.\`.\n\n`;
   md += `A prompt lists only the \`object_type\` values supported by tools available under the [tool policy](ACCESS_RESTRICTIONS.md). A prompt with no supported values is omitted.\n\n`;
+  md += analyticsSection(listed);
   md += `\`prompts: false\` on \`BaseMcpServer\` lists none; \`registerAbapPrompts(server, registry)\` adds them to a plain registration ([HANDLER_EXPORTER.md](../architecture/HANDLER_EXPORTER.md)).\n\n`;
   for (const [kind, title] of PROMPT_KINDS) {
     md += `## ${title}\n\n`;

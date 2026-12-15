@@ -50,3 +50,17 @@ export function closedOptionalArgument(
     complete,
   );
 }
+
+/**
+ * A required argument whose description lists `values` and whose
+ * completion offers them: the closed set a prompt refuses anything else of.
+ */
+export function closedRequiredArgument(
+  words: string,
+  values: readonly string[],
+) {
+  return completable(
+    z.string().describe(valuesWords(words, values)),
+    (typed: string | undefined) => completeFrom(values, typed ?? ''),
+  );
+}

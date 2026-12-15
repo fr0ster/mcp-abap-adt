@@ -10,8 +10,22 @@ import type { ToolDefinition } from '../handlers/interfaces.js';
 import type { JsonValue } from '../json.js';
 import type { AbapSystemKind } from '../systemKind.js';
 
-/** The nine prompts, one per operation. */
+/** The analytics scripts of the library a prompt runs. */
+export type AnalyticsScript =
+  | 'corpus'
+  | 'impact'
+  | 'development'
+  | 'call-graph'
+  | 'dependency-graph'
+  | 'excerpt'
+  | 'classes';
+
+/** The analytics prompts, one per analytics script. */
+export type AnalyticsPromptName = `analytics-${AnalyticsScript}`;
+
+/** The nine prompts, one per operation, and the analytics prompts. */
 export type PromptName =
+  | AnalyticsPromptName
   | 'create'
   | 'get'
   | 'update'

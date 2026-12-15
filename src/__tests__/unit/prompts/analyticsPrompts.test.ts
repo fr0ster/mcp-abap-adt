@@ -1,0 +1,387 @@
+/**
+ * The analytics prompts, read over a client of each family's stdio server
+ * on `onprem` (core `RunScript`, compact `HandlerScriptRun`):
+ *
+ * - each family lists the seven prompts, each taking its script's `@input`
+ *   members (name, required flag, description, read from the script's
+ *   header in `script-library/scripts/analytics/<family>/`) and `client`;
+ * - `client` completes the four values, and an unknown one is refused;
+ * - a text names its family's run tool and the script's URI; its four
+ *   texts (one per client) are byte-equal once the client's launch
+ *   paragraph is removed; every text asks for the stored resources and the
+ *   reason of each step; client names stay in the launch paragraphs and the
+ *   `client` description;
+ * - with the run tool denied none of the seven is listed or answered.
+ */
+
+import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { after, before, describe, it, mock } from 'node:test';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
+import { InMemoryBackgroundRuns } from '../../../../background-runs-memory/src/InMemoryBackgroundRuns';
+import { compactToolSet } from '../../../../compact/src/launcher';
+import { StdioServer } from '../../../../server-runtime/src/stdio/StdioServer';
+import { parseDeniedEntry } from '../../../lib/access/deniedActions';
+import { resetProcessLatchForTests } from '../../../lib/activeTools';
+import {
+  ANALYTICS_CLIENTS,
+  EXPLAIN_PARAGRAPH,
+  LAUNCH_PARAGRAPHS,
+  READ_PARAGRAPH,
+} from '../../../lib/prompts/analytics';
+import { parseScriptHeader } from '../../../lib/scriptHeader/header';
+import {
+  fullToolSet,
+  restrictedStart,
+  type ToolSet,
+} from '../../../lib/toolSet';
+import { listingScriptRunOwner } from '../../helpers/listingScriptRuns';
+import { repositoryRoot } from '../../helpers/repoRoot';
+
+const SCRIPTS = [
+  'corpus',
+  'impact',
+  'development',
+  'call-graph',
+  'dependency-graph',
+  'excerpt',
+  'classes',
+] as const;
+
+const FAMILIES = [
+  { family: 'core', set: fullToolSet, runTool: 'RunScript' },
+  { family: 'compact', set: compactToolSet, runTool: 'HandlerScriptRun' },
+] as const;
+
+const CLIENT_DESCRIPTION =
+  'The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.';
+
+/** The client names a text may carry only in its launch paragraph. */
+const CLIENT_NAMES = ['claude', 'codex', 'antigravity'] as const;
+
+/** A value for each required argument written as JSON. */
+const JSON_VALUES: Readonly<Record<string, string>> = {
+  take: '[{"pattern":"SELECT"}]',
+  classes: '["ZCL_A","ZCL_B"]',
+};
+
+const LIBRARY = path.join(
+  repositoryRoot(__dirname),
+  'script-library',
+  'scripts',
+  'analytics',
+);
+
+/** One member of a header's `@input`, as a prompt lists it. */
+interface HeaderArgument {
+  readonly name: string;
+  readonly required: boolean;
+  readonly description: string | undefined;
+}
+
+/** The `@input` members of `family`'s `script`, read from its header. */
+function headerArguments(family: string, script: string): HeaderArgument[] {
+  const header = parseScriptHeader(
+    fs.readFileSync(path.join(LIBRARY, family, `${script}.js`), 'utf8'),
+  );
+  assert.ok(header !== undefined && !('problems' in header));
+  const required = header.input.required ?? [];
+  return (header.input.properties ?? []).map(({ name, schema }) => ({
+    name,
+    required: required.includes(name),
+    description: schema.description,
+  }));
+}
+
+/** The required arguments of `script`, each with a stand-in value. */
+function requiredArgs(script: string): Record<string, string> {
+  const args: Record<string, string> = {};
+  for (const { name, required } of headerArguments('core', script)) {
+    if (required) args[name] = JSON_VALUES[name] ?? `SOME_${name}`;
+  }
+  return args;
+}
+
+/** A client of `set`'s stdio server on `onprem`, `denied` applied as a launcher applies it. */
+async function clientOf(
+  set: ToolSet,
+  denied: readonly string[],
+): Promise<Client> {
+  const { registry } = restrictedStart(
+    set,
+    'stdio',
+    { dataTools: false },
+    {
+      deniedActions: denied.map((entry) => parseDeniedEntry(entry, 'test')),
+      lists: {},
+    },
+  );
+  const server = new StdioServer(registry, undefined, {
+    backgroundRuns: new InMemoryBackgroundRuns(),
+    scriptRunOwner: listingScriptRunOwner(),
+  });
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+  await server.start(undefined, serverSide);
+  const client = new Client({ name: 'analytics-prompts', version: '1' });
+  await client.connect(clientSide);
+  return client;
+}
+
+/** The text `prompt` answers for `args`. */
+async function textOf(
+  client: Client,
+  prompt: string,
+  args: Record<string, string>,
+): Promise<string> {
+  const { messages } = await client.getPrompt({
+    name: prompt,
+    arguments: args,
+  });
+  const content = messages[0]?.content;
+  assert.ok(content && 'text' in content);
+  return content.text;
+}
+
+/** `text` without the one occurrence of `paragraph`. */
+function without(text: string, paragraph: string): string {
+  const at = text.indexOf(paragraph);
+  assert.ok(at >= 0, 'the launch paragraph is in the text');
+  assert.equal(text.indexOf(paragraph, at + 1), -1, 'it is there once');
+  return text.slice(0, at) + text.slice(at + paragraph.length);
+}
+
+/** The client names `text` holds, in any case. */
+const namesIn = (text: string): string[] =>
+  CLIENT_NAMES.filter((name) => text.toLowerCase().includes(name));
+
+/** Asserts `promise` rejects with InvalidParams carrying `words`. */
+async function assertRefused(
+  promise: Promise<unknown>,
+  words: string,
+): Promise<void> {
+  await assert.rejects(promise, (error: Error) => {
+    assert.ok(error instanceof McpError);
+    assert.equal(error.code, ErrorCode.InvalidParams);
+    assert.ok(error.message.includes(words), error.message);
+    return true;
+  });
+}
+
+describe('the analytics prompts', () => {
+  const saved = process.env.SAP_SYSTEM_TYPE;
+  const opened: Client[] = [];
+  const open = async (set: ToolSet, denied: readonly string[] = []) => {
+    const client = await clientOf(set, denied);
+    opened.push(client);
+    return client;
+  };
+
+  before(() => {
+    mock.method(console, 'error', () => {});
+    resetProcessLatchForTests();
+    process.env.SAP_SYSTEM_TYPE = 'onprem';
+  });
+
+  after(async () => {
+    for (const client of opened) await client.close();
+    if (saved === undefined) delete process.env.SAP_SYSTEM_TYPE;
+    else process.env.SAP_SYSTEM_TYPE = saved;
+    resetProcessLatchForTests();
+    mock.restoreAll();
+  });
+
+  for (const { family, set, runTool } of FAMILIES) {
+    it(`${family} lists the seven, each with its script's @input and client`, async () => {
+      const { prompts } = await (await open(set)).listPrompts();
+      const analytics = prompts.filter(({ name }) =>
+        name.startsWith('analytics-'),
+      );
+      assert.deepEqual(
+        analytics.map(({ name }) => name),
+        SCRIPTS.map((script) => `analytics-${script}`),
+      );
+      for (const script of SCRIPTS) {
+        const listed = analytics.find(
+          ({ name }) => name === `analytics-${script}`,
+        );
+        assert.deepEqual(
+          (listed?.arguments ?? []).map(({ name, required, description }) => ({
+            name,
+            required: required === true,
+            description,
+          })),
+          [
+            ...headerArguments(family, script),
+            { name: 'client', required: true, description: CLIENT_DESCRIPTION },
+          ],
+          script,
+        );
+      }
+    });
+
+    it(`${family}: client completes the four values by prefix`, async () => {
+      const client = await open(set);
+      const complete = async (value: string) =>
+        (
+          await client.complete({
+            ref: { type: 'ref/prompt', name: 'analytics-corpus' },
+            argument: { name: 'client', value },
+          })
+        ).completion.values;
+      assert.deepEqual(await complete(''), [
+        'claude',
+        'codex',
+        'antigravity',
+        'other',
+      ]);
+      assert.deepEqual(await complete('c'), ['claude', 'codex']);
+      assert.deepEqual(await complete('z'), []);
+    });
+
+    it(`${family}: an unknown client is refused, a blank one too`, async () => {
+      const client = await open(set);
+      await assertRefused(
+        client.getPrompt({
+          name: 'analytics-corpus',
+          arguments: { client: 'cursor' },
+        }),
+        'analytics-corpus: client is one of claude, codex, antigravity, other.',
+      );
+      await assertRefused(
+        client.getPrompt({
+          name: 'analytics-corpus',
+          arguments: { client: '  ' },
+        }),
+        'analytics-corpus: client is required.',
+      );
+    });
+
+    it(`${family}: an argument written as JSON is refused when it is not JSON`, async () => {
+      const client = await open(set);
+      await assertRefused(
+        client.getPrompt({
+          name: 'analytics-classes',
+          arguments: { classes: 'ZCL_A ZCL_B', client: 'other' },
+        }),
+        'analytics-classes: classes is written as JSON.',
+      );
+      const text = await textOf(client, 'analytics-classes', {
+        classes: '["ZCL_A","ZCL_B"]',
+        name: 'Two classes',
+        client: 'other',
+      });
+      assert.ok(
+        text.includes(
+          `1. Call ${runTool} with script_uri: "mcp-abap://library/analytics/classes.js", args: {"classes":["ZCL_A","ZCL_B"],"name":"Two classes"}.`,
+        ),
+        text,
+      );
+    });
+
+    for (const script of SCRIPTS) {
+      it(`${family}: analytics-${script} — the run tool, the URI, one launch paragraph per client`, async () => {
+        const client = await open(set);
+        const prompt = `analytics-${script}`;
+        const texts = new Map<string, string>();
+        for (const value of ANALYTICS_CLIENTS) {
+          const text = await textOf(client, prompt, {
+            ...requiredArgs(script),
+            client: value,
+          });
+          texts.set(value, text);
+          assert.ok(text.includes(`Call ${runTool} with`), text);
+          assert.ok(
+            !text.includes(
+              runTool === 'RunScript' ? 'HandlerScriptRun' : 'RunScript',
+            ),
+          );
+          assert.ok(
+            text.includes(
+              `script_uri: "mcp-abap://library/analytics/${script}.js"`,
+            ),
+          );
+          assert.ok(text.includes(READ_PARAGRAPH));
+          assert.ok(text.includes('ListResources'));
+          assert.ok(text.includes('ReadResource'));
+          assert.ok(text.includes(EXPLAIN_PARAGRAPH));
+          const launch = LAUNCH_PARAGRAPHS[value];
+          const rest = without(text, launch);
+          assert.deepEqual(
+            namesIn(rest),
+            [],
+            `${value}: no client named outside`,
+          );
+          assert.deepEqual(
+            namesIn(launch).filter((name) => name !== value),
+            [],
+            `${value}: its launch names no other client`,
+          );
+        }
+        const remainders = ANALYTICS_CLIENTS.map((value) =>
+          without(texts.get(value) ?? '', LAUNCH_PARAGRAPHS[value]),
+        );
+        for (const remainder of remainders) {
+          assert.equal(remainder, remainders[0]);
+        }
+      });
+    }
+
+    it(`${family}: no description but client's names a client`, async () => {
+      const { prompts } = await (await open(set)).listPrompts();
+      for (const prompt of prompts.filter(({ name }) =>
+        name.startsWith('analytics-'),
+      )) {
+        assert.deepEqual(namesIn(prompt.description ?? ''), [], prompt.name);
+        for (const argument of prompt.arguments ?? []) {
+          if (argument.name === 'client') continue;
+          assert.deepEqual(namesIn(argument.description ?? ''), []);
+        }
+      }
+    });
+
+    it(`${family}: with ${runTool} denied none of the seven is listed or answered`, async () => {
+      const denied = await open(set, [runTool]);
+      const names = (await denied.listPrompts()).prompts.map(
+        ({ name }) => name,
+      );
+      assert.deepEqual(
+        names.filter((name) => name.startsWith('analytics-')),
+        [],
+      );
+      assert.ok(names.includes('get'));
+      for (const script of SCRIPTS) {
+        await assert.rejects(
+          denied.getPrompt({
+            name: `analytics-${script}`,
+            arguments: { ...requiredArgs(script), client: 'other' },
+          }),
+          (error: Error) => {
+            assert.ok(error instanceof McpError);
+            assert.equal(error.code, ErrorCode.InvalidParams);
+            assert.ok(error.message.includes('not found'), error.message);
+            return true;
+          },
+        );
+      }
+    });
+  }
+
+  it('the launch paragraphs say how each client launches the run', () => {
+    assert.ok(LAUNCH_PARAGRAPHS.claude.includes('MCP task'));
+    assert.ok(
+      LAUNCH_PARAGRAPHS.claude.includes(
+        'report the result when the task completes',
+      ),
+    );
+    assert.ok(LAUNCH_PARAGRAPHS.codex.includes('subagent'));
+    assert.ok(LAUNCH_PARAGRAPHS.codex.includes('`[agents] enabled = true`'));
+    assert.ok(LAUNCH_PARAGRAPHS.codex.includes('`tool_timeout_sec`'));
+    assert.ok(LAUNCH_PARAGRAPHS.antigravity.includes('`invoke_subagent`'));
+    assert.ok(LAUNCH_PARAGRAPHS.antigravity.includes('`timeoutSeconds`'));
+    assert.ok(LAUNCH_PARAGRAPHS.other.includes('once'));
+    assert.ok(LAUNCH_PARAGRAPHS.other.includes('split it into smaller runs'));
+  });
+});

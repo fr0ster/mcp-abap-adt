@@ -109,6 +109,15 @@ const CLOSED: Readonly<Record<string, readonly string[]>> = {
   unit_test: ['object_type', 'include_subpackages'],
   where_used: ['object_type', 'container'],
   transport: ['action', 'object_type'],
+  // The analytics prompts: `client` is required and refused when unknown
+  // (their own suite, `analyticsPrompts.test.ts`), never asked.
+  'analytics-corpus': ['client'],
+  'analytics-impact': ['client'],
+  'analytics-development': ['client'],
+  'analytics-call-graph': ['client'],
+  'analytics-dependency-graph': ['client'],
+  'analytics-excerpt': ['client'],
+  'analytics-classes': ['client'],
 };
 
 /** The values a description lists: what follows its last `: `, up to the closing period, split at `, `. */
@@ -195,12 +204,15 @@ describe('a closed prompt argument lists its completion values in its descriptio
   it('on every binary and declared system type', () => {
     let checked = 0;
     for (const { systemType, bin, prompts, toolSet } of listings) {
-      // A tiny binary lists none: its model sees no tool a prompt calls.
-      if (toolSet.modelCeiling !== undefined) {
-        assert.deepEqual(prompts, [], `${systemType} ${bin}`);
-        continue;
-      }
       assert.ok(prompts.length > 0, `${systemType} ${bin} lists prompts`);
+      // A tiny binary lists the analytics prompts alone: its model sees
+      // RunScript and no tool an operation prompt calls.
+      if (toolSet.modelCeiling !== undefined) {
+        assert.ok(
+          prompts.every(({ prompt }) => prompt.name.startsWith('analytics-')),
+          `${systemType} ${bin}`,
+        );
+      }
       for (const listed of prompts) {
         checked += assertListed(`${systemType} ${bin}`, listed);
       }
@@ -300,6 +312,8 @@ describe('a closed prompt argument lists its completion values in its descriptio
         const { client, close } = await binaryClient('stdio', kind, standIn);
         try {
           for (const listed of await promptsOf(client)) {
+            // An analytics prompt picks nothing: its `client` is required.
+            if (listed.prompt.name.startsWith('analytics-')) continue;
             answers += await assertAskedOver(
               client,
               listed,

@@ -2,6 +2,7 @@
  * The prompts a server lists: each prompt built from the source, in the
  * order of the operations (spec §2.1), those serving nothing left out.
  */
+import { analyticsPrompts } from './analytics.js';
 import {
   activatePrompt,
   checkPrompt,
@@ -15,7 +16,7 @@ import { unitTestPrompt } from './unitTestPrompt.js';
 import { updatePrompt } from './updatePrompt.js';
 import { whereUsedPrompt } from './whereUsedPrompt.js';
 
-/** The prompts `source` serves, in the order of the operations. */
+/** The prompts `source` serves, in the order of the operations, then the analytics prompts. */
 export function abapPrompts(source: PromptSource): readonly AbapPrompt[] {
   return [
     createPrompt,
@@ -29,5 +30,6 @@ export function abapPrompts(source: PromptSource): readonly AbapPrompt[] {
     transportPrompt,
   ]
     .map((prompt) => prompt(source))
-    .filter((prompt) => prompt !== undefined);
+    .filter((prompt) => prompt !== undefined)
+    .concat(analyticsPrompts(source));
 }

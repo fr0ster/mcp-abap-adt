@@ -12,13 +12,24 @@
 import { TRANSPORT_ACTIONS } from '../../lib/prompts/transportPrompt';
 
 /** The argument whose values a prompt is asked for, one text each. */
-export function closedArgumentOf(prompt: string): 'action' | 'object_type' {
+export function closedArgumentOf(
+  prompt: string,
+): 'action' | 'object_type' | 'client' {
+  if (prompt.startsWith('analytics-')) return 'client';
   return prompt === 'transport' ? 'action' : 'object_type';
 }
 
+/** The stand-ins of the analytics scripts' required arguments written as JSON. */
+const JSON_STAND_INS: Readonly<Record<string, string>> = {
+  take: '[{"pattern":"SELECT"}]',
+  classes: '["SOME_CLASS"]',
+};
+
 /** The stand-in value of an argument the user writes. */
 export const standIn = (argument: string): string =>
-  argument === 'object_type' ? 'class' : `SOME_${argument.toUpperCase()}`;
+  argument === 'object_type'
+    ? 'class'
+    : (JSON_STAND_INS[argument] ?? `SOME_${argument.toUpperCase()}`);
 
 /** What a type needs beside its required arguments, per prompt and value. */
 const BESIDE: Readonly<

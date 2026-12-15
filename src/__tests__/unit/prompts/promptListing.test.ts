@@ -203,14 +203,28 @@ describe('the prompts each binary lists and answers (WRITE_LISTED_PROMPTS=1 rewr
     );
   });
 
-  it('test 1: every binary is listed on every kind; legacy and the tiny binaries list no prompt, the others some', () => {
+  it('test 1: every binary is listed on every kind; legacy lists no prompt, the tiny binaries the analytics prompts alone, the others some', () => {
     for (const systemType of LISTED_TYPES) {
       const of = listings.filter((each) => each.systemType === systemType);
       assert.equal(new Set(of.map(({ bin }) => bin)).size, 12);
       for (const { bin, prompts, toolSet } of of) {
-        // A tiny binary's model sees no tool a prompt's steps call.
-        if (systemType === 'legacy' || toolSet.modelCeiling !== undefined)
-          assert.deepEqual(prompts, [], bin);
+        if (systemType === 'legacy') assert.deepEqual(prompts, [], bin);
+        // A tiny binary's model sees no tool an operation prompt's steps
+        // call; it sees RunScript, which the analytics prompts run.
+        else if (toolSet.modelCeiling !== undefined)
+          assert.deepEqual(
+            prompts.map(({ prompt }) => prompt.name),
+            [
+              'analytics-corpus',
+              'analytics-impact',
+              'analytics-development',
+              'analytics-call-graph',
+              'analytics-dependency-graph',
+              'analytics-excerpt',
+              'analytics-classes',
+            ],
+            bin,
+          );
         else assert.ok(prompts.length > 0, `${systemType} ${bin}`);
       }
     }
@@ -246,7 +260,11 @@ describe('the prompts each binary lists and answers (WRITE_LISTED_PROMPTS=1 rewr
       const source = promptSourceFor(
         set,
         statedSystemKind(systemType === 'none' ? undefined : systemType),
-        { transport, backgroundRuns: set.backgroundRuns },
+        {
+          transport,
+          backgroundRuns: set.backgroundRuns,
+          scriptRuns: set.scriptRuns,
+        },
       );
       for (const prompt of abapPrompts(source)) {
         const required = Object.entries(prompt.argsSchema)

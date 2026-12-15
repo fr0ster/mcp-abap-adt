@@ -36,7 +36,11 @@ function builtPrompts(listing: PromptListing): ReadonlyMap<string, AbapPrompt> {
     statedSystemKind(
       listing.systemType === 'none' ? undefined : listing.systemType,
     ),
-    { transport: listing.transport, backgroundRuns: set.backgroundRuns },
+    {
+      transport: listing.transport,
+      backgroundRuns: set.backgroundRuns,
+      scriptRuns: set.scriptRuns,
+    },
   );
   return new Map(abapPrompts(source).map((each) => [each.name, each]));
 }

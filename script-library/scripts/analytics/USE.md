@@ -389,6 +389,59 @@ It returns `{ resources, next, unread? }`: every resource it wrote with a line s
 holds — each class's overview first, then its other resources —, then the interfaces and the index;
 `next` reads each overview and runs `excerpt` on the index.
 
+## explain-report
+
+Answers: what a report or an object does, in one run — `corpus` from its `root`, then `call-graph`
+and `dependency-graph` on the index it answered, each run one level down inside this one. It
+answers the URIs each run gave (`index_uri`, `overview_uri`, `candidates_uri`, `call_graph_uri`,
+`call_overview_uri`, `dependency_graph_uri`), each run's counts, and `runs_uri`, the record of the
+runs (each script with its args and its answer); no source text. Read the corpus overview first,
+then the graphs' overviews; find the lines a point rests on with `excerpt`, which `next` names with
+the index filled in. A run that fails ends this one with its error, naming that run's script.
+
+## change-impact
+
+Answers: what a change to a development touches, in one run — `corpus` from its `root`, then
+`impact` on the index it answered (with `depth` where given). It answers the corpus's URIs, the
+reverse graph's (`graph_uri`), each run's counts and `runs_uri`; read the reverse graph first, then
+`excerpt` on the index for the lines the users depend on.
+
+## find-usages
+
+Answers: where objects are used, in one run — `impact` on the `targets` with `depth: 1`, their
+direct users only, each use with its include, line and statement. It answers the reverse graph's URI
+(`graph_uri`), the counts and `runs_uri`. No corpus is read: for the users' users, run `impact`
+yourself with a larger `depth`.
+
+## document-development
+
+Answers: a development documented, in one run — `development` on its `packages` (with its
+`transports` where given: compact reads no version history, so none are defaulted there), `corpus`
+on the development it answered (its own code, its modifications and enhancements), then
+`call-graph` and `dependency-graph` on the corpus index. It answers every URI the runs gave
+(`development_uri` too), each run's counts and `runs_uri`; read the corpus overview first, then
+`excerpt` on the index for the evidence.
+
+## composition: explain-report, corpus, call-graph, dependency-graph
+
+`explain-report` is the chain `corpus` → `call-graph`, `dependency-graph` in one run: it runs each
+by its URI, passing the corpus's `index_uri` to both graphs.
+
+## composition: change-impact, corpus, impact
+
+`change-impact` is the chain `corpus` → `impact` in one run: it runs each by its URI, passing the
+corpus's `index_uri` to `impact` as `index`.
+
+## composition: find-usages, impact
+
+`find-usages` is one run of `impact` with the `targets` and `depth: 1`, by its URI.
+
+## composition: document-development, development, corpus, call-graph, dependency-graph
+
+`document-development` is the chain `development` → `corpus` → `call-graph`, `dependency-graph` in
+one run: it runs each by its URI, passing the `development_uri` to `corpus` as `development` and
+the corpus's `index_uri` to both graphs.
+
 ## composition: corpus, dependency-graph
 
 Run `corpus` on the scope first — `root` to start from one report or object and take in what it

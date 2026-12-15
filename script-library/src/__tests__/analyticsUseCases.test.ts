@@ -1,0 +1,390 @@
+/**
+ * The composing analytics scripts — explain-report, change-impact,
+ * find-usages, document-development — in each set, run in QuickJS through
+ * script-runs' job pump against the fixture corpus
+ * (`fixtures/analyticsCorpus.ts`): the fake answers the run tool by running
+ * the named library script in QuickJS on the same fake, as a nested run
+ * does. What runs each makes, in order and with the URIs of the previous
+ * answers; that a failed run ends the script naming it; that the catalog
+ * hides each where a script may not run a script.
+ *
+ * Runs in the unit suite: the scripts in a real QuickJS, the server a fake
+ * in this process; nothing leaves the process.
+ */
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import type {
+  JsonObject,
+  JsonValue,
+  McpResult,
+} from '../../../script-runs/src/runner/wire';
+import { parseHeader, scriptLibraryProvider, shippedLibrary } from '../index';
+import {
+  CODE_UNITS,
+  DEVELOPMENT_TRANSPORT,
+  FixtureServer,
+  PACKAGE,
+} from './fixtures/analyticsCorpus';
+import { runScript } from './quickjsRun';
+import { compactSet, viewOf } from './stand';
+
+const SETS = ['core', 'compact'] as const;
+type SetName = (typeof SETS)[number];
+
+const LIBRARY = 'mcp-abap://library/analytics/';
+const SYSTEM = 'FIX';
+
+function objectOf(value: JsonValue | undefined): JsonObject {
+  assert.ok(
+    value !== null &&
+      value !== undefined &&
+      typeof value === 'object' &&
+      !Array.isArray(value),
+    `an object: ${JSON.stringify(value)}`,
+  );
+  return value;
+}
+
+function stringOf(value: JsonValue | undefined): string {
+  assert.equal(typeof value, 'string', JSON.stringify(value));
+  return String(value);
+}
+
+function listOf(value: JsonValue | undefined): JsonValue[] {
+  assert.ok(Array.isArray(value), `a list: ${JSON.stringify(value)}`);
+  return value;
+}
+
+/** The shipped code of `analytics/<set>/<name>.js`. */
+function codeOf(set: SetName, name: string): string {
+  const script = shippedLibrary().scripts.find(
+    (each) =>
+      each.group === 'analytics' && each.set === set && each.name === name,
+  );
+  assert.ok(script !== undefined, `analytics/${set}/${name}.js is shipped`);
+  return script.code;
+}
+
+function runToolOf(set: SetName): string {
+  return set === 'compact' ? 'HandlerScriptRun' : 'RunScript';
+}
+
+function plain(data: JsonObject): McpResult {
+  return { content: [{ type: 'text', text: JSON.stringify(data) }] };
+}
+
+/** A nested run the fake made: the script's URI, its args and its result. */
+interface InnerRun {
+  readonly uri: string;
+  readonly args: JsonObject;
+  readonly result: JsonObject;
+}
+
+/**
+ * The fixture server that also answers the set's run tool: the script
+ * named by `script_uri` runs in QuickJS on this same fake, and the call
+ * answers the run's document as `GetScriptRun` gives it — `finished` with
+ * its result, or `failed` with its error. The script named `failing` ends
+ * failed without running.
+ */
+class RunningServer extends FixtureServer {
+  readonly ran: InnerRun[] = [];
+
+  constructor(
+    private readonly set: SetName,
+    private readonly failing?: string,
+  ) {
+    super();
+  }
+
+  override async answer(name: string, args: JsonValue): Promise<McpResult> {
+    if (name !== runToolOf(this.set)) return super.answer(name, args);
+    const call = objectOf(args);
+    const uri = stringOf(call.script_uri);
+    assert.ok(uri.startsWith(LIBRARY), uri);
+    const script = uri.slice(LIBRARY.length, -'.js'.length);
+    const inner = objectOf(call.args);
+    const run = { handle: 'h', started_at: '2026-12-15T00:00:00Z' };
+    if (script === this.failing) {
+      return plain({
+        ...run,
+        state: 'failed',
+        system: SYSTEM,
+        error: { message: `${script} failed in the fixture` },
+        calls: [],
+        log: [],
+      });
+    }
+    const result = objectOf(
+      await runScript(codeOf(this.set, script), inner, this),
+    );
+    this.ran.push({ uri, args: inner, result });
+    return plain({
+      ...run,
+      state: 'finished',
+      system: SYSTEM,
+      result,
+      calls: [],
+      log: [],
+    });
+  }
+}
+
+/** The runs the composing script asked for, in order: `[script, args]`. */
+function runsAsked(set: SetName, server: FixtureServer): [string, JsonValue][] {
+  return server.calls
+    .filter((call) => call.name === runToolOf(set))
+    .map((call) => {
+      const each = objectOf(call.args);
+      return [stringOf(each.script_uri), each.args ?? null];
+    });
+}
+
+/** The result of the nested run of `name`. */
+function resultOf(server: RunningServer, name: string): JsonObject {
+  const found = server.ran.find((run) => run.uri === `${LIBRARY}${name}.js`);
+  assert.ok(found !== undefined, `${name} ran`);
+  return found.result;
+}
+
+/** Runs `analytics/<set>/<name>.js` with `args` on a fresh running server. */
+async function useCase(
+  set: SetName,
+  name: string,
+  args: JsonObject,
+  failing?: string,
+): Promise<{ answer: JsonObject; server: RunningServer }> {
+  const server = new RunningServer(set, failing);
+  const answer = objectOf(await runScript(codeOf(set, name), args, server));
+  return { answer, server };
+}
+
+/** No unit's code is in `answer`: the code stays in the corpus's resources. */
+function holdsNoSource(answer: JsonObject): void {
+  const text = JSON.stringify(answer);
+  for (const { unit } of CODE_UNITS) {
+    assert.equal(text.includes(JSON.stringify(unit.text).slice(1, -1)), false);
+  }
+}
+
+const ROOT = { type: 'PROG', name: 'ZROOT' };
+const TARGETS = [{ type: 'CLAS', name: 'ZCL_FIX_B' }];
+
+/** Each composing script, the args of its fixture run and the scripts it runs. */
+const USE_CASES: readonly {
+  readonly name: string;
+  readonly args: JsonObject;
+  readonly runs: readonly string[];
+}[] = [
+  {
+    name: 'explain-report',
+    args: { root: ROOT },
+    runs: ['corpus', 'call-graph', 'dependency-graph'],
+  },
+  {
+    name: 'change-impact',
+    args: { root: ROOT, depth: 1 },
+    runs: ['corpus', 'impact'],
+  },
+  { name: 'find-usages', args: { targets: TARGETS }, runs: ['impact'] },
+  {
+    name: 'document-development',
+    args: { packages: [PACKAGE] },
+    runs: ['development', 'corpus', 'call-graph', 'dependency-graph'],
+  },
+];
+
+for (const set of SETS) {
+  describe(`analytics/${set}: the composing scripts`, () => {
+    it('explain-report runs corpus from the root, then call-graph and dependency-graph on its index', async () => {
+      const { answer, server } = await useCase(set, 'explain-report', {
+        root: ROOT,
+      });
+      const corpus = resultOf(server, 'corpus');
+      const index = stringOf(corpus.index_uri);
+      assert.deepEqual(runsAsked(set, server), [
+        [`${LIBRARY}corpus.js`, { root: ROOT }],
+        [`${LIBRARY}call-graph.js`, { index }],
+        [`${LIBRARY}dependency-graph.js`, { index }],
+      ]);
+      const callGraph = resultOf(server, 'call-graph');
+      assert.equal(answer.index_uri, index);
+      assert.equal(answer.overview_uri, corpus.overview_uri);
+      assert.equal(answer.candidates_uri, corpus.candidates_uri);
+      assert.equal(answer.call_graph_uri, callGraph.graph_uri);
+      assert.equal(answer.call_overview_uri, callGraph.overview_uri);
+      assert.equal(
+        answer.dependency_graph_uri,
+        resultOf(server, 'dependency-graph').graph_uri,
+      );
+      assert.equal(answer.runs, 3);
+      assert.equal(
+        objectOf(objectOf(answer.counts).corpus).units,
+        corpus.units,
+      );
+      assert.equal(answer.system, SYSTEM);
+      assert.ok(
+        stringOf(answer.stored_in).endsWith(
+          `read ${stringOf(corpus.overview_uri)} first.`,
+        ),
+      );
+      holdsNoSource(answer);
+      // next: the excerpt run with the index filled in.
+      const excerpt = listOf(answer.next)
+        .map(objectOf)
+        .find((step) => step.run === `${LIBRARY}excerpt.js`);
+      assert.ok(excerpt !== undefined, JSON.stringify(answer.next));
+      assert.equal(objectOf(excerpt.args).index, index);
+      // The record of the runs: each script with its args and its answer.
+      const record = server.resources.get(stringOf(answer.runs_uri));
+      assert.ok(record !== undefined);
+      const runs = listOf(objectOf(JSON.parse(record.text)).runs).map(objectOf);
+      assert.deepEqual(
+        runs.map((run) => run.script),
+        runsAsked(set, server).map(([uri]) => uri),
+      );
+    });
+
+    it('change-impact runs corpus from the root, then impact on its index with the depth', async () => {
+      const { answer, server } = await useCase(set, 'change-impact', {
+        root: ROOT,
+        depth: 1,
+      });
+      const corpus = resultOf(server, 'corpus');
+      const index = stringOf(corpus.index_uri);
+      assert.deepEqual(runsAsked(set, server), [
+        [`${LIBRARY}corpus.js`, { root: ROOT }],
+        [`${LIBRARY}impact.js`, { index, depth: 1 }],
+      ]);
+      assert.equal(answer.index_uri, index);
+      assert.equal(answer.graph_uri, resultOf(server, 'impact').graph_uri);
+      assert.equal(answer.runs, 2);
+      holdsNoSource(answer);
+      // Without a depth, impact gets none.
+      const open = await useCase(set, 'change-impact', { root: ROOT });
+      assert.deepEqual(runsAsked(set, open.server)[1], [
+        `${LIBRARY}impact.js`,
+        { index: stringOf(resultOf(open.server, 'corpus').index_uri) },
+      ]);
+    });
+
+    it('find-usages runs impact on the targets, their direct users only', async () => {
+      const { answer, server } = await useCase(set, 'find-usages', {
+        targets: TARGETS,
+      });
+      assert.deepEqual(runsAsked(set, server), [
+        [`${LIBRARY}impact.js`, { targets: TARGETS, depth: 1 }],
+      ]);
+      assert.equal(answer.graph_uri, resultOf(server, 'impact').graph_uri);
+      assert.equal(answer.runs, 1);
+      // No corpus read, so no excerpt step.
+      assert.equal(
+        listOf(answer.next).some(
+          (step) => objectOf(step).run === `${LIBRARY}excerpt.js`,
+        ),
+        false,
+      );
+    });
+
+    it('document-development runs development, corpus on it, then call-graph and dependency-graph on its index', async () => {
+      const { answer, server } = await useCase(set, 'document-development', {
+        packages: [PACKAGE],
+      });
+      const development = stringOf(
+        resultOf(server, 'development').development_uri,
+      );
+      const index = stringOf(resultOf(server, 'corpus').index_uri);
+      // No transports given: none passed — compact reads no version
+      // history, and development defaults them itself where it does.
+      assert.deepEqual(runsAsked(set, server), [
+        [`${LIBRARY}development.js`, { packages: [PACKAGE] }],
+        [`${LIBRARY}corpus.js`, { development }],
+        [`${LIBRARY}call-graph.js`, { index }],
+        [`${LIBRARY}dependency-graph.js`, { index }],
+      ]);
+      assert.equal(answer.development_uri, development);
+      assert.equal(answer.index_uri, index);
+      assert.equal(answer.runs, 4);
+      holdsNoSource(answer);
+      // Transports given: passed on as they are.
+      const given = await useCase(set, 'document-development', {
+        packages: [PACKAGE],
+        transports: [DEVELOPMENT_TRANSPORT],
+      });
+      assert.deepEqual(runsAsked(set, given.server)[0], [
+        `${LIBRARY}development.js`,
+        { packages: [PACKAGE], transports: [DEVELOPMENT_TRANSPORT] },
+      ]);
+    });
+
+    for (const { name, args, runs } of USE_CASES) {
+      it(`${name}: declares in @runs exactly the scripts it runs`, () => {
+        const header = parseHeader(codeOf(set, name));
+        assert.ok(!('problems' in header), JSON.stringify(header));
+        assert.deepEqual(
+          header.runs,
+          runs.map((each) => `analytics/${each}`),
+        );
+        assert.deepEqual(
+          header.calls.map((call) => call.tool),
+          [runToolOf(set), 'ReadResource', 'WriteResource'],
+        );
+      });
+
+      it(`${name}: a failed run ends it with that run's error, naming the script`, async () => {
+        const failing = runs.at(-1);
+        assert.ok(failing !== undefined);
+        const server = new RunningServer(set, failing);
+        const failed = assert.rejects(
+          runScript(codeOf(set, name), args, server),
+          (thrown: unknown) => {
+            assert.ok(thrown instanceof Error);
+            const prefix = 'the script failed: ';
+            assert.ok(thrown.message.startsWith(prefix), thrown.message);
+            const error = objectOf(
+              JSON.parse(thrown.message.slice(prefix.length)),
+            );
+            assert.equal(error.script, `${LIBRARY}${failing}.js`);
+            assert.equal(error.state, 'failed');
+            assert.deepEqual(error.error, {
+              message: `${failing} failed in the fixture`,
+            });
+            return true;
+          },
+        );
+        await failed;
+      });
+    }
+  });
+}
+
+describe('the composing scripts in the catalog', () => {
+  for (const served of [{}, { set: compactSet }]) {
+    it(`listed where a script may run a script, absent at nesting depth 0 (${served.set === undefined ? 'core' : 'compact'})`, async () => {
+      const library = scriptLibraryProvider();
+      const uris = (view: Awaited<ReturnType<typeof viewOf>>): string[] =>
+        library.list(view).map((entry) => entry.uri);
+      const catalog = (view: Awaited<ReturnType<typeof viewOf>>): string => {
+        const read = library.read('mcp-abap://library/analytics', view);
+        assert.ok(read !== undefined, 'the catalog is served');
+        return read.text;
+      };
+      const open = await viewOf({ ...served, nestingDepth: 1 });
+      const flat = await viewOf({ ...served, nestingDepth: 0 });
+      for (const { name, runs } of USE_CASES) {
+        const uri = `${LIBRARY}${name}.js`;
+        const composition = `## composition: ${[name, ...runs].join(', ')}\n`;
+        assert.ok(uris(open).includes(uri), `${name} listed`);
+        assert.ok(catalog(open).includes(`\n## ${name}\n`), name);
+        assert.ok(catalog(open).includes(composition), composition);
+        assert.equal(uris(flat).includes(uri), false, `${name} not listed`);
+        assert.equal(catalog(flat).includes(`\n## ${name}\n`), false, name);
+        assert.equal(catalog(flat).includes(composition), false, composition);
+        // The scripts it runs stay.
+        for (const each of runs) {
+          assert.ok(uris(flat).includes(`${LIBRARY}${each}.js`), each);
+        }
+      }
+    });
+  }
+});

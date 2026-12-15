@@ -14,7 +14,10 @@
 // credentials answer, and the call reaches an ADT stand-in
 // (scripts/ci/adt-stand-in.mjs) with exactly that credential. A -ro image
 // lists no write tool, and its write sibling does (the rule bites). A tiny
-// image lists exactly its model's tools (TINY_MODEL), and on Streamable HTTP
+// image lists exactly its model's tools (TINY_MODEL) and, with the guides on
+// (the default), the guide tools its own @mcp-abap-adt/lib names
+// (GUIDE_TOOL_NAMES, read from the image); with MCP_GUIDES=false it lists
+// its model's tools alone. On Streamable HTTP
 // its call is a long session: SessionOpen, RunScripts in it with the returned
 // state_handle — one script that searches through the stand-in, its item
 // finished with the script's result — and SessionClose answering closed: true.
@@ -73,6 +76,27 @@ const TINY_MODEL = {
   http: [...TINY_MODEL_STDIO, 'SessionClose', 'SessionOpen'].sort(),
 };
 const isTiny = (variant) => variant.startsWith('tiny');
+
+/**
+ * The guide tools the image's server adds to every set with the guides on:
+ * GUIDE_TOOL_NAMES of the @mcp-abap-adt/lib installed in the image — the
+ * list the server itself registers from, so the checker keeps no copy.
+ */
+function guideToolNames(image) {
+  return JSON.parse(
+    docker([
+      'run',
+      '--rm',
+      '--entrypoint',
+      'node',
+      '-w',
+      '/opt/mcp-abap-adt',
+      image,
+      '-p',
+      "JSON.stringify(require('@mcp-abap-adt/lib').GUIDE_TOOL_NAMES)",
+    ]),
+  );
+}
 
 // ---- arguments ----
 let tarballs;
@@ -249,7 +273,11 @@ function checkProvenance(variant, image) {
   );
 }
 
-function checkToolList(variant, names) {
+/**
+ * `guides`: the guide tools a tiny image serves on top of its model —
+ * GUIDE_TOOL_NAMES with the guides on, none with MCP_GUIDES=false.
+ */
+function checkToolList(variant, names, guides) {
   check(
     variant,
     'tools/list answers',
@@ -257,11 +285,16 @@ function checkToolList(variant, names) {
     `${names.length} tools`,
   );
   if (isTiny(variant)) {
-    const expected = TINY_MODEL[VARIANTS[variant].transport];
+    const expected = [
+      ...TINY_MODEL[VARIANTS[variant].transport],
+      ...guides,
+    ].sort();
     const listed = [...names].sort();
     check(
       variant,
-      "lists exactly the tiny model's tools",
+      guides.length > 0
+        ? "lists exactly the tiny model's tools and the guide tools"
+        : "with MCP_GUIDES=false lists exactly the tiny model's tools",
       listed.length === expected.length &&
         listed.every((name, at) => name === expected[at]),
       listed.join(' '),
@@ -320,7 +353,7 @@ const PASSWORD = 'image-check-password';
 const BASIC = `Basic ${Buffer.from(`${USER}:${PASSWORD}`).toString('base64')}`;
 
 /** stdio: initialize, then tools/list, over `docker run -i`. */
-function stdioToolList(image, name) {
+function stdioToolList(image, name, env = []) {
   return new Promise((resolve, reject) => {
     containers.add(name);
     const child = spawn(
@@ -333,6 +366,7 @@ function stdioToolList(image, name) {
         name,
         '-e',
         'SAP_SYSTEM_TYPE=onprem',
+        ...env.flatMap((pair) => ['-e', pair]),
         image,
       ],
       {
@@ -623,7 +657,50 @@ async function checkListener(variant, image) {
   checkToolList(
     variant,
     (list?.result?.tools ?? []).map((tool) => tool.name),
+    isTiny(variant) ? guideToolNames(image) : [],
   );
+  if (isTiny(variant)) {
+    const off = `${server}-guides-off`;
+    containers.add(off);
+    docker([
+      'run',
+      '-d',
+      '--rm',
+      '--name',
+      off,
+      '--network',
+      network,
+      '-e',
+      'SAP_SYSTEM_TYPE=onprem',
+      '-e',
+      'MCP_GUIDES=false',
+      '-p',
+      `127.0.0.1::${inner}`,
+      image,
+    ]);
+    const offBase = `http://127.0.0.1:${publishedPort(off, inner)}`;
+    await untilHealthy(`${offBase}/mcp/health`);
+    const offList = await rpcAnswer(
+      await fetch(`${offBase}/mcp/stream/http`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/json, text/event-stream',
+          ...headers,
+        },
+        body: JSON.stringify(toolsList),
+        signal: AbortSignal.timeout(60_000),
+      }),
+      2,
+    );
+    checkToolList(
+      variant,
+      (offList?.result?.tools ?? []).map((tool) => tool.name),
+      [],
+    );
+    docker(['rm', '-f', off]);
+    containers.delete(off);
+  }
   check(
     variant,
     `tools/call ${isTiny(variant) ? 'RunScripts' : callOf(variant).params.name} answers`,
@@ -706,7 +783,16 @@ try {
         checkToolList(
           variant,
           await stdioToolList(image, `${network}-${variant}`),
+          isTiny(variant) ? guideToolNames(image) : [],
         );
+        if (isTiny(variant))
+          checkToolList(
+            variant,
+            await stdioToolList(image, `${network}-${variant}-guides-off`, [
+              'MCP_GUIDES=false',
+            ]),
+            [],
+          );
       } else {
         await checkListener(variant, image);
       }

@@ -11,9 +11,18 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as path from 'node:path';
-import { describe, it } from 'node:test';
+import { after, before, describe, it } from 'node:test';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { InMemoryBackgroundRuns } from '../../../../background-runs-memory/src/InMemoryBackgroundRuns';
+import { StreamableHttpServer } from '../../../../server-runtime/src/http/StreamableHttpServer';
+import { launcherResourceProviders } from '../../../../server-runtime/src/resourceProviders';
+import { StdioServer } from '../../../../server-runtime/src/stdio/StdioServer';
+import { InstanceBatch } from '../../../lib/batch/InstanceBatch';
 import { noConnectionContext } from '../../../lib/handlers/registry/expositionRegistry';
 import { ResourceHandlersGroup } from '../../../lib/resources/group';
+import { GUIDE_TOOL_NAMES } from '../../../lib/resources/guideTools';
 import {
   registryOf,
   type ServedTransport,
@@ -23,6 +32,9 @@ import {
   tinyReadOnlyToolSet,
   tinyToolSet,
 } from '../../../lib/toolSet';
+import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
+import { clientTransport } from '../../helpers/clientTransport';
+import { scriptRunsOf } from '../../helpers/listingScriptRuns';
 import { repositoryRoot } from '../../helpers/repoRoot';
 
 const REPO = repositoryRoot(__dirname);
@@ -132,4 +144,109 @@ describe("the image checker's literal tiny lists", () => {
     assert.deepEqual(http, servedModel(tinyHttpToolSet, 'http'));
     assert.deepEqual(http, servedModel(tinyHttpReadOnlyToolSet, 'http'));
   });
+});
+
+/**
+ * What a tiny set's server lists, started as a launcher starts it with the
+ * guides on (the default) or off (`--guides=off`): the tools a client sees.
+ */
+async function listedWith(
+  set: ToolSet,
+  transport: ServedTransport,
+  guides: boolean,
+  standIn: AdtStandIn,
+): Promise<string[]> {
+  const options = {
+    ...(set.backgroundRuns
+      ? { backgroundRuns: new InMemoryBackgroundRuns() }
+      : {}),
+    ...scriptRunsOf(set),
+    resourceProviders: launcherResourceProviders({ guides }),
+  };
+  const client = new Client({ name: 'tiny-guides', version: '1' });
+  if (transport === 'stdio') {
+    const server = new StdioServer(
+      registryOf(set, 'stdio', { dataTools: true }),
+      undefined,
+      { batch: new InstanceBatch({ keepRawParts: false }), ...options },
+    );
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    await server.start(undefined, serverSide);
+    await client.connect(clientSide);
+    try {
+      return (await client.listTools()).tools.map((tool) => tool.name).sort();
+    } finally {
+      await client.close();
+    }
+  }
+  const mcp = new StreamableHttpServer(
+    registryOf(set, 'http', { dataTools: true }),
+    { host: '127.0.0.1', port: 0, batch: { keepRawParts: false }, ...options },
+  );
+  await mcp.start();
+  try {
+    const port = mcp.listeningPort();
+    assert.ok(port !== undefined);
+    await client.connect(
+      clientTransport(
+        new StreamableHTTPClientTransport(
+          new URL(`http://127.0.0.1:${port}/mcp/stream/http`),
+          {
+            requestInit: {
+              headers: {
+                'x-sap-url': standIn.url,
+                'x-sap-client': '100',
+                'x-sap-login': 'TINY_USER',
+                'x-sap-password': 'tiny-password',
+              },
+            },
+          },
+        ),
+      ),
+    );
+    try {
+      return (await client.listTools()).tools.map((tool) => tool.name).sort();
+    } finally {
+      await client.close();
+    }
+  } finally {
+    await mcp.stop();
+  }
+}
+
+/**
+ * The image checker expects of a tiny image its model and, with the guides
+ * on, the image's own GUIDE_TOOL_NAMES; with MCP_GUIDES=false its model
+ * alone. Here, on the sets the images serve: what the checker expects is
+ * what a tiny server lists.
+ */
+describe('a tiny set lists its model, and the guide tools only with the guides on', () => {
+  let standIn: AdtStandIn;
+  let previous: string | undefined;
+  before(async () => {
+    previous = process.env.SAP_SYSTEM_TYPE;
+    process.env.SAP_SYSTEM_TYPE = 'onprem';
+    standIn = await adtStandIn();
+  });
+  after(async () => {
+    await standIn.close();
+    if (previous === undefined) delete process.env.SAP_SYSTEM_TYPE;
+    else process.env.SAP_SYSTEM_TYPE = previous;
+  });
+
+  for (const [name, set, transport] of SETS) {
+    it(`${name}: guides on — the model and ${GUIDE_TOOL_NAMES.join(', ')}`, async () => {
+      assert.deepEqual(
+        await listedWith(set, transport, true, standIn),
+        [...servedModel(set, transport), ...GUIDE_TOOL_NAMES].sort(),
+      );
+    });
+
+    it(`${name}: guides off — the model alone`, async () => {
+      assert.deepEqual(
+        await listedWith(set, transport, false, standIn),
+        servedModel(set, transport),
+      );
+    });
+  }
 });

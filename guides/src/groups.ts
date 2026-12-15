@@ -52,10 +52,15 @@ export const TOOL_GROUPS = [
 /** One group of the tool hints. */
 export type ToolGroup = (typeof TOOL_GROUPS)[number];
 
-/** A paragraph of a tool hint shown only where every tool it needs is served. */
+/**
+ * A paragraph of a tool hint shown only where every tool it needs is
+ * served, and every library script it names (`<group>/<name>`) is served
+ * by the library beside the guides.
+ */
 export interface HintExtra {
   readonly text: SetText;
   readonly needs: readonly ToolNames[];
+  readonly scripts?: readonly string[];
 }
 
 /** A tool hint's words: its title, its line in the index and its text per set. */
@@ -82,6 +87,13 @@ export const TOOL_HINTS: Readonly<Record<ToolGroup, HintText>> = {
       'Classes and interfaces (CLAS, INTF): read in parts, change, test, check, activate.',
     core: coreClassInterface,
     compact: compactClassInterface,
+    extras: [
+      {
+        text: "A class enhancement's code (its pre-, post- and overwrite methods, its added methods) is read by no tool: `mcp-abap://library/workaround/read-class-enhancement.js` reads every include of it, by the enhancement's name or by the class.",
+        needs: [],
+        scripts: ['workaround/read-class-enhancement'],
+      },
+    ],
   },
   'program-include': {
     title: 'Programs and includes',

@@ -20,8 +20,10 @@
  *
  * A line names other tools only through `names`: it is shown only where
  * every one of them is served (and, with `property`, where the tool's
- * schema has that argument). A key `<group>:<tool>` holds advice for one
- * group only and wins over the tool's own.
+ * schema has that argument); a library script only through `scripts`: it
+ * is shown only where the library beside the guides serves each. A key
+ * `<group>:<tool>` holds advice for one group only and wins over the
+ * tool's own.
  */
 
 /** One advice line. */
@@ -33,6 +35,8 @@ export interface Advice {
   readonly property?: string;
   /** Dispatch values the line names: shown only where the schema offers each. */
   readonly values?: readonly string[];
+  /** Library scripts the line names, `<group>/<name>`: shown only where the library serves each. */
+  readonly scripts?: readonly string[];
 }
 
 const OUTLINE_FIRST = (whole: string): Advice => ({
@@ -114,6 +118,10 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
   GetWhereUsed: {
     text: 'Static uses only: a name a program holds in a variable is not found; search the source for it (`SearchSource`). A function module is named by its name alone or as `GROUP|MODULE`.',
     names: ['SearchSource'],
+  },
+  GetEnhancements: {
+    text: 'Lists the source code plugins at an object’s enhancement points; a class enhancement (pre-, post- and overwrite methods, added methods) is not among them: its code is read by `mcp-abap://library/workaround/read-class-enhancement.js`, by the enhancement’s name or by the class.',
+    scripts: ['workaround/read-class-enhancement'],
   },
   GetTypeInfo: {
     text: 'Use it when you do not know whether a name is a data element, domain, structure or table type: it looks in all four.',

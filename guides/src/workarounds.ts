@@ -36,6 +36,7 @@ import {
   RUN_ANY,
   RUN_CLASS,
   RUN_PROGRAM,
+  TABLE_FIELDS,
   UPDATE_CLASS,
   VERSIONS,
 } from './pageTools.js';
@@ -88,6 +89,14 @@ export const WORKAROUNDS: readonly Page[] = [
         text: 'Create a class in a local package that implements if_oo_adt_classrun; lock it, write its main method with the lock handle to do the work and write the result with out->write( ), and unlock it. Name it so it is clearly a helper, and keep to released APIs on a cloud system.',
         needs: [CREATE_CLASS, LOCK_CLASS, UPDATE_CLASS],
         see: [{ hint: 'class-interface' }],
+      },
+      {
+        text: {
+          core: 'Before the class selects from a table, read the table’s columns first; a guessed column fails the activation, and every retry is another run:',
+          compact:
+            'Before the class selects from a table, read the table’s columns first (part fields); a guessed column fails the activation, and every retry is another run:',
+        },
+        needs: [TABLE_FIELDS],
       },
       {
         text: 'Activate it, run it and read its console output.',

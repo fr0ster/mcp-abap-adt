@@ -85,6 +85,8 @@ export interface ToolCard {
   readonly usecases: readonly string[];
   /** Its purpose: the first sentence of its description. */
   readonly purpose: string;
+  /** What its schema and description do not say: when another tool or a library script serves better, its pitfalls. */
+  readonly advice?: string | undefined;
   /** Its search keywords. */
   readonly keywords: readonly string[];
   /** The tool hint that lists it, where served. */
@@ -153,6 +155,12 @@ const CARD_SHAPE = {
   actions: z.array(z.string()).describe('What it does.'),
   objects: z.array(z.string()).describe('What it works on.'),
   purpose: z.string().describe('What it is for.'),
+  advice: z
+    .string()
+    .optional()
+    .describe(
+      'What its description does not say: when another tool or a library script serves better, its pitfalls.',
+    ),
   hint_uri: z
     .string()
     .optional()
@@ -325,7 +333,7 @@ function findTool(cards: readonly ToolCard[]): HandlerEntry | undefined {
         .string()
         .optional()
         .describe(
-          'Words matched in a tool’s name, keywords and purpose, e.g. "where used", "dump".',
+          'Words matched in a tool’s name, keywords, purpose and advice, e.g. "where used", "dump".',
         ),
     })
     .refine(
@@ -363,7 +371,10 @@ function findTool(cards: readonly ToolCard[]): HandlerEntry | undefined {
           matchesQuery(
             {
               uri: `${card.name} ${card.keywords.join(' ')}`,
-              description: card.purpose,
+              description:
+                card.advice === undefined
+                  ? card.purpose
+                  : `${card.purpose} ${card.advice}`,
             },
             query,
           ),
@@ -375,6 +386,7 @@ function findTool(cards: readonly ToolCard[]): HandlerEntry | undefined {
           actions: [...card.actions],
           objects: [...card.objects],
           purpose: card.purpose,
+          ...(card.advice === undefined ? {} : { advice: card.advice }),
           ...(card.hint_uri === undefined ? {} : { hint_uri: card.hint_uri }),
           ...(card.call === undefined ? {} : { call: card.call }),
           ...(card.schema_uri === undefined

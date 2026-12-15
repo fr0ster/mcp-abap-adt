@@ -19,6 +19,7 @@ export const SCRIPT_EXAMPLES: Readonly<Record<string, Example>> = {
   GetPackageTree: { package_name: 'ZDEMO' },
   GetStructuresList: { structure_name: 'ZDEMO_STRUCTURE' },
   GetWhereUsed: { object_name: 'ZCL_DEMO', object_type: 'class' },
+  GetEnhancements: { object_name: 'ZDEMO_REPORT', object_type: 'program' },
   GetObjectInfo: { parent_type: 'package', parent_name: 'ZDEMO' },
   GetObjectsList: {
     parent_name: 'ZDEMO',

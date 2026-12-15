@@ -117,7 +117,7 @@ tool.
 |---|---|---|
 | `FindGuide` | `query` (words from the task; its description lists the served use cases and example queries), `kind` (`usecase`, `tools`, `workaround`, `library`, `scripts`, `tool`, the served ones) | `{ matches: [{ uri, kind, group, title, description }] }` — the pages `ListResources` lists for the same `query`, with the same descriptions |
 | `ReadGuide` | `uri`, an enum of the served guide pages and library catalogs | `{ uri, kind, text }` — the text `ReadResource` reads |
-| `FindTool` | `action`, `object`, `usecase` (each an enum of the values this server serves), `query` (words matched in a tool's name, keywords and purpose); at least one | `{ matches: [{ name, group, actions, objects, purpose, hint_uri, call, schema_uri }] }` |
+| `FindTool` | `action`, `object`, `usecase` (each an enum of the values this server serves), `query` (words matched in a tool's name, keywords, purpose and advice); at least one | `{ matches: [{ name, group, actions, objects, purpose, advice, hint_uri, call, schema_uri }] }` — `advice` the tool's advice line where its hint has one (what its description does not say: when another tool or a library script serves better) |
 
 FindTool's facets come from what exists: a verb per tool family (read, search, where-used, create,
 update, delete, lock, activate, check, test, run, trace, debug, transport, …), the tool hint groups,
@@ -229,7 +229,11 @@ resource with `ReadResource` when you need its content, or find one with `ListRe
 a whole analysed set `<name of the set> / <what>`).
 
 **Running the scripts from a script of your own.** `mcp.call` answers a tool's result, `{ content:
-[{ type: 'text', text }], isError? }`: the data is the JSON in `text`. `ReadResource` answers the
+[{ type: 'text', text }], structuredContent?, isError? }`. A tool with a `detail` argument answers
+`terse` text by default (`# name value` lines, then tab-separated rows) and JSON text with
+`detail: 'medium'` or `'full'`; where it also sends `structuredContent.answer` with
+`kind: 'answer'`, its `data` is the answer as JSON. Any other tool answers JSON text (the scripts
+guide says the same). For a run tool and `ReadResource` the data is the JSON in `text`. `ReadResource` answers the
 resource with its metadata, `{ uri, description, kind, mime_type, bytes, text }`: a JSON resource's
 content is the JSON in that `text` again. A run tool answers the run, `{ handle, state, result,
 … }`: a script's answer is its `result`. Three helpers cover it (compact: `HandlerScriptRun` for

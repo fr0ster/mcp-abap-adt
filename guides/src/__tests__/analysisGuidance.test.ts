@@ -167,6 +167,16 @@ describe('the scripts hint', () => {
       for (const field of ['`content`', '`structuredContent`', '`isError`']) {
         assert.ok(line.includes(field), `${field}\n${line}`);
       }
+      // Which tools answer what: terse text by default, JSON at medium or
+      // full, the structured answer's data, JSON text for the rest.
+      for (const words of [
+        '`detail` argument answers `terse` text by default',
+        "JSON text with `detail: 'medium'`",
+        "`structuredContent.answer` with `kind: 'answer'`, its `data`",
+        'Any other tool answers JSON text',
+      ]) {
+        assert.ok(line.includes(words), `${words}\n${line}`);
+      }
     }
   });
 

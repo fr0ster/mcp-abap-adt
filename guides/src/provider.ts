@@ -41,6 +41,7 @@ import {
   entryValues,
   firstSentence,
   scriptCall,
+  scriptServed,
 } from './render.js';
 import { actionsOf, objectsOf } from './toolFacets.js';
 import { toolPage } from './toolPage.js';
@@ -90,11 +91,15 @@ function alsoLine(names: readonly string[]): string[] {
 }
 
 /** The tool hint of `group` on core and tiny; `undefined` where none of its tools is left. */
-function coreHint(view: ProviderView, group: ToolGroup): string | undefined {
+function coreHint(
+  view: ProviderView,
+  group: ToolGroup,
+  library: ResourceProvider | undefined,
+): string | undefined {
   const lines: string[] = [];
   const names: string[] = [];
   for (const tool of CORE_GROUP_TOOLS[group]) {
-    const entry = coreEntry(view, group, tool, toolPageUri);
+    const entry = coreEntry(view, group, tool, toolPageUri, library);
     if (entry === undefined) continue;
     if ('line' in entry) lines.push(entry.line);
     else names.push(entry.name);
@@ -108,13 +113,17 @@ function coreHint(view: ProviderView, group: ToolGroup): string | undefined {
 }
 
 /** The tool hint of `group` on compact; `undefined` where none of its entries is left. */
-function compactHint(view: ProviderView, group: ToolGroup): string | undefined {
+function compactHint(
+  view: ProviderView,
+  group: ToolGroup,
+  library: ResourceProvider | undefined,
+): string | undefined {
   const blocks: string[] = [];
   const names: string[] = [];
   for (const entry of COMPACT_GROUP_TOOLS[group]) {
     const left = entryValues(view, entry);
     if (left === undefined) continue;
-    const block = compactEntry(view, group, entry.tool, left);
+    const block = compactEntry(view, group, entry.tool, left, library);
     if (block !== undefined) blocks.push(block);
     else if (!names.includes(entry.tool)) names.push(entry.tool);
   }
@@ -127,15 +136,20 @@ function compactHint(view: ProviderView, group: ToolGroup): string | undefined {
 }
 
 /** The tool hint of `group` under `view`. */
-function hintGuide(view: ProviderView, group: ToolGroup): string | undefined {
+function hintGuide(
+  view: ProviderView,
+  group: ToolGroup,
+  library: ResourceProvider | undefined,
+): string | undefined {
   const tools =
     view.setKind === 'compact'
-      ? compactHint(view, group)
-      : coreHint(view, group);
+      ? compactHint(view, group, library)
+      : coreHint(view, group, library);
   if (tools === undefined) return undefined;
   const text = TOOL_HINTS[group];
   const extras = (text.extras ?? []).flatMap((extra) =>
-    extra.needs.every((names) => servedTool(view, names) !== undefined)
+    extra.needs.every((names) => servedTool(view, names) !== undefined) &&
+    (extra.scripts ?? []).every((path) => scriptServed(view, library, path))
       ? [setText(extra.text, view.setKind), '']
       : [],
   );
@@ -190,7 +204,7 @@ function linksOf(
     hint: (group) => {
       let served = hints.get(group);
       if (served === undefined) {
-        served = hintGuide(view, group) !== undefined;
+        served = hintGuide(view, group, library) !== undefined;
         hints.set(group, served);
       }
       return served;
@@ -243,7 +257,7 @@ function contentGuides(library: ResourceProvider | undefined): Guide[] {
         title: TOOL_HINTS[group].title,
         pageGroup: group,
         description: `Tool hint: ${TOOL_HINTS[group].summary}`,
-        render: (view) => hintGuide(view, group),
+        render: (view) => hintGuide(view, group, library),
       }),
     ),
     ...USE_CASE_GROUPS.flatMap((group) =>
@@ -457,13 +471,17 @@ function scriptOnlyTools(view: ProviderView): string[] {
 }
 
 /** The schema page of `name` in `view`; `undefined` where it has none. */
-function toolPageText(view: ProviderView, name: string): string | undefined {
+function toolPageText(
+  view: ProviderView,
+  name: string,
+  library: ResourceProvider | undefined,
+): string | undefined {
   const tool = view.scriptTools.get(name);
   if (tool === undefined || view.modelTools.has(name)) return undefined;
   const group = groupsOf(view, name).groups[0];
   return toolPage(
     tool,
-    group === undefined ? undefined : adviceOf(view, group, name),
+    group === undefined ? undefined : adviceOf(view, group, name, library),
   );
 }
 
@@ -504,9 +522,10 @@ function groupsOf(
 /**
  * The tools FindTool finds in `view`: every tool the model or a script may
  * call but the guide tools, each with its first group, its actions and
- * objects (`toolFacets.ts`), the use cases that name it, its purpose and
- * keywords, the hint that lists it and, where only a script reaches it,
- * its call from a script.
+ * objects (`toolFacets.ts`), the use cases that name it, its purpose, its
+ * advice line where its first group has one (`adviceOf`), its keywords,
+ * the hint that lists it and, where only a script reaches it, its call
+ * from a script.
  */
 function toolCardsOf(
   view: ProviderView,
@@ -536,6 +555,7 @@ function toolCardsOf(
       const description = tool.description.startsWith('[')
         ? tool.description.slice(tool.description.indexOf(']') + 1).trim()
         : tool.description;
+      const advice = adviceOf(view, first, name, library);
       cards.push({
         name,
         group: first,
@@ -543,6 +563,7 @@ function toolCardsOf(
         objects: objectsOf(view, name, groups, restricted),
         usecases: named.get(name) ?? [],
         purpose: firstSentence(description),
+        ...(advice === undefined ? {} : { advice }),
         keywords: tool.search?.keywords ?? [],
         ...(links.hint(first)
           ? { hint_uri: `${GUIDE_PREFIX}tools/${first}` }
@@ -586,7 +607,7 @@ export function guidesProvider(options: GuidesOptions = {}): ResourceProvider {
       ),
       ...shown.map((each) => each.rendered),
       ...scriptOnlyTools(view).flatMap((name) => {
-        const text = toolPageText(view, name);
+        const text = toolPageText(view, name, library);
         return text === undefined
           ? []
           : [renderedOf(`tool/${name}`, toolPageDescription(name), text)];
@@ -660,7 +681,7 @@ export function guidesProvider(options: GuidesOptions = {}): ResourceProvider {
       if (name === 'index') return served(view)[0];
       if (name.startsWith('tool/')) {
         const tool = name.slice('tool/'.length);
-        const text = toolPageText(view, tool);
+        const text = toolPageText(view, tool, library);
         return text === undefined
           ? undefined
           : renderedOf(name, toolPageDescription(tool), text);

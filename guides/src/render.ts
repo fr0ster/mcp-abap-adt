@@ -9,6 +9,7 @@
  */
 import {
   type ProviderView,
+  type ResourceProvider,
   uriRunnable,
   type ViewTool,
 } from '@mcp-abap-adt/lib/embeddable';
@@ -130,20 +131,35 @@ function served(view: ProviderView, name: string): boolean {
   return view.modelTools.has(name) || view.scriptTools.has(name);
 }
 
+/** Whether `library` serves the script `<group>/<name>` in `view`. */
+export function scriptServed(
+  view: ProviderView,
+  library: ResourceProvider | undefined,
+  path: string,
+): boolean {
+  return library?.read(`mcp-abap://library/${path}.js`, view) !== undefined;
+}
+
 /**
  * The advice line of `tool` in `group` (`TOOL_ADVICE`): the group's own
  * where there is one; `undefined` where there is none, where a tool it
- * names is not served, or where the tool's schema lacks the argument it
- * speaks of.
+ * names is not served, where `library` does not serve a script it names,
+ * or where the tool's schema lacks the argument it speaks of.
  */
 export function adviceOf(
   view: ProviderView,
   group: string,
   tool: string,
+  library: ResourceProvider | undefined,
 ): string | undefined {
   const advice = TOOL_ADVICE[`${group}:${tool}`] ?? TOOL_ADVICE[tool];
   if (advice === undefined) return undefined;
   if (!(advice.names ?? []).every((name) => served(view, name))) {
+    return undefined;
+  }
+  if (
+    !(advice.scripts ?? []).every((path) => scriptServed(view, library, path))
+  ) {
     return undefined;
   }
   const { property, values } = advice;
@@ -189,11 +205,13 @@ export function coreEntry(
   name: string,
   /** Where a tool only a script reaches has its schema page. */
   schemaUri: (name: string) => string,
+  /** The library beside the guides: advice naming a script needs it. */
+  library: ResourceProvider | undefined,
 ): CoreEntry | undefined {
   const model = view.modelTools.get(name);
   const script = view.scriptTools.get(name);
   if (model === undefined && script === undefined) return undefined;
-  const advice = adviceOf(view, group, name);
+  const advice = adviceOf(view, group, name, library);
   if (model === undefined && script !== undefined) {
     const call = `From a script: \`${scriptCall(script)}\`; its arguments and result: \`${schemaUri(name)}\`.`;
     return {
@@ -351,12 +369,14 @@ export function compactEntry(
   group: string,
   name: string,
   left: EntryValues,
+  /** The library beside the guides: advice naming a script needs it. */
+  library: ResourceProvider | undefined,
 ): string | undefined {
   // No description sentence: the model has it from the tool's listing. A
   // tool the model has with no advice, no values and no example is named
   // in the closing line alone (`undefined`).
   const lines: string[] = [`### ${name}`];
-  const advice = adviceOf(view, group, name);
+  const advice = adviceOf(view, group, name, library);
   if (advice !== undefined) lines.push(advice);
   if (left.model !== undefined) {
     for (const [field, values] of left.modelValues) {

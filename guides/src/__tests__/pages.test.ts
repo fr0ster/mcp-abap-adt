@@ -14,7 +14,11 @@ import type {
   ProviderView,
   ResourceProvider,
 } from '@mcp-abap-adt/lib/embeddable';
-import { fullReadOnlyToolSet, fullToolSet } from '@mcp-abap-adt/lib/tool-set';
+import {
+  fullReadOnlyToolSet,
+  fullToolSet,
+  tinyToolSet,
+} from '@mcp-abap-adt/lib/tool-set';
 import { scriptLibraryProvider } from '../../../script-library/src/provider';
 import { SHIPPED_USE_TEXTS } from '../../../script-library/src/shipped';
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
@@ -172,6 +176,51 @@ describe('a page whose requirements are gone', () => {
       const text = withLibrary.read(uri, view)?.text ?? '';
       assert.ok(text.includes(`\`${example}\``), text);
       assert.equal(alone.read(uri, view)?.text.includes(example), false);
+    }
+  });
+
+  it('class enhancement code points to read-class-enhancement where the library serves it: the class-interface hint, the GetEnhancements advice line and its FindTool card', async () => {
+    const script = 'mcp-abap://library/workaround/read-class-enhancement.js';
+    const hint = `${GUIDE_PREFIX}tools/class-interface`;
+    for (const set of [fullToolSet, compactSet, tinyToolSet]) {
+      const view = await viewOf(set);
+      const text = textOf(withLibrary, view, hint);
+      assert.ok(text.includes(`\`${script}\``), text);
+      assert.equal(textOf(alone, view, hint).includes(script), false);
+    }
+    for (const set of [fullToolSet, tinyToolSet]) {
+      const view = await viewOf(set);
+      // The advice line beside GetEnhancements in the hint (core) or on its
+      // schema page (tiny, where only a script reaches it).
+      const page =
+        set === tinyToolSet
+          ? textOf(withLibrary, view, `${GUIDE_PREFIX}tool/GetEnhancements`)
+          : textOf(withLibrary, view, hint);
+      assert.ok(
+        page.includes('a class enhancement (pre-, post- and overwrite'),
+        page,
+      );
+      const card = (withLibrary.toolCards?.(view) ?? []).find(
+        (each) => each.name === 'GetEnhancements',
+      );
+      assert.ok(card?.advice?.includes(script), JSON.stringify(card));
+      const bare = (alone.toolCards?.(view) ?? []).find(
+        (each) => each.name === 'GetEnhancements',
+      );
+      assert.ok(bare !== undefined);
+      assert.equal(bare.advice, undefined);
+    }
+  });
+
+  it('the helper class says to read a table’s columns before the class selects from it, where the field list is served', async () => {
+    for (const [set, named] of [
+      [fullToolSet, '`GetDdicFields`'],
+      [compactSet, '`HandlerGet` `TABLE`'],
+    ] as const) {
+      const view = await viewOf(set);
+      const text = textOf(alone, view, workaroundUri('helper-class'));
+      assert.ok(text.includes('read the table’s columns first'), text);
+      assert.ok(text.includes(named), text);
     }
   });
 

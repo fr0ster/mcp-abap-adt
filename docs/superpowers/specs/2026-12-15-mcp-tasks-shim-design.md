@@ -238,22 +238,19 @@ request, not only tasks.
   - **The release gate is matrix 2 with arc-1 on this build:** every agent on the modern era, every tool still
     working, and results no worse than 26.5.
 
-## 7. Open questions for the owner
+## 7. Owner's decisions (2026-12-15)
 
-1. Does the HTTP+SSE removal need a major version (27.0.0), or does it ship in 26.6.0?
-2. On HTTP, how is a `tasks/*` caller checked against the run's caller? Options: a SAP `systeminformation` call per
-   poll (a cost every 10 s), a credential fingerprint the host keeps from the starting request, or the task id as a
-   bearer like `state_handle` today.
-3. A RunScripts task needs a call record in the `IScriptRuns` contract, which changes embedders' stores and
-   `@mcp-abap-adt/script-runs`. Accept, or make only `RunScript` / `HandlerScriptRun` tasks in 26.6.0?
-4. Completed task answers stay until `StopScript`, the session's end or the process's end, and the limit counts only
-   executing runs. Accept, or drop an answer once a `tasks/get` delivered it `completed`?
-5. `tasks/get` and `tasks/cancel` follow the starting tool's access verdict, not the verdicts of `GetScriptRun` and
-   `StopScript`. Confirm.
-6. An explicit `wait: false` from a Tasks client keeps the handle answer, not a task. Confirm.
-7. A cancelled or stopped run reports `cancelled`. A failed script reports `completed` with its run document, never
-   `failed`. Confirm.
-8. The modern era switches every dual-era client, for every tool. Should there be a launcher option
-   (`--protocol legacy`) that refuses `server/discover`?
-9. `execution.taskSupport: "optional"` comes from ext-tasks' client code and is unverified against the 2026-07-28
-   schema. Add it, or leave `tools/list` as measured? The cache fields stay `ttlMs: 0` / `private`.
+1. The HTTP+SSE removal ships in 26.6.0 (no major version).
+2. HTTP: a `tasks/*` caller is checked against a credential fingerprint taken from the starting request (system,
+   client, SAP user; a keyed hash, no secret kept). No SAP call per poll; the task id alone is never enough.
+3. Only `RunScript` and `HandlerScriptRun` become tasks in 26.6.0; `RunScripts` / `HandlerScriptRuns` keep today's
+   calls, and the `IScriptRuns` contract is unchanged.
+4. A completed task's answer stays until `StopScript`, the session's end or the process's end; no TTL. The limit
+   counts only runs still executing.
+5. `tasks/get` and `tasks/cancel` follow the starting tool's access verdict.
+6. An explicit `wait: false` from a Tasks client keeps today's handle answer.
+7. A cancelled or stopped run reports `cancelled`; a failed script reports `completed` with its run document.
+8. A launcher option `--protocol legacy` lets a deployment refuse `server/discover` (the modern era).
+9. `tools/list` carries no `execution.taskSupport` hint (measured: Claude runs tasks without it).
+
+Where an earlier section of this document offers these as options, this section decides.

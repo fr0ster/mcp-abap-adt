@@ -650,20 +650,28 @@ an analysis needs that code; `development` and `corpus` list such an enhancement
 
 It is the worked example of the helper-class workaround: it creates a temporary class
 (`ZCL_TMP_RCE_<8 hex digits>`, in `$TMP` by default) implementing `if_oo_adt_classrun`, whose
-`main` reads the enhancement's include with `READ REPORT` and writes each line out; activates it;
-runs it and takes the lines from its console output; and deletes the class at the end, also when
-a step failed — an error then says whether the class was deleted, and names it when it was not.
-The class runs as your user.
+`main` finds every include of each enhancement — in `TRDIR`, the include named after it, padded
+with `=` to 30 characters and followed by `E`, and every include whose name continues it: `EIMP`
+(the method bodies), `EM001`, `EM002`, … (one per enhanced method) — reads each with
+`READ REPORT` and writes its lines out; activates it; runs it and takes the lines from its console
+output; and deletes the class at the end, also when a step failed — an error then says whether the
+class was deleted, and names it when it was not. The class runs as your user.
 
-- **`enhancement`**: the enhancement implementation's name. Its code is in the include named after
-  it, padded with `=` to 30 characters and followed by `E`.
+- **`enhancement`**: the enhancement implementation's name; all its includes are read.
+- **`class`**: instead, the enhanced class: its active class enhancements (`ENHOBJ` with
+  `ENHHEADER`, tool `CLASENH`) are found — by SQL where the SQL read is served (`GetSqlQuery`,
+  compact `HandlerGetData`), which creates no class when there is none; else by the same `SELECT`
+  inside the helper class — and each is read whole.
 - **`package`** (optional): where the class is created; `$TMP` by default. A cloud system has no
   `$TMP`: give your own package (and `READ REPORT` is not released there).
 - **`transport`** (optional): the transport request for a package that is not local.
-- Example: `{ enhancement: 'ZMY_CLASS_ENHANCEMENT' }`.
+- Example: `{ enhancement: 'ZMY_CLASS_ENHANCEMENT' }`, or `{ class: 'ZCL_MY_CLASS' }`.
 
-It returns `{ enhancement, include, lines, class_name, deleted }`: the include's lines as
-`READ REPORT` read them.
+It returns `{ class?, found_by?, enhancements, not_found?, note?, includes, class_name?, deleted? }`:
+each include as `{ enhancement, include, lines }` (its lines as `READ REPORT` read them) or
+`{ enhancement, include, missing }`, in name order; `not_found` names an enhancement with no
+include; with `class`, `found_by` says whether SQL or the helper class found the enhancements, and
+`note` says when the class has none. An enhancement given by name with no include is an error.
 
 #### read-version-history
 

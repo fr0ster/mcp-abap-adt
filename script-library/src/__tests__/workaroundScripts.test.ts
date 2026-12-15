@@ -210,20 +210,55 @@ class ClassRunServer extends FixtureServer {
   }
 }
 
+/** An include name of `enhancement`: its E include name, then `rest`. */
+const includeOf = (enhancement: string, rest = ''): string =>
+  `${enhancement.padEnd(30, '=')}E${rest}`;
+
 const OUTPUT = [
-  'RCE:BEGIN',
+  'RCE:HZENH_X',
+  `RCE:I${includeOf('ZENH_X')}`,
   'RCE:LENHANCEMENT 1 zenh_x.',
   'RCE:L  me->x = 1.',
   // A line with & and && as the class run answers it: as written.
   "RCE:L  me->t = |a| && |b & c| && '&amp;'.",
   'RCE:L',
   'RCE:LENDENHANCEMENT.',
+  `RCE:I${includeOf('ZENH_X', 'IMP')}`,
+  'RCE:LMETHOD m.',
+  'RCE:LENDMETHOD.',
+  `RCE:I${includeOf('ZENH_X', 'M001')}`,
+  'RCE:MISSING 4',
   'RCE:END',
 ].join('\n');
 
+/** The includes OUTPUT holds, as the result lists them. */
+const OUTPUT_INCLUDES = [
+  {
+    enhancement: 'ZENH_X',
+    include: includeOf('ZENH_X'),
+    lines: [
+      'ENHANCEMENT 1 zenh_x.',
+      '  me->x = 1.',
+      "  me->t = |a| && |b & c| && '&amp;'.",
+      '',
+      'ENDENHANCEMENT.',
+    ],
+  },
+  {
+    enhancement: 'ZENH_X',
+    include: includeOf('ZENH_X', 'IMP'),
+    lines: ['METHOD m.', 'ENDMETHOD.'],
+  },
+  {
+    enhancement: 'ZENH_X',
+    include: includeOf('ZENH_X', 'M001'),
+    missing: 'READ REPORT found no such include (sy-subrc 4)',
+  },
+];
+
 for (const set of SETS) {
   describe(`workaround/${set}/read-class-enhancement.js`, () => {
-    it('creates the helper class, writes its READ REPORT of the include, activates and runs it, answers the lines, and deletes it', async () => {
+    it('creates the helper class, writes its READ REPORT of every include of the enhancement (E, EIMP, EMnnn), activates and runs it, answers each include, and deletes it', async () => {
       const server = new ClassRunServer(set, undefined, OUTPUT);
       const answer = await runStored(
         codeOf(set, 'read-class-enhancement'),
@@ -241,24 +276,29 @@ for (const set of SETS) {
       assert.deepEqual(
         { ...answer, class_name: undefined },
         {
-          enhancement: 'ZENH_X',
-          include: `${'ZENH_X'.padEnd(30, '=')}E`,
-          lines: [
-            'ENHANCEMENT 1 zenh_x.',
-            '  me->x = 1.',
-            "  me->t = |a| && |b & c| && '&amp;'.",
-            '',
-            'ENDENHANCEMENT.',
-          ],
+          enhancements: ['ZENH_X'],
+          includes: OUTPUT_INCLUDES,
           class_name: undefined,
           deleted: true,
         },
       );
+      const source = server.sources[0] ?? '';
+      assert.ok(source.includes("APPEND 'ZENH_X' TO enhancements."), source);
       assert.ok(
-        server.sources[0]?.includes(
-          `READ REPORT '${'ZENH_X'.padEnd(30, '=')}E' INTO lines.`,
+        source.includes(
+          'SELECT name FROM trdir WHERE name LIKE @pattern ORDER BY name INTO TABLE @names.',
         ),
+        source,
       );
+      assert.ok(source.includes('READ REPORT name INTO lines.'), source);
+      // No class lookup for a given enhancement, and no SQL read.
+      assert.equal(source.includes('FROM enhobj'), false, source);
+      assert.equal(
+        server.calls.some((call) => call.name === SQL_TOOL[set]),
+        false,
+      );
+      // Every source line fits ABAP's 255 characters.
+      for (const line of source.split('\n')) assert.ok(line.length <= 255);
       const step = STEP[set];
       const order = server.calls
         .map((call) => call.name)
@@ -269,7 +309,9 @@ for (const set of SETS) {
         step.activate,
         step.run,
         step.delete,
-        // The result is stored once the class is gone: the lines, then the index.
+        // The result is stored once the class is gone: each include, then the index.
+        'WriteResource',
+        'WriteResource',
         'WriteResource',
         'WriteResource',
       ]);
@@ -324,16 +366,49 @@ for (const set of SETS) {
       );
     });
 
-    it('an include READ REPORT does not find is an error; a name that is not plain is refused before any call', async () => {
-      const missing = new ClassRunServer(set, undefined, 'RCE:MISSING 4');
+    it('an enhancement with no include, or an output cut before END, is an error; a name that is not plain, or both or neither mode, is refused before any call', async () => {
+      const missing = new ClassRunServer(
+        set,
+        undefined,
+        'RCE:HZENH_X\nRCE:END',
+      );
       await assert.rejects(
         runStored(
           codeOf(set, 'read-class-enhancement'),
           { enhancement: 'ZENH_X' },
           missing,
         ),
-        /READ REPORT found no such include \(sy-subrc 4\).*was deleted/,
+        /ZENH_X: no include of this class enhancement found.*was deleted/,
       );
+      const cut = new ClassRunServer(
+        set,
+        undefined,
+        `RCE:HZENH_X\nRCE:I${includeOf('ZENH_X')}\nRCE:LENHANCEMENT 1 zenh_x.`,
+      );
+      await assert.rejects(
+        runStored(
+          codeOf(set, 'read-class-enhancement'),
+          { enhancement: 'ZENH_X' },
+          cut,
+        ),
+        /no END mark.*was deleted/,
+      );
+      for (const [args, words] of [
+        [{ class: "ZCL' OR 1 = 1" }, /class must be the name/],
+        [{ enhancement: 'ZENH_X', class: 'ZCL_X' }, /not both/],
+        [{}, /give enhancement or class/],
+      ] as const) {
+        const refusedFirst = new ClassRunServer(set, undefined, OUTPUT);
+        await assert.rejects(
+          runStored(
+            codeOf(set, 'read-class-enhancement'),
+            { ...args },
+            refusedFirst,
+          ),
+          words,
+        );
+        assert.deepEqual(refusedFirst.calls, []);
+      }
       const bad = new ClassRunServer(set, undefined, OUTPUT);
       await assert.rejects(
         runStored(
@@ -2412,6 +2487,112 @@ for (const set of SETS) {
         await assert.rejects(runStored(code(), args, server), words);
         assert.deepEqual(server.calls, []);
       }
+    });
+  });
+}
+
+// ---------------------------------------------------------------------------
+// read-class-enhancement by class: its class enhancements found by SQL where
+// it is served, else inside the helper class
+
+for (const set of SETS) {
+  describe(`workaround/${set}/read-class-enhancement.js with class`, () => {
+    const TWO = [
+      'RCE:HZENH_A',
+      `RCE:I${includeOf('ZENH_A')}`,
+      'RCE:LENHANCEMENT 1 zenh_a.',
+      `RCE:I${includeOf('ZENH_A', 'M001')}`,
+      'RCE:LMETHOD m.',
+      'RCE:HZENH_B',
+      'RCE:END',
+    ].join('\n');
+
+    it('finds the class enhancements by SQL where served, reads each in the helper class, and names the one with no include', async () => {
+      const server = new WorkaroundServer(set, undefined, TWO, (statement) =>
+        statement.includes('FROM enhobj')
+          ? [{ ENHNAME: 'ZENH_A' }, { ENHNAME: 'ZENH_B' }]
+          : [],
+      );
+      const answer = await runStored(
+        codeOf(set, 'read-class-enhancement'),
+        { class: 'zcl_x' },
+        server,
+      );
+      assert.ok(
+        answer !== null && typeof answer === 'object' && !Array.isArray(answer),
+      );
+      assert.deepEqual(
+        { ...answer, class_name: undefined },
+        {
+          class: 'ZCL_X',
+          found_by: 'sql',
+          enhancements: ['ZENH_A', 'ZENH_B'],
+          not_found: ['ZENH_B'],
+          includes: [
+            {
+              enhancement: 'ZENH_A',
+              include: includeOf('ZENH_A'),
+              lines: ['ENHANCEMENT 1 zenh_a.'],
+            },
+            {
+              enhancement: 'ZENH_A',
+              include: includeOf('ZENH_A', 'M001'),
+              lines: ['METHOD m.'],
+            },
+          ],
+          class_name: undefined,
+          deleted: true,
+        },
+      );
+      assert.equal(server.statements.length, 1);
+      const statement = server.statements[0] ?? '';
+      assert.ok(statement.includes("o~obj_name = 'ZCL_X'"), statement);
+      assert.ok(statement.includes("h~enhtooltype = 'CLASENH'"), statement);
+      assert.ok(statement.includes("o~version = 'A'"), statement);
+      const source = server.sources[0] ?? '';
+      assert.ok(source.includes("APPEND 'ZENH_A' TO enhancements."), source);
+      assert.ok(source.includes("APPEND 'ZENH_B' TO enhancements."), source);
+      assert.equal(source.includes('FROM enhobj'), false, source);
+    });
+
+    it('creates no class when SQL finds no class enhancement', async () => {
+      const server = new WorkaroundServer(set, undefined, TWO, () => []);
+      const answer = objectOf(
+        await runScript(
+          codeOf(set, 'read-class-enhancement'),
+          { class: 'ZCL_X' },
+          server,
+        ),
+      );
+      assert.deepEqual(answer.enhancements, []);
+      assert.equal(answer.found_by, 'sql');
+      assert.equal(answer.class_name, undefined);
+      assert.equal(
+        server.calls.some((call) => call.name === STEP[set].create),
+        false,
+      );
+    });
+
+    it('finds the class enhancements inside the helper class where no SQL read is served', async () => {
+      const server = new WorkaroundServer(set, undefined, TWO, undefined);
+      const answer = await runStored(
+        codeOf(set, 'read-class-enhancement'),
+        { class: 'ZCL_X' },
+        server,
+      );
+      assert.ok(
+        answer !== null && typeof answer === 'object' && !Array.isArray(answer),
+      );
+      assert.equal(answer.found_by, 'class');
+      assert.deepEqual(answer.enhancements, ['ZENH_A', 'ZENH_B']);
+      const source = server.sources[0] ?? '';
+      assert.ok(
+        source.includes('SELECT DISTINCT o~enhname FROM enhobj AS o'),
+        source,
+      );
+      assert.ok(source.includes("o~obj_name = 'ZCL_X'"), source);
+      assert.equal(source.includes('APPEND'), false, source);
+      for (const line of source.split('\n')) assert.ok(line.length <= 255);
     });
   });
 }

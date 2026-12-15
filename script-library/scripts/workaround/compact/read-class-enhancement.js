@@ -1,20 +1,23 @@
 /**
  * @script read-class-enhancement
- * @description Reads a class enhancement's code via a temporary helper class;
- * stores the include in a session resource, returns the index.
+ * @description Reads the code of class enhancements — every include of each:
+ * E, EIMP and each EMnnn — via a temporary helper class, by enhancement or by
+ * the class they enhance; stores each include in a session resource, returns
+ * the index.
  * @input {
  *   "type": "object",
- *   "description": "Reads the code of a class enhancement — which no tool reads — through a temporary helper class: creates it, writes its main method to READ REPORT the enhancement's include and write each line out, activates it, runs it, takes the lines from its console output, and deletes it at the end, also when a step failed. The worked example of the helper-class workaround.",
+ *   "description": "Reads the code of class enhancements — which no tool reads — through a temporary helper class: creates it, writes its main method to find the includes of each enhancement (TRDIR: the include named after it, padded with = to 30 characters and followed by E, and every one whose name continues it — EIMP, EM001, EM002, …) and READ REPORT each, writing every line out; activates it, runs it, takes the lines from its console output, and deletes it at the end, also when a step failed. Given a class, it first finds the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH): by SQL where the SQL read is served, else inside the helper class. The worked example of the helper-class workaround.",
  *   "properties": {
- *     "enhancement": {"type": "string", "description": "The class enhancement's name (an enhancement implementation of a class); its code is in the include named after it, padded with = to 30 characters and followed by E."},
+ *     "enhancement": {"type": "string", "description": "With enhancement: the class enhancement's name (an enhancement implementation of a class); all its includes are read."},
+ *     "class": {"type": "string", "description": "With class: the enhanced class; each of its active class enhancements is found and all its includes read."},
  *     "package": {"type": "string", "description": "The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package)."},
  *     "transport": {"type": "string", "description": "The transport request for a package that is not local."}
  *   },
- *   "required": ["enhancement"]
+ *   "anyOf": [{"required": ["enhancement"]}, {"required": ["class"]}]
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { enhancement, include, lines, class_name, deleted }: the include's lines as READ REPORT read them, and the helper class, deleted. It is stored unit by unit, the include's lines a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { class?, found_by?, enhancements, not_found?, includes: [{ enhancement, include, lines } or { enhancement, include, missing }], class_name?, deleted? }: with class, the class and how its enhancements were found (sql or class); enhancements the class enhancements read, in name order; not_found those with no include; each include in name order (E, EIMP, EM001, …) with its lines as READ REPORT read them, or why it was missing; the helper class, deleted (absent when SQL found no class enhancement and no class was created). It is stored unit by unit, each include a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the number of includes, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -22,12 +25,15 @@
  *     "counts": {"type": "object"},
  *     "stored": {"type": "integer"},
  *     "refused": {"type": "array"},
- *     "enhancement": {"type": "string"},
- *     "include": {"type": "string"},
+ *     "class": {"type": "string"},
+ *     "found_by": {"enum": ["sql", "class"]},
+ *     "enhancements": {"type": "array"},
+ *     "not_found": {"type": "array"},
+ *     "note": {"type": "string"},
  *     "class_name": {"type": "string"},
  *     "deleted": {"type": "boolean"}
  *   },
- *   "required": ["stored_in", "resources", "next", "counts", "stored", "enhancement", "include", "class_name", "deleted"]
+ *   "required": ["stored_in", "resources", "next", "counts", "stored", "enhancements"]
  * }
  * @calls HandlerCreate
  * @calls HandlerLock
@@ -35,6 +41,7 @@
  * @calls HandlerActivate
  * @calls HandlerProfileRun
  * @calls HandlerDelete
+ * @calls [HandlerGetData]
  * @calls WriteResource
  * @set compact
  * @group workaround
@@ -45,12 +52,15 @@
 /** The script, as its resources' descriptions name it. */
 const SCRIPT = 'read-class-enhancement';
 
-/** The units the result is stored in: the include's lines. */
+/** The units the result is stored in: each include. */
 const UNITS = {
-  lines: {
-    list: false,
-    unit: () => 'lines',
-    holds: (lines) => `the ${lines.length} lines of the class enhancement's include, as READ REPORT read them`,
+  includes: {
+    list: true,
+    unit: (include) => include.include,
+    holds: (include) =>
+      include.missing === undefined
+        ? `the ${include.lines.length} lines of include ${include.include} of class enhancement ${include.enhancement}, as READ REPORT read them`
+        : `why include ${include.include} of class enhancement ${include.enhancement} was not read`,
   },
 };
 
@@ -141,12 +151,7 @@ async function writeResource(text, description, key) {
   throw new Error(`WriteResource: ${words}`);
 }
 
-/** `text` on one line: its line breaks as blanks. */
-function oneLine(text) {
-  return String(text).split('\r').join(' ').split('\n').join(' ');
-}
-
-/** Whether `text` holds only upper-case letters, digits, `_` and `/`, and is not empty. */
+/** Whether `text` holds only upper-case letters, digits, `_` and `/`, and is not empty or longer than 30. */
 function plainName(text) {
   if (text === '' || text.length > 30) return false;
   for (const character of text) {
@@ -157,11 +162,16 @@ function plainName(text) {
   return true;
 }
 
-const enhancement = String(args.enhancement ?? '').toUpperCase();
-if (!plainName(enhancement)) {
+const given = args.enhancement === undefined ? undefined : String(args.enhancement).toUpperCase();
+const enhanced = args.class === undefined ? undefined : String(args.class).toUpperCase();
+if (given === undefined && enhanced === undefined) throw new Error('give enhancement or class');
+if (given !== undefined && enhanced !== undefined) throw new Error('give enhancement or class, not both');
+if (given !== undefined && !plainName(given)) {
   throw new Error('enhancement must be the name of an enhancement implementation: letters, digits, _ and /');
 }
-const include = `${enhancement.padEnd(30, '=')}E`;
+if (enhanced !== undefined && !plainName(enhanced)) {
+  throw new Error('class must be the name of a class: letters, digits, _ and /');
+}
 const pkg = String(args.package ?? '$TMP').toUpperCase();
 const transport = args.transport === undefined ? {} : { transport_request: String(args.transport).toUpperCase() };
 
@@ -185,6 +195,57 @@ async function call(tool, input) {
   return text.startsWith('{') ? JSON.parse(text) : { output: text };
 }
 
+/** The largest row count SAP's SQL read accepts. */
+const MOST_ROWS = 2147483646;
+
+/**
+ * Every row of an SQL read, or undefined where the server serves no SQL read
+ * or it answers an error. It asks for `expected` rows and, when SAP counts
+ * more, reads again for all of them.
+ */
+async function sqlRows(sql, expected) {
+  let rows = Math.min(Math.max(1, expected), MOST_ROWS);
+  for (;;) {
+    const answer = await mcp.call('HandlerGetData', { sql_query: sql, max_rows: rows, detail: 'medium' });
+    if (answer.isError) return undefined;
+    const structured = answer.structuredContent?.answer;
+    let data;
+    if (structured !== undefined && structured.kind !== 'unstructured') {
+      if (structured.kind !== 'answer') return undefined;
+      data = structured.data;
+    } else {
+      const text = textOf(answer);
+      if (!text.startsWith('{')) return undefined;
+      data = JSON.parse(text);
+    }
+    const listed = data?.rows ?? [];
+    const total = data?.total_rows;
+    if (listed.length < rows || rows >= MOST_ROWS || (typeof total === 'number' && total <= listed.length)) return listed;
+    rows = Math.min(typeof total === 'number' ? total : rows * 2, MOST_ROWS);
+  }
+}
+
+/** A field of an SQL row, as text without its trailing blanks. */
+function cell(row, name) {
+  return String(row?.[name] ?? row?.[name.toLowerCase()] ?? '').trimEnd();
+}
+
+/** The class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH), as ABAP SQL. */
+const ENHANCEMENTS_OF = [
+  'SELECT DISTINCT o~enhname FROM enhobj AS o',
+  'INNER JOIN enhheader AS h ON h~enhname = o~enhname AND h~version = o~version',
+  `WHERE o~obj_type = 'CLAS' AND o~obj_name = '${enhanced ?? ''}' AND o~version = 'A'`,
+  "AND h~enhtooltype = 'CLASENH'",
+  'ORDER BY o~enhname',
+];
+
+/** With class: its class enhancements by SQL, or undefined where the server reads no SQL. */
+async function enhancementsBySql() {
+  if (enhanced === undefined) return undefined;
+  const rows = await sqlRows(ENHANCEMENTS_OF.join(' '), 10);
+  return rows === undefined ? undefined : rows.map((row) => cell(row, 'ENHNAME')).filter((name) => name !== '');
+}
+
 // A name that says what it is, unlikely to meet another's: 8 hex digits.
 let suffix = '';
 for (let at = 0; at < 8; at += 1) suffix += '0123456789ABCDEF'[Math.floor(Math.random() * 16)];
@@ -193,55 +254,117 @@ const lower = className.toLowerCase();
 
 /** The marker before each line the class writes: lines are told from the run's own text by it. */
 const MARK = 'RCE:';
-const source = [
-  `CLASS ${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.`,
-  '  PUBLIC SECTION.',
-  '    INTERFACES if_oo_adt_classrun.',
-  'ENDCLASS.',
-  '',
-  `CLASS ${lower} IMPLEMENTATION.`,
-  '  METHOD if_oo_adt_classrun~main.',
-  '    DATA lines TYPE STANDARD TABLE OF string WITH EMPTY KEY.',
-  `    READ REPORT '${include}' INTO lines.`,
-  '    IF sy-subrc <> 0.',
-  `      out->write( |${MARK}MISSING { sy-subrc }| ).`,
-  '      RETURN.',
-  '    ENDIF.',
-  `    out->write( |${MARK}BEGIN| ).`,
-  '    LOOP AT lines INTO DATA(line).',
-  `      out->write( |${MARK}L{ line }| ).`,
-  '    ENDLOOP.',
-  `    out->write( |${MARK}END| ).`,
-  '  ENDMETHOD.',
-  'ENDCLASS.',
-].join('\n');
 
-/** The lines between the class's BEGIN and END marks; a MISSING mark is the include not found. */
-function linesOf(output) {
-  const lines = [];
-  let open = false;
+/**
+ * The helper class: for each enhancement (the ones given, else the class's
+ * found by its own SELECT) the includes TRDIR holds under the enhancement's
+ * E include name and every name continuing it, each READ REPORT. The marks:
+ * H an enhancement, I an include, L a line, MISSING an include READ REPORT
+ * did not find, END the end. LIKE reads `_` as any character, so a name
+ * whose first 31 characters are not the E include's is skipped.
+ */
+function classSource(names) {
+  const lookup =
+    names === undefined
+      ? [`    SELECT DISTINCT o~enhname FROM enhobj AS o`, '      INNER JOIN enhheader AS h ON h~enhname = o~enhname AND h~version = o~version', `      WHERE o~obj_type = 'CLAS' AND o~obj_name = '${enhanced}' AND o~version = 'A'`, "        AND h~enhtooltype = 'CLASENH'", '      ORDER BY o~enhname INTO TABLE @enhancements.']
+      : names.map((name) => `    APPEND '${name}' TO enhancements.`);
+  return [
+    `CLASS ${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.`,
+    '  PUBLIC SECTION.',
+    '    INTERFACES if_oo_adt_classrun.',
+    'ENDCLASS.',
+    '',
+    `CLASS ${lower} IMPLEMENTATION.`,
+    '  METHOD if_oo_adt_classrun~main.',
+    '    DATA enhancements TYPE STANDARD TABLE OF enhname WITH EMPTY KEY.',
+    '    DATA enhancement TYPE enhname.',
+    '    DATA prefix TYPE c LENGTH 30.',
+    '    DATA head TYPE c LENGTH 31.',
+    '    DATA pattern TYPE c LENGTH 40.',
+    '    DATA names TYPE STANDARD TABLE OF progname WITH EMPTY KEY.',
+    '    DATA name TYPE progname.',
+    '    DATA lines TYPE STANDARD TABLE OF string WITH EMPTY KEY.',
+    '    DATA line TYPE string.',
+    ...lookup,
+    '    LOOP AT enhancements INTO enhancement.',
+    `      out->write( |${MARK}H{ enhancement }| ).`,
+    '      prefix = enhancement.',
+    "      TRANSLATE prefix USING ' ='.",
+    '      head = |{ prefix }E|.',
+    '      pattern = |{ head }%|.',
+    '      CLEAR names.',
+    '      SELECT name FROM trdir WHERE name LIKE @pattern ORDER BY name INTO TABLE @names.',
+    '      LOOP AT names INTO name.',
+    '        IF name(31) <> head.',
+    '          CONTINUE.',
+    '        ENDIF.',
+    `        out->write( |${MARK}I{ name }| ).`,
+    '        READ REPORT name INTO lines.',
+    '        IF sy-subrc <> 0.',
+    `          out->write( |${MARK}MISSING { sy-subrc }| ).`,
+    '          CONTINUE.',
+    '        ENDIF.',
+    '        LOOP AT lines INTO line.',
+    `          out->write( |${MARK}L{ line }| ).`,
+    '        ENDLOOP.',
+    '      ENDLOOP.',
+    '    ENDLOOP.',
+    `    out->write( |${MARK}END| ).`,
+    '  ENDMETHOD.',
+    'ENDCLASS.',
+  ].join('\n');
+}
+
+/** The enhancements and includes the class wrote; an output without its END mark is an error. */
+function readOutput(output) {
+  const enhancements = [];
+  const includes = [];
+  let enhancement;
+  let include;
+  let ended = false;
   for (const raw of String(output).split('\n')) {
     const at = raw.indexOf(MARK);
     if (at === -1) continue;
     const rest = raw.slice(at + MARK.length);
-    if (rest.startsWith('MISSING')) throw new Error(`${include}: READ REPORT found no such include (sy-subrc ${rest.slice(7).trim()})`);
-    if (rest === 'BEGIN' || rest.startsWith('BEGIN')) open = true;
-    else if (rest.startsWith('END')) open = false;
-    else if (open && rest.startsWith('L')) lines.push(rest.slice(1));
+    if (rest.trimEnd() === 'END') {
+      ended = true;
+    } else if (rest.startsWith('MISSING')) {
+      if (include !== undefined) {
+        include.missing = `READ REPORT found no such include (sy-subrc ${rest.slice(7).trim()})`;
+        delete include.lines;
+      }
+    } else if (rest.startsWith('H')) {
+      enhancement = rest.slice(1).trimEnd();
+      enhancements.push(enhancement);
+      include = undefined;
+    } else if (rest.startsWith('I')) {
+      include = { enhancement, include: rest.slice(1).trimEnd(), lines: [] };
+      includes.push(include);
+    } else if (rest.startsWith('L') && include?.lines !== undefined) {
+      include.lines.push(rest.slice(1));
+    }
   }
-  return lines;
+  if (!ended) throw new Error('the helper class stopped before it wrote all includes (no END mark in its output)');
+  return { enhancements, includes };
 }
+
+const found = await enhancementsBySql();
+if (found !== undefined && found.length === 0) {
+  // SQL says the class has no class enhancement: nothing to read, no class created.
+  return stored({ class: enhanced, found_by: 'sql', enhancements: [], includes: [], note: 'the class has no active class enhancement' });
+}
+const names = given !== undefined ? [given] : found;
 
 let created = false;
 let failure;
-let lines;
+let read;
 let lockHandle;
 try {
   await call('HandlerCreate', {
     object_type: 'CLASS',
     class_name: className,
     package_name: pkg,
-    description: 'Temporary: reads a class enhancement',
+    description: 'Temporary: reads class enhancements',
     ...transport,
   });
   created = true;
@@ -250,7 +373,7 @@ try {
   await call('HandlerUpdate', {
     object_type: 'CLASS',
     class_name: className,
-    source_code: source,
+    source_code: classSource(names),
     lock_handle: lockHandle,
     ...transport,
   });
@@ -258,10 +381,14 @@ try {
   lockHandle = undefined;
   await call('HandlerActivate', { object_type: 'CLASS', object_name: className });
   const ran = await call('HandlerProfileRun', { target_type: 'CLASS', class_name: className });
-  lines = linesOf(ran.output ?? '');
+  read = readOutput(ran.output ?? '');
+  if (given !== undefined && read.includes.length === 0) {
+    throw new Error(`${given}: no include of this class enhancement found (TRDIR has no ${given.padEnd(30, '=')}E)`);
+  }
 } catch (error) {
   failure = error;
 }
+
 // A lock still held is released before the class is deleted.
 if (lockHandle !== undefined) {
   try {
@@ -287,4 +414,13 @@ if (failure !== undefined) {
 if (deleteFailure !== undefined) {
   throw new Error(`the helper class ${className} could not be deleted: ${deleteFailure?.message ?? deleteFailure}`);
 }
-return stored({ enhancement, include, lines, class_name: className, deleted: true });
+const notFound = read.enhancements.filter((name) => !read.includes.some((include) => include.enhancement === name));
+return stored({
+  ...(enhanced === undefined ? {} : { class: enhanced, found_by: found === undefined ? 'class' : 'sql' }),
+  enhancements: read.enhancements,
+  ...(notFound.length > 0 ? { not_found: notFound } : {}),
+  ...(enhanced !== undefined && read.enhancements.length === 0 ? { note: 'the class has no active class enhancement' } : {}),
+  includes: read.includes,
+  class_name: className,
+  deleted: true,
+});

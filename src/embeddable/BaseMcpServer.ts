@@ -1672,11 +1672,13 @@ export abstract class BaseMcpServer extends McpServer {
   /**
    * After the idle bound's stop, whatever its undo answered: the connections
    * held state owns are closed with a logoff. The instance itself lives on
-   * (a stdio process's): its own connection is kept — unless the stop let
-   * go of locks held in it, whose handles are gone: then it is logged off
-   * too, and the logoff releases those locks in SAP; the next call logs on
-   * afresh. A package lock's own session goes the same way. A host whose
-   * instance ends with its state (the pool) closes all of them.
+   * (an embedder's that states a bound: stdio states none, and Streamable
+   * HTTP's pool ends its instance at the bound): its own connection is
+   * kept — unless the stop let go of locks held in it, whose handles are
+   * gone: then it is logged off too, and the logoff releases those locks in
+   * SAP; the next call logs on afresh. A package lock's own session goes
+   * the same way. A host whose instance ends with its state (the pool)
+   * closes all of them.
    */
   protected idleStopped(): Promise<void> {
     const dropped = this.heldLocks.takeDropped();

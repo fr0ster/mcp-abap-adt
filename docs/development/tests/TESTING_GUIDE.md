@@ -309,6 +309,16 @@ types decide is the compiler's: the export surfaces of `core` and `http`
 (`exports.typecheck.ts`, each package's `test:check`), of the embeddable entry and of the prompts
 subpath (`src/__typechecks__/`, `npm run test:check`).
 
+### The prompt catalog's cross product: `npm run test:prompt-matrix` (`PROMPT_MATRIX_FULL`)
+
+`src/__tests__/unit/prompts/promptCatalogMatrix.test.ts` checks that nothing switched off is shown
+in the prompt catalog, one server instance per case. In `npm test` it walks a deterministic
+covering subset (about 2,900 instances, about 3 minutes): every pair of values of narrowing,
+system kind, nesting depth and session keys, every value of one against everything else on, and
+on each instance every library mode, client and transport. `npm run test:prompt-matrix` sets
+`PROMPT_MATRIX_FULL=1` and walks the whole product (about 11,300 instances, about 11 minutes at
+concurrency 1); the release runs it ([Release](../../deployment/RELEASE.md)).
+
 ### The install suites: `npm run test:install` (`SKIP_INSTALL_MATRIX`)
 
 The suites that pack and install the release — `installMatrix.test.ts` and `binSmoke.test.ts` —

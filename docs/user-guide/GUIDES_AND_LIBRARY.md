@@ -1036,7 +1036,7 @@ and no library script for something the server does not serve:
   `guidesProvider()`) only the operation prompts;
 - **on `legacy`** no prompt at all: no code runs there, so no scripts prompt, and no tool a
   catalog prompt would take is listed;
-- **a tool, a value or a part denied** (or script-only, for a tools prompt): a step that needs it
+- **a tool or a value denied** (or script-only, for a tools prompt): a step that needs it
   is left out, a page or a row that requires it is not listed, and a tools prompt with no step left
   to take (a served tool, tool hint or workaround) is not listed;
 - **the library off**: no scripts prompt;
@@ -1049,7 +1049,8 @@ and no library script for something the server does not serve:
   scripts carry `@kind onprem`);
 - **a `-ro` set**: no workaround prompt (a helper class is written);
 - **tiny**: no tools prompt; a page's tool step is worded as a call inside a script of the model's
-  own (scripts reach the core set unless the access lists narrow it).
+  own (tiny's scripts reach the whole core set, tiny-ro's the core-ro set, unless the access lists
+  narrow it).
 
 `client` (claude, codex, antigravity, other) shapes only the scripts prompts' launch paragraph. See
 [MCP Prompts](PROMPTS.md#the-prompt-catalog) for every prompt and its arguments.

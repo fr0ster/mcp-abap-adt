@@ -72,7 +72,10 @@ As before 19.0.0, under the same names: `--host` / `--http-host` / `MCP_HTTP_HOS
 `--http-allowed-hosts` / `MCP_HTTP_ALLOWED_HOSTS`, `--http-allowed-origins` /
 `MCP_HTTP_ALLOWED_ORIGINS`, `--http-enable-dns-protection` / `MCP_HTTP_ENABLE_DNS_PROTECTION`,
 `--tls-cert` / `--tls-key` / `--tls-ca` (`MCP_TLS_*`), `--system-type`, `--state-idle-minutes` / `MCP_STATE_IDLE_MINUTES`, `--session-keep-alive-minutes` / `MCP_SESSION_KEEP_ALIVE_MINUTES` (the session keep-alive of the server's long-lived connection to SAP, which holds its session (HTTP or RFC); fresh connections for background runs and long reads are not pinged; default 10, `0` off), `--conf`, `--help`, `--version`;
-new in 19.0.0, `--shutdown-timeout` / `MCP_SHUTDOWN_TIMEOUT` (see [Shutdown](#shutdown)).
+new in 19.0.0, `--shutdown-timeout` / `MCP_SHUTDOWN_TIMEOUT` (see [Shutdown](#shutdown));
+new in 26.6.0, `--protocol` / `MCP_PROTOCOL` (`auto`, the default: MCP 2026-07-28 is served beside
+the earlier eras, decided per POST; `legacy`: the earlier eras only — see
+[client configuration](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/CLIENT_CONFIGURATION.md#the-2026-07-28-era-over-streamable-http)).
 `mcp-abap-adt-http --help` lists them.
 
 ## Held state, and the long session
@@ -143,6 +146,11 @@ session (without its `state_handle` it is refused `long_session_required`) and a
 session's `state_handle`: send it as the `state_handle` argument (or in `x-mcp-state-handle`) on
 every call of the batch, its `end` and `answers` included. A call without it reaches no batch. See
 [Batch Mode](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/BATCH_MODE.md#over-streamable-http).
+
+**Script runs as tasks** (MCP 2026-07-28, new in 26.6.0). A `RunScript` naming the tasks extension
+becomes a task only inside a long session; its task id is the run's handle, and `tasks/get`,
+`tasks/cancel` and `tasks/update` carry it alone — routed to that long session and checked by it,
+like `state_handle`. See [Script runs](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/SCRIPT_RUNS.md#a-run-as-a-task).
 
 ## Every ADT session ends with a logoff
 

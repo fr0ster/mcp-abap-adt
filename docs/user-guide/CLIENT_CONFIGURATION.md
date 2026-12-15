@@ -102,6 +102,30 @@ model keeps its handles: there is no list tool. See
 [`@mcp-abap-adt/http`](../../http/README.md#held-state-and-the-long-session) and
 [Batch Mode](BATCH_MODE.md#over-streamable-http).
 
+### The 2026-07-28 era over Streamable HTTP
+
+New in 26.6.0. The Streamable HTTP binaries serve MCP 2026-07-28 beside the earlier eras, decided
+per POST by its body: a request whose method is `server/discover`, or whose `_meta` claims
+`io.modelcontextprotocol/protocolVersion`, is of the 2026-07-28 era; every other POST
+(`initialize` and what follows it) is served exactly as before. `--protocol legacy` serves every
+POST as before ([CLI options](CLI_OPTIONS.md)).
+
+A 2026-07-28 request carries these headers beside its body, as the binding of that era requires:
+
+| Header | Value |
+|---|---|
+| `MCP-Protocol-Version` | `2026-07-28` |
+| `Mcp-Method` | the body's `method` |
+| `Mcp-Name` | `params.name` of `tools/call` and `prompts/get`, `params.uri` of `resources/read`, `params.taskId` of `tasks/get`, `tasks/update` and `tasks/cancel`; a value that is not plain ASCII as `=?base64?<Base64 of its UTF-8>?=` |
+
+A missing or different header is answered `400`, JSON-RPC `-32020`, in fixed words. A request
+claiming another version is answered `-32022` with the supported versions; a JSON-RPC batch holding
+a 2026-07-28 request is `400` `-32600`; `GET` is `405`. `server/discover` needs no `x-sap-*`
+header; every other request carries them as before, and `x-mcp-state-handle` (or the
+`state_handle` argument) where it works in a long session. A script run is a task only inside a
+long session, and its task id is the run's handle: `tasks/get` and `tasks/cancel` carry the task id
+alone ([A run as a task](SCRIPT_RUNS.md#a-run-as-a-task)).
+
 **Notes:**
 - For a token that is renewed for you, use a destination with browser login on `mcp-abap-adt` (stdio, below), not a header.
 - 16.0 stopped reading the earlier headers for a destination, an authentication type and a refresh token; see the [migration note](../MIGRATION-16.0.md).
@@ -500,7 +524,7 @@ A long read runs as one `RunScript` call that waits (`wait` absent) and answers 
 
 In Codex a long run can be given to a subagent, so the main agent's context is not spent; the subagent's call is bound by `tool_timeout_sec` as well.
 
-A client that speaks MCP 2026-07-28 and names the tasks extension gets a `RunScript` as a task on stdio instead: the call answers at once with the task, and the client polls `tasks/get` until the run ended, so the per-tool limit does not bound the run ([A run as a task](SCRIPT_RUNS.md#a-run-as-a-task)). Claude Code runs a tool call as a task when the server offers the extension (measured on a bench server, 2026-12-15); Codex and Antigravity do not name the extension, and keep the waiting call.
+A client that speaks MCP 2026-07-28 and names the tasks extension gets a `RunScript` as a task on stdio, and over Streamable HTTP inside a long session, instead: the call answers at once with the task, and the client polls `tasks/get` until the run ended, so the per-tool limit does not bound the run ([A run as a task](SCRIPT_RUNS.md#a-run-as-a-task)). Claude Code runs a tool call as a task when the server offers the extension (measured on a bench server, 2026-12-15); Codex and Antigravity do not name the extension, and keep the waiting call.
 
 ## Security Considerations
 

@@ -232,7 +232,7 @@ Refused, with nothing kept:
 
 ### A run as a task
 
-New in 26.6.0, on stdio. A client that speaks MCP 2026-07-28 and names the tasks extension
+New in 26.6.0, on stdio and Streamable HTTP. A client that speaks MCP 2026-07-28 and names the tasks extension
 (`io.modelcontextprotocol/tasks`) in the client capabilities of its request's `_meta` gets a
 `RunScript` (compact `HandlerScriptRun`) as an MCP task: the run starts as with `wait: false`, and
 the call answers at once:
@@ -272,6 +272,16 @@ empty result on the caller's own task.
 discarded is answered alike: `-32602` `Failed to retrieve task: Task not found`. Reading and
 cancelling a task asks no access verdict of `GetScriptRun` or `StopScript`: the verdict that
 admitted the starting call covers them.
+
+**Over Streamable HTTP** a task exists only inside a long session: the `tools/call` carries the
+session's `state_handle` (the `x-mcp-state-handle` header or the argument); outside one the call is
+refused `long_session_required`, as every call that would create state, and no task is made. The
+`tasks/*` requests carry the task id alone, in `params.taskId` and the `Mcp-Name` header: no
+`x-sap-*` header and no `state_handle` is needed. The server routes the task id to the long
+session that started the run, and that session alone answers it — like `state_handle`, the task id
+is a bearer value, and no caller is checked. A task whose session closed or ended at the idle bound
+is not available, as an unknown one. Each `tasks/get` counts as a call of its session for the idle
+bound, and none waits for a call of that session in flight.
 
 **Finding a task again.** `GetScriptRun` without a handle (compact `HandlerScriptGet`) lists the
 session's runs, those started as tasks among them.

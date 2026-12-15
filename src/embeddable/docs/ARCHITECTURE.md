@@ -1159,6 +1159,33 @@ await server.start(); // standalone, or registers its routes on `app` (registerR
   admitted call waiting for its connection, its system lookup or its turn in the order, or
   running, runs to its end, its tool once — and its instance leaves the pool as above (after its
   work when it holds nothing; a pooled instance at its state's end).
+- **The 2026-07-28 era** (`protocol`, absent `'auto'`; `'legacy'` serves every POST as before).
+  The era is decided per POST from its body (`postEraOf`, `server-runtime/src/http/modernRoute.ts`):
+  a body is modern when its method is `server/discover` or its `_meta` claims a version; anything
+  else is served exactly as before, the instance told `setRequestEra('legacy')` on every POST. A
+  claim of another version is `-32022` in band (HTTP `200`), before any header is read; a JSON-RPC
+  batch holding a modern element is `400` `-32600`. A modern request then needs the binding's
+  headers (`bindingFault`): `MCP-Protocol-Version: 2026-07-28`, `Mcp-Method` equal to its method,
+  and `Mcp-Name` equal to `params.name` (`tools/call`, `prompts/get`), `params.uri`
+  (`resources/read`) or `params.taskId` (`tasks/*`), plain or as a `=?base64?…?=` sentinel
+  (`decodeMcpName`); a fault is `400` `-32020` in fixed words that echo no value sent. A modern
+  POST does not go through `StreamableHTTPServerTransport` (SDK 1.32 refuses the `2026-07-28`
+  header):
+  - `server/discover` is answered from a fresh instance built like a call's, never pooled and
+    closed after the answer, without `x-sap-*` headers;
+  - `tasks/get`, `tasks/cancel` and `tasks/update` are routed by the task id alone to the instance
+    whose call started the task (`InstancePool.recordTask` / `taskInstance`), and answered from its
+    `scriptRunTasks()` without taking its turn — no `x-sap-*` header, no state handle, no SAP call;
+    the long session checks the task, and an unknown task and a task of an ended session answer
+    the same `-32602`;
+  - any other message goes through the pool as before (the headers, `state_handle`, the lease), on
+    a one-exchange transport (`ExchangeTransport`) behind the shim (`ModernEraShim`, era
+    `'modern'`, `onTaskCreated` recording the task's route); its answer is written as JSON (a
+    notification: `202`), then the exchange is closed, so the instance can be connected again.
+
+  A task's route goes with its run's discard (`ScriptRunOwner.onDiscard`, subscribed once at
+  construction) and with its instance: a long session's close, the idle bound, an eviction, the
+  shutdown. A `tasks/*` counts as a call for the idle bound.
 - **Shutdown** (`beginShutdown()`, `stopListening()`, `releaseConnections()`, driven by lib's
   `installTransportShutdown`): the pool stops admitting (`503`) in the latch's tick, the listener
   closes, every connection of the process is logged off at once and every running tool

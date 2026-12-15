@@ -504,6 +504,15 @@ saying how a call of it behaves in batch mode: "Recordable: …", "When <argumen
 
 All transports extend `BaseMcpServer` which handles handler registration, connection context management, and per-request context injection.
 
+**The 2026-07-28 era.** stdio pins it per connection by the first request; Streamable HTTP decides it
+per POST from the body — `server/discover`, or a `_meta` claim of a version — and applies that era's
+Streamable HTTP binding (`MCP-Protocol-Version`, `Mcp-Method`, `Mcp-Name`; `-32020` on a fault)
+before the pool. A modern POST is one exchange behind the shim, with no SDK HTTP transport. A
+script run as a task exists on HTTP only inside a long session: its task id, the run's handle, is
+routed by the pool to that session's instance and checked by the long session alone, like
+`state_handle`. `--protocol legacy` serves every message as before. See the embeddable
+[architecture](../../src/embeddable/docs/ARCHITECTURE.md#streamablehttpserver-mcp-abap-adthttp).
+
 **The long session and its key (26.5.1).** Every instance serves calls in a long session: stdio's
 process, an SSE connection's session, a Streamable HTTP pooled instance from its `SessionOpen` to
 its `SessionClose` or idle bound, an embedder's instance. When it begins the instance takes a

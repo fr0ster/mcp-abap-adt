@@ -13,7 +13,8 @@ The model has three ways in, and needs no tool list to use them.
 - **The server's instructions**, sent once at initialize. The first line says where resources are:
   `ListResources` lists them, its `query` keeps those whose URI or description holds every word,
   `ReadResource` reads one, and the run tool (`RunScript`; `HandlerScriptRun` on the compact
-  binaries) runs a script by its URI (`script_uri`). Each provider adds its own lines after it, for
+  binaries) runs a script by its URI (`script_uri`), and a run's answer names the SAP system it
+  reached (`system`, its id). Each provider adds its own lines after it, for
   example where the guides' index is; the library's line says that its ready scripts and their
   interfaces are listed in the run tool's description. The instructions are fixed when the server
   starts: they name no tool the access configuration might deny. What a server actually offers is

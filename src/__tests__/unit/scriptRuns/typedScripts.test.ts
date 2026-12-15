@@ -41,7 +41,7 @@ const TYPED = [
 ].join('\n');
 
 const SIGNATURE =
-  'word-stats(text: string, letter_case: "fold"|"keep") → Counts the words of a text; returns the count; stores nothing.';
+  'word-stats(text: string, letter_case: "fold"|"keep") → { words: integer } — Counts the words of a text; returns the count; stores nothing.';
 
 async function server(tools: 'full' | 'compact' = 'full') {
   const s = stand();

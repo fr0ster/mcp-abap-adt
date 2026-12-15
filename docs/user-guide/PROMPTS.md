@@ -33,7 +33,7 @@ A prompt lists only the `object_type` values supported by tools available under 
 
 ## Analytics prompts
 
-One prompt per analytics use case of the library (`mcp-abap://library/analytics/<name>.js`), each a simple way to start the work, with two routes where the binary serves both: **partial reads** through the binary's own tools — the outline first, then only the parts the question needs (core: `GetObjectOutline`, `GetSourcePart`, `GetWhereUsed`, `GetPackageContents`, …; compact: `HandlerGetPartial`, `HandlerGet`, `HandlerSystem` `where_used` / `search_source`) — for a bounded question, and the **library script**, run by its URI (`RunScript`, compact `HandlerScriptRun`) with the arguments the user gave, when the work spans many objects; after the run, whoever needs what it stored (the model, or a subagent it handed the reading to) reads it from the run's index with `ListResources` and `ReadResource`. Every text asks the model to say why it takes each step. The tiny binaries offer the script route alone (their model has no partial-read tools). Nothing switched off is shown: a route is left out where a tool it names is denied, the script route where the run tool is denied or the library is off (`--script-library` false); a use case with no route left is not listed, and `prompts/get` answers not found. A prompt's arguments are `client` first (with the script route only; so a client passing arguments by position reaches it), then its script's `@input` members, the required ones before the optional ones (an argument whose type is not a string is written as JSON, e.g. `["ZCL_A","ZCL_B"]`; one that is not JSON is refused `<prompt>: <argument> is written as JSON.`). A long run is launched as the client runs one ([Long script runs](CLIENT_CONFIGURATION.md#long-script-runs)); `client` picks that paragraph, and the four texts of a prompt differ in it alone. A subagent calls from the main agent's session: on stdio through the same server connection; over Streamable HTTP it is handed the long session's `state_handle` (or the `x-mcp-state-handle` header), so the run and the resources it stores live in that session. The four `client` values:
+One prompt per analytics use case of the library (`mcp-abap://library/analytics/<name>.js`), each a simple way to start the work, with two routes where the binary serves both: **partial reads** through the binary's own tools — the outline first, then only the parts the question needs (core: `GetObjectOutline`, `GetSourcePart`, `GetWhereUsed`, `GetPackageContents`, …; compact: `HandlerGetPartial`, `HandlerGet`, `HandlerSystem` `where_used` / `search_source`) — for a bounded question, and the **library script**, run by its URI (`RunScript`, compact `HandlerScriptRun`) with the arguments the user gave, when the work spans many objects; after the run, whoever needs what it stored (the model, or a subagent it handed the reading to) reads it from the run's index with `ListResources` and `ReadResource`. Every text asks the model to say why it takes each step. The tiny binaries offer the script route alone (their model has no partial-read tools). Nothing switched off is shown: a route is left out where a tool it names is denied, the script route where the run tool is denied or the library is off (`--script-library` false); a use case with no route left is not listed, and `prompts/get` answers not found. With the partial reads alone a prompt carries that route's own description and only the arguments a user supplies — no corpus index, corpus unit or development URI, which only a script produces —, and a use case that requires such an input (`analytics-call-graph`, `analytics-dependency-graph`, `analytics-excerpt`) is not listed; with both routes the description names both and each argument only the script reads is marked `Script route only:`. A prompt's arguments are `client` first (with the script route only; so a client passing arguments by position reaches it), then its script's `@input` members, the required ones before the optional ones (an argument whose type is not a string is written as JSON, e.g. `["ZCL_A","ZCL_B"]`; one that is not JSON is refused `<prompt>: <argument> is written as JSON.`). A long run is launched as the client runs one ([Long script runs](CLIENT_CONFIGURATION.md#long-script-runs)); `client` picks that paragraph, and the four texts of a prompt differ in it alone. A subagent calls from the main agent's session: on stdio through the same server connection; over Streamable HTTP it is handed the long session's `state_handle` (or the `x-mcp-state-handle` header), so the run and the resources it stores live in that session. The four `client` values:
 
 - `claude`: the run call is made once; where Claude Code asks for background tasks it comes back as an MCP task the client follows, and the model reads what the run stored and reports when the task completes.
 - `codex`: the run call is handed to a subagent, which makes the one waiting call, does the reading it was asked to do and returns the run's answer as it came (the index URI, each stored resource with its URI and one-line description, `next`), and the model goes on; Codex needs `[agents] enabled = true` and the server's `tool_timeout_sec` above the run time.
@@ -44,29 +44,29 @@ Any other value is refused `<prompt>: client is one of claude, codex, antigravit
 
 ### `analytics-corpus`
 
-Reads ABAP code unit by unit — from a root object, a package, a transport, a list of objects or a development; stores it in session resources and returns the URIs of the index, its overview and the dynamic-call candidates.
+Partial reads: Reads the ABAP code of a package, a transport, a list of objects or what a root object calls, in parts: each outline first, then only the units the question needs. Library script: Reads ABAP code unit by unit — from a root object, a package, a transport, a list of objects or a development; stores it in session resources and returns the URIs of the index, its overview and the dynamic-call candidates.
 
 - `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 - `package`: With package: the package whose objects are read (the mode: give package, objects, transport, root or development).
 - `objects`: With objects: the objects to read, each { type, name }: type CLAS, INTF, PROG or FUGR (or CLAS/OC, INTF/OI, PROG/P, FUGR/F).
 - `transport`: With transport: a transport request (or task): its objects are the corpus — one development. An entry for a part of a class reads the class; one for a function module, its function group.
 - `root`: With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.
-- `development`: With development: the URI of a development (development.js's development_uri, or a corpus index with one). Alone: its objects are the corpus, with its modifications and enhancements. With root: the development the walk stays in — or a scope (packages, transports, namespace) in its place. An object is inside when its package is in the hierarchy, or when it is in one of the requests and in the namespace.
+- `development`: Script route only: With development: the URI of a development (development.js's development_uri, or a corpus index with one). Alone: its objects are the corpus, with its modifications and enhancements. With root: the development the walk stays in — or a scope (packages, transports, namespace) in its place. An object is inside when its package is in the hierarchy, or when it is in one of the requests and in the namespace.
 - `packages`: With root and a scope: the development's packages, each with its subpackages (default the root's main package; none for a standard root).
 - `transports`: With root and a scope: the development's transport requests (default those in the root's version history, where the set reads one).
 - `namespace`: With root and a scope: the development's namespace (default the root's: /NS/, Z or Y; none for standard).
 - `depth`: With root: at most this many hops of references (0 reads the root alone); absent, the walk goes on inside the development until it finds no new object (for a standard root: the root, its logical database and what the root calls, and what the logical database calls as outlines).
 - `subpackages`: With package: read its subpackages' objects too (default false).
-- `name`: The corpus's name, which starts the description of its index, candidates and graphs (default DEVC <package>, or the first object).
+- `name`: Script route only: The corpus's name, which starts the description of its index, candidates and graphs (default DEVC <package>, or the first object).
 
 ### `analytics-impact`
 
-Reverse dependency graph of a corpus or targets: what uses them, with call sites; stores it in a session resource, returns its URI.
+Partial reads: Finds what uses the given objects, from their where-used lists, and reads each use where it is. Library script: Reverse dependency graph of a corpus or targets: what uses them, with call sites; stores it in a session resource, returns its URI.
 
 - `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
-- `index`: With index: the URI of a corpus index (index_uri): the classes, interfaces, programs and function groups' function modules of its development are the targets (a standard object it read only to explain them — called, or an outline one step outside — is not). Give this or targets.
+- `index`: Script route only: With index: the URI of a corpus index (index_uri): the classes, interfaces, programs and function groups' function modules of its development are the targets (a standard object it read only to explain them — called, or an outline one step outside — is not). Give this or targets.
 - `targets`: With targets: the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search).
-- `development`: The URI of the development the walk stays in (development.js's development_uri, or a corpus index with one); default the index's, else the one around the first target, from packages, transports and namespace — the scope, given in its place. A user inside it is followed to the closure; a user outside it is shown with its call site, and its own users are not searched.
+- `development`: Script route only: The URI of the development the walk stays in (development.js's development_uri, or a corpus index with one); default the index's, else the one around the first target, from packages, transports and namespace — the scope, given in its place. A user inside it is followed to the closure; a user outside it is shown with its call site, and its own users are not searched.
 - `packages`: With a scope: the development's packages, each with its subpackages (default the first target's main package; none for a standard target).
 - `transports`: With a scope: the development's transport requests (default those in the first target's version history, where the set reads one).
 - `namespace`: With a scope: the development's namespace (default the first target's).
@@ -74,47 +74,47 @@ Reverse dependency graph of a corpus or targets: what uses them, with call sites
 
 ### `analytics-development`
 
-Computes a development (packages, namespace, transports, members) from a root or packages; stores it in a session resource, returns its URI.
+Partial reads: Finds what belongs to a development: its packages and their objects, its transport requests and their objects, and the requests in an object’s version history. Library script: Computes a development (packages, namespace, transports, members) from a root or packages; stores it in a session resource, returns its URI.
 
 - `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 - `root`: With root: the object the development is around, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module); give this or packages.
 - `packages`: With packages (or beside root): the development's packages, each with its subpackages (default the root's main package; none for a standard root: SAP's packages are no development).
 - `transports`: The development's transport requests (default those in the root's version history, where the set reads one).
 - `namespace`: The development's namespace (default the root's: /NS/, Z or Y; none for standard).
-- `name`: The development's name, which starts its resource's description (default the root, else the first package).
+- `name`: Script route only: The development's name, which starts its resource's description (default the root, else the first package).
 
 ### `analytics-call-graph`
 
-Builds the call graph of a corpus: which unit calls which; stores it in session resources and returns the URIs of the graph and its overview, with counts.
+Partial reads: Follows the calls of a program or class from its entry points, unit by unit. Library script: Builds the call graph of a corpus: which unit calls which; stores it in session resources and returns the URIs of the graph and its overview, with counts.
 
 - `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
-- `index` (required): The URI of the corpus index the corpus script answered (index_uri).
-- `development`: The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark.
+- `index` (required): Script route only: The URI of the corpus index the corpus script answered (index_uri).
+- `development`: Script route only: The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark.
 
 ### `analytics-dependency-graph`
 
-Builds the dependency graph of a corpus: which object uses which; stores it in a session resource and returns its URI, with counts.
+Partial reads: Finds which objects an object uses and which use it, from its outline and where-used list. Library script: Builds the dependency graph of a corpus: which object uses which; stores it in a session resource and returns its URI, with counts.
 
 - `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
-- `index` (required): The URI of the corpus index the corpus script answered (index_uri).
-- `development`: The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark.
+- `index` (required): Script route only: The URI of the corpus index the corpus script answered (index_uri).
+- `development`: Script route only: The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark.
 
 ### `analytics-excerpt`
 
-Excerpts a corpus's stored code by unit, include, line range or text, from the stored resources alone; stores them in a session resource, returns its URI.
+Partial reads: Reads lines of code by unit or line range, and finds the lines that hold a text. Library script: Excerpts a corpus's stored code by unit, include, line range or text, from the stored resources alone; stores them in a session resource, returns its URI.
 
 - `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
-- `index` (required): The URI of the corpus index the corpus script answered (index_uri).
-- `take` (required): What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (`CLAS <class> / method <method>`); include, an include's name or URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored.
-- `format`: How the excerpts resource is written: json (the default) or lines — plain text, each excerpt a line `# <unit>` and then one line per line taken, `<INCLUDE>:<line> <text>` (`+<unit line> <text>` where no include is known), the shortest form to read or quote.
+- `index` (required): Script route only: The URI of the corpus index the corpus script answered (index_uri).
+- `take` (required): Script route only: What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (`CLAS <class> / method <method>`); include, an include's name or URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored.
+- `format`: Script route only: How the excerpts resource is written: json (the default) or lines — plain text, each excerpt a line `# <unit>` and then one line per line taken, `<INCLUDE>:<line> <text>` (`+<unit line> <text>` where no include is known), the shortest form to read or quote.
 
 ### `analytics-classes`
 
-Reads classes, each structured; stores them in session resources and returns the URIs written, what each holds, and the next steps.
+Partial reads: Reads classes in parts: each outline first, then only the methods and local classes the question needs. Library script: Reads classes, each structured; stores them in session resources and returns the URIs written, what each holds, and the next steps.
 
 - `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 - `classes` (required): The class names to read, as an array of names.
-- `name`: The name of the set, which starts the description of its index (default CLAS <first class> and N more).
+- `name`: Script route only: The name of the set, which starts the description of its index (default CLAS <first class> and N more).
 
 `prompts: false` on `BaseMcpServer` lists none; `registerAbapPrompts(server, registry)` adds them to a plain registration ([HANDLER_EXPORTER.md](../architecture/HANDLER_EXPORTER.md)).
 

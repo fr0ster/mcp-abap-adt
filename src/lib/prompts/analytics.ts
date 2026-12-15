@@ -23,7 +23,7 @@ import { jsonLiteral } from './instruction.js';
 import { offers, userValue } from './objectPrompts.js';
 import { promptRefusal, requiredWords } from './refusals.js';
 import { lowercaseKeyed, matchServed, requiredArgument } from './served.js';
-import { toolStep } from './source.js';
+import { listedProperty, toolStep } from './source.js';
 import type {
   AbapPrompt,
   AnalyticsPromptName,
@@ -394,10 +394,11 @@ export const ANALYTICS_USE_CASES: readonly AnalyticsUseCase[] = [
   },
 ];
 
-/** A tool a route names: listed, and offering `member` where one is given. */
+/** A tool a route names: listed, offering `member` and listing `part` among its parts where given. */
 interface RouteTool {
   readonly tool: string;
   readonly member?: string;
+  readonly part?: string;
 }
 
 /** A route of a use case through a set's own tools: its words, and every tool they name. */
@@ -430,7 +431,7 @@ const PARTIAL_ROUTES: {
     compact: {
       text: "Partial reads: list a package's objects with `HandlerGet` (object_type `PACKAGE`, part `contents`); browse each object's structure with `HandlerGetPartial`, then read only the units the question needs with its `targets`; follow what the code calls by name the same way.",
       tools: [
-        { tool: 'HandlerGet', member: 'PACKAGE' },
+        { tool: 'HandlerGet', member: 'PACKAGE', part: 'contents' },
         { tool: 'HandlerGetPartial' },
       ],
     },
@@ -465,7 +466,7 @@ const PARTIAL_ROUTES: {
     compact: {
       text: "Partial reads: `HandlerGet` with object_type `PACKAGE` gives a package and, with part `contents`, its objects; with object_type `TRANSPORT` a transport request's objects.",
       tools: [
-        { tool: 'HandlerGet', member: 'PACKAGE' },
+        { tool: 'HandlerGet', member: 'PACKAGE', part: 'contents' },
         { tool: 'HandlerGet', member: 'TRANSPORT' },
       ],
     },
@@ -531,13 +532,69 @@ const PARTIAL_ROUTES: {
 
 /** Whether `source` serves every tool `route` names. */
 function routeServed(source: PromptSource, route: PartialRoute): boolean {
-  return route.tools.every(({ tool, member }) => {
+  return route.tools.every(({ tool, member, part }) => {
     const listed = source.tools.get(tool);
-    return member === undefined
-      ? listed !== undefined
-      : offers(source, listed, member);
+    if (listed === undefined) return false;
+    if (member !== undefined && !offers(source, listed, member)) return false;
+    return (
+      part === undefined ||
+      (listedProperty(listed, 'part')?.values ?? []).includes(part)
+    );
   });
 }
+
+/**
+ * What a use case is by partial reads alone: its own description, and the
+ * `@input` members only the script route reads — values a library script
+ * answers (a corpus index, a corpus unit, a development's URI) or that
+ * name the script's own resources. A use case one of whose required
+ * members is the script's is not listed without the script route.
+ */
+export const ANALYTICS_PARTIAL_USE: {
+  readonly [S in AnalyticsScript]: {
+    readonly description: string;
+    readonly scriptOnly: readonly string[];
+  };
+} = {
+  corpus: {
+    description:
+      'Reads the ABAP code of a package, a transport, a list of objects or what a root object calls, in parts: each outline first, then only the units the question needs.',
+    scriptOnly: ['development', 'name'],
+  },
+  impact: {
+    description:
+      'Finds what uses the given objects, from their where-used lists, and reads each use where it is.',
+    scriptOnly: ['index', 'development'],
+  },
+  development: {
+    description:
+      'Finds what belongs to a development: its packages and their objects, its transport requests and their objects, and the requests in an object’s version history.',
+    scriptOnly: ['name'],
+  },
+  'call-graph': {
+    description:
+      'Follows the calls of a program or class from its entry points, unit by unit.',
+    scriptOnly: ['index', 'development'],
+  },
+  'dependency-graph': {
+    description:
+      'Finds which objects an object uses and which use it, from its outline and where-used list.',
+    scriptOnly: ['index', 'development'],
+  },
+  excerpt: {
+    description:
+      'Reads lines of code by unit or line range, and finds the lines that hold a text.',
+    scriptOnly: ['index', 'take', 'format'],
+  },
+  classes: {
+    description:
+      'Reads classes in parts: each outline first, then only the methods and local classes the question needs.',
+    scriptOnly: ['name'],
+  },
+};
+
+/** The words that mark an argument only the script route reads, where both routes are offered. */
+export const SCRIPT_ONLY_WORDS = 'Script route only:';
 
 /** The run tool of each family. */
 const RUN_TOOLS: { readonly [F in Family]: string } = {
@@ -618,30 +675,46 @@ function analyticsPrompt(
 ): AbapPrompt {
   const name: AnalyticsPromptName = `analytics-${useCase.script}`;
   const uri = analyticsScriptUri(useCase.script);
+  const partialUse = ANALYTICS_PARTIAL_USE[useCase.script];
+  const scriptOnly = (argument: ScriptArgument): boolean =>
+    partialUse.scriptOnly.includes(argument.name);
+  // Without the script route, only what a user supplies; with both, a
+  // member only the script reads is marked as the script route's.
+  const taken = useCase.arguments.filter(
+    (argument) => routes.script !== undefined || !scriptOnly(argument),
+  );
+  const described = (argument: ScriptArgument): string =>
+    routes.partial !== undefined && scriptOnly(argument)
+      ? `${SCRIPT_ONLY_WORDS} ${argument.description}`
+      : argument.description;
   const argsSchema: Record<string, PromptArgumentsSchema[string]> =
     routes.script === undefined
       ? {}
       : { client: closedRequiredArgument(CLIENT_WORDS, ANALYTICS_CLIENTS) };
-  for (const argument of useCase.arguments.filter(({ required }) => required)) {
-    argsSchema[argument.name] = z.string().describe(argument.description);
+  for (const argument of taken.filter(({ required }) => required)) {
+    argsSchema[argument.name] = z.string().describe(described(argument));
   }
-  for (const argument of useCase.arguments.filter(
-    ({ required }) => !required,
-  )) {
+  for (const argument of taken.filter(({ required }) => !required)) {
     argsSchema[argument.name] = z
       .string()
       .optional()
-      .describe(argument.description);
+      .describe(described(argument));
   }
+  const description =
+    routes.script === undefined
+      ? partialUse.description
+      : routes.partial === undefined
+        ? useCase.description
+        : `Partial reads: ${partialUse.description} Library script: ${useCase.description}`;
   return {
     name,
-    description: useCase.description,
+    description,
     argsSchema,
     instruction: (args): PromptInstruction => {
       const client =
         routes.script === undefined ? undefined : clientOf(name, args);
       const scriptArgs: JsonObject = {};
-      for (const argument of useCase.arguments) {
+      for (const argument of taken) {
         const value = requiredArgument(args, argument.name);
         if (value === undefined) {
           if (argument.required) {
@@ -713,7 +786,12 @@ export function analyticsPrompts(source: PromptSource): readonly AbapPrompt[] {
         ),
       ];
     }
-    if (partial !== undefined) {
+    const userSupplied = useCase.arguments.every(
+      ({ name, required }) =>
+        !required ||
+        !ANALYTICS_PARTIAL_USE[useCase.script].scriptOnly.includes(name),
+    );
+    if (partial !== undefined && userSupplied) {
       return [analyticsPrompt(useCase, { partial }, source.stateHandle)];
     }
     return [];

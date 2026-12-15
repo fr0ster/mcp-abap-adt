@@ -34,6 +34,7 @@ import { parseDeniedEntry } from '../../../lib/access/deniedActions';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import {
   ANALYTICS_CLIENTS,
+  ANALYTICS_PARTIAL_USE,
   EXPLAIN_PARAGRAPH,
   LAUNCH_PARAGRAPHS,
   launchParagraph,
@@ -74,6 +75,35 @@ const CLIENT_DESCRIPTION =
 
 /** The client names a text may carry only in its launch paragraph. */
 const CLIENT_NAMES = ['claude', 'codex', 'antigravity'] as const;
+
+/**
+ * The `@input` members only the script route reads, per use case: values a
+ * library script answers (a corpus index, a corpus unit, a development's
+ * URI) or names of the script's own resources.
+ */
+const SCRIPT_ONLY: Readonly<
+  Record<(typeof SCRIPTS)[number], readonly string[]>
+> = {
+  corpus: ['development', 'name'],
+  impact: ['index', 'development'],
+  development: ['name'],
+  'call-graph': ['index', 'development'],
+  'dependency-graph': ['index', 'development'],
+  excerpt: ['index', 'take', 'format'],
+  classes: ['name'],
+};
+
+/** The use cases listed with the partial reads alone: no required member only the script reads. */
+const PARTIAL_ONLY = ['corpus', 'impact', 'development', 'classes'] as const;
+
+/** The `@description` of `family`'s `script`. */
+function headerDescription(family: string, script: string): string {
+  const header = parseScriptHeader(
+    fs.readFileSync(path.join(LIBRARY, family, `${script}.js`), 'utf8'),
+  );
+  assert.ok(header !== undefined && !('problems' in header));
+  return header.description;
+}
 
 /** A value for each required argument written as JSON. */
 const JSON_VALUES: Readonly<Record<string, string>> = {
@@ -242,6 +272,15 @@ describe('the analytics prompts', () => {
         const listed = analytics.find(
           ({ name }) => name === `analytics-${script}`,
         );
+        // Both routes: the description names both; a member only the
+        // script reads is marked as the script route's.
+        const marked = (argument: HeaderArgument): HeaderArgument =>
+          SCRIPT_ONLY[script].includes(argument.name)
+            ? {
+                ...argument,
+                description: `Script route only: ${argument.description}`,
+              }
+            : argument;
         assert.deepEqual(
           (listed?.arguments ?? []).map(({ name, required, description }) => ({
             name,
@@ -250,14 +289,18 @@ describe('the analytics prompts', () => {
           })),
           [
             { name: 'client', required: true, description: CLIENT_DESCRIPTION },
-            ...headerArguments(family, script).filter(
-              ({ required }) => required,
-            ),
-            ...headerArguments(family, script).filter(
-              ({ required }) => !required,
-            ),
+            ...headerArguments(family, script)
+              .filter(({ required }) => required)
+              .map(marked),
+            ...headerArguments(family, script)
+              .filter(({ required }) => !required)
+              .map(marked),
           ],
           script,
+        );
+        assert.equal(
+          listed?.description,
+          `Partial reads: ${ANALYTICS_PARTIAL_USE[script].description} Library script: ${headerDescription(family, script)}`,
         );
       }
     });
@@ -438,19 +481,23 @@ describe('the analytics prompts', () => {
       [`with ${runTool} denied`, [runTool], true],
       ['with the script library off', [], false],
     ] as const) {
-      it(`${family} ${why}: the seven show the partial reads alone, without client`, async () => {
+      it(`${family} ${why}: the partial reads alone, with their own description and only what a user supplies`, async () => {
         const off = await open(set, denied, library);
         const listed = await analyticsListed(off);
+        // A use case whose required input only a script produces is left out.
         assert.deepEqual(
           listed.map(({ name }) => name),
-          SCRIPTS.map((script) => `analytics-${script}`),
+          PARTIAL_ONLY.map((script) => `analytics-${script}`),
         );
-        for (const script of SCRIPTS) {
+        for (const script of PARTIAL_ONLY) {
+          const prompt = listed.find(
+            ({ name }) => name === `analytics-${script}`,
+          );
           assert.deepEqual(
-            (
-              listed.find(({ name }) => name === `analytics-${script}`)
-                ?.arguments ?? []
-            ).map(({ name }) => name),
+            (prompt?.arguments ?? []).map(({ name, description }) => ({
+              name,
+              description,
+            })),
             [
               ...headerArguments(family, script).filter(
                 ({ required }) => required,
@@ -458,8 +505,15 @@ describe('the analytics prompts', () => {
               ...headerArguments(family, script).filter(
                 ({ required }) => !required,
               ),
-            ].map(({ name }) => name),
+            ]
+              .filter(({ name }) => !SCRIPT_ONLY[script].includes(name))
+              .map(({ name, description }) => ({ name, description })),
           );
+          assert.equal(
+            prompt?.description,
+            ANALYTICS_PARTIAL_USE[script].description,
+          );
+          assert.ok(!(prompt?.description ?? '').includes('resource'));
           const text = await textOf(
             off,
             `analytics-${script}`,

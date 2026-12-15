@@ -94,7 +94,8 @@ describe('BaseMcpServer lists the prompts', () => {
     try {
       const { prompts } = await client.listPrompts();
       // The nine operation prompts, then the analytics prompts with the
-      // partial reads alone (no library on this server).
+      // partial reads alone (no library on this server): those whose
+      // required input a user supplies.
       assert.deepEqual(
         prompts.map(({ name }) => name),
         [
@@ -107,7 +108,10 @@ describe('BaseMcpServer lists the prompts', () => {
           'unit_test',
           'where_used',
           'transport',
-          ...ANALYTICS_PROMPTS,
+          'analytics-corpus',
+          'analytics-impact',
+          'analytics-development',
+          'analytics-classes',
         ],
       );
     } finally {
@@ -332,17 +336,6 @@ describe("the server's prompt source equals the helper's", () => {
 /** The registry `exporter.createRegistry()` hands out. */
 const exportedRegistry = (exporter: HandlerExporter) =>
   exporter.createRegistry();
-
-/** The analytics prompts, in their order. */
-const ANALYTICS_PROMPTS = [
-  'analytics-corpus',
-  'analytics-impact',
-  'analytics-development',
-  'analytics-call-graph',
-  'analytics-dependency-graph',
-  'analytics-excerpt',
-  'analytics-classes',
-];
 
 /** The operation prompts of `names`: the analytics prompts left out. */
 const operationPrompts = (names: readonly string[]): string[] =>

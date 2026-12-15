@@ -19,7 +19,7 @@ A start that still passes an `--sse-*` option, or an `sse:` key in the YAML file
 `SSE was removed in 26.6.0; use mcp-abap-adt-http`. That sentence names the full binary in every binary; for a compact
 server the twin is `mcp-abap-adt-compact-http` (or `-compact-http-ro`), as in the table. Streamable HTTP's `--host`, `--port` and `--path`
 (also spelled `--http-host`, `--http-port`, `--http-path`) take the place of `--sse-host`, `--sse-port` and `--sse-path`; `--http-allowed-hosts`, `--http-allowed-origins` and `--http-enable-dns-protection` replace the `--sse-*` forms: see [CLI options](user-guide/CLI_OPTIONS.md).
-The TLS options (`--tls-cert`, `--tls-key`, `--tls-ca`) are the same.
+The TLS options (`--tls-cert`, `--tls-key`, `--tls-ca`) are the same. The `MCP_SSE_*` environment variables and the `sse:` YAML section are not read any more: `MCP_HTTP_*` and `http:` take their place (`MCP_SSE_PORT` is `MCP_HTTP_PORT`, default 3000 instead of 3001; `MCP_SSE_ALLOWED_HOSTS` is `MCP_HTTP_ALLOWED_HOSTS`, and so on). An image built from `VARIANT=sse` (or `compact-sse`, `sse-ro`, `compact-sse-ro`) becomes `VARIANT=http` (`compact-http`, `http-ro`, `compact-http-ro`), publishing `3000`.
 
 ### What the client changes
 

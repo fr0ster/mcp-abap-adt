@@ -23,7 +23,7 @@ broker's `renewal` says.
    `authorization_code` (browser login). Anything else is refused with `Destination "X" uses
    <type> / <grant>, which this server does not support` — `jwt` / `none` (a token you hold)
    included, with the hint that the token goes in the `x-sap-jwt-token` header of
-   `mcp-abap-adt-http` / `mcp-abap-adt-sse`, or that `mcp-auth` creates the session.
+   `mcp-abap-adt-http`, or that `mcp-auth` creates the session.
 5. **A destination's settings are read once per process.** Nothing watches the files; a `.env`
    change from outside takes effect on restart. Editing a destination's files while the server
    runs is not supported and may combine old and new values until the next start.
@@ -68,9 +68,9 @@ the source (`--mcp`, `destination`) and never quotes the name.
 - With no default destination the server starts in inspection-only mode (the system type stated): the tool list answers, and
   a tool call answers the server's own `inspection_only` refusal before any connection is built.
 
-### Streamable HTTP and SSE
-- Not served here. `@mcp-abap-adt/http` and `@mcp-abap-adt/sse` take credentials only from the
-  request's `x-sap-*` headers (lib's `headerSource`) and use no broker, no store and no
+### Streamable HTTP
+- Not served here. `@mcp-abap-adt/http` takes credentials only from the
+  request's `x-sap-*` headers (lib's `headerSource`) and uses no broker, no store and no
   destination; a request carrying `x-mcp-destination` is answered `400`.
 
 ## Handlers (`server-runtime/src/stdio/auth/handlers/`)
@@ -83,7 +83,7 @@ the source (`--mcp`, `destination`) and never quotes the name.
 
 `jwt` / `none` (a token you hold) has no handler: it is refused like any authentication not in
 the table, with the hint that a token you hold goes in the `x-sap-jwt-token` header of
-`mcp-abap-adt-http` / `mcp-abap-adt-sse`, or that `mcp-auth` creates the session for stdio.
+`mcp-abap-adt-http`, or that `mcp-auth` creates the session for stdio.
 
 The browser strategy is passed in by the launcher (`browserCallbackStrategy` from
 `@mcp-abap-adt/auth-providers`); the factory defaults to none. The browser is an `IBrowser`, mapped
@@ -113,8 +113,8 @@ then exits `1` with one stderr line, never the secret.
 ### stdio with `--env-path=./my.env`
 - Default destination `default`, read from and written back to `./my.env`.
 
-### `mcp-abap-adt` with `--transport`, or an HTTP / SSE option
-- Refused at start, naming `mcp-abap-adt-http` (`mcp-abap-adt-sse`): core serves stdio only, and
+### `mcp-abap-adt` with `--transport`, or an HTTP option
+- Refused at start, naming `mcp-abap-adt-http`: core serves stdio only, and
   reads only its own parameter table (`server-runtime/src/stdio/config/coreParameters.ts`).
 
 ### stdio without parameters and without `.env`

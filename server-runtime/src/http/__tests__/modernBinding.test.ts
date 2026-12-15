@@ -366,6 +366,24 @@ describe('modern requests through the pool', () => {
     assert.deepEqual(written, ['[MCP] system_type_required\n']);
   });
 
+  it('ping answers without any x-sap-* header, as on the legacy path', async () => {
+    const s = await standWith();
+    const posted = await post(s.url, modern('ping'), modernHeaders('ping'));
+    assert.equal(posted.status, 200, posted.text);
+    assert.equal(resultOfPosted(posted).resultType, 'complete');
+    assert.deepEqual(s.standIn.requests, []);
+  });
+
+  it('tools/list without x-sap-* headers is still refused: only ping is exempt', async () => {
+    const s = await standWith();
+    const posted = await post(
+      s.url,
+      modern('tools/list'),
+      modernHeaders('tools/list'),
+    );
+    assert.notEqual(posted.status, 200, posted.text);
+  });
+
   it('a modern notification: 202, no body', async () => {
     const s = await standWith();
     const posted = await post(

@@ -756,8 +756,12 @@ export class StreamableHttpServer extends BaseMcpServer {
       res.status(200).json({ jsonrpc: '2.0', id, ...answer });
       return;
     }
-    // The request's own source, from its x-sap-* headers alone.
-    const context = headerContext(req.headers);
+    // The request's own source, from its x-sap-* headers alone; `ping` is a
+    // protocol-level check and answers without them, as on the legacy path.
+    const context =
+      era.isRequest && era.method === 'ping'
+        ? undefined
+        : headerContext(req.headers);
     const handle = handleFrom(req.headers, body);
     try {
       await this.pool.serve(
@@ -802,7 +806,7 @@ export class StreamableHttpServer extends BaseMcpServer {
     message: JSONRPCMessage,
     isRequest: boolean,
     server: PerRequestServerApi,
-    request: { context: ConnectionContext; carriesHandle: boolean },
+    request: { context: ConnectionContext | undefined; carriesHandle: boolean },
   ): Promise<void> {
     // A client that left while this request waited for the lease gets nothing.
     if (res.destroyed) return;
@@ -816,7 +820,7 @@ export class StreamableHttpServer extends BaseMcpServer {
       res.once('close', () => resolve(undefined)),
     );
     try {
-      server.useConnectionContext(request.context);
+      if (request.context) server.useConnectionContext(request.context);
       server.useRequestHandle(request.carriesHandle);
       const answer = await runWithRequestContext(
         requestContextFromHeaders(req.headers),

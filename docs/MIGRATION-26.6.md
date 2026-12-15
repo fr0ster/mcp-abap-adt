@@ -1,0 +1,85 @@
+# Migrating to 26.6.0
+
+26.6.0 removes the HTTP+SSE transport and adds the MCP 2026-07-28 era, with script runs as tasks. **The removal is
+breaking**: the four SSE binaries and their packages are gone, and `@mcp-abap-adt/server-runtime/sse` no longer
+resolves. Streamable HTTP, which every client of the SSE servers can speak, takes their place.
+
+## From SSE to Streamable HTTP
+
+Run the Streamable HTTP twin of the binary you ran. The tool sets are the same.
+
+| Removed binary (package) | Use instead (package) |
+| --- | --- |
+| `mcp-abap-adt-sse` (`@mcp-abap-adt/sse`) | `mcp-abap-adt-http` (`@mcp-abap-adt/http`) |
+| `mcp-abap-adt-sse-ro` (`@mcp-abap-adt/sse-ro`) | `mcp-abap-adt-http-ro` (`@mcp-abap-adt/http-ro`) |
+| `mcp-abap-adt-compact-sse` (`@mcp-abap-adt/compact-sse`) | `mcp-abap-adt-compact-http` (`@mcp-abap-adt/compact-http`) |
+| `mcp-abap-adt-compact-sse-ro` (`@mcp-abap-adt/compact-sse-ro`) | `mcp-abap-adt-compact-http-ro` (`@mcp-abap-adt/compact-http-ro`) |
+
+A start that still passes an `--sse-*` option, or an `sse:` key in the YAML file, is refused with
+`SSE was removed in 26.6.0; use mcp-abap-adt-http`. That sentence names the full binary in every binary; for a compact
+server the twin is `mcp-abap-adt-compact-http` (or `-compact-http-ro`), as in the table. Streamable HTTP's `--host`, `--port` and `--path`
+(also spelled `--http-host`, `--http-port`, `--http-path`) take the place of `--sse-host`, `--sse-port` and `--sse-path`; `--http-allowed-hosts`, `--http-allowed-origins` and `--http-enable-dns-protection` replace the `--sse-*` forms: see [CLI options](user-guide/CLI_OPTIONS.md).
+The TLS options (`--tls-cert`, `--tls-key`, `--tls-ca`) are the same.
+
+### What the client changes
+
+- **One endpoint.** The client sends every message as a `POST` to one path, by default `/mcp/stream/http`, on port 3000
+  by default (`--port`, `--path`). The SSE pair was `GET /sse` to open the stream and `POST /messages` to
+  send, on port 3001 by default. A client configured with a `url` points it at
+  `http://<host>:3000/mcp/stream/http` and uses its Streamable HTTP type. See
+  [client configuration](user-guide/CLIENT_CONFIGURATION.md#streamable-http-configuration).
+- **`x-sap-*` headers on every request.** The SSE server read them once, on the `GET` that opened the stream. A
+  Streamable HTTP server reads them on each `POST`, so the client sends the same set every time.
+- **State is kept by a long session.** What an SSE stream held for its life (locks, a batch, a debug session, runs,
+  session resources) is kept by a long session over HTTP: call `SessionOpen` (compact `HandlerSession` with action
+  `open`), then pass its `state_handle` as the argument of each call, or in the `x-mcp-state-handle` header. A call
+  that would create state without one is refused `long_session_required`. The idle bound is the same one
+  (`--state-idle-minutes`). See [Held state](user-guide/HANDLERS_MANAGEMENT.md) and
+  [MIGRATION-26.5](MIGRATION-26.5.md#on-streamable-http-state-needs-a-long-session).
+
+### Embedders
+
+Removed, with no replacement under the same name:
+
+- `@mcp-abap-adt/server-runtime/sse` and `@mcp-abap-adt/server-runtime/sse/server` no longer resolve: `SseServer`,
+  `SseServerOptions`, `SseConfig`, `readSseConfig`, `SSE_PARAMETERS`, `sseHelp`, `launch`, `SseLauncherDeps` and `main`
+  of that entry are gone. Use `@mcp-abap-adt/server-runtime/http` (`StreamableHttpServer`), or host `BaseMcpServer`
+  on your own transport.
+- The packages `@mcp-abap-adt/sse`, `@mcp-abap-adt/sse-ro`, `@mcp-abap-adt/compact-sse` and
+  `@mcp-abap-adt/compact-sse-ro` (their `launcher`, `index`, `SSE_PACKAGE` and `SSE_VERSION`) are not published
+  any more. The last versions on npm are deprecated and name their twin.
+- `@mcp-abap-adt/lib/config` (`binaries.ts`): `ServedTransport` is `'stdio' | 'http'`; `BinaryInventory.sse` and
+  `BINARIES.sse` are gone; `binaryOf(transport, kind)` returns `Binary`, no longer `Binary | undefined`. The words
+  of `LOW_SET_GONE` name the `-http` binaries only.
+- `@mcp-abap-adt/lib/config` (`authParameters.ts`): `TRANSPORT_GONE.sse` is gone, so `transportRemoved('sse')` no
+  longer type-checks; `tlsRows(yamlPrefix)` takes `'http'` only; the exported words of `SSE_ELSEWHERE` and
+  `TLS_ELSEWHERE` changed.
+- `@mcp-abap-adt/lib/embeddable`: `NativeResourcesTransport` is `'stdio' | 'http'`, so the `nativeResources` option of
+  `BaseMcpServer` and `HandlerExporter.registerNativeResources(server, transport)` no longer take `'sse'`. An embedder
+  that passed `'sse'` passes `'http'`; the behaviour is the same (providers only).
+- `@mcp-abap-adt/lib/tool-set`: `StreamableHttpSurface.binaries.sse` is gone; `toolsHelp` and `expositionRemoved` take
+  the narrowed `ServedTransport`.
+- `TransportType` and `IClientInfo.transport` are `'stdio' | 'http'`.
+
+## The 2026-07-28 era
+
+The stdio and Streamable HTTP binaries now also serve MCP protocol 2026-07-28 to a client that asks for it: its first
+request is `server/discover`, or a request claims `2026-07-28` in `_meta["io.modelcontextprotocol/protocolVersion"]`.
+Every client of the earlier eras (`initialize`) is served exactly as in 26.5, byte for byte, so nothing changes for it.
+
+- **To keep 26.5's wire** whatever the client asks, start with `--protocol legacy` (`MCP_PROTOCOL=legacy`, YAML
+  `protocol: legacy`). The default is `auto`. With `legacy` nothing of the new era is installed: `server/discover` is
+  `-32601` on stdio, and a 2026-07-28 POST meets the SDK transport's own `400` on HTTP.
+- A 2026-07-28 request over HTTP needs `MCP-Protocol-Version: 2026-07-28`, `Mcp-Method` equal to its method and
+  `Mcp-Name` equal to its `params.name`, `params.uri` or `params.taskId`; a fault is `400` `-32020`. See
+  [client configuration](user-guide/CLIENT_CONFIGURATION.md#the-2026-07-28-era-over-streamable-http) and
+  [CLI options](user-guide/CLI_OPTIONS.md).
+
+## Script runs as tasks
+
+In the 2026-07-28 era, a client that names the tasks extension (`io.modelcontextprotocol/tasks`) in the client
+capabilities of its request's `_meta` gets `RunScript` (compact `HandlerScriptRun`) answered as a task: the call
+returns at once with a `taskId`, and the client polls `tasks/get` until `completed`, or stops the run with
+`tasks/cancel`. The task id is the run's handle; over HTTP it is checked by its long session alone. Every other
+client, an explicit `wait: false`, and `RunScripts` keep the waiting call as before. Nothing to do for a client that
+does not name the extension. See [Script runs](user-guide/SCRIPT_RUNS.md#a-run-as-a-task).

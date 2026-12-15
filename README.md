@@ -42,7 +42,7 @@ set, onprem an ECC or S/4HANA system, cloud SAP BTP ABAP Cloud. What is **new in
 
 **Govern and secure**
 - **Access restrictions**: allow or deny tools and actions (`--allow-actions`, `--deny-actions`, `--default-action`), hide tools from the model but not from scripts (`--script-only-actions`), and allow only listed packages, transport requests or tables (`--allowed-packages`, `--allowed-requests`, `--allowed-tables` / `--denied-tables`), set at start in every binary — [Access restrictions](docs/user-guide/ACCESS_RESTRICTIONS.md).
-- **Read-only binaries**: `mcp-abap-adt-ro`, `-http-ro`, `-sse-ro` and the compact `-ro` three serve nothing that changes the system, and (**new in 25.0.0**) every read `mcp-abap-adt` serves — [Handler sets](docs/user-guide/HANDLERS_MANAGEMENT.md).
+- **Read-only binaries**: `mcp-abap-adt-ro`, `-http-ro` and the compact `-ro` two serve nothing that changes the system, and (**new in 25.0.0**) every read `mcp-abap-adt` serves — [Handler sets](docs/user-guide/HANDLERS_MANAGEMENT.md).
 - **Data tools off by default**: freestyle SQL and table preview (`GetSqlQuery`, `GetTableContents`, compact `HandlerGetData`) are not listed unless the server is started with `--enable-data-tools` — [The data tools](#the-data-tools-off-unless-enabled).
 - **SAP authorization stays the boundary**: every call runs as the connected SAP user, and the restrictions only take away — [Security](SECURITY.md).
 
@@ -54,14 +54,14 @@ set, onprem an ECC or S/4HANA system, cloud SAP BTP ABAP Cloud. What is **new in
 - **Read envelopes** (**new in 25.0.0**): collect independent read calls under an `envelope_handle` and send them to SAP together (core binaries, `-ro` included) — [Envelopes in the core binaries](docs/user-guide/BATCH_MODE.md#envelopes-in-the-core-binaries).
 - **Background long reads**: where-used, search, package walks and other long reads answer their result in the call by default; with `background: true` they answer a handle at once and are read or cancelled later, in every binary — [Background runs](docs/user-guide/README.md#background-runs-of-the-long-reads).
 - **Tool search texts**: every tool carries keywords for BM25 and a sentence for vector search beside its description — [Tool Search](docs/user-guide/TOOL_SEARCH.md).
-- **The long session**: every call runs in a long session, and every piece of state a call creates (a lock, a read envelope, a debug session, a session resource, a script or background run) is that session's — on stdio the process, on SSE the client's SSE session, over Streamable HTTP the session `SessionOpen` (compact `HandlerSession`) opens, named by its `state_handle` — [Held state and the long session](http/README.md#held-state-and-the-long-session).
+- **The long session**: every call runs in a long session, and every piece of state a call creates (a lock, a read envelope, a debug session, a session resource, a script or background run) is that session's — on stdio the process, over Streamable HTTP the session `SessionOpen` (compact `HandlerSession`) opens, named by its `state_handle` — [Held state and the long session](http/README.md#held-state-and-the-long-session).
 - **Full or compact**: the full set has one tool per action and object type; the compact set has one tool per operation with the object type in the arguments — [Compact tools](compact/docs/AVAILABLE_TOOLS.md).
 - **Embeddable**: the tools as a library, `@mcp-abap-adt/lib` (Apache-2.0) — [Embeddable server](#2-embeddable-server-for-integration).
 
 **Connect and run**
 - Works with **On-Premise (ECC/S/4HANA)** and **ABAP Cloud (BTP)** systems; legacy systems (BASIS < 7.50) are **not supported at present**: that support is parked on the `parked/legacy-support` branch until it can be tried against a live legacy system
-- Three authentications over stdio: **basic** (HTTP or RFC), **SNC** (passwordless, RFC), **JWT with browser login** (service key, ABAP or XSUAA); a **JWT you already hold** goes in the `x-sap-jwt-token` header of `mcp-abap-adt-http` / `mcp-abap-adt-sse`
-- Multiple transports: **stdio**, **HTTP**, **SSE**
+- Three authentications over stdio: **basic** (HTTP or RFC), **SNC** (passwordless, RFC), **JWT with browser login** (service key, ABAP or XSUAA); a **JWT you already hold** goes in the `x-sap-jwt-token` header of `mcp-abap-adt-http`
+- Multiple transports: **stdio**, **Streamable HTTP**
 - Several installation variants: the **full** server (`@mcp-abap-adt/core`) or the **compact** one (`@mcp-abap-adt/compact`), each connecting to the system over **HTTP**, **RFC** or **SNC** — see [Installation variants](docs/installation/INSTALLATION.md#installation-variants)
 
 **Authorization & Destinations (Important):** A *destination* is the filename of a service key stored locally. You place service keys in the service-keys directory, and use `--mcp=<destination>` to select which one to use. This is the primary auth model for on‑prem and BTP systems. See [Authentication & Destinations](docs/user-guide/AUTHENTICATION.md).
@@ -122,14 +122,14 @@ Standard service key paths:
 - Unix (Linux/macOS): `~/.config/mcp-abap-adt/service-keys/<destination>.json`
 - Windows: `%USERPROFILE%\\Documents\\mcp-abap-adt\\service-keys\\<destination>.json`
 
-`mcp-abap-adt` (stdio) supports exactly three authentications, each a destination stated in a service key, a `.env`, or both; a JWT you hold is sent in headers to the HTTP or SSE server:
+`mcp-abap-adt` (stdio) supports exactly three authentications, each a destination stated in a service key, a `.env`, or both; a JWT you hold is sent in headers to the HTTP server:
 
 | Authentication | `.env` keys |
 |----------------|-------------|
 | Basic (HTTP or RFC) | `SAP_AUTH_TYPE=basic`, `SAP_USERNAME`, `SAP_PASSWORD` |
 | SNC (RFC only, passwordless) | `SAP_AUTH_TYPE=snc`, `SAP_SNC_PARTNERNAME`, optional `SAP_SNC_QOP`, `SAP_SNC_LIB`, `SAP_SNC_MYNAME` — no user, no password |
 | JWT, browser login | `SAP_AUTH_TYPE=jwt`, `SAP_GRANT_TYPE=authorization_code`, a service key (ABAP or XSUAA) or `SAP_UAA_*` |
-| JWT you hold | the `x-sap-jwt-token` header of `mcp-abap-adt-http` / `mcp-abap-adt-sse` (stdio serves none) |
+| JWT you hold | the `x-sap-jwt-token` header of `mcp-abap-adt-http` (stdio serves none) |
 
 A `jwt` `.env` must state `SAP_GRANT_TYPE`. The `mcp-auth` command that writes such a `.env` comes from
 `@mcp-abap-adt/auth-broker-cli`. The browser login listens on port `61001` unless `--browser-auth-port` says otherwise.
@@ -151,6 +151,8 @@ On supported SAP HTTP connections, 24.1.1 can retry a standalone syntax check
 such as `CheckClass` in the same MCP call after SAP returns a CSRF 403 and the
 connector detects session replacement. See
 [Syntax checks after session loss](docs/user-guide/AUTHENTICATION.md#syntax-checks-after-session-loss).
+
+Coming from 26.5? See the [26.6 migration note](docs/MIGRATION-26.6.md) — the HTTP+SSE transport and its four packages are removed (use `mcp-abap-adt-http` and its siblings, one `POST` endpoint, state in a long session), the MCP 2026-07-28 era is served on stdio and Streamable HTTP (`--protocol legacy` keeps 26.5's wire), and `RunScript` can be a task.
 
 Coming from 26.5.0? See the [26.5 migration note](docs/MIGRATION-26.5.md) — breaking changes delivered in the 26.5.1 patch by the owner's decision: over Streamable HTTP a call that creates state (a lock, an envelope, a debug session, a resource, a run) needs `SessionOpen` and its `state_handle`; runs and session resources belong to the long session, not to the SAP user; resources on disk are global; the resource, script-run and background-run store contracts take a session key; `RuntimeRunClass` loses its trace search; the read buffer has no default bound.
 Coming from 25.x? See the [26.0 migration note](docs/MIGRATION-26.0.md) — compact `HandlerGet` no longer reads an outline or source parts: use `HandlerGetPartial`.
@@ -176,26 +178,23 @@ the obligations of a server that service never runs.
 | [`@mcp-abap-adt/lib`](https://www.npmjs.com/package/@mcp-abap-adt/lib) | Apache-2.0 | The ADT tool handlers (`HandlerExporter`) and the server base (`BaseMcpServer`) an application builds its own server on. No transport: the host supplies one. |
 | [`@mcp-abap-adt/core`](https://www.npmjs.com/package/@mcp-abap-adt/core) | AGPL-3.0-only | The standalone stdio server, `mcp-abap-adt`: one destination through the auth broker. Depends on the library. |
 | [`@mcp-abap-adt/http`](https://www.npmjs.com/package/@mcp-abap-adt/http) | AGPL-3.0-only | The Streamable HTTP server, `mcp-abap-adt-http`: credentials from each request's `x-sap-*` headers. |
-| [`@mcp-abap-adt/sse`](https://www.npmjs.com/package/@mcp-abap-adt/sse) | AGPL-3.0-only | The HTTP+SSE server, `mcp-abap-adt-sse`: credentials from the `x-sap-*` headers of each SSE connection's `GET`. |
 | [`@mcp-abap-adt/compact`](https://www.npmjs.com/package/@mcp-abap-adt/compact) | AGPL-3.0-only | The compact server over stdio, `mcp-abap-adt-compact`: one tool per operation, the object type in the arguments. `core`'s launcher and configuration (from `server-runtime`) with the compact tool set. |
 | [`@mcp-abap-adt/compact-http`](https://www.npmjs.com/package/@mcp-abap-adt/compact-http) | AGPL-3.0-only | The compact server over Streamable HTTP, `mcp-abap-adt-compact-http`: `http`'s launcher and configuration (from `server-runtime`) with the compact tool set. |
-| [`@mcp-abap-adt/compact-sse`](https://www.npmjs.com/package/@mcp-abap-adt/compact-sse) | AGPL-3.0-only | The compact server over HTTP+SSE, `mcp-abap-adt-compact-sse`: `sse`'s launcher and configuration (from `server-runtime`) with the compact tool set. |
-| [`@mcp-abap-adt/server-runtime`](https://www.npmjs.com/package/@mcp-abap-adt/server-runtime) | AGPL-3.0-only | The launch code of every server: the stdio, Streamable HTTP and SSE launchers and servers, and the destination layer. **No command of its own**: every server package depends on it, so it is installed with each server; you never install it yourself. |
+| [`@mcp-abap-adt/server-runtime`](https://www.npmjs.com/package/@mcp-abap-adt/server-runtime) | AGPL-3.0-only | The launch code of every server: the stdio and Streamable HTTP launchers and servers, and the destination layer. **No command of its own**: every server package depends on it, so it is installed with each server; you never install it yourself. |
 | [`@mcp-abap-adt/background-runs-memory`](https://www.npmjs.com/package/@mcp-abap-adt/background-runs-memory) | Apache-2.0 | The in-memory store of background runs (`IBackgroundRuns` of the library): the servers' store, for an embedder that keeps runs in its process. Every server package depends on it. |
 | [`@mcp-abap-adt/script-runs`](https://www.npmjs.com/package/@mcp-abap-adt/script-runs) | Apache-2.0 | Script runs (new in 26.2.0): the runner of a model's JavaScript program over QuickJS in a child process, and the in-memory store of runs (`IScriptRuns` of the library). Every server package depends on it; an embedder installs it only to offer scripts. Installs on Node 22 like the servers; scripts run on Node 22.13 or later. |
 | [`@mcp-abap-adt/guides`](https://www.npmjs.com/package/@mcp-abap-adt/guides) | Apache-2.0 | The guides (`mcp-abap://guide/…`): one resource provider serving an index by layer, the script hint, the tool-search index, tool hints by object class, use cases and workaround guides, each following the server's access configuration. See [Guides and the script library](docs/user-guide/GUIDES_AND_LIBRARY.md#the-guides). |
 | [`@mcp-abap-adt/script-library`](https://www.npmjs.com/package/@mcp-abap-adt/script-library) | Apache-2.0 | The script library (`mcp-abap://library/…`): one resource provider serving ready scripts in a core and a compact version, run by their URI, and one catalog per group; a script is shown only where every tool it calls is a script's on that server. See [its README](script-library/README.md). |
 | [`@mcp-abap-adt/responsible-rules`](https://www.npmjs.com/package/@mcp-abap-adt/responsible-rules) | Apache-2.0 | The rules that name a call's responsible, user and system from `systeminformation` (`SystemContextRules` of the library), and the system type the binaries require. Every server package passes them; the library applies none, so an embedder opts in. |
-| [`@mcp-abap-adt/core-ro`](https://www.npmjs.com/package/@mcp-abap-adt/core-ro), [`http-ro`](https://www.npmjs.com/package/@mcp-abap-adt/http-ro), [`sse-ro`](https://www.npmjs.com/package/@mcp-abap-adt/sse-ro) | AGPL-3.0-only | The read-only servers, `mcp-abap-adt-ro`, `mcp-abap-adt-http-ro`, `mcp-abap-adt-sse-ro`: `core`'s, `http`'s and `sse`'s launcher with the readonly tools (with system and search), the background runs of the long reads, batch mode and, on stdio, the leftover-session list — nothing that changes the system: no high, run, trace-schedule, debugger, leftover-session logoff or resume tool. |
-| [`@mcp-abap-adt/compact-ro`](https://www.npmjs.com/package/@mcp-abap-adt/compact-ro), [`compact-http-ro`](https://www.npmjs.com/package/@mcp-abap-adt/compact-http-ro), [`compact-sse-ro`](https://www.npmjs.com/package/@mcp-abap-adt/compact-sse-ro) | AGPL-3.0-only | The read-only compact servers, `mcp-abap-adt-compact-ro`, `-compact-http-ro`, `-compact-sse-ro`: the 17 compact tools that change nothing, the background runs of the long reads, `HandlerBatch` and, on stdio, the leftover-session list. |
-| [`@mcp-abap-adt/tiny`](https://www.npmjs.com/package/@mcp-abap-adt/tiny), [`tiny-ro`](https://www.npmjs.com/package/@mcp-abap-adt/tiny-ro), [`tiny-http`](https://www.npmjs.com/package/@mcp-abap-adt/tiny-http), [`tiny-http-ro`](https://www.npmjs.com/package/@mcp-abap-adt/tiny-http-ro) | AGPL-3.0-only | The tiny servers, `mcp-abap-adt-tiny`, `-tiny-ro` (stdio) and `-tiny-http`, `-tiny-http-ro` (Streamable HTTP): the core and core-ro tools, but **the model sees a fixed list** — the script runs and the resources (over HTTP also `SessionOpen`, `SessionClose`) — and reaches the rest through scripts; no allow or deny list changes that list, and `--script-only-actions` stops the start. No prompts are listed. No SSE one. See [Script runs](docs/user-guide/SCRIPT_RUNS.md#the-tiny-binaries). |
+| [`@mcp-abap-adt/core-ro`](https://www.npmjs.com/package/@mcp-abap-adt/core-ro), [`http-ro`](https://www.npmjs.com/package/@mcp-abap-adt/http-ro) | AGPL-3.0-only | The read-only servers, `mcp-abap-adt-ro`, and `mcp-abap-adt-http-ro`: `core`'s and `http`'s launcher with the readonly tools (with system and search), the background runs of the long reads, batch mode and, on stdio, the leftover-session list — nothing that changes the system: no high, run, trace-schedule, debugger, leftover-session logoff or resume tool. |
+| [`@mcp-abap-adt/compact-ro`](https://www.npmjs.com/package/@mcp-abap-adt/compact-ro), [`compact-http-ro`](https://www.npmjs.com/package/@mcp-abap-adt/compact-http-ro) | AGPL-3.0-only | The read-only compact servers, `mcp-abap-adt-compact-ro`, and `-compact-http-ro`: the 17 compact tools that change nothing, the background runs of the long reads, `HandlerBatch` and, on stdio, the leftover-session list. |
+| [`@mcp-abap-adt/tiny`](https://www.npmjs.com/package/@mcp-abap-adt/tiny), [`tiny-ro`](https://www.npmjs.com/package/@mcp-abap-adt/tiny-ro), [`tiny-http`](https://www.npmjs.com/package/@mcp-abap-adt/tiny-http), [`tiny-http-ro`](https://www.npmjs.com/package/@mcp-abap-adt/tiny-http-ro) | AGPL-3.0-only | The tiny servers, `mcp-abap-adt-tiny`, `-tiny-ro` (stdio) and `-tiny-http`, `-tiny-http-ro` (Streamable HTTP): the core and core-ro tools, but **the model sees a fixed list** — the script runs and the resources (over HTTP also `SessionOpen`, `SessionClose`) — and reaches the rest through scripts; no allow or deny list changes that list, and `--script-only-actions` stops the start. No prompts are listed. See [Script runs](docs/user-guide/SCRIPT_RUNS.md#the-tiny-binaries). |
 | [`@mcp-abap-adt/compact-readonly-entries`](https://www.npmjs.com/package/@mcp-abap-adt/compact-readonly-entries), [`compact-modify`](https://www.npmjs.com/package/@mcp-abap-adt/compact-modify) | Apache-2.0 | The compact tools as libraries, split into the half that changes nothing and the half that writes (`compact-readonly-entries` was `compact-readonly` before 19.0.0). |
 
-Twenty-five packages, sixteen binaries: four kinds of binary — core, core-ro, compact, compact-ro — on
-each transport, and the tiny and tiny-ro kinds on stdio and Streamable HTTP (no SSE). **The binary fixes the tool set** (19.0.0; there is no `--exposition`): install the
-one for your transport and the tools you want to run a server — `@mcp-abap-adt/core`, `http` or
-`sse` (readonly, high, the debugger), their `-ro` packages (the readonly tools alone), `compact`,
-`compact-http`, `compact-sse`, or their `-ro` packages (the compact tools that change nothing), or `tiny`,
+Twenty-one packages, twelve binaries: six kinds of binary — core, core-ro, compact, compact-ro, tiny and tiny-ro — on
+stdio and on Streamable HTTP. **The binary fixes the tool set** (19.0.0; there is no `--exposition`): install the
+one for your transport and the tools you want to run a server — `@mcp-abap-adt/core`, or `http` (readonly, high, the debugger), their `-ro` packages (the readonly tools alone), `compact`,
+or `compact-http`, or their `-ro` packages (the compact tools that change nothing), or `tiny`,
 `tiny-http` (the model sees the script runs and resources only) and their `-ro` packages.
 Install `@mcp-abap-adt/lib` to embed the tools in your own application. Every binary and its
 tools: [Handler sets](docs/user-guide/HANDLERS_MANAGEMENT.md).
@@ -214,13 +213,11 @@ Run as a standalone MCP server; a binary is its transport (there is no `--transp
 ```bash
 mcp-abap-adt --mcp=TRIAL --system-type=cloud # stdio (@mcp-abap-adt/core): one destination
 mcp-abap-adt-http --system-type=<onprem|cloud> # Streamable HTTP (@mcp-abap-adt/http): x-sap-* headers per request
-mcp-abap-adt-sse --system-type=<onprem|cloud> # SSE (@mcp-abap-adt/sse): x-sap-* headers per SSE connection
 mcp-abap-adt-compact --mcp=TRIAL --system-type=cloud # the compact tool set over stdio (@mcp-abap-adt/compact)
 mcp-abap-adt-compact-http --system-type=<onprem|cloud> # ... over Streamable HTTP (@mcp-abap-adt/compact-http)
-mcp-abap-adt-compact-sse --system-type=<onprem|cloud> # ... over SSE (@mcp-abap-adt/compact-sse)
 mcp-abap-adt-ro --mcp=TRIAL --system-type=cloud # the readonly tools alone over stdio (@mcp-abap-adt/core-ro)
 mcp-abap-adt-compact-ro --mcp=TRIAL --system-type=cloud # the compact tools that change nothing (@mcp-abap-adt/compact-ro)
-                                       # (and -http-ro, -sse-ro, -compact-http-ro, -compact-sse-ro)
+                                       # (and -http-ro, -compact-http-ro)
 ```
 
 ### 2. Embeddable Server (For Integration)
@@ -252,7 +249,7 @@ See [Handler Exporter](docs/architecture/HANDLER_EXPORTER.md) for the options, a
 4. **Use**:
    - [Read-Only Tools](docs/user-guide/AVAILABLE_TOOLS_READONLY.md)
    - [High-Level Tools](docs/user-guide/AVAILABLE_TOOLS_HIGH.md)
-   - [Compact Tools](compact/docs/AVAILABLE_TOOLS.md) — the single-step operations (lock, write under the lock, unlock, check, activate) the low set had; the low set left `mcp-abap-adt` / `-http` / `-sse` in 19.0.0 ([MIGRATION-19.0](docs/MIGRATION-19.0.md#the-low-set-leaves-the-full-binaries))
+   - [Compact Tools](compact/docs/AVAILABLE_TOOLS.md) — the single-step operations (lock, write under the lock, unlock, check, activate) the low set had; the low set left `mcp-abap-adt` / `-http` in 19.0.0 ([MIGRATION-19.0](docs/MIGRATION-19.0.md#the-low-set-leaves-the-full-binaries))
 
 ## Use Cases
 
@@ -446,7 +443,7 @@ on its metadata's `ETag` — and the next read asks SAP with `If-None-Match`: a 
 answer is read whole and answers as without the buffer). Nothing kept is used without SAP's `304`
 on that read. In the server binaries it is on by default and only over HTTP (RFC reads whole).
 Each instance has its own, and every call of the instance reads the same kept texts (a long
-session, an SSE stream, the stdio process; within a long session a renewed password or token
+session, the stdio process; within a long session a renewed password or token
 changes nothing). An embedder that builds a server instance per request holds one buffer
 per long session and hands its scope to every instance of the session (`readBuffer`); without
 it, no buffer — see [The read buffer](docs/architecture/HANDLER_EXPORTER.md#the-read-buffer). Over Streamable HTTP it serves kept instances only (a long session, a call reaching
@@ -547,7 +544,7 @@ Published in the official MCP Registry and listed on Glama.ai.
 
 ## Features
 
-The tools of the full binaries (`mcp-abap-adt`, `-http`, `-sse`) by family, as the generated
+The tools of the full binaries (`mcp-abap-adt`, `-http`) by family, as the generated
 [tool reference](docs/user-guide/AVAILABLE_TOOLS.md) lists them; the compact binaries serve the
 same operations with the object type in the arguments ([Compact tools](compact/docs/AVAILABLE_TOOLS.md)).
 A family on one system kind says so; the rest are onprem and cloud.
@@ -587,13 +584,13 @@ A family on one system kind says so; the rest are onprem and cloud.
 **🚚 Transports**: `CreateTransport`, `CreateTransportTask`, `GetTransport`, `ListTransports` (a user's requests), `ReadTransportObjects`, `ReadTransportActionLog`, `AddTransportObject`, `RemoveTransportObject`, `MoveTransportObjects`, `SortAndCompressTransportTask`
 
 **Debug and runtime**:
-- **🐞 Debugger** (in `mcp-abap-adt`, `-http`, `-sse` and the compact write binaries; in no `-ro` binary): ABAP and AMDP — breakpoints (line, exception, statement, message; a line breakpoint may carry a condition), a background run of a class or report caught at them, another user's requests and terminal mode, stack, variables, watchpoints, steps, leaving a debuggee running, the debugger settings, memory sizes and snapshots (`Debug*`, `AmdpDebug*`, `MemorySnapshot*`). A debug session is named by a `state_handle` and survives between tool calls on every transport. In user mode a breakpoint catches every request of the request user (the connected SAP user unless another is named): where that must not be possible, install a `-ro` binary. See [Debugger](docs/user-guide/DEBUGGER.md)
+- **🐞 Debugger** (in `mcp-abap-adt`, `-http` and the compact write binaries; in no `-ro` binary): ABAP and AMDP — breakpoints (line, exception, statement, message; a line breakpoint may carry a condition), a background run of a class or report caught at them, another user's requests and terminal mode, stack, variables, watchpoints, steps, leaving a debuggee running, the debugger settings, memory sizes and snapshots (`Debug*`, `AmdpDebug*`, `MemorySnapshot*`). A debug session is named by a `state_handle` and survives between tool calls on every transport. In user mode a breakpoint catches every request of the request user (the connected SAP user unless another is named): where that must not be possible, install a `-ro` binary. See [Debugger](docs/user-guide/DEBUGGER.md)
 - **▶️ Runs and profiling**: `RuntimeRunClass`, `RuntimeRunProgram` (onprem), each optionally under a profiler trace, and `RuntimeCreateProfilerTraceParameters` (none of the three in a `-ro` binary); the trace reads `RuntimeListProfilerTraceFiles`, `RuntimeGetProfilerTraceData`, `RuntimeAnalyzeProfilerTrace`
 - **📡 Dumps and feeds**: `RuntimeListFeeds` (dumps — filtered by user, runtime error, exception, object, package or component, and read past SAP's 100 entries per request — system messages, gateway errors), `RuntimeGetDumpById`, `RuntimeListSystemMessages` (SM02), `RuntimeGetGatewayErrorLog` (onprem)
 
 **Server and sessions**:
 - **⏳ Background runs**: `GetBackgroundRun`, `ListBackgroundRuns`, `DiscardBackgroundRun` — a long read called with `background: true` answers a `run_handle` at once (see [Long reads answer in the call](#long-reads-answer-in-the-call)); a class or program run may go on in the background too
-- **🔗 Long session**: on stdio the process and on SSE the client's SSE session are the long session; over Streamable HTTP (`mcp-abap-adt-http`, `-compact-http` and their `-ro`) `SessionOpen` / `SessionClose` (compact: `HandlerSession`) open and close one, every tool takes an optional `state_handle` argument that routes the call to it, and a call that would create state (a lock, a batch, a debug session, a read envelope, a resource, a run) without one is refused `long_session_required`, nothing sent; the session keeps one instance and its SAP session for a run of calls and logs it off at the close, or at the idle bound. See [`@mcp-abap-adt/http`](http/README.md#held-state-and-the-long-session)
+- **🔗 Long session**: on stdio the process is the long session; over Streamable HTTP (`mcp-abap-adt-http`, `-compact-http` and their `-ro`) `SessionOpen` / `SessionClose` (compact: `HandlerSession`) open and close one, every tool takes an optional `state_handle` argument that routes the call to it, and a call that would create state (a lock, a batch, a debug session, a read envelope, a resource, a run) without one is refused `long_session_required`, nothing sent; the session keeps one instance and its SAP session for a run of calls and logs it off at the close, or at the idle bound. See [`@mcp-abap-adt/http`](http/README.md#held-state-and-the-long-session)
 - **🧹 Leftover sessions** (stdio binaries): `ListLeftoverSessions`, and in the write binaries `LogoffLeftoverSession` — the SAP sessions an ended process left
 - **📦 Batch mode** (compact binaries): `HandlerBatch` — see [Batch mode](#batch-mode)
 - **💬 MCP prompts**: nine prompts beside the tools — see [Prompts](#prompts)
@@ -640,7 +637,7 @@ operation is offered where that system's abapGit serves it:
   endpoint is an exact remote URL with its user and token, and its optional aliases: over stdio
   the destination's `<name>.abapgit.yaml` beside its `<name>.env`; over Streamable HTTP the
   request's `x-abapgit-remote`, `x-abapgit-user` and `x-abapgit-token` headers, for that request
-  only; over SSE the same headers on the stream's opening `GET`, for that stream; an embedder's
+  only; an embedder's
   `HandlerExporter` or `BaseMcpServer` takes them as its `abapGitEndpoints` option, for that instance. A credential is
   attached only to the remote that matches exactly; any other remote is sent without one. The
   credential reaches SAP's abapGit request and nothing else: no log line, no answer, no error, no
@@ -685,7 +682,7 @@ operation is offered where that system's abapGit serves it:
   modified-objects read, an object the list does not hold (`abapgit_overwrite_not_listed`) or a
   name it holds under two types, in one list or across both (`abapgit_overwrite_ambiguous`: SAP
   selects by name within each list, the server refuses any collision).
-- **An on-premise import whose SAP request is lost: unverified.** Closing an SSE stream or a stdio
+- **An on-premise import whose SAP request is lost: unverified.** Stopping a stdio
   server logs its connections off, a running background run's included. When that loses an
   on-premise link's or pull's SAP request or its response, what SAP does is **unverified**: it has
   been neither read in SAP's code nor measured, and the server does not learn the outcome. Do not
@@ -753,6 +750,7 @@ operation is offered where that system's abapGit serves it:
 - **[Architecture Documentation](docs/architecture/README.md)** - System architecture and design decisions
 - **[Development Documentation](docs/development/README.md)** - Testing guides and development resources
 - **[CHANGELOG.md](CHANGELOG.md)** - Version history and changes
+- **[docs/MIGRATION-26.6.md](docs/MIGRATION-26.6.md)** - 26.5 to 26.6.0: SSE removed, each SSE binary's Streamable HTTP twin, the 2026-07-28 era and `--protocol legacy`, script runs as tasks
 - **[docs/MIGRATION-26.5.md](docs/MIGRATION-26.5.md)** - 26.5.0 to 26.5.1: state only inside a long session (on Streamable HTTP `SessionOpen` first), ownership by the long session instead of the SAP user, global resources on disk, the store contracts keyed by session, `RuntimeRunClass`'s profile answer, the header correction's resend, the read buffer's bound
 - **[docs/MIGRATION-24.0.md](docs/MIGRATION-24.0.md)** - Static types: a tool's schema is zod, an entry carries its typed `call`, `registerTool` takes the entry, the args-only form and its helpers are gone, typed handler arguments; `CreateDomain` requires `package_name`, compact `HandlerCreate` `BEHAVIOR_IMPLEMENTATION` `behavior_definition`; the low-to-compact table as it stands
 - **[docs/MIGRATION-23.0.md](docs/MIGRATION-23.0.md)** - Includes are created by `CreateInclude`, not `CreateProgram`; the include and table-type tools; a plain `./handlers` registration lists and calls on its stated system type; `ToolHandler` is either call form; `HandlerExporter` without background runs and the debugger; compact cloud schemas; the search table's shape
@@ -807,13 +805,10 @@ mcp-abap-adt --env=trial --system-type=cloud
 # Use explicit .env file path
 mcp-abap-adt --env-path=/path/to/my.env --system-type=<onprem|cloud>
 
-# SSE (@mcp-abap-adt/sse; credentials from the opening GET's x-sap-* headers)
-mcp-abap-adt-sse --sse-port=3001 --system-type=<onprem|cloud>
 
 # The compact servers take their full counterpart's options; the binary fixes the tools
 mcp-abap-adt-compact --env-path=/path/to/my.env --system-type=<onprem|cloud> # npm install -g @mcp-abap-adt/compact
 mcp-abap-adt-compact-http --port=8080 --system-type=<onprem|cloud> # npm install -g @mcp-abap-adt/compact-http
-mcp-abap-adt-compact-sse --sse-port=3001 --system-type=<onprem|cloud> # npm install -g @mcp-abap-adt/compact-sse
 
 # The read-only servers: the same options, the tools that change nothing
 mcp-abap-adt-ro --env-path=/path/to/my.env --system-type=<onprem|cloud> # npm install -g @mcp-abap-adt/core-ro
@@ -857,7 +852,7 @@ SAP_PASSWORD=your-password
 A destination states its connection type: `SAP_CONNECTION_TYPE` (`http` or `rfc`) in its `.env`, `--connection-type`, the process environment or YAML `connection-type`. There is no default; a destination that states none is refused at startup, naming the places it can be set. A service key carries none, so a `--mcp` destination read from one takes it from the command line, the environment or YAML.
 
 A JWT you already hold is not served over stdio: send it in the `x-sap-jwt-token` header to
-`mcp-abap-adt-http` or `mcp-abap-adt-sse` (`@mcp-abap-adt/http`, `@mcp-abap-adt/sse`), or create
+`mcp-abap-adt-http` (`@mcp-abap-adt/http`), or create
 the session with `mcp-auth`.
 
 For RFC connection — the destination states its address, its client and its logon language, and no `SAP_URL`:
@@ -969,8 +964,8 @@ unactivated change, and whose.
 
 `GetSqlQuery` (a freestyle ABAP SQL `SELECT`) and `GetTableContents` (the rows of a table or CDS
 view), and their compact form `HandlerGetData`, read business data through ADT's data preview.
-From 24.0.0 every binary — full, `-ro`, compact and compact `-ro`, over stdio, Streamable HTTP
-and SSE — leaves them out unless it is started with the flag, in any of its three forms (the CLI
+From 24.0.0 every binary — full, `-ro`, compact and compact `-ro`, over stdio and Streamable HTTP
+— leaves them out unless it is started with the flag, in any of its three forms (the CLI
 wins over the environment, which wins over the configuration file):
 
 - `--enable-data-tools` (or `--enable-data-tools=false`),
@@ -1004,7 +999,7 @@ Not given, nothing is passed and CRLF is sent. There is no need to set it on a s
 CR, LF and CRLF alike; set `lf` only for a system that needs it. A value other than `crlf` or `lf`
 stops the start.
 
-On Streamable HTTP and SSE it is a start parameter of the server; no request header turns it on.
+On Streamable HTTP it is a start parameter of the server; no request header turns it on.
 Without it the tools are not listed, and a call of one is answered that the tool is not found.
 An embedder states it too: `includeData: true` (`HandlerExporter`), or `DataHandlersGroup` / `CompactDataHandlersGroup`.
 
@@ -1089,7 +1084,7 @@ package you install.
 | Packages | Licence | |
 |---|---|---|
 | `@mcp-abap-adt/lib`, `background-runs-memory`, `script-runs`, `guides`, `script-library`, `responsible-rules`, `compact-readonly-entries`, `compact-modify` | Apache-2.0 | [`LICENSE`](LICENSE), [`NOTICE`](NOTICE); each package's own `LICENSE` |
-| `@mcp-abap-adt/server-runtime`, `core`, `http`, `sse`, `compact`, `compact-http`, `compact-sse`, the four `tiny` packages and the six `-ro` packages | AGPL-3.0-only | [`server/LICENSE`](server/LICENSE); each package's own `LICENSE` |
+| `@mcp-abap-adt/server-runtime`, `core`, `http`, `compact`, `compact-http`, the four `tiny` packages and the four `-ro` packages | AGPL-3.0-only | [`server/LICENSE`](server/LICENSE); each package's own `LICENSE` |
 
 All twenty-five are published from this repository with one command, in dependency
 order ([Release](docs/deployment/RELEASE.md)):

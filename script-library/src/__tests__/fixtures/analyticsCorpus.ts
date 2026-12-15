@@ -781,6 +781,29 @@ function sourceParts(object: FixtureObject, targets: JsonValue): McpResult {
  * The fake server: answers each tool the analytics scripts call, keeps the
  * resources written, and refuses any other tool or object.
  */
+/** Whether the tool's structured answer follows `detail` (terse: the text only). */
+function followsDetail(name: string, args: JsonValue): boolean {
+  switch (name) {
+    case 'GetWhereUsed':
+    case 'GetPackageContents':
+    case 'SearchObject':
+    case 'GetNodeStructureLow':
+      return true;
+    case 'HandlerSystem':
+      return (
+        text(args, 'action') === 'where_used' ||
+        text(args, 'action') === 'search_object'
+      );
+    case 'HandlerGet':
+      return (
+        text(args, 'object_type') === 'PACKAGE' &&
+        text(args, 'part') === 'contents'
+      );
+    default:
+      return false;
+  }
+}
+
 export class FixtureServer {
   readonly calls: RecordedCall[] = [];
   readonly resources = new Map<string, StoredResource>();
@@ -792,7 +815,28 @@ export class FixtureServer {
   /** With `connection`, the outline and parts reads are the served entries' over it. */
   constructor(private readonly connection?: IAbapConnection) {}
 
+  /**
+   * The answer as the server gives it: a structured tool that takes `detail`
+   * answers its terse text in the structured channel at `terse` (the default)
+   * — `{ text }` — and the typed reading only at `medium` and `full`.
+   */
   async answer(name: string, args: JsonValue): Promise<McpResult> {
+    const result = await this.typed(name, args);
+    if (result.isError === true || !followsDetail(name, args)) return result;
+    const detail = text(args, 'detail');
+    if (detail === 'medium' || detail === 'full' || detail === 'raw') {
+      return result;
+    }
+    const terse = 'object_type\tobject_name\tpackage\n';
+    return {
+      content: [{ type: 'text', text: terse }],
+      structuredContent: {
+        answer: { kind: 'answer', detail: 'terse', data: { text: terse } },
+      },
+    };
+  }
+
+  private async typed(name: string, args: JsonValue): Promise<McpResult> {
     if (this.connection !== undefined && HANDLED.has(name)) {
       return handled(name, args, this.connection);
     }

@@ -566,7 +566,7 @@ for (let depth = 1; level.length > 0 && (depthLimit === undefined || depth <= de
   try {
     queries = (await call(
       'GetWhereUsed',
-      { objects: level.map((target) => ({ object_type: target.object_type, object_name: target.object_name })) },
+      { objects: level.map((target) => ({ object_type: target.object_type, object_name: target.object_name })), detail: 'medium' },
       0,
     )).queries;
   } catch (error) {
@@ -592,7 +592,7 @@ for (let depth = 1; level.length > 0 && (depthLimit === undefined || depth <= de
     try {
       const inside = await call(
         'GetWhereUsed',
-        { object_type: target.object_type, object_name: target.object_name, in_object: { object_type: user.object_type, object_name: user.object_name } },
+        { object_type: target.object_type, object_name: target.object_name, in_object: { object_type: user.object_type, object_name: user.object_name }, detail: 'medium' },
         key,
       );
       return { lines: inside.queries?.[0]?.items ?? [] };

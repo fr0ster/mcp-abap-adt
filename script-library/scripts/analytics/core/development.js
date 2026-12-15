@@ -772,7 +772,7 @@ function addMember(type, name, pkg, request) {
 if (development.packages.size > 0) {
   const contents = await call(
         'GetPackageContents',
-        { package_names: [...development.packages] },
+        { package_names: [...development.packages], detail: 'medium' },
     0,
   );
   for (const listing of contents.packages ?? []) {

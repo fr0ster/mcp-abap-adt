@@ -412,6 +412,8 @@ export class ScriptRun {
      * parent's plus one for a script's sub-run.
      */
     readonly depth: number = 0,
+    /** The SAP system's id the starting call reached (`ScriptRunSnapshot.systemId`); none: not named. */
+    readonly system: string | undefined = undefined,
   ) {
     this.unregister = unregister;
     // The cleanup's lock releases are cut by the host's shutdown alone: its
@@ -468,6 +470,7 @@ export class ScriptRun {
     }
     return {
       state: this.committed ? 'running' : 'starting',
+      ...(this.system !== undefined ? { system: this.system } : {}),
       started_at: this.startedAt,
       calls: this.calls,
       log: [...this.log],
@@ -989,6 +992,7 @@ export class ScriptRun {
         this.stoppedBy !== undefined
           ? 'stopped'
           : (this.decided?.state ?? 'failed'),
+      ...(this.system !== undefined ? { system: this.system } : {}),
       started_at: this.startedAt,
       ended_at: this.port.now().toISOString(),
       ...(this.stoppedBy !== undefined ? { stopped_by: this.stoppedBy } : {}),

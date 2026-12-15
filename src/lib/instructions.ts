@@ -11,10 +11,11 @@ import { type ProviderSetKind, runToolOf } from './resources/providerView.js';
 
 /**
  * The fixed opening line on `setKind`: where resources are found and read,
- * and that a script runs by its URI.
+ * that a script runs by its URI, and that a run's answer names the SAP
+ * system (its id, `system`).
  */
 function openingLine(setKind: ProviderSetKind): string {
-  return `Resources: ListResources lists them (its query keeps those whose URI or description holds every word), ReadResource reads one; ${runToolOf(setKind)} runs a script by its URI (script_uri) without its code being read.`;
+  return `Resources: ListResources lists them (its query keeps those whose URI or description holds every word), ReadResource reads one; ${runToolOf(setKind)} runs a script by its URI (script_uri) without its code being read, and its answer names the SAP system the run reached (system: its id).`;
 }
 
 /**

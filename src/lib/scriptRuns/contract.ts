@@ -42,6 +42,12 @@ export type ScriptRunState =
 /** What a run answers, as recorded. */
 export interface ScriptRunAnswer {
   readonly state: ScriptRunState;
+  /**
+   * The id of the SAP system the run's starting call reached, as SAP's
+   * `systeminformation` names it; absent where it named none (a sub-run's,
+   * a host's connection without the lookup).
+   */
+  readonly system?: string;
   /** ISO 8601. */
   readonly started_at: string;
   /** ISO 8601; once ended. */

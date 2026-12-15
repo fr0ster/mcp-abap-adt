@@ -18,6 +18,7 @@ import {
 } from '../../../lib/activeTools';
 import { noopLogger } from '../../../lib/handlerLogger';
 import { closeInstance } from '../../../lib/instanceClose';
+import { runDocument, startDocument } from '../../../lib/scriptRuns/answers';
 import { detachedContext } from '../../../lib/scriptRuns/dispatcher';
 import { scriptRunTools } from '../../../lib/scriptRuns/port';
 import {
@@ -575,6 +576,37 @@ describe("a start's ended answer (RunScript wait): read from the run itself", ()
     const answer = await ended;
     assert.equal(answer.state, 'stopped');
     assert.equal(answer.stopped_by, 'session_closed');
+  });
+
+  it("names the SAP system's id the snapshot carries in the start, the record and the documents; none without it", async () => {
+    const s = stand();
+    const answer = s.owner.start({
+      ...s.input(),
+      snapshot: { ...s.snapshot, systemId: 'SID' },
+    });
+    await until(() => s.runner.children.length === 1);
+    const child = s.runner.children[0];
+    assert.ok(child !== undefined);
+    child.ready();
+    const started = await answer;
+    assert.ok('handle' in started && started.state === 'running');
+    assert.equal(started.system, 'SID');
+    assert.equal(startDocument(started).system, 'SID');
+    const ended = started.ended();
+    child.done({ n: 1 });
+    const record = await ended;
+    assert.equal(record.system, 'SID');
+    assert.equal(runDocument(started.handle, record).system, 'SID');
+    // A snapshot without the id: no system key at all.
+    const bare = stand();
+    const plain = await running(bare);
+    assert.equal('system' in startDocument(plain.started), false);
+    const plainEnded = plain.started.ended();
+    plain.child.done(1);
+    assert.equal(
+      'system' in runDocument(plain.started.handle, await plainEnded),
+      false,
+    );
   });
 
   it('a discard of the ended run takes nothing from the answer awaited', async () => {

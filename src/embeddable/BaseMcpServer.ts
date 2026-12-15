@@ -4293,6 +4293,9 @@ export abstract class BaseMcpServer extends McpServer {
       const system =
         this.systems.get(connection)?.parameters ??
         (await this.requireSystem(connection));
+      // SAP's own id of the system, from the lookup made for the
+      // connection's parameters: no request of its own.
+      const systemId = this.systems.get(connection)?.information?.masterSystem;
       // The run's own resource calls go under the key of the session that
       // started it, through the live-key port: refused once that session
       // ended (spec §2.4). The providers beside the store.
@@ -4331,6 +4334,7 @@ export abstract class BaseMcpServer extends McpServer {
         },
         searchStrategies: this.searchStrategies(),
         system,
+        ...(systemId === undefined || systemId === '' ? {} : { systemId }),
         statedContext: this.statedContextOf(connection),
         requestContext,
         adtHeaders: this.adtHeadersOf(connection),

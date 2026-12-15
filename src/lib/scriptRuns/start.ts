@@ -150,6 +150,8 @@ export interface ScriptedRun {
 export interface StartAnswer {
   readonly handle: string;
   readonly state: 'running' | 'stopped' | 'failed';
+  /** The SAP system's id the starting call reached, where SAP named it. */
+  readonly system?: string | undefined;
   readonly started_at: string;
   readonly error?: ScriptRunAnswer['error'];
   /**
@@ -230,6 +232,7 @@ export async function startScriptRun(
     shutdown,
     input.callLocal === true,
     input.depth ?? 0,
+    'snapshot' in input ? input.snapshot.systemId : undefined,
   );
   run = started;
   port.hold(started, input.scope);
@@ -245,6 +248,7 @@ export async function startScriptRun(
     return {
       handle: started.handle,
       state,
+      system: started.system,
       started_at: startedAt,
       ended: endedAnswer,
       ...(state === 'failed' && answer.error !== undefined
@@ -367,6 +371,7 @@ export async function startScriptRun(
   return {
     handle: started.handle,
     state: 'running',
+    system: started.system,
     started_at: startedAt,
     ended: endedAnswer,
   };

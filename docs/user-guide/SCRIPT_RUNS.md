@@ -183,7 +183,7 @@ The script calls the session's MCP tools, including available resource tools, th
 By default the call answers the run as it ended (below); with `wait: false` it answers at once:
 
 ```json
-{ "handle": "…", "state": "running", "started_at": "2026-12-04T09:15:02.118Z" }
+{ "handle": "…", "state": "running", "system": "SID", "started_at": "2026-12-04T09:15:02.118Z" }
 ```
 
 With `wait: false`, the call answers as soon as the run has its own SAP connection and its process
@@ -370,6 +370,7 @@ With a handle, the run as it is now:
 {
   "handle": "…",
   "state": "finished",
+  "system": "SID",
   "started_at": "2026-12-04T09:15:02.118Z",
   "ended_at": "2026-12-04T09:15:41.903Z",
   "result": { "nodes": ["…"], "edges": ["…"] },
@@ -382,6 +383,7 @@ With a handle, the run as it is now:
 |---|---|
 | `state` | always: `starting`, `running`, `finished`, `failed` or `stopped` |
 | `stopped_by` | only when `stopped`: `stop` (a `StopScript`, or a client's cancellation of the waiting `RunScript` on stdio and SSE), `session_closed`, `host_shutdown` |
+| `system` | the id of the SAP system the run's starting call reached, as SAP's `systeminformation` names it (read once per connection for its system parameters, no request of its own); absent where it named none — a script's sub-run, a host's connection without that lookup. The server's instructions say so, so a model learns the system from its first run |
 | `started_at`, `ended_at` | `ended_at` once the run ended |
 | `result` | what the script returned, when it returned a value — kept also when a stop overtook a script that had already returned |
 | `error` | `{ message, stack }` when the script threw, its result could not be converted, its process ended without an answer (a crash, a kill from outside, memory exhausted: fixed words naming the exit code or signal), or a message between the server and the process was malformed |

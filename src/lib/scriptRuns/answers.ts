@@ -50,11 +50,12 @@ function portOf(context: HandlerContext): ScriptRunTools {
   return port;
 }
 
-/** `RunScript`'s document (spec §2.1): `{ handle, state, started_at, error? }`. */
+/** `RunScript`'s document (spec §2.1): `{ handle, state, system?, started_at, error? }`. */
 export function startDocument(started: StartAnswer) {
   return {
     handle: started.handle,
     state: started.state,
+    ...(started.system !== undefined ? { system: started.system } : {}),
     started_at: started.started_at,
     ...(started.error !== undefined ? { error: started.error } : {}),
   };
@@ -72,6 +73,7 @@ export function endedDocument(answer: ScriptRunAnswer) {
     ...(answer.stopped_by !== undefined
       ? { stopped_by: answer.stopped_by }
       : {}),
+    ...(answer.system !== undefined ? { system: answer.system } : {}),
     started_at: answer.started_at,
     ...(answer.ended_at !== undefined ? { ended_at: answer.ended_at } : {}),
     ...(answer.result !== undefined ? { result: answer.result } : {}),

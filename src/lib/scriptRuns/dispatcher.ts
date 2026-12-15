@@ -146,6 +146,13 @@ export interface ScriptRunSnapshot {
   >;
   /** The starting call's system parameters (responsible, master system). */
   readonly system: ResolvedSystemContext | undefined;
+  /**
+   * The id of the SAP system the starting call's connection reaches, as
+   * SAP's own `systeminformation` names it (its lookup, made once per
+   * connection): what a run's answer names as `system`. Absent where no
+   * lookup named one.
+   */
+  readonly systemId?: string | undefined;
   /** What the starting session's connection enters as stated. */
   readonly statedContext: DestinationSystemContext | undefined;
   /** The starting call's request context (its headers: responsible, language). */

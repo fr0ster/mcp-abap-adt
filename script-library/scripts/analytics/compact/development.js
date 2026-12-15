@@ -469,20 +469,14 @@ async function sqlRows(sql, rows, key = 0) {
  * undefined where the set reads no SQL.
  */
 async function requestsBySql(numbers) {
-  const chunks = [];
-  for (let at = 0; at < numbers.length; at += 100) chunks.push(numbers.slice(at, at + 100));
-  // The chunks need nothing of each other: over the session keys, their rows
-  // taken in the chunks' order.
-  const read = await inLanes(chunks, (chunk, key) =>
-    sqlRows(
+  const found = new Map();
+  for (let at = 0; at < numbers.length; at += 100) {
+    const chunk = numbers.slice(at, at + 100);
+    const rows = await sqlRows(
       `SELECT trkorr, strkorr FROM e070 WHERE trkorr IN ( ${chunk.map((number) => `'${number}'`).join(', ')} )`,
       chunk.length,
-      key,
-    ),
-  );
-  if (read.some((rows) => rows === undefined)) return undefined;
-  const found = new Map();
-  for (const rows of read) {
+    );
+    if (rows === undefined) return undefined;
     for (const row of rows) {
       found.set(String(row.TRKORR ?? '').toUpperCase(), String(row.STRKORR ?? '').toUpperCase());
     }

@@ -23,7 +23,7 @@ Sources read: `guides/src/{useCases,workarounds,pages,pageTools,advice}.ts`,
 | `servedTool` counts a tool served if it is in the model's **or** the script's tools (compact: with its `compactValue` in the schema's dispatch enum, its `compactProperty` in the schema). | `pages.ts` |
 | A library script is visible where every `@calls` tool (names only, never a value) is in `view.scriptTools` and it can be run by URI. No system-kind tag exists. | `script-library/src/catalog.ts` (`visible`), `header.ts` |
 | Prompts read a `PromptSource`: the listed **model** tools on the stated kind, `stateHandle`, and `servedScripts` (from `scriptInterfaces(view)`). They are re-registered once the view exists. | `src/lib/prompts/types.ts`, `BaseMcpServer.ts` |
-| On `legacy` no prompt is listed (`promptKindOf` → `undefined`); no tool declares `legacy` (parked). | `src/lib/prompts/source.ts`, `src/lib/handlers/interfaces.ts` |
+| On `legacy` no prompt is listed today (`promptKindOf` → `undefined`); no tool declares `legacy` (parked), so a legacy server lists only the resource, run and session tools. **Owner, 2026-12-15: `legacy` is read as `onprem`** (`statedSystemKind`, `ProviderView.systemKind`): legacy follows the onprem rows, each listed where its requirements are served. `promptKindOf` still blocks prompts on legacy; Task 11's registration follows the onprem reading instead. | `src/lib/prompts/source.ts`, `src/lib/handlers/interfaces.ts`, `src/lib/systemKind.ts` |
 | Tiny = the core (or core-ro) set under a model ceiling: the model sees only the script-run and resource tools (and on HTTP the long session); scripts reach the core set (not the background runs). `setKind` is `core`, `ceiling` is `true`. | `src/lib/toolSet.ts`, `providerView.ts` |
 | HEAD's analytics prompts are one per **library script** (`analytics-corpus`, …-`impact`, …-`development`, …-`call-graph`, …-`dependency-graph`, …-`excerpt`, …-`classes`), each with a partial-read route and a script route; their partial routes are a private table (`PARTIAL_ROUTES`, `RouteTool {tool, member, part}`) that duplicates `ToolNames`. | `src/lib/prompts/analytics.ts` |
 | Kind limits visible in tools: `RuntimeRunProgram` and `UpdateProgram` are `available_in: ['onprem']`; the other tools named below are onprem + cloud. | handlers' `available_in` |
@@ -74,8 +74,9 @@ requirements are served (§3) — the counts are the catalog's ceiling, not what
 Classes: **A** ready — the guide page (text, steps, set variants) and every tool/script exist,
 the prompt is text over them; **B** guide-like text must be written; **C** needs a library
 script; **D** needs a tool or part the set lacks; **E** not doable on this set.
-Kind column: what onprem / cloud / legacy change. Legacy is **E for every row** (no prompt is
-listed on legacy, no tool declares it) and is not repeated.
+Kind column: what onprem / cloud change. Legacy is read as onprem (owner, 2026-12-15) and
+follows the onprem column: a row is listed where its requirements are served — on legacy today,
+whose server lists no ABAP tool (none declares `legacy`), that is none that names one.
 
 ### 2.1 Use cases — plain tools (core and compact; tiny: E by decision)
 
@@ -132,8 +133,8 @@ Every workaround (plain or script) needs the class write and run tools: on the `
 | tiny | 18 (scripts only) | 5 | 4 | 9 | 0 | 0 (tools subgroup E by decision) |
 | **all** | **90** | **59** | **4** | **27** | **0** | — |
 
-E is a property of a (set, kind, narrowing) — legacy everywhere, cloud for the workaround
-scripts, `-ro` for writes and runs — and is enforced by the requirements, not by a row.
+E is a property of a (set, kind, narrowing) — cloud for the workaround
+scripts, legacy where a row's tools are not listed there, `-ro` for writes and runs — and is enforced by the requirements, not by a row.
 No D: every tool a use case names exists on both sets (`pages.test.ts` checks the names).
 The 9 C rows per set are 6 missing scripts for development/support and 3 workarounds with
 no script; one script serves its row on core, compact and tiny alike only once written per set.
@@ -179,7 +180,7 @@ names it drops through the existing `{ script }` link with no prompt-side rule.
 | compact members and parts | the tool's registered schema: dispatch enum (`compactValue`), property (`compactProperty`), `part` enum (`compactPart`) | value-level links |
 | served scripts | `library.read(uri, view)` → `visible()` | `{ script }` links |
 | run conditions | `uriRunnable`, `nestingDepth`, `sessionKeys` | `nestedRuns`, `sessionKeys` links; the chain as one run or one run per script |
-| system kind | `view.systemKind`; `legacy` → no prompts (as today) | `{ kind }` links |
+| system kind | `view.systemKind`; `legacy` is `onprem` (owner, 2026-12-15) — `promptKindOf`'s block on legacy is not followed | `{ kind }` links |
 
 The subgroup fixes the **caller** every tool link is checked for: a tools prompt is evaluated on
 the view with `scriptTools` emptied (the model must call each tool itself); a scripts prompt on

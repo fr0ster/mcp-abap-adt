@@ -502,6 +502,12 @@ repository `mcp-abap-adt-bench`, beside this checkout.
   - The fingerprint key: `randomBytes(32)` per `StreamableHttpServer`, never logged; `callerFingerprint` is
     HMAC-SHA256 over the length-prefixed `x-sap-url`, `x-sap-client`, and the credential as sent (basic:
     `x-sap-login` and `x-sap-password`; JWT: `x-sap-jwt-token`), hex.
+  - A `tasks/*` poll whose fingerprint differs from the recorded one (a refreshed JWT) is not refused at once: the
+    route also records the run's caller identity (system id, client, SAP user — from the run's own connection when it
+    started), and the mismatching poll makes ONE SAP call on its own credentials to learn its caller identity; it is
+    served when the three match, else answered exactly like an unknown task. A matching poll makes no SAP call. On a
+    match the route's fingerprint is replaced by the new one, so the next poll is free again. Test both: a refreshed
+    token of the same user is served (one SAP call, then none); another user's token is answered as unknown.
   - `ScriptRunOwner.onDiscard` fires after a successful discard; `StreamableHttpServer` subscribes once at
     construction (`dropTask`), and `InstancePool.drop` drops the instance's routes.
   - The HTTP launcher passes `config.protocol`.
@@ -510,7 +516,7 @@ repository `mcp-abap-adt-bench`, beside this checkout.
   blocking, legacy blocking. Same skip rule as Task 2 Step 9.
 - [ ] **Step 8: Run** the new suites, `server-runtime/src/http/__tests__/` (all) and `src/__tests__/unit/scriptRuns/`;
   **expect PASS**. `npm run build` clean.
-- [ ] **Step 9: Mutate:** skip the fingerprint compare; skip `Mcp-Name`; keep a route after `SessionClose`; route
+- [ ] **Step 9: Mutate:** skip the fingerprint compare; skip the identity compare on a mismatch; skip `Mcp-Name`; keep a route after `SessionClose`; route
   `tasks/get` through the instance's turn. Each red, restored.
 - [ ] **Step 10: Docs:** `docs/user-guide/CLIENT_CONFIGURATION.md` (HTTP: the 2026-07-28 era, the headers a client
   sends, tasks need a long session, the poll's `x-sap-*` must be the start's), `docs/architecture/` page of the HTTP

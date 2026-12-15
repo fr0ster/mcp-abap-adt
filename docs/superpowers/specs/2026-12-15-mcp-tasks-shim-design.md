@@ -243,6 +243,8 @@ request, not only tasks.
 1. The HTTP+SSE removal ships in 26.6.0 (no major version).
 2. HTTP: a `tasks/*` caller is checked against a credential fingerprint taken from the starting request (system,
    client, SAP user; a keyed hash, no secret kept). No SAP call per poll; the task id alone is never enough.
+   A poll whose fingerprint differs (a refreshed JWT) gets one SAP call to learn its caller, and passes when system,
+   client and SAP user match the run's; a matching poll makes no SAP call.
 3. Only `RunScript` and `HandlerScriptRun` become tasks in 26.6.0; `RunScripts` / `HandlerScriptRuns` keep today's
    calls, and the `IScriptRuns` contract is unchanged.
 4. A completed task's answer stays until `StopScript`, the session's end or the process's end; no TTL. The limit

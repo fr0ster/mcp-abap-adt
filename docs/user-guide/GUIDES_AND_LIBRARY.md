@@ -893,11 +893,13 @@ text; or, for a text asked for by its full key, `{ …, missing }`.
 ## On our binaries
 
 Every binary of this repository — stdio and Streamable HTTP; core, compact and tiny, their
-`-ro` ones included — registers the guides, and the script library unless the operator hides it:
+`-ro` ones included — registers the guides and the script library, unless the operator hides
+either:
 
 | CLI | Environment | YAML | Values |
 |---|---|---|---|
 | `--script-library=off` | `MCP_SCRIPT_LIBRARY=false` | `script-library: { enabled: false }` | `on`, `off`, `true`, `false`, in any case; default `on` |
+| `--guides=off` | `MCP_GUIDES=false` | `guides: { enabled: false }` | `on`, `off`, `true`, `false`, in any case; default `on` |
 
 Hidden, nothing of the library is listed, read or run: its catalogs leave `ListResources` and
 `resources/list`, and a library URI answers `resource_not_available` to `ReadResource`, to the run
@@ -905,6 +907,14 @@ tool by `script_uri` and to a script's sub-run (natively, "resource not found").
 the server's instructions lose the library's lines. Any other value stops the start in fixed words,
 `Invalid --script-library: must be on, off, true or false`, without repeating it
 ([CLI options](CLI_OPTIONS.md), [YAML config](../configuration/YAML_CONFIG.md)).
+
+`--guides=off` hides the guides the same way, so that the same case can be run with and without
+them: `FindGuide`, `ReadGuide` and `FindTool` are not listed, no `mcp-abap://guide/…` resource is
+listed or read (a guide URI answers `resource_not_available`), and the server's instructions, tool
+descriptions and prompts say nothing of a guide — the server's description then names no starting
+point. The library is served either way; with both off, the server serves no provider at all. Any
+other value stops the start in fixed words, `Invalid --guides: must be on, off, true or false`.
+An embedder has no option for it either: it does not register `guidesProvider()`.
 
 An embedder has no option for it: it registers `scriptLibraryProvider()` with its server, or does
 not. Registering both, it gives the guides the same library, so a use case names a library script

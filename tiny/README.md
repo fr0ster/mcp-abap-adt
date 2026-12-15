@@ -16,7 +16,7 @@ It is [`@mcp-abap-adt/core`](https://www.npmjs.com/package/@mcp-abap-adt/core)'s
 
 **No prompts.** The MCP prompts call ADT tools the model does not see, so none is listed; the guides' use cases say how to do such work with scripts.
 
-**Guides and the script library.** `ListResources` lists the guides (`mcp-abap://guide/…`) and the script library's catalogs (`mcp-abap://library/…`); a library script runs by its URI. `--script-library=off` (`MCP_SCRIPT_LIBRARY=false`, YAML `script-library.enabled: false`) hides the library ([Guides and the script library](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/GUIDES_AND_LIBRARY.md#on-our-binaries)).
+**Guides and the script library.** `ListResources` lists the guides (`mcp-abap://guide/…`) and the script library's catalogs (`mcp-abap://library/…`); a library script runs by its URI. `--script-library=off` (`MCP_SCRIPT_LIBRARY=false`, YAML `script-library.enabled: false`) hides the library, `--guides=off` (`MCP_GUIDES=false`, YAML `guides.enabled: false`) the guides ([Guides and the script library](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/GUIDES_AND_LIBRARY.md#on-our-binaries)).
 
 ## Running it
 

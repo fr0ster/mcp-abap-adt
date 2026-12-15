@@ -8,7 +8,8 @@
  * it is asked: a script is visible where every tool it calls is a
  * script's and where it can be run by its URI; a hidden script is neither
  * read nor named in its catalog, and a catalog with no visible script is
- * neither listed nor read.
+ * neither listed nor read. The visible scripts, with their headers, are
+ * also what the run tools' descriptions list (`scriptInterfaces`).
  */
 import {
   type ProviderEntry,
@@ -22,6 +23,7 @@ import {
   type LibraryScript,
   parseUse,
   renderCatalog,
+  runToolOf,
   scriptUri,
   type UseText,
   visible,
@@ -155,8 +157,16 @@ export function scriptLibraryProvider(
       );
       return script === undefined ? undefined : scriptServed(script);
     },
+    scriptInterfaces: (view) =>
+      groups.flatMap((group) =>
+        visibleIn(group, view).map((script) => ({
+          group,
+          uri: scriptUri(script),
+          header: script.header.script,
+        })),
+      ),
     instructionLines: (setKind) => [
-      "`ListResources` with query `library` lists the script library this server offers: each group's catalog, and each script with its interface on one line — its args with their types, and what it returns.",
+      `The ready scripts of the library and their interfaces — what each does and returns, its args with their types and modes — are listed in ${runToolOf(setKind)}'s description: run one by its script_uri with those args. \`ListResources\` with query \`library\` lists them too, with each group's catalog.`,
       // The analysis chain, where the library holds its scripts for the set.
       ...(ANALYSIS_CHAIN.every((name) =>
         scripts.some(
@@ -167,7 +177,7 @@ export function scriptLibraryProvider(
         ),
       )
         ? [
-            `An analysis starts with the analytics scripts, which read the code once into resources: ${LIBRARY_PREFIX}analytics/corpus.js from the object as its \`root\`, then call-graph.js and dependency-graph.js on the corpus index, then excerpt.js for the lines that prove each claim; their arguments are in the catalog ${LIBRARY_PREFIX}analytics. Read what their answers name instead of reading the same code again.`,
+            `An analysis starts with the analytics scripts, which read the code once into resources: ${LIBRARY_PREFIX}analytics/corpus.js from the object as its \`root\`, then call-graph.js and dependency-graph.js on the corpus index, then excerpt.js for the lines that prove each claim; their arguments are in ${runToolOf(setKind)}'s description. Read what their answers name instead of reading the same code again.`,
           ]
         : []),
     ],

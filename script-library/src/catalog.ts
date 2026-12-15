@@ -40,7 +40,7 @@ export interface LibraryScript {
 }
 
 /** The tool that runs a script in `setKind`, as lib's `uriRunnable` names it. */
-function runToolOf(setKind: ProviderSetKind): string {
+export function runToolOf(setKind: ProviderSetKind): string {
   return setKind === 'compact' ? 'HandlerScriptRun' : 'RunScript';
 }
 

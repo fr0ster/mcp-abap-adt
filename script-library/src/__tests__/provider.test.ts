@@ -98,8 +98,9 @@ describe('the script library: what a view serves', () => {
     assert.equal(LIBRARY_PREFIX, 'mcp-abap://library/');
     const empty = scriptLibraryProvider({ scripts: [], useTexts: {} });
     for (const setKind of ['core', 'compact'] as const) {
+      const run = setKind === 'compact' ? 'HandlerScriptRun' : 'RunScript';
       assert.deepEqual(empty.instructionLines?.(setKind), [
-        "`ListResources` with query `library` lists the script library this server offers: each group's catalog, and each script with its interface on one line — its args with their types, and what it returns.",
+        `The ready scripts of the library and their interfaces — what each does and returns, its args with their types and modes — are listed in ${run}'s description: run one by its script_uri with those args. \`ListResources\` with query \`library\` lists them too, with each group's catalog.`,
       ]);
       // The shipped library holds the analysis chain: its line names it.
       const lines = scriptLibraryProvider().instructionLines?.(setKind) ?? [];
@@ -109,6 +110,7 @@ describe('the script library: what a view serves', () => {
         '`root`',
         'call-graph.js',
         'excerpt.js',
+        `${run}'s description`,
       ]) {
         assert.ok(lines[1]?.includes(piece), `${piece}\n${lines[1]}`);
       }

@@ -33,10 +33,20 @@ serves others (`LibraryScript[]`, and a `UseText` per group from `parseUse`).
 its interface on one line from its header — `name(args: types) → what it returns` (an enum's values,
 `?` after an optional arg, `give a, or b` for alternatives), the description saying whether it stores
 resources: `ListResources({ query: "library" })` finds them, so the model needs neither the catalog
-nor the code to call a script right. The server's instructions carry one line of this provider:
-"`ListResources` with query `library` lists the script library this server offers: each group's
-catalog, and each script with its interface on one line — its args with their types, and what it
-returns."
+nor the code to call a script right.
+
+**The run tools list them too.** `scriptInterfaces(view)` answers the visible scripts with their
+group, URI and typed header, and the server puts them into the descriptions of its run tools
+(`RunScript` and `RunScripts`; compact `HandlerScriptRun` and `HandlerScriptRuns`) as a generated
+library section: one entry per script, by group — its URI, its `@description`, and its args in full
+(each type, an enum's values, `?` after an optional one, the mode an arg belongs to as its
+description opens `With …:`, and `give a, or b` for alternatives). The tool list is what a model
+always reads, so it calls a library script right without a catalog read. Where the library is off,
+or none of its scripts is visible, the section is absent. The server's instructions carry one line
+of this provider: "The ready scripts of the library and their interfaces — what each does and
+returns, its args with their types and modes — are listed in RunScript's description: run one by
+its script_uri with those args. `ListResources` with query `library` lists them too, with each
+group's catalog." (`HandlerScriptRun`'s on compact.)
 
 Everything is decided from the server's `ProviderView` when it is asked:
 

@@ -1148,6 +1148,6 @@ per request.
 
 **Parameters:**
 
-- `action` (required) — open: open a long session and answer its state_handle. close: close the long session the state_handle names.
+- `action` (required) — open: open a long session and answer its state_handle. close: close the long session the state_handle names (its script runs stopped); refused while it holds a lock, which is released first.
 - `state_handle` — The state_handle SessionOpen (compact HandlerSession open) answered: the call runs inside that long session, on the server instance that holds its state. Without it the call runs on a new instance, and a call that would create state (a lock, a batch, a debug session, a read envelope, a resource, a run) is refused.
 

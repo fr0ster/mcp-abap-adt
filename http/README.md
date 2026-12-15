@@ -111,11 +111,13 @@ between the calls. A call without it runs on a new instance, as before. Called w
 `SessionOpen` answers that same handle and keeps what the instance holds; called without a handle
 it opens a new instance with a handle of its own — each long session is its own instance, with a
 session key of its own: two sessions of one SAP user see nothing of each other's state.
-`SessionClose` with the handle answers `{ "closed": true, "held": { "locks": …, "batch": …,
-"envelopes": …, "debug_session": … } }` — what the instance held, the open read envelopes
-counted — and once that answer is written the instance
-leaves the pool and is closed: every SAP session it owns gets its logoff, which releases the locks
-taken in it; an open batch and its recorded calls, and every open read envelope, are dropped
+`SessionClose` with the handle is refused `long_session_locked` while the instance holds a lock
+(an object was locked for a change: release the lock first, with the tool that took it, its
+`lock_handle` and the `state_handle`; nothing is stopped). Otherwise it answers `{ "closed": true,
+"held": { "locks": 0, "batch": …, "envelopes": …, "debug_session": … } }` — what the instance held,
+the open read envelopes counted — and once that answer is written the instance
+leaves the pool and is closed: every script run of the session is stopped (`session_closed`; its
+unread answer is not kept), every SAP session it owns gets its logoff; an open batch and its recorded calls, and every open read envelope, are dropped
 unsent; nothing is undone (the
 logoff ends in SAP what the state held); the MCP server closes. From then on the handle answers
 `state is not available` at once, whether or not SAP has answered the logoffs yet; the close

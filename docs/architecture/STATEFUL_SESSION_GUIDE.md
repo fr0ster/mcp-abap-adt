@@ -89,10 +89,15 @@ reach into the connection's session.
   `action: 'open'`) holds the instance in the pool and answers its `state_handle`; every call
   carrying it runs on that instance's connection, in its one main flow — one SAP session, one
   `systeminformation` lookup, no logoff between the calls; the calls stay stateless except a
-  lock's `LOCK` and `UNLOCK`, as on stdio. `SessionClose` (`action: 'close'`) answers what the instance
-  held, then the pool takes it out of its index and runs the instance close: every connection it
-  owns logged off — awaited to each logoff's answer, no timer — which releases its locks, an open
-  batch dropped unsent, the MCP server closed; the handle then answers `state is not available`.
+  lock's `LOCK` and `UNLOCK`, as on stdio. `SessionClose` (`action: 'close'`) is refused
+  (`long_session_locked`) while the instance holds a lock — an object was locked for a change, so the
+  lock is released first (its tool's unlock, with its `lock_handle` and the `state_handle`); nothing
+  is stopped and the session goes on. Otherwise it answers what the instance held, then the pool
+  takes it out of its index and runs the instance close: every script run of the session stopped
+  (`stopped_by: 'session_closed'`; its unread answer is not kept, and its task's route goes with the
+  session, so a `tasks/get` answers not found), every connection it owns logged off — awaited to
+  each logoff's answer, no timer —, an open batch dropped unsent, the MCP server closed; the handle
+  then answers `state is not available`.
   A session never closed ends at the idle bound: its state ends and every connection of the
   instance is logged off. Its end also discards its session resources and stops and discards its
   runs. Each long session is its own instance

@@ -1015,8 +1015,8 @@ when the server's own logoff of the connection came first.
 stopped, or when its session or the server ends:
 
 - `StopScript` kills its process at once;
-- **the long session's end** — a Streamable HTTP `SessionClose` or its
-  idle bound, an embedding application's transport close or `endSession` — stops the runs that
+- **the long session's end** — a Streamable HTTP `SessionClose` (refused while the session holds a
+  lock: release it first) or its idle bound, an embedding application's transport close or `endSession` — stops the runs that
   session started (`session_closed`) and drops their records;
 - **the server's shutdown**, orderly or forced, kills every script process at its start
   (`host_shutdown`) and logs every run's sessions off. On stdio the client closing is the end of

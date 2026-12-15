@@ -6555,7 +6555,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="sessionclose-streamable-http"></a>
 ### SessionClose (Streamable HTTP)
-**Description:** [read-only] Closes the long session a state handle names, logging off its SAP sessions and so releasing their locks.
+**Description:** [read-only] Closes the long session a state handle names, stopping its script runs and logging off its SAP sessions; refused while it holds a lock, which is released first.
 
 **Parameters:**
 - `state_handle` (string, optional) - The state_handle SessionOpen (compact HandlerSession open) answered: the call runs inside that long session, on the server instance that holds its state. Without it the call runs on a new instance, and a call that would create state (a lock, a batch, a debug session, a read envelope, a resource, a run) is refused.

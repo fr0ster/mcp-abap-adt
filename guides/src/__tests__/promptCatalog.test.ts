@@ -693,6 +693,25 @@ describe('the prompt catalog', () => {
     );
     assert.ok(denied.some((line) => line.includes('`GetWhereUsed`')));
     assert.deepEqual(await lines({}, fullToolSet), []);
+    // change-impact: its transports follow-up is a script's call here too,
+    // worded once (the twin on the page is not repeated).
+    const impact = renderInstruction(
+      promptNamed(
+        promptsOf(await viewOf(tinyToolSet)),
+        'analytics-change-impact-script',
+      ).instruction({
+        client: 'other',
+        root: '{"type":"CLAS","name":"ZCL_A"}',
+        depth: '2',
+      }),
+    )
+      .split('\n')
+      .filter((line) => line.includes('ListTransports'));
+    assert.equal(impact.length, 1, impact.join('\n'));
+    assert.ok(
+      impact[0]?.startsWith('In a script of your own, with mcp.call: '),
+      impact.join('\n'),
+    );
     // No step worded as a script of its own: no script inside a script.
     for (const line of tiny) {
       assert.ok(!line.includes('one script'), line);

@@ -421,3 +421,74 @@ describe('the index', () => {
     }
   });
 });
+
+describe('the analytics follow-ups that need a tool: a step for the model, a twin for a script', () => {
+  const TWIN = 'make these calls inside a script of your own';
+  const followUps = [
+    ['change-impact', 'ListTransports', 'Check the open transports'],
+    ['find-usages', 'SearchSource', 'Search the source for the name'],
+    ['explain-report', 'GetTextElements', 'read the program'],
+    ['explain-report', 'GetDdicFields', 'read the full field list'],
+  ] as const;
+
+  const lineOf = (text: string, start: string): string =>
+    text.split('\n').find((line) => line.includes(start)) ?? '';
+
+  it('tiny words each as calls inside a script of the model’s own, naming the tool as a script’s call and no step telling the model to call it', async () => {
+    const view = await viewOf(tinyToolSet);
+    for (const [name, tool, start] of followUps) {
+      const text = textOf(withLibrary, view, useCaseUri(`analytics/${name}`));
+      const line = lineOf(text, start);
+      assert.ok(line.includes(TWIN), `${name} ${tool}: ${line}`);
+      assert.ok(line.includes(`\`${tool}\``), line);
+      assert.equal(
+        text.split('\n').filter((each) => each.includes(tool)).length,
+        1,
+        text,
+      );
+    }
+  });
+
+  it('core and compact keep the step for the model and show no twin', async () => {
+    for (const set of [fullToolSet, compactSet]) {
+      const view = await viewOf(set);
+      for (const [name] of followUps) {
+        const text = textOf(withLibrary, view, useCaseUri(`analytics/${name}`));
+        assert.equal(text.includes(TWIN), false, text);
+      }
+    }
+    const text = textOf(
+      withLibrary,
+      await viewOf(fullToolSet),
+      useCaseUri('analytics/change-impact'),
+    );
+    assert.ok(
+      lineOf(text, 'Check the open transports').includes(
+        "someone else's change may meet yours. — `ListTransports`",
+      ),
+      text,
+    );
+  });
+
+  it('a tool only a script may call gets the twin on core, and the step for the model is gone', async () => {
+    const view = await viewOf(fullToolSet, { scriptOnly: ['ListTransports'] });
+    const text = textOf(
+      withLibrary,
+      view,
+      useCaseUri('analytics/change-impact'),
+    );
+    const line = lineOf(text, 'Check the open transports');
+    assert.ok(line.includes(TWIN), text);
+    assert.equal(text.includes('may meet yours'), false, text);
+  });
+
+  it('a tool served to neither leaves neither step', async () => {
+    const view = await viewOf(fullToolSet, { denied: ['ListTransports'] });
+    const text = textOf(
+      withLibrary,
+      view,
+      useCaseUri('analytics/change-impact'),
+    );
+    assert.equal(text.includes('Check the open transports'), false, text);
+  });
+});

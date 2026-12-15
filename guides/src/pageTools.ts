@@ -39,6 +39,12 @@ export const ACTIVATE_CLASS = tool('ActivateClass', 'HandlerActivate', 'CLASS');
 export const DELETE_CLASS = tool('DeleteClass', 'HandlerDelete', 'CLASS');
 /** A table's field list: on compact, `HandlerGet` on a table (part fields). */
 export const TABLE_FIELDS = tool('GetDdicFields', 'HandlerGet', 'TABLE');
+/** A program's text elements: text symbols, selection texts, headings. */
+export const PROGRAM_TEXTS = tool(
+  'GetTextElements',
+  'HandlerGet',
+  'PROGRAM_TEXT_ELEMENTS',
+);
 export const LOCK = tool(undefined, 'HandlerLock');
 export const UPDATE = tool(undefined, 'HandlerUpdate');
 /** A write of the source of some object, on core one tool per type. */

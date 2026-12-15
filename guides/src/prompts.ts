@@ -623,6 +623,11 @@ function runsScript(link: Link): boolean {
   return 'script' in link || 'nestedRuns' in link || 'scriptsGuide' in link;
 }
 
+/** Whether `link` asks for a tool as a script's, the twin step of a model's call. */
+function isScriptCaller(link: Link): boolean {
+  return 'caller' in link && link.caller === 'script';
+}
+
 /**
  * On tiny, the page's steps that need a tool, worded as calls inside a
  * script of the model's own (owner, 2026-12-15): tiny's model calls no
@@ -634,10 +639,16 @@ function runsScript(link: Link): boolean {
 function scriptCallLines(run: Links, page: Page): string[] {
   return page.steps.flatMap((step) => {
     const needs = step.needs ?? [];
-    // A step worded as a script of its own is not one call of a script.
-    if (step.inScript === true) return [];
-    if (!needs.some(namesTool) || needs.some(runsScript)) return [];
-    const line = stepLine(run, step);
+    // A step worded as a script of its own is not one call of a script, and
+    // a twin step (worded as calls in a script already) is its original's
+    // line here, which this loop renders from the original.
+    if (step.inScript === true || needs.some(isScriptCaller)) return [];
+    // The original asks for the tool as the model's; here, for a script's.
+    const own = needs.map((link) =>
+      'caller' in link && link.caller === 'model' ? link.link : link,
+    );
+    if (!own.some(namesTool) || own.some(runsScript)) return [];
+    const line = stepLine(run, { ...step, needs: own });
     return line === undefined
       ? []
       : [`In a script of your own, with mcp.call: ${line}`];

@@ -15,6 +15,9 @@ class. A unit the store refuses alone (its bound, which the server's operator se
 `refused` with the store's words, and in the index; the other units are stored. The result each
 section below describes is the units put back in their fields.
 
+Each script's args, with their types, and what it returns are in its block below and in its
+`ListResources` description, one line from its header.
+
 ## read-class-enhancement
 
 Answers: the code of a class enhancement (an enhancement implementation of a class: its pre-,

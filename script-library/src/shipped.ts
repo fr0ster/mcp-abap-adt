@@ -20902,6 +20902,9 @@ resource with \`ReadResource\` when you need its content, or find one with \`Lis
 \`query\` (a resource of one object is described \`<TYPE> <OBJECT> / <level> <PART>: <what>\`, one of
 a whole analysed set \`<name of the set> / <what>\`).
 
+Each script's args, with their types, and what it returns are in its block below and in its
+\`ListResources\` description, one line from its header.
+
 **Running the scripts from a script of your own.** \`mcp.call\` answers a tool's result, \`{ content:
 [{ type: 'text', text }], isError? }\`: the data is the JSON in \`text\`. \`ReadResource\` answers the
 resource with its metadata, \`{ uri, description, kind, mime_type, bytes, text }\`: a JSON resource's
@@ -21360,6 +21363,9 @@ need —, \`counts\` (the length of each list), \`stored\` (the units stored), a
 class. A unit the store refuses alone (its bound, which the server's operator sets) is named in
 \`refused\` with the store's words, and in the index; the other units are stored. The result each
 section below describes is the units put back in their fields.
+
+Each script's args, with their types, and what it returns are in its block below and in its
+\`ListResources\` description, one line from its header.
 
 ## read-class-enhancement
 

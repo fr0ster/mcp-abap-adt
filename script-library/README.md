@@ -26,12 +26,17 @@ serves others (`LibraryScript[]`, and a `UseText` per group from `parseUse`).
 
 | URI | Kind | What it holds |
 |---|---|---|
-| `mcp-abap://library/<group>` | `catalog` | The group's catalog: its use text and, for each script this server lets the caller run, its URI, summary, args, result, the tools it calls and an example run. |
-| `mcp-abap://library/<group>/<name>.js` | `script` | The script's code, in the server's set. |
+| `mcp-abap://library/<group>` | `catalog` | The group's catalog, generated from the scripts' headers: its use text and, for each script this server lets the caller run, its URI, its interface on one line, what it does, its args with their types, what it returns (or that it returns nothing), the tools it calls and an example run. |
+| `mcp-abap://library/<group>/<name>.js` | `script` | The script's code, in the server's set. Its description is its interface on one line. |
 
-`ListResources` lists the catalogs only, never a script: `ListResources({ query: "library" })`
-finds them. The server's instructions carry one line of this provider: "`ListResources` with query
-`library` lists the script library groups this server offers."
+`ListResources` lists each catalog, then each visible script of its group, the script's description
+its interface on one line from its header — `name(args: types) → what it returns` (an enum's values,
+`?` after an optional arg, `give a, or b` for alternatives), the description saying whether it stores
+resources: `ListResources({ query: "library" })` finds them, so the model needs neither the catalog
+nor the code to call a script right. The server's instructions carry one line of this provider:
+"`ListResources` with query `library` lists the script library this server offers: each group's
+catalog, and each script with its interface on one line — its args with their types, and what it
+returns."
 
 Everything is decided from the server's `ProviderView` when it is asked:
 
@@ -51,45 +56,69 @@ Everything is decided from the server's `ProviderView` when it is asked:
 - **The example** is the shallowest run the view allows: the model's own run
   (`RunScript({ script_uri, args })`, `HandlerScriptRun` on compact) where the model can run it by
   its URI; else one level deep, a script running it (`mcp.call('RunScript', { script_uri, args })`).
-  Never deeper. The args name each of the script's required args, not its optional ones
-  (`[name]`), with no value filled in. A script reads the run's bound of calls in flight from
+  Never deeper. The args name each of the script's required args (where none is required, those
+  of the first alternative of `anyOf`), not its optional ones, with no value filled in. A script reads the run's bound of calls in flight from
   `mcp.parallelCalls` and spreads its calls over session keys `0 … mcp.parallelCalls - 1`; it
   takes no argument for it.
 
 ## What a script answers
 
-A library script keeps what it reads and finds out of the model's context: it stores its results
-in session resources (`WriteResource`), so its result is handed over THROUGH RESOURCES, and answers only
+Each script answers what its header declares: `@output` is the JSON Schema of its answer, and its
+`@description` says in words what it returns and whether it stores resources — or, with no
+`@output`, that it returns nothing. Nothing is stored by rule: a script may store nothing and may
+return nothing.
 
-- `stored_in`: one sentence saying so, "Stored in N resources of this session; read <URI> first." (a workaround's `stored` is its count of units);
-- `resources`: each resource it wrote, `{ uri, holds }`, `holds` one line saying what it holds;
+The analytics and workaround scripts shipped today keep what they read out of the model's context:
+they store their results in session resources (`WriteResource`), say so in their description, and
+declare in `@output`
+
+- `stored_in`: one sentence, "Stored in N resources of this session; read <URI> first." (a
+  workaround's `stored` is its count of units);
+- `resources`: each resource it wrote, `{ uri, holds }`, `holds` one line saying what it holds —
+  the URIs are always in the answer's text;
 - `next`: the steps that read on, each `{ read: <uri>, for }` (a resource to read) or
   `{ run: <script URI>, args, for }` (a library script to run, its arguments ready, a value in
   angle brackets the caller's), `for` one line saying what the step gives;
-- the data the next step needs, and nothing else: counts, the URIs a chain passes on (`index_uri`,
-  `graph_uri`, …), the route a workaround took and its helper class. What a script read, object
-  by object, is in its resources, not in the answer: the corpus writes a small overview (each
-  object by role with the URI of its own resource) beside its full index, so none is read again
-  by hand and no index is read whole to find one object.
+- the data the next step needs: counts, the URIs a chain passes on (`index_uri`, `graph_uri`, …),
+  the route a workaround took and its helper class.
 
 There is no size limit of ours, but the store has one per resource (the server operator's
 `--resource-max-mb`): a result that can grow with what it reads is split by its natural unit (a
 job, a log, a document, an object, a request, a version) into resources of their own, listed in an
 index, so a broad read is not refused whole. A unit the store refuses alone is named in the answer
-with the store's words, and the rest is stored. The library's unit tests
-check every run of a shipped script against this contract (`answerContractRefusal`,
-`src/__tests__/quickjsRun.ts`).
+with the store's words, and the rest is stored.
+
+The library's unit tests check every run of a shipped script against its header
+(`src/__tests__/quickjsRun.ts`): args its `@input` refuses must make the script fail too, its
+answer must match its `@output`, and where `@output` declares `resources` the answer keeps the
+contract above (`answerContractRefusal`).
 
 ## The header
 
-Every script starts with a `/** … */` block whose `@` lines describe it. They are read by plain
-code, and `parseHeader(code)` returns the header or the tags it misses.
+Every script starts with a `/** … */` block: its typed header — the one source of its interface,
+read by lib's `parseScriptHeader` (plain code, the JSON with `JSON.parse`) — and the library's own
+tags. `parseHeader(code)` returns the header or what is wrong with it. The format of the typed
+header, which any saved script may carry too, is in
+[Script runs](../docs/user-guide/SCRIPT_RUNS.md#a-scripts-typed-header).
 
 ```js
 /**
- * @summary Reads a package's objects and writes one resource per unit.
- * @arg package string The package to read
- * @returns The URI of the index resource and the counts.
+ * @script read-package
+ * @description Reads a package's objects. Returns the URI of the index resource and the
+ * counts; stores one resource per unit in session resources.
+ * @input {
+ *   "type": "object",
+ *   "properties": {
+ *     "package": {"type": "string", "description": "The package to read"}
+ *   },
+ *   "required": ["package"]
+ * }
+ * @output {
+ *   "type": "object",
+ *   "description": "The URI of the index resource and the counts.",
+ *   "properties": {"index_uri": {"type": "string"}, "units": {"type": "integer"}},
+ *   "required": ["index_uri", "units"]
+ * }
  * @calls GetPackageContents
  * @calls ReadResource
  * @set core
@@ -99,24 +128,26 @@ code, and `parseHeader(code)` returns the header or the tags it misses.
 
 | Tag | |
 |---|---|
-| `@summary` | What the script answers. Required. |
-| `@arg <name> <type> <description>` | One per arg; none is fine. `[name]` marks an optional arg: the catalog says so, and its example run leaves it out. |
-| `@returns` | What the script returns. Required. |
+| `@script <name>` | The script's name: its file name without `.js`. Required. |
+| `@description` | In words, what the script returns and whether it stores resources, or that it returns nothing. Lines that are not a tag continue it. Required. |
+| `@input <JSON Schema>` | What `args` must be: an object schema; the server checks a run's args against it before the run starts. Required. Its top-level `description` is the catalog's "What it does". |
+| `@output <JSON Schema>` | What the script returns; absent, it returns nothing. |
 | `@calls <tool>` | One per tool the script calls; a tool name only. Required, at least one plain. `[tool]` marks a tool the script calls only where it is served and does without elsewhere: the catalog does not hide the script for it, and names it where it is served. |
 | `@set core\|compact` | The set of tools the script is written for. Required. |
 | `@group` | The group it belongs to. Required. |
 
-A line that is not a tag continues the `@summary`, `@returns` or `@arg` above it. The `@set` and
-`@group` must be the script's directories (`scripts/<group>/<set>/`): `npm run library:generate`
-refuses a script whose header says otherwise, naming its file.
+The `@script`, `@set` and `@group` must be the script's file and directories
+(`scripts/<group>/<set>/<name>.js`): `npm run library:generate` refuses a script whose header says
+otherwise, naming its file.
 
 ## `USE.md`
 
 Each group has a handwritten `scripts/<group>/USE.md`, its catalog's text:
 
 - **an intro** before the first heading, which names no script;
-- **one section per script**, headed `## <name>`: what it answers and when to use it, its args with
-  an example, what it returns, and what it writes to resources. It describes only that script;
+- **one section per script**, headed `## <name>`: when to use it and how it combines, with an
+  example. Its args and what it returns are rendered from the header, so the section need not
+  repeat them. It describes only that script;
 - **composition sections**, headed `## composition: <name>, <name>…`: how the named scripts combine,
   in which order and what passes between them. They are rendered after the single ones.
 
@@ -128,7 +159,8 @@ block (`` ``` `` or `~~~`, closed by a run of the same character at least as lon
 A script is added by pull request:
 
 1. Write `scripts/<group>/core/<name>.js` and `scripts/<group>/compact/<name>.js`, each with a
-   complete header; the compact one calls the compact tools.
+   complete header — its interface (`@script`, `@description`, `@input`, `@output`) the same in
+   both; the compact one calls the compact tools.
 2. Add its section to `scripts/<group>/USE.md` (and a composition section where it combines with
    others).
 3. Run `npm run library:generate` at the repository root. It writes `src/shipped.ts`, the shipped

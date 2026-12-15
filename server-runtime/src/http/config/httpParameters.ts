@@ -22,6 +22,7 @@ import {
   type Parameter,
   ParameterRefusal,
   type ParameterTable,
+  PROTOCOL_ROW,
   parameterSource,
   READ_BUFFER_MB_ROW,
   READ_BUFFER_ROW,
@@ -166,6 +167,7 @@ export function httpParameters(
       STRUCTURED_CONTENT_ROW,
       SQL_LINE_BREAK_ROW,
       SESSION_KEEP_ALIVE_ROW,
+      PROTOCOL_ROW,
       SHUTDOWN_TIMEOUT_ROW,
       // Under a model ceiling, no script-only row.
       ...accessRestrictionRows(toolSet.modelCeiling),

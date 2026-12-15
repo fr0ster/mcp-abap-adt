@@ -22,6 +22,7 @@
 
 import type { SqlLineBreak } from '@mcp-abap-adt/interfaces-adt';
 import { isJsonObject, type JsonValue, jsonAt } from '../json';
+import type { ProtocolOption } from '../protocol/modern.js';
 import {
   DEFAULT_RESOURCE_MAX_MB,
   isResourceMaxMb,
@@ -1563,6 +1564,36 @@ export const SQL_LINE_BREAK_ROW: Parameter = {
   values: SQL_LINE_BREAKS,
   section: 'DATA TOOLS',
   help: "How the data tools send every line break of an SQL statement: crlf or lf. Default (not given): crlf, which every release reads; lf only for a system that needs it — SAP_BASIS 751 ends a statement's line only at CRLF.",
+};
+
+export const PROTOCOL_CLI = '--protocol';
+export const PROTOCOL_ENV = 'MCP_PROTOCOL';
+export const PROTOCOL_YAML = 'protocol';
+
+/** The words of `--protocol` (`ProtocolOption`). */
+export const PROTOCOL_OPTIONS = [
+  'auto',
+  'legacy',
+] as const satisfies readonly ProtocolOption[];
+
+/**
+ * `--protocol` / `MCP_PROTOCOL` / YAML `protocol`: which MCP protocol eras
+ * the server answers. `auto` (the default) serves the 2026-07-28 era to a
+ * client that asks for it and every earlier one as before; `legacy` serves
+ * only the earlier ones — no shim is installed and `server/discover` is
+ * refused. In every binary's table; a value other than `auto` or `legacy`
+ * is refused at startup.
+ */
+export const PROTOCOL_ROW: Parameter = {
+  key: 'protocol',
+  cli: PROTOCOL_CLI,
+  env: PROTOCOL_ENV,
+  yaml: PROTOCOL_YAML,
+  kind: 'enum',
+  values: PROTOCOL_OPTIONS,
+  default: 'auto',
+  section: 'PROTOCOL',
+  help: 'Which MCP protocol eras the server answers: auto serves the 2026-07-28 era to a client that asks for it and every earlier one as before; legacy serves only the eras before 2026-07-28 (server/discover is refused).',
 };
 
 export const SESSION_KEEP_ALIVE_CLI = '--session-keep-alive-minutes';

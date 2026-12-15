@@ -25,6 +25,8 @@ import {
   ParameterRefusal,
   type ParameterTable,
   type ParameterValue,
+  PROTOCOL_OPTIONS,
+  PROTOCOL_ROW,
   parameterSource,
   READ_BUFFER_MB_ROW,
   READ_BUFFER_ROW,
@@ -54,6 +56,7 @@ import {
   wordValue,
   type YamlConfig,
 } from '@mcp-abap-adt/lib/config';
+import type { ProtocolOption } from '@mcp-abap-adt/lib/embeddable';
 import { fullToolSet, type ToolSet } from '@mcp-abap-adt/lib/tool-set';
 import { SYSTEM_TYPE_ROW, SYSTEM_TYPES } from '@mcp-abap-adt/responsible-rules';
 import {
@@ -445,6 +448,7 @@ export function coreParameters(
       STRUCTURED_CONTENT_ROW,
       SQL_LINE_BREAK_ROW,
       SESSION_KEEP_ALIVE_ROW,
+      PROTOCOL_ROW,
       SHUTDOWN_TIMEOUT_ROW,
       STDIO_MESSAGE_LIMIT_ROW,
       // Under a model ceiling, no script-only row.
@@ -473,6 +477,11 @@ export const CORE_PARAMETERS: ParameterTable = coreParameters(fullToolSet);
  * bound: stdio states none (`STATE_IDLE_REMOVED_FROM_STDIO`).
  */
 export interface CoreConfig extends Omit<IServerConfig, 'stateIdleMinutes'> {
+  /**
+   * `--protocol` / `MCP_PROTOCOL` / `protocol`: `auto` (the default) or
+   * `legacy`, handed to the server (`StdioServerOptions.protocol`).
+   */
+  protocol?: ProtocolOption | undefined;
   /** The env file, resolved (`--env` / `--env-path` / `MCP_ENV_PATH`). */
   envFile?: string | undefined;
   /** Alias of `envFile`, kept for configs made by hand. */
@@ -656,6 +665,7 @@ export function readCoreConfig(
     sqlLineBreak: wordValue(values.sqlLineBreak, SQL_LINE_BREAKS),
     sqlLineBreakSource: source('sqlLineBreak'),
     sessionKeepAliveMinutes: numberValue(values.sessionKeepAliveMinutes),
+    protocol: wordValue(values.protocol, PROTOCOL_OPTIONS),
     accessRestrictions: readAccessRestrictions(argv, env, yaml),
     shutdownTimeout: numberValue(values.shutdownTimeout),
     stdioMessageLimit: numberValue(values.stdioMessageLimit),

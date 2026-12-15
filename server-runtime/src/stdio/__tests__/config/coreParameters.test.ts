@@ -578,6 +578,7 @@ describe('the YAML template and validation come from the table', () => {
         'login-timeout',
         'mcp',
         'msserv',
+        'protocol',
         'mshost',
         'renewal',
         'restore-session',

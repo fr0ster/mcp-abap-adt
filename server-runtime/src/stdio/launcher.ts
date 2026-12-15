@@ -1119,6 +1119,8 @@ async function launchStdio(
         config.deferredLogon === true && config.restoreSession === true,
       abapGitEndpoints,
       abapGitRestrictions: restricted.abapGitRestrictions,
+      // --protocol: auto installs the 2026-07-28 shim, legacy none.
+      ...(config.protocol !== undefined && { protocol: config.protocol }),
       // --session-keep-alive-minutes: the held connection's keep-alive.
       sessionKeepAliveMs:
         config.sessionKeepAliveMinutes === undefined

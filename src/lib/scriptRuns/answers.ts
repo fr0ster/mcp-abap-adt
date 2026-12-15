@@ -22,6 +22,12 @@ import {
 } from '../auth/serverRefusal';
 import type { AnswerObject, JsonObject } from '../json';
 import { throwIfRequestAborted } from '../requestSignal';
+import {
+  parseScriptHeader,
+  scriptArgsProblems,
+  scriptArgsRefusalWords,
+  scriptHeaderRefusalWords,
+} from '../scriptHeader';
 import { return_error } from '../utils';
 import type { CallScope } from './callRuns';
 import type { ScriptRunAnswer, ScriptRunListing } from './contract';
@@ -106,6 +112,41 @@ export type ScriptStartSource =
     }
   | string;
 
+/**
+ * Refuses a run whose script declares a typed header (`@script`) its
+ * `args` break, before anything starts: `script_args_invalid`, naming each
+ * missing or invalid field and quoting the input the script takes; a
+ * header that cannot be read is `script_header_invalid`. A script without
+ * a typed header runs unchecked. `item`: the index of a `RunScripts` item,
+ * which names the field (`runs[2].args.root`).
+ */
+export function checkScriptArgs(
+  script: string,
+  args: JsonObject | undefined,
+  item?: number,
+): void {
+  const header = parseScriptHeader(script);
+  if (header === undefined) return;
+  const at = item === undefined ? undefined : `runs[${item}]`;
+  if ('problems' in header) {
+    throw new ServerRefusal(
+      'script_header_invalid',
+      scriptHeaderRefusalWords(header.problems, at),
+    );
+  }
+  const problems = scriptArgsProblems(
+    header,
+    args ?? {},
+    at === undefined ? 'args' : `${at}.args`,
+  );
+  if (problems.length > 0) {
+    throw new ServerRefusal(
+      'script_args_invalid',
+      scriptArgsRefusalWords(header, problems),
+    );
+  }
+}
+
 /** The words of `wait: false` given by a script's own `RunScript` (spec "A script runs scripts"). */
 export const WAIT_FALSE_IN_SCRIPT_WORDS =
   "wait: false cannot be given in a script's call: a script's sub-run never outlives the script, so the call answers once the sub-run ended; nothing was started";
@@ -141,6 +182,7 @@ export async function answerScriptStarted(
     script = await port.readScript(uri);
   }
   const args = typeof source === 'string' ? undefined : source.args;
+  checkScriptArgs(script, args);
   const wait = typeof source === 'string' || source.wait !== false;
   // The waiting call's cancellation is the run's from its hold on, the
   // startup included: a cancelled start sends no program. A `wait: false`
@@ -192,6 +234,7 @@ async function answerSubRun(
       script = await port.readScript(uri);
     }
     const args = typeof source === 'string' ? undefined : source.args;
+    checkScriptArgs(script, args);
     const started = await port.startInCall(scope, script, args);
     if ('refused' in started) {
       if (started.refused === 'shutdown') return shutdownRefusalAnswer();
@@ -241,7 +284,7 @@ function refusedStart(refused: StartRefusal): ItemDocument {
  * Each item's script, `script_uri` read — in input order, the scope read
  * after each read: `undefined` once it stopped (nothing starts). A uri not
  * read refuses the call whole, with `RunScript`'s reason and the item's
- * index.
+ * index; so do `args` its script's typed header refuses (`checkScriptArgs`).
  */
 async function resolveScripts(
   port: ScriptRunBatchTools,
@@ -252,6 +295,7 @@ async function resolveScripts(
   for (const [index, item] of runs.entries()) {
     if (scope.stopped) return undefined;
     if (item.script !== undefined) {
+      checkScriptArgs(item.script, item.args, index);
       scripts.push(item.script);
       continue;
     }
@@ -269,6 +313,7 @@ async function resolveScripts(
       if (code === undefined) throw error;
       throw new ServerRefusal(code, { item: index });
     }
+    checkScriptArgs(text, item.args, index);
     scripts.push(text);
   }
   return scope.stopped ? undefined : scripts;

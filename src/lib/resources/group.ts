@@ -9,6 +9,11 @@ import {
 import { BaseHandlerGroup } from '../handlers/base/BaseHandlerGroup.js';
 import { defineTool, type HandlerEntry } from '../handlers/interfaces.js';
 import {
+  parseScriptHeader,
+  scriptHeaderRefusalWords,
+  scriptSignature,
+} from '../scriptHeader/index.js';
+import {
   descriptionOf,
   isPrintableResourceText,
   RESOURCE_DESCRIPTION_WORDS,
@@ -80,6 +85,34 @@ function descriptionField() {
         'A short summary of what the resource holds, such as an object or a part of it, in one line; shown in the resource listing.',
       ),
   };
+}
+
+/**
+ * The description a script is kept with: where its text carries a typed
+ * header (`@script`), its interface on one line (`scriptSignature`), the
+ * given description after it; else the given one. A header that cannot be
+ * read refuses the write (`script_header_invalid`), nothing written.
+ */
+export function scriptDescription(
+  text: string,
+  description: string | undefined,
+): string | undefined {
+  const header = parseScriptHeader(text);
+  if (header === undefined) return description;
+  if ('problems' in header) {
+    throw new ServerRefusal(
+      'script_header_invalid',
+      scriptHeaderRefusalWords(
+        header.problems,
+        undefined,
+        'nothing was written',
+      ),
+    );
+  }
+  const signature = scriptSignature(header);
+  return description === undefined
+    ? signature
+    : `${signature} — ${description}`;
 }
 
 /**
@@ -191,7 +224,15 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
       ...descriptionField(),
     };
     const written = async (context: HandlerContext, input: ResourceInput) => {
-      const reference = await port(context).write(input);
+      const described =
+        input.kind === 'script'
+          ? scriptDescription(input.text, input.description)
+          : input.description;
+      const reference = await port(context).write(
+        described === input.description
+          ? input
+          : { ...input, description: described },
+      );
       return {
         content: [
           { type: 'json' as const, json: acknowledgementOf(reference) },
@@ -240,7 +281,9 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
         const reference = await port(context).write({
           kind: 'script',
           text: script,
-          ...descriptionOf({ description }),
+          ...descriptionOf({
+            description: scriptDescription(script, description),
+          }),
         });
         return {
           content: [{ type: 'json', json: acknowledgementOf(reference) }],

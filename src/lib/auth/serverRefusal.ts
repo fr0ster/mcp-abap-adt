@@ -34,6 +34,8 @@ export type ServerRefusalCode =
   | 'script_tools_unavailable'
   | 'script_run_limit'
   | 'script_nesting_depth'
+  | 'script_args_invalid'
+  | 'script_header_invalid'
   | 'script_run_not_available'
   | 'script_run_discard_failed'
   | 'system_lookup_failed'
@@ -577,6 +579,8 @@ type WordedCode =
   | 'background_run_limit'
   | 'script_run_limit'
   | 'script_nesting_depth'
+  | 'script_args_invalid'
+  | 'script_header_invalid'
   | 'resource_too_large'
   | 'batch_not_recordable'
   | 'batch_other_kind'
@@ -706,6 +710,8 @@ export class ServerRefusal extends Error {
    * `background_run_limit` in `backgroundRunLimitWords`;
    * `script_run_limit` in `scriptRunLimitWords`;
    * `script_nesting_depth` in `scriptNestingDepthWords`;
+   * `script_args_invalid` in `scriptArgsRefusalWords`;
+   * `script_header_invalid` in `scriptHeaderRefusalWords`;
    * `resource_too_large` in `resourceTooLargeWords`.
    * `batch_not_recordable` in `batchNotRecordableWords` or
    * `batchNotServedWords`; `batch_other_kind` in `batchOtherKindWords`;
@@ -746,6 +752,8 @@ export class ServerRefusal extends Error {
               code === 'background_run_limit' ||
               code === 'script_run_limit' ||
               code === 'script_nesting_depth' ||
+              code === 'script_args_invalid' ||
+              code === 'script_header_invalid' ||
               code === 'resource_too_large' ||
               code === 'batch_not_recordable' ||
               code === 'batch_other_kind' ||

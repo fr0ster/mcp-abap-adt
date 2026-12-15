@@ -735,7 +735,7 @@ return {
  *   "type": "object",
  *   "description": "Reads classes and stores each one, structured, in resources of this session: an overview per class — its description, package, superclass, interfaces, friends, aliases, attributes, constants, types, events and methods with their declarations and visibility, its local and test classes, and which of the other given classes it uses and is used by — each line pointing to the resource that holds its code; a resource for the class definition, one for each method implementation, one for each local class, local interface and test class, one for each interface the classes implement, and an index for excerpt.",
  *   "properties": {
- *     "classes": {"type": "array", "items": {"type": "string"}, "description": "The class names to read, e.g. [\\"ZCL_A\\", \\"ZCL_B\\"]."},
+ *     "classes": {"type": "array", "items": {"type": "string"}, "description": "The class names to read, as an array of names."},
  *     "name": {"type": "string", "description": "The name of the set, which starts the description of its index (default CLAS <first class> and N more)."}
  *   },
  *   "required": ["classes"]
@@ -5462,7 +5462,7 @@ return {
  *   "description": "Takes excerpts of a corpus's code from its resources alone, never reading SAP again: the lines of a unit or of an include by range, or every line that holds a text, each line with its include and its line there. With a text and neither unit nor include it searches every unit of the corpus — the search of code already read.",
  *   "properties": {
  *     "index": {"type": "string", "description": "The URI of the corpus index the corpus script answered (index_uri)."},
- *     "take": {"type": "array", "items": {"type": "object", "properties": {"unit": {"type": "string"}, "include": {"type": "string"}, "from": {"type": "integer"}, "to": {"type": "integer"}, "pattern": {"type": "string"}}}, "description": "What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (\`CLAS ZCL_X / method RUN\`); include, an include's name or URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored."},
+ *     "take": {"type": "array", "items": {"type": "object", "properties": {"unit": {"type": "string"}, "include": {"type": "string"}, "from": {"type": "integer"}, "to": {"type": "integer"}, "pattern": {"type": "string"}}}, "description": "What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (\`CLAS <class> / method <method>\`); include, an include's name or URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored."},
  *     "format": {"enum": ["json", "lines"], "description": "How the excerpts resource is written: json (the default) or lines — plain text, each excerpt a line \`# <unit>\` and then one line per line taken, \`<INCLUDE>:<line> <text>\` (\`+<unit line> <text>\` where no include is known), the shortest form to read or quote."}
  *   },
  *   "required": ["index", "take"]
@@ -7065,7 +7065,7 @@ return {
  *   "type": "object",
  *   "description": "Reads classes and stores each one, structured, in resources of this session: an overview per class — its description, package, superclass, interfaces, friends, aliases, attributes, constants, types, events and methods with their declarations and visibility, its local and test classes, and which of the other given classes it uses and is used by — each line pointing to the resource that holds its code; a resource for the class definition, one for each method implementation, one for each local class, local interface and test class, one for each interface the classes implement, and an index for excerpt.",
  *   "properties": {
- *     "classes": {"type": "array", "items": {"type": "string"}, "description": "The class names to read, e.g. [\\"ZCL_A\\", \\"ZCL_B\\"]."},
+ *     "classes": {"type": "array", "items": {"type": "string"}, "description": "The class names to read, as an array of names."},
  *     "name": {"type": "string", "description": "The name of the set, which starts the description of its index (default CLAS <first class> and N more)."}
  *   },
  *   "required": ["classes"]
@@ -11676,7 +11676,7 @@ return {
  *   "description": "Takes excerpts of a corpus's code from its resources alone, never reading SAP again: the lines of a unit or of an include by range, or every line that holds a text, each line with its include and its line there. With a text and neither unit nor include it searches every unit of the corpus — the search of code already read.",
  *   "properties": {
  *     "index": {"type": "string", "description": "The URI of the corpus index the corpus script answered (index_uri)."},
- *     "take": {"type": "array", "items": {"type": "object", "properties": {"unit": {"type": "string"}, "include": {"type": "string"}, "from": {"type": "integer"}, "to": {"type": "integer"}, "pattern": {"type": "string"}}}, "description": "What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (\`CLAS ZCL_X / method RUN\`); include, an include's name or URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored."},
+ *     "take": {"type": "array", "items": {"type": "object", "properties": {"unit": {"type": "string"}, "include": {"type": "string"}, "from": {"type": "integer"}, "to": {"type": "integer"}, "pattern": {"type": "string"}}}, "description": "What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (\`CLAS <class> / method <method>\`); include, an include's name or URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored."},
  *     "format": {"enum": ["json", "lines"], "description": "How the excerpts resource is written: json (the default) or lines — plain text, each excerpt a line \`# <unit>\` and then one line per line taken, \`<INCLUDE>:<line> <text>\` (\`+<unit line> <text>\` where no include is known), the shortest form to read or quote."}
  *   },
  *   "required": ["index", "take"]

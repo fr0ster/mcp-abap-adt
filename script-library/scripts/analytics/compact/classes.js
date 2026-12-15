@@ -6,7 +6,7 @@
  *   "type": "object",
  *   "description": "Reads classes and stores each one, structured, in resources of this session: an overview per class — its description, package, superclass, interfaces, friends, aliases, attributes, constants, types, events and methods with their declarations and visibility, its local and test classes, and which of the other given classes it uses and is used by — each line pointing to the resource that holds its code; a resource for the class definition, one for each method implementation, one for each local class, local interface and test class, one for each interface the classes implement, and an index for excerpt.",
  *   "properties": {
- *     "classes": {"type": "array", "items": {"type": "string"}, "description": "The class names to read, e.g. [\"ZCL_A\", \"ZCL_B\"]."},
+ *     "classes": {"type": "array", "items": {"type": "string"}, "description": "The class names to read, as an array of names."},
  *     "name": {"type": "string", "description": "The name of the set, which starts the description of its index (default CLAS <first class> and N more)."}
  *   },
  *   "required": ["classes"]

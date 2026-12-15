@@ -725,18 +725,23 @@ the schema cannot drop) is refused at the call, as for any caller.
 ## Script library
 
 The script library (`mcp-abap://library/…`, [its README](../../script-library/README.md)) follows the
-same decision, by tool. A library script declares in its header (`@calls`) the tools it calls:
+same decision, by tool and by the values a script names. A library script declares in its header
+(`@calls`) the tools it calls and, for a compact tool it calls with one dispatch value, that value
+(`@calls HandlerCreate CLASS`):
 
 - it is shown in its group's catalog only where every one of those tools is among the tools scripts
-  may call on this server, and where it can be run by its URI — by the model, or by a script;
+  may call on this server, every value it names is offered by the tool's schema (a denied value is
+  cut from it, so `HandlerCreate.CLASS` denied hides the compact workaround scripts), and where it
+  can be run by its URI — by the model, or by a script;
 - a hidden script is named nowhere in its catalog, and `ReadResource` or a run of its URI answers
   `resource_not_available`, from the model and from a script; a catalog with no script left is
   neither listed nor read;
 - a script's run of a URI beyond the server's nesting depth is refused `script_nesting_depth`
   before the URI is read, so that answer says nothing about the URI either.
 
-The library checks tools, not values: a call of an object type or an action the lists deny is
-refused at the call, and the script ends with that error.
+A value a script sends but does not name in `@calls`, denied, is refused at the call, and the script
+ends with that error. The system kind and the scripts a script runs hide a script too
+([the library's README](../../script-library/README.md)).
 
 ## Embedding
 

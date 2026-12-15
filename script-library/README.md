@@ -55,11 +55,21 @@ Everything is decided from the server's `ProviderView` when it is asked:
 - **The set.** A script exists in a core and a compact version (`scripts/<group>/core/` and
   `scripts/<group>/compact/`). A server is served the version of its own set — core and tiny take
   core, compact takes compact — under the one URI, so the model sees one URI per script.
-- **Visible.** A script is visible when every tool its header names in `@calls` is a tool scripts
-  may call on this server (`view.scriptTools`), and when it can be run by its URI: by the model
-  (`uriRunnable(view, 'model')`) or by a script (`uriRunnable(view, 'script')`). `@calls` names
-  tools only. A value the access configuration denies (an object type, an action) is refused at the
-  call, and the script ends with that error; the catalog does not check values.
+- **Visible.** A script is visible when all of these hold:
+  - every tool its header names in `@calls` is a tool scripts may call on this server
+    (`view.scriptTools`), and where `@calls` names a value (`@calls HandlerCreate CLASS`), the
+    tool's registered schema offers it in a dispatch field (lib's `offersValue`, the check the
+    guides' tool links make) — a value the access configuration denies is cut from the schema, so
+    the script is hidden;
+  - with `@kind`, the server states that system kind (`view.systemKind`); a server that states none
+    shows no script carrying `@kind`;
+  - with `@runs`, every script it names is itself visible, of the same set, and a script may run a
+    script by its URI on this server (`uriRunnable(view, 'script')`, so `nestingDepth` ≥ 1);
+  - it can be run by its URI: by the model (`uriRunnable(view, 'model')`) or by a script
+    (`uriRunnable(view, 'script')`).
+
+  A value the script sends but does not name in `@calls`, denied, is refused at the call, and the
+  script ends with that error.
 - **Hidden.** A hidden script is not in its catalog — neither its block nor its use section — and
   reading or running it by its URI answers `resource_not_available`, from the model and from a
   script. A catalog with no visible script is neither listed nor read. A script's run of any URI
@@ -144,7 +154,9 @@ header, which any saved script may carry too, is in
 | `@description` | In words, what the script returns and whether it stores resources, or that it returns nothing. Lines that are not a tag continue it. Required. |
 | `@input <JSON Schema>` | What `args` must be: an object schema; the server checks a run's args against it before the run starts. Required. Its top-level `description` is the catalog's "What it does". |
 | `@output <JSON Schema>` | What the script returns; absent, it returns nothing. |
-| `@calls <tool>` | One per tool the script calls; a tool name only. Required, at least one plain. `[tool]` marks a tool the script calls only where it is served and does without elsewhere: the catalog does not hide the script for it, and names it where it is served. |
+| `@calls <tool> [<value>]` | One per tool the script calls. Required, at least one plain. After one space, the one value of a dispatch field (`object_type`, `action`, `operation`, `target_type`) it sends (`@calls HandlerCreate CLASS`); a tool called with several values takes one `@calls` per value; more than one value in one tag is refused (`@calls takes a tool and at most one value`). `[tool]` marks a tool the script calls only where it is served and does without elsewhere: the catalog does not hide the script for it, and names it where it is served. |
+| `@runs <group>/<name>` | One per library script this script runs by its URI (a composing script). Optional. Anything but `<group>/<name>` is refused (`@runs names <group>/<name>`). |
+| `@kind onprem\|cloud` | The one system kind the script is listed on. Optional; absent, every kind. Every workaround script carries `@kind onprem`. Another value is refused (`@kind must be onprem or cloud`). |
 | `@set core\|compact` | The set of tools the script is written for. Required. |
 | `@group` | The group it belongs to. Required. |
 

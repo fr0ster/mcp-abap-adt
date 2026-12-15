@@ -191,9 +191,20 @@ run tools with the shipped library (core, tiny and compact alike). The descripti
 hand-written purpose and notes; the section is the headers' own text, kept out of those rules and
 checked against the headers instead.
 
-A script is shown only where every tool it calls is a tool scripts may call on this server, and
-where it can be run by its URI ([Access restrictions](ACCESS_RESTRICTIONS.md#script-library)). Every
-script ends with the error of a tool that answers one.
+A script is shown only where all of these hold ([Access restrictions](ACCESS_RESTRICTIONS.md#script-library),
+the tags in [the library's README](../../script-library/README.md#the-header)):
+
+- every tool it calls is a tool scripts may call on this server, and every dispatch value its header
+  names (`@calls HandlerCreate CLASS`) is offered by that tool's schema — a value the access lists
+  deny is not;
+- a script marked `@kind onprem` (every workaround script: their function modules are checked on
+  premise only) is shown only where the server states `SAP_SYSTEM_TYPE` `onprem` (or `legacy`);
+  on cloud, and where no system type is stated, it is hidden;
+- a script that runs other library scripts (`@runs <group>/<name>`) is shown only where each of them
+  is shown and a script may run a script by its URI (a nesting depth of at least 1);
+- it can be run by its URI, by the model or by a script.
+
+Every script ends with the error of a tool that answers one.
 
 The groups are the use cases' groups, `analytics`, `development` and `support`, and `workaround`,
 which holds the scripts of the workaround guides. Today `analytics` and `workaround` hold scripts;

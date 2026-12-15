@@ -78,6 +78,13 @@ tool sets: every tool they name is served by a set of its kind, every tool of ev
 resource, run and session tools included — is in some group, every value of a field a compact entry
 restricts is in some group, and every link a page names is served where the page names it.
 
+Beside the links a guide page uses, three serve the prompts: `{ kind: 'onprem' | 'cloud' }`, served
+where the server states that system kind (`view.systemKind`; nowhere where it states none);
+`{ caller: 'model' | 'script', link }`, `link` with its tools checked against that caller's tools
+alone; and a tool link's `compactPart`, served where the compact tool's `part` enum lists that part.
+None is named. A guide page states no caller: a tool counts as served where the model or a script
+may call it (`servedTool(view, names, caller?)`).
+
 ## Requirements
 
 Node 22 or later. `@mcp-abap-adt/lib` is a peer dependency: the provider contract and the view are

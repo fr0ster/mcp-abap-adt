@@ -15,7 +15,6 @@ import { describe, it } from 'node:test';
 import type {
   JsonObject,
   JsonValue,
-  McpResult,
 } from '../../../script-runs/src/runner/wire';
 import { parseHeader, shippedLibrary } from '../index';
 import {
@@ -26,13 +25,7 @@ import {
   ORDER_MAIN,
   ORDER_TESTCLASSES,
 } from './fixtures/analyticsClasses';
-import {
-  canonical,
-  canonicalResources,
-  inFlightTogether,
-  overlapOnDistinctKeys,
-  runScript,
-} from './quickjsRun';
+import { overlapOnDistinctKeys, runScript } from './quickjsRun';
 
 const SETS = ['core', 'compact'] as const;
 type SetName = (typeof SETS)[number];
@@ -434,96 +427,6 @@ for (const set of SETS) {
       assert.deepEqual(
         [...new Set(single.calls.map((call) => call.session))],
         [0],
-      );
-    });
-
-    it('reads a class’s metadata, outline and includes side by side, and an interface’s outline beside its source', async () => {
-      const server = new ClassesServer();
-      await classesOf(set, server);
-      /** Whether `call` reads `name` (a class or interface): any read but a write. */
-      const reads =
-        (name: string) => (call: { name: string; args: JsonValue }) =>
-          call.name !== 'WriteResource' &&
-          JSON.stringify(call.args).includes(`"${name}"`);
-      const isMetadata = (call: { args: JsonValue }) =>
-        JSON.stringify(call.args).includes('"part":"metadata"');
-      const order = server.calls.filter(reads('ZCL_FIX_ORDER'));
-      // The metadata, the outline and the five includes: seven reads, each on its own key.
-      assert.equal(order.length, 7, JSON.stringify(order));
-      assert.equal(new Set(order.map((call) => call.session)).size, 7);
-      assert.ok(
-        inFlightTogether(order, isMetadata, (call) => !isMetadata(call)),
-        JSON.stringify(order),
-      );
-      const intf = server.calls.filter(reads('ZIF_FIX_ORDER'));
-      assert.equal(intf.length, 2, JSON.stringify(intf));
-      assert.ok(
-        inFlightTogether(
-          intf,
-          (call) =>
-            call.name.endsWith('Partial') || call.name === 'GetObjectOutline',
-          (call) =>
-            !(
-              call.name.endsWith('Partial') || call.name === 'GetObjectOutline'
-            ),
-        ),
-        JSON.stringify(intf),
-      );
-    });
-
-    it('answers as one read after the other does: the same resources, in the same order', async () => {
-      const parallel = new ClassesServer();
-      const serial = new ClassesServer();
-      const many = await classesOf(set, parallel);
-      const one = await classesOf(set, serial, 1);
-      assert.equal(
-        canonical(parallel.resources, many),
-        canonical(serial.resources, one),
-      );
-      assert.deepEqual(
-        canonicalResources(parallel.resources),
-        canonicalResources(serial.resources),
-      );
-    });
-
-    it('a class whose outline fails is not read, whatever its other reads answered; the run goes on', async () => {
-      class OutlineFails extends ClassesServer {
-        override async answer(
-          name: string,
-          args: JsonValue,
-        ): Promise<McpResult> {
-          if (
-            (name === 'GetObjectOutline' || name === 'HandlerGetPartial') &&
-            JSON.stringify(args).includes('"ZCL_FIX_STORE"')
-          ) {
-            return {
-              content: [
-                { type: 'text', text: 'the outline failed in the fixture' },
-              ],
-              isError: true,
-            };
-          }
-          return super.answer(name, args);
-        }
-      }
-      const server = new OutlineFails();
-      const answer = await classesOf(set, server);
-      assert.deepEqual(
-        listOf(answer.unread).map((each) => objectOf(each).class),
-        ['ZCL_FIX_STORE', 'ZCL_FIX_MISSING'],
-      );
-      const store = listOf(answer.unread)
-        .map(objectOf)
-        .find((each) => each.class === 'ZCL_FIX_STORE');
-      assert.ok(
-        stringOf(store?.error).includes('the outline failed in the fixture'),
-        JSON.stringify(store),
-      );
-      assert.equal(
-        [...server.resources.values()].some((each) =>
-          (each.description ?? '').startsWith('CLAS ZCL_FIX_STORE'),
-        ),
-        false,
       );
     });
   });

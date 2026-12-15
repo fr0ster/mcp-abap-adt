@@ -258,6 +258,7 @@ describe('the provider view', () => {
       sessionKeys: undefined,
       nestingDepth: undefined,
       systemKind: undefined,
+      codeRuns: true,
     });
     assert.equal(view.may('model', 'RunScript'), true);
     assert.equal(view.may('script', 'RunScript'), false);
@@ -273,6 +274,7 @@ describe('the provider view', () => {
       ceiling: false,
       sessionKeys: undefined,
       nestingDepth: undefined,
+      codeRuns: true,
     } as const;
     assert.equal(
       providerViewOf({ ...input, systemKind: 'onprem' }).systemKind,
@@ -301,6 +303,21 @@ describe('the provider view', () => {
       (await viewOf(fullToolSet, { systemType: 'legacy' })).systemKind,
       'onprem',
     );
+  });
+
+  it('states whether code runs: not on legacy, on every other kind and with none stated (owner, 2026-12-15)', async () => {
+    for (const [systemType, runs] of [
+      ['onprem', true],
+      ['cloud', true],
+      ['none', true],
+      ['legacy', false],
+    ] as const) {
+      assert.equal(
+        (await viewOf(fullToolSet, { systemType })).codeRuns,
+        runs,
+        systemType,
+      );
+    }
   });
 
   it("an exporter's view states the exporter's kind", async () => {

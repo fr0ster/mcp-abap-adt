@@ -84,6 +84,7 @@ function withoutModelRun(view: ProviderView): ProviderView {
     sessionKeys: view.sessionKeys,
     nestingDepth: view.nestingDepth,
     systemKind: view.systemKind,
+    codeRuns: view.codeRuns,
   });
 }
 
@@ -619,8 +620,9 @@ describe('the script library: the system kind, a dispatch value and the scripts 
     }
   });
 
-  it('legacy is onprem: a @kind onprem script is listed and run there, hidden on cloud and with no kind', async () => {
-    // Calls only tools a legacy server lists: the kind alone decides.
+  it('a @kind onprem script is listed and run on onprem, hidden on cloud and with no kind; on legacy no script is, since no code runs there', async () => {
+    // Calls only tools a legacy server lists: the kind and the code-run
+    // capability alone decide.
     const code = [
       '/**',
       ' * @script on-premise',
@@ -641,18 +643,24 @@ describe('the script library: the system kind, a dispatch value and the scripts 
       useTexts: {},
     });
     const uri = uriOf('gk', 'on-premise');
-    const legacy = await viewOf({ systemType: 'legacy' });
-    assert.equal(legacy.systemKind, 'onprem');
-    assert.ok(own.read(uri, legacy) !== undefined, 'read on legacy');
+    const onprem = await viewOf({ systemType: 'onprem' });
+    assert.ok(own.read(uri, onprem) !== undefined, 'read on onprem');
     assert.deepEqual(
-      own.list(legacy).map((entry) => entry.uri),
+      own.list(onprem).map((entry) => entry.uri),
       [`${LIBRARY_PREFIX}gk`, uri],
     );
     for (const systemType of ['cloud', 'none'] as const) {
       assert.equal(own.read(uri, await viewOf({ systemType })), undefined);
     }
+    // legacy reads as on premise, but no code runs there (owner,
+    // 2026-12-15): no library script is shown, its kind notwithstanding.
+    const legacy = await viewOf({ systemType: 'legacy' });
+    assert.equal(legacy.systemKind, 'onprem');
+    assert.equal(legacy.codeRuns, false);
+    assert.equal(own.read(uri, legacy), undefined, 'hidden on legacy');
+    assert.deepEqual(own.list(legacy), []);
     const { client, stand: s } = await clientFor({
-      systemType: 'legacy',
+      systemType: 'onprem',
       library: own,
     });
     try {
@@ -668,9 +676,6 @@ describe('the script library: the system kind, a dispatch value and the scripts 
     } finally {
       await client.close();
     }
-    // The shipped workaround scripts stay hidden on legacy, by their tools:
-    // a legacy server lists none of the class tools they call.
-    assert.equal(legacy.scriptTools.has('CreateClass'), false);
     for (const name of workarounds) {
       assert.equal(library.read(uriOf('workaround', name), legacy), undefined);
     }

@@ -85,6 +85,7 @@ function withoutContents(view: ProviderView): ProviderView {
     sessionKeys: view.sessionKeys,
     nestingDepth: view.nestingDepth,
     systemKind: view.systemKind,
+    codeRuns: view.codeRuns,
   });
 }
 

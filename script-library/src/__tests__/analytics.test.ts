@@ -478,6 +478,7 @@ describe('the analytics catalog', () => {
         sessionKeys: full.sessionKeys,
         nestingDepth: full.nestingDepth,
         systemKind: full.systemKind,
+        codeRuns: full.codeRuns,
       });
       const provider = scriptLibraryProvider();
       const catalog = provider.read('mcp-abap://library/analytics', view);

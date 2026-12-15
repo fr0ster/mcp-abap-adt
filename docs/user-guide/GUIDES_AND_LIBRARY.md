@@ -194,13 +194,16 @@ checked against the headers instead.
 A script is shown only where all of these hold ([Access restrictions](ACCESS_RESTRICTIONS.md#script-library),
 the tags in [the library's README](../../script-library/README.md#the-header)):
 
+- code runs on the system: not on `legacy` (owner, 2026-12-15 — on 7.40 nothing runs code through
+  ADT but synchronous ABAP Unit, which no run path here uses), so a legacy server shows no library
+  script and no prompt that launches one;
 - every tool it calls is a tool scripts may call on this server, and every dispatch value its header
   names (`@calls HandlerCreate CLASS`) is offered by that tool's schema — a value the access lists
   deny is not;
 - a script marked `@kind onprem` (every workaround script: their function modules are checked on
   premise only) is shown only where the system type the server states (`SAP_SYSTEM_TYPE`, or an
-  embedder's `systemType`) is `onprem` or `legacy` (an on-premise system); on cloud, and where no
-  system type is stated, it is hidden;
+  embedder's `systemType`) is `onprem` (`legacy` is an on-premise system, but no script is shown
+  there, as above); on cloud, and where no system type is stated, it is hidden;
 - a script that runs other library scripts (`@runs <group>/<name>`) is shown only where each of them
   is shown and a script may run a script by its URI (a nesting depth of at least 1);
 - it can be run by its URI, by the model or by a script.

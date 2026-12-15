@@ -34,7 +34,7 @@ import {
   viewToolOf,
 } from '../../lib/resources/providerView';
 import { isScriptRunTool } from '../../lib/scriptRuns/tools';
-import { statedSystemKind } from '../../lib/systemKind';
+import { statedCodeRuns, statedSystemKind } from '../../lib/systemKind';
 import { SERVED_BINARIES, type SystemType } from './servedTools';
 
 /** One tool one binary lists on one declared system type. */
@@ -102,6 +102,7 @@ export function registryListing(): readonly RegistryTool[] {
         sessionKeys: undefined,
         nestingDepth: undefined,
         systemKind: statedSystemKind(systemType),
+        codeRuns: statedCodeRuns(systemType),
       });
       const guides = guideToolsGroup(
         context,

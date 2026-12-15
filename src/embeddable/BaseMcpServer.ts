@@ -358,7 +358,11 @@ import {
   type IAdtSystemContext,
   systemContextFromConfiguration,
 } from '../lib/systemContext.js';
-import { type AbapSystemKind, statedSystemKind } from '../lib/systemKind.js';
+import {
+  type AbapSystemKind,
+  statedCodeRuns,
+  statedSystemKind,
+} from '../lib/systemKind.js';
 import {
   mcpToolAnswer,
   plainToolAnswer,
@@ -4290,6 +4294,7 @@ export abstract class BaseMcpServer extends McpServer {
       nestingDepth: runs?.scriptNestingDepth,
       // The kind this instance states; none stated, none.
       systemKind: statedSystemKind(this.statedSystemType()),
+      codeRuns: statedCodeRuns(this.statedSystemType()),
     });
     this.builtProviderView = view;
     return view;

@@ -16,6 +16,16 @@ export function statedSystemKind(
 }
 
 /**
+ * Whether code can be run on the system a stated value names, through ADT
+ * or a script run: not on `legacy` — on 7.40 nothing runs code through ADT
+ * but synchronous ABAP Unit, which no run path here uses (owner,
+ * 2026-12-15) —; on any other value, or none stated, it can.
+ */
+export function statedCodeRuns(value: string | undefined): boolean {
+  return value?.trim().toLowerCase() !== 'legacy';
+}
+
+/**
  * The system kind stated for a connection someone other than the factory
  * built: by a server (`declareSystemKind`, its `systemType` option, as it
  * hands the connection to a tool) or by a handler group registered on a

@@ -152,8 +152,10 @@ export function scriptUri(script: LibraryScript): string {
 }
 
 /**
- * Whether `view` may see `script`, one of `scripts` (the library): of the
- * view's set and of its system kind (`@kind`; a script carrying one is
+ * Whether `view` may see `script`, one of `scripts` (the library): where
+ * code runs on the system (`view.codeRuns`; a script run is a code run,
+ * and none runs on a legacy system — owner, 2026-12-15); of the view's
+ * set and of its system kind (`@kind`; a script carrying one is
  * hidden where the server states another or none); every tool it calls
  * (not a `[tool]` it calls only where served) a script's tool, its
  * registered schema offering the value the script sends (`@calls
@@ -182,6 +184,7 @@ function visibleUnder(
   const { header } = script;
   const inner = new Set([...open, script]);
   return (
+    view.codeRuns &&
     script.set === view.setKind &&
     (header.kind === undefined || header.kind === view.systemKind) &&
     header.calls.every((call) => {

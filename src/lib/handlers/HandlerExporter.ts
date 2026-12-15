@@ -116,7 +116,7 @@ import {
   registerStructuredTool,
   type StructuredContentOptions,
 } from '../structuredAnswers/registration';
-import { statedSystemKind } from '../systemKind.js';
+import { statedCodeRuns, statedSystemKind } from '../systemKind.js';
 import { plainToolAnswer } from '../toolResult.js';
 import { readOnlyToolNames } from '../toolSet.js';
 import { return_error } from '../utils.js';
@@ -1112,6 +1112,7 @@ export class HandlerExporter {
       nestingDepth: owner?.scriptNestingDepth,
       // The kind this exporter states (`systemType`); none stated, none.
       systemKind: variant,
+      codeRuns: statedCodeRuns(this.systemType),
     });
   }
 

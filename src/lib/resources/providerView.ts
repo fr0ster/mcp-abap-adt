@@ -131,6 +131,13 @@ export interface ProviderView {
    * on-premise system); `undefined` where none is stated.
    */
   readonly systemKind: AbapSystemKind | undefined;
+  /**
+   * Whether code can be run on the system (`statedCodeRuns`): a class or a
+   * report run, a script run. `false` on a legacy system; everything that
+   * runs code — the library's scripts, the prompts that launch them — is
+   * listed only where it is `true`.
+   */
+  readonly codeRuns: boolean;
 }
 
 /** What `providerViewOf` builds a view from. */
@@ -152,6 +159,8 @@ export interface ProviderViewInput {
   readonly nestingDepth: number | undefined;
   /** The stated system kind; `undefined` where none is stated. */
   readonly systemKind: AbapSystemKind | undefined;
+  /** Whether code can be run on the system (`statedCodeRuns`). */
+  readonly codeRuns: boolean;
 }
 
 /** The view of `input`: each caller's tools by name, `may` restricted to them. */
@@ -174,6 +183,7 @@ export function providerViewOf(input: ProviderViewInput): ProviderView {
     sessionKeys: input.sessionKeys,
     nestingDepth: input.nestingDepth,
     systemKind: input.systemKind,
+    codeRuns: input.codeRuns,
   });
 }
 

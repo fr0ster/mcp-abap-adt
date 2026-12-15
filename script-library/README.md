@@ -56,6 +56,8 @@ Everything is decided from the server's `ProviderView` when it is asked:
   `scripts/<group>/compact/`). A server is served the version of its own set — core and tiny take
   core, compact takes compact — under the one URI, so the model sees one URI per script.
 - **Visible.** A script is visible when all of these hold:
+  - code runs on the system (`view.codeRuns`): not on a legacy system, where nothing runs code
+    through ADT (owner, 2026-12-15);
   - every tool its header names in `@calls` is a tool scripts may call on this server
     (`view.scriptTools`), and where `@calls` names a value (`@calls HandlerCreate CLASS`), the
     tool's registered schema offers it in a dispatch field (lib's `offersValue`, the check the

@@ -36,6 +36,7 @@
  * @calls DeleteClass
  * @calls [GetDdicFields]
  * @calls WriteResource
+ * @kind onprem
  * @set core
  * @group workaround
  */

@@ -128,7 +128,26 @@ for (const set of SETS) {
       const header = parseHeader(codeOf(set, 'classes'));
       assert.ok(!('problems' in header), JSON.stringify(header));
       const called = [...new Set(server.calls.map((call) => call.name))].sort();
-      assert.deepEqual(called, [...header.calls].sort());
+      assert.deepEqual(
+        called,
+        [...new Set(header.calls.map((call) => call.tool))].sort(),
+      );
+      // Each value the header names per tool is one the run sends, and no other.
+      for (const tool of new Set(header.calls.map((call) => call.tool))) {
+        const named: string[] = header.calls
+          .filter((call) => call.tool === tool)
+          .flatMap((call) => (call.value === undefined ? [] : [call.value]));
+        if (named.length === 0) continue;
+        const sent = new Set(
+          server.calls
+            .filter((call) => call.name === tool)
+            .map((call) => {
+              const args = objectOf(call.args);
+              return stringOf(args.object_type ?? args.action);
+            }),
+        );
+        assert.deepEqual([...sent].sort(), [...named].sort(), tool);
+      }
     });
 
     it('answers the resources, each class overview first, and next: the overviews and excerpt on the index', async () => {

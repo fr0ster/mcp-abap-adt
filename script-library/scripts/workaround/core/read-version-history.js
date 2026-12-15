@@ -38,6 +38,7 @@
  * @calls RuntimeRunClass
  * @calls DeleteClass
  * @calls WriteResource
+ * @kind onprem
  * @set core
  * @group workaround
  */

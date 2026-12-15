@@ -60,7 +60,10 @@ function codeOf(set: SetName, name: string): string {
 function declared(set: SetName, name: string): string[] {
   const header = parseHeader(codeOf(set, name));
   assert.ok(!('problems' in header), JSON.stringify(header));
-  return [...header.calls, ...header.callsWhenServed].sort();
+  return [
+    ...new Set(header.calls.map((call) => call.tool)),
+    ...header.callsWhenServed,
+  ].sort();
 }
 
 function objectOf(value: JsonValue | undefined): JsonObject {

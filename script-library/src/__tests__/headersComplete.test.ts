@@ -10,6 +10,7 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { offersValue } from '@mcp-abap-adt/lib/embeddable';
 import { parseHeader } from '../index';
 import { SHIPPED_SCRIPTS } from '../shipped';
 import { compactSet, viewOf } from './stand';
@@ -82,11 +83,19 @@ describe('the shipped scripts’ headers', () => {
     for (const script of SHIPPED_SCRIPTS) {
       const header = parseHeader(script.code);
       assert.ok(!('problems' in header));
-      for (const tool of header.calls) {
+      for (const call of header.calls) {
+        const tool = views[script.set].scriptTools.get(call.tool);
         assert.ok(
-          views[script.set].scriptTools.has(tool),
-          `${script.group}/${script.set}/${script.name}.js calls ${tool}`,
+          tool !== undefined,
+          `${script.group}/${script.set}/${script.name}.js calls ${call.tool}`,
         );
+        // A value it names is one the tool's schema offers.
+        if (call.value !== undefined) {
+          assert.ok(
+            offersValue(tool, call.value),
+            `${script.group}/${script.set}/${script.name}.js calls ${call.tool} ${call.value}`,
+          );
+        }
       }
       for (const tool of header.callsWhenServed) {
         assert.ok(

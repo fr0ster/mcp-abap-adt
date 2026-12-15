@@ -33,8 +33,10 @@
  *   "required": ["graph_uri", "targets", "users", "edges", "gaps", "boundary", "stored_in", "resources", "next"]
  * }
  * @calls ReadResource
- * @calls HandlerSystem
- * @calls HandlerGet
+ * @calls HandlerSystem where_used
+ * @calls HandlerSystem search_object
+ * @calls HandlerGet PACKAGE
+ * @calls HandlerGet TRANSPORT
  * @calls WriteResource
  * @set compact
  * @group analytics

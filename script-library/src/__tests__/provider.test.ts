@@ -18,9 +18,11 @@ import {
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
 import {
   LIBRARY_PREFIX,
+  type LibraryScript,
   parseHeader,
   parseUse,
   scriptLibraryProvider,
+  shippedLibrary,
 } from '../index';
 import {
   A_SECTION,
@@ -533,5 +535,142 @@ describe('the script library: a fenced heading in USE.md', () => {
       use.sections.map((section) => section.scripts),
       [['a'], ['b'], ['c']],
     );
+  });
+});
+
+describe('the script library: the system kind, a dispatch value and the scripts a script runs', () => {
+  const shipped = shippedLibrary();
+  const library = scriptLibraryProvider(shipped);
+  const workarounds = [
+    ...new Set(
+      shipped.scripts
+        .filter((script) => script.group === 'workaround')
+        .map((script) => script.name),
+    ),
+  ];
+  const uriOf = (group: string, name: string): string =>
+    `${LIBRARY_PREFIX}${group}/${name}.js`;
+
+  it('ships its workaround scripts with @kind onprem, in both sets', () => {
+    assert.ok(workarounds.length > 0);
+    for (const script of shipped.scripts) {
+      if (script.group !== 'workaround') continue;
+      assert.equal(script.header.kind, 'onprem', script.name);
+    }
+  });
+
+  for (const set of ['core', 'compact'] as const) {
+    it(`${set}: every workaround script is listed and read on onprem only, never on cloud or with no kind`, async () => {
+      const served = set === 'compact' ? { set: compactSet } : {};
+      const onprem = await viewOf(served);
+      const listed = library.list(onprem).map((entry) => entry.uri);
+      for (const name of workarounds) {
+        const uri = uriOf('workaround', name);
+        assert.ok(listed.includes(uri), `${uri} on onprem`);
+        assert.ok(library.read(uri, onprem) !== undefined, uri);
+      }
+      for (const systemType of ['cloud', 'none'] as const) {
+        const view = await viewOf({ ...served, systemType });
+        const shown = library.list(view).map((entry) => entry.uri);
+        for (const name of workarounds) {
+          const uri = uriOf('workaround', name);
+          assert.equal(shown.includes(uri), false, `${uri} on ${systemType}`);
+          assert.equal(library.read(uri, view), undefined, uri);
+        }
+        assert.equal(
+          library.read(`${LIBRARY_PREFIX}workaround`, view),
+          undefined,
+          `the workaround catalog on ${systemType}`,
+        );
+        const { client } = await clientFor({ ...served, systemType, library });
+        try {
+          const read = await client.call('ReadResource', {
+            uri: uriOf('workaround', workarounds[0] ?? ''),
+          });
+          assert.equal(read.payload.error, 'resource_not_available');
+        } finally {
+          await client.close();
+        }
+      }
+    });
+  }
+
+  it('compact: a workaround script is hidden where HandlerCreate CLASS is denied', async () => {
+    const served = { set: compactSet, denied: ['HandlerCreate.CLASS'] };
+    const view = await viewOf(served);
+    // The tool stays, the value is gone.
+    assert.ok(view.scriptTools.has('HandlerCreate'));
+    for (const name of workarounds) {
+      assert.equal(library.read(uriOf('workaround', name), view), undefined);
+    }
+    assert.equal(library.read(`${LIBRARY_PREFIX}workaround`, view), undefined);
+    // The analytics catalog is still served and names no workaround.
+    const analytics = library.read(`${LIBRARY_PREFIX}analytics`, view);
+    assert.ok(analytics !== undefined);
+    assert.equal(analytics.text.includes('workaround'), false);
+    const { client, stand: s } = await clientFor({ ...served, library });
+    try {
+      const uri = uriOf('workaround', workarounds[0] ?? '');
+      const run = await client.call('HandlerScriptRun', { script_uri: uri });
+      assert.equal(run.payload.error, 'resource_not_available');
+      assert.equal(s.runner.children.length, 0);
+    } finally {
+      await client.close();
+    }
+  });
+
+  /** A fixture script of `analytics` that runs the scripts `runs` by their URI. */
+  function composer(name: string, runs: readonly string[]): LibraryScript {
+    const code = [
+      '/**',
+      ` * @script ${name}`,
+      ' * @description Runs the corpus. Returns a resource URI; stores nothing.',
+      ' * @input {"type": "object", "properties": {}}',
+      ' * @output {"type": "string", "description": "A resource URI."}',
+      ' * @calls RunScript',
+      ...runs.map((path) => ` * @runs ${path}`),
+      ' * @set core',
+      ' * @group analytics',
+      ' */',
+      "await mcp.call('RunScript', { script_uri: 'mcp-abap://library/analytics/corpus.js' });",
+    ].join('\n');
+    const header = parseHeader(code);
+    assert.ok(!('problems' in header), JSON.stringify(header));
+    return { group: 'analytics', set: 'core', name, header, code };
+  }
+
+  it('@runs: visible where each script it runs is and a script may run a script, hidden otherwise', async () => {
+    const composing = composer('composing', ['analytics/corpus']);
+    const own = scriptLibraryProvider({
+      scripts: [...shipped.scripts, composing],
+      useTexts: shipped.useTexts,
+    });
+    const uri = uriOf('analytics', 'composing');
+    const corpus = uriOf('analytics', 'corpus');
+    const open = await viewOf({ nestingDepth: 1 });
+    assert.ok(own.read(uri, open) !== undefined, 'served where all can run');
+    // Nesting depth 0: a script may not run a script.
+    const flat = await viewOf({ nestingDepth: 0 });
+    assert.ok(own.read(corpus, flat) !== undefined, 'corpus itself stays');
+    assert.equal(own.read(uri, flat), undefined);
+    // corpus.js hidden (a tool it calls denied): so is the script running it.
+    const noCorpus = await viewOf({ denied: ['GetPackageContents'] });
+    assert.equal(own.read(corpus, noCorpus), undefined);
+    assert.equal(own.read(uri, noCorpus), undefined);
+    // A script it names that the library does not hold, or a cycle: hidden.
+    const missing = composer('missing', ['analytics/nothing']);
+    const cycleA = composer('cycle-a', ['analytics/cycle-b']);
+    const cycleB = composer('cycle-b', ['analytics/cycle-a']);
+    const broken = scriptLibraryProvider({
+      scripts: [...shipped.scripts, missing, cycleA, cycleB],
+      useTexts: shipped.useTexts,
+    });
+    for (const name of ['missing', 'cycle-a', 'cycle-b']) {
+      assert.equal(
+        broken.read(uriOf('analytics', name), open),
+        undefined,
+        name,
+      );
+    }
   });
 });

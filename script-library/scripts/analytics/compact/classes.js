@@ -22,8 +22,14 @@
  *   },
  *   "required": ["stored_in", "resources", "next"]
  * }
- * @calls HandlerGet
- * @calls HandlerGetPartial
+ * @calls HandlerGet CLASS
+ * @calls HandlerGet INTERFACE
+ * @calls HandlerGet LOCAL_DEFINITIONS
+ * @calls HandlerGet LOCAL_TYPES
+ * @calls HandlerGet LOCAL_MACROS
+ * @calls HandlerGet LOCAL_TEST_CLASS
+ * @calls HandlerGetPartial CLASS
+ * @calls HandlerGetPartial INTERFACE
  * @calls WriteResource
  * @set compact
  * @group analytics

@@ -40,6 +40,7 @@
  * @calls DeleteClass
  * @calls [GetSqlQuery]
  * @calls WriteResource
+ * @kind onprem
  * @set core
  * @group workaround
  */

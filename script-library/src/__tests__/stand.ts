@@ -143,6 +143,10 @@ export interface Served {
   readonly nestingDepth?: number;
   /** The binary's `--enable-data-tools`: the SQL and table reads served. */
   readonly dataTools?: boolean;
+  /** The system type the instance states; absent, `onprem`; `none`, none. */
+  readonly systemType?: 'onprem' | 'cloud' | 'none';
+  /** The library registered; absent, the fixtures' (`provider`). */
+  readonly library?: ResourceProvider;
 }
 
 /** A provider stand that hands out the view its instance built. */
@@ -181,7 +185,12 @@ export function serverOf(served: Served = {}): {
         },
   );
   return {
-    server: new ViewServer({ registry, owner: s.owner, providers: [provider] }),
+    server: new ViewServer({
+      registry,
+      owner: s.owner,
+      providers: [served.library ?? provider],
+      systemType: served.systemType,
+    }),
     stand: s,
   };
 }

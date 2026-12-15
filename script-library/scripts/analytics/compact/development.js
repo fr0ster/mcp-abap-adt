@@ -31,8 +31,11 @@
  *   },
  *   "required": ["development_uri", "members", "boundary", "markers", "dropped_requests", "gaps", "stored_in", "resources", "next"]
  * }
- * @calls HandlerGet
- * @calls HandlerSystem
+ * @calls HandlerGet PACKAGE
+ * @calls HandlerGet PROGRAM
+ * @calls HandlerGet INCLUDE
+ * @calls HandlerGet TRANSPORT
+ * @calls HandlerSystem search_object
  * @calls WriteResource
  * @calls [HandlerGetData]
  * @set compact

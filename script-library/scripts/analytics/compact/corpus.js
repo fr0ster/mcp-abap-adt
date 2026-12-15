@@ -41,9 +41,12 @@
  *   },
  *   "required": ["index_uri", "overview_uri", "candidates_uri", "objects", "units", "written", "candidates", "gaps", "unread", "stored_in", "resources", "next"]
  * }
- * @calls HandlerGet
+ * @calls HandlerGet PACKAGE
+ * @calls HandlerGet PROGRAM
+ * @calls HandlerGet INCLUDE
+ * @calls HandlerGet TRANSPORT
  * @calls HandlerGetPartial
- * @calls HandlerSystem
+ * @calls HandlerSystem search_object
  * @calls ReadResource
  * @calls WriteResource
  * @calls [HandlerGetData]

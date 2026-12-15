@@ -53,10 +53,63 @@ describe('parseHeader', () => {
       },
       required: ['package'],
     });
-    assert.deepEqual(header.calls, ['GetClass', 'GetPackageContents']);
+    assert.deepEqual(header.calls, [
+      { tool: 'GetClass' },
+      { tool: 'GetPackageContents' },
+    ]);
     assert.deepEqual(header.callsWhenServed, ['GetSqlQuery']);
+    assert.deepEqual(header.runs, []);
+    assert.equal('kind' in header, false);
     assert.equal(header.set, 'core');
     assert.equal(header.group, 'analytics');
+  });
+
+  it('reads @kind, a @calls value and @runs', () => {
+    const header = parseHeader(
+      FULL.replace(
+        ' * @calls GetClass\n',
+        [
+          ' * @calls HandlerCreate CLASS',
+          ' * @calls GetClass',
+          ' * @runs analytics/corpus',
+          ' * @runs analytics/call-graph',
+          ' * @kind onprem',
+          '',
+        ].join('\n'),
+      ),
+    );
+    assert.ok(!('problems' in header), JSON.stringify(header));
+    assert.deepEqual(header.calls, [
+      { tool: 'HandlerCreate', value: 'CLASS' },
+      { tool: 'GetClass' },
+      { tool: 'GetPackageContents' },
+    ]);
+    assert.deepEqual(header.runs, ['analytics/corpus', 'analytics/call-graph']);
+    assert.equal(header.kind, 'onprem');
+    const cloud = parseHeader(
+      FULL.replace('@set core', '@kind cloud\n * @set core'),
+    );
+    assert.ok(!('problems' in cloud));
+    assert.equal(cloud.kind, 'cloud');
+  });
+
+  it('names a @kind, @calls or @runs it cannot read', () => {
+    assert.deepEqual(
+      parseHeader(FULL.replace('@set core', '@kind lunar\n * @set core')),
+      { problems: ['@kind must be onprem or cloud'] },
+    );
+    assert.deepEqual(
+      parseHeader(FULL.replace('@calls GetClass', '@calls A B C')),
+      { problems: ['@calls takes a tool and at most one value'] },
+    );
+    assert.deepEqual(
+      parseHeader(FULL.replace('@set core', '@runs corpus\n * @set core')),
+      { problems: ['@runs names <group>/<name>'] },
+    );
+    assert.deepEqual(
+      parseHeader(FULL.replace('@set core', '@runs a/b/c\n * @set core')),
+      { problems: ['@runs names <group>/<name>'] },
+    );
   });
 
   it('names a missing library tag', () => {

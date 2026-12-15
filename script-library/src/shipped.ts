@@ -7081,8 +7081,14 @@ return {
  *   },
  *   "required": ["stored_in", "resources", "next"]
  * }
- * @calls HandlerGet
- * @calls HandlerGetPartial
+ * @calls HandlerGet CLASS
+ * @calls HandlerGet INTERFACE
+ * @calls HandlerGet LOCAL_DEFINITIONS
+ * @calls HandlerGet LOCAL_TYPES
+ * @calls HandlerGet LOCAL_MACROS
+ * @calls HandlerGet LOCAL_TEST_CLASS
+ * @calls HandlerGetPartial CLASS
+ * @calls HandlerGetPartial INTERFACE
  * @calls WriteResource
  * @set compact
  * @group analytics
@@ -8090,9 +8096,12 @@ return {
  *   },
  *   "required": ["index_uri", "overview_uri", "candidates_uri", "objects", "units", "written", "candidates", "gaps", "unread", "stored_in", "resources", "next"]
  * }
- * @calls HandlerGet
+ * @calls HandlerGet PACKAGE
+ * @calls HandlerGet PROGRAM
+ * @calls HandlerGet INCLUDE
+ * @calls HandlerGet TRANSPORT
  * @calls HandlerGetPartial
- * @calls HandlerSystem
+ * @calls HandlerSystem search_object
  * @calls ReadResource
  * @calls WriteResource
  * @calls [HandlerGetData]
@@ -10827,8 +10836,11 @@ return {
  *   },
  *   "required": ["development_uri", "members", "boundary", "markers", "dropped_requests", "gaps", "stored_in", "resources", "next"]
  * }
- * @calls HandlerGet
- * @calls HandlerSystem
+ * @calls HandlerGet PACKAGE
+ * @calls HandlerGet PROGRAM
+ * @calls HandlerGet INCLUDE
+ * @calls HandlerGet TRANSPORT
+ * @calls HandlerSystem search_object
  * @calls WriteResource
  * @calls [HandlerGetData]
  * @set compact
@@ -11914,8 +11926,10 @@ return {
  *   "required": ["graph_uri", "targets", "users", "edges", "gaps", "boundary", "stored_in", "resources", "next"]
  * }
  * @calls ReadResource
- * @calls HandlerSystem
- * @calls HandlerGet
+ * @calls HandlerSystem where_used
+ * @calls HandlerSystem search_object
+ * @calls HandlerGet PACKAGE
+ * @calls HandlerGet TRANSPORT
  * @calls WriteResource
  * @set compact
  * @group analytics
@@ -12567,6 +12581,7 @@ return {
  * @calls DeleteClass
  * @calls [GetSqlQuery]
  * @calls WriteResource
+ * @kind onprem
  * @set core
  * @group workaround
  */
@@ -13078,6 +13093,7 @@ return stored({ logs, route: 'sql+helper-class', class_name: className, deleted:
  * @calls DeleteClass
  * @calls [GetSqlQuery]
  * @calls WriteResource
+ * @kind onprem
  * @set core
  * @group workaround
  */
@@ -13484,6 +13500,7 @@ return stored({
  * @calls DeleteClass
  * @calls [GetSqlQuery]
  * @calls WriteResource
+ * @kind onprem
  * @set core
  * @group workaround
  */
@@ -13948,6 +13965,7 @@ return stored({ documents, route: 'helper-class', class_name: className, deleted
  * @calls DeleteClass
  * @calls [GetDdicFields]
  * @calls WriteResource
+ * @kind onprem
  * @set core
  * @group workaround
  */
@@ -14472,6 +14490,7 @@ return stored({
  * @calls DeleteClass
  * @calls [GetSqlQuery]
  * @calls WriteResource
+ * @kind onprem
  * @set core
  * @group workaround
  */
@@ -14965,6 +14984,7 @@ return stored({ jobs, route: 'sql+helper-class', class_name: className, deleted:
  * @calls DeleteClass
  * @calls [GetSqlQuery]
  * @calls WriteResource
+ * @kind onprem
  * @set core
  * @group workaround
  */
@@ -15428,6 +15448,7 @@ return stored({ texts: withMissing(texts), route: 'sql+helper-class', class_name
  * @calls DeleteClass
  * @calls [GetSqlQuery]
  * @calls WriteResource
+ * @kind onprem
  * @set core
  * @group workaround
  */
@@ -15850,6 +15871,7 @@ return stored({ requests: answers, route: 'helper-class', class_name: className,
  * @calls RuntimeRunClass
  * @calls DeleteClass
  * @calls WriteResource
+ * @kind onprem
  * @set core
  * @group workaround
  */
@@ -16789,14 +16811,15 @@ return stored(answerOf(read.versions, read.code, read.enhancement, read.definiti
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
- * @calls HandlerCreate
- * @calls HandlerLock
- * @calls HandlerUpdate
- * @calls HandlerActivate
- * @calls HandlerProfileRun
- * @calls HandlerDelete
+ * @calls HandlerCreate CLASS
+ * @calls HandlerLock CLASS
+ * @calls HandlerUpdate CLASS
+ * @calls HandlerActivate CLASS
+ * @calls HandlerProfileRun CLASS
+ * @calls HandlerDelete CLASS
  * @calls [HandlerGetData]
  * @calls WriteResource
+ * @kind onprem
  * @set compact
  * @group workaround
  */
@@ -17315,14 +17338,15 @@ return stored({ logs, route: 'sql+helper-class', class_name: className, deleted:
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored", "enhancements"]
  * }
- * @calls HandlerCreate
- * @calls HandlerLock
- * @calls HandlerUpdate
- * @calls HandlerActivate
- * @calls HandlerProfileRun
- * @calls HandlerDelete
+ * @calls HandlerCreate CLASS
+ * @calls HandlerLock CLASS
+ * @calls HandlerUpdate CLASS
+ * @calls HandlerActivate CLASS
+ * @calls HandlerProfileRun CLASS
+ * @calls HandlerDelete CLASS
  * @calls [HandlerGetData]
  * @calls WriteResource
+ * @kind onprem
  * @set compact
  * @group workaround
  */
@@ -17742,14 +17766,15 @@ return stored({
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
- * @calls HandlerCreate
- * @calls HandlerLock
- * @calls HandlerUpdate
- * @calls HandlerActivate
- * @calls HandlerProfileRun
- * @calls HandlerDelete
+ * @calls HandlerCreate CLASS
+ * @calls HandlerLock CLASS
+ * @calls HandlerUpdate CLASS
+ * @calls HandlerActivate CLASS
+ * @calls HandlerProfileRun CLASS
+ * @calls HandlerDelete CLASS
  * @calls [HandlerGetData]
  * @calls WriteResource
+ * @kind onprem
  * @set compact
  * @group workaround
  */
@@ -18221,14 +18246,15 @@ return stored({ documents, route: 'helper-class', class_name: className, deleted
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored", "class_name", "deleted"]
  * }
- * @calls HandlerCreate
- * @calls HandlerLock
- * @calls HandlerUpdate
- * @calls HandlerActivate
- * @calls HandlerProfileRun
- * @calls HandlerDelete
+ * @calls HandlerCreate CLASS
+ * @calls HandlerLock CLASS
+ * @calls HandlerUpdate CLASS
+ * @calls HandlerActivate CLASS
+ * @calls HandlerProfileRun CLASS
+ * @calls HandlerDelete CLASS
  * @calls [HandlerGet]
  * @calls WriteResource
+ * @kind onprem
  * @set compact
  * @group workaround
  */
@@ -18760,14 +18786,15 @@ return stored({
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
- * @calls HandlerCreate
- * @calls HandlerLock
- * @calls HandlerUpdate
- * @calls HandlerActivate
- * @calls HandlerProfileRun
- * @calls HandlerDelete
+ * @calls HandlerCreate CLASS
+ * @calls HandlerLock CLASS
+ * @calls HandlerUpdate CLASS
+ * @calls HandlerActivate CLASS
+ * @calls HandlerProfileRun CLASS
+ * @calls HandlerDelete CLASS
  * @calls [HandlerGetData]
  * @calls WriteResource
+ * @kind onprem
  * @set compact
  * @group workaround
  */
@@ -19268,14 +19295,15 @@ return stored({ jobs, route: 'sql+helper-class', class_name: className, deleted:
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
- * @calls HandlerCreate
- * @calls HandlerLock
- * @calls HandlerUpdate
- * @calls HandlerActivate
- * @calls HandlerProfileRun
- * @calls HandlerDelete
+ * @calls HandlerCreate CLASS
+ * @calls HandlerLock CLASS
+ * @calls HandlerUpdate CLASS
+ * @calls HandlerActivate CLASS
+ * @calls HandlerProfileRun CLASS
+ * @calls HandlerDelete CLASS
  * @calls [HandlerGetData]
  * @calls WriteResource
+ * @kind onprem
  * @set compact
  * @group workaround
  */
@@ -19746,14 +19774,15 @@ return stored({ texts: withMissing(texts), route: 'sql+helper-class', class_name
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
- * @calls HandlerCreate
- * @calls HandlerLock
- * @calls HandlerUpdate
- * @calls HandlerActivate
- * @calls HandlerProfileRun
- * @calls HandlerDelete
+ * @calls HandlerCreate CLASS
+ * @calls HandlerLock CLASS
+ * @calls HandlerUpdate CLASS
+ * @calls HandlerActivate CLASS
+ * @calls HandlerProfileRun CLASS
+ * @calls HandlerDelete CLASS
  * @calls [HandlerGetData]
  * @calls WriteResource
+ * @kind onprem
  * @set compact
  * @group workaround
  */
@@ -20184,13 +20213,14 @@ return stored({ requests: answers, route: 'helper-class', class_name: className,
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored", "name", "type", "class_name", "deleted"]
  * }
- * @calls HandlerCreate
- * @calls HandlerLock
- * @calls HandlerUpdate
- * @calls HandlerActivate
- * @calls HandlerProfileRun
- * @calls HandlerDelete
+ * @calls HandlerCreate CLASS
+ * @calls HandlerLock CLASS
+ * @calls HandlerUpdate CLASS
+ * @calls HandlerActivate CLASS
+ * @calls HandlerProfileRun CLASS
+ * @calls HandlerDelete CLASS
  * @calls WriteResource
+ * @kind onprem
  * @set compact
  * @group workaround
  */

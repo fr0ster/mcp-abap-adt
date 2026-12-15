@@ -30,14 +30,15 @@
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
- * @calls HandlerCreate
- * @calls HandlerLock
- * @calls HandlerUpdate
- * @calls HandlerActivate
- * @calls HandlerProfileRun
- * @calls HandlerDelete
+ * @calls HandlerCreate CLASS
+ * @calls HandlerLock CLASS
+ * @calls HandlerUpdate CLASS
+ * @calls HandlerActivate CLASS
+ * @calls HandlerProfileRun CLASS
+ * @calls HandlerDelete CLASS
  * @calls [HandlerGetData]
  * @calls WriteResource
+ * @kind onprem
  * @set compact
  * @group workaround
  */

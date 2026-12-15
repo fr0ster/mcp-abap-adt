@@ -7,6 +7,7 @@
  */
 import {
   memberTypeText,
+  offersValue,
   type ProviderSetKind,
   type ProviderView,
   type ScriptSchema,
@@ -151,16 +152,53 @@ export function scriptUri(script: LibraryScript): string {
 }
 
 /**
- * Whether `view` may see `script`: of the view's set, every tool it calls
- * (not a `[tool]` it calls only where served) a script's tool, and runnable by its URI by the model or by a script. A
- * value the access decision denies (a type, an action) is refused at the
- * call, and the script ends with that error: the catalog checks tools
- * only (owner, 2026-12-13).
+ * Whether `view` may see `script`, one of `scripts` (the library): of the
+ * view's set and of its system kind (`@kind`; a script carrying one is
+ * hidden where the server states another or none); every tool it calls
+ * (not a `[tool]` it calls only where served) a script's tool, its
+ * registered schema offering the value the script sends (`@calls
+ * HandlerCreate CLASS`; owner, 2026-12-15 — the catalog no longer checks
+ * tools only); every script it runs (`@runs`) a visible one of `scripts`,
+ * of the same set, and a script able to run a script by its URI; and
+ * runnable by its URI by the model or by a script. A value the script
+ * does not name, denied, is refused at the call.
  */
-export function visible(script: LibraryScript, view: ProviderView): boolean {
+export function visible(
+  script: LibraryScript,
+  view: ProviderView,
+  scripts: readonly LibraryScript[],
+): boolean {
+  return visibleUnder(script, view, scripts, new Set());
+}
+
+/** {@link visible}, `open` the scripts whose visibility is being decided: one met again is not visible (a cycle runs nothing). */
+function visibleUnder(
+  script: LibraryScript,
+  view: ProviderView,
+  scripts: readonly LibraryScript[],
+  open: ReadonlySet<LibraryScript>,
+): boolean {
+  if (open.has(script)) return false;
+  const { header } = script;
+  const inner = new Set([...open, script]);
   return (
     script.set === view.setKind &&
-    script.header.calls.every((tool) => view.scriptTools.has(tool)) &&
+    (header.kind === undefined || header.kind === view.systemKind) &&
+    header.calls.every((call) => {
+      const tool = view.scriptTools.get(call.tool);
+      return (
+        tool !== undefined &&
+        (call.value === undefined || offersValue(tool, call.value))
+      );
+    }) &&
+    (header.runs.length === 0 || uriRunnable(view, 'script')) &&
+    header.runs.every((path) => {
+      const run = scripts.find(
+        (each) =>
+          each.set === script.set && `${each.group}/${each.name}` === path,
+      );
+      return run !== undefined && visibleUnder(run, view, scripts, inner);
+    }) &&
     (uriRunnable(view, 'model') || uriRunnable(view, 'script'))
   );
 }
@@ -244,7 +282,7 @@ function scriptBlock(
       ? []
       : [`- Give: ${alternatives.join(', or ')}`]),
     ...returnsLines(header.script.output),
-    `- Calls: ${header.calls.map((tool) => `\`${tool}\``).join(', ')}`,
+    `- Calls: ${header.calls.map((call) => (call.value === undefined ? `\`${call.tool}\`` : `\`${call.tool}\` \`${call.value}\``)).join(', ')}`,
     ...whenServed(header.callsWhenServed, view),
     exampleLine(script, view),
   ].join('\n');

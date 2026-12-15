@@ -6,7 +6,9 @@
  * script's description its interface on one line (`scriptSignature`, from
  * its typed header). Everything is decided from the view when
  * it is asked: a script is visible where every tool it calls is a
- * script's and where it can be run by its URI; a hidden script is neither
+ * script's (with the value it sends), its system kind is the server's,
+ * every script it runs is visible, and where it can be run by its URI; a
+ * hidden script is neither
  * read nor named in its catalog, and a catalog with no visible script is
  * neither listed nor read. The visible scripts, with their headers, are
  * also what the run tools' descriptions list (`scriptInterfaces`).
@@ -110,7 +112,9 @@ export function scriptLibraryProvider(
 
   /** The scripts of `group` that `view` may see, in order. */
   const visibleIn = (group: string, view: ProviderView): LibraryScript[] =>
-    scripts.filter((script) => script.group === group && visible(script, view));
+    scripts.filter(
+      (script) => script.group === group && visible(script, view, scripts),
+    );
 
   /** The catalog of `group` under `view`; `undefined` with no visible script. */
   const catalog = (group: string, view: ProviderView): Served | undefined => {
@@ -153,7 +157,7 @@ export function scriptLibraryProvider(
       const group = groups.find((each) => uri === catalogUri(each));
       if (group !== undefined) return catalog(group, view);
       const script = scripts.find(
-        (each) => scriptUri(each) === uri && visible(each, view),
+        (each) => scriptUri(each) === uri && visible(each, view, scripts),
       );
       return script === undefined ? undefined : scriptServed(script);
     },

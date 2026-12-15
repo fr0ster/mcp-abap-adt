@@ -488,6 +488,18 @@ For Server-Sent Events transport, the configuration is similar:
 }
 ```
 
+## Long script runs
+
+A long read runs as one `RunScript` call that waits (`wait` absent) and answers when the run ended. The client's per-tool time limit bounds that call, and a call cut by it is cancelled and stops its run. Raise the limit in the client when a run needs longer, and split work larger than any limit into runs (by root, package or objects) that each fit.
+
+| Client | Per-tool time limit | Example |
+| --- | --- | --- |
+| Codex | `tool_timeout_sec` in the server's `[mcp_servers.<name>]` table of `config.toml` (default 60 seconds) | `tool_timeout_sec = 600` |
+| Claude Code | the `MCP_TOOL_TIMEOUT` environment variable, in milliseconds (default about 28 hours); a `timeout` field in milliseconds in the server's `.mcp.json` entry overrides it for that server | `MCP_TOOL_TIMEOUT=600000` |
+| Antigravity (agy) | `timeoutSeconds` in the server's entry of `mcp_config.json` (default 180 seconds per tool call; a negative value turns it off) | `"timeoutSeconds": 600` |
+
+In Codex a long run can be given to a subagent, so the main agent's context is not spent; the subagent's call is bound by `tool_timeout_sec` as well.
+
 ## Security Considerations
 
 1. **Token Storage**: Never commit tokens to version control. Use environment variables or secure secret management.

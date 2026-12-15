@@ -749,23 +749,20 @@ describe('eligible by set', () => {
   });
 
   it("an absent part of HandlerGet reads as its type's: metadata for a type with no source, else source", () => {
-    for (const type of [
-      'PACKAGE',
-      'domain',
-      'DATA_ELEMENT',
-      'FUNCTION_GROUP',
-      'TABLE_TYPE',
-    ]) {
+    for (const type of ['PACKAGE', 'domain', 'DATA_ELEMENT', 'TABLE_TYPE']) {
       assert.equal(
         absentReadsAs('HandlerGet', 'part', { object_type: type }),
         'metadata',
         type,
       );
     }
-    assert.equal(
-      absentReadsAs('HandlerGet', 'part', { object_type: 'CLASS' }),
-      'source',
-    );
+    for (const type of ['CLASS', 'FUNCTION_GROUP']) {
+      assert.equal(
+        absentReadsAs('HandlerGet', 'part', { object_type: type }),
+        'source',
+        type,
+      );
+    }
     assert.equal(absentReadsAs('HandlerGet', 'part', {}), 'source');
     assert.equal(absentReadsAs('HandlerGet', 'part'), 'source');
   });

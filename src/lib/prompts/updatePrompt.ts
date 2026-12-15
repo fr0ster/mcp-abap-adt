@@ -26,6 +26,7 @@ import {
   FULL_ROWS,
   READ_PART,
   readTypeOf,
+  WRITTEN_PART,
 } from './objectRows.js';
 import { requiredArgument } from './served.js';
 import { toolStep } from './source.js';
@@ -43,7 +44,8 @@ function contentArgument(row: ServedRow): StepArguments {
       {
         from: 'model',
         writes:
-          READ_PART(row.type) === 'metadata'
+          READ_PART(row.type) === 'metadata' ||
+          WRITTEN_PART(row.type) === 'metadata'
             ? 'the whole new metadata document'
             : 'the whole new source',
       },
@@ -101,7 +103,16 @@ export function updatePrompt(source: PromptSource): AbapPrompt | undefined {
           { lead: 'Write it' },
         );
       const readSteps =
-        read === undefined ? [] : [readStep(read, named, { lead: 'Read it' })];
+        read === undefined
+          ? []
+          : [
+              readStep(read, named, {
+                lead: 'Read it',
+                ...(WRITTEN_PART(row.type) === undefined
+                  ? {}
+                  : { part: 'metadata' }),
+              }),
+            ];
       const steps =
         row.family === 'compact' && locks !== undefined
           ? [

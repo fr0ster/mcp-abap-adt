@@ -27,6 +27,7 @@
           "INCLUDE",
           "TYPE_GROUP",
           "INTERFACE",
+          "FUNCTION_GROUP",
           "BEHAVIOR_DEFINITION",
           "BEHAVIOR_IMPLEMENTATION",
           "METADATA_EXTENSION",
@@ -929,7 +930,7 @@
     "tool": "GetFunctionGroup",
     "set": "core",
     "handler": "src/handlers/function_group/high/handleGetFunctionGroup.ts#handleGetFunctionGroup",
-    "sends": "one request: GET the function group's metadata document at the version asked"
+    "sends": "one request: GET the function group's source (its main program), or with part metadata its metadata document, at the version asked"
   },
   {
     "tool": "GetTableType",

@@ -109,7 +109,7 @@ const HANDLERS: Record<string, { file: string; call: Handler }> = {
   },
   'FUGR/F': {
     file: 'function_group/high/handleGetFunctionGroup.ts',
-    call: (c) => handleGetFunctionGroup(c, { function_group_name: NAME }),
+    call: (c) => handleGetFunctionGroup(c, { function_group_name: NAME, part }),
   },
   'FUGR/FF': {
     file: 'function_module/high/handleGetFunctionModule.ts',

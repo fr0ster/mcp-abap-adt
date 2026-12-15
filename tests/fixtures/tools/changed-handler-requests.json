@@ -2654,8 +2654,16 @@
     "ended": "answered"
   },
   "onprem HandlerGet FUNCTION_GROUP part=source": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source is not available for object_type=FUNCTION_GROUP. It offers: metadata, draft. at part"
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/functions/groups/fugr_a/source/main?version=active",
+        "headers": {
+          "Accept": "text/plain"
+        }
+      }
+    ],
+    "ended": "answered"
   },
   "onprem HandlerGet FUNCTION_GROUP part=metadata": {
     "requests": [
@@ -2671,23 +2679,31 @@
   },
   "onprem HandlerGet FUNCTION_GROUP part=urls": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=FUNCTION_GROUP. It offers: metadata, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=FUNCTION_GROUP. It offers: source, size, metadata, draft. at part"
   },
   "onprem HandlerGet FUNCTION_GROUP part=contents": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=FUNCTION_GROUP. It offers: metadata, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=FUNCTION_GROUP. It offers: source, size, metadata, draft. at part"
   },
   "onprem HandlerGet FUNCTION_GROUP part=fields": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=FUNCTION_GROUP. It offers: metadata, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=FUNCTION_GROUP. It offers: source, size, metadata, draft. at part"
   },
   "onprem HandlerGet FUNCTION_GROUP part=size": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=FUNCTION_GROUP. It offers: metadata, draft. at part"
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/functions/groups/fugr_a/source/main?version=active",
+        "headers": {
+          "Accept": "text/plain"
+        }
+      }
+    ],
+    "ended": "answered"
   },
   "onprem HandlerGet FUNCTION_GROUP part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=FUNCTION_GROUP. It offers: metadata, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=FUNCTION_GROUP. It offers: source, size, metadata, draft. at part"
   },
   "onprem HandlerGet FUNCTION_GROUP part=draft": {
     "requests": [
@@ -7006,8 +7022,16 @@
     "ended": "answered"
   },
   "cloud HandlerGet FUNCTION_GROUP part=source": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source is not available for object_type=FUNCTION_GROUP. It offers: metadata, draft. at part"
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/functions/groups/fugr_a/source/main?version=active",
+        "headers": {
+          "Accept": "text/plain"
+        }
+      }
+    ],
+    "ended": "answered"
   },
   "cloud HandlerGet FUNCTION_GROUP part=metadata": {
     "requests": [
@@ -7023,23 +7047,31 @@
   },
   "cloud HandlerGet FUNCTION_GROUP part=urls": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=FUNCTION_GROUP. It offers: metadata, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=FUNCTION_GROUP. It offers: source, size, metadata, draft. at part"
   },
   "cloud HandlerGet FUNCTION_GROUP part=contents": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=FUNCTION_GROUP. It offers: metadata, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=FUNCTION_GROUP. It offers: source, size, metadata, draft. at part"
   },
   "cloud HandlerGet FUNCTION_GROUP part=fields": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=FUNCTION_GROUP. It offers: metadata, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=FUNCTION_GROUP. It offers: source, size, metadata, draft. at part"
   },
   "cloud HandlerGet FUNCTION_GROUP part=size": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=FUNCTION_GROUP. It offers: metadata, draft. at part"
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/functions/groups/fugr_a/source/main?version=active",
+        "headers": {
+          "Accept": "text/plain"
+        }
+      }
+    ],
+    "ended": "answered"
   },
   "cloud HandlerGet FUNCTION_GROUP part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=FUNCTION_GROUP. It offers: metadata, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=FUNCTION_GROUP. It offers: source, size, metadata, draft. at part"
   },
   "cloud HandlerGet FUNCTION_GROUP part=draft": {
     "requests": [

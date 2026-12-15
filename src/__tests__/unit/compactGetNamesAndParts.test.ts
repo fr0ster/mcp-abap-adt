@@ -90,10 +90,6 @@ describe('HandlerGet: object_name, and the part a call names none of', () => {
         '/sap/bc/adt/ddic/dataelements/zdtel',
       ],
       [
-        { object_type: 'FUNCTION_GROUP', object_name: 'ZFG' },
-        '/sap/bc/adt/functions/groups/zfg',
-      ],
-      [
         { object_type: 'TABLE_TYPE', table_type_name: 'ZTT' },
         '/sap/bc/adt/ddic/tabletypes/ztt',
       ],
@@ -142,6 +138,25 @@ describe('HandlerGet: object_name, and the part a call names none of', () => {
     assert.deepEqual(paths(connection), [
       '/sap/bc/adt/oo/classes/zcl_x/source/main',
     ]);
+  });
+
+  it('a function group has a source, its main program: no part reads it, part metadata reads its document', async () => {
+    const source = recordingConnection();
+    await call(
+      'HandlerGet',
+      { object_type: 'FUNCTION_GROUP', object_name: 'ZFG' },
+      source,
+    );
+    assert.deepEqual(paths(source), [
+      '/sap/bc/adt/functions/groups/zfg/source/main',
+    ]);
+    const metadata = recordingConnection();
+    await call(
+      'HandlerGet',
+      { object_type: 'FUNCTION_GROUP', object_name: 'ZFG', part: 'metadata' },
+      metadata,
+    );
+    assert.deepEqual(paths(metadata), ['/sap/bc/adt/functions/groups/zfg']);
   });
 
   it('object_name and the own name argument naming two objects are refused before any request; the same name in both is read', async () => {

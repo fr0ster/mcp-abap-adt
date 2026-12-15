@@ -960,7 +960,7 @@ describe('ListTransports, mapped from a real captured transport list', () => {
  * The high-tier `Get*` handlers (task 18): twenty-nine handlers under each
  * object family's `high` directory. Each answers from one call: `.read()`
  * (the source part), or `.readMetadata()` where v19 dropped `.read()` for a
- * family (`Domain`, `DataElement`, `Package`, `FunctionGroup` have no source
+ * family (`Domain`, `DataElement`, `Package` have no source
  * resource of their own); `part: 'metadata'` is in
  * `readTools/getPartMapping.test.ts`. The six unit-test readers
  * (`GetUnitTest`/`GetCdsUnitTest` and their `Status`/`Result` halves) reach
@@ -1185,7 +1185,7 @@ describe('the high-tier Get* handlers call the member the brief names, with the 
       handler: handleGetFunctionGroup as any,
       args: { function_group_name: 'zfg' },
       factory: 'getFunctionGroup',
-      member: 'readMetadata',
+      member: 'read',
       identity: { functionGroupName: 'ZFG' },
       hasAnalyse: true,
     },

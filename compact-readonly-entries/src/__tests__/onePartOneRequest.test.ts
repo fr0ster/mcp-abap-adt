@@ -97,6 +97,7 @@ const BOTH: Array<[string, Record<string, unknown>]> = [
   ['PROGRAM', { program_name: 'PROG_A' }],
   ['INCLUDE', { include_name: 'INCL_A' }],
   ['INTERFACE', { interface_name: 'INTF_A' }],
+  ['FUNCTION_GROUP', { function_group_name: 'FUGR_A' }],
   ['BEHAVIOR_DEFINITION', { behavior_definition_name: 'BDEF_A' }],
   ['BEHAVIOR_IMPLEMENTATION', { behavior_implementation_name: 'BIMP_A' }],
   ['METADATA_EXTENSION', { metadata_extension_name: 'DDLX_A' }],
@@ -114,7 +115,6 @@ const SOURCE_ONLY: Array<[string, Record<string, unknown>]> = [
 const SOURCELESS: Array<[string, Record<string, unknown>, string]> = [
   ['DOMAIN', { domain_name: 'DOM_A' }, 'metadata, draft'],
   ['DATA_ELEMENT', { data_element_name: 'DTEL_A' }, 'metadata, draft'],
-  ['FUNCTION_GROUP', { function_group_name: 'FUGR_A' }, 'metadata, draft'],
   ['TABLE_TYPE', { table_type_name: 'TTYP_A' }, 'metadata, draft'],
   ['PACKAGE', { package_name: 'PKG_A' }, 'metadata, contents'],
 ];

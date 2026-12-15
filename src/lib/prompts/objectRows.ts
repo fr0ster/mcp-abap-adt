@@ -718,6 +718,17 @@ export const COMPACT_ROWS = {
 export const READ_PART = (type: CompactObjectType): 'metadata' | undefined =>
   isSourceless(type) ? 'metadata' : undefined;
 
+/**
+ * The part a write's read-back asks for, where the write is not the source:
+ * a function group has a source, but `UpdateFunctionGroup` writes its
+ * metadata document, so an update reads that document, in either family.
+ * `undefined` for every other type — theirs is `READ_PART`.
+ */
+export const WRITTEN_PART = (
+  type: CompactObjectType,
+): 'metadata' | undefined =>
+  type === 'FUNCTION_GROUP' ? 'metadata' : undefined;
+
 type UpdateMember = (typeof COMPACT_UPDATE.onprem)[number];
 type LockMember = (typeof COMPACT_LOCK.onprem)[number];
 

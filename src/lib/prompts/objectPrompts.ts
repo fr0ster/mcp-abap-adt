@@ -475,19 +475,20 @@ export function createPrompt(source: PromptSource): AbapPrompt | undefined {
 export function readStep(
   row: ServedRow,
   named: ObjectName,
-  words: { readonly lead?: string } = {},
+  words: { readonly lead?: string; readonly part?: 'metadata' } = {},
 ): PromptStep {
-  if (row.family === 'full') {
-    return toolStep(row.tool, compactNamed(row, named), words);
+  const { part: asked, ...lead } = words;
+  if (row.family === 'full' && asked === undefined) {
+    return toolStep(row.tool, compactNamed(row, named), lead);
   }
-  const part = READ_PART(row.type);
+  const part = asked ?? READ_PART(row.type);
   return longToolStep(
     row.tool,
     [
       ...compactNamed(row, named),
       ...(part === undefined ? [] : [['part', userValue(part)] as const]),
     ],
-    words,
+    lead,
   );
 }
 

@@ -233,7 +233,7 @@ export type CompactReadPart =
 
 /**
  * The types whose source read answers `part: 'size'` (spec §5.2): the
- * compact twins of the 17 sized reads (a function include has no compact
+ * compact twins of the 18 sized reads (a function include has no compact
  * type).
  */
 const SIZED_TYPES: ReadonlySet<CompactObjectType> = new Set(

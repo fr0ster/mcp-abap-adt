@@ -1022,6 +1022,11 @@ export type FunctionGroupApi<
   'functionGroupName'
 > &
   IAdtCreatable<IFunctionGroupConfig, ReturnType<R['created']>> &
+  StatedReadable<
+    IFunctionGroupConfig,
+    ReturnType<R['source']>,
+    'functionGroupName'
+  > &
   StatedMetadataReadable<
     IFunctionGroupConfig,
     ReturnType<R['metadata']>,

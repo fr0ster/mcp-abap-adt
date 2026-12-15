@@ -12,7 +12,6 @@ export const SOURCELESS: ReadonlySet<CompactObjectType> =
     'PACKAGE',
     'DOMAIN',
     'DATA_ELEMENT',
-    'FUNCTION_GROUP',
     'TABLE_TYPE',
   ]);
 

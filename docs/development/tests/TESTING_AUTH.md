@@ -55,7 +55,7 @@ The MCP Inspector is not a dependency of this repository: the command above fetc
 from npm on your own machine, outside the checkout and its install policy.
 
 Destinations, service keys and the browser login are served only by `mcp-abap-adt` (stdio);
-`mcp-abap-adt-http` / `mcp-abap-adt-sse` take credentials from `x-sap-*` headers and answer a
+`mcp-abap-adt-http` takes credentials from `x-sap-*` headers and answer a
 request carrying `x-mcp-destination` with `400`.
 
 ### 3. Test via MCP Inspector or client:
@@ -148,8 +148,7 @@ from the branch and installed outside the repository. Linux, Node.js 26.7.0, unl
 | stdio, on premise, basic over RFC | `SAP_CONNECTION_TYPE=rfc`, the gateway port forwarded | 251 tools; `GetClass` answered. |
 | stdio, on premise, SNC over RFC (Windows) | Secure Login Client, no password and no `SAP_RESPONSIBLE` in the `.env` | 251 tools; `GetClass` answered. |
 | `mcp-abap-adt-http`, `mcp-abap-adt-compact-http` | `x-sap-*` headers: basic on premise, a token on the trial | A read answered on both. |
-| `mcp-abap-adt-sse`, `mcp-abap-adt-compact-sse` | the same headers on the opening `GET` | A read answered on both. |
-| A logoff releases the locks | compact `HandlerLock`, then a stdio shutdown (SIGTERM) and, separately, an SSE stream close | Before: another session's lock refused `403`. After: a fresh connection took the lock about 0.8–0.9 s later (the logoff is written at once; the system releases the lock when it has processed it). |
+| A logoff releases the locks | compact `HandlerLock`, then a stdio shutdown (SIGTERM) | Before: another session's lock refused `403`. After: a fresh connection took the lock about 0.8–0.9 s later (the logoff is written at once; the system releases the lock when it has processed it). |
 | A long read's `timeout` | `HandlerWhereUsed`, `timeout=1`, a lock held across it | Answered `timed_out` after 1.14 s; the instance answered the next read and the held lock unlocked with its handle. |
 | The stdio start takes up its leftover session | a lock taken, the process killed with SIGKILL, a new start | The one leftover file was taken up; the old lock handle unlocked. With the leftover logged off first, the start logged on anew. |
 | The enhancement reads (adt-clients 32) | on premise: `GetEnhancements` on a function group's include, the function group, a class; `GetEnhancementSpot` on a BAdI spot and a plain spot; `GetEnhancementImpl` on a source plug-in and a BAdI implementation. Trial: `GetEnhancementSpot` on a BAdI spot | The include's one source plug-in returned with its source, its context taken from the function group; the function group and the class: none. The BAdI spot's definitions read on both systems; the plain spot refused as not served through ADT; the source plug-in's source read; the BAdI implementation refused before any request (it has no source). No source plug-in exists on the trial, so a cloud host's elements were not read with data. |

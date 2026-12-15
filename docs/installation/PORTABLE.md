@@ -125,7 +125,7 @@ Unpack the archive anywhere and start it as an MCP client would start the npm se
 mcp-abap-adt --env-path=<your .env> --system-type=<onprem|cloud>
 ```
 
-Everything else — destinations, `.env`, authentications, HTTP/SSE transports — is the npm server's: see
+Everything else — destinations, `.env`, authentications, the HTTP transport — is the npm server's: see
 [Authentication](../user-guide/AUTHENTICATION.md). SNC also needs the SNC product (SAP Secure Login
 Client), as with the npm install.
 

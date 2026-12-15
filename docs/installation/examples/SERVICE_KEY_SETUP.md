@@ -37,8 +37,7 @@ mkdir "%USERPROFILE%\Documents\mcp-abap-adt\service-keys"
 ### Step 2: Start the Server with the Destination
 
 `mcp-abap-adt` (stdio) serves one destination, named with `--mcp`; the client starts the server (Step 3).
-Service keys, sessions and the browser login are served only over stdio: `mcp-abap-adt-http` and
-`mcp-abap-adt-sse` take each request's `x-sap-*` headers instead.
+Service keys, sessions and the browser login are served only over stdio: `mcp-abap-adt-http` takes each request's `x-sap-*` headers instead.
 
 ```bash
 # Installed (npm install -g @mcp-abap-adt/core; the compact server: mcp-abap-adt-compact)
@@ -114,7 +113,7 @@ the words on stderr): start it again.
 
 ### Error: `Destination "TRIAL" uses <type> / <grant>, which this server does not support`
 
-**Cause**: The destination states an authentication outside the three `mcp-abap-adt` (stdio) supports (basic, SNC, `jwt` / `authorization_code`). A token you hold (`jwt` / `none`) is refused with the hint to send it in the `x-sap-jwt-token` header to `mcp-abap-adt-http` / `mcp-abap-adt-sse`, or to create the session with `mcp-auth`.
+**Cause**: The destination states an authentication outside the three `mcp-abap-adt` (stdio) supports (basic, SNC, `jwt` / `authorization_code`). A token you hold (`jwt` / `none`) is refused with the hint to send it in the `x-sap-jwt-token` header to `mcp-abap-adt-http`, or to create the session with `mcp-auth`.
 
 ### Error: the key is not found
 

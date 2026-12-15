@@ -33,7 +33,7 @@ to choose: [Installation variants](INSTALLATION.md#installation-variants). Ready
    SAP_PASSWORD=<your password>
    ```
 
-   A token you hold is not served over stdio: send it in the `x-sap-jwt-token` header to `mcp-abap-adt-http` or `mcp-abap-adt-sse`, or create the session with `mcp-auth`.
+   A token you hold is not served over stdio: send it in the `x-sap-jwt-token` header to `mcp-abap-adt-http`, or create the session with `mcp-auth`.
 
    All authentications: [Authentication & Destinations](../user-guide/AUTHENTICATION.md).
 
@@ -200,33 +200,6 @@ Or `x-sap-login` with `x-sap-password` for basic authentication. A request witho
 served only by `mcp-abap-adt` (stdio, Option 1). The headers:
 [CLIENT_CONFIGURATION.md](../user-guide/CLIENT_CONFIGURATION.md).
 
-## Option 3: SSE (Server-Sent Events)
-
-```bash
-npm install -g @mcp-abap-adt/sse
-mcp-abap-adt-sse --sse-port=3001 --system-type=<onprem|cloud>
-```
-
-The `GET` that opens the SSE connection carries the credential:
-
-```json
-{
-  "mcpServers": {
-    "mcp-abap-adt-sse": {
-      "type": "sse",
-      "url": "http://localhost:3001/sse",
-      "headers": {
-        "x-sap-url": "https://your-sap-system.example",
-        "x-sap-login": "<user>",
-        "x-sap-password": "<password>"
-      },
-      "timeout": 60,
-      "disabled": false
-    }
-  }
-}
-```
-
 ## Platform-Specific Notes
 
 ### macOS/Linux
@@ -313,7 +286,6 @@ Instead of arguments the server takes environment variables:
 |----------|-------------|---------|
 | `MCP_ENV_PATH` | Path to a `.env` file (same as `--env-path`; `mcp-abap-adt`) | none |
 | `MCP_HTTP_PORT` | HTTP server port (`mcp-abap-adt-http`) | `3000` |
-| `MCP_SSE_PORT` | SSE server port (`mcp-abap-adt-sse`) | `3001` |
 
 There is no `MCP_TRANSPORT`: a binary is its transport, and the variable stops every binary at start.
 A binary does not read another binary's variables (`MCP_HTTP_*` in `mcp-abap-adt`, say): one shell or
@@ -325,7 +297,7 @@ Every option with its environment and YAML forms: [CLI_OPTIONS.md](../user-guide
 
 1. **Never commit** `.env` files with credentials to git.
 2. **Use JWT authentication** for production environments.
-3. **Enable DNS-rebinding protection** for HTTP/SSE servers exposed to network — use `--http-enable-dns-protection` with `--http-allowed-hosts` to restrict which Host headers are accepted. Example:
+3. **Enable DNS-rebinding protection** for HTTP servers exposed to network — use `--http-enable-dns-protection` with `--http-allowed-hosts` to restrict which Host headers are accepted. Example:
    ```bash
    mcp-abap-adt-http --http-enable-dns-protection --http-allowed-hosts=localhost:3000 --system-type=<onprem|cloud>
    ```

@@ -28,7 +28,6 @@ Nothing is read from the working directory.
 | `cline-stdio-snc-config.json` | RFC / SNC on Windows: the SDK's `lib` directory on `PATH` |
 | `cline-stdio-ca-config.json` | A system whose certificate a company CA issued: `NODE_EXTRA_CA_CERTS` |
 | `cline-http-config.json` | Client of `mcp-abap-adt-http`, its credentials in `x-sap-*` headers |
-| `cline-sse-config.json` | Client of `mcp-abap-adt-sse`, its credentials in the opening request's `x-sap-*` headers |
 
 ## 1. Full server over HTTP (stdio)
 
@@ -65,7 +64,7 @@ SAP_PASSWORD=<your password>
 SAP_SYSTEM_TYPE=onprem
 ```
 
-A token you hold is not served over stdio: send it in the `x-sap-jwt-token` header to `mcp-abap-adt-http` or `mcp-abap-adt-sse`, or create the session with `mcp-auth`. All
+A token you hold is not served over stdio: send it in the `x-sap-jwt-token` header to `mcp-abap-adt-http`, or create the session with `mcp-auth`. All
 authentications: [Authentication & Destinations](../../user-guide/AUTHENTICATION.md).
 
 ## 2. Compact server
@@ -153,7 +152,7 @@ trusts that CA. Name the PEM file in the client's `env` block:
 
 A destination's `.env` is not read for it. See [HTTPS certificates](../INSTALLATION.md#https-certificates).
 
-## HTTP and SSE transports
+## The HTTP transport
 
 The server runs on its own; the client only connects. Start it in a terminal (process-level variables
 such as `NODE_EXTRA_CA_CERTS` belong in that terminal's environment):
@@ -161,17 +160,12 @@ such as `NODE_EXTRA_CA_CERTS` belong in that terminal's environment):
 ```bash
 # Streamable HTTP (@mcp-abap-adt/http): http://localhost:3000/mcp/stream/http
 mcp-abap-adt-http --port=3000 --system-type=onprem
-
-# SSE (@mcp-abap-adt/sse): http://localhost:3001/sse
-mcp-abap-adt-sse --sse-port=3001 --system-type=onprem
 ```
 
 The system type (`onprem`, `cloud` or `legacy`) is the process's parameter — `--system-type`,
-`SAP_SYSTEM_TYPE` or YAML `system-type`; no header states it, and without it neither binary starts.
+`SAP_SYSTEM_TYPE` or YAML `system-type`; no header states it, and without it the binary does not start.
 
-Neither takes a destination: each request (Streamable HTTP), or the `GET` that opens each SSE
-connection, carries its credential in `x-sap-*` headers. Then use `cline-http-config.json` or
-`cline-sse-config.json`. A request carrying `x-mcp-destination` is answered `400`: destinations, service
+It takes no destination: each request carries its credential in `x-sap-*` headers. Then use `cline-http-config.json`. A request carrying `x-mcp-destination` is answered `400`: destinations, service
 keys and the browser login are served only by `mcp-abap-adt` (stdio).
 
 **First-time authentication** of a service-key destination (`mcp-abap-adt --mcp=<destination> --system-type=cloud`, stdio): the browser opens for the login at the

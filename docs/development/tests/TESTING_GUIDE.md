@@ -77,8 +77,8 @@ interrupted, and what the live scripts check: `src/__tests__/integration/README.
 Every test runs on Node's own runner, `node:test`, through `tools/run-tests.mjs`. Its selection
 is a directory walk (`walkSources`, `tools/node-test-list.mjs`, plain string code, no glob):
 every `….test.ts` under a `__tests__` directory of the test roots — the root `src` and every
-package's `src` (`server-runtime`, `server`, `http`, `sse`, `background-runs-memory`,
-`responsible-rules`, the compact packages and the six `-ro` packages) — skipping
+package's `src` (`server-runtime`, `server`, `http`, `background-runs-memory`,
+`responsible-rules`, the compact packages and the four `-ro` packages) — skipping
 `node_modules`, `dist`, `.test-build` and `__fixtures__`. Sibling packages resolve to their
 compiled sources through the package-name table, `tsconfig.paths.json` (each name and its source
 entry), which `tsconfig.test.json` and `tsconfig.node-test.json` extend and the resolve hook
@@ -123,7 +123,7 @@ tests have (`platform/coverage/live.test.ts` beside `coverage/live.test.ts`),
 `src/__tests__/unit/ci/platform/` for the CI's own, so a CI-only run (`ci-tests`) runs them too,
 `script-runs/src/__tests__/platform/`, `script-library/src/__tests__/platform/`,
 `server-runtime/src/__tests__/platform/` (the runtime's
-listeners, launchers and stores, `http/` and `sse/` under it) and
+listeners, launchers and stores, `http/` under it) and
 `server-runtime/src/stdio/__tests__/` (the stdio transport; its pure suites lie in
 `server-runtime/src/__tests__/stdio/`). A file of which only some cases are platform-dependent is
 split: those cases move, the rest stays in an ordinary directory, and each part's header names the
@@ -305,7 +305,7 @@ A rule a syntax tree alone decides is not a scan: it is a Biome rule, an error o
 (`docs/development/CODE_GATES.md`, "Source rules in Biome": the timers imports, the listing
 writers, the indenting `JSON.stringify`, `McpError`, the prompts' and the client contract's
 imports, the live launches, skips and SDK client, the regex literal and `RegExp`). A rule the
-types decide is the compiler's: the export surfaces of `core`, `http` and `sse`
+types decide is the compiler's: the export surfaces of `core` and `http`
 (`exports.typecheck.ts`, each package's `test:check`), of the embeddable entry and of the prompts
 subpath (`src/__typechecks__/`, `npm run test:check`).
 

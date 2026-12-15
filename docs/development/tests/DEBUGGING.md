@@ -170,7 +170,7 @@ const properties = {
 Streamable HTTP each request has its own), or a session SAP lost meanwhile (its logoff released the
 lock).
 
-**Solution:** lock, update and unlock in one MCP session over stdio or SSE: there the lock lives in
+**Solution:** lock, update and unlock in one MCP session over stdio: there the lock lives in
 the session between the calls.
 
 ## Debugging Workflow

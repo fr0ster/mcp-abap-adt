@@ -85,7 +85,8 @@ interface InnerRun {
  * named by `script_uri` runs in QuickJS on this same fake, and the call
  * answers the run's document as `GetScriptRun` gives it — `finished` with
  * its result, or `failed` with its error. The script named `failing` ends
- * failed without running.
+ * failed without running; the call naming `refusing` is refused
+ * (`isError`), as a run the server does not start.
  */
 class RunningServer extends FixtureServer {
   readonly ran: InnerRun[] = [];
@@ -93,6 +94,7 @@ class RunningServer extends FixtureServer {
   constructor(
     private readonly set: SetName,
     private readonly failing?: string,
+    private readonly refusing?: string,
   ) {
     super();
   }
@@ -105,6 +107,12 @@ class RunningServer extends FixtureServer {
     const script = uri.slice(LIBRARY.length, -'.js'.length);
     const inner = objectOf(call.args);
     const run = { handle: 'h', started_at: '2026-12-15T00:00:00Z' };
+    if (script === this.refusing) {
+      return {
+        content: [{ type: 'text', text: `${script} refused in the fixture` }],
+        isError: true,
+      };
+    }
     if (script === this.failing) {
       return plain({
         ...run,
@@ -317,6 +325,21 @@ for (const set of SETS) {
       ]);
     });
 
+    it('document-development promises no default its run cannot give: no root, no defaulted transports', () => {
+      const header = parseHeader(codeOf(set, 'document-development'));
+      assert.ok(!('problems' in header), JSON.stringify(header));
+      const members = header.script.input.properties ?? [];
+      for (const member of members) {
+        const words = member.schema.description ?? '';
+        assert.equal(words.includes('root'), false, `${member.name}: ${words}`);
+      }
+      const transports = members.find((each) => each.name === 'transports');
+      assert.ok(
+        transports?.schema.description?.includes('none by default'),
+        JSON.stringify(transports),
+      );
+    });
+
     for (const { name, args, runs } of USE_CASES) {
       it(`${name}: declares in @runs exactly the scripts it runs`, () => {
         const header = parseHeader(codeOf(set, name));
@@ -329,6 +352,54 @@ for (const set of SETS) {
           header.calls.map((call) => call.tool),
           [runToolOf(set), 'ReadResource', 'WriteResource'],
         );
+      });
+
+      it(`${name}: a failed first run stops the chain: no further run`, async () => {
+        const [first] = runs;
+        assert.ok(first !== undefined);
+        const server = new RunningServer(set, first);
+        const failed = assert.rejects(
+          runScript(codeOf(set, name), args, server),
+          (thrown: unknown) => {
+            assert.ok(thrown instanceof Error);
+            assert.ok(
+              thrown.message.includes(`"script":"${LIBRARY}${first}.js"`),
+              thrown.message,
+            );
+            return true;
+          },
+        );
+        await failed;
+        assert.deepEqual(
+          runsAsked(set, server).map(([uri]) => uri),
+          [`${LIBRARY}${first}.js`],
+        );
+        assert.equal(
+          server.calls.some((call) => call.name === 'WriteResource'),
+          false,
+        );
+      });
+
+      it(`${name}: a refused run call ends it with state refused and the refusal's words`, async () => {
+        const [first] = runs;
+        assert.ok(first !== undefined);
+        const server = new RunningServer(set, undefined, first);
+        const refused = assert.rejects(
+          runScript(codeOf(set, name), args, server),
+          (thrown: unknown) => {
+            assert.ok(thrown instanceof Error);
+            const prefix = 'the script failed: ';
+            assert.ok(thrown.message.startsWith(prefix), thrown.message);
+            assert.deepEqual(JSON.parse(thrown.message.slice(prefix.length)), {
+              script: `${LIBRARY}${first}.js`,
+              state: 'refused',
+              error: { message: `${first} refused in the fixture` },
+            });
+            return true;
+          },
+        );
+        await refused;
+        assert.equal(runsAsked(set, server).length, 1);
       });
 
       it(`${name}: a failed run ends it with that run's error, naming the script`, async () => {

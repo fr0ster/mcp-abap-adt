@@ -401,7 +401,7 @@ the index filled in. A run that fails ends this one with its error, naming that 
 
 ## change-impact
 
-Answers: what a change to a development touches, in one run — `corpus` from its `root`, then
+Answers: what a change to an object touches, in one run — `corpus` from its `root`, then
 `impact` on the index it answered (with `depth` where given). It answers the corpus's URIs, the
 reverse graph's (`graph_uri`), each run's counts and `runs_uri`; read the reverse graph first, then
 `excerpt` on the index for the lines the users depend on.
@@ -416,7 +416,8 @@ yourself with a larger `depth`.
 ## document-development
 
 Answers: a development documented, in one run — `development` on its `packages` (with its
-`transports` where given: compact reads no version history, so none are defaulted there), `corpus`
+`transports` where given: none are defaulted, in either set — give them to take in the standard
+sources the development modifies, counted only by a mark of one of its requests), `corpus`
 on the development it answered (its own code, its modifications and enhancements), then
 `call-graph` and `dependency-graph` on the corpus index. It answers every URI the runs gave
 (`development_uri` too), each run's counts and `runs_uri`; read the corpus overview first, then

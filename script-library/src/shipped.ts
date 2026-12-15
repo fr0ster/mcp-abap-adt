@@ -5653,8 +5653,8 @@ return {
  *   "type": "object",
  *   "description": "Documents a development: one run that runs development on its packages (with its transport requests where given), corpus on the development it answered — its own code, its modifications and enhancements —, then call-graph and dependency-graph on the index corpus answered. The excerpt step stays the caller's: next names excerpt with the index filled in.",
  *   "properties": {
- *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With packages (or beside root): the development's packages, each with its subpackages (default the root's main package; none for a standard root: SAP's packages are no development)."},
- *     "transports": {"type": "array", "items": {"type": "string"}, "description": "The development's transport requests (default those in the root's version history, where the set reads one)."}
+ *     "packages": {"type": "array", "items": {"type": "string"}, "description": "The development's packages, each with its subpackages."},
+ *     "transports": {"type": "array", "items": {"type": "string"}, "description": "The development's transport requests; none by default: give them to take in the standard sources the development modifies, which are counted only by a mark of one of its requests."}
  *   },
  *   "required": ["packages"]
  * }
@@ -5818,8 +5818,8 @@ if (!Array.isArray(args.packages) || args.packages.length === 0) {
   throw new Error('packages: a list of at least one package is required');
 }
 
-// The transports only where given: a set that reads no version history
-// (compact) has none to default to, and development defaults them itself.
+// The transports only where given: with packages and no root, development
+// defaults none (it has no version history to read), in either set.
 const development = await run('development', {
   packages: args.packages,
   ...(args.transports === undefined ? {} : { transports: args.transports }),
@@ -12644,8 +12644,8 @@ return {
  *   "type": "object",
  *   "description": "Documents a development: one run that runs development on its packages (with its transport requests where given), corpus on the development it answered — its own code, its modifications and enhancements —, then call-graph and dependency-graph on the index corpus answered. The excerpt step stays the caller's: next names excerpt with the index filled in.",
  *   "properties": {
- *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With packages (or beside root): the development's packages, each with its subpackages (default the root's main package; none for a standard root: SAP's packages are no development)."},
- *     "transports": {"type": "array", "items": {"type": "string"}, "description": "The development's transport requests (default those in the root's version history, where the set reads one)."}
+ *     "packages": {"type": "array", "items": {"type": "string"}, "description": "The development's packages, each with its subpackages."},
+ *     "transports": {"type": "array", "items": {"type": "string"}, "description": "The development's transport requests; none by default: give them to take in the standard sources the development modifies, which are counted only by a mark of one of its requests."}
  *   },
  *   "required": ["packages"]
  * }
@@ -12809,8 +12809,8 @@ if (!Array.isArray(args.packages) || args.packages.length === 0) {
   throw new Error('packages: a list of at least one package is required');
 }
 
-// The transports only where given: a set that reads no version history
-// (compact) has none to default to, and development defaults them itself.
+// The transports only where given: with packages and no root, development
+// defaults none (it has no version history to read), in either set.
 const development = await run('development', {
   packages: args.packages,
   ...(args.transports === undefined ? {} : { transports: args.transports }),
@@ -23077,7 +23077,7 @@ the index filled in. A run that fails ends this one with its error, naming that 
 
 ## change-impact
 
-Answers: what a change to a development touches, in one run — \`corpus\` from its \`root\`, then
+Answers: what a change to an object touches, in one run — \`corpus\` from its \`root\`, then
 \`impact\` on the index it answered (with \`depth\` where given). It answers the corpus's URIs, the
 reverse graph's (\`graph_uri\`), each run's counts and \`runs_uri\`; read the reverse graph first, then
 \`excerpt\` on the index for the lines the users depend on.
@@ -23092,7 +23092,8 @@ yourself with a larger \`depth\`.
 ## document-development
 
 Answers: a development documented, in one run — \`development\` on its \`packages\` (with its
-\`transports\` where given: compact reads no version history, so none are defaulted there), \`corpus\`
+\`transports\` where given: none are defaulted, in either set — give them to take in the standard
+sources the development modifies, counted only by a mark of one of its requests), \`corpus\`
 on the development it answered (its own code, its modifications and enhancements), then
 \`call-graph\` and \`dependency-graph\` on the corpus index. It answers every URI the runs gave
 (\`development_uri\` too), each run's counts and \`runs_uri\`; read the corpus overview first, then

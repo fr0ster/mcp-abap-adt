@@ -28,6 +28,7 @@ import { POOL_CLOSED_WORDS } from '../InstancePool';
 import { decodeMcpName } from '../modernRoute';
 import {
   errorOfPosted,
+  jsonOfPosted,
   MODERN,
   modernHeaders,
   modernMeta,
@@ -315,6 +316,20 @@ describe('batches and methods', () => {
       message: 'batches are not served on the 2026-07-28 era',
     });
   });
+
+  for (const method of ['no/such-method', 'subscriptions/listen']) {
+    it(`${method}: 404 with -32601, as the binding requires of a method the server does not implement`, async () => {
+      const s = await standWith();
+      const body = modern(method);
+      const posted = await post(s.url, body, {
+        ...basicHeaders(s.standIn.url),
+        ...modernHeaders(method),
+      });
+      assert.equal(posted.status, 404, posted.text);
+      assert.equal(jsonOfPosted(posted).id, body.id);
+      assert.equal(errorOfPosted(posted).code, -32601);
+    });
+  }
 
   it('GET: 405', async () => {
     const s = await standWith();

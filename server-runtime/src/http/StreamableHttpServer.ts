@@ -315,6 +315,19 @@ function errorAnswer(
   return { jsonrpc: '2.0', id, error };
 }
 
+/**
+ * The HTTP status of a modern answer: the 2026-07-28 binding answers a
+ * method the server does not implement `404 Not Found` with `-32601`
+ * ("If the server does not implement the requested RPC method, it MUST
+ * respond with 404 Not Found and a JSON-RPC error with code -32601");
+ * every other answer `200`.
+ */
+function modernStatusOf(answer: JSONRPCMessage): 200 | 404 {
+  return 'error' in answer && answer.error.code === ErrorCode.MethodNotFound
+    ? 404
+    : 200;
+}
+
 /** The body's request id, when it is one JSON-RPC can carry. */
 function requestIdOf(body: JsonValue | undefined): RequestId | null {
   const id = jsonAt(body, 'id');
@@ -839,7 +852,7 @@ export class StreamableHttpServer extends BaseMcpServer {
         },
       );
       if (res.destroyed) return;
-      if (answer !== undefined) res.status(200).json(answer);
+      if (answer !== undefined) res.status(modernStatusOf(answer)).json(answer);
       else if (!isRequest) res.status(202).end();
       else res.status(500).send(UNANSWERED_WORDS);
     } finally {

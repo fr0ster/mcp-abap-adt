@@ -147,8 +147,16 @@ the compact binaries), so their code never enters its context.
 
 | URI | What it holds |
 |---|---|
-| `mcp-abap://library/<group>` | The group's catalog: its use text and, for each script this server lets the caller run, its URI, summary, args, result, the tools it calls and an example run. `ListResources({ query: "library" })` lists the catalogs. |
-| `mcp-abap://library/<group>/<name>.js` | A script, in the server's set: core and tiny get its core version, compact its compact one. Run it by this URI; it is not listed. |
+| `mcp-abap://library/<group>` | The group's catalog, generated from the scripts' headers: its use text and, for each script this server lets the caller run, its URI, its interface on one line, what it does, its args with their types, what it returns (or that it returns nothing), the tools it calls and an example run. |
+| `mcp-abap://library/<group>/<name>.js` | A script, in the server's set: core and tiny get its core version, compact its compact one. Run it by this URI. It is listed with its interface on one line as its description. |
+
+`ListResources({ query: "library" })` lists each catalog and then each script of its group, the
+script described by its interface on one line, `name(args: types) → what it returns` — for example
+`excerpt(index: string, take: { unit?, include?, from?, to?, pattern? }[], format?: "json"|"lines")
+→ Takes excerpts … Returns the URI of the excerpts, with counts; stores them in a session resource.`
+The model calls a script right from that line alone; it never needs the script's code. The line
+comes from the script's typed header ([Script runs](SCRIPT_RUNS.md#a-scripts-typed-header)), and
+`RunScript` checks a run's `args` against the header's input schema before it starts.
 
 A script is shown only where every tool it calls is a tool scripts may call on this server, and
 where it can be run by its URI ([Access restrictions](ACCESS_RESTRICTIONS.md#script-library)). Every
@@ -160,13 +168,15 @@ which holds the scripts of the workaround guides. Today `analytics` and `workaro
 
 ### What a script answers
 
-A library script hands its result over through resources: it stores what it reads and finds in session resources and answers only `stored_in` (one sentence: "Stored in N resources of this session; read <URI> first."), `resources`
-(each resource it wrote, `{ uri, holds }`, `holds` one line saying what it holds), `next` (the steps
-that read on: `{ read: <uri>, for }`, or `{ run: <script URI>, args, for }` with the arguments
-ready) and the data the next step needs — counts, the URIs a chain passes on, a workaround's route
-and helper class. A result of any size goes to a
-resource; no limit of ours applies. The scripts guide says the same to the model, and the
-library's unit tests check every shipped script's answer against it
+Each script answers what its header declares, said in its description and in its catalog block: a
+script may store resources, return a plain value, or return nothing. The analytics and workaround
+scripts shipped today store what they read in session resources and answer `stored_in` (one
+sentence: "Stored in N resources of this session; read <URI> first."), `resources` (each resource it
+wrote, `{ uri, holds }`, its URI always in the answer's text), `next` (the steps that read on:
+`{ read: <uri>, for }`, or `{ run: <script URI>, args, for }` with the arguments ready) and the data
+the next step needs — counts, the URIs a chain passes on, a workaround's route and helper class. A
+result of any size goes to a resource; no limit of ours applies. The library's unit tests check
+every run of a shipped script against its header
 ([the library README](../../script-library/README.md#what-a-script-answers)).
 
 ### analytics

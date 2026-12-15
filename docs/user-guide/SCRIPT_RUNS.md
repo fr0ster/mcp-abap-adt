@@ -506,6 +506,70 @@ Precisely:
   settled and nothing is left to run or to answer, the run ends.
 - Jobs and calls the value's conversion schedules (its getters, `toJSON`) are discarded.
 
+### A script's typed header
+
+A script may declare its interface in a typed header: a `/** … */` block at the very top of the
+script whose tags the server reads by plain code. One header is the one source of what the script
+takes and returns; the server surfaces it, so a model calling the script never needs its code.
+
+```js
+/**
+ * @script word-stats
+ * @description Counts the words of a text. Returns the count and the most frequent
+ * words; stores nothing.
+ * @input {
+ *   "type": "object",
+ *   "properties": {
+ *     "text": {"type": "string", "description": "The text whose words are counted."},
+ *     "letter_case": {"enum": ["fold", "keep"], "description": "Whether case is folded."}
+ *   },
+ *   "required": ["text", "letter_case"]
+ * }
+ * @output {
+ *   "type": "object",
+ *   "properties": {"words": {"type": "integer"}, "top": {"type": "array"}},
+ *   "required": ["words"]
+ * }
+ */
+const words = args.text.split(' ');
+return { words: words.length, top: [] };
+```
+
+| Tag | |
+|---|---|
+| `@script <name>` | The script's name: letters, digits, `-` and `_`. It marks the block as a typed header. |
+| `@description` | In words: what the script returns and whether it stores resources — or that it returns nothing. Lines that are not a tag continue it; it is read as one line. Required. |
+| `@input <JSON Schema>` | What `args` must be, an object schema (`"type": "object"`). Its JSON may run over several lines, up to the next tag, an empty line or the end of the block. Required. |
+| `@output <JSON Schema>` | What the script returns. Absent: it returns nothing. |
+
+The schemas take `type` (`string`, `number`, `integer`, `boolean`, `object`, `array`, `null`, or a
+list of them), `enum`, `properties`, `required`, `additionalProperties` (`true` or `false`), `items`
+and `anyOf`, with the annotations `description`, `title`, `default` and `examples`; any other
+keyword makes the header unreadable, so no constraint is declared that the server would not check.
+`anyOf` of `{"required": [...]}` alternatives says which args must be given instead of one another.
+Each line's leading `*` and white space are dropped, and the block ends at the first `*/`, so its
+text never holds one. Other tags (`@calls`, …) are kept for whoever reads them.
+
+What the server does with it:
+
+- **`WriteScript`** (and `WriteResource` with `kind: script`) keeps the script with its interface on
+  one line as its description, `name(args: types) → description` — each arg with its type, an
+  enum's values, `?` after an optional one, `give a, or b` for alternatives —, and a given
+  `description` after it. `ListResources` shows that line. A typed header that cannot be read
+  refuses the write, `script_header_invalid`, naming each problem.
+- **`RunScript` and `RunScripts`** (compact `HandlerScriptRun`, `HandlerScriptRuns`), a script's own
+  `RunScript` included, check the run's `args` against `@input` before anything starts, the
+  script given inline or by `script_uri`. Args that break it are refused `script_args_invalid`,
+  the words naming each missing or invalid field (`args.text: required`,
+  `args.letter_case: must be one of "fold", "keep"`; `runs[1].args…` for an item, which refuses the
+  whole call) and quoting the input the script takes. A typed header that cannot be read is
+  `script_header_invalid`. `@output` is not checked at run time: it is the script's declaration.
+- A script without a typed header — no leading block, or a block without `@script` — runs
+  unchecked, as before.
+
+The script library's scripts all carry one
+([the library README](../../script-library/README.md#the-header)).
+
 ### Which tools a script may call
 
 Every tool this session offers, by the names and arguments its schema states, **except**:

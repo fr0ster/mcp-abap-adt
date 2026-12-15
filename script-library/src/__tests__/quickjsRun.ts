@@ -246,3 +246,71 @@ export function overlapOnDistinctKeys(
     ),
   );
 }
+
+/** A recorded call: its tool, args, session key and logical start and end. */
+interface Timed {
+  readonly name: string;
+  readonly args: JsonValue;
+  readonly session: number;
+  readonly start: number;
+  readonly end: number;
+}
+
+/**
+ * Whether a call `first` picks and a call `second` picks were in flight
+ * together on distinct keys: one started before the other ended, both ways.
+ */
+export function inFlightTogether(
+  calls: readonly Timed[],
+  first: (call: Timed) => boolean,
+  second: (call: Timed) => boolean,
+): boolean {
+  return calls.some(
+    (a) =>
+      first(a) &&
+      calls.some(
+        (b) =>
+          b !== a &&
+          second(b) &&
+          a.session !== b.session &&
+          a.start < b.end &&
+          b.start < a.end,
+      ),
+  );
+}
+
+/** A resource as the fake keeps it: its text and description. */
+interface Held {
+  readonly text: string;
+  readonly description: string | undefined;
+}
+
+/**
+ * `value` as text with every URI of `resources` replaced by
+ * `<description>`: two runs that wrote the same resources in another
+ * order — so under other URIs — read the same.
+ */
+export function canonical(
+  resources: ReadonlyMap<string, Held>,
+  value: JsonValue | string | undefined,
+): string {
+  let text = typeof value === 'string' ? value : JSON.stringify(value);
+  // The longest URI first: fixture-1 is a prefix of fixture-12.
+  const uris = [...resources.keys()].sort((a, b) => b.length - a.length);
+  for (const uri of uris) {
+    text = text.split(uri).join(`<${resources.get(uri)?.description ?? '?'}>`);
+  }
+  return text;
+}
+
+/** Every resource of `resources`, canonical: its description and text, sorted. */
+export function canonicalResources(
+  resources: ReadonlyMap<string, Held>,
+): string[] {
+  return [...resources.values()]
+    .map(
+      (resource) =>
+        `${resource.description ?? '?'}\n${canonical(resources, resource.text)}`,
+    )
+    .sort();
+}

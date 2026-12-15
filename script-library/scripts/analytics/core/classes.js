@@ -487,25 +487,49 @@ function packageOf(xml) {
   return attribute(xml.slice(at), 'adtcore:name');
 }
 
-const read = await inLanes(classNames, async (name, key) => {
+/** Runs `read()`: { value } with its answer, or { error } with what it threw. */
+async function settled(read) {
   try {
-    const metadata = await readMetadata(name, key);
-    const parts = await readParts('CLAS', name, key);
-    const texts = {};
-    const gaps = [];
-    for (const [kind, readInclude] of Object.entries(INCLUDE_READS)) {
-      try {
-        texts[kind] = linesOf(await readInclude(name, key));
-      } catch (error) {
-        // A class without the include: SAP answers 404, and there is nothing to read.
-        texts[kind] = [];
-        if (!isNotFound(error)) gaps.push(`${INCLUDE_LABELS[kind]}: not read (${sapWords(error)})`);
-      }
-    }
-    return { name, metadata, elements: parts.elements ?? [], texts, gaps };
+    return { value: await read() };
   } catch (error) {
-    return { name, failed: sapWords(error) };
+    return { error };
   }
+}
+
+// A class's reads — its metadata, its outline and its five includes — need
+// nothing of each other: they go over the session keys as (class, read)
+// pairs, not one class per key, and are put together per class in this
+// order, whatever order they end in.
+const CLASS_READS = [
+  ['metadata', readMetadata],
+  ['parts', (name, key) => readParts('CLAS', name, key)],
+  ...Object.entries(INCLUDE_READS),
+];
+const classReads = await inLanes(
+  classNames.flatMap((name) => CLASS_READS.map(([, readOne]) => ({ name, readOne }))),
+  ({ name, readOne }, key) => settled(() => readOne(name, key)),
+);
+const read = classNames.map((name, at) => {
+  const answers = {};
+  CLASS_READS.forEach(([what], index) => {
+    answers[what] = classReads[at * CLASS_READS.length + index];
+  });
+  // The metadata, then the outline: the first that failed is the class's failure.
+  const failed = [answers.metadata, answers.parts].find((answer) => 'error' in answer);
+  if (failed !== undefined) return { name, failed: sapWords(failed.error) };
+  const texts = {};
+  const gaps = [];
+  for (const kind of Object.keys(INCLUDE_READS)) {
+    const answer = answers[kind];
+    if ('error' in answer) {
+      // A class without the include: SAP answers 404, and there is nothing to read.
+      texts[kind] = [];
+      if (!isNotFound(answer.error)) gaps.push(`${INCLUDE_LABELS[kind]}: not read (${sapWords(answer.error)})`);
+    } else {
+      texts[kind] = linesOf(answer.value);
+    }
+  }
+  return { name, metadata: answers.metadata.value, elements: answers.parts.value.elements ?? [], texts, gaps };
 });
 const classes = read.filter((each) => each.failed === undefined);
 const notRead = read.filter((each) => each.failed !== undefined).map((each) => ({ class: each.name, error: each.failed }));
@@ -521,12 +545,24 @@ const interfaceNames = [
     ),
   ),
 ];
-const interfaceList = await inLanes(interfaceNames, async (name, key) => {
+// An interface's outline and source, likewise as pairs over the keys.
+const interfaceReads = await inLanes(
+  interfaceNames.flatMap((name) => [
+    { name, readOne: (key) => readParts('INTF', name, key) },
+    { name, readOne: (key) => readInterface(name, key) },
+  ]),
+  ({ readOne }, key) => settled(() => readOne(key)),
+);
+const interfaceList = interfaceNames.map((name, at) => {
+  const parts = interfaceReads[2 * at];
+  const source = interfaceReads[2 * at + 1];
+  // The outline, then the source: the first that failed is the interface's failure.
+  const failed = [parts, source].find((answer) => 'error' in answer);
+  if (failed !== undefined) return { name, failed: sapWords(failed.error) };
   try {
-    const parts = await readParts('INTF', name, key);
-    const lines = linesOf(await readInterface(name, key));
-    const elements = (parts.elements ?? []).filter((element) => element.type !== 'INTF/OI');
-    const container = (parts.elements ?? []).find((element) => element.type === 'INTF/OI');
+    const lines = linesOf(source.value);
+    const elements = (parts.value.elements ?? []).filter((element) => element.type !== 'INTF/OI');
+    const container = (parts.value.elements ?? []).find((element) => element.type === 'INTF/OI');
     const block = container === undefined ? undefined : { first: container.first_line, last: container.last_line };
     return { name, lines, components: componentsOf(elements, lines, block, `INTF ${name}`) };
   } catch (error) {

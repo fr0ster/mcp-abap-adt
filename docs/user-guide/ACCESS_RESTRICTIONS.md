@@ -33,7 +33,7 @@ authorization, which remains the boundary (see [SECURITY.md](../../SECURITY.md))
   nothing, so one configuration fits all sixteen — except `script-only-actions`, which the four
   [tiny binaries](#the-tiny-binaries) refuse at start in every form: a shared environment that sets
   `MCP_SCRIPT_ONLY_ACTIONS` for the other binaries stops a tiny start too, so leave it out of the
-  environment a tiny binary inherits. The http and sse servers take them as start parameters of the
+  environment a tiny binary inherits. The http servers take them as start parameters of the
   process; every instance of a pooled server gets the same ones.
 
 ```yaml

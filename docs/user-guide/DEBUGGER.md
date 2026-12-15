@@ -19,9 +19,9 @@ every request of the request user — the connected SAP user unless another is n
 [What a breakpoint catches](#what-a-breakpoint-catches)):
 
 ```bash
-mcp-abap-adt            # the full server (and -http, -sse): 30 debugger tools and the debugger batch beside the rest
-mcp-abap-adt-compact    # compact (and -compact-http, -compact-sse): four debugger tools and HandlerDebugBatch beside the 29
-mcp-abap-adt-ro         # no debugger (nor -http-ro, -sse-ro, -compact-ro, -compact-http-ro, -compact-sse-ro)
+mcp-abap-adt            # the full server (and -http): 30 debugger tools and the debugger batch beside the rest
+mcp-abap-adt-compact    # compact (and -compact-http): four debugger tools and HandlerDebugBatch beside the 29
+mcp-abap-adt-ro         # no debugger (nor -http-ro, -compact-ro, -compact-http-ro)
 ```
 
 Where a breakpoint must not be possible, install a `-ro` binary. An embedder adds
@@ -52,12 +52,12 @@ is sent. An ABAP start answers the ids and the identity in force beside the hand
 (`terminal_id`, `ide_id`, `debugging_mode`, and `request_user` in user mode).
 
 **The debug session lives in a long session**, on every transport (since 26.5.1): on stdio the
-process, on SSE the client's SSE session, over Streamable HTTP the session `SessionOpen` (compact
+process, over Streamable HTTP the session `SessionOpen` (compact
 `HandlerSession` `open`) opens. Over Streamable HTTP a start — `DebugStartListener`,
 `DebugTakeOverListener`, `AmdpDebugStart`, `DebugBatchBegin`, and the compact operations that open
 the debug state without a handle — needs that long session's `state_handle`: open one first and
 start inside it; the start answers that same handle. Without one the start is refused
-`long_session_required`, nothing sent. On stdio and SSE nothing is opened: every call is inside its
+`long_session_required`, nothing sent. On stdio nothing is opened: every call is inside its
 long session.
 
 - The handle is opaque: 128 random bits, minted by the server instance that holds
@@ -91,10 +91,9 @@ instance (32 upper-case hex characters). Either can be stated instead, each on i
 own; the first found wins:
 
 1. the request headers `x-sap-debug-terminal-id` and `x-sap-debug-ide-id`
-   (`@mcp-abap-adt/http`: each request; `@mcp-abap-adt/sse`: the connection's
-   opening request);
+   (`@mcp-abap-adt/http`: each request);
 2. `SAP_DEBUG_TERMINAL_ID` and `SAP_DEBUG_IDE_ID` in the destination's own `.env`
-   — `@mcp-abap-adt/core` (stdio) only: HTTP and SSE serve no destination;
+   — `@mcp-abap-adt/core` (stdio) only: HTTP serves no destination;
 3. the same variables in the process environment.
 
 The ids are read when the instance's debugger is first used — the first debug
@@ -147,7 +146,6 @@ keep the instance:
 | Transport | Who keeps the instance |
 |---|---|
 | stdio (`@mcp-abap-adt/core`, `mcp-abap-adt`) | the process: one per client session, holding the session until it exits |
-| SSE (`@mcp-abap-adt/sse`, `mcp-abap-adt-sse`) | the SSE connection: one instance per connection, its credential from the opening `GET`'s headers; when the connection closes, the debug session is stopped |
 | Streamable HTTP (`@mcp-abap-adt/http`, `mcp-abap-adt-http`) | the server's pool of instances: each request takes the instance its `state_handle` names — the `state_handle` argument, or the `x-mcp-state-handle` header, which wins when both are sent — or a new one, and its own `x-sap-*` headers give its credential; an instance stays in the pool only while its long session (`SessionOpen`) is open, so a debug session is started inside one; a request without a handle gets an instance for that request alone. One request at a time per instance; a JSON-RPC batch carrying a `state_handle` is refused. The debug session keeps the connections it opened with the creating request's credential until it ends |
 | embedded (a `BaseMcpServer`) | the embedding host |
 
@@ -234,7 +232,7 @@ leaves a suspended debuggee held) → `stop` → `end`.
 A call of one kind is refused while the instance holds the other. A failure is the method's error
 as it is, with the operation's step (`set breakpoints`, `listen`, `attach`, `detach`, `step`,
 `step to line`, `read stack`, `read events`, …). The refusal of the other kind names `end`. Only
-`end` logs off; a debug state that is never ended closes at the idle bound (HTTP, SSE; stdio has
+`end` logs off; a debug state that is never ended closes at the idle bound (HTTP; stdio has
 none), the host's stop or the instance's close, whose cleanup also stops the listener a listen or a breakpoint left and an AMDP
 session still running.
 
@@ -246,13 +244,13 @@ stack and the variables — go to SAP in one debugger batch envelope (`POST
 same envelope carries the AMDP debugger's calls — the data preview of a table variable, a step over
 or a continue — on the AMDP session's command connection:
 
-| | Full set (`mcp-abap-adt`, `-http`, `-sse`) | Compact (`mcp-abap-adt-compact`, `-compact-http`, `-compact-sse`) |
+| | Full set (`mcp-abap-adt`, `-http`) | Compact (`mcp-abap-adt-compact`, `-compact-http`) |
 |---|---|---|
 | begin | `DebugBatchBegin` | `HandlerDebugBatch` `action: 'begin'` |
 | end | `DebugBatchEnd` | `HandlerDebugBatch` `action: 'end'` |
 | answers | `DebugBatchAnswers` (`number` or `numbers`) | `HandlerDebugBatch` `action: 'answers'` (`number` or `numbers`) |
 
-No `-ro` binary serves them. The batch is the long session's: on stdio and SSE the batch tools take
+No `-ro` binary serves them. The batch is the long session's: on stdio the batch tools take
 no `state_handle`; over Streamable HTTP, where every tool declares an optional `state_handle`
 argument, begin runs inside a long session (`SessionOpen` first; without one it is refused
 `long_session_required`), and the handle begin answers — the long session's — goes as that argument (or in the `x-mcp-state-handle` header)
@@ -684,8 +682,7 @@ ends by:
   listener stop (see [Restarting with stated ids](#restarting-with-stated-ids)) the credential
   refused ends with that refusal, nothing armed.
 - **`AmdpDebugStop`**: the AMDP part only (below).
-- **the client's close and the shutdown**: when stdio's client closes stdin, when an SSE
-  connection closes, and at the process shutdown (every transport), every ADT session the instance
+- **the client's close and the shutdown**: when stdio's client closes stdin, and at the process shutdown (every transport), every ADT session the instance
   opened — the debug session's own connections included — is logged off **at once**, and its
   running tool calls are interrupted: no stop is sent and nothing waits for a debugger call in
   flight; the logoff ends the debug session in the system.
@@ -706,7 +703,7 @@ ends by:
   The listener's stop is still owed then: the state stays held until `DebugStop`,
   the host or the idle bound. A debuggee that ends on its own ends only that
   debuggee; the session listens on.
-- **the idle bound** (Streamable HTTP and SSE only) — the project owner's one
+- **the idle bound** (Streamable HTTP only) — the project owner's one
   exception to "no timeouts": held state ends when **no tool call** has reached
   its instance for `--state-idle-minutes` (env `MCP_STATE_IDLE_MINUTES`, YAML
   `state-idle-minutes`; default 30, at least 30, at most 35791). stdio has none:

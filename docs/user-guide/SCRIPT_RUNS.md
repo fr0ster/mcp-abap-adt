@@ -20,7 +20,7 @@ exposes — a server instance, `registerOnServer()` on its own `McpServer`, or t
 | `GetScriptRun` | `HandlerScriptGet` | `handle` (optional) | reads one run by its handle; without a handle, lists your runs |
 | `StopScript` | `HandlerScriptStop` | `handle` (required) | stops a run, or discards one that has ended |
 
-Every binary serves them — full, compact and their `-ro` sets, on stdio, Streamable HTTP and SSE (the tiny binaries on stdio and Streamable HTTP; [they serve little else](#the-tiny-binaries)),
+Every binary serves them — full, compact and their `-ro` sets, on stdio and Streamable HTTP ([the tiny binaries serve little else](#the-tiny-binaries)),
 on premise and in the cloud — when the server runs on **Node 22.13 or later** (see
 [Requirements and limits](#requirements-and-limits)). `GetScriptRun` and `StopScript` are `[read-only]` in every set:
 stopping a run ends a process and logs its sessions off, it writes no object. `RunScript` is
@@ -72,14 +72,14 @@ stored resource always returns its URI; read the description back from the listi
 **Scopes.** `scope` says what a resource is:
 
 - **`session`** — every `transfer`, and a `script` or `checkpoint` when no `MCP_RESOURCE_DIR` is
-  set. Kept in memory and belongs to the long session that wrote it (on stdio the process, on
-  SSE the client's SSE session, over Streamable HTTP the session `SessionOpen` opened). Another
+  set. Kept in memory and belongs to the long session that wrote it (on stdio the process, over
+  Streamable HTTP the session `SessionOpen` opened). Another
   session's URI reads exactly as an unknown one, whatever its SAP user. It ends when you discard
   it or when its long session ends.
 - **`global`** — a `script` or `checkpoint` when the operator set `MCP_RESOURCE_DIR`. Kept on disk
   and global to the server instance: **every caller who can reach the server** reads, lists and
   discards it, from any long session. Who can reach the server is its configuration, not the
-  server's decision: on stdio one user; a local HTTP or SSE server, the machine's users; a
+  server's decision: on stdio one user; a local HTTP server, the machine's users; a
   published one, whoever it admits. It ends when a caller discards it or the operator removes
   its file.
 - **`operator`** — a file of `MCP_SCRIPT_DIR` (below): read by `ReadResource`, never listed by
@@ -120,7 +120,7 @@ bytes of its text and description together (since 26.6.0; the text alone before)
 `resource_too_large`, naming the bound and the setting.
 
 **`MCP_RESOURCE_DIR`** is recommended for stdio or a single-user container only, and advised
-against for an HTTP or SSE server reachable by several users: naming it shares the resources in
+against for an HTTP server reachable by several users: naming it shares the resources in
 it, and the authority to discard them, with every caller who can reach the server. The server
 accepts it on every transport. Point it at a private directory. At start the server creates the
 directory and its `scripts/` and `checkpoints/` subdirectories when missing (mode `0700`); each
@@ -137,7 +137,7 @@ owner and mode allow — the operator sets them —, and the files reached are t
 **Without a long session** (Streamable HTTP without a `state_handle`): `ReadResource` reaches
 global resources and operator scripts, `ListResources` and `DiscardResource` global resources
 only, and `WriteResource` and `WriteScript` are refused `long_session_required` — open a long session first
-(`SessionOpen`). On stdio and SSE every call is inside its long session.
+(`SessionOpen`). On stdio every call is inside its long session.
 
 Set `MCP_SCRIPT_DIR` to a directory managed by the server operator and place a UTF-8
 `.js` file such as `analyze.js` directly in it. Read or run it using
@@ -210,7 +210,7 @@ end — its script's, a `StopScript` from another call, its long session's end, 
 shutdown — never by a timer of the server's. A client that stops waiting for its call first stops nothing
 by that alone: the run goes on, and `GetScriptRun` reads it by the handle `GetScriptRun` without a
 handle lists. What matters is whether the client sends a **cancellation** of the waiting call
-(`notifications/cancelled`): then, on stdio and SSE, the run and its sub-runs stop; the protocol
+(`notifications/cancelled`): then, on stdio, the run and its sub-runs stop; the protocol
 sends no answer to a cancelled request. Some clients send it when their own request timeout
 expires (the MCP SDK's does), others do not. On Streamable HTTP the cancellation queues behind the call, as
 [for `RunScripts`](#cancelling). A start that fails or is stopped while starting
@@ -354,7 +354,7 @@ MCP_SCRIPT_RUNS_PARALLEL=8 mcp-abap-adt
 #### Cancelling
 
 A client's cancellation of the request (`notifications/cancelled`) stops every script of the call, running
-and queued, on stdio and SSE. The protocol sends no answer to a cancelled request, so nothing of the call is
+and queued, on stdio. The protocol sends no answer to a cancelled request, so nothing of the call is
 readable afterwards. The session's end and the host's shutdown stop its scripts the same way.
 
 - A cancellation prevents any program from being sent after the stop, but the call settles only once a
@@ -445,7 +445,7 @@ With a handle, the run as it is now:
 | Member | Present |
 |---|---|
 | `state` | always: `starting`, `running`, `finished`, `failed` or `stopped` |
-| `stopped_by` | only when `stopped`: `stop` (a `StopScript`, or a client's cancellation of the waiting `RunScript` on stdio and SSE), `session_closed`, `host_shutdown` |
+| `stopped_by` | only when `stopped`: `stop` (a `StopScript`, or a client's cancellation of the waiting `RunScript` on stdio), `session_closed`, `host_shutdown` |
 | `system` | the id of the SAP system the run's starting call reached, as SAP's `systeminformation` names it (read once per connection for its system parameters, no request of its own); absent where it named none — a script's sub-run, a host's connection without that lookup. The server's instructions say so, so a model learns the system from its first run |
 | `started_at`, `ended_at` | `ended_at` once the run ended |
 | `result` | what the script returned, when it returned a value — kept also when a stop overtook a script that had already returned |
@@ -762,7 +762,6 @@ the set's script-eligible tools (not the background-run tools; the debugger tool
 - **No prompts.** The MCP prompts ask the model to call ADT tools directly, which it cannot do here, so these
   binaries list none. The guides' use cases say how to do such work with scripts
   ([Guides and the script library](GUIDES_AND_LIBRARY.md)).
-- **No SSE binary.**
 
 ## Channels an embedder serves
 
@@ -811,7 +810,7 @@ script tools is callable from a script.
   script start one. A call beyond the depth is refused `script_nesting_depth`, naming the depth in
   effect, nothing started.
 - **Stopping reaches the whole tree.** A run stopped — `StopScript`, the client's cancel of its
-  waiting `RunScript` (stdio and SSE), its long session's end, the server's shutdown — stops its
+  waiting `RunScript` (stdio), its long session's end, the server's shutdown — stops its
   sub-runs, deepest first, and its cleanup waits for theirs.
 
 ## Debugging from a script
@@ -929,8 +928,7 @@ before reaching the end.
 
 ## Whose run, and how long it lives
 
-**A run belongs to the long session that started it** (since 26.5.1): on stdio the process, on
-SSE the client's SSE session, over Streamable HTTP the session `SessionOpen` opened (a `RunScript`
+**A run belongs to the long session that started it** (since 26.5.1): on stdio the process, over Streamable HTTP the session `SessionOpen` opened (a `RunScript`
 without its `state_handle` is refused `long_session_required`), on an application's exporter
 channels the server or entry list. Its own calls act in that session, and once the session has
 ended they are refused `state_unavailable` (`the session this run belonged to has ended`).
@@ -1017,7 +1015,7 @@ when the server's own logoff of the connection came first.
 stopped, or when its session or the server ends:
 
 - `StopScript` kills its process at once;
-- **the long session's end** — an SSE stream closing, a Streamable HTTP `SessionClose` or its
+- **the long session's end** — a Streamable HTTP `SessionClose` or its
   idle bound, an embedding application's transport close or `endSession` — stops the runs that
   session started (`session_closed`) and drops their records;
 - **the server's shutdown**, orderly or forced, kills every script process at its start
@@ -1049,7 +1047,7 @@ answer, handed to the script as it is.
 - **An installed server, not a portable build.** A [portable build](../installation/PORTABLE.md) is
   one executable: it carries no runner file and no QuickJS module on disk, so it lists no script tool
   and says the same line at start. Install the server from npm to run scripts.
-- **The script's size over HTTP.** The Streamable HTTP and SSE servers read a request body with
+- **The script's size over HTTP.** The Streamable HTTP server reads a request body with
   Express's JSON parser at its default limit, 100 KB, so a `RunScript` request larger than that is
   refused before it reaches the server — the script with its JSON encoding and the rest of the MCP
   request. This follows from Express's documented default and has not been measured here. stdio

@@ -20,7 +20,7 @@ This directory contains documentation for end users of the MCP ABAP ADT Server.
 - **Terse answers**: TSV for a list, every row answered; `detail` (`terse`, `medium`, `full`, `raw`) chooses the reading — [Answers](../../README.md#answers)
 - **Tool search**: keywords and semantic texts per tool — [Tool Search](TOOL_SEARCH.md)
 - **Guides and the script library** (new in 26.6.0): server instructions at initialize, `ListResources` with a `query`, and the protocol's own `resources/list` and `resources/read` — [Guides and the script library](GUIDES_AND_LIBRARY.md)
-- **The long session**: on stdio the process, on SSE the client's SSE session, over Streamable HTTP the session `SessionOpen` opens (one SAP session across calls by `state_handle`); the state a call creates is that session's — [`@mcp-abap-adt/http`](../../http/README.md#held-state-and-the-long-session)
+- **The long session**: on stdio the process, over Streamable HTTP the session `SessionOpen` opens (one SAP session across calls by `state_handle`); the state a call creates is that session's — [`@mcp-abap-adt/http`](../../http/README.md#held-state-and-the-long-session)
 - **Data tools, off by default**: freestyle SQL and table preview only with `--enable-data-tools` — [The data tools](../../README.md#the-data-tools-off-unless-enabled)
 - **Authentication**: basic, SNC, JWT with browser login; destinations — [Authentication](AUTHENTICATION.md)
 
@@ -55,7 +55,7 @@ SAP_USERNAME=<your ABAP user>
 SAP_PASSWORD=<your password>
 EOF
 
-# A token you hold is not served over stdio: send it in the x-sap-jwt-token header to mcp-abap-adt-http or mcp-abap-adt-sse, or create the session with mcp-auth.
+# A token you hold is not served over stdio: send it in the x-sap-jwt-token header to mcp-abap-adt-http, or create the session with mcp-auth.
 
 # stdio (for MCP clients)
 mcp-abap-adt --env-path=/path/to/<destination>.env --system-type=<onprem|cloud>
@@ -85,7 +85,7 @@ mcp-abap-adt-http --port=3000 --system-type=<onprem|cloud>
 - **[SOURCE_PARTS.md](SOURCE_PARTS.md)** - Source code in parts: `part: "size"`, `GetObjectOutline`'s views, `GetSourcePart`, `HandlerGetPartial`, the partial update (`UpdateSourcePart`, `HandlerUpdatePartial`), and their refusals
 - **[TOOL_SEARCH.md](TOOL_SEARCH.md)** - Tool search: the three texts per tool (`description`, `keywords` for BM25, `semantic` for vectors), where a client reads them
 - **[DEBUGGER.md](DEBUGGER.md)** - The debugger (the write binaries; no `-ro` one): debug sessions, the SAP ids, transports, what ends a session
-- **abapGit** - The git loop on a package, full and compact, on premise and on ABAP Cloud: the tools per system, long runs, what an import writes ([README](../../README.md#abapgit-the-git-loop-on-a-package)); git credentials bound to approved endpoints — stdio's `<name>.abapgit.yaml`, the `x-abapgit-*` headers over HTTP and SSE — for any git host over HTTPS ([AUTHENTICATION.md](AUTHENTICATION.md#abapgit-remotes-approved-endpoints)); link and pull refused under access restrictions ([ACCESS_RESTRICTIONS.md](ACCESS_RESTRICTIONS.md#abapgit))
+- **abapGit** - The git loop on a package, full and compact, on premise and on ABAP Cloud: the tools per system, long runs, what an import writes ([README](../../README.md#abapgit-the-git-loop-on-a-package)); git credentials bound to approved endpoints — stdio's `<name>.abapgit.yaml`, the `x-abapgit-*` headers over HTTP — for any git host over HTTPS ([AUTHENTICATION.md](AUTHENTICATION.md#abapgit-remotes-approved-endpoints)); link and pull refused under access restrictions ([ACCESS_RESTRICTIONS.md](ACCESS_RESTRICTIONS.md#abapgit))
 - **[ACCESS_RESTRICTIONS.md](ACCESS_RESTRICTIONS.md)** - Denied actions, allowed packages and requests, denied and allowed tables, the abapGit checks
 
 ## Getting Started
@@ -150,14 +150,13 @@ is logged off and the answer is kept for you. No default: without it the call wa
   finished run's answer. A running code run cannot be discarded: it cannot be stopped.
 
 A run belongs to the long session that started it (since 26.5.1; before, to the destination and
-SAP user): on stdio the process, on SSE the client's SSE session, over Streamable HTTP the session
+SAP user): on stdio the process, over Streamable HTTP the session
 `SessionOpen` opened — there `background: true` without its `state_handle` is refused
 `long_session_required`. Another session's handle reads as an unknown one, whatever its SAP user.
 16 runs may be **executing** at once per long session; an ended run whose answer is kept counts
 nothing. Kept answers live in the server's memory (`@mcp-abap-adt/background-runs-memory`) and end
 with their long session. An application embedding `@mcp-abap-adt/lib` keeps runs in a store of
-its own (`IBackgroundRuns`), or takes that package. The end of a long session — an SSE connection
-that closes, stdio's client closing stdin, a Streamable HTTP `SessionClose` or its idle bound —
+its own (`IBackgroundRuns`), or takes that package. The end of a long session — stdio's client closing stdin, a Streamable HTTP `SessionClose` or its idle bound —
 cuts the runs it started: their sessions are logged off at once, and their records dropped. The
 process's end (a signal) logs every run's session off at once, which cuts it. Details:
 [MIGRATION-19.0](../MIGRATION-19.0.md#every-transport-background-runs-of-the-class-and-program-runs).
@@ -200,7 +199,7 @@ the session's cookies, which act as you while the session lives: on Linux and ma
 is owner-only (`0700`, files `0600`); on Windows the directory's inherited ACL applies, so keep it
 in your own profile — and everywhere keep it out of backups and shared folders.
 
-The http and sse binaries keep no record and serve none of these tools: one such server holds
+The http binaries keep no record and serve none of these tools: one such server holds
 the sessions of many users. There, resuming a SAP session is yours to do if you hold what it
 takes; otherwise SAP ends it on its own timeout, which releases its locks. Details:
 [MIGRATION-19.0](../MIGRATION-19.0.md#stdio-leftover-sap-sessions-of-a-killed-process).
@@ -278,12 +277,6 @@ mcp-abap-adt-http [--port 3000] [--host 127.0.0.1] --system-type=<onprem|cloud>
 ```
 Credentials come only from each request's `x-sap-*` headers.
 
-### `mcp-abap-adt-sse` - HTTP+SSE (`@mcp-abap-adt/sse`)
-```bash
-mcp-abap-adt-sse [--sse-port 3001] [--sse-host 127.0.0.1] --system-type=<onprem|cloud>
-```
-Credentials come only from the `x-sap-*` headers of the `GET` that opens each SSE connection.
-
 ## Examples
 
 ### Example 1: Streamable HTTP Server on Port 8080
@@ -291,9 +284,9 @@ Credentials come only from the `x-sap-*` headers of the `GET` that opens each SS
 mcp-abap-adt-http --port=8080 --system-type=<onprem|cloud>
 ```
 
-### Example 2: SSE Server Accessible from Network
+### Example 2: Streamable HTTP Server Accessible from Network
 ```bash
-mcp-abap-adt-sse --sse-host=0.0.0.0 --sse-port=3001 --system-type=<onprem|cloud>
+mcp-abap-adt-http --host=0.0.0.0 --port=3000 --system-type=<onprem|cloud>
 ```
 
 ### Example 3: Custom Environment File (stdio)

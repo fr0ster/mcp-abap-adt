@@ -892,7 +892,7 @@ text; or, for a text asked for by its full key, `{ …, missing }`.
 
 ## On our binaries
 
-Every binary of this repository — stdio, Streamable HTTP and SSE; core, compact and tiny, their
+Every binary of this repository — stdio and Streamable HTTP; core, compact and tiny, their
 `-ro` ones included — registers the guides, and the script library unless the operator hides it:
 
 | CLI | Environment | YAML | Values |
@@ -940,14 +940,14 @@ On the stdio binaries the process is one session, and the native methods are ans
 the resources the session wrote, then the providers' entries, exactly as `ListResources` lists them.
 An embedded server serves the session's resources natively only where its host opts in.
 
-### Over Streamable HTTP and SSE: the providers only
+### Over Streamable HTTP: the providers only
 
 Over Streamable HTTP a session is named only by its `state_handle` (the long session `SessionOpen`
 opens). The server keeps no session of its own between requests, so a request that carries no
 handle reaches no session's state. The protocol's `resources/list` and `resources/read` have no
 place for a handle, so the server does not take one from them, not even from an
 `x-mcp-state-handle` header: there the native methods serve the providers' entries alone — no
-resource a session wrote, the session's or a global one. SSE does the same. The written resources
+resource a session wrote, the session's or a global one. The written resources
 stay where they always were: `ListResources` and `ReadResource` with the `state_handle`.
 
 ## For embedders

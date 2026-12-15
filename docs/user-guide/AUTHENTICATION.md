@@ -14,9 +14,9 @@ not support`).
 
 **A token you hold** (`jwt` / `none`) is not served over stdio: a `.env` stating it is refused at startup
 with `Destination "X" uses jwt / none, which this server does not support` and the hint *a token you hold
-is sent in the x-sap-jwt-token header to mcp-abap-adt-http or mcp-abap-adt-sse; for stdio, create the
-session with mcp-auth*. Send it in `x-sap-jwt-token` to `mcp-abap-adt-http` / `mcp-abap-adt-sse`
-([below](#http-and-sse-credentials-from-headers-only)), or let `mcp-auth` log in and write the session
+is sent in the x-sap-jwt-token header to mcp-abap-adt-http; for stdio, create the
+session with mcp-auth*. Send it in `x-sap-jwt-token` to `mcp-abap-adt-http`
+([below](#http-credentials-from-headers-only)), or let `mcp-auth` log in and write the session
 of a `jwt` / `authorization_code` destination.
 
 A `.env` that is a destination by itself **must state `SAP_AUTH_TYPE`** (there is no default: a `.env` with a
@@ -69,8 +69,8 @@ A process serves **one default destination**, chosen in this order:
 
 Without those there is no default destination: stdio runs inspection-only, listing the tools of the
 stated system type (`--system-type`, which inspection needs too). Destinations are served
-only by `mcp-abap-adt` (`@mcp-abap-adt/core`, stdio); `mcp-abap-adt-http` and `mcp-abap-adt-sse`
-take credentials only from `x-sap-*` headers (below). **Nothing is looked
+only by `mcp-abap-adt` (`@mcp-abap-adt/core`, stdio); `mcp-abap-adt-http`
+takes credentials only from `x-sap-*` headers (below). **Nothing is looked
 up in the working directory**: a server started inside someone else's project must not take their
 settings. A `.env` there is read only when you name it: `--env-path=./.env`.
 
@@ -145,7 +145,7 @@ Where the renewed session is written decides what a failed write means (no optio
 | a named destination, with `--unsafe` (`sessions/X.env`) or without (in memory) | is reported on stderr — `[MCP] A session write did not land: <logFields>` — **whatever `DEBUG_AUTH_LOG` says**, and the request goes on |
 
 Only a `jwt` / `authorization_code` destination writes a session; `basic` and `snc` obtain no
-session secret and are never written, and HTTP and SSE write nothing.
+session secret and are never written, and HTTP writes nothing.
 
 At shutdown a write still pending is written once more before the exit (a refresh token the
 token endpoint refused is cleared this way, so it does not come back on the next start). One
@@ -241,12 +241,12 @@ user exists only inside the system. For each request the server takes each from 
 | | *Only on an on-premise system that gives no information (no `systeminformation`, an answer without the user, an error):* | |
 | 3 | the request's `x-sap-responsible` header | the request's `x-sap-master-system` header |
 | 4 | `SAP_RESPONSIBLE` in the destination's own `.env` (stdio) | `SAP_MASTER_SYSTEM` in the destination's own `.env` (stdio) |
-| 5 | `SAP_RESPONSIBLE` in the process environment (stdio; Streamable HTTP and SSE read no process value) | `SAP_MASTER_SYSTEM` in the process environment (stdio) |
+| 5 | `SAP_RESPONSIBLE` in the process environment (stdio; Streamable HTTP reads no process value) | `SAP_MASTER_SYSTEM` in the process environment (stdio) |
 | 6 | the login: the destination's own `SAP_USERNAME` (stdio) | — left out of the request |
-| 7 | the login: `x-sap-login` of an `x-sap-url` basic connection (HTTP, SSE) | |
+| 7 | the login: `x-sap-login` of an `x-sap-url` basic connection (HTTP) | |
 | 8 | the login: the process `SAP_USERNAME` | |
 
-The headers are read per request over HTTP and from the connection's opening request over SSE. The
+The headers are read per request over HTTP. The
 destination's own `.env` (stdio) is the `--env` / `--env-path` file, or `sessions/<destination>.env`
 for a named destination (`--mcp`). The system is asked once per destination — its credentials and
 its target system; over HTTP each request's headers are a destination of their own — on the connected
@@ -291,24 +291,21 @@ sends the responsible like every other create (adt-clients 25.0.1), and is refus
 none is found — and so is a program's test include (`CreateProgramUnitTest`), whose include create
 now receives the same context.
 
-## HTTP and SSE: credentials from headers only
+## HTTP: credentials from headers only
 
-`mcp-abap-adt-http` (`@mcp-abap-adt/http`) takes credentials **only** from each request's headers,
-and `mcp-abap-adt-sse` (`@mcp-abap-adt/sse`) only from the headers of the `GET` that opens each SSE
-connection:
+`mcp-abap-adt-http` (`@mcp-abap-adt/http`) takes credentials **only** from each request's headers:
 
 - A token you hold: `x-sap-url`, `x-sap-client`, `x-sap-jwt-token` — presented as a Bearer token,
   never renewed.
 - Basic: `x-sap-url`, `x-sap-client`, `x-sap-login`, `x-sap-password`.
 
-There is no destination, no service key, no session file and no login in either: a request (HTTP)
-or an opening `GET` (SSE) without credentials is answered `400` — *this server takes credentials
+There is no destination, no service key, no session file and no login: a request
+without credentials is answered `400` — *this server takes credentials
 only from the request's headers: send x-sap-url with x-sap-jwt-token, or with x-sap-login and
-x-sap-password* — and one carrying `x-mcp-destination` (SSE: a `GET` or a `POST`) is answered `400`
+x-sap-password* — and one carrying `x-mcp-destination` is answered `400`
 — *destinations are served only by mcp-abap-adt (stdio); send x-sap-* headers*. `ping` answers
-without credentials. Each request (HTTP) or connection (SSE) builds its own credential; nothing is
-stored, shared or cached across them. Over SSE a `POST` is routed by its `sessionId` alone: its own
-`x-sap-*` headers are not read.
+without credentials. Each request builds its own credential; nothing is
+stored, shared or cached across requests.
 
 ## abapGit remotes: approved endpoints
 
@@ -364,19 +361,17 @@ whatever the host takes), and optional `aliases`:
   `x-abapgit-remote` (the URL), `x-abapgit-user` and `x-abapgit-token` — one endpoint, no alias,
   for that request only: a later request on the same `state_handle` without them sends no
   credential.
-- **SSE** (`mcp-abap-adt-sse` and its siblings): the same headers on the `GET` that opens the
-  stream, held by that stream's instance and dropped with it; a `POST`'s own headers are not read.
 - **An embedder** (`HandlerExporter` or `BaseMcpServer`, since 26.5.3): the `abapGitEndpoints` option, the
   entries of an endpoints file as objects (`url`, `user`, `token`, `aliases`), one list per
   instance — give each user an instance with theirs. Checked when the instance is created: an
   entry that cannot be an endpoint throws `ApprovedEndpointError`, naming the entry, never a value.
-  Absent: no endpoint. The `x-abapgit-*` headers are read only by the server's own HTTP and SSE
-  transports.
+  Absent: no endpoint. The `x-abapgit-*` headers are read only by the server's own HTTP
+  transport.
 - **The exporter** (`HandlerExporter` with `includeAbapGit`, since 26.5.4): the same
   `abapGitEndpoints` option, one list per exporter, for every call on its own paths — the entries
   of `getHandlerEntries()`, the tools of `registerOnServer`, and a script run's calls through
   either; checked at construction the same way. Absent: no endpoint. A remote the request context
-  carries (the exporter called inside a request of the server's own HTTP or SSE transport) replaces
+  carries (the exporter called inside a request of the server's own HTTP transport) replaces
   the list for that call, as for the embedder. A `createRegistry()`
   registry handed to a server takes that server's endpoints, not the exporter's
   ([HANDLER_EXPORTER](../architecture/HANDLER_EXPORTER.md#what-is-listed)).

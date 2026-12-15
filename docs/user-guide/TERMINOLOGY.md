@@ -9,7 +9,7 @@ A **destination** is a name for one SAP system and how to log on to it. Two kind
 - **Named** (`--mcp=TRIAL`; destinations are served only by `mcp-abap-adt`, over stdio): read field by field from `sessions/TRIAL.env` (wins) and `service-keys/TRIAL.json`, in the platform directories (`~/.config/mcp-abap-adt/` on Linux/macOS).
 - **An env file** (`--env`, `--env-path`, `MCP_ENV_PATH`): one file that states everything. Nothing is looked up in the working directory; a `.env` there is read only when named (`--env-path=./.env`).
 
-`mcp-abap-adt` (stdio) supports three authentications for a destination: basic, SNC, JWT with browser login; a JWT you hold goes in the `x-sap-jwt-token` header of `mcp-abap-adt-http` / `mcp-abap-adt-sse`. See [Authentication & Destinations](AUTHENTICATION.md).
+`mcp-abap-adt` (stdio) supports three authentications for a destination: basic, SNC, JWT with browser login; a JWT you hold goes in the `x-sap-jwt-token` header of `mcp-abap-adt-http`. See [Authentication & Destinations](AUTHENTICATION.md).
 
 ## Envelope, ADT envelope
 
@@ -25,7 +25,7 @@ A JSON file downloaded from SAP BTP. The file name becomes the destination name.
 
 ## Auth Broker
 
-The component (`@mcp-abap-adt/auth-broker` 5) that builds the credential a destination states, keeps its token current and stores it. `mcp-abap-adt` (stdio) creates one for its destination at the start, and connects then, before the MCP transport opens. The HTTP and SSE binaries have none: the credential is the request's headers.
+The component (`@mcp-abap-adt/auth-broker` 5) that builds the credential a destination states, keeps its token current and stores it. `mcp-abap-adt` (stdio) creates one for its destination at the start, and connects then, before the MCP transport opens. The HTTP binaries have none: the credential is the request's headers.
 
 ## Session
 
@@ -41,9 +41,8 @@ The protocol used between MCP client and server. Each binary is its transport (t
 
 - stdio — local process stdio: `mcp-abap-adt`, `mcp-abap-adt-ro`, `mcp-abap-adt-compact`, `mcp-abap-adt-compact-ro`
 - Streamable HTTP — HTTP POST JSON endpoint: `mcp-abap-adt-http` and its `-ro` and compact siblings
-- SSE — server-sent events + POST messages: `mcp-abap-adt-sse` and its `-ro` and compact siblings
 
 ## Headers vs .env
 
-For HTTP/SSE, SAP connection can be provided per request using headers (`x-sap-url` with `x-sap-jwt-token`, or with `x-sap-login` and `x-sap-password`). For stdio, use `.env` or `--mcp` destinations.
+For HTTP, SAP connection can be provided per request using headers (`x-sap-url` with `x-sap-jwt-token`, or with `x-sap-login` and `x-sap-password`). For stdio, use `.env` or `--mcp` destinations.
 

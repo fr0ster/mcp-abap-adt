@@ -6,12 +6,12 @@ requests do not depend on each other: reading twenty objects, locking ten, writi
 under the locks already held, unlocking them — each of these a batch of its own. One envelope
 round trip replaces many.
 
-Two forms serve it, on stdio, Streamable HTTP and SSE:
+Two forms serve it, on stdio and Streamable HTTP:
 
 | Binaries | Tools |
 |---|---|
-| `mcp-abap-adt-compact`, `-compact-http`, `-compact-sse`, and their `-ro` binaries | `HandlerBatch` with `action: 'begin' \| 'end' \| 'answers'` — batch mode, below |
-| `mcp-abap-adt`, `-http`, `-sse`, and their `-ro` binaries | `CreateReadEnvelope`, `ExecuteReadEnvelope`, `DiscardReadEnvelope`, `ListReadEnvelopes` — read envelopes, [Envelopes in the core binaries](#envelopes-in-the-core-binaries) |
+| `mcp-abap-adt-compact`, `-compact-http`, and their `-ro` binaries | `HandlerBatch` with `action: 'begin' \| 'end' \| 'answers'` — batch mode, below |
+| `mcp-abap-adt`, `-http`, and their `-ro` binaries | `CreateReadEnvelope`, `ExecuteReadEnvelope`, `DiscardReadEnvelope`, `ListReadEnvelopes` — read envelopes, [Envelopes in the core binaries](#envelopes-in-the-core-binaries) |
 
 `number` / `numbers` go with `HandlerBatch` `answers` alone. The core binaries' tools carry no
 batch-mode sentence; the reads an envelope admits carry the envelope sentence instead.
@@ -71,19 +71,18 @@ so a phase can read the lock handles of the previous one while it is being recor
 never read is left with its map: when the map is replaced or the instance ends, its call is let
 go, nothing sent for it.
 `HandlerBatch` `answers` is served while a batch is open; nothing else of the batch runs on a clock — over
-Streamable HTTP and SSE the held state's idle bound (`stateIdleMinutes`, 30 minutes by default)
+Streamable HTTP the held state's idle bound (`stateIdleMinutes`, 30 minutes by default)
 is the one clock that touches it. stdio has no idle bound: there no clock touches it, and the
 batch lasts until its `HandlerBatch` `end`, the client closing stdin, or the process's shutdown.
 
-When the server instance ends with a batch open — the client closes its connection (stdio, an SSE
-stream), the HTTP pool lets the instance go, a long session's `SessionClose`, the process shuts down — or (HTTP, SSE) the idle bound ends the
+When the server instance ends with a batch open — the client closes its connection (stdio), the HTTP pool lets the instance go, a long session's `SessionClose`, the process shuts down — or (HTTP) the idle bound ends the
 held state, the open batch is dropped: nothing recorded is sent, and the last batch's map goes
 with it. A `HandlerBatch` `end` after the idle bound is refused `batch_mode_off`, and `HandlerBatch` `answers` answers
 "no answer with that number".
 
 ## Envelopes in the core binaries
 
-The core binaries (`mcp-abap-adt`, `-http`, `-sse`, and their `-ro` binaries) batch reads by an
+The core binaries (`mcp-abap-adt`, `-http`, and their `-ro` binaries) batch reads by an
 explicit handle instead of a mode. Nothing switches into recording: a read is recorded only when
 the call names an envelope.
 
@@ -135,7 +134,7 @@ many envelopes one long session holds open (since 26.5.1; before, one server ins
 bound a create is refused `envelope_limit`, and nothing is evicted. Without it there is no bound.
 
 **Whose envelope.** A handle is valid only in the long session that created it — on stdio the
-process, on SSE the client's SSE session, over Streamable HTTP the session `SessionOpen` opened,
+process, over Streamable HTTP the session `SessionOpen` opened,
 named by its `state_handle` — and the long session alone decides (since 26.5.1): a call of the
 same session with other destination or credential headers reaches it, and 26.5.0's comparison of
 those headers is gone. Over Streamable HTTP `CreateReadEnvelope` without a long session's
@@ -147,8 +146,8 @@ execute whose connection fails before it sends gives the envelope back unchanged
 
 **Lifetime.** What an envelope recorded is held with the envelope, in its instance's held state
 (the long session over Streamable HTTP), never anywhere else. No clock of its own. An envelope ends by its execution, a discard, the instance's
-close (stdin closed, the SSE connection ended, the pool letting the instance go, `SessionClose`,
-the process's shutdown), and over Streamable HTTP and SSE the held state's idle bound
+close (stdin closed, the pool letting the instance go, `SessionClose`,
+the process's shutdown), and over Streamable HTTP the held state's idle bound
 (`stateIdleMinutes`). An open envelope is held state: over Streamable HTTP it keeps the instance
 in the pool, and every call of the envelope sends its `state_handle`. A SAP session lost and
 replaced under the same connection context leaves the envelope valid; execution sends on the
@@ -169,7 +168,7 @@ with the single-step tools:
    its handle, and a write or an unlock under it is refused, sending nothing — lock again. A
    lock number never read before the next `HandlerBatch` `end` replaces the map, and a lock batch whose
    `HandlerBatch` `end` failed, leave locks in SAP that no handle reaches: they last until that session's
-   logoff (stdio: the process's end; SSE: the connection's end; Streamable HTTP: the pooled
+   logoff (stdio: the process's end; Streamable HTTP: the pooled
    instance's end; or SAP's own
    session timeout). An unlock number is read the same way: the instance drops the handle from its
    held locks when that number is read, so an unlock number never read leaves the handle held after
@@ -587,8 +586,7 @@ all run on that one SAP session. The session tools run at once and are never rec
 communication batch and in a debugger batch alike: `SessionOpen` leaves an open batch open;
 `SessionClose` closes the instance, which drops an open batch and its answers with nothing sent
 and logs off the SAP session (which releases its locks); its answer names what was held
-(`"batch": true`). On stdio and SSE nothing is needed: the batch is the process's
-(stdio) or the connection's (SSE).
+(`"batch": true`). On stdio nothing is needed: the batch is the process's.
 
 ## Credentials and failures
 

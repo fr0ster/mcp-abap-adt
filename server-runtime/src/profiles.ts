@@ -10,16 +10,20 @@
 import {
   profilePageUri,
   profilePromptNames,
+  profilePurpose,
   SHIPPED_PROFILE_NAMES,
   shippedProfiles,
 } from '@mcp-abap-adt/guides';
 import {
+  type AccessRestrictions,
+  profileSwitchOf,
   profileToolCount,
   type ServedTools,
   type ServedTransport,
   type SetViewHost,
   setProviderView,
   type ToolProfile,
+  type ToolProfileSwitch,
   type ToolSet,
   toolProfileOf,
 } from '@mcp-abap-adt/lib/tool-set';
@@ -102,4 +106,50 @@ export function launcherProfile(
     prompts: new Set(profilePromptNames(name)),
     startPage: profilePageUri(name),
   };
+}
+
+/**
+ * `UseProfile`'s switch for a launcher: every shipped profile of the set's
+ * view and every profile of the config file, offered where the launch —
+ * `restrictions` on `toolSet`, and `start`, the start's profile — allows it
+ * whole (`profileSwitchOf`): never more than the start serves.
+ */
+export function launcherProfileSwitch(
+  settings: LauncherProfileSettings,
+  toolSet: ToolSet,
+  transport: ServedTransport,
+  served: ServedTools,
+  host: SetViewHost,
+  restrictions: AccessRestrictions,
+  start: ToolProfile | undefined,
+): ToolProfileSwitch {
+  const view = setProviderView(toolSet, transport, served, host);
+  const library =
+    settings.scriptLibrary === false ? undefined : scriptLibraryProvider();
+  const profiles = new Map<string, ToolProfile>();
+  for (const [name, grants] of shippedProfiles(view, library)) {
+    profiles.set(
+      name,
+      toolProfileOf(name, grants, () => `tool profile ${name}`),
+    );
+  }
+  for (const [name, profile] of settings.profiles ??
+    new Map<string, ToolProfile>()) {
+    profiles.set(name, profile);
+  }
+  // The start's own profile, as resolved: the one a switch returns to.
+  if (start !== undefined) profiles.set(start.name, start);
+  return profileSwitchOf(
+    toolSet,
+    transport,
+    served,
+    restrictions,
+    start,
+    profiles,
+    {
+      // A custom profile has no page: no prompt and no purpose of one.
+      prompts: (name) => new Set(profilePromptNames(name)),
+      purpose: profilePurpose,
+    },
+  );
 }

@@ -56,7 +56,13 @@ import type { IAccessChecks } from './access/accessChecks';
 import type { AccessRestrictions } from './access/accessLists';
 import { COMPACT_READ_ONLY_TOOL_NAMES } from './access/compactReadOnlyTools';
 import type { DeniedActions, ToolActionPolicy } from './access/deniedActions';
+import { NarrowedHandlerGroup } from './access/NarrowedHandlerGroup';
+import { isNarrowedEntry } from './access/narrowedEntries';
 import { accessChecksFor } from './access/packageTreeAccessChecks';
+import type {
+  SwitchedProfile,
+  ToolProfileSwitch,
+} from './access/profileSwitch';
 import { accessStartLine } from './access/startLine';
 import {
   SCRIPT_MODEL_CEILING,
@@ -66,7 +72,6 @@ import {
   toolAccess,
 } from './access/toolAccess';
 import { type ProfileGrants, toolProfileOf } from './access/toolProfile';
-
 import { CompactAbapGitHandlersGroup } from './compact/abapGit/group';
 import { CompactBackgroundRunHandlersGroup } from './compact/backgroundRuns/group';
 import { CompactBatchHandlersGroup } from './compact/batch/group';
@@ -93,6 +98,7 @@ import {
   type ServedTransport,
   type TinyKind,
 } from './config/binaries';
+import { BaseHandlerGroup } from './handlers/base/BaseHandlerGroup.js';
 import { AbapGitHandlersGroup } from './handlers/groups/AbapGitHandlersGroup.js';
 import { BackgroundRunHandlersGroup } from './handlers/groups/BackgroundRunHandlersGroup.js';
 import { DataHandlersGroup } from './handlers/groups/DataHandlersGroup.js';
@@ -133,6 +139,9 @@ import {
 } from './state/stateHandleArgument';
 import { statedCodeRuns, statedSystemKind } from './systemKind';
 
+export type { AccessRestrictions } from './access/accessLists';
+export type { ToolProfileSwitch } from './access/profileSwitch';
+export { USE_PROFILE } from './access/profileSwitch';
 export {
   BINARIES,
   type Binary,
@@ -1032,4 +1041,94 @@ export function profileToolCount(
       (group) => group.getHandlers().map((entry) => entry.toolDefinition.name),
     ),
   ).size;
+}
+
+/**
+ * `UseProfile`'s switch for a launcher serving `toolSet` on `transport`
+ * under `restrictions` and `start` (the start's profile, if any): the
+ * launch bound is what the start's registry serves the model — the set's
+ * model tools under the restrictions and the start profile (the set's model
+ * ceiling kept) —, and a switch never serves more (design §1). A profile of
+ * `profiles` is offered only where the launch allows it whole: every model
+ * tool it names under the restrictions is in the bound. Its groups are
+ * those tools — narrowed as the profile narrows them, except a tool the
+ * start already narrowed, which keeps the start's narrowing —, and its
+ * access decision is the profile's within the bound's. `pages`: each
+ * profile's page's prompts and one-line purpose.
+ */
+export function profileSwitchOf(
+  toolSet: ToolSet,
+  transport: ServedTransport,
+  served: ServedTools,
+  restrictions: AccessRestrictions,
+  start: ToolProfile | undefined,
+  profiles: ReadonlyMap<string, ToolProfile>,
+  pages: {
+    readonly prompts: (name: string) => ReadonlySet<string>;
+    readonly purpose: (name: string) => string | undefined;
+  },
+): ToolProfileSwitch {
+  const bound = registryOf(
+    toolSet,
+    transport,
+    served,
+    restrictions.deniedActions,
+    restrictions,
+    start === undefined ? undefined : { profile: start },
+  );
+  const boundMay = bound.accessMay();
+  const boundEntries = new Map<string, HandlerEntry>(
+    bound
+      .getHandlerGroups()
+      .flatMap((group) => group.getHandlers())
+      .map((entry) => [entry.toolDefinition.name, entry]),
+  );
+  const offered = new Map<string, SwitchedProfile>();
+  for (const [name, profile] of profiles) {
+    const registry = registryOf(
+      toolSet,
+      transport,
+      served,
+      restrictions.deniedActions,
+      restrictions,
+      { profile },
+    );
+    const named = registry.getHandlerGroups();
+    const entries = named.flatMap((group) => group.getHandlers());
+    // A profile reaching past the bound is not the launch's to offer.
+    if (
+      entries.length === 0 ||
+      entries.some((entry) => !boundEntries.has(entry.toolDefinition.name))
+    ) {
+      continue;
+    }
+    // A tool the start narrowed keeps the start's narrowing.
+    const groups = named.map((group) => {
+      const own = group.getHandlers();
+      const kept = own.map((entry) => {
+        const held = boundEntries.get(entry.toolDefinition.name);
+        return held !== undefined && isNarrowedEntry(held) ? held : entry;
+      });
+      return kept.every((entry, at) => entry === own[at]) ||
+        !(group instanceof BaseHandlerGroup)
+        ? group
+        : new NarrowedHandlerGroup(group, kept);
+    });
+    const may = registry.accessMay();
+    offered.set(name, {
+      groups,
+      filterImplicit: (implicit) =>
+        registry.filterImplicitGroups?.(implicit) ?? implicit,
+      may: (caller, tool, value) =>
+        (boundMay?.(caller, tool, value) ?? true) &&
+        (may?.(caller, tool, value) ?? true),
+      prompts: pages.prompts(name),
+    });
+  }
+  return {
+    names: [...offered.keys()],
+    initial: start?.name,
+    profile: (name) => offered.get(name),
+    purpose: (name) => (offered.has(name) ? pages.purpose(name) : undefined),
+  };
 }

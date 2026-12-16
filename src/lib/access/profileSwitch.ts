@@ -1,0 +1,195 @@
+/**
+ * `UseProfile` (26.6.0, owner-approved design 2026-12-16): the model
+ * switches its own tool list to a named tool profile at run time, within
+ * what the launch allowed.
+ *
+ * The launcher hands its server a {@link ToolProfileSwitch}: the profiles a
+ * model may name — each one the launch allows whole: every tool it names
+ * under the restrictions is served by the start (its restrictions and its
+ * start profile: never more) — and, per profile, what a start with it would
+ * register for the model. The server answers `UseProfile { name }` by
+ * registering the model's tools again exactly as such a start does — the
+ * groups, the tools it adds beside them, the narrowed schemas, the guide
+ * tools from the view, the page's prompts — and sends one
+ * `notifications/tools/list_changed` where the list changed, one
+ * `notifications/prompts/list_changed` where the prompts did. A script's
+ * view is not touched: it stays what the launch gave, and `UseProfile` is
+ * not in it.
+ */
+import type { IHandlerGroup } from '../handlers/interfaces.js';
+import type { ToolAccess } from './toolAccess.js';
+
+/** The tool's name. */
+export const USE_PROFILE = 'UseProfile';
+
+/**
+ * One profile a switch may serve: what the start's registry would hold had
+ * the launch been started with it — its model groups, the filter of the
+ * groups the server adds beside them (background and script runs,
+ * resources, the guide tools) and its access decision — within the launch
+ * bound.
+ */
+export interface SwitchedProfile {
+  /** The model's groups under the profile, within the bound. */
+  readonly groups: readonly IHandlerGroup[];
+  /** The model's filter of the groups the server adds (`filterImplicitGroups` of its registry). */
+  filterImplicit(groups: IHandlerGroup[]): IHandlerGroup[];
+  /** The model's access decision under it, within the bound's (`ToolAccess.may`). */
+  readonly may: ToolAccess['may'] | undefined;
+  /** The provider prompts listed under it: its page's; none for a profile with no page. */
+  readonly prompts: ReadonlySet<string>;
+}
+
+/** What a launcher hands its server for `UseProfile`. */
+export interface ToolProfileSwitch {
+  /** The profiles a model may name, in the order listed. */
+  readonly names: readonly string[];
+  /** The profile the start serves; `undefined`: none (the whole bound). */
+  readonly initial: string | undefined;
+  /** The profile `name`; `undefined` for a name not in `names`. */
+  profile(name: string): SwitchedProfile | undefined;
+  /**
+   * The one-line purpose of `name`, from its guide page (title and index
+   * line); `undefined` for a profile with no page (the config file's own).
+   */
+  purpose(name: string): string | undefined;
+}
+
+/** The prompt paired with `UseProfile`: the agent proposes profiles, the user chooses. */
+export const CHOOSE_PROFILE = 'choose-profile';
+
+/** The `choose-profile` prompt's description. */
+export const CHOOSE_PROFILE_DESCRIPTION =
+  'Choose a tool profile with the user — by group, or from the task already discussed — then switch to it with UseProfile.';
+
+/** The group a profile is listed under: its name's first segment, else the configuration's own. */
+function groupOf(name: string): string {
+  const slash = name.indexOf('/');
+  return slash > 0 ? name.slice(0, slash) : "this server's configuration";
+}
+
+/**
+ * The text of `choose-profile` (no argument: the agent works from the
+ * conversation): the profiles `profiles` offers — exactly those `UseProfile`
+ * can switch to, never one outside the start's bound —, grouped by their
+ * name's first segment, each with its page's purpose; and how to choose with
+ * the user — ask the group when no task was given, else offer two or three
+ * that fit, always with "something else", and switch only once the user has
+ * chosen.
+ */
+export function chooseProfileText(
+  profiles: Pick<ToolProfileSwitch, 'names' | 'initial' | 'purpose'>,
+  routes: SwitchRoutes,
+): string {
+  const groups = new Map<string, string[]>();
+  for (const name of profiles.names) {
+    const purpose = profiles.purpose(name);
+    const line =
+      purpose === undefined ? `- \`${name}\`` : `- \`${name}\` — ${purpose}`;
+    const group = groupOf(name);
+    const lines = groups.get(group);
+    if (lines === undefined) groups.set(group, [line]);
+    else lines.push(line);
+  }
+  const listed = [...groups].flatMap(([group, lines]) => [
+    '',
+    `${group}:`,
+    ...lines,
+  ]);
+  const names = [...groups.keys()].join(', ');
+  return [
+    `The tool profiles this server can switch your tools to with the UseProfile tool — the only names it takes${profiles.initial === undefined ? '' : `; served at the start: \`${profiles.initial}\``} —, by group:`,
+    ...listed,
+    '',
+    'Choose one with the user, working from this conversation:',
+    `- If the user has not yet said what they want to do: ask which group fits their work (${names}), then offer the profiles of that group.`,
+    "- If the user's task is already in the conversation: pick the group yourself and offer the two or three profiles that fit it best, each with one line on why.",
+    '- Every offer ends with one more choice: "something else — describe it, or let\'s discuss", since your guess may be wrong. When the user describes something else, propose again from the list above.',
+    '- Then stop and wait for the answer. Call UseProfile only after the user has chosen a profile, never before; then carry on with the task with the tools it gives you.',
+    `- UseProfile answers the tools served now. ${notReloadedWords(undefined, routes)}`,
+  ].join('\n');
+}
+
+/** The tool's description: what it does, and the profiles it takes. */
+export function useProfileDescription(names: readonly string[]): string {
+  return [
+    'Switch the tools you are served to one named tool profile (a use case or workaround of the guides): the tools of that profile become available and the others of this server are hidden, never more than this server was started with. Answers the tools served now. Agree the profile with the user first (the choose-profile prompt).',
+    `Profiles: ${names.join(', ')}.`,
+  ].join(' ');
+}
+
+/** The `name` argument's description. */
+export const USE_PROFILE_NAME_WORDS = 'The tool profile to switch to.';
+
+/**
+ * The routes the words of a switch may name (owner, 2026-12-16: never a
+ * route to something switched off): the model's run tool, where it is
+ * served, and whether `FindTool` is.
+ */
+export interface SwitchRoutes {
+  /** The model's run tool (`RunScript`, compact `HandlerScriptRun`); `undefined`: none served. */
+  readonly runTool: string | undefined;
+  /** Whether the model is served `FindTool`, which follows the switch. */
+  readonly findTool: boolean;
+}
+
+/**
+ * What to do when the client did not reload its tool list after a switch
+ * to `profile` (`undefined`: the profile chosen): call the tools in a
+ * script — a script's view is the launch's, not the profile's, so they are
+ * reachable there — where the model is served a run tool, else start the
+ * server with the profile; and `FindTool`, where served, to see the set.
+ */
+export function notReloadedWords(
+  profile: string | undefined,
+  routes: SwitchRoutes,
+): string {
+  const option =
+    profile === undefined ? '--profile <name>' : `--profile ${profile}`;
+  const remedy =
+    routes.runTool === undefined
+      ? `start the server with ${option}`
+      : `call them inside a script with mcp.call (${routes.runTool}: a script reaches every tool this server was started with, whatever the profile), or start the server with ${option}`;
+  return [
+    `If these tools are not among your tools, your client did not reload its tool list: ${remedy}.`,
+    ...(routes.findTool
+      ? ['FindTool follows the switch: use it to see the tools served now.']
+      : []),
+  ].join(' ');
+}
+
+/** What `UseProfile` answers for a switch. */
+export interface UseProfileAnswer {
+  readonly profile: string;
+  readonly tools: readonly string[];
+  readonly if_not_offered: string;
+}
+
+/**
+ * What `UseProfile` answers for a switch to `profile`: the tools served now,
+ * and what to do when the client did not reload its tool list
+ * (`notReloadedWords`).
+ */
+export function useProfileAnswer(
+  profile: string,
+  tools: readonly string[],
+  routes: SwitchRoutes,
+): UseProfileAnswer {
+  return {
+    profile,
+    tools,
+    if_not_offered: notReloadedWords(profile, routes),
+  };
+}
+
+/** The words of a name `UseProfile` does not take. */
+export function unknownProfileWords(name: string): string {
+  return `no tool profile "${name}" on this server`;
+}
+
+/**
+ * The words of `UseProfile` on Streamable HTTP outside a long session: the
+ * switch lives with the long session, by its `state_handle`.
+ */
+export const SWITCH_NEEDS_LONG_SESSION_WORDS =
+  'a tool profile switch on Streamable HTTP lives in a long session: open one first (SessionOpen, or HandlerSession with action open) and pass its state_handle with UseProfile and with every later request';

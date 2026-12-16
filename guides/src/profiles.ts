@@ -381,6 +381,17 @@ export function profilePageUri(name: string): string | undefined {
 }
 
 /**
+ * The one-line purpose of the shipped profile `name` (the
+ * `choose-profile` prompt): its page's title and index line, as the page
+ * states them. `undefined` for any other name.
+ */
+export function profilePurpose(name: string): string | undefined {
+  const each = PROFILE_PAGES.find((page) => page.name === name);
+  if (each === undefined) return undefined;
+  return `${each.page.title}: ${each.page.summary}`;
+}
+
+/**
  * The prompts of the shipped profile `name`: its page's prompt rows, both
  * subgroups (the set lists those it serves). Empty for any other name.
  */

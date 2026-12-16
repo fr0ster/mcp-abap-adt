@@ -28,6 +28,7 @@ export {
   type ProfileGrants,
   profilePageUri,
   profilePromptNames,
+  profilePurpose,
   SHIPPED_PROFILE_NAMES,
   shippedProfiles,
 } from './profiles.js';

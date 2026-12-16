@@ -11,6 +11,8 @@
  * Runs in the unit suite: nothing leaves the process.
  */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { offersValue, type ProviderView } from '@mcp-abap-adt/lib/embeddable';
 import {
@@ -20,6 +22,7 @@ import {
   tinyToolSet,
 } from '@mcp-abap-adt/lib/tool-set';
 import { scriptLibraryProvider } from '../../../script-library/src/provider';
+import { repositoryRoot } from '../../../src/__tests__/helpers/repoRoot';
 import {
   parseAllowedEntry,
   parseScriptOnlyEntry,
@@ -326,5 +329,33 @@ describe('the shipped tool profiles', () => {
       ['workaround-class-enhancement', 'workaround-class-enhancement-script'],
     );
     assert.deepEqual([...profilePromptNames('mine')], []);
+  });
+});
+
+describe('ACCESS_RESTRICTIONS.md lists the shipped profiles', () => {
+  it('a row per profile, with the sets each is shipped on', async () => {
+    const doc = readFileSync(
+      join(repositoryRoot(__dirname), 'docs/user-guide/ACCESS_RESTRICTIONS.md'),
+      'utf8',
+    );
+    const rows = new Map<string, readonly string[]>();
+    for (const line of doc.split('\n')) {
+      if (!line.startsWith('| `') || !line.includes('/')) continue;
+      const cells = line.split('|').map((cell) => cell.trim());
+      const name = cells[1]?.slice(1, -1);
+      if (name === undefined || !SHIPPED_PROFILE_NAMES.includes(name)) continue;
+      rows.set(name, cells.slice(3, 6));
+    }
+    assert.deepEqual([...rows.keys()], [...SHIPPED_PROFILE_NAMES]);
+    const shippedOn = await Promise.all(
+      SETS.map(async ([, set]) => shippedProfiles(await viewOf(set), library)),
+    );
+    for (const name of SHIPPED_PROFILE_NAMES) {
+      assert.deepEqual(
+        rows.get(name),
+        shippedOn.map((profiles) => (profiles.has(name) ? 'yes' : '—')),
+        name,
+      );
+    }
   });
 });

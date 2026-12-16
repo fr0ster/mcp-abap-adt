@@ -107,7 +107,18 @@ task's use case (`explain-report`, `change-impact`, the others in the index) and
 is served, the analytics catalog — then where the index is, with its layers, and that the `scripts`
 guide names the way to work. The library adds the analysis chain where it holds its scripts:
 `corpus.js` from the object as its `root`, then `call-graph.js` and `dependency-graph.js` on the
-corpus index, then `excerpt.js` for the lines.
+corpus index, then `excerpt.js` for the lines. Where the model is served no run tool (`RunScript`,
+compact `HandlerScriptRun`: denied, outside an allow list or a profile, or no script runs at all), the
+instructions name no run, no library catalog and no `scripts` guide, and the library adds no line
+(owner, 2026-12-16: never a route or a tool for something switched off).
+
+**A profile per page.** Every use case and every workaround page is also a shipped tool profile, named
+`<group>/<page>` (`analytics/explain-report`, `workaround/class-enhancement`), on core, compact and
+tiny: `--profile <name>` serves only the tools that page names (its tool links, the tools of the
+hints and workarounds it links, on compact by value), the guide and resource tools and, where the
+page has a scripts route, the run tools with what its library scripts call. Under a profile the
+instructions start from that page and the prompt catalog lists only its prompts
+([Tool profiles](ACCESS_RESTRICTIONS.md#tool-profiles)).
 
 ## The guide tools: FindGuide, ReadGuide, FindTool
 

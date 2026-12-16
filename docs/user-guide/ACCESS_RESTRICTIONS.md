@@ -702,6 +702,83 @@ Model sees (`mcp-abap-adt-tiny`, stdio): the nine tools above, exactly. Scripts 
 tool except the `Delete*` tools other than `DeleteClass`. See
 [Script runs](SCRIPT_RUNS.md#the-tiny-binaries).
 
+## Tool profiles
+
+A tool profile serves only the tools one use case needs: `tools/list` carries a fraction of the set (core
+`analytics/explain-report`: 104 of 309 tools; compact: 22 of 52, measured on stdio and Streamable HTTP,
+2026-12-16). One profile at a time, fixed at start:
+
+| Setting | CLI | Environment | YAML (`--conf`) |
+|---|---|---|---|
+| The profile served | `--profile` | `MCP_PROFILE` | `profile` |
+| The config file's own profiles | — | — | `profiles` |
+
+**It only narrows.** The served set is (set ∩ profile) under the ordinary restrictions: a tool, a value or a row is
+served where the binary's set, the profile and `restrictions` all serve it. A tool `deny-actions` names stays denied, an
+`allow-actions` list beside a profile serves what both allow (never the union), and the package, request and table
+lists still apply. The model ceiling of a tiny binary still holds.
+
+A profile is a name and three lists in the grammar of their `restrictions` lists — `allow-actions` (exact tools and
+`Tool.value` actions), `deny-actions`, `script-only-actions`; nothing named is denied:
+
+```yaml
+profiles:
+  my-reads:
+    allow-actions: [GetProgram, GetInclude, ReadResource]
+    script-only-actions: [GetSqlQuery]
+profile: my-reads
+```
+
+**The shipped profiles** — one per use-case and workaround guide page, named `<group>/<page>`, on every set — are
+derived from the page at start, never hand-listed:
+
+- the tools the page names on the set: its tool links, the tools of each tool hint it links (`program-include`,
+  `ddic`, …) and of each workaround page it links; on compact the tool with the link's value as a `Tool.value` grant
+  (`HandlerGet.PROGRAM`, never all of `HandlerGet`), the whole tool only where the link carries no value;
+- `ReadGuide`, `ListResources`, `ReadResource`;
+- where the page has a scripts route on the set (a library script or the scripts guide among its links, or a scripts
+  prompt of it): `RunScript`, `GetScriptRun`, `StopScript` (compact `HandlerScriptRun`, `HandlerScriptGet`,
+  `HandlerScriptStop`), and what its library scripts call (`@calls`, through each script they run, `@runs`) as
+  script-only, so a run of them is served;
+- on tiny, whose model calls no ABAP tool: the script-run tools, with the page's tools script-only.
+
+A page whose tools the set serves none of has no profile on that set.
+
+| Profile | Page | core | compact | tiny |
+|---|---|---|---|---|
+| `analytics/explain-report` | Explain what a program does | yes | yes | yes |
+| `analytics/change-impact` | The impact of a change | yes | yes | yes |
+| `analytics/find-usages` | Where an object is used | yes | yes | yes |
+| `analytics/document-development` | Document a development | yes | yes | yes |
+| `development/change-activate` | Change an object and activate it | yes | yes | yes |
+| `development/create-rap` | Create a RAP business object and its service | yes | yes | yes |
+| `development/run-class-or-fm` | Run a class, a report or a function module | yes | yes | yes |
+| `support/debug` | Debug running code | yes | yes | yes |
+| `support/dump-analysis` | Find why a short dump happened | yes | yes | yes |
+| `support/trace-profile` | Find where a run spends its time | yes | yes | yes |
+| `workaround/helper-class` | Run code no tool runs: a helper class | yes | yes | yes |
+| `workaround/run-sequence` | Run several function modules, reports or classes in order | yes | yes | yes |
+| `workaround/customizing` | Customizing that only standard logic answers | yes | yes | yes |
+| `workaround/logs` | Read application logs and job logs | yes | yes | yes |
+| `workaround/texts` | Read documentation, message long texts and SAPscript texts | yes | yes | yes |
+| `workaround/field-catalog` | A table's field catalog: offsets, labels, fixed values | yes | yes | yes |
+| `workaround/transport-keys` | The table keys a transport request carries | yes | yes | yes |
+| `workaround/version-history` | Read the version history ADT does not serve | yes | yes | yes |
+| `workaround/class-enhancement` | Read a class enhancement | yes | yes | yes |
+
+**Under a profile** the guides' prompt catalog lists only the profile page's prompts (its tools and scripts prompts, as
+the set serves them; none for a config-file profile); the operation prompts still follow `--tool-prompts`. The
+server's instructions start from the profile's page.
+
+**Refused at start** (`[MCP] Tool profile "<name>": <reason>; the server did not start`, exit `1`), with no fallback:
+an unknown name; a profile that leaves the binary's set no tool; a config-file profile named like a shipped one. A
+malformed entry of a config-file profile is refused like any config-file value, naming its key
+(`profiles.<name>.allow-actions (config file)`).
+
+**Embedders**: `HandlerExporter`'s `profile` option (`ToolProfile`, built with `toolProfileOf(name, { allow, deny,
+scriptOnly }, form)` from `@mcp-abap-adt/lib/handlers`) applies one the same way; the guides export
+`shippedProfiles(view, library)`, `profilePromptNames(name)` and `profilePageUri(name)`.
+
 ## Guides
 
 The guides (`mcp-abap://guide/…`, [Guides and the script library](GUIDES_AND_LIBRARY.md#the-guides))

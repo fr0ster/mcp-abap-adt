@@ -100,3 +100,19 @@ until you turn them back on.
   pass `toolPrompts: true` to keep them; the default is `false`. `prompts: false` still turns every prompt off. A plain
   registration (`HandlerExporter.registerOnServer`, `registerAllTools`) registered no prompt before and registers none
   now; `registerAbapPrompts(server, registry)` registers the operation prompts as before.
+
+## Tool profiles (new)
+
+Nothing to migrate: a server started without `--profile` serves its whole set, as before. `--profile <name>`
+(`MCP_PROFILE`, YAML `profile`) serves only what one use case needs — a shipped profile per use-case and workaround
+guide page (`analytics/explain-report`, `workaround/class-enhancement`, …) on core, compact and tiny, or one of the config
+file's own (YAML `profiles`). It only narrows: `restrictions` apply on top. See
+[Tool profiles](user-guide/ACCESS_RESTRICTIONS.md#tool-profiles).
+
+- **The instructions name no run where none is served**: a server whose model is not served the run tool (`RunScript`,
+  compact `HandlerScriptRun`) — `--deny-actions RunScript`, an allow list without it, a profile without a scripts
+  route — no longer names the run tool, the script library or the scripts guide in its `instructions`. An embedder on
+  `BaseMcpServer` gets this from `scriptRunOwner` (no owner, no run named) or states it with `instructionScope`;
+  `instructionsFor(setKind, providers, scope)` and `ResourceProvider.instructionLines(setKind, scope)` take the scope
+  (a provider's own `instructionLines` gets it as a second argument it may ignore).
+

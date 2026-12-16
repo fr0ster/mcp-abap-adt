@@ -36,8 +36,8 @@ A provider's resources are never written or discarded: `DiscardResource` of one 
 ## The guides
 
 The guides come from `@mcp-abap-adt/guides` ([its README](../../guides/README.md)). They are grouped
-in layers, and no layer repeats another: a use case links the tool hints and workarounds it builds
-on instead of saying what they say.
+in layers, and no layer repeats another: a use case names the tools of its steps and links the tool
+hints and workarounds it builds on instead of saying what they say.
 
 | URI | What it holds |
 |---|---|
@@ -48,10 +48,13 @@ on instead of saying what they say.
 | `mcp-abap://guide/usecase/<group>/<name>` | A use case, grouped like the library: `analytics` (`explain-report`, `change-impact`, `find-usages`, `document-development`), `development` (`change-activate`, `create-rap`, `run-class-or-fm`), `support` (`debug`, `dump-analysis`, `trace-profile`). |
 | `mcp-abap://guide/workaround/<name>` | A workaround for what no tool does but a script can: `helper-class`, `run-sequence`, `customizing`, `logs`, `texts`, `field-catalog`, `transport-keys`, `version-history`, `class-enhancement`. |
 
-- **A tool hint** is a short handwritten text on how to work with that object class's tools — what
-  to read in parts, what to activate together, the usual pitfalls — followed by the tools this
-  server allows for it, computed when the hint is read. On core and tiny each tool comes with the
-  first sentence of its description; a tool only a script reaches (on tiny, every SAP tool) is
+- **A tool hint** is a short handwritten text on the method for that object class — how it is
+  built, that its structure is known before it is read, that what must be understood is read whole
+  and a single unit where the question is about that unit, what to activate together, the usual
+  pitfalls; it gives no order of calls, and which tool a step takes is the use case's — followed
+  by the tools this server allows for it, computed when the hint is read. On core and tiny each
+  tool comes with the first sentence of its description, or an advice line saying what it answers
+  and how large; a tool only a script reaches (on tiny, every SAP tool) is
   shown with its call: `mcp.call('GetClass', { class_name })`. On compact a group lists the
   `Handler*` tools with that group's values of their dispatch field — `HandlerGet` in
   `program-include` with `PROGRAM`, `INCLUDE` and `PROGRAM_TEXT_ELEMENTS` —, their other dispatch

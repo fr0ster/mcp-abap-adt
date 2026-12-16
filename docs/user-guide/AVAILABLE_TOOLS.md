@@ -2153,7 +2153,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getobjectoutline-read-only-system"></a>
 #### GetObjectOutline (Read-Only / System)
-**Description:** [read-only] Reads ABAP object components and their source locations. Filters require view "parts". When view is absent and element_types is absent and element_name is absent and parent is absent, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+**Description:** [read-only] Reads ABAP object components and their source locations. Start with view "kinds" (counts by type and include) or the default outline; then read only the types you need with view "parts" and element_types, element_name or parent, which narrow the parts view. A view always answers terse, so detail applies to the default outline alone, where "medium" answers the full outline. When view is absent and element_types is absent and element_name is absent and parent is absent, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.
 
 **Source:** `src/handlers/system/readonly/handleGetObjectOutline.ts`
 
@@ -2168,7 +2168,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `object_type` (string, required, one of: `CLAS/OC`, `INTF/OI`, `PROG/P`, `PROG/I`, `FUGR/F`) - An include gives its main program or function group outline.
 - `parent` (string, optional) - Innermost enclosing element name, case ignored.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
-- `view` (string, optional, one of: `kinds`, `parts`) - Omit for standard outline; kinds counts by type and include, parts lists flat elements with addresses, refs and interfaces.
+- `view` (string, optional, one of: `kinds`, `parts`) - Omit for the standard outline. kinds: counts by type and include, the smallest answer and the first read. parts: flat elements with addresses, refs and interfaces, narrowed by element_types, element_name and parent. A view answers terse at every detail.
 
 ---
 

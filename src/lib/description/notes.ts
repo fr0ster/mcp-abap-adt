@@ -64,10 +64,15 @@ export const classLocalIncludes: Note = new Note(
   'The local definitions, local types and implementations, local macros and local test classes of the class have read tools of their own.',
 );
 
-/** GetObjectOutline: its filters narrow only the parts view. */
+/**
+ * GetObjectOutline: the smallest read first (owner, 2026-12-16) — kinds or
+ * the default outline, then parts narrowed by the filters; a view answers
+ * terse at every detail, and medium on the default outline is its full
+ * answer (`detailOf`).
+ */
 export const outlineViews: Note = new Note(
   minted,
-  'Filters require view "parts".',
+  'Start with view "kinds" (counts by type and include) or the default outline; then read only the types you need with view "parts" and element_types, element_name or parent, which narrow the parts view. A view always answers terse, so detail applies to the default outline alone, where "medium" answers the full outline.',
 );
 
 /** GetSourcePart: where to obtain its targets. */

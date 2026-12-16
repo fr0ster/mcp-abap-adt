@@ -107,7 +107,7 @@ export const USE_CASES: readonly UseCase[] = [
       },
       ...CHAIN,
       {
-        text: "Read the program's structure, then its units in parts: the events first, then what they call.",
+        text: "Read the program's structure — its counts by type and include first, then the elements of the types you need —, then its units in parts: the events first, then what they call.",
         unless: [CORPUS],
         see: [{ hint: 'program-include' }],
       },

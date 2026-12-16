@@ -65,8 +65,9 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
     names: ['GetObjectOutline', 'GetSourcePart'],
   },
   GetObjectOutline: {
-    text: 'The cheapest first read of a class, interface, program, include or function group: what it holds and where, so the next read takes only the parts you need (`GetSourcePart`).',
+    text: 'The cheapest first read of a class, interface, program, include or function group: start with view `kinds` (counts by type and include) or the default outline, then list only the types you need with view `parts` and `element_types`, `element_name` or `parent`, and read those parts (`GetSourcePart`). A view answers terse at every `detail`; `medium` on the default outline answers it whole.',
     names: ['GetSourcePart'],
+    property: 'view',
   },
   GetSourcePart: {
     text: 'Name every part a step needs in one call instead of one read per part.',

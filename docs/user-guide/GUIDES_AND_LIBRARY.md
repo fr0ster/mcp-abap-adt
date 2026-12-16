@@ -1048,7 +1048,8 @@ and no library script for something the server does not serve:
 - **a nesting depth of 0**: none of the four analytics use cases' scripts prompts (their composing
   script runs scripts by URI); the seven per-script prompts stay;
 - **`cloud`, or no system kind stated**: no `customizing`, `logs`, `texts`, `field-catalog`,
-  `transport-keys`, `version-history` or `class-enhancement` prompt (function modules checked on premise only; their
+  `transport-keys` or `version-history` prompt (function modules checked on premise only), and no
+  `class-enhancement` prompt (`TRDIR` and `READ REPORT`, checked on premise only); their
   scripts carry `@kind onprem`);
 - **a `-ro` set**: no workaround prompt (a helper class is written);
 - **tiny**: no tools prompt; a page's tool step is worded as a call inside a script of the model's

@@ -114,7 +114,8 @@ session key of its own: two sessions of one SAP user see nothing of each other's
 `SessionClose` with the handle is refused `long_session_locked` while a lock is held in the session,
 the instance's own or a running script run's (an object was locked for a change; nothing is
 stopped): `{ "error": "long_session_locked", "message": …, "locks": [ { "object_type", "object_name",
-"lock_handle" } | { "object_type", "object_name", "run" } ] }` — unlock the session's own with the tool
+"function_group_name"?, "lock_handle" } | { "object_type", "object_name", "run" } | { "run", "in_flight": true } ] }`
+(a run's lock call not answered yet counts) — unlock the session's own with the tool
 that took it, its `lock_handle` and the `state_handle`; a run's is released when the run finishes or is
 stopped. Otherwise it answers `{ "closed": true, "held": { "locks": 0, "batch": …, "envelopes": …,
 "debug_session": … } }` (`locks` always 0, kept for the shape) — what the instance held,

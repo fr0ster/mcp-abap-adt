@@ -36,10 +36,16 @@ on that instance, on its held SAP session — no new connection, no `systeminfor
 logoff between the calls; a call without it runs on a new instance. Opened with the handle of an
 open session, it answers that same handle and keeps what is held; opened without one, it is a new
 instance with a handle of its own.
-`action: 'close'` with the handle answers `{ "closed": true, "held": { "locks": …, "batch": …,
-"debug_session": … } }`, and once that answer is written the instance leaves the pool and is
-closed: every SAP session it owns is logged off, which releases the locks taken in it; an open
-batch and its recorded calls are dropped unsent; the MCP server closes. The handle then answers
+`action: 'close'` with the handle is refused `long_session_locked` while any lock is held in the
+session — its own (`HandlerLock`) or one a script run still running in it took or is taking —:
+nothing is stopped, and the answer lists each locked object (`object_type`, `object_name`,
+`function_group_name` where given) with its `lock_handle` (unlock it with `HandlerLock`
+`action: 'unlock'`, those fields and the `state_handle`) or its `run` (released when that run
+finishes or is stopped with `HandlerScriptStop`). Without a lock it answers `{ "closed": true,
+"held": { "locks": 0, "batch": …, "debug_session": … } }` (`locks` always 0, kept for the shape),
+and once that answer is written the instance leaves the pool and is closed: every script run of
+the session is stopped, every SAP session it owns is logged off; an open batch and its recorded
+calls are dropped unsent; the MCP server closes. The handle then answers
 `state is not available` at once; the close awaits each logoff's write and its answer, with no
 timer of the server's. Close without a handle, or with an unknown one, answers `state is not
 available`. A session never closed ends at the idle bound (`--state-idle-minutes`, default 30)

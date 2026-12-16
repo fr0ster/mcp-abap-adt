@@ -47,10 +47,13 @@ on every tool: over Streamable HTTP each request is served by a new instance unl
 `state_handle` of an open long session, and state (a lock, a batch, a debug session, a resource, a
 run) is created only inside one — without it such a call is refused `long_session_required`. `HandlerSession` `action: 'open'` keeps an instance and its
 SAP connection for every call that carries the `state_handle` it answers (no new connection, no
-logoff between the calls); `action: 'close'` with that handle answers what the instance held
-(`{ "closed": true, "held": { "locks", "batch", "debug_session" } }`), then logs off every SAP
-session the instance owns — which releases its locks —, drops an open batch unsent, and discards
-its session resources and runs; the handle
+logoff between the calls); `action: 'close'` with that handle is refused `long_session_locked`
+while any lock is held in the session — its own or a running script run's —, listing each locked
+object with its `lock_handle` (unlock it with `HandlerLock` `action: 'unlock'`) or its `run`
+(released when the run finishes or is stopped with `HandlerScriptStop`); nothing is stopped.
+Without a lock it answers what the instance held (`{ "closed": true, "held": { "locks": 0,
+"batch", "debug_session" } }`), then stops the session's script runs, logs off every SAP session
+the instance owns, drops an open batch unsent, and discards its session resources and runs; the handle
 then answers `state is not available`. A session never closed ends at the idle bound
 (`--state-idle-minutes`, default 30). The model keeps its handles: there is no list tool. On stdio the
 process is the long session; the HTTP binary serves neither:

@@ -19,6 +19,17 @@ import type { Purpose } from './purpose';
  */
 export type DescriptionTag = 'read-only' | 'low-level' | 'debug';
 
+/**
+ * Whether `description` opens with `tag` (`[read-only]`): the mark the
+ * builder writes first, and a description written whole opens with too.
+ */
+export function opensWithTag(
+  description: string,
+  tag: DescriptionTag,
+): boolean {
+  return description.startsWith(`[${tag}]`);
+}
+
 /** What a description is assembled from. */
 export interface DescriptionParts {
   readonly tag?: DescriptionTag | undefined;

@@ -649,8 +649,23 @@ describe('UseProfile names only what is served', () => {
         "On Streamable HTTP the switch belongs to a long session and your client's own tool list stays as it was at the start; the answer says how to reach the switched tools.",
       ),
     );
-    assert.ok(withPrompt.includes('(the choose-profile prompt)'));
+    // Owner, 2026-12-16: the user's named profile first, else agree one.
+    for (const text of [withPrompt, without, http]) {
+      assert.ok(text.includes('Switch to the profile the user named.'), text);
+      assert.ok(
+        text.includes(
+          'When the user has yet to name one, agree one with the user first',
+        ),
+        text,
+      );
+    }
+    assert.ok(
+      withPrompt.includes(
+        'When the user has yet to name one, agree one with the user first (the choose-profile prompt).',
+      ),
+    );
     assert.equal(without.includes('choose-profile'), false);
+    assert.equal(withPrompt.includes('Agree the profile'), false);
     assert.ok(without.includes(`Profiles: ${SMALL}, ${BIG}.`));
     // A binary serves the prompt: its listed description names it.
     const server = await stdioStart(fullToolSet);

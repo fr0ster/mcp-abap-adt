@@ -131,9 +131,12 @@ export function useProfileDescription(
           "On Streamable HTTP the switch belongs to a long session and your client's own tool list stays as it was at the start; the answer says how to reach the switched tools.",
         ]
       : []),
+    // Owner, 2026-12-16: the user's named profile first; one agreed with
+    // the user only where the user named none (worded positively).
+    'Switch to the profile the user named.',
     prompt
-      ? 'Agree the profile with the user first (the choose-profile prompt).'
-      : 'Agree the profile with the user first.',
+      ? 'When the user has yet to name one, agree one with the user first (the choose-profile prompt).'
+      : 'When the user has yet to name one, agree one with the user first.',
     `Profiles: ${names.join(', ')}.`,
   ].join(' ');
 }

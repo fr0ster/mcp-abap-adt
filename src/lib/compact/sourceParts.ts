@@ -149,7 +149,7 @@ export function handlerGetPartialDefinitionFor(
         .min(1)
         .optional()
         .describe(
-          'Outline addresses or refs (copy refs verbatim); omit targets to browse the outline, omit view, filters and pagination with targets, and select one target for a range.',
+          "Element addresses, each the element's type and name (a form PROG/PU, a method CLAS/OM, a function module FUGR/FF, …), or outline refs (copy refs verbatim); omit targets to browse the outline, omit view, filters and pagination with targets, and select one target for a range.",
         ),
       start_line: SOURCE_PART_SHAPE.start_line,
       end_line: SOURCE_PART_SHAPE.end_line,

@@ -4,7 +4,9 @@ elements \`FUNCTION_GROUP_TEXT_ELEMENTS\`.
 
 A function module lives in a function group, whose main program holds the group's global data and
 includes; the module's source carries its signature. To understand a module, read it whole with the
-global data it uses. Create the group before its modules.
+global data it uses. When you know the name of a module or form, read it by name; when you look for a
+place in the code, find its lines with a search in the object, then read around them. Create the
+group before its modules.
 
 Lock and activate a module by \`object_name\` \`GROUP|MODULE\`; the update names it by
 \`function_module_name\` and \`function_group_name\`. A changed signature needs its callers checked:

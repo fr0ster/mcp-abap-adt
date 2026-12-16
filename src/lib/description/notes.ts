@@ -78,7 +78,7 @@ export const outlineViews: Note = new Note(
 /** GetSourcePart: where to obtain its targets. */
 export const sourcePartTargets: Note = new Note(
   minted,
-  'Copy targets from the outline parts view. An event handler that crosses an include is read through its includes, in reading order, when the call reads the active version of a whole element.',
+  "An address is the element's type and name: a form PROG/PU (FUGR/PU in a function group), an event PROG/PE, a dialog module PROG/PM, a local class PROG/PL and its method PROG/PLM, a class method CLAS/OM, an interface method INTF/IO, a function module FUGR/FF; include, scope, side and occurrence single out one of several elements of one name, as the outline parts view shows them, or its ref does. An event handler that crosses an include is read through its includes, in reading order, when the call reads the active version of a whole element.",
 );
 
 /** UpdateSourcePart: where its base comes from, and what a changed source means. */

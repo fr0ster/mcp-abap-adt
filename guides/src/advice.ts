@@ -47,7 +47,7 @@ const WHOLE_UPDATE: Advice = {
 };
 
 const WHOLE_BESIDE_PARTIAL: Advice = {
-  text: 'Answers an object’s whole source, or its document where it has no source, as large as it; `HandlerGetPartial` answers a source’s structure or chosen parts.',
+  text: 'Answers an object’s whole source, or its document where it has no source, as large as it; `start_line` and `end_line` answer those lines of a source alone, part `size` its size alone; `HandlerGetPartial` answers a source’s structure or chosen parts.',
   names: ['HandlerGetPartial'],
 };
 
@@ -59,19 +59,24 @@ const ASYNC_TEST_RUN: Advice = {
 export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
   // Core: reading source.
   GetClass: {
-    text: 'Answers the whole class source, its local parts excluded: as large as that source.',
+    text: 'Answers the whole class source, its local parts excluded: as large as that source; `start_line` and `end_line` answer those lines alone, part `size` its size alone.',
+    property: 'start_line',
   },
   GetInterface: {
-    text: 'Answers the whole interface source: as large as it.',
+    text: 'Answers the whole interface source: as large as it; `start_line` and `end_line` answer those lines alone, part `size` its size alone.',
+    property: 'start_line',
   },
   GetProgram: {
-    text: 'Answers the program’s own source, as large as it; its includes are read on their own.',
+    text: 'Answers the program’s own source, as large as it; its includes are read on their own; `start_line` and `end_line` answer those lines alone, part `size` its size alone.',
+    property: 'start_line',
   },
   GetInclude: {
-    text: 'Answers the whole include source: as large as it.',
+    text: 'Answers the whole include source: as large as it; `start_line` and `end_line` answer those lines alone, part `size` its size alone.',
+    property: 'start_line',
   },
   GetFunctionModule: {
-    text: 'Answers the whole module with its signature, as large as its source; the group’s global data is in the group’s includes.',
+    text: 'Answers the whole module with its signature, as large as its source; the group’s global data is in the group’s includes; `start_line` and `end_line` answer those lines alone.',
+    property: 'start_line',
   },
   GetObjectOutline: {
     text: 'Answers an object’s structure, by view: `kinds` the counts of its elements by type and include, small whatever the object’s size; the default outline the elements it defines, growing with their number; `parts` the chosen elements with their interfaces, refs and the addresses `GetSourcePart` reads — for a large program, even narrowed by element type, a large share of its source. A view answers terse at every `detail`; `medium` on the default outline answers it whole.',
@@ -79,7 +84,7 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
     property: 'view',
   },
   GetSourcePart: {
-    text: 'Answers the named parts alone, each as large as its source; name every part a step needs in one call.',
+    text: 'Answers the named parts alone, each as large as its own source. A form, method or module is read by its name — the address is its type and name — with no structure read first; name every part a step needs in one call.',
   },
   GetIncludesList: {
     text: 'Answers the include names alone, no source: small.',
@@ -123,7 +128,7 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
     names: ['SearchSource'],
   },
   SearchSource: {
-    text: 'Goes into subpackages unless told not to; narrow it by packages and an object filter to keep the answer small.',
+    text: 'Goes into subpackages unless told not to; narrow it by packages and an object filter to keep the answer small. Narrowed to one object — its package, and its name as `object_filter` — it searches inside that object: each hit its include and line number, a snippet the matched line alone; small, a line per hit.',
   },
   GetWhereUsed: {
     text: 'Static uses only: a name a program holds in a variable is not found; search the source for it (`SearchSource`). A function module is named by its name alone or as `GROUP|MODULE`. A widely used object has hundreds of users and SAP pages nothing: the terse answer opens with the counts by type — narrow with `enable_only_types` or `disable_types` (SAP’s own scope) before a medium or full read.',
@@ -188,7 +193,7 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
   'program-include:HandlerGet': WHOLE_BESIDE_PARTIAL,
   'function:HandlerGet': WHOLE_BESIDE_PARTIAL,
   HandlerGetPartial: {
-    text: 'Answers an object’s structure or chosen parts, several in one call: view `kinds` the counts of its elements by type and include, small whatever the object’s size; view `index` the elements’ names and addresses, growing with their number; view `parts` the elements with their interfaces — for a large program, even narrowed by element type, a large share of its source; a part read each part as large as its source. A function module takes no view: its source or a range of it.',
+    text: 'Answers an object’s structure or chosen parts, several in one call: view `kinds` the counts of its elements by type and include, small whatever the object’s size; view `index` the elements’ names and addresses, growing with their number; view `parts` the elements with their interfaces — for a large program, even narrowed by element type, a large share of its source; a part read each part as large as its own source, by its address — its type and name, a form `PROG/PU` — with no structure read first. A function module takes no view: its source or a range of it.',
     property: 'view',
   },
   HandlerUpdate: {
@@ -222,7 +227,7 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
     text: 'Records many small calls to send together: fewer round trips than one call each.',
   },
   'search:HandlerSystem': {
-    text: '`where_used` lists static uses only: a name a program holds in a variable is found by `search_source`. A function module is named by its name alone or as `GROUP|MODULE`. A widely used object has hundreds of users and SAP pages nothing: the terse answer opens with the counts by type — narrow with `enable_only_types` or `disable_types` (SAP’s own scope) before a medium or full read.',
+    text: '`search_source` narrowed to one object — its package, and its name as `object_filter` — searches inside that object: each hit its include and line number, a snippet the matched line alone; small, a line per hit. `where_used` lists static uses only: a name a program holds in a variable is found by `search_source`. A function module is named by its name alone or as `GROUP|MODULE`. A widely used object has hundreds of users and SAP pages nothing: the terse answer opens with the counts by type — narrow with `enable_only_types` or `disable_types` (SAP’s own scope) before a medium or full read.',
     values: ['where_used', 'search_source'],
     property: 'enable_only_types',
   },

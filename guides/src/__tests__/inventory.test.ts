@@ -313,7 +313,17 @@ describe('a step whose tool is gone is removed whole', () => {
     assert.equal(text.includes('corpus'), false, text);
     assert.ok(text.includes("Know the program's structure"), text);
     assert.ok(text.includes('`GetIncludesList`'), text);
-    assert.ok(text.includes('`GetProgram`'), text);
+    // Units read by name, places found by a search in the object (owner,
+    // 2026-12-16): the flow step names the part read and the in-object search.
+    const lines = text.split('\n');
+    const structure =
+      lines.find((line) => line.includes("Know the program's structure")) ?? '';
+    assert.ok(structure.includes('by their names'), structure);
+    assert.ok(structure.includes('`GetSourcePart`'), structure);
+    const flow = lines.find((line) => line.includes('Follow the flow')) ?? '';
+    assert.ok(flow.includes('by its name'), flow);
+    assert.ok(flow.includes('`GetSourcePart`'), flow);
+    assert.ok(flow.includes('`SearchSource`'), flow);
   });
 });
 

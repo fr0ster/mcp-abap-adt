@@ -5,7 +5,9 @@ symbols \`CLASS_TEXT_ELEMENTS\`.
 
 A class keeps its definition, its method implementations and its local parts apart. Know which part
 holds what you need before you read; read whole what you must understand, one method where the
-question is about one method. A method is updated alone by the partial update.
+question is about one method. When you know a method's name, read it by name; when you look for a
+place in the code, find its lines with a search in the object, then read around them. A method is
+updated alone by the partial update.
 
 One lock for the class: its local parts and test class are written under the class's lock handle.
 Activate the class once, after its last write. An interface whose method signatures changed is

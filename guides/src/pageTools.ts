@@ -238,8 +238,6 @@ export const RUN_SCRIPT = tool('RunScript', 'HandlerScriptRun');
 /** A run read by its handle, while it runs or once it ended. */
 export const GET_SCRIPT_RUN = tool('GetScriptRun', 'HandlerScriptGet');
 export const STOP_SCRIPT = tool('StopScript', 'HandlerScriptStop');
-/** A script saved as a resource, run by its URI. */
-export const WRITE_SCRIPT = tool('WriteScript', 'WriteScript');
 export const WRITE_RESOURCE = tool('WriteResource', 'WriteResource');
 export const LIST_RESOURCES = tool('ListResources', 'ListResources');
 export const READ_RESOURCE = tool('ReadResource', 'ReadResource');

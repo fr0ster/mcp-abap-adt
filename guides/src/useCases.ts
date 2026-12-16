@@ -26,6 +26,7 @@ import {
   FUNCTION_GROUP_INCLUDES,
   FUNCTION_GROUP_OUTLINE,
   GET_SCRIPT_RUN,
+  INCLUDE_PART,
   LIST_RESOURCES,
   LISTEN,
   LOCK,
@@ -34,6 +35,7 @@ import {
   PROFILE_SCHEDULE,
   PROGRAM_INCLUDES,
   PROGRAM_OUTLINE,
+  PROGRAM_PART,
   PROGRAM_TEXTS,
   PUBLISH_SRVB,
   READ_CLASS,
@@ -63,7 +65,6 @@ import {
   WHERE_USED,
   WRITE_ANY,
   WRITE_RESOURCE,
-  WRITE_SCRIPT,
 } from './pageTools.js';
 
 /** The use cases' groups: the script library's, but `workaround`, which holds the workaround guides' scripts. */
@@ -137,22 +138,22 @@ export const USE_CASES: readonly UseCase[] = [
       },
       ...CHAIN,
       {
-        text: "Know the program's structure before you read it: its includes, and which of them hold its events and routines — the includes list names them; in a large program the outline's counts by type and include orient you. Then read the main program and the includes that hold its logic whole.",
+        text: "Know the program's structure before you read it: its includes, and which of them hold its events and routines — the includes list names them; the outline lists the events, forms and modules by name, and in a large program its counts by type and include orient you. Then read its events and what they call by their names.",
         unless: [CORPUS],
         see: [
           PROGRAM_INCLUDES,
           PROGRAM_OUTLINE,
-          READ_PROGRAM,
-          READ_INCLUDE,
+          PROGRAM_PART,
+          INCLUDE_PART,
           { hint: 'program-include' },
         ],
       },
       {
-        text: 'Follow the flow from the events (START-OF-SELECTION first) down the calls, through the code you read whole; read one routine as a part where the question is about that routine alone.',
-        see: SOURCE_PARTS,
+        text: 'Follow the flow from the events (START-OF-SELECTION first) down the calls, by the names the code calls: read each form, module or method it calls by its name — the part answers that unit alone, its own size. To find a place the code names by no unit (a message, a table it writes), search the object for its text: the hits give include and line; read around those lines.',
+        see: [...SOURCE_PARTS, SEARCH_SOURCE, READ_INCLUDE, READ_PROGRAM],
       },
       {
-        text: 'When the flow calls function modules: read each one it calls whole, with its signature, and the includes of its group that hold the global data it uses.',
+        text: 'When the flow calls function modules: read each one it calls by its name, with its signature, and the includes of its group that hold the global data it uses.',
         see: [
           READ_FUNCTION_MODULE,
           FUNCTION_GROUP_INCLUDES,
@@ -326,18 +327,16 @@ export const USE_CASES: readonly UseCase[] = [
         unless: [CORPUS],
       },
       {
-        text: "Know each object's structure before you read it — in a large object the outline's counts by type and include orient you —, then read whole the units that carry what it does.",
+        text: "Know each object's structure before you read it — the outline lists its methods, forms and modules by name, and in a large object its counts by type and include orient you —, then read by their names the units that carry what it does; find a place no unit names with a search in the object, then read around its lines.",
         unless: [CORPUS],
         see: [
           CLASS_OUTLINE,
           PROGRAM_OUTLINE,
           FUNCTION_GROUP_OUTLINE,
-          READ_CLASS,
-          READ_PROGRAM,
-          READ_INCLUDE,
+          ...SOURCE_PARTS,
           READ_FUNCTION_MODULE,
           FUNCTION_GROUP_INCLUDES,
-          READ_FUNCTION_INCLUDE,
+          SEARCH_SOURCE,
           { hint: 'class-interface' },
           { hint: 'program-include' },
           { hint: 'function' },
@@ -632,16 +631,12 @@ export const USE_CASES: readonly UseCase[] = [
         see: [WRITE_RESOURCE, LIST_RESOURCES, READ_RESOURCE],
       },
       {
-        text: "Keep each run within your client's time limit for one call: a call cut by it stops its run. Split work that may take longer into stages, one run each, every stage storing in resources what the next one reads; a client that follows a run as a task takes one long run.",
-        see: [{ scriptsGuide: true }],
+        text: "Keep each run within your client's time limit for one call: a call cut by it stops its run. Split work that may take longer into stages, one run each, every stage storing in resources what the next one reads; a client that follows a run as a task takes one long run. A run started without waiting answers its handle at once: follow it by that handle, and stop it when it is no longer needed.",
+        see: [GET_SCRIPT_RUN, STOP_SCRIPT, { scriptsGuide: true }],
       },
       {
         text: 'Try the script on a small input first — one object, one narrow package —, then run it on the whole.',
         see: [RUN_SCRIPT],
-      },
-      {
-        text: 'Save a script you run more than once as a resource and run it by its URI; follow a run that answered at once by its handle, and stop it when it is no longer needed.',
-        see: [WRITE_SCRIPT, GET_SCRIPT_RUN, STOP_SCRIPT],
       },
     ],
     answer:

@@ -196,6 +196,8 @@ export class InstancePool<T extends Poolable> {
   private readonly taskRoutes = new Map<string, T>();
   /** instance → its task ids: every route of an instance goes when it leaves. */
   private readonly routesOf = new Map<T, Set<string>>();
+  /** Who is told of an instance leaving the pool (`onLeave`). */
+  private readonly leaveListeners = new Set<(instance: T) => void>();
 
   private nameOf(instance: T): string {
     let n = this.ordinals.get(instance);
@@ -288,6 +290,32 @@ export class InstancePool<T extends Poolable> {
     entry.unsubscribe();
     this.held.delete(instance);
     if (this.index.get(entry.handle) === entry) this.index.delete(entry.handle);
+    for (const listener of this.leaveListeners) listener(instance);
+  }
+
+  /** Told of each kept instance that leaves the pool (its listens end with it). */
+  onLeave(listener: (instance: T) => void): void {
+    this.leaveListeners.add(listener);
+  }
+
+  /**
+   * The instance whose open long session `handle` names, outside any turn
+   * (a listen, a held answer's release); `undefined` for any other handle,
+   * alike.
+   */
+  longSessionInstance(handle: string | undefined): T | undefined {
+    if (handle === undefined) return undefined;
+    const instance = this.byHandle(handle)?.instance;
+    return instance !== undefined &&
+      !this.evicting.has(instance) &&
+      instance.inLongSession()
+      ? instance
+      : undefined;
+  }
+
+  /** Whether requests are still admitted (before the shutdown). */
+  isAdmitting(): boolean {
+    return this.admitting;
   }
 
   /**

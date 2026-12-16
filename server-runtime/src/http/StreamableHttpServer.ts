@@ -30,6 +30,7 @@ import {
   type ReadBufferSettings,
   type ResourceProvider,
   readBufferMaker,
+  requestedListenFilter,
   type SapAnswerStrategy,
   type ScriptRunOwner,
   sessionKeepAliveMsOf,
@@ -66,6 +67,10 @@ import {
   StateUnavailableError,
   stateLoggerOf,
 } from '@mcp-abap-adt/lib/state';
+import {
+  type ToolProfileSwitch,
+  USE_PROFILE,
+} from '@mcp-abap-adt/lib/tool-set';
 import { type JsonValue, jsonAt, jsonOf } from '@mcp-abap-adt/lib/utils';
 import type { Logger } from '@mcp-abap-adt/logger';
 import { responsibleRules } from '@mcp-abap-adt/responsible-rules';
@@ -87,6 +92,10 @@ import {
   taskAnswer,
   unsupportedVersionError,
 } from '../protocol/index.js';
+import {
+  deliveredCapabilities,
+  INVALID_LISTEN_ERROR,
+} from '../protocol/listen.js';
 import { RUNTIME_VERSION } from '../runtimeVersion.js';
 import { SdkTransport } from '../sdkTransport.js';
 import {
@@ -97,7 +106,9 @@ import {
   POOL_CLOSED_WORDS,
   type Poolable,
   PoolClosedError,
+  STATE_HANDLE_HEADER,
 } from './InstancePool.js';
+import { type ListenSource, ListenStreams } from './listenStreams.js';
 import {
   bindingFault,
   ExchangeTransport,
@@ -290,6 +301,12 @@ export interface StreamableHttpServerOptions {
    */
   startPage?: string | undefined;
   /**
+   * `UseProfile`: the profiles the model may switch a long session's tools
+   * to, within the launch bound (`profileSwitch` of `BaseMcpServer`), handed
+   * to every instance. Absent: no `UseProfile`.
+   */
+  profileSwitch?: ToolProfileSwitch | undefined;
+  /**
    * `--protocol` (spec §7.8): `auto` (absent) serves the 2026-07-28 era
    * beside the legacy one, per POST (`postEraOf`); `legacy` serves every
    * POST as 26.5 did — a 2026-07-28 request meets the SDK transport's own
@@ -302,7 +319,9 @@ export interface StreamableHttpServerOptions {
  * What the pool keeps of a per-request server, and what the request handler
  * drives on it: the 2026-07-28 shim's target too.
  */
-interface PerRequestServerApi extends Poolable, ShimTarget {
+interface PerRequestServerApi extends Poolable, ShimTarget, ListenSource {
+  /** Whether it serves `UseProfile`: the only list changes it makes. */
+  servesProfileSwitch(): boolean;
   connect: BaseMcpServer['connect'];
   close(): Promise<void>;
   idle(): Promise<void>;
@@ -317,6 +336,16 @@ function carriesToolCall(body: JsonValue | undefined): boolean {
   const isCall = (m: JsonValue | undefined) =>
     jsonAt(m, 'method') === 'tools/call';
   return Array.isArray(body) ? body.some(isCall) : isCall(body);
+}
+
+/** Whether `message` is a `tools/call` of `UseProfile`. */
+function isSwitchCall(message: JSONRPCMessage): boolean {
+  return (
+    'method' in message &&
+    'id' in message &&
+    message.method === 'tools/call' &&
+    message.params?.name === USE_PROFILE
+  );
 }
 
 /** The words of a modern POST whose body is no JSON-RPC message. */
@@ -452,6 +481,10 @@ export class StreamableHttpServer extends BaseMcpServer {
   private readonly instanceProviderPrompts: ReadonlySet<string> | undefined;
   /** The guide page the instructions start from (`startPage`). */
   private readonly instanceStartPage: string | undefined;
+  /** `UseProfile`'s switch every instance serves (`profileSwitch`). */
+  private readonly instanceProfileSwitch: ToolProfileSwitch | undefined;
+  /** The long sessions' listen streams and held `UseProfile` answers. */
+  private readonly listens = new ListenStreams<PerRequestServerApi>();
   private readonly batchSettings:
     | { keepRawParts: boolean; openEnvelopes?: number | undefined }
     | undefined;
@@ -518,6 +551,9 @@ export class StreamableHttpServer extends BaseMcpServer {
     this.instanceToolPrompts = opts?.toolPrompts === true;
     this.instanceProviderPrompts = opts?.providerPrompts;
     this.instanceStartPage = opts?.startPage;
+    this.instanceProfileSwitch = opts?.profileSwitch;
+    // An instance leaving the pool ends its listens and releases its held answers.
+    this.pool.onLeave((instance) => this.listens.closeFor(instance));
     this.batchSettings =
       opts?.batch === undefined
         ? undefined
@@ -617,6 +653,8 @@ export class StreamableHttpServer extends BaseMcpServer {
             `[StreamableHttpServer] ${methodInfo} | auth: x-sap-* headers`,
           );
         }
+        // A request to a long session releases its held switch answer.
+        this.releaseHeldFor(handle);
 
         await this.pool.serve(
           { handle, refuseUnknown: carriesToolCall(body) },
@@ -771,11 +809,20 @@ export class StreamableHttpServer extends BaseMcpServer {
         // serves nothing and is closed after the answer.
         const instance = this.createPerRequestServer();
         try {
+          const discovery = instance.discovery();
           res.status(200).json({
             jsonrpc: '2.0',
             id,
             result: discoverResult(
-              instance.discovery(),
+              {
+                ...discovery,
+                // A list change is delivered only where one is made: a
+                // long session's profile switch, on its listen.
+                capabilities: deliveredCapabilities(
+                  discovery.capabilities,
+                  instance.servesProfileSwitch(),
+                ),
+              },
               instance.servesScriptTasks(),
             ),
           });
@@ -803,6 +850,10 @@ export class StreamableHttpServer extends BaseMcpServer {
       });
       return;
     }
+    if (era.isRequest && era.method === 'subscriptions/listen') {
+      this.serveListen(req, res, params, id);
+      return;
+    }
     // The request's own source, from its x-sap-* headers alone; `ping` is a
     // protocol-level check and answers without them, as on the legacy path.
     const context =
@@ -810,6 +861,11 @@ export class StreamableHttpServer extends BaseMcpServer {
         ? undefined
         : headerContext(req.headers);
     const handle = handleFrom(req.headers, body);
+    // A request to a long session releases its held switch answer; its
+    // re-list does so after its own answer (`exchange`).
+    if (!(era.isRequest && era.method === 'tools/list')) {
+      this.releaseHeldFor(handle);
+    }
     try {
       await this.pool.serve(
         { handle, refuseUnknown: carriesToolCall(body) },
@@ -877,14 +933,67 @@ export class StreamableHttpServer extends BaseMcpServer {
         },
       );
       if (res.destroyed) return;
+      // UseProfile's answer, once its change went out on a listen: held
+      // until the long session's re-list or next request.
+      if (
+        answer !== undefined &&
+        'result' in answer &&
+        isSwitchCall(message) &&
+        this.listens.holdSwitchAnswer(server, res, answer)
+      ) {
+        return;
+      }
       if (answer !== undefined) res.status(modernStatusOf(answer)).json(answer);
       else if (!isRequest) res.status(202).end();
       else res.status(500).send(UNANSWERED_WORDS);
+      if ('method' in message && message.method === 'tools/list') {
+        this.listens.relisted(server);
+      }
     } finally {
       await shim.close();
       // The instance goes back only when its tool handlers have settled.
       await server.idle();
     }
+  }
+
+  /**
+   * A `subscriptions/listen` POST (the 2026-07-28 era): served outside any
+   * instance's turn, following the long session its `x-mcp-state-handle`
+   * header names (`ListenStreams`); one whose `notifications` is not an
+   * object is refused `-32602`. Refused `503` once the shutdown began.
+   */
+  private serveListen(
+    req: Request,
+    res: Response,
+    params: JsonValue | undefined,
+    id: RequestId | null,
+  ): void {
+    if (!this.pool.isAdmitting()) {
+      res.status(503).send(POOL_CLOSED_WORDS);
+      return;
+    }
+    const requested = requestedListenFilter(params);
+    if (requested === undefined || id === null) {
+      res.status(200).json(errorAnswer(id, INVALID_LISTEN_ERROR));
+      return;
+    }
+    const header = req.headers[STATE_HANDLE_HEADER];
+    const instance = this.pool.longSessionInstance(
+      typeof header === 'string' && header !== '' ? header : undefined,
+    );
+    this.listens.open(
+      res,
+      id,
+      requested,
+      instance,
+      instance === undefined ? this.discovery() : instance.discovery(),
+    );
+  }
+
+  /** A request to the long session `handle` names: its held switch answers released first. */
+  private releaseHeldFor(handle: string | undefined): void {
+    const instance = this.pool.longSessionInstance(handle);
+    if (instance !== undefined) this.listens.otherRequest(instance);
   }
 
   /**
@@ -988,6 +1097,8 @@ export class StreamableHttpServer extends BaseMcpServer {
    */
   beginShutdown(): void {
     this.pool.stopAdmitting();
+    // Every listen ends with its empty result; every held answer is sent.
+    this.listens.closeAll();
   }
 
   /**
@@ -1078,6 +1189,7 @@ export class StreamableHttpServer extends BaseMcpServer {
           resourceProviders?: readonly ResourceProvider[];
           toolPrompts: boolean;
           providerPrompts?: ReadonlySet<string>;
+          profileSwitch?: ToolProfileSwitch;
           instructionScope: InstructionScope;
           toolSetKind?: 'core' | 'compact';
         },
@@ -1219,6 +1331,9 @@ export class StreamableHttpServer extends BaseMcpServer {
         toolPrompts: this.instanceToolPrompts,
         ...(this.instanceProviderPrompts !== undefined && {
           providerPrompts: this.instanceProviderPrompts,
+        }),
+        ...(this.instanceProfileSwitch !== undefined && {
+          profileSwitch: this.instanceProfileSwitch,
         }),
         // The instructions name a run only where the model is served one,
         // and a profile's page where one is served.

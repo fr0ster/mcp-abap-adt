@@ -18,12 +18,14 @@ import {
   TASKS_EXTENSION,
 } from '@mcp-abap-adt/lib/embeddable';
 import type { HandlerContext } from '@mcp-abap-adt/lib/handlers';
+import { ServerCapabilitiesSchema } from '@modelcontextprotocol/sdk/types.js';
 import {
   fakeRunner,
   RecordingStore,
 } from '../../../../src/__tests__/unit/scriptRuns/runHarness';
 import { ScriptRunHandlersGroup } from '../../../../src/lib/handlers/groups/ScriptRunHandlersGroup';
 import { ScriptRunOwner } from '../../../../src/lib/scriptRuns/owner';
+import { deliveredCapabilities } from '../../protocol/listen';
 import { POOL_CLOSED_WORDS } from '../InstancePool';
 import { decodeMcpName } from '../modernRoute';
 import {
@@ -134,7 +136,7 @@ describe('server/discover', () => {
     );
   });
 
-  it('states what a legacy initialize states: instructions, capabilities, serverInfo', async () => {
+  it('states what a legacy initialize states: instructions, capabilities (listChanged only where delivered), serverInfo', async () => {
     const s = await standWith();
     const discovered = resultOfPosted(
       await post(
@@ -153,7 +155,19 @@ describe('server/discover', () => {
     const { extensions: _extensions, ...capabilities } = Object(
       discovered.capabilities,
     );
-    assert.deepEqual(capabilities, initialized.capabilities);
+    // No UseProfile on this stand: no list change is ever delivered, so
+    // discover states none; everything else is initialize's.
+    assert.deepEqual(
+      capabilities,
+      deliveredCapabilities(
+        ServerCapabilitiesSchema.parse(initialized.capabilities),
+        false,
+      ),
+    );
+    assert.equal(
+      ServerCapabilitiesSchema.parse(capabilities).tools?.listChanged,
+      false,
+    );
     assert.equal(discovered.instructions, initialized.instructions);
     assert.ok(typeof initialized.instructions === 'string');
     assert.deepEqual(
@@ -317,19 +331,43 @@ describe('batches and methods', () => {
     });
   });
 
-  for (const method of ['no/such-method', 'subscriptions/listen']) {
-    it(`${method}: 404 with -32601, as the binding requires of a method the server does not implement`, async () => {
-      const s = await standWith();
-      const body = modern(method);
-      const posted = await post(s.url, body, {
-        ...basicHeaders(s.standIn.url),
-        ...modernHeaders(method),
-      });
-      assert.equal(posted.status, 404, posted.text);
-      assert.equal(jsonOfPosted(posted).id, body.id);
-      assert.equal(errorOfPosted(posted).code, -32601);
+  it('no/such-method: 404 with -32601, as the binding requires of a method the server does not implement', async () => {
+    const s = await standWith();
+    const method = 'no/such-method';
+    const body = modern(method);
+    const posted = await post(s.url, body, {
+      ...basicHeaders(s.standIn.url),
+      ...modernHeaders(method),
     });
-  }
+    assert.equal(posted.status, 404, posted.text);
+    assert.equal(jsonOfPosted(posted).id, body.id);
+    assert.equal(errorOfPosted(posted).code, -32601);
+  });
+
+  it('subscriptions/listen is served: without notifications -32602; with them, acknowledged with nothing outside a long session and closed', async () => {
+    const s = await standWith();
+    const method = 'subscriptions/listen';
+    const bare = modern(method);
+    const refused = await post(s.url, bare, {
+      ...basicHeaders(s.standIn.url),
+      ...modernHeaders(method),
+    });
+    assert.equal(refused.status, 200, refused.text);
+    assert.equal(errorOfPosted(refused).code, -32602);
+    const body = modern(method, { notifications: { toolsListChanged: true } });
+    const listened = await post(s.url, body, {
+      ...basicHeaders(s.standIn.url),
+      ...modernHeaders(method),
+    });
+    assert.equal(listened.status, 200, listened.text);
+    const messages = listened.text
+      .split('\n')
+      .filter((line) => line.startsWith('data: '))
+      .map((line) => JSON.parse(line.slice('data: '.length)));
+    assert.deepEqual(messages[0]?.params?.notifications, {});
+    assert.equal(messages[1]?.id, body.id);
+    assert.equal(messages[1]?.result?.resultType, 'complete');
+  });
 
   it('GET: 405', async () => {
     const s = await standWith();

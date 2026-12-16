@@ -30,7 +30,7 @@ import {
   type ToolSet,
 } from '@mcp-abap-adt/lib/tool-set';
 import { listenerSystemTypeRequiredWords } from '@mcp-abap-adt/responsible-rules';
-import { launcherProfile } from '../profiles.js';
+import { launcherProfile, launcherProfileSwitch } from '../profiles.js';
 import { launcherResourceProviders } from '../resourceProviders.js';
 import { launcherScriptRuns } from '../scriptRuns.js';
 import { secondCopyLine } from '../secondCopy.js';
@@ -221,6 +221,23 @@ export async function launch(
   );
   deps.stderr(restricted.startLine);
   if (profile !== undefined) deps.stderr(`[MCP] Tool profile: ${profile.name}`);
+  // UseProfile: the profiles a long session's model may switch to, bounded
+  // by this start's set, restrictions and profile.
+  const profileSwitch = launcherProfileSwitch(
+    config,
+    options.toolSet,
+    'http',
+    { dataTools: config.enableDataTools === true },
+    {
+      resourceTools: scriptRuns !== undefined,
+      scriptRuns: scriptRuns !== undefined,
+      sessionKeys: scriptRuns?.parallelCalls,
+      nestingDepth: scriptRuns?.scriptNestingDepth,
+      systemType: config.systemType,
+    },
+    config.accessRestrictions ?? { deniedActions: [], lists: {} },
+    profile,
+  );
   const server = new StreamableHttpServer(restricted.registry, {
     // The kind resolved here, passed explicitly: nothing is written into
     // the process environment.
@@ -275,6 +292,8 @@ export async function launch(
       providerPrompts: selected.prompts,
       startPage: selected.startPage,
     }),
+    // UseProfile and choose-profile, within the launch's bound.
+    profileSwitch,
     // SearchSource's strategies: the shipped ones (DO22, DO24).
     sapAnswerStrategy: skipSapAnswers,
     lineMatchStrategy: substringLineMatch,

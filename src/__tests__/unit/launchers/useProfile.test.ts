@@ -6,8 +6,9 @@
  * with `--profile <name>` serves (the tools with their narrowed schemas,
  * the guide tools' view, the page's prompts), sends one
  * `notifications/tools/list_changed` (and one `prompts/list_changed` when
- * the prompts changed), and never serves more than the launch allowed —
- * its restrictions and its start profile. On stdio it is the instance's;
+ * the prompts changed), and never serves more than the restrictions allow
+ * (the set's ceiling and -ro kept); `--profile` is only where the model
+ * starts, never a bound (owner, 2026-12-16). On stdio it is the instance's;
  * on Streamable HTTP the long session's, by its `state_handle`, checked as
  * every handle is. On the 2026-07-28 era the change goes on the client's
  * `subscriptions/listen` stream, and the switch's answer waits for the
@@ -530,24 +531,46 @@ describe('UseProfile on stdio (core)', () => {
     }
   });
 
-  it('never serves more than the start: its profile bounds the offer', async () => {
+  it('the start profile is no bound: started small, it switches up to a bigger profile', async () => {
     const server = await stdioStart(fullToolSet, [`--profile=${SMALL}`]);
     try {
-      const tools = (await server.client.listTools()).tools;
-      const names = offered(tools);
-      assert.ok(names.includes(SMALL));
-      assert.equal(names.includes(BIG), false, names.join());
-      const refused = await server.client.callTool({
-        name: USE_PROFILE,
-        arguments: { name: BIG },
-      });
-      assert.equal(refused.isError, true);
+      const atStart = (await server.client.listTools()).tools;
       assert.equal(
-        (await server.client.listTools()).tools.some(
-          (tool) => tool.name === ONLY_BIG,
-        ),
+        atStart.some((tool) => tool.name === ONLY_BIG),
         false,
+        'the start serves the small profile',
       );
+      const names = offered(atStart);
+      assert.ok(names.includes(SMALL));
+      assert.ok(names.includes(BIG), names.join());
+      const big = await useProfile(server.client, BIG);
+      await server.client.ping();
+      assert.equal(server.toolChanges(), 1);
+      assert.ok(big.tools.includes(ONLY_BIG));
+      const now = (await server.client.listTools()).tools;
+      assert.ok(now.some((tool) => tool.name === ONLY_BIG));
+      // What a start with the bigger profile serves, tool for tool.
+      const profiled = await stdioStart(fullToolSet, [`--profile=${BIG}`]);
+      try {
+        sameAsStart(now, (await profiled.client.listTools()).tools);
+      } finally {
+        await profiled.stop();
+      }
+    } finally {
+      await server.stop();
+    }
+  });
+
+  it('the restrictions bound a switch up from a start profile: a denied tool stays closed', async () => {
+    const server = await stdioStart(fullToolSet, [
+      `--deny-actions=${ONLY_BIG}`,
+      `--profile=${SMALL}`,
+    ]);
+    try {
+      const names = offered((await server.client.listTools()).tools);
+      assert.ok(names.includes(SMALL));
+      const big = await useProfile(server.client, BIG);
+      assert.equal(big.tools.includes(ONLY_BIG), false);
     } finally {
       await server.stop();
     }
@@ -745,18 +768,24 @@ describe('choose-profile', () => {
     }
   });
 
-  it('a start profile narrows the offer: only what lies within it', async () => {
+  it('a start profile does not narrow the offer: the same profiles as a start without one', async () => {
     const server = await stdioStart(fullToolSet, [`--profile=${SMALL}`]);
+    const whole = await stdioStart(fullToolSet);
     try {
       const listed = listedProfiles(await chooseProfile(server.client));
       assert.ok(listed.includes(SMALL));
-      assert.equal(listed.includes(BIG), false);
+      assert.ok(listed.includes(BIG));
       assert.deepEqual(
         [...listed].sort(),
         offered((await server.client.listTools()).tools).sort(),
       );
+      assert.deepEqual(
+        [...listed].sort(),
+        listedProfiles(await chooseProfile(whole.client)).sort(),
+      );
     } finally {
       await server.stop();
+      await whole.stop();
     }
   });
 });

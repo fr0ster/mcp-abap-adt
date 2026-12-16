@@ -1,12 +1,13 @@
 /**
  * `UseProfile` (26.6.0, owner-approved design 2026-12-16): the model
  * switches its own tool list to a named tool profile at run time, within
- * what the launch allowed.
+ * what the restrictions allow (the start profile is only where it starts).
  *
  * The launcher hands its server a {@link ToolProfileSwitch}: the profiles a
- * model may name — each one the launch allows whole: every tool it names
- * under the restrictions is served by the start (its restrictions and its
- * start profile: never more) — and, per profile, what a start with it would
+ * model may name — each one the restrictions allow whole: every tool it
+ * names under the restrictions is in the set the restrictions serve the
+ * model (the set's ceiling and `-ro` kept; the start profile bounds
+ * nothing) — and, per profile, what a start with it would
  * register for the model. The server answers `UseProfile { name }` by
  * registering the model's tools again exactly as such a start does — the
  * groups, the tools it adds beside them, the narrowed schemas, the guide
@@ -71,7 +72,7 @@ function groupOf(name: string): string {
 /**
  * The text of `choose-profile` (no argument: the agent works from the
  * conversation): the profiles `profiles` offers — exactly those `UseProfile`
- * can switch to, never one outside the start's bound —, grouped by their
+ * can switch to, never one outside the restrictions' bound —, grouped by their
  * name's first segment, each with its page's purpose; and how to choose with
  * the user — ask the group when no task was given, else offer two or three
  * that fit, always with "something else", and switch only once the user has

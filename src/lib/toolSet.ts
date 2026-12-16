@@ -56,8 +56,6 @@ import type { IAccessChecks } from './access/accessChecks';
 import type { AccessRestrictions } from './access/accessLists';
 import { COMPACT_READ_ONLY_TOOL_NAMES } from './access/compactReadOnlyTools';
 import type { DeniedActions, ToolActionPolicy } from './access/deniedActions';
-import { NarrowedHandlerGroup } from './access/NarrowedHandlerGroup';
-import { isNarrowedEntry } from './access/narrowedEntries';
 import { accessChecksFor } from './access/packageTreeAccessChecks';
 import type {
   SwitchedProfile,
@@ -98,7 +96,6 @@ import {
   type ServedTransport,
   type TinyKind,
 } from './config/binaries';
-import { BaseHandlerGroup } from './handlers/base/BaseHandlerGroup.js';
 import { AbapGitHandlersGroup } from './handlers/groups/AbapGitHandlersGroup.js';
 import { BackgroundRunHandlersGroup } from './handlers/groups/BackgroundRunHandlersGroup.js';
 import { DataHandlersGroup } from './handlers/groups/DataHandlersGroup.js';
@@ -1045,15 +1042,14 @@ export function profileToolCount(
 
 /**
  * `UseProfile`'s switch for a launcher serving `toolSet` on `transport`
- * under `restrictions` and `start` (the start's profile, if any): the
- * launch bound is what the start's registry serves the model — the set's
- * model tools under the restrictions and the start profile (the set's model
- * ceiling kept) —, and a switch never serves more (design §1). A profile of
- * `profiles` is offered only where the launch allows it whole: every model
- * tool it names under the restrictions is in the bound. Its groups are
- * those tools — narrowed as the profile narrows them, except a tool the
- * start already narrowed, which keeps the start's narrowing —, and its
- * access decision is the profile's within the bound's. `pages`: each
+ * under `restrictions`; `start` (the start's profile, if any) is only where
+ * the model starts (owner, 2026-12-16): the bound is what the set serves
+ * the model under the restrictions alone (the set's model ceiling and its
+ * `-ro` kept), never the start profile, so a model started small switches
+ * up to any profile the restrictions allow. A profile of `profiles` is
+ * offered only where the bound holds it whole: every model tool it names
+ * under the restrictions is in the bound. Its groups and access decision
+ * are those of a start with it under the same restrictions. `pages`: each
  * profile's page's prompts and one-line purpose.
  */
 export function profileSwitchOf(
@@ -1074,7 +1070,7 @@ export function profileSwitchOf(
     served,
     restrictions.deniedActions,
     restrictions,
-    start === undefined ? undefined : { profile: start },
+    undefined,
   );
   const boundMay = bound.accessMay();
   const boundEntries = new Map<string, HandlerEntry>(
@@ -1102,21 +1098,9 @@ export function profileSwitchOf(
     ) {
       continue;
     }
-    // A tool the start narrowed keeps the start's narrowing.
-    const groups = named.map((group) => {
-      const own = group.getHandlers();
-      const kept = own.map((entry) => {
-        const held = boundEntries.get(entry.toolDefinition.name);
-        return held !== undefined && isNarrowedEntry(held) ? held : entry;
-      });
-      return kept.every((entry, at) => entry === own[at]) ||
-        !(group instanceof BaseHandlerGroup)
-        ? group
-        : new NarrowedHandlerGroup(group, kept);
-    });
     const may = registry.accessMay();
     offered.set(name, {
-      groups,
+      groups: named,
       filterImplicit: (implicit) =>
         registry.filterImplicitGroups?.(implicit) ?? implicit,
       may: (caller, tool, value) =>

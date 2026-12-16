@@ -110,9 +110,9 @@ export function launcherProfile(
 
 /**
  * `UseProfile`'s switch for a launcher: every shipped profile of the set's
- * view and every profile of the config file, offered where the launch —
- * `restrictions` on `toolSet`, and `start`, the start's profile — allows it
- * whole (`profileSwitchOf`): never more than the start serves.
+ * view and every profile of the config file, offered where `restrictions`
+ * on `toolSet` allow it whole (`profileSwitchOf`); `start`, the start's
+ * profile, is where the model starts, never a bound.
  */
 export function launcherProfileSwitch(
   settings: LauncherProfileSettings,

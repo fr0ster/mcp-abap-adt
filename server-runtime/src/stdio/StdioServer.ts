@@ -151,6 +151,11 @@ export interface StdioServerOptions {
    */
   toolPrompts?: boolean | undefined;
   /**
+   * `--profile`: which of the providers' prompts are listed, by name (the
+   * profile page's; `providerPrompts` of `BaseMcpServer`). Absent: all.
+   */
+  providerPrompts?: ReadonlySet<string> | undefined;
+  /**
    * `--profile`: the guide page the instructions start from (the
    * profile's). Absent: the use cases in general.
    */
@@ -298,6 +303,9 @@ export class StdioServer extends BaseMcpServer {
       }),
       // --tool-prompts: the operation prompts beside the catalog.
       toolPrompts: opts?.toolPrompts === true,
+      ...(opts?.providerPrompts !== undefined && {
+        providerPrompts: opts.providerPrompts,
+      }),
       // The family the instructions and the view name: the registry's.
       toolSetKind: toolSetKindOf(handlersRegistry),
       // The instructions name a run only where the model is served one,

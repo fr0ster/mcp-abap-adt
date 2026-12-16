@@ -11,6 +11,10 @@
 
 import '../instance.js';
 
+export type { ToolProfile } from '../access/toolAccess.js';
+// A named tool profile for HandlerExporter's `profile` option.
+export type { ProfileGrants } from '../access/toolProfile.js';
+export { toolProfileOf } from '../access/toolProfile.js';
 export { answerFailure } from '../answer.js';
 /** The variant declared for a connection: what a type argument is checked against. */
 export { variantOf } from '../clients.js';

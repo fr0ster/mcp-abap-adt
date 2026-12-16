@@ -35,6 +35,7 @@ import { CORE_GROUP_TOOLS } from './coreGroups.js';
 import type { ToolGroup } from './groups.js';
 import { type Link, type Page, servedTool, type ToolNames } from './pages.js';
 import { PROMPT_ROWS, type PromptRow, promptName } from './prompts.js';
+import { GUIDE_PREFIX } from './provider.js';
 import { USE_CASES } from './useCases.js';
 import { WORKAROUNDS } from './workarounds.js';
 
@@ -339,6 +340,18 @@ export function shippedProfiles(
     if (profile !== undefined) profiles.set(each.name, profile);
   }
   return profiles;
+}
+
+/**
+ * The guide page of the shipped profile `name`: `mcp-abap://guide/usecase/<group>/<page>`,
+ * `mcp-abap://guide/workaround/<page>`; `undefined` for any other name.
+ */
+export function profilePageUri(name: string): string | undefined {
+  const each = PROFILE_PAGES.find((page) => page.name === name);
+  if (each === undefined) return undefined;
+  return each.group === 'workaround'
+    ? `${GUIDE_PREFIX}workaround/${each.page.name}`
+    : `${GUIDE_PREFIX}usecase/${each.name}`;
 }
 
 /**

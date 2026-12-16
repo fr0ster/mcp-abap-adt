@@ -42,8 +42,8 @@ import type { YamlConfig } from './yamlConfig.js';
 
 const SECTION = 'ACCESS RESTRICTIONS';
 
-/** The entries of one form's value, each trimmed. */
-function entriesOf(raw: JsonValue, name: string): readonly string[] {
+/** The entries of one form's value, each trimmed: a list, or one text separated by `,`. */
+export function entriesOf(raw: JsonValue, name: string): readonly string[] {
   if (Array.isArray(raw)) {
     const entries: string[] = [];
     for (const item of raw) {

@@ -13,6 +13,7 @@
 /** TLS configuration for HTTPS server */
 import type { SqlLineBreak } from '@mcp-abap-adt/interfaces-adt';
 import type { AccessRestrictions } from '../access/accessLists.js';
+import type { ToolProfile } from '../access/toolAccess.js';
 
 export interface TlsConfig {
   /** Path to TLS certificate file (PEM) */
@@ -161,6 +162,19 @@ export interface IServerConfig {
    * the guides' catalog. Our launchers read it; absent: `false`.
    */
   toolPrompts?: boolean | undefined;
+
+  /**
+   * The tool profile this start serves (`--profile`, `MCP_PROFILE`, YAML
+   * `profile`): a shipped one by its guide page, or one of `profiles`. Our
+   * launchers read it; absent: none, the whole set.
+   */
+  profile?: string | undefined;
+
+  /**
+   * The config file's own profiles (YAML `profiles`), parsed, by name.
+   * Absent or empty: none.
+   */
+  profiles?: ReadonlyMap<string, ToolProfile> | undefined;
 
   /**
    * The tools registered with `readOnlyHint` (`--read-only-hint-actions`,

@@ -280,6 +280,11 @@ export interface StreamableHttpServerOptions {
    */
   toolPrompts?: boolean | undefined;
   /**
+   * `--profile`: which of the providers' prompts every instance lists, by
+   * name (`providerPrompts` of `BaseMcpServer`). Absent: all.
+   */
+  providerPrompts?: ReadonlySet<string> | undefined;
+  /**
    * `--profile`: the guide page every instance's instructions start from
    * (the profile's). Absent: the use cases in general.
    */
@@ -443,6 +448,8 @@ export class StreamableHttpServer extends BaseMcpServer {
     | undefined;
   /** Whether every instance lists the operation prompts (`toolPrompts`). */
   private readonly instanceToolPrompts: boolean;
+  /** Which of the providers' prompts every instance lists (`providerPrompts`). */
+  private readonly instanceProviderPrompts: ReadonlySet<string> | undefined;
   /** The guide page the instructions start from (`startPage`). */
   private readonly instanceStartPage: string | undefined;
   private readonly batchSettings:
@@ -509,6 +516,7 @@ export class StreamableHttpServer extends BaseMcpServer {
     this.sqlLineBreak = opts?.sqlLineBreak;
     this.instanceResourceProviders = opts?.resourceProviders;
     this.instanceToolPrompts = opts?.toolPrompts === true;
+    this.instanceProviderPrompts = opts?.providerPrompts;
     this.instanceStartPage = opts?.startPage;
     this.batchSettings =
       opts?.batch === undefined
@@ -1069,6 +1077,7 @@ export class StreamableHttpServer extends BaseMcpServer {
           adtHeaderPairs?: AdtHeaderPairs;
           resourceProviders?: readonly ResourceProvider[];
           toolPrompts: boolean;
+          providerPrompts?: ReadonlySet<string>;
           instructionScope: InstructionScope;
           toolSetKind?: 'core' | 'compact';
         },
@@ -1208,6 +1217,9 @@ export class StreamableHttpServer extends BaseMcpServer {
           resourceProviders: this.instanceResourceProviders,
         }),
         toolPrompts: this.instanceToolPrompts,
+        ...(this.instanceProviderPrompts !== undefined && {
+          providerPrompts: this.instanceProviderPrompts,
+        }),
         // The instructions name a run only where the model is served one,
         // and a profile's page where one is served.
         instructionScope: {

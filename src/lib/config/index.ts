@@ -158,6 +158,7 @@ export {
   toolPromptsRefusal,
   transportRemoved,
   validateYamlParameters,
+  type YamlMapping,
 } from './authParameters.js';
 export { readBatchKeepRawParts } from './batchKeepRawParts.js';
 export {
@@ -190,6 +191,15 @@ export {
   textValue,
   wordValue,
 } from './parameterValues.js';
+export {
+  PROFILE_CLI,
+  PROFILE_ENV,
+  PROFILE_ROW,
+  PROFILE_YAML,
+  PROFILES_MAPPING,
+  PROFILES_YAML,
+  readCustomProfiles,
+} from './profiles.js';
 export {
   parseReadOnlyHintList,
   READ_ONLY_HINT_CLI,

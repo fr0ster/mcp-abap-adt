@@ -161,11 +161,24 @@ export interface RemovedParameter {
   readonly words: (form: string, value?: JsonValue) => string;
 }
 
+/**
+ * A top-level YAML key a launcher reads as a whole mapping of its own
+ * (`profiles`): no CLI or environment form, its keys the configuration's
+ * own names, so none is refused as unknown. `check` throws a
+ * `ParameterRefusal` for what it cannot serve.
+ */
+export interface YamlMapping {
+  readonly yaml: string;
+  readonly check: (yaml: YamlConfig) => void;
+}
+
 export interface ParameterTable {
   /** The binary, for USAGE and the template's header. */
   readonly program: string;
   readonly rows: readonly Parameter[];
   readonly removed: readonly RemovedParameter[];
+  /** The mappings read beside the rows (`profiles`). Absent: none. */
+  readonly mappings?: readonly YamlMapping[] | undefined;
 }
 
 type Source = 'cli' | 'env' | 'yaml';
@@ -698,9 +711,13 @@ export function findSecretYamlKeys(value: JsonValue, prefix = ''): string[] {
  * named by its dotted path, with the known key of its level it may mean.
  */
 function unknownYamlKeys(table: ParameterTable, yaml: YamlConfig): string[] {
-  const paths = table.rows.flatMap((p) =>
-    p.yaml === undefined ? [] : [p.yaml.split('.')],
-  );
+  const paths = [
+    ...table.rows.flatMap((p) =>
+      p.yaml === undefined ? [] : [p.yaml.split('.')],
+    ),
+    // A mapping is a leaf: its keys are the configuration's own names.
+    ...(table.mappings ?? []).map((mapping) => [mapping.yaml]),
+  ];
   // A removed key by its segments: a literal dotted key
   // (`restrictions.script-only-actions` at the top level) is not the nested
   // one the removal names, so it is judged as any other key.
@@ -800,6 +817,16 @@ export function validateYamlParameters(
   );
   errors.push(...sectionShapeErrors(table, yaml));
   errors.push(...unknownYamlKeys(table, yaml));
+  for (const mapping of table.mappings ?? []) {
+    try {
+      mapping.check(yaml);
+    } catch (error) {
+      const refusal = thrownAs(error, ParameterRefusal);
+      errors.push(
+        refusal !== undefined ? refusal.words : `Invalid ${mapping.yaml}`,
+      );
+    }
+  }
   for (const p of table.rows) {
     if (p.yaml === undefined) continue;
     try {

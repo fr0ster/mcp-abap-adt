@@ -54,6 +54,7 @@ import {
   thrownAs,
 } from '@mcp-abap-adt/lib/utils';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
+import { launcherProfile } from '../profiles.js';
 import { launcherResourceProviders } from '../resourceProviders.js';
 import { launcherScriptRuns } from '../scriptRuns.js';
 import { secondCopyLine } from '../secondCopy.js';
@@ -907,6 +908,27 @@ async function launchStdio(
   // The command's tool set: fixed by the command, but for the data tools,
   // which --enable-data-tools adds.
   // The data tools only when the configuration turns them on.
+  // --profile: the one tool profile served, resolved once; an unknown
+  // name or one that leaves the set no tool stops the start here.
+  const selected = launcherProfile(
+    config,
+    options.toolSet,
+    'stdio',
+    { dataTools: config.enableDataTools === true },
+    {
+      resourceTools: scriptRuns !== undefined,
+      scriptRuns: scriptRuns !== undefined,
+      sessionKeys: scriptRuns?.parallelCalls,
+      nestingDepth: scriptRuns?.scriptNestingDepth,
+      systemType: config.systemType,
+    },
+  );
+  if (selected !== undefined && 'refusal' in selected) {
+    deps.stderr(`[MCP] ${selected.refusal}`);
+    deps.exit(1);
+    return;
+  }
+  const profile = selected?.profile;
   // The access restrictions: the denied actions applied to the registry,
   // the strategy for the call-time lists, and the start line, once.
   const restricted = restrictedStart(
@@ -917,6 +939,8 @@ async function launchStdio(
     // The resource tools, attached where the script runs have an owner.
     // The set's model ceiling (tiny), if any, comes with the set.
     scriptRuns !== undefined,
+    // The profile narrows the set before the restrictions apply.
+    profile === undefined ? undefined : { profile },
   );
   const handlersRegistry = restricted.registry;
 
@@ -1046,6 +1070,7 @@ async function launchStdio(
 
   // The start line, once the start's checks passed.
   deps.stderr(restricted.startLine);
+  if (profile !== undefined) deps.stderr(`[MCP] Tool profile: ${profile.name}`);
   const server = new StdioServer(
     handlersRegistry,
     destination ? factory : undefined,
@@ -1071,6 +1096,11 @@ async function launchStdio(
       resourceProviders: launcherResourceProviders(config),
       // The operation prompts only with --tool-prompts=on.
       toolPrompts: config.toolPrompts === true,
+      // Under a profile, only its page's prompts of the catalog.
+      ...(selected !== undefined && {
+        providerPrompts: selected.prompts,
+        startPage: selected.startPage,
+      }),
       // SearchSource's strategies: the shipped ones (DO22, DO24).
       sapAnswerStrategy: skipSapAnswers,
       lineMatchStrategy: substringLineMatch,

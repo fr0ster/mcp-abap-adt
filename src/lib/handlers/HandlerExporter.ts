@@ -36,6 +36,7 @@ import { lazyPackageReader } from '../access/packageReader.js';
 import {
   type Caller,
   type ToolAccess,
+  type ToolProfile,
   toolAccess,
 } from '../access/toolAccess.js';
 import {
@@ -502,6 +503,15 @@ export interface HandlerExporterOptions extends ToolActionPolicy {
   modelCeiling?: ReadonlySet<string> | undefined;
 
   /**
+   * A named tool profile (`toolAccess`'s `profile`; named tool profiles):
+   * every path serves only what the profile and the lists both allow — the
+   * intersection, never the union —, within the ceiling. An embedder
+   * builds one with `toolProfileOf`, from the guides' `shippedProfiles` or
+   * its own lists. Absent: none.
+   */
+  profile?: ToolProfile | undefined;
+
+  /**
    * The access checks (spec §3.2): applied to every call of the entries
    * `getHandlerEntries()` hands out (before the handler runs, on the
    * connection the embedder gives) and of the tools `registerOnServer()`
@@ -887,6 +897,7 @@ export class HandlerExporter {
     // model's.
     const access = toolAccess(options?.deniedActions ?? [], options, {
       modelCeiling: options?.modelCeiling,
+      profile: options?.profile,
     });
     this.scriptView = access.hasScriptView();
     this.accessDecision = {

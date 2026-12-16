@@ -23,6 +23,8 @@ import {
   type Parameter,
   ParameterRefusal,
   type ParameterTable,
+  PROFILE_ROW,
+  PROFILES_MAPPING,
   PROTOCOL_OPTIONS,
   PROTOCOL_ROW,
   parameterSource,
@@ -33,6 +35,7 @@ import {
   RESOURCE_MAX_MB_ROW,
   readAccessRestrictions,
   readBufferSettings,
+  readCustomProfiles,
   readOnlyHintActionsValue,
   readParameters,
   SCRIPT_LIBRARY_ROW,
@@ -167,6 +170,7 @@ export function httpParameters(
       SCRIPT_LIBRARY_ROW,
       GUIDES_ROW,
       TOOL_PROMPTS_ROW,
+      PROFILE_ROW,
       READ_ONLY_HINT_ROW,
       BATCH_OPEN_ENVELOPES_ROW,
       ENABLE_DATA_TOOLS_ROW,
@@ -186,6 +190,8 @@ export function httpParameters(
       // Under a model ceiling, a script-only list in any form.
       ...accessRestrictionsRemoved(toolSet.modelCeiling),
     ],
+    // YAML `profiles`: the config file's own tool profiles.
+    mappings: [PROFILES_MAPPING],
   };
 }
 
@@ -268,6 +274,9 @@ export function readHttpConfig(
     guides: values.guides !== false,
     // Off unless a form switched it on.
     toolPrompts: values.toolPrompts === true,
+    // --profile: the one tool profile served; YAML profiles, the file's own.
+    profile: textValue(values.profile),
+    profiles: readCustomProfiles(yaml),
     readOnlyHintActions: readOnlyHintActionsValue(values.readOnlyHintActions),
     batchOpenEnvelopes: numberValue(values.batchOpenEnvelopes),
     enableDataTools: values.enableDataTools === true,

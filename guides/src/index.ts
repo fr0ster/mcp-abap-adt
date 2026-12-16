@@ -26,6 +26,7 @@ export { scriptsGuide } from './hint.js';
 export type { Link, Page, SetText, Step, ToolNames } from './pages.js';
 export {
   type ProfileGrants,
+  profilePageUri,
   profilePromptNames,
   SHIPPED_PROFILE_NAMES,
   shippedProfiles,

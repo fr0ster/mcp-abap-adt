@@ -841,6 +841,9 @@ export abstract class BaseMcpServer extends McpServer {
   /** Whether the operation prompts are registered (`toolPrompts` option). */
   private readonly toolPromptsServed: boolean;
 
+  /** The providers' prompts listed, by name (`providerPrompts` option); `undefined`: all. */
+  private readonly providerPromptNames: ReadonlySet<string> | undefined;
+
   /**
    * What the prompts read of this instance's listing, set by
    * `registerHandlers`: the tools it listed on its kind. `undefined` before,
@@ -1197,6 +1200,13 @@ export abstract class BaseMcpServer extends McpServer {
      */
     toolPrompts?: boolean | undefined;
     /**
+     * Which of the providers' prompts are listed, by name: under a tool
+     * profile, its page's (named tool profiles §6; our binaries'
+     * `--profile`). Absent: every prompt a provider offers. The operation
+     * prompts follow `toolPrompts` either way.
+     */
+    providerPrompts?: ReadonlySet<string> | undefined;
+    /**
      * What the instructions may point to, fixed at construction (owner,
      * 2026-12-16: never a route or a tool for something switched off):
      * whether the model is served a script run, and a tool profile's start
@@ -1389,6 +1399,7 @@ export abstract class BaseMcpServer extends McpServer {
     this.clientCancelReachesCall = options.transportCloseEndsSession !== false;
     this.promptsServed = options.prompts !== false;
     this.toolPromptsServed = options.toolPrompts === true;
+    this.providerPromptNames = options.providerPrompts;
     this.adtHeaderPairs = options.adtHeaderPairs ?? new AdtHeaderPairs();
     // One kind per server, fixed here: the stated `systemType`, else
     // `SAP_SYSTEM_TYPE` as it is now (an embedder's fallback). Nothing
@@ -3608,9 +3619,11 @@ export abstract class BaseMcpServer extends McpServer {
     );
     if (offering.length === 0) return;
     const kit = promptKitOf(this.providerView(), this.stateHandleArgument);
-    this.providedPrompts = offering.flatMap(
-      (provider) => provider.prompts?.(kit) ?? [],
-    );
+    const listed = this.providerPromptNames;
+    this.providedPrompts = offering
+      .flatMap((provider) => provider.prompts?.(kit) ?? [])
+      // Under a profile, its page's prompts alone.
+      .filter((prompt) => listed === undefined || listed.has(prompt.name));
     this.registerProvidedPromptsAgain();
   }
 

@@ -14,13 +14,22 @@
  *   both ways — byte for byte what the SDK sends without the shim.
  * - **Modern:** a request claiming another version is answered `-32022`;
  *   `server/discover` is answered from `discovery()`;
- *   `subscriptions/listen` is answered `-32601`; every other request goes
- *   to the SDK, and its result is stamped (`resultType`, and the cache
- *   fields on the cacheable methods); an error answer passes as it is. A
- *   server notification is dropped: one may travel only on a listen
- *   stream. A client notification is passed on; a `notifications/cancelled`
- *   drops the record of the request it names, so an answer the SDK still
- *   sends for that id goes unstamped, as an unrecorded one.
+ *   every other request goes to the SDK, and its result is stamped
+ *   (`resultType`, and the cache fields on the cacheable methods); an
+ *   error answer passes as it is. A client notification is passed on; a
+ *   `notifications/cancelled` drops the record of the request it names, so
+ *   an answer the SDK still sends for that id goes unstamped, as an
+ *   unrecorded one.
+ * - **The listen stream (`./listen.ts`):** `subscriptions/listen` is
+ *   acknowledged with the part of its filter the server delivers and held
+ *   open; a server list change goes, stamped, on each listen that asked
+ *   for it, and any other server notification is dropped (one travels only
+ *   on a listen). A cancel ends a listen; the close ends every one with its
+ *   empty result.
+ * - **The held switch (`UseProfile`):** once a tools list change went out
+ *   on a listen, `UseProfile`'s answer is held until the client's
+ *   `tools/list` has been answered or another request arrives, whichever
+ *   comes first — no timer; a cancel drops it, the close sends it.
  * - **Tasks (spec §3, §4, §7):** a modern `tools/call` of a task tool
  *   (`TASK_TOOLS`) whose `_meta` names the tasks extension is recorded as
  *   task-eligible; when its answer carries the instance's marker
@@ -41,13 +50,16 @@
  */
 import {
   claimedVersion,
+  type ListenFilter,
   MODERN_PROTOCOL_VERSION,
   namesTasksExtension,
   type ProtocolEra,
+  requestedListenFilter,
   type ScriptRunTasks,
   type ServerDiscovery,
   TASK_TOOLS,
 } from '@mcp-abap-adt/lib/embeddable';
+import { USE_PROFILE } from '@mcp-abap-adt/lib/tool-set';
 import type {
   Transport,
   TransportSendOptions,
@@ -61,9 +73,17 @@ import type {
   Result,
 } from '@modelcontextprotocol/sdk/types.js';
 import {
+  acknowledgedNotification,
+  deliversNothing,
+  honoredFilter,
+  INVALID_LISTEN_ERROR,
+  LISTEN_GATED,
+  listenClosedAnswer,
+  stampedNotification,
+} from './listen.js';
+import {
   discoverResult,
   markerOf,
-  methodNotFoundError,
   stampedResult,
   TASK_METHODS,
   taskAnswer,
@@ -123,6 +143,27 @@ export class ModernEraShim implements Transport {
   /** The recorded `tools/call` ids whose answer may be a task. */
   readonly #taskCalls = new Set<RequestId>();
   readonly #onTaskCreated: ((taskId: string) => void) | undefined;
+  /** The open listen subscriptions, by the listen request's id: what each receives. */
+  readonly #listens = new Map<RequestId, ListenFilter>();
+  /** The `UseProfile` calls in flight, by id. */
+  readonly #switchCalls = new Set<RequestId>();
+  /** A tools list change went out on a listen and the client has not re-listed since. */
+  #relistExpected = false;
+  /**
+   * `UseProfile` answers held until the client re-lists or sends any
+   * other request, whichever comes first (no timer): released right after
+   * the next `tools/list` answer, so the model's next request carries the
+   * new tools, or before the other request is passed on. Held only after a
+   * tools list change went out on a listen, so a client that never
+   * subscribed is answered at once. By the call's id: a cancel drops it.
+   */
+  readonly #held = new Map<
+    RequestId,
+    {
+      readonly message: JSONRPCMessage;
+      readonly options: TransportSendOptions | undefined;
+    }
+  >();
   #onclose: CloseHandler | undefined;
   #onerror: ErrorHandler | undefined;
   #onmessage: MessageHandler | undefined;
@@ -179,7 +220,21 @@ export class ModernEraShim implements Transport {
     return this.inner.start();
   }
 
-  close(): Promise<void> {
+  /**
+   * The close (the connection's end, the shutdown): every held answer
+   * released, every open listen closed with its empty result, then the
+   * inner transport closed. A write that fails changes nothing of the close.
+   */
+  async close(): Promise<void> {
+    await this.#release().catch(() => undefined);
+    const listens = [...this.#listens.keys()];
+    this.#listens.clear();
+    const serverInfo = this.#target.discovery().serverInfo;
+    for (const id of listens) {
+      await this.inner
+        .send(listenClosedAnswer(id, serverInfo))
+        .catch(() => undefined);
+    }
     return this.inner.close();
   }
 
@@ -201,9 +256,10 @@ export class ModernEraShim implements Transport {
       return this.inner.send(unmarked(message), options);
     }
     if ('method' in message) {
-      // A notification may travel only on a listen stream, which this
-      // server does not serve; a request goes as it is.
-      if (!('id' in message)) return Promise.resolve();
+      // A notification travels only on a listen stream: a list change,
+      // stamped, on each subscription that asked for it; any other
+      // dropped. A request goes as it is.
+      if (!('id' in message)) return this.#onListens(message, options);
       return this.inner.send(message, options);
     }
     if (message.id === undefined) {
@@ -215,7 +271,27 @@ export class ModernEraShim implements Transport {
     }
     this.#modernRequests.delete(message.id);
     const taskCall = this.#taskCalls.delete(message.id);
+    const switchCall = this.#switchCalls.delete(message.id);
     if (!('result' in message)) return this.inner.send(message, options);
+    if (switchCall && this.#relistExpected) {
+      this.#held.set(message.id, {
+        message: {
+          ...message,
+          result: stampedResult(method, withoutMarker(message.result)),
+        },
+        options,
+      });
+      return Promise.resolve();
+    }
+    if (method === 'tools/list') {
+      this.#relistExpected = false;
+      return this.inner
+        .send(
+          { ...message, result: stampedResult(method, message.result) },
+          options,
+        )
+        .then(() => this.#release());
+    }
     const marker = taskCall ? markerOf(message.result) : undefined;
     if (marker !== undefined) {
       this.#onTaskCreated?.(marker.handle);
@@ -239,6 +315,13 @@ export class ModernEraShim implements Transport {
     if (!('method' in message) || !('id' in message)) {
       if ('method' in message && message.method === 'notifications/cancelled') {
         this.#forget(message.params?.requestId);
+        // A cancelled listen receives nothing more; a cancelled held
+        // answer is never sent.
+        const cancelled = message.params?.requestId;
+        if (typeof cancelled === 'string' || typeof cancelled === 'number') {
+          this.#listens.delete(cancelled);
+          this.#held.delete(cancelled);
+        }
       }
       this.#pass(message, extra);
       return;
@@ -280,14 +363,28 @@ export class ModernEraShim implements Transport {
       return;
     }
     if (request.method === 'subscriptions/listen') {
-      this.#answerError(request.id, methodNotFoundError(request.method));
+      this.#listen(request);
       return;
+    }
+    // Any request but a re-list releases a held answer before it is
+    // served; a re-list releases it after its own answer.
+    if (request.method !== 'tools/list' && this.#held.size > 0) {
+      this.#relistExpected = false;
+      void this.#release().catch(() => {
+        this.#onerror?.(new Error(UNSENT_ANSWER_WORDS));
+      });
     }
     if (TASK_METHODS.has(request.method)) {
       void this.#task(request);
       return;
     }
     this.#modernRequests.set(request.id, request.method);
+    if (
+      request.method === 'tools/call' &&
+      request.params?.name === USE_PROFILE
+    ) {
+      this.#switchCalls.add(request.id);
+    }
     if (request.method === 'tools/call' && taskEligible(request)) {
       this.#taskCalls.add(request.id);
     }
@@ -303,6 +400,51 @@ export class ModernEraShim implements Transport {
     );
     if ('error' in answer) this.#answerError(request.id, answer.error);
     else this.#answer(request.id, answer.result);
+  }
+
+  /**
+   * A `subscriptions/listen` (stdio): acknowledged with the part of its
+   * filter the server delivers and held open — no answer while the
+   * connection lives —, or, when that part is empty, closed right after
+   * the acknowledgment. One whose `notifications` is not an object is
+   * refused `-32602`.
+   */
+  #listen(request: JSONRPCRequest): void {
+    const requested = requestedListenFilter(request.params);
+    if (requested === undefined) {
+      this.#answerError(request.id, INVALID_LISTEN_ERROR);
+      return;
+    }
+    const discovery = this.#target.discovery();
+    const honored = honoredFilter(requested, discovery.capabilities);
+    this.#write(acknowledgedNotification(request.id, honored));
+    if (deliversNothing(honored)) {
+      this.#write(listenClosedAnswer(request.id, discovery.serverInfo));
+      return;
+    }
+    this.#listens.set(request.id, honored);
+  }
+
+  /** A server notification on the modern era: a gated list change to each listen that asked for it; any other dropped. */
+  async #onListens(
+    message: JSONRPCMessage,
+    options?: TransportSendOptions,
+  ): Promise<void> {
+    if (!('method' in message) || 'id' in message) return;
+    const field = LISTEN_GATED.get(message.method);
+    if (field === undefined) return;
+    for (const [id, filter] of this.#listens) {
+      if (filter[field] !== true) continue;
+      if (field === 'toolsListChanged') this.#relistExpected = true;
+      await this.inner.send(stampedNotification(message, id), options);
+    }
+  }
+
+  /** Every held `UseProfile` answer sent, in the order held. */
+  async #release(): Promise<void> {
+    const held = [...this.#held.values()];
+    this.#held.clear();
+    for (const each of held) await this.inner.send(each.message, each.options);
   }
 
   /** A cancelled request's record dropped: its id is answered no more as recorded. */

@@ -3,7 +3,9 @@
  * pinned by the first request that decides it; on legacy every message the
  * SDK's own, byte for byte; on modern `server/discover` answered from the
  * instance, `-32022` for another version, the SDK's results stamped,
- * `subscriptions/listen` refused, server notifications dropped.
+ * `subscriptions/listen` served (acknowledged, held open, its list changes
+ * stamped, ended by a cancel and the close), any other server notification
+ * dropped.
  *
  * Runs in the unit suite: real instances (an inspection-only `StdioServer`,
  * or a plain SDK `McpServer` serving every stamped method) over the SDK's
@@ -31,6 +33,8 @@ import { ModernEraShim, type ShimTarget } from '../ModernEraShim';
 import { errorOf, RawClient, resultOf } from './rawClient';
 
 const MODERN = '2026-07-28';
+/** The `_meta` key a listen's messages are stamped with. */
+const SUBSCRIPTION_ID = 'io.modelcontextprotocol/subscriptionId';
 
 afterEach(() => {
   mock.restoreAll();
@@ -234,14 +238,109 @@ describe('the modern era', () => {
     }
   });
 
-  it('subscriptions/listen is -32601, and the next request is answered', async () => {
+  it('subscriptions/listen without notifications is -32602, and the next request is answered', async () => {
     const side = await connected(true);
     try {
       await side.client.request('server/discover');
       const listen = await side.client.request('subscriptions/listen', {});
-      assert.equal(errorOf(listen).code, -32601);
+      assert.equal(errorOf(listen).code, -32602);
       const listed = resultOf(await side.client.request('tools/list'));
       assert.equal(listed.resultType, 'complete');
+    } finally {
+      await side.close();
+    }
+  });
+
+  it('subscriptions/listen is acknowledged, held open, gets its list changes stamped, ends on cancel and at the close', async () => {
+    const side = await connected(true);
+    const notes = (method: string) =>
+      side.client.received.filter((m) => 'method' in m && m.method === method);
+    try {
+      await side.client.request('server/discover');
+      // Never answered while it is open: not awaited.
+      void side.client.request('subscriptions/listen', {
+        notifications: { toolsListChanged: true, promptsListChanged: true },
+      });
+      void side.client.request('subscriptions/listen', {
+        notifications: { toolsListChanged: true },
+      });
+      await side.client.request('tools/list');
+      const acks = notes('notifications/subscriptions/acknowledged');
+      assert.deepEqual(
+        acks.map((m) => ('params' in m ? m.params : undefined)),
+        [
+          // This server lists no prompt: only what it delivers is honored.
+          {
+            notifications: { toolsListChanged: true },
+            _meta: { [SUBSCRIPTION_ID]: 2 },
+          },
+          {
+            notifications: { toolsListChanged: true },
+            _meta: { [SUBSCRIPTION_ID]: 3 },
+          },
+        ],
+      );
+      await side.server.server.notification({
+        method: 'notifications/tools/list_changed',
+      });
+      await side.client.request('tools/list');
+      assert.deepEqual(
+        notes('notifications/tools/list_changed').map((m) =>
+          'params' in m ? m.params?._meta?.[SUBSCRIPTION_ID] : undefined,
+        ),
+        [2, 3],
+      );
+      // A cancelled listen receives nothing more.
+      await side.client.notify('notifications/cancelled', { requestId: 3 });
+      await side.server.server.notification({
+        method: 'notifications/tools/list_changed',
+      });
+      await side.client.request('tools/list');
+      assert.deepEqual(
+        notes('notifications/tools/list_changed').map((m) =>
+          'params' in m ? m.params?._meta?.[SUBSCRIPTION_ID] : undefined,
+        ),
+        [2, 3, 2],
+      );
+      assert.equal(
+        side.client.received.some((m) => !('method' in m) && m.id === 2),
+        false,
+        'an open listen was answered',
+      );
+    } finally {
+      await side.close();
+    }
+    // The close ends the open one with its empty result, stamped; the
+    // cancelled one gets nothing.
+    const closed = side.client.received.filter(
+      (m) => !('method' in m) && (m.id === 2 || m.id === 3),
+    );
+    assert.deepEqual(closed.map(resultOf), [
+      {
+        resultType: 'complete',
+        _meta: {
+          [SUBSCRIPTION_ID]: 2,
+          [SERVER_INFO_META]: side.server.discovery().serverInfo,
+        },
+      },
+    ]);
+  });
+
+  it('a listen asking for nothing the server delivers is acknowledged and closed at once', async () => {
+    const side = await connected(true);
+    try {
+      await side.client.request('server/discover');
+      const listen = await side.client.request('subscriptions/listen', {
+        notifications: { toolsListChanged: false },
+      });
+      assert.deepEqual(resultOf(listen).resultType, 'complete');
+      const ack = side.client.received.find(
+        (m) =>
+          'method' in m &&
+          m.method === 'notifications/subscriptions/acknowledged',
+      );
+      assert.ok(ack !== undefined && 'params' in ack);
+      assert.deepEqual(ack.params?.notifications, {});
     } finally {
       await side.close();
     }

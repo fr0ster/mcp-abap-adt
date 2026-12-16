@@ -45,6 +45,36 @@ export function claimedVersion(params: unknown): string | undefined {
   return typeof version === 'string' ? version : undefined;
 }
 
+/** The list changes one `subscriptions/listen` asks for, or is honored for. */
+export interface ListenFilter {
+  toolsListChanged?: true;
+  promptsListChanged?: true;
+  resourcesListChanged?: true;
+}
+
+/**
+ * The filter a `subscriptions/listen` asks for: each list change whose
+ * `params.notifications[field]` is `true`; `undefined` when
+ * `params.notifications`, which the request requires, is not an object.
+ * Read with readSafely.
+ */
+export function requestedListenFilter(
+  params: unknown,
+): ListenFilter | undefined {
+  const notifications = readSafely(params, 'notifications');
+  if (typeof notifications !== 'object' || notifications === null) {
+    return undefined;
+  }
+  const filter: ListenFilter = {};
+  if (readSafely(notifications, 'toolsListChanged') === true)
+    filter.toolsListChanged = true;
+  if (readSafely(notifications, 'promptsListChanged') === true)
+    filter.promptsListChanged = true;
+  if (readSafely(notifications, 'resourcesListChanged') === true)
+    filter.resourcesListChanged = true;
+  return filter;
+}
+
 /** Whether meta[CLIENT_CAPABILITIES_META].extensions[TASKS_EXTENSION] is present; read with readSafely. */
 export function namesTasksExtension(meta: unknown): boolean {
   const extensions = readSafely(

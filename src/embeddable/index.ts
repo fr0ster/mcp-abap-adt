@@ -149,11 +149,13 @@ export type {
 export {
   CLIENT_CAPABILITIES_META,
   claimedVersion,
+  type ListenFilter,
   MODERN_PROTOCOL_VERSION,
   namesTasksExtension,
   PROTOCOL_VERSION_META,
   type ProtocolEra,
   type ProtocolOption,
+  requestedListenFilter,
   SCRIPT_TASK_MARKER,
   type ScriptTaskMarker,
   type ScriptTaskMeta,

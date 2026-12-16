@@ -588,7 +588,9 @@ liveSuite(['onprem', 'cloud'], 'Source code read in parts', () => {
       part: 'source',
     });
     const text = sourceOf(source);
-    assert.ok(text.toUpperCase().includes('FUNCTION-POOL'), text);
+    // The main program includes the group's TOP include, which holds its
+    // FUNCTION-POOL statement.
+    assert.ok(text.toUpperCase().includes(`L${group.toUpperCase()}TOP`), text);
     const size = await liveCall('GetFunctionGroup', {
       function_group_name: group,
       part: 'size',
@@ -687,11 +689,15 @@ liveSuite(['onprem', 'cloud'], 'Source code read in parts', () => {
     // The index in two pages — five elements, then the rest from next_offset:
     // every element of the parts view, once and in order, its total the
     // parts view's count.
-    const identityOf = (element: unknown) => ({
-      type: member(element, 'type'),
-      name: member(element, 'name'),
-      scope: member(element, 'scope'),
-    });
+    // The index leaves out an empty scope; the parts view answers it `[]`.
+    const identityOf = (element: unknown) => {
+      const scope = member(element, 'scope');
+      return {
+        type: member(element, 'type'),
+        name: member(element, 'name'),
+        scope: Array.isArray(scope) && scope.length > 0 ? scope : undefined,
+      };
+    };
     const total = list(view.elements).length;
     const firstAnswer = await liveCall('HandlerGetPartial', {
       object_type: 'CLASS',
@@ -720,19 +726,39 @@ liveSuite(['onprem', 'cloud'], 'Source code read in parts', () => {
       list(view.elements).map(identityOf),
     );
 
-    // An element the index names is read by its ref.
+    // The index gives a ref only to an element another element shares its
+    // type and name with (it leaves out `readable: true`); any other readable
+    // one is read by its short address, its type and name.
     const named = paged.find(
-      (element) =>
-        member(element, 'readable') === true &&
-        typeof member(element, 'ref') === 'string',
+      (element) => typeof member(element, 'ref') === 'string',
     );
-    assert.ok(named !== undefined, 'the index names a readable element by ref');
+    assert.ok(named !== undefined, 'the index names an element by ref');
     const byRef = await liveCall('HandlerGetPartial', {
       object_type: 'CLASS',
       object_name: name,
       targets: [{ ref: member(named, 'ref') }],
     });
     await checkParts(`HandlerGetPartial ${name} by ref`, byRef, 1);
+    const addressed = paged.find(
+      (element) =>
+        member(element, 'readable') !== false &&
+        member(element, 'ref') === undefined &&
+        member(element, 'informational') === undefined,
+    );
+    assert.ok(addressed !== undefined, 'the index names an element by address');
+    const byAddress = await liveCall('HandlerGetPartial', {
+      object_type: 'CLASS',
+      object_name: name,
+      targets: [
+        {
+          address: {
+            type: member(addressed, 'type'),
+            name: member(addressed, 'name'),
+          },
+        },
+      ],
+    });
+    await checkParts(`HandlerGetPartial ${name} by address`, byAddress, 1);
   });
 
   it('an interface: every part equal to its lines', async () => {

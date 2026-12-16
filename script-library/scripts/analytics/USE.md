@@ -325,8 +325,12 @@ the judgement of the impact stays with the reader.
 - Example: `{ targets: [{ type: 'CLAS', name: 'ZCL_MY_CLASS' }] }`, or
   `{ index: '<index_uri>', depth: 1 }`.
 
-Each hop asks where-used once for all its targets — a function module in its `GROUP|FM` form,
-never by its plain name first —, then, for each target and user, where-used inside that one user:
+Each hop asks where-used for all its targets — a function module in its `GROUP|FM` form,
+never by its plain name first — in balanced groups, one call per group, the groups side by side:
+as many groups as the run's parallel calls (`--script-parallel-calls`, 16 by default), never more
+than targets. One call for many objects is one ADT batch, which SAP answers object after object, so
+the groups are what runs in parallel; a group whose call fails is a gap `where_used_failed` for
+each of its targets, the other groups' answers kept. Then, for each target and user, where-used inside that one user:
 the lines it uses the target on, each with its include and line, read by SAP's own snippet read
 (no whole source is read). The users that can themselves be used — classes, interfaces, programs,
 includes, function modules, structures, tables, table types, data elements, CDS views — are the

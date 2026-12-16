@@ -84,6 +84,15 @@ describe('the owner', () => {
     fs.rmSync(path.dirname(dir), { recursive: true, force: true }),
   );
 
+  it('a record written before the logoff mark existed (no logoff key) is listed unwritten', () => {
+    assert.deepStrictEqual(
+      owner(222)
+        .list(IDENTITY)
+        .map((s) => [s.handle, s.logoff]),
+      [[HANDLE, 'unwritten']],
+    );
+  });
+
   it('one of two live processes wins the claim; the other gets nothing', () => {
     const a = owner(222);
     const b = owner(333);

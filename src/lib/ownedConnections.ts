@@ -376,7 +376,8 @@ export function whenLogoffCompleted(
 /**
  * Calls `listener` once `connection`'s logoff was written — its one
  * `disconnect()` resolved — and never otherwise: not when it failed, not
- * when the connection's end already began. Run synchronously before the
+ * for a connection without `disconnect()`, not when the connection's end
+ * already began. Run synchronously before the
  * end's promise settles (and before its answer is followed), so whoever
  * awaits the writes (`forceClose`) awaits it.
  */
@@ -413,6 +414,8 @@ export function endConnection(
       complete = resolve;
     }),
   );
+  // No disconnect, no logoff written: nothing is told it was.
+  const writes = connection.disconnect !== undefined;
   const closing = (async () => {
     try {
       await connection.disconnect?.();
@@ -427,7 +430,7 @@ export function endConnection(
       }
       return;
     }
-    const written = writtenListeners.get(connection) ?? [];
+    const written = writes ? (writtenListeners.get(connection) ?? []) : [];
     writtenListeners.delete(connection);
     for (const listener of written) {
       try {

@@ -34,7 +34,9 @@
  * exits after the writes, without the flush): the next process of the
  * destination lists it, a marked one as `logoff: "written-unanswered"` —
  * very probably already ended by SAP (measured 2026-12-16) — and an
- * unmarked one as `logoff: "unwritten"`. No timer. Never logged, never shown to the
+ * unmarked one as `logoff: "unwritten"` (a record written before the mark
+ * existed, 2026-12-16, is unmarked too). The mark keeps `written_at` (the
+ * session's last write) and adds `logoff_written_at`. No timer. Never logged, never shown to the
  * model: the cookies act as the user while the session lives.
  *
  * RFC connections get no file: an RFC session is its conversation (a
@@ -56,7 +58,7 @@
  * file whose claimer died is available again, as any dead process's file.
  *
  * **Format.** `format: 3`, with `logoff` (`"written"`, or `null` /
- * absent: not written) since 2026-12-16. A file of another format (format 1
+ * absent: not marked) and `logoff_written_at` since 2026-12-16. A file of another format (format 1
  * named no destination, format 2 no system information) is not read: never
  * listed, resumed or logged off.
  */
@@ -119,7 +121,8 @@ export interface LeftoverListing {
   /**
    * `written-unanswered`: the ended process wrote its logoff and ended
    * before SAP's answer was seen — the session is very probably ended;
-   * `unwritten`: no logoff of it was written.
+   * `unwritten`: not marked written — no logoff of it was written, or the
+   * record is older than the mark (written before 2026-12-16).
    */
   logoff: LeftoverLogoff;
 }
@@ -178,8 +181,10 @@ interface RuntimeFile {
   system: FileSystem | null;
   cookies: string;
   written_at: string;
-  /** `written`: its logoff was written, its answer not seen; `null`: not written. */
+  /** `written`: its logoff was written, its answer not seen; `null`: not marked. */
   logoff: 'written' | null;
+  /** When the mark was written; `null` without the mark. `written_at` keeps the last session write. */
+  logoff_written_at: string | null;
 }
 
 /** A connection whose session this process keeps a file of. */
@@ -195,6 +200,8 @@ interface Tracked {
   ended: boolean;
   /** Its logoff was written (`whenLogoffWritten`): the file says so. */
   logoffWritten: boolean;
+  /** The `written_at` of the last write; `null` before the first. */
+  writtenAt: string | null;
   /** The claimed file of a resumed session, kept until `<handle>` landed. */
   claimedFile?: string;
 }
@@ -334,6 +341,7 @@ function parseFile(text: string): RuntimeFile | undefined {
   const cookies = jsonAt(value, 'cookies');
   const writtenAt = jsonAt(value, 'written_at');
   const logoff = jsonAt(value, 'logoff');
+  const logoffWrittenAt = jsonAt(value, 'logoff_written_at');
   const destination = jsonAt(value, 'destination');
   const name = jsonAt(destination, 'name');
   const url = jsonAt(destination, 'url');
@@ -355,7 +363,12 @@ function parseFile(text: string): RuntimeFile | undefined {
     typeof cookies !== 'string' ||
     cookies === '' ||
     typeof writtenAt !== 'string' ||
-    !(logoff === undefined || logoff === null || logoff === 'written')
+    !(logoff === undefined || logoff === null || logoff === 'written') ||
+    !(
+      logoffWrittenAt === undefined ||
+      logoffWrittenAt === null ||
+      typeof logoffWrittenAt === 'string'
+    )
   ) {
     return undefined;
   }
@@ -370,6 +383,8 @@ function parseFile(text: string): RuntimeFile | undefined {
     cookies,
     written_at: writtenAt,
     logoff: logoff === 'written' ? 'written' : null,
+    logoff_written_at:
+      typeof logoffWrittenAt === 'string' ? logoffWrittenAt : null,
   };
 }
 
@@ -463,6 +478,7 @@ export class LeftoverSessions {
       system: null,
       ended: false,
       logoffWritten: false,
+      writtenAt: null,
     };
     this.tracked.set(connection, entry);
     // Written, its answer not seen yet: the file says so, so a process that
@@ -700,8 +716,13 @@ export class LeftoverSessions {
       user: entry.identity.user,
       system: entry.system,
       cookies,
-      written_at: this.now().toISOString(),
+      // The mark keeps the session's last write time; its own is apart.
+      written_at:
+        entry.logoffWritten && entry.writtenAt !== null
+          ? entry.writtenAt
+          : this.now().toISOString(),
       logoff: entry.logoffWritten ? 'written' : null,
+      logoff_written_at: entry.logoffWritten ? this.now().toISOString() : null,
     };
     const target = path.join(this.directory, entry.handle);
     const partial = `${target}.partial`;
@@ -711,6 +732,7 @@ export class LeftoverSessions {
       fs.writeFileSync(partial, JSON.stringify(file), { mode: 0o600 });
       fs.chmodSync(partial, 0o600);
       fs.renameSync(partial, target);
+      entry.writtenAt = file.written_at;
       return true;
     } catch {
       try {

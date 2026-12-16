@@ -419,9 +419,10 @@ two explicit tools; with several the server picks none.
   (`logoffsAnswered`: the orderly end, an instance's terminal close) awaits the deletion too. The
   terminal close, a replacement and the orderly end delete it; the forced close, which exits after
   the writes, a logoff that failed, and a flush that did not complete keep it. Once the logoff is
-  written (`whenLogoffWritten`) the file is written again with `logoff: "written"`, so the list
-  tells a session whose logoff went out (`written-unanswered`) from one never logged off
-  (`unwritten`). No timer.
+  written (`whenLogoffWritten`; never for a connection without `disconnect()`) the file is written
+  again with `logoff: "written"` and `logoff_written_at`, `written_at` kept as the session's last
+  write, so the list tells a session whose logoff went out (`written-unanswered`) from one not
+  marked (`unwritten`: never logged off, or a record written before 2026-12-16). No timer.
   `LogoffLeftoverSession` deletes the claimed file the same way: only once `logoffCompleted`
   answered `true`; else the file is given back as a leftover. Never
   logged, never in an answer. RFC keeps no file, and neither does an instance that serves no

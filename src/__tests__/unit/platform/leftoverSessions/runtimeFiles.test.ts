@@ -107,6 +107,7 @@ it('the instance’s connection: written after connect, 0600 in a 0700 directory
     cookies,
     written_at: written?.written_at,
     logoff: null,
+    logoff_written_at: null,
   });
 });
 
@@ -171,13 +172,18 @@ it('kept by the forced close, which exits after the logoff’s write without its
   stand = await leftoverStand();
   await stand.call('ProbeAdt', { id: 'first' });
   const [handle] = stand.files();
+  const writtenBefore = stand.file(handle ?? '').written_at;
   const held = stand.standIn.hold((r) => isLogoff(r.url));
   heldAnswers.push(held.release);
   await forceClose();
   await held.arrived;
   assert.deepStrictEqual(stand.files(), [handle]);
-  // Marked by the time the forced close's writes resolved.
-  assert.equal(stand.file(handle ?? '').logoff, 'written');
+  // Marked by the time the forced close's writes resolved; the session's
+  // last write time kept, the mark's own beside it.
+  const marked = stand.file(handle ?? '');
+  assert.equal(marked.logoff, 'written');
+  assert.equal(marked.written_at, writtenBefore);
+  assert.equal(typeof marked.logoff_written_at, 'string');
   // The next start of the same destination: this process is gone.
   const next = new LeftoverSessions({
     directory: stand.dir,
@@ -226,6 +232,7 @@ it('kept when the logoff could not be written', async () => {
   // Unmarked, and listed unwritten by the next process.
   const [handle] = stand.files();
   assert.equal(stand.file(handle ?? '').logoff, null);
+  assert.equal(stand.file(handle ?? '').logoff_written_at, null);
   const next = new LeftoverSessions({
     directory: stand.dir,
     probe: fakeProbe(OUR_PID + 1, new Set()),

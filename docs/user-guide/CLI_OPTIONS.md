@@ -407,7 +407,8 @@ security-session timeout. On stdio it keeps its runtime file (a file is deleted 
 logoff completed, which the forced close does not wait for), as a logoff whose write failed does,
 for `ListLeftoverSessions` and `LogoffLeftoverSession` of the next process of the destination
 (listed `logoff: "written-unanswered"`: its logoff written, SAP's answer not seen — very probably
-ended already; a session no logoff of which was written is listed `logoff: "unwritten"`);
+ended already; a session no logoff of which was written, and any record written before
+2026-12-16, is listed `logoff: "unwritten"`);
 Streamable HTTP keeps no runtime files, so there nothing lists it. Set it against the time your supervisor waits before it kills the process (a
 container's stop grace, a service manager's `TimeoutStopSec`), a few seconds below it.
 

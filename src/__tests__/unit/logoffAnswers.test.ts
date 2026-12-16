@@ -16,6 +16,7 @@ import {
   endConnection,
   forceClose,
   own,
+  whenLogoffWritten,
 } from '../../lib/ownedConnections';
 import { logOffAtOnce } from '../../lib/shutdownSequence';
 
@@ -96,5 +97,47 @@ describe("the logoffs' answers at the end", () => {
     own(c.connection, { role: 'built', owner });
     assert.equal(await settles(forceClose()), true);
     c.answer.resolve();
+  });
+});
+
+describe('whenLogoffWritten: told once the logoff is written, and only then', () => {
+  it('runs once the disconnect resolved, before the end settles and before the answer', async () => {
+    const c = fakeConnection();
+    const told: string[] = [];
+    whenLogoffWritten(c.connection, () => told.push('written'));
+    await endConnection(c.connection);
+    assert.deepStrictEqual(told, ['written']);
+    c.answer.resolve();
+  });
+
+  it('a listener added once the end already began is never run', async () => {
+    const c = fakeConnection();
+    const ending = endConnection(c.connection);
+    const told: string[] = [];
+    whenLogoffWritten(c.connection, () => told.push('late'));
+    await ending;
+    c.answer.resolve();
+    for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+    assert.deepStrictEqual(told, []);
+  });
+
+  it('a connection without disconnect writes no logoff: never run', async () => {
+    const connection = { flushGoodbye: mock.fn(async () => undefined) };
+    const told: string[] = [];
+    whenLogoffWritten(connection, () => told.push('written'));
+    await endConnection(connection);
+    assert.deepStrictEqual(told, []);
+  });
+
+  it('a disconnect that failed: never run', async () => {
+    const connection = {
+      disconnect: mock.fn(async () => {
+        throw new Error('not written');
+      }),
+    };
+    const told: string[] = [];
+    whenLogoffWritten(connection, () => told.push('written'));
+    await endConnection(connection, () => {});
+    assert.deepStrictEqual(told, []);
   });
 });

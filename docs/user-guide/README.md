@@ -185,8 +185,10 @@ server serves:
 - `ListLeftoverSessions` (compact `HandlerLeftoverSessionList`) — the handle, role, destination,
   user and time of each session a dead process left, and its `logoff`: `written-unanswered` when
   that process wrote the session's logoff and ended before SAP's answer (the forced close; SAP has
-  very probably ended the session — measured 2026-12-16), `unwritten` when it wrote none (the
-  session may still hold its locks); never a cookie, and nothing is sent to SAP.
+  very probably ended the session — measured 2026-12-16), `unwritten` when the record is not
+  marked: its process wrote no logoff (the session may still hold its locks), or the record was
+  written before 2026-12-16, when no record carried the mark; never a cookie, and nothing is sent
+  to SAP.
 - `LogoffLeftoverSession { handle }` (compact `HandlerLeftoverSessionLogoff`) — logs the session off
   (every lock in it is released) — one request, the logoff, with no credential and nothing sent
   before it — and deletes the record. A logoff changes the system, so only the full binaries serve

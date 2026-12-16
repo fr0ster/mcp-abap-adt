@@ -9,8 +9,10 @@
  * `flushGoodbye()` settled, SAP's answer received or its transport failed:
  * the terminal close, a replacement, the orderly end. A logoff that was
  * written and not completed (the forced close exits without the flush, a
- * crash, a stand-in whose flush rejects) leaves the file, and the next
- * process lists it; one that was not written leaves it too. RFC keeps none.
+ * crash, a stand-in whose flush rejects) leaves the file marked
+ * `logoff: "written"`, and the next process lists it `written-unanswered`;
+ * one that was not written leaves it unmarked, listed `unwritten`. RFC
+ * keeps none.
  */
 
 import assert from 'node:assert/strict';
@@ -104,6 +106,7 @@ it('the instance’s connection: written after connect, 0600 in a 0700 directory
     system: { responsible: 'STAND_IN_USER', master_system: 'STD' },
     cookies,
     written_at: written?.written_at,
+    logoff: null,
   });
 });
 
@@ -157,6 +160,8 @@ it('kept while the logoff is written and not answered; deleted once its flush se
   await endConnection(connection);
   await held.arrived;
   assert.deepStrictEqual(stand.files(), [handle]);
+  // Marked written: the answer not seen yet.
+  assert.equal(stand.file(handle ?? '').logoff, 'written');
   held.release();
   await logoffsAnswered();
   assert.deepStrictEqual(stand.files(), []);
@@ -171,6 +176,8 @@ it('kept by the forced close, which exits after the logoff’s write without its
   await forceClose();
   await held.arrived;
   assert.deepStrictEqual(stand.files(), [handle]);
+  // Marked by the time the forced close's writes resolved.
+  assert.equal(stand.file(handle ?? '').logoff, 'written');
   // The next start of the same destination: this process is gone.
   const next = new LeftoverSessions({
     directory: stand.dir,
@@ -183,8 +190,8 @@ it('kept by the forced close, which exits after the logoff’s write without its
   );
   if (!identity) throw new Error('no identity');
   assert.deepStrictEqual(
-    next.list(identity).map((s) => s.handle),
-    [handle],
+    next.list(identity).map((s) => [s.handle, s.logoff]),
+    [[handle, 'written-unanswered']],
   );
   held.release();
   await logoffsAnswered();
@@ -216,6 +223,23 @@ it('kept when the logoff could not be written', async () => {
   };
   await stand.server.terminalClose();
   assert.equal(stand.files().length, 1);
+  // Unmarked, and listed unwritten by the next process.
+  const [handle] = stand.files();
+  assert.equal(stand.file(handle ?? '').logoff, null);
+  const next = new LeftoverSessions({
+    directory: stand.dir,
+    probe: fakeProbe(OUR_PID + 1, new Set()),
+    report: () => {},
+  });
+  const identity = sessionIdentity(
+    DESTINATION,
+    settingsFor(stand.standIn.url, 'LEFT_USER'),
+  );
+  if (!identity) throw new Error('no identity');
+  assert.deepStrictEqual(
+    next.list(identity).map((s) => [s.handle, s.logoff]),
+    [[handle, 'unwritten']],
+  );
 });
 
 describe('a debugger connection', () => {

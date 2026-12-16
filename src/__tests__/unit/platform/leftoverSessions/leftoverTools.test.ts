@@ -64,6 +64,7 @@ describe('ListLeftoverSessions', () => {
         },
         user: 'LEFT_USER',
         written_at: listed[0]?.written_at,
+        logoff: 'unwritten',
       },
     ]);
     assert.ok(!answer.text.includes('SAP_SESSIONID'));

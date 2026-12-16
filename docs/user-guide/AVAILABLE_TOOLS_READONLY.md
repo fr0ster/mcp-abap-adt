@@ -1438,7 +1438,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="listleftoversessions-read-only-leftover-session"></a>
 #### ListLeftoverSessions (Read-Only / Leftover Session)
-**Description:** [read-only] Lists the SAP sessions of this server's destination left open by an ended server process, which may still hold locks.
+**Description:** [read-only] Lists the SAP sessions of this server's destination left open by an ended server process, which may still hold locks. Each session's logoff is written-unanswered when its ended process wrote the logoff before SAP's answer arrived, so SAP has very probably ended it, and unwritten otherwise.
 
 **Source:** `src/handlers/leftover_session/session/handleListLeftoverSessions.ts`
 

@@ -29,6 +29,7 @@ export {
   batchable,
   classLocalIncludes,
   envelopable,
+  leftoverLogoffMark,
   lockAnswersStateHandle,
   longRunning,
   type Note,

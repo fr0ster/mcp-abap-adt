@@ -26,11 +26,15 @@
  * (`sessionCookies()`) — no credential. Written once the connection holds
  * a session, again once its system information is known, and again after a
  * request whose answer changed its cookies;
- * deleted only once that connection's logoff completed — written, and its
- * `flushGoodbye()` settled (`whenLogoffCompleted`) — so it survives a
- * process that died without its logoff and one that exited before the
- * logoff completed (the forced close exits after the writes, without the
- * flush): the next process of the destination lists it. Never logged, never shown to the
+ * marked `logoff: "written"` once that connection's logoff was written
+ * (`whenLogoffWritten`: the answer not seen yet); deleted only once its
+ * logoff completed — written, and its `flushGoodbye()` settled
+ * (`whenLogoffCompleted`) — so it survives a process that died without its
+ * logoff and one that exited before the logoff completed (the forced close
+ * exits after the writes, without the flush): the next process of the
+ * destination lists it, a marked one as `logoff: "written-unanswered"` —
+ * very probably already ended by SAP (measured 2026-12-16) — and an
+ * unmarked one as `logoff: "unwritten"`. No timer. Never logged, never shown to the
  * model: the cookies act as the user while the session lives.
  *
  * RFC connections get no file: an RFC session is its conversation (a
@@ -51,9 +55,10 @@
  * two processes one acts and the other answers "not available". A claimed
  * file whose claimer died is available again, as any dead process's file.
  *
- * **Format.** `format: 3`. A file of another format (format 1 named no
- * destination, format 2 no system information) is not read: never listed,
- * resumed or logged off.
+ * **Format.** `format: 3`, with `logoff` (`"written"`, or `null` /
+ * absent: not written) since 2026-12-16. A file of another format (format 1
+ * named no destination, format 2 no system information) is not read: never
+ * listed, resumed or logged off.
  */
 
 import { randomBytes } from 'node:crypto';
@@ -63,7 +68,11 @@ import type { SapConfig } from '@mcp-abap-adt/connection';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { resolveSystemKind } from '../connectionFactory';
 import { type JsonValue, jsonAt, parseJson } from '../json';
-import { isEnded, whenLogoffCompleted } from '../ownedConnections';
+import {
+  isEnded,
+  whenLogoffCompleted,
+  whenLogoffWritten,
+} from '../ownedConnections';
 import type { AbapSystemKind } from '../systemKind';
 import {
   nodeProcessProbe,
@@ -107,7 +116,16 @@ export interface LeftoverListing {
   };
   user: string | null;
   written_at: string;
+  /**
+   * `written-unanswered`: the ended process wrote its logoff and ended
+   * before SAP's answer was seen — the session is very probably ended;
+   * `unwritten`: no logoff of it was written.
+   */
+  logoff: LeftoverLogoff;
 }
+
+/** Whether a leftover session's logoff was written by its ended process. */
+export type LeftoverLogoff = 'written-unanswered' | 'unwritten';
 
 /**
  * The system information a session was looked up with (ABAP Cloud's
@@ -160,6 +178,8 @@ interface RuntimeFile {
   system: FileSystem | null;
   cookies: string;
   written_at: string;
+  /** `written`: its logoff was written, its answer not seen; `null`: not written. */
+  logoff: 'written' | null;
 }
 
 /** A connection whose session this process keeps a file of. */
@@ -173,6 +193,8 @@ interface Tracked {
   system: FileSystem | null;
   /** Its logoff completed: nothing is written for it any more. */
   ended: boolean;
+  /** Its logoff was written (`whenLogoffWritten`): the file says so. */
+  logoffWritten: boolean;
   /** The claimed file of a resumed session, kept until `<handle>` landed. */
   claimedFile?: string;
 }
@@ -311,6 +333,7 @@ function parseFile(text: string): RuntimeFile | undefined {
   const system = jsonAt(value, 'system');
   const cookies = jsonAt(value, 'cookies');
   const writtenAt = jsonAt(value, 'written_at');
+  const logoff = jsonAt(value, 'logoff');
   const destination = jsonAt(value, 'destination');
   const name = jsonAt(destination, 'name');
   const url = jsonAt(destination, 'url');
@@ -331,7 +354,8 @@ function parseFile(text: string): RuntimeFile | undefined {
     !(user === null || typeof user === 'string') ||
     typeof cookies !== 'string' ||
     cookies === '' ||
-    typeof writtenAt !== 'string'
+    typeof writtenAt !== 'string' ||
+    !(logoff === undefined || logoff === null || logoff === 'written')
   ) {
     return undefined;
   }
@@ -345,6 +369,7 @@ function parseFile(text: string): RuntimeFile | undefined {
     system,
     cookies,
     written_at: writtenAt,
+    logoff: logoff === 'written' ? 'written' : null,
   };
 }
 
@@ -437,8 +462,17 @@ export class LeftoverSessions {
       cookies: null,
       system: null,
       ended: false,
+      logoffWritten: false,
     };
     this.tracked.set(connection, entry);
+    // Written, its answer not seen yet: the file says so, so a process that
+    // ends before the answer (the forced close) leaves it marked.
+    whenLogoffWritten(connection, () => {
+      entry.logoffWritten = true;
+      if (entry.cookies !== null && !entry.ended) {
+        this.write(entry, entry.cookies);
+      }
+    });
     whenLogoffCompleted(connection, () => {
       entry.ended = true;
       if (entry.cookies !== null) this.remove(entry.handle);
@@ -481,6 +515,7 @@ export class LeftoverSessions {
         },
         user: file.user,
         written_at: file.written_at,
+        logoff: file.logoff === 'written' ? 'written-unanswered' : 'unwritten',
       });
     }
     return listed.sort((a, b) => a.written_at.localeCompare(b.written_at));
@@ -666,6 +701,7 @@ export class LeftoverSessions {
       system: entry.system,
       cookies,
       written_at: this.now().toISOString(),
+      logoff: entry.logoffWritten ? 'written' : null,
     };
     const target = path.join(this.directory, entry.handle);
     const partial = `${target}.partial`;

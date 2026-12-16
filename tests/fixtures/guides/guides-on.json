@@ -1380,7 +1380,7 @@
       },
       {
         "name": "ListLeftoverSessions",
-        "description": "[read-only] Lists the SAP sessions of this server's destination left open by an ended server process, which may still hold locks.",
+        "description": "[read-only] Lists the SAP sessions of this server's destination left open by an ended server process, which may still hold locks. Each session's logoff is written-unanswered when its ended process wrote the logoff before SAP's answer arrived, so SAP has very probably ended it, and unwritten otherwise.",
         "schema": "22f801a2bfa653f58f7f49ac8bec6c5b3c0cfaeedd55801d6d73222b0f2c23b7"
       },
       {
@@ -1973,7 +1973,7 @@
       },
       {
         "name": "HandlerLeftoverSessionList",
-        "description": "[read-only] Lists the SAP sessions of this server's destination left open by an ended server process, which may still hold locks.",
+        "description": "[read-only] Lists the SAP sessions of this server's destination left open by an ended server process, which may still hold locks. Each session's logoff is written-unanswered when its ended process wrote the logoff before SAP's answer arrived, so SAP has very probably ended it, and unwritten otherwise.",
         "schema": "55afd3d22cd35ef3b5e3dc2e2651ad10a586f230804ece94dcd65ac7867639fb"
       },
       {

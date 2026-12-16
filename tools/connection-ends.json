@@ -186,7 +186,14 @@
     "function": "logoffListeners",
     "site": "WeakMap<OwnedConnection, Array<() => void>>",
     "end": "none needed: keyed weakly, emptied when the connection's end settles",
-    "why": "who wants to know a connection's logoff was written (the runtime session files, deleted only then)"
+    "why": "who wants to know a connection's logoff completed (the runtime session files, deleted only then)"
+  },
+  {
+    "file": "src/lib/ownedConnections.ts",
+    "function": "writtenListeners",
+    "site": "WeakMap<OwnedConnection, Array<() => void>>",
+    "end": "none needed: keyed weakly, emptied when the connection's logoff is written or fails",
+    "why": "who wants to know a connection's logoff was written (the runtime session files, marked then)"
   },
   {
     "file": "src/lib/ownedConnections.ts",

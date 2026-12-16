@@ -131,6 +131,16 @@ export const scriptTaskNoRead: Note = new Note(
 );
 
 /**
+ * ListLeftoverSessions and HandlerLeftoverSessionList: a session whose
+ * logoff its ended process wrote, its answer unseen, is marked (owner,
+ * 2026-12-16; task 14b).
+ */
+export const leftoverLogoffMark: Note = new Note(
+  minted,
+  "Each session's logoff is written-unanswered when its ended process wrote the logoff before SAP's answer arrived, so SAP has very probably ended it, and unwritten otherwise.",
+);
+
+/**
  * RunScript: how many SAP sessions a run has on this server and how a
  * call names one — the owner's bound, stated per server.
  */

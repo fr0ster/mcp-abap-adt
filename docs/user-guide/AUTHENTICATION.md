@@ -651,7 +651,7 @@ can stay until SAP's security-session timeout. Such a session keeps its runtime 
 connections only; an RFC session has none): a file is deleted only once its logoff completed,
 which the forced close does not wait for. So `ListLeftoverSessions` of the next process of the
 destination lists it, and `LogoffLeftoverSession` logs it off — as for a logoff whose write
-failed.
+failed. Its file is then marked: the next process lists the session with `logoff: "written-unanswered"` (the logoff was written, SAP's answer not seen — measured 2026-12-16 over the local tunnel on HTTP, 3 of 3 such sessions were ended by SAP), apart from one listed `logoff: "unwritten"` (no logoff written: a crash, a failed write), which very probably still holds its session and locks.
 
 Nothing is written to stdout.
 

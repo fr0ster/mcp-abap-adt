@@ -3,6 +3,7 @@ export {
   isHandle,
   type KnownSystem,
   type LeftoverListing,
+  type LeftoverLogoff,
   type LeftoverRole,
   LeftoverSessions,
   type LeftoverSessionsOptions,

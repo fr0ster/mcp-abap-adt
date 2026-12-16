@@ -308,7 +308,9 @@ wait for SAP's answers, a deliberate exception: it exits once each logoff is wri
 whose logoff SAP had not received whole can stay until SAP's security-session timeout. On stdio
 such a session keeps its runtime file: a file is deleted only once its connection's logoff
 completed — written, and its `flushGoodbye()` settled (`LeftoverSessions.track`,
-`whenLogoffCompleted`) — which the forced close does not wait for. So, like a logoff whose write
+`whenLogoffCompleted`) — which the forced close does not wait for; it is marked `logoff:
+"written"` once the logoff was written (`whenLogoffWritten`, run before the write's promise
+settles, so the forced close's await covers it) and listed `written-unanswered`. So, like a logoff whose write
 failed — stdio, HTTP connections only (an RFC connection has none) — it is there for
 `ListLeftoverSessions` and `LogoffLeftoverSession` of a later stdio process of the same
 destination, or for that process's start to take up when it is the destination's only one.
@@ -416,7 +418,10 @@ two explicit tools; with several the server picks none.
   (`whenLogoffCompleted` in `ownedConnections.ts`), before it settles, so whoever awaits the answers
   (`logoffsAnswered`: the orderly end, an instance's terminal close) awaits the deletion too. The
   terminal close, a replacement and the orderly end delete it; the forced close, which exits after
-  the writes, a logoff that failed, and a flush that did not complete keep it.
+  the writes, a logoff that failed, and a flush that did not complete keep it. Once the logoff is
+  written (`whenLogoffWritten`) the file is written again with `logoff: "written"`, so the list
+  tells a session whose logoff went out (`written-unanswered`) from one never logged off
+  (`unwritten`). No timer.
   `LogoffLeftoverSession` deletes the claimed file the same way: only once `logoffCompleted`
   answered `true`; else the file is given back as a leftover. Never
   logged, never in an answer. RFC keeps no file, and neither does an instance that serves no

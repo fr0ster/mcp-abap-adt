@@ -1,5 +1,9 @@
 import * as z from 'zod';
-import { purpose, toolDescription } from '../../../lib/description';
+import {
+  leftoverLogoffMark,
+  purpose,
+  toolDescription,
+} from '../../../lib/description';
 import { runParts } from '../../../lib/description/runs';
 import { answerLeftoverList } from '../../../lib/leftoverSessions/answers';
 import type { HandlerContext } from '../../interfaces';
@@ -12,6 +16,7 @@ export const TOOL_DEFINITION = {
       purpose: purpose(
         "Lists the SAP sessions of this server's destination left open by an ended server process, which may still hold locks.",
       ),
+      notes: [leftoverLogoffMark],
     }),
   ),
   inputSchema: z.object({}),

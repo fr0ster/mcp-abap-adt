@@ -109,6 +109,14 @@ const endListeners = new WeakMap<OwnedConnection, Array<() => void>>();
  */
 const logoffListeners = new WeakMap<OwnedConnection, Array<() => void>>();
 /**
+ * Who wants to know a connection's logoff was WRITTEN — its `disconnect()`
+ * resolved — before its answer is followed: the leftover-session files,
+ * marked then ("logoff written, answer not seen"), so a file the forced
+ * close leaves behind says so. Run inside the end's own promise, before it
+ * settles, so the forced close (which awaits the writes) awaits them too.
+ */
+const writtenListeners = new WeakMap<OwnedConnection, Array<() => void>>();
+/**
  * Each ended connection's completion: `true` once its logoff was written
  * and its `flushGoodbye()` resolved; `false` when the logoff was not
  * written, the connection has no `flushGoodbye()`, or it rejected.
@@ -136,8 +144,11 @@ const writingFor = new WeakMap<object, Set<Promise<void>>>();
  * once it has received the logoff request whole (`CL_HTTP_EXT_LOGOFF`); a
  * socket closed before that ends nothing (measured on premise 2026-10-19:
  * sessions whose logoff went out right before the process ended stayed in
- * SM05 until their timeout). The orderly end and an instance's terminal
- * close wait for them; the forced close does not.
+ * SM05 until their timeout; measured again 2026-12-16 over the local tunnel
+ * on HTTP: 3 of 3 forced closes, which await each logoff's write, ended
+ * their sessions). The orderly end and an instance's terminal close wait
+ * for them; the forced close does not — its files are marked written
+ * (`whenLogoffWritten`), not deleted.
  */
 const answering = new Set<Promise<void>>();
 /** The same, per owner. */
@@ -363,6 +374,23 @@ export function whenLogoffCompleted(
 }
 
 /**
+ * Calls `listener` once `connection`'s logoff was written — its one
+ * `disconnect()` resolved — and never otherwise: not when it failed, not
+ * when the connection's end already began. Run synchronously before the
+ * end's promise settles (and before its answer is followed), so whoever
+ * awaits the writes (`forceClose`) awaits it.
+ */
+export function whenLogoffWritten(
+  connection: OwnedConnection,
+  listener: () => void,
+): void {
+  if (ending.has(connection)) return;
+  const listeners = writtenListeners.get(connection) ?? [];
+  listeners.push(listener);
+  writtenListeners.set(connection, listeners);
+}
+
+/**
  * Ends `connection`: `disconnect()` once, joined by any later caller; a
  * failure is reported through `onFailure` (default: one stderr line in fixed
  * words), never thrown. Resolves when the logoff is written (connection 16).
@@ -390,6 +418,7 @@ export function endConnection(
       await connection.disconnect?.();
     } catch {
       logoffListeners.delete(connection);
+      writtenListeners.delete(connection);
       complete(false);
       try {
         onFailure();
@@ -397,6 +426,15 @@ export function endConnection(
         // A reporter that throws changes nothing of the close.
       }
       return;
+    }
+    const written = writtenListeners.get(connection) ?? [];
+    writtenListeners.delete(connection);
+    for (const listener of written) {
+      try {
+        listener();
+      } catch {
+        // A listener that throws changes nothing of the close.
+      }
     }
     followAnswer(connection, complete);
   })();

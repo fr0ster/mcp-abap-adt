@@ -457,6 +457,51 @@ describe('modern requests through the pool', () => {
   });
 });
 
+describe('a notification whose body claims no version (agy)', () => {
+  it('takes the era of its MCP-Protocol-Version header: 202, no body', async () => {
+    const s = await standWith();
+    // agy's roots/list_changed: the 2026-07-28 header, no _meta claim.
+    const posted = await post(
+      s.url,
+      { jsonrpc: '2.0', method: 'notifications/roots/list_changed' },
+      {
+        ...basicHeaders(s.standIn.url),
+        ...modernHeaders('notifications/roots/list_changed'),
+      },
+    );
+    assert.equal(posted.status, 202, posted.text);
+    assert.equal(posted.text, '');
+  });
+
+  it('a body claim the header contradicts is still refused: another version 400 -32022', async () => {
+    const s = await standWith();
+    const posted = await post(
+      s.url,
+      {
+        jsonrpc: '2.0',
+        method: 'notifications/roots/list_changed',
+        params: { _meta: modernMeta(false, '2027-01-01') },
+      },
+      {
+        ...basicHeaders(s.standIn.url),
+        ...modernHeaders('notifications/roots/list_changed'),
+      },
+    );
+    assert.equal(posted.status, 400, posted.text);
+    assert.equal(errorOfPosted(posted).code, -32022);
+  });
+
+  it('a request claiming nothing stays legacy whatever its header (pinned above); a notification with no 2026-07-28 header and no claim stays legacy too', async () => {
+    const s = await standWith();
+    const posted = await post(
+      s.url,
+      { jsonrpc: '2.0', method: 'notifications/roots/list_changed' },
+      basicHeaders(s.standIn.url),
+    );
+    assert.equal(posted.status, 202, posted.text);
+  });
+});
+
 describe('admission during the shutdown', () => {
   /** A `tasks/get` of an id no session holds. */
   const taskGet = () => ({

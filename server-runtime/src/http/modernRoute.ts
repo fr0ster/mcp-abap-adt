@@ -4,7 +4,12 @@
  * and the one-exchange transport a modern POST is served through.
  *
  * - **The era of a POST** (`postEraOf`): a body is modern when its method
- *   is `server/discover` or its `_meta` claims a protocol version. A claim
+ *   is `server/discover` or its `_meta` claims a protocol version (every
+ *   2026-07-28 request does). A notification whose body claims none takes
+ *   the era of its `MCP-Protocol-Version` header — agy's
+ *   `notifications/roots/list_changed` carries the header and no claim, and
+ *   the spec defines no header rule for one ("header requirements for
+ *   notification POSTs are not defined by this revision"). A claim
  *   of another version than `2026-07-28` is answered in band, `-32022`,
  *   before any header is read. An array holding a modern element is
  *   refused `400` `-32600`. Anything else is legacy and served as before.
@@ -88,8 +93,15 @@ function claimsModern(message: JsonValue | undefined): boolean {
   );
 }
 
-/** The era of a POST's body (`express.json()`'s parse, checked as JSON). */
-export function postEraOf(body: JsonValue | undefined): PostEra {
+/**
+ * The era of a POST: its body (`express.json()`'s parse, checked as JSON),
+ * else, for a notification whose body claims nothing, its
+ * `MCP-Protocol-Version` header.
+ */
+export function postEraOf(
+  body: JsonValue | undefined,
+  headers: RequestHeaders,
+): PostEra {
   if (Array.isArray(body)) {
     return body.some(claimsModern)
       ? {
@@ -103,10 +115,17 @@ export function postEraOf(body: JsonValue | undefined): PostEra {
       : { era: 'legacy' };
   }
   const method = jsonAt(body, 'method');
-  if (typeof method !== 'string' || !claimsModern(body)) {
+  if (typeof method !== 'string') return { era: 'legacy' };
+  const isRequest = jsonAt(body, 'id') !== undefined;
+  // A request is modern by its body alone (every 2026-07-28 request claims
+  // its version); a notification without a claim, by its header.
+  if (
+    !claimsModern(body) &&
+    (isRequest ||
+      headerOf(headers, 'mcp-protocol-version') !== MODERN_PROTOCOL_VERSION)
+  ) {
     return { era: 'legacy' };
   }
-  const isRequest = jsonAt(body, 'id') !== undefined;
   const claimed = claimedVersion(jsonAt(body, 'params'));
   if (claimed !== undefined && claimed !== MODERN_PROTOCOL_VERSION) {
     // A notification has no answer in band: refused on the wire.

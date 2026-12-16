@@ -619,7 +619,9 @@ export class StreamableHttpServer extends BaseMcpServer {
       try {
         // The era of this POST (spec §1): a modern one is the binding's.
         const era: PostEra =
-          this.protocol === 'legacy' ? { era: 'legacy' } : postEraOf(body);
+          this.protocol === 'legacy'
+            ? { era: 'legacy' }
+            : postEraOf(body, req.headers);
         if (era.era !== 'legacy') {
           await this.serveModern(req, res, body, era);
           if (!isPing) {

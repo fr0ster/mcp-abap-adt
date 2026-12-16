@@ -705,7 +705,7 @@ tool except the `Delete*` tools other than `DeleteClass`. See
 ## Tool profiles
 
 A tool profile serves only the tools one use case needs: `tools/list` carries a fraction of the set (core
-`analytics/explain-report`: 109 of 309 tools; compact: 27 of 53, measured on stdio,
+`analytics/explain-report`: 75 of 310 tools; compact: 21 of 54, measured on stdio,
 2026-12-16). One profile at a time: chosen at start, and switched by the model at run time within what the
 restrictions allow ([Switching the profile at run time](#switching-the-profile-at-run-time-useprofile)):
 
@@ -735,9 +735,12 @@ profile: my-reads
 derived from the page at start, never hand-listed:
 
 - the tools the page itself names on the set: its tool links and the tools of each tool hint it links
-  (`program-include`, `ddic`, …, the group whole, write tools included); on compact the tool with the link's value
-  as a `Tool.value` grant (`HandlerGet.PROGRAM`, never all of `HandlerGet`), the whole tool only where the link
-  carries no value. A profile carries its primary use case alone: a workaround or use case the page links to is not
+  (`program-include`, `ddic`, …). A development or workaround page takes each hint's group whole, write tools
+  included; an analytics or support page only its reads — the tools whose description opens with `[read-only]`
+  (owner, 2026-12-16), so `analytics/explain-report` serves `GetProgram` and `GetFunctionModule`, never
+  `CreateProgram` or `DeleteTable`; a tool the page links by name stays (`support/debug`'s breakpoints and
+  listener). On compact the tool with the link's value as a `Tool.value` grant (`HandlerGet.PROGRAM`, never all of
+  `HandlerGet`), the whole tool only where the link carries no value. A profile carries its primary use case alone: a workaround or use case the page links to is not
   followed (`development/run-class-or-fm` does not carry the `workaround/helper-class` tools);
 - the guide tools `FindGuide`, `ReadGuide`, `FindTool` and the resource tools `ListResources`, `ReadResource`;
 - the set's own tools no use case names, where the set serves them: the long session (`SessionOpen`,

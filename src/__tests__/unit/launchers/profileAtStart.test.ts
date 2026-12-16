@@ -53,6 +53,8 @@ import {
   fullToolSet,
   setProviderView,
   type ToolSet,
+  tinyHttpToolSet,
+  tinyToolSet,
 } from '../../../lib/toolSet';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
 
@@ -317,12 +319,16 @@ const toolsOf = (grants: readonly string[]): Set<string> =>
     ),
   );
 
-/** The shipped profile `name` on `set`, as a stdio launcher derives it. */
-function shipped(set: ToolSet, name: string) {
+/** The shipped profile `name` on `set`, as a launcher on `transport` derives it. */
+function shipped(
+  set: ToolSet,
+  name: string,
+  transport: 'stdio' | 'http' = 'stdio',
+) {
   const profile = shippedProfiles(
     setProviderView(
       set,
-      'stdio',
+      transport,
       { dataTools: false },
       {
         resourceTools: true,
@@ -363,7 +369,10 @@ for (const [label, start] of [
       const profiled = surface(
         await start(fullToolSet, [`--profile=${EXPLAIN}`]),
       );
-      const allowed = toolsOf(shipped(fullToolSet, EXPLAIN).allow);
+      const allowed = toolsOf(
+        shipped(fullToolSet, EXPLAIN, label === 'stdio' ? 'stdio' : 'http')
+          .allow,
+      );
       // RunScripts takes RunScript's verdict.
       allowed.add('RunScripts');
       const names = profiled.tools.map((tool) => tool.name);
@@ -452,6 +461,38 @@ for (const [label, start] of [
         withOperations.prompts.includes('analytics-change-impact'),
         false,
       );
+    });
+
+    it('tiny: the model ceiling is whole under a profile (session and store tools kept)', async () => {
+      const set = label === 'stdio' ? tinyToolSet : tinyHttpToolSet;
+      const whole = surface(await start(set, []));
+      const profiled = surface(await start(set, [`--profile=${EXPLAIN}`]));
+      assert.deepEqual(
+        profiled.tools.map((tool) => tool.name).sort(),
+        whole.tools.map((tool) => tool.name).sort(),
+      );
+      const names = profiled.tools.map((tool) => tool.name);
+      for (const name of ['RunScript', 'WriteScript', 'WriteResource']) {
+        assert.ok(names.includes(name), name);
+      }
+      if (label !== 'stdio') {
+        assert.ok(names.includes('SessionOpen'));
+        assert.ok(names.includes('SessionClose'));
+      }
+    });
+
+    it('core: the session and store tools stay under a profile', async () => {
+      const profiled = surface(
+        await start(fullToolSet, [`--profile=${EXPLAIN}`]),
+      );
+      const names = profiled.tools.map((tool) => tool.name);
+      for (const name of ['WriteScript', 'WriteResource', 'DiscardResource']) {
+        assert.ok(names.includes(name), name);
+      }
+      if (label !== 'stdio') {
+        assert.ok(names.includes('SessionOpen'));
+        assert.ok(names.includes('SessionClose'));
+      }
     });
 
     it('refuses an unknown profile, naming it', async () => {

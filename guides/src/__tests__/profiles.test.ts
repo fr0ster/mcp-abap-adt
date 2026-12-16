@@ -19,6 +19,7 @@ import {
   fullToolSet,
   setProviderView,
   type ToolSet,
+  tinyHttpToolSet,
   tinyToolSet,
 } from '@mcp-abap-adt/lib/tool-set';
 import { scriptLibraryProvider } from '../../../script-library/src/provider';
@@ -40,6 +41,7 @@ import {
   USE_CASES,
   WORKAROUNDS,
 } from '../index';
+import { SHIPPED_PROFILES } from './fixtures/shippedProfiles';
 import { compactSet, viewOf } from './views';
 
 afterEach(() => {
@@ -138,7 +140,7 @@ describe('the shipped tool profiles', () => {
         }
       });
 
-      it("a page's served tool links, hints and workarounds are in its profile, with the link's value on compact", async () => {
+      it("a page's own served tool links and hints are in its profile, with the link's value on compact", async () => {
         const view = await viewOf(set);
         const profiles = shippedProfiles(view, library);
         const family = kind === 'compact' ? 'compact' : 'core';
@@ -148,19 +150,9 @@ describe('the shipped tool profiles', () => {
           return kind === 'tiny' ? profile.scriptOnly : profile.allow;
         };
         for (const [name, page] of PAGES) {
-          const pages = [page];
-          for (let at = 0; at < pages.length; at += 1) {
-            const each = pages[at];
-            if (each === undefined) continue;
+          // The page's own links alone: a linked page is not followed.
+          for (const each of [page]) {
             for (const link of linksOf(each, family)) {
-              if ('workaround' in link) {
-                const linked = WORKAROUNDS.find(
-                  (one) => one.name === link.workaround,
-                );
-                if (linked !== undefined && !pages.includes(linked)) {
-                  pages.push(linked);
-                }
-              }
               if ('tool' in link) {
                 const tool =
                   family === 'compact' ? link.tool.compact : link.tool.core;
@@ -243,36 +235,73 @@ describe('the shipped tool profiles', () => {
       assert.equal(list.includes('HandlerGet'), false, list.join());
       assert.equal(list.includes('HandlerCreate'), false, list.join());
     }
-    // Far fewer tools than the set serves.
-    const view = await viewOf(compactSet);
-    const tools = new Set(
-      profile.allow.map((grant) =>
-        grant.includes('.') ? grant.slice(0, grant.indexOf('.')) : grant,
-      ),
-    );
-    assert.ok(tools.size * 2 < view.modelTools.size, `${tools.size}`);
   });
 
-  it('class-enhancement on core: the helper class it links to, its script and the run tools', async () => {
-    const profile = shippedProfiles(await viewOf(fullToolSet), library).get(
-      'workaround/class-enhancement',
-    );
-    assert.ok(profile !== undefined);
-    for (const tool of [
-      'CreateClass',
-      'UpdateClass',
-      'ActivateClass',
-      'RuntimeRunClass',
-      'DeleteClass',
-      'RunScript',
-    ]) {
+  it('class-enhancement: its own script alone — the run tools, its calls script-only, nothing of the helper-class page', async () => {
+    for (const [kind, set] of SETS) {
+      const profile = shippedProfiles(await viewOf(set), library).get(
+        'workaround/class-enhancement',
+      );
+      assert.ok(profile !== undefined, kind);
+      const run = kind === 'compact' ? 'HandlerScriptRun' : 'RunScript';
+      const create = kind === 'compact' ? 'HandlerCreate.CLASS' : 'CreateClass';
+      assert.ok(profile.allow.includes(run), kind);
+      assert.equal(profile.allow.includes(create), false, kind);
       assert.ok(
-        profile.allow.includes(tool),
-        `${tool}: ${profile.allow.join()}`,
+        profile.scriptOnly.includes(create),
+        `${kind}: ${profile.scriptOnly.join()}`,
       );
     }
-    // Not linked by the page: no program write.
-    assert.equal(profile.allow.includes('CreateProgram'), false);
+  });
+
+  it('a page linking a workaround does not carry its tools (run-class-or-fm: no class hint)', async () => {
+    const profile = shippedProfiles(await viewOf(fullToolSet), library).get(
+      'development/run-class-or-fm',
+    );
+    assert.ok(profile !== undefined);
+    assert.equal(profile.allow.includes('CreateClass'), false);
+    assert.equal(profile.scriptOnly.includes('CreateClass'), false);
+  });
+
+  it('every profile keeps the set’s session and store tools (tiny-http ceiling, core-http sessions)', async () => {
+    for (const set of [tinyHttpToolSet, fullToolSet]) {
+      const view = await viewOf(set, { transport: 'http' });
+      for (const [name, profile] of shippedProfiles(view, library)) {
+        for (const tool of [
+          'SessionOpen',
+          'SessionClose',
+          'WriteResource',
+          'WriteScript',
+          'DiscardResource',
+        ]) {
+          assert.ok(profile.allow.includes(tool), `${name}: ${tool}`);
+        }
+      }
+    }
+  });
+
+  it('each profile is exactly the recorded one, per set and page (allow and script-only)', async () => {
+    for (const [kind, set, transport] of [
+      ['core', fullToolSet, 'stdio'],
+      ['compact', compactSet, 'stdio'],
+      ['tiny', tinyToolSet, 'stdio'],
+      ['tiny-http', tinyHttpToolSet, 'http'],
+    ] as const) {
+      const derived = shippedProfiles(
+        await viewOf(set, { transport }),
+        library,
+      );
+      assert.deepEqual(
+        Object.fromEntries(
+          [...derived].map(([name, profile]) => [
+            name,
+            { allow: [...profile.allow], scriptOnly: [...profile.scriptOnly] },
+          ]),
+        ),
+        SHIPPED_PROFILES[kind],
+        kind,
+      );
+    }
   });
 
   it('a page whose tools the set serves none of has no profile there', async () => {

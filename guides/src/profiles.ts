@@ -10,11 +10,17 @@
  *
  * - the tools the page names on the set: its tool links (on compact the
  *   tool with the link's value, `HandlerGet.PROGRAM`, the whole tool only
- *   where the link carries none), the tools of each tool hint it links to
- *   (on compact each entry's values), and those of each workaround page it
- *   links to, followed the same way;
- * - the guide and resource tools (`ReadGuide`, `ListResources`,
- *   `ReadResource`);
+ *   where the link carries none) and the tools of each tool hint it links
+ *   to, the group whole (on compact each entry's values) — never another
+ *   page's: a linked workaround or use case is not followed (owner,
+ *   2026-12-16: a profile carries its primary use case alone);
+ * - the guide tools (`FindGuide`, `ReadGuide`, `FindTool`) and the
+ *   resource tools (`ListResources`, `ReadResource`);
+ * - the set's own tools no use case names, where it serves them: the long
+ *   session (`SessionOpen`, `SessionClose`, compact `HandlerSession`) and
+ *   the resource and script store (`WriteResource`, `WriteScript`,
+ *   `DiscardResource`), so a tiny model ceiling and a Streamable HTTP
+ *   session keep working under a profile;
  * - where the page has a scripts route on the set (a library script or the
  *   scripts guide among its links, or a scripts prompt of it): the
  *   script-run tools, and what its library scripts call (`@calls`, through
@@ -23,7 +29,10 @@
  * - on tiny, whose model calls no ABAP tool: the script-run tools, the
  *   page's tools script-only.
  *
- * A page whose tools the set serves none of has no profile on that set.
+ * A page the set serves none of its own tools and none of its scripts'
+ * calls of has no profile on that set: a page whose route is its library
+ * script alone (`workaround/class-enhancement`) gets the guide and run
+ * tools, its script's calls script-only.
  */
 import {
   offersValue,
@@ -76,9 +85,25 @@ export const SHIPPED_PROFILE_NAMES: readonly string[] = PROFILE_PAGES.map(
 
 /** The guide and resource tools every profile grants: the same names on every set. */
 const GUIDE_TOOLS: readonly string[] = [
+  'FindGuide',
   'ReadGuide',
+  'FindTool',
   'ListResources',
   'ReadResource',
+];
+
+/**
+ * The set's own tools no use case names, granted where the set serves them:
+ * the long session and the resource and script store (the same names on
+ * every set but compact's `HandlerSession`).
+ */
+const HOUSE_TOOLS: readonly string[] = [
+  'SessionOpen',
+  'SessionClose',
+  'HandlerSession',
+  'WriteResource',
+  'WriteScript',
+  'DiscardResource',
 ];
 
 /** The script-run tools a profile with a scripts route grants, per family. */
@@ -150,26 +175,19 @@ interface Found {
   readonly scripts: string[];
   /** Whether a script route is named: a library script or the scripts guide. */
   scriptRoute: boolean;
-  /** The workaround pages walked, against cycles. */
-  readonly workarounds: Set<string>;
 }
 
 function add(list: string[], item: string): void {
   if (!list.includes(item)) list.push(item);
 }
 
-/** `link`'s tools and scripts on `view`'s set, a workaround's and a hint's followed. */
+/** `link`'s tools and scripts on `view`'s set, a hint's followed; a linked page is not. */
 function walkLink(view: ProviderView, link: Link, found: Found): void {
   if ('tool' in link) {
     const grant = toolGrant(view, link.tool);
     if (grant !== undefined) add(found.tools, grant);
   } else if ('hint' in link) {
     for (const grant of hintGrants(view, link.hint)) add(found.tools, grant);
-  } else if ('workaround' in link) {
-    if (found.workarounds.has(link.workaround)) return;
-    found.workarounds.add(link.workaround);
-    const page = WORKAROUNDS.find((each) => each.name === link.workaround);
-    if (page !== undefined) walkPage(view, page, found);
   } else if ('script' in link) {
     found.scriptRoute = true;
     add(found.scripts, link.script);
@@ -267,7 +285,7 @@ function withoutCovered(grants: readonly string[]): string[] {
   );
 }
 
-/** The profile of `each` on `view`'s set; `undefined` where the set serves none of its tools. */
+/** The profile of `each` on `view`'s set; `undefined` where the set serves none of its own tools or its scripts' calls. */
 function profileOf(
   view: ProviderView,
   library: ResourceProvider | undefined,
@@ -277,7 +295,6 @@ function profileOf(
     tools: [],
     scripts: [],
     scriptRoute: false,
-    workarounds: new Set(),
   };
   walkPage(view, each.page, found);
   const rows = rowsOf(each);
@@ -293,7 +310,6 @@ function profileOf(
     }
   }
   const pageTools = withoutCovered(found.tools);
-  if (pageTools.length === 0) return undefined;
   const tiny = view.ceiling;
   const family = view.setKind === 'compact' ? 'compact' : 'core';
   const runTools =
@@ -302,17 +318,27 @@ function profileOf(
           (name) => viewTool(view, name) !== undefined,
         )
       : [];
-  const allow = [...GUIDE_TOOLS, ...runTools, ...(tiny ? [] : pageTools)];
+  const calls =
+    runTools.length === 0 ? [] : libraryCalls(view, library, found.scripts);
+  // Nothing of its own served: no tool, no script call.
+  if (pageTools.length === 0 && calls.length === 0) return undefined;
+  const house = HOUSE_TOOLS.filter(
+    (name) => viewTool(view, name) !== undefined,
+  );
+  const allow = [
+    ...GUIDE_TOOLS,
+    ...house,
+    ...runTools,
+    ...(tiny ? [] : pageTools),
+  ];
   const scriptOnly = [
     ...(tiny ? pageTools : []),
-    ...(runTools.length === 0
-      ? []
-      : libraryCalls(view, library, found.scripts).filter(
-          (grant) =>
-            !RUN_TOOLS.has(grant) &&
-            !covered(allow, grant) &&
-            !(tiny && covered(pageTools, grant)),
-        )),
+    ...calls.filter(
+      (grant) =>
+        !RUN_TOOLS.has(grant) &&
+        !covered(allow, grant) &&
+        !(tiny && covered(pageTools, grant)),
+    ),
   ];
   return { allow, scriptOnly: withoutCovered(scriptOnly) };
 }

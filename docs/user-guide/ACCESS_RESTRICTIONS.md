@@ -705,7 +705,7 @@ tool except the `Delete*` tools other than `DeleteClass`. See
 ## Tool profiles
 
 A tool profile serves only the tools one use case needs: `tools/list` carries a fraction of the set (core
-`analytics/explain-report`: 104 of 309 tools; compact: 22 of 52, measured on stdio and Streamable HTTP,
+`analytics/explain-report`: 109 of 309 tools; compact: 27 of 53, measured on stdio,
 2026-12-16). One profile at a time, fixed at start:
 
 | Setting | CLI | Environment | YAML (`--conf`) |
@@ -716,7 +716,8 @@ A tool profile serves only the tools one use case needs: `tools/list` carries a 
 **It only narrows.** The served set is (set ∩ profile) under the ordinary restrictions: a tool, a value or a row is
 served where the binary's set, the profile and `restrictions` all serve it. A tool `deny-actions` names stays denied, an
 `allow-actions` list beside a profile serves what both allow (never the union), and the package, request and table
-lists still apply. The model ceiling of a tiny binary still holds.
+lists still apply. The model ceiling of a tiny binary still holds, and stays whole: every profile keeps the session and
+store tools (below).
 
 A profile is a name and three lists in the grammar of their `restrictions` lists — `allow-actions` (exact tools and
 `Tool.value` actions), `deny-actions`, `script-only-actions`; nothing named is denied:
@@ -732,17 +733,24 @@ profile: my-reads
 **The shipped profiles** — one per use-case and workaround guide page, named `<group>/<page>`, on every set — are
 derived from the page at start, never hand-listed:
 
-- the tools the page names on the set: its tool links, the tools of each tool hint it links (`program-include`,
-  `ddic`, …) and of each workaround page it links; on compact the tool with the link's value as a `Tool.value` grant
-  (`HandlerGet.PROGRAM`, never all of `HandlerGet`), the whole tool only where the link carries no value;
-- `ReadGuide`, `ListResources`, `ReadResource`;
+- the tools the page itself names on the set: its tool links and the tools of each tool hint it links
+  (`program-include`, `ddic`, …, the group whole, write tools included); on compact the tool with the link's value
+  as a `Tool.value` grant (`HandlerGet.PROGRAM`, never all of `HandlerGet`), the whole tool only where the link
+  carries no value. A profile carries its primary use case alone: a workaround or use case the page links to is not
+  followed (`development/run-class-or-fm` does not carry the `workaround/helper-class` tools);
+- the guide tools `FindGuide`, `ReadGuide`, `FindTool` and the resource tools `ListResources`, `ReadResource`;
+- the set's own tools no use case names, where the set serves them: the long session (`SessionOpen`,
+  `SessionClose`; compact `HandlerSession`) and the resource and script store (`WriteResource`, `WriteScript`,
+  `DiscardResource`), so a Streamable HTTP session and a tiny model ceiling work under a profile;
 - where the page has a scripts route on the set (a library script or the scripts guide among its links, or a scripts
   prompt of it): `RunScript`, `GetScriptRun`, `StopScript` (compact `HandlerScriptRun`, `HandlerScriptGet`,
-  `HandlerScriptStop`), and what its library scripts call (`@calls`, through each script they run, `@runs`) as
-  script-only, so a run of them is served;
+  `HandlerScriptStop`), and what the page's own library scripts call (`@calls`, through each script they run,
+  `@runs`) as script-only, so a run of them is served;
 - on tiny, whose model calls no ABAP tool: the script-run tools, with the page's tools script-only.
 
-A page whose tools the set serves none of has no profile on that set.
+A page whose own tools and own scripts' calls the set serves none of has no profile on that set. A page whose route
+is its library script alone (`workaround/class-enhancement`, `workaround/texts`) gets the guide, session, store and run
+tools, its script's calls script-only: no ABAP tool for the model itself.
 
 | Profile | Page | core | compact | tiny |
 |---|---|---|---|---|

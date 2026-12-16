@@ -84,6 +84,7 @@ export type {
   StartRefusal,
 } from './start';
 export {
+  DISCARDED_TASK_WORDS,
   type ScriptRunTasks,
   type ScriptRunTasksOptions,
   type ScriptRunTaskView,

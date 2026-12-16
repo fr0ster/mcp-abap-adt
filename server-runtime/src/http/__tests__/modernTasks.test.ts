@@ -14,7 +14,10 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { CompactModifyHandlersGroup } from '@mcp-abap-adt/compact-modify';
-import { CLIENT_CAPABILITIES_META } from '@mcp-abap-adt/lib/embeddable';
+import {
+  CLIENT_CAPABILITIES_META,
+  DISCARDED_TASK_WORDS,
+} from '@mcp-abap-adt/lib/embeddable';
 import type { HandlerContext } from '@mcp-abap-adt/lib/handlers';
 import {
   type FakeChild,
@@ -358,24 +361,33 @@ describe('a run as a task, inside a long session', () => {
     }
   });
 
-  it('StopScript discarding the ended run: tasks/get -32602, the route dropped', async () => {
+  it('StopScript discarding the ended run: tasks/get cancelled with the discard named, the route kept; gone with its session', async () => {
     const handle = await open();
     const { taskId, child } = await startTask(handle);
     child.done(4);
     await untilStatus(taskId, 'completed');
-    assert.equal(
-      await statusOf(await taskRequest('tasks/get', taskId)),
-      'completed',
-    );
     const stopped = await s.call('StopScript', {
       handle: taskId,
       state_handle: handle,
     });
     assert.equal(stopped.isError, false, stopped.text);
-    assert.equal(JSON.parse(stopped.text).state, 'discarded');
-    assert.ok(pool().taskInstance(taskId) === undefined, 'the route is gone');
+    assert.deepEqual(JSON.parse(stopped.text), {
+      handle: taskId,
+      state: 'discarded',
+    });
+    assert.ok(pool().taskInstance(taskId) !== undefined, 'the route is kept');
+    const posted = await taskRequest('tasks/get', taskId);
+    assert.equal(posted.status, 200, posted.text);
+    const got = resultOfPosted(posted);
+    assert.equal(got.status, 'cancelled');
+    assert.equal(got.statusMessage, DISCARDED_TASK_WORDS);
+    assert.equal('result' in got, false);
+    // The session's end takes the trace: not found, as an unknown task.
+    const closed = await s.call('SessionClose', { state_handle: handle });
+    assert.equal(closed.isError, false, closed.text);
+    await turns(40);
     assert.deepEqual(
-      errorOfPosted(await taskRequest('tasks/get', taskId)),
+      errorOfPosted(await taskRequest('tasks/get', taskId, sap())),
       NOT_FOUND,
     );
   });

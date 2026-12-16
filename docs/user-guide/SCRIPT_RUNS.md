@@ -260,6 +260,7 @@ the waiting call answers it. `server/discover` names the extension only where `R
 | `starting`, `running` | `working` | |
 | `finished`, `failed` | `completed` | `result`: exactly the result the waiting call gives, the run's document as `GetScriptRun` answers it — a script's failure is a `failed` run inside a `completed` task |
 | `stopped` (by `StopScript`, a task's cancel, the session's end, the shutdown) | `cancelled` | |
+| discarded by `StopScript` after it ended | `cancelled` | `statusMessage` `The run was discarded by StopScript after it ended; its result is gone.`; no `result` — until the session ends |
 
 The task status `failed` is never used.
 
@@ -268,8 +269,17 @@ sub-runs too, and its cleanup logs its connections off. On an ended task it chan
 discards nothing. **`tasks/update`** changes nothing: no script asks for input. Both answer an
 empty result on the caller's own task.
 
-**Not available.** A task id that is unknown, another session's, or whose run `StopScript`
-discarded is answered alike: `-32602` `Failed to retrieve task: Task not found`. Reading and
+**A discarded task.** `StopScript` on a task's run that has ended discards the run, as for any
+run (`{ handle, state: "discarded" }`). The server keeps a trace of it for the session — the handle
+and the task's times, never its result — so `tasks/get` answers the task `cancelled`, with the
+status message above and no `result`, and `tasks/cancel` and `tasks/update` acknowledge it, until
+the session ends. The trace is checked like a live run: another session's caller gets the
+not-available answer below. No timer and no limit: it ends with its session. The result itself is
+gone: the 2026-07-28 tasks extension carries a task's result only in `tasks/get`, so there is no
+other place to ask for it.
+
+**Not available.** A task id that is unknown, another session's, or whose session ended is
+answered alike: `-32602` `Failed to retrieve task: Task not found`. Reading and
 cancelling a task asks no access verdict of `GetScriptRun` or `StopScript`: the verdict that
 admitted the starting call covers them.
 
@@ -287,8 +297,8 @@ bound, and none waits for a call of that session in flight.
 session's runs, those started as tasks among them.
 
 **No TTL.** `ttlMs` is `null`: the server expires nothing. A task lives as its run's record lives
-([below](#whose-run-and-how-long-it-lives)) — until `StopScript` discards it, its session ends, or
-the server ends. On stdio the client closing its input ends the process, and the shutdown stops every
+([below](#whose-run-and-how-long-it-lives)) — until `StopScript` discards it (its task then answers `cancelled`: "A discarded task" above),
+its session ends, or the server ends. On stdio the client closing its input ends the process, and the shutdown stops every
 run (`host_shutdown`): a client gets no task back after it closed. A cancellation
 (`notifications/cancelled`) of the `tools/call` already answered as a task is ignored: the run
 started without the call's signal, as with `wait: false`.

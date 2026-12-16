@@ -19,7 +19,9 @@
  *   stopped and answered `stopped` once its record was asked; a run already
  *   stopping is joined; a run in cleanup after its script ended is awaited
  *   and answered with its state; an ended run is discarded — the store's
- *   `discard` first, the held record dropped only when it succeeded.
+ *   `discard` first, the held record dropped only when it succeeded — and
+ *   leaves a trace (its times, never its result) that its task answers
+ *   `cancelled` until its session ends (`discardedTask`).
  * - **The runs of one call** (RunScripts, `callScriptRuns`): held like any
  *   run, under the session's key — the session's end and the shutdown stop
  *   them —, but never shown or touched by `list`, `get` and `stop`; each
@@ -144,8 +146,21 @@ const NOT_AVAILABLE = { refused: 'script_run_not_available' } as const;
  */
 type Found =
   | { readonly held: 'held' | 'reserved'; readonly run: ScriptRun }
-  | 'kept-ended'
+  | { readonly kept: ScriptRunAnswer }
   | 'not-available';
+
+/** What a discarded run's task still answers: its times, never its result. */
+export interface DiscardedTask {
+  /** The run's `started_at`. */
+  readonly createdAt: string;
+  /** The run's `ended_at`, else its `started_at`. */
+  readonly lastUpdatedAt: string;
+}
+
+/** A discarded run's trace, under the session it was discarded in. */
+interface DiscardedTrace extends DiscardedTask {
+  readonly runs: SessionScriptRuns;
+}
 
 /** Stops waiting for a start to hold their handle (`heldAfterReservations`). */
 interface AwaitingHold {
@@ -188,8 +203,14 @@ export class ScriptRunOwner implements ScriptRunChildren {
   private readonly calls = new Set<CallScope>();
   /** `killAll()` ran: no call opens and no run starts from here. */
   private shutDown = false;
-  /** Told each handle a successful discard removed (`onDiscard`). */
-  private readonly discardListeners = new Set<(handle: string) => void>();
+  /**
+   * The runs `stop` discarded, per handle: the trace their task answers
+   * (`discardedTask`) until their session ends — its times alone, never
+   * its result; checked under the caller's session as a held run is. No
+   * timer and no limit: an entry goes once its session is no longer live
+   * (`dropEndedTraces`, at every use of the traces and at a session's cut).
+   */
+  private readonly discardedTraces = new Map<string, DiscardedTrace>();
   private readonly port: StartPort;
   readonly resources: IResourceStore | undefined;
   /** How many of a run's calls are in flight at once (`ScriptRunOwnerOptions.parallelCalls`). */
@@ -300,19 +321,6 @@ export class ScriptRunOwner implements ScriptRunChildren {
     return startScriptRun(this.port, input);
   }
 
-  /**
-   * `listener` is told the handle of each run a discard removed, after the
-   * discard succeeded (a host's routes by handle go with it: the
-   * 2026-07-28 tasks on Streamable HTTP). Answers the unsubscribe. A
-   * listener must not throw.
-   */
-  onDiscard(listener: (handle: string) => void): () => void {
-    this.discardListeners.add(listener);
-    return () => {
-      this.discardListeners.delete(listener);
-    };
-  }
-
   /** The session's run `handle` (spec §4); `undefined` for an unknown handle and another session's alike. */
   async get(
     handle: string,
@@ -347,10 +355,10 @@ export class ScriptRunOwner implements ScriptRunChildren {
       this.heldFound(handle, runs) ?? (await this.lookUp(handle, runs, by));
     if (found === 'not-available') return NOT_AVAILABLE;
     // Ended and not live: discarded.
-    if (found === 'kept-ended') return this.discard(handle, runs, undefined);
+    if ('kept' in found) return this.discard(handle, runs, found.kept);
     const { run } = found;
     if (found.held === 'held' && run.recorded) {
-      return this.discard(handle, runs, run);
+      return this.discard(handle, runs, run.answer(), run);
     }
     // Stopped, or joined; a reservation stopped as it was held: its own end
     // answers, wherever the owner keeps it by then.
@@ -373,9 +381,11 @@ export class ScriptRunOwner implements ScriptRunChildren {
   ): Promise<'stopped' | 'ended' | 'not-available'> {
     const found =
       this.heldFound(handle, runs) ?? (await this.lookUp(handle, runs, 'stop'));
-    if (found === 'not-available' || found === 'kept-ended') {
-      return found === 'kept-ended' ? 'ended' : found;
+    if (found === 'not-available') {
+      // A run `stop` discarded is ended, not unknown: its trace answers.
+      return this.discardedTask(handle, runs) === undefined ? found : 'ended';
     }
+    if ('kept' in found) return 'ended';
     const { run } = found;
     if (found.held === 'held' && run.recorded) return 'ended';
     await run.stop('stop');
@@ -389,7 +399,7 @@ export class ScriptRunOwner implements ScriptRunChildren {
    * the live run is looked up again (`heldFound`); a record the store shows
    * `starting` or `running` that no start holds yet may be a reservation not
    * yet handed over, awaited (`heldAfterReservations`, stopped `by` as it is
-   * held: `reserved`); else a kept record no start holds (`kept-ended`).
+   * held: `reserved`); else a kept record no start holds (`kept`, as kept).
    * `not-available`: an unknown handle and another session's alike.
    */
   private async lookUp(
@@ -405,7 +415,7 @@ export class ScriptRunOwner implements ScriptRunChildren {
       const run = await this.heldAfterReservations(handle, by);
       if (run !== undefined) return { held: 'reserved', run };
     }
-    return 'kept-ended';
+    return { kept };
   }
 
   /**
@@ -481,6 +491,7 @@ export class ScriptRunOwner implements ScriptRunChildren {
    * resolves once each ended.
    */
   cutBy(instance: object, by: ScriptRunStoppedBy): Promise<void> {
+    this.dropEndedTraces();
     const cut = this.cut(
       [...this.runs.values()].filter((run) => run.instance === instance),
       by,
@@ -496,6 +507,7 @@ export class ScriptRunOwner implements ScriptRunChildren {
    * ended.
    */
   cutSession(key: SessionKey, by: ScriptRunStoppedBy): Promise<void> {
+    this.dropEndedTraces();
     const cut = this.cut(
       [...this.runs.values()].filter((run) => run.runs.key === key),
       by,
@@ -616,13 +628,38 @@ export class ScriptRunOwner implements ScriptRunChildren {
   }
 
   /**
+   * The trace of the session's run `handle` that `stop` discarded: its
+   * task's times; `undefined` for an unknown handle, another session's, a
+   * run never discarded and a session that ended alike.
+   */
+  discardedTask(
+    handle: string,
+    runs: SessionScriptRuns,
+  ): DiscardedTask | undefined {
+    this.dropEndedTraces();
+    const trace = this.discardedTraces.get(handle);
+    if (trace === undefined) return undefined;
+    if (runs.key === undefined || trace.runs.key !== runs.key) return undefined;
+    if (!runs.live()) return undefined;
+    return { createdAt: trace.createdAt, lastUpdatedAt: trace.lastUpdatedAt };
+  }
+
+  /** The traces of sessions no longer live go: their session ended. */
+  private dropEndedTraces(): void {
+    for (const [handle, trace] of this.discardedTraces) {
+      if (!trace.runs.live()) this.discardedTraces.delete(handle);
+    }
+  }
+
+  /**
    * The ended run's discard: the store's first (it accepts any state); the
    * held record is dropped only once it succeeded. A refusal changes nothing.
    */
   private async discard(
     handle: string,
     runs: SessionScriptRuns,
-    held: ScriptRun | undefined,
+    ended: ScriptRunAnswer,
+    held?: ScriptRun,
   ): Promise<StopAnswer> {
     let discarded: Awaited<ReturnType<SessionScriptRuns['discard']>>;
     try {
@@ -647,7 +684,14 @@ export class ScriptRunOwner implements ScriptRunChildren {
     if (held !== undefined && this.runs.get(handle) === held) {
       this.runs.delete(handle);
     }
-    for (const listener of [...this.discardListeners]) listener(handle);
+    // Its task answers the discard until the session ends (owner,
+    // 2026-12-16): the times alone, never the result.
+    this.dropEndedTraces();
+    this.discardedTraces.set(handle, {
+      runs,
+      createdAt: ended.started_at,
+      lastUpdatedAt: ended.ended_at ?? ended.started_at,
+    });
     return { handle, state: 'discarded' };
   }
 }

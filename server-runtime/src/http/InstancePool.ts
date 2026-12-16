@@ -25,9 +25,9 @@
  *
  * The pool also routes the 2026-07-28 era's tasks (spec §7.2): a task id
  * (a script run's handle, a bearer secret like the state handle) names the
- * long session's instance that started it (`recordTask`), until the route
- * is dropped (`dropTask`: the run discarded) or the instance leaves the pool
- * — every route of it goes with it. The route is all the pool knows: the
+ * long session's instance that started it (`recordTask`), until the
+ * instance leaves the pool — every route of it goes with it; a run
+ * StopScript discarded keeps its route, and its task answers `cancelled`. The route is all the pool knows: the
  * instance's long session checks the task.
  *
  * The pool knows `InstanceState` and nothing of what the state is.

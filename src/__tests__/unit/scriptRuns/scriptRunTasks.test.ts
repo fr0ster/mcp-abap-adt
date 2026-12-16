@@ -17,7 +17,11 @@ import {
 } from '../../../lib/scriptRuns/answers';
 import type { ScriptRunState } from '../../../lib/scriptRuns/contract';
 import type { SessionScriptRuns } from '../../../lib/scriptRuns/sessionRuns';
-import { scriptRunTasks, taskStatusOf } from '../../../lib/scriptRuns/tasks';
+import {
+  DISCARDED_TASK_WORDS,
+  scriptRunTasks,
+  taskStatusOf,
+} from '../../../lib/scriptRuns/tasks';
 import { type FakeChild, type Stand, stand, until } from './runHarness';
 
 /** What the host's rendering makes of an answer: marked, so a case sees it was used. */
@@ -133,6 +137,73 @@ describe('scriptRunTasks.get', () => {
     s.keys.retire(s.key);
     assert.equal(await tasksOf(s).get(handle), undefined);
     assert.equal(await tasksOf(s).cancel(handle), undefined);
+  });
+});
+
+describe('a run StopScript discarded (owner, 2026-12-16)', () => {
+  it('its task: cancelled, the discard named, its times kept, no result; cancel unchanged', async () => {
+    const s = stand();
+    const { handle, child, ended } = await started(s);
+    child.done(1);
+    const answer = await ended();
+    await until(() => s.owner.heldRuns() === 0);
+    assert.deepEqual(await s.owner.stop(handle, s.runs, 'stop'), {
+      handle,
+      state: 'discarded',
+    });
+    assert.equal(await s.owner.get(handle, s.runs), undefined);
+    assert.deepEqual(await tasksOf(s).get(handle), {
+      status: 'cancelled',
+      createdAt: answer.started_at,
+      lastUpdatedAt: answer.ended_at,
+      statusMessage: DISCARDED_TASK_WORDS,
+    });
+    assert.equal(await tasksOf(s).cancel(handle), 'unchanged');
+  });
+
+  it('a held run whose record the store refused, discarded: its trace too', async () => {
+    const s = stand();
+    s.store.finishAnswer = 'refused';
+    const { handle, child } = await started(s);
+    child.done(1);
+    await until(() => s.store.finished.length === 1);
+    // Held with store_failure once its record was asked.
+    for (let turn = 0; turn < 2000; turn += 1) {
+      if ((await s.owner.get(handle, s.runs))?.store_failure !== undefined)
+        break;
+      await new Promise<void>((resolve) => setImmediate(resolve));
+    }
+    assert.equal(s.owner.heldRuns(), 1);
+    assert.deepEqual(await s.owner.stop(handle, s.runs, 'stop'), {
+      handle,
+      state: 'discarded',
+    });
+    assert.equal((await tasksOf(s).get(handle))?.status, 'cancelled');
+  });
+
+  it("another session's caller and an unknown handle: undefined alike", async () => {
+    const s = stand();
+    const { handle, child, ended } = await started(s);
+    child.done(1);
+    await ended();
+    await until(() => s.owner.heldRuns() === 0);
+    await s.owner.stop(handle, s.runs, 'stop');
+    assert.equal(await tasksOf(s, s.otherRuns).get(handle), undefined);
+    assert.equal(await tasksOf(s, s.otherRuns).cancel(handle), undefined);
+    assert.equal(s.owner.discardedTask(handle, s.otherRuns), undefined);
+    assert.equal(await tasksOf(s).get('T-unknown'), undefined);
+  });
+
+  it('its session ended: undefined, as an unknown one', async () => {
+    const s = stand();
+    const { handle, child, ended } = await started(s);
+    child.done(1);
+    await ended();
+    await until(() => s.owner.heldRuns() === 0);
+    await s.owner.stop(handle, s.runs, 'stop');
+    s.keys.retire(s.key);
+    assert.equal(await tasksOf(s).get(handle), undefined);
+    assert.equal(s.owner.discardedTask(handle, s.runs), undefined);
   });
 });
 

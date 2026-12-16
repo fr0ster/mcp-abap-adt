@@ -338,6 +338,7 @@ export {
   DEFAULT_PARALLEL_CALLS,
   DEFAULT_SCRIPT_NESTING_DEPTH,
   DEFAULT_SCRIPT_RUNS_PARALLEL,
+  DISCARDED_TASK_WORDS,
   defaultScriptTools,
   isParallelCalls,
   parallelCallsRefusal,

@@ -100,8 +100,9 @@ export function methodNotFoundError(method: string): JSONRPCError['error'] {
 
 /**
  * The answer to every `tasks/*` of a task that is not available: an
- * unknown id, another session's, a discarded one, a missing or non-string
- * `taskId` — all alike.
+ * unknown id, another session's, one whose session ended, a missing or
+ * non-string `taskId` — all alike. A task whose run `StopScript` discarded
+ * is available: `cancelled`, with its status message.
  */
 export const TASK_NOT_FOUND: JSONRPCError['error'] = {
   code: ErrorCode.InvalidParams,
@@ -143,6 +144,9 @@ export function taskGetResult(taskId: string, view: ScriptRunTaskView): Result {
     pollIntervalMs: TASK_POLL_INTERVAL_MS,
     ...(view.result !== undefined && {
       result: stampedResult('tools/call', view.result),
+    }),
+    ...(view.statusMessage !== undefined && {
+      statusMessage: view.statusMessage,
     }),
   };
 }

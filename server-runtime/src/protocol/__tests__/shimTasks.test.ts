@@ -16,6 +16,7 @@ import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 import {
   CLIENT_CAPABILITIES_META,
+  DISCARDED_TASK_WORDS,
   PROTOCOL_VERSION_META,
   SCRIPT_TASK_MARKER,
   TASKS_EXTENSION,
@@ -452,24 +453,57 @@ describe('a run as a task', () => {
     }
   });
 
-  it('not found, alike: unknown, another session’s, no or a non-string taskId, discarded', async () => {
+  it('a task whose ended run StopScript discarded: cancelled with the discard named, no result; another session gets not found', async () => {
+    const shared = ownerStand();
+    const s = await stand({ owner: shared });
+    const other = await stand({ owner: shared });
+    try {
+      const ended = await startTask(s);
+      ended.child.done(1);
+      await until(() => s.store.finished.length === 1);
+      const stopped = resultOf(
+        await s.client.request('tools/call', {
+          name: 'StopScript',
+          arguments: { handle: ended.taskId },
+          _meta: meta(true),
+        }),
+      );
+      assert.deepEqual(documentOf(stopped), {
+        handle: ended.taskId,
+        state: 'discarded',
+      });
+      const got = resultOf(await taskRequest(s, 'tasks/get', ended.taskId));
+      assert.equal(got.status, 'cancelled');
+      assert.equal(got.statusMessage, DISCARDED_TASK_WORDS);
+      assert.equal('result' in got, false);
+      assert.equal(got.taskId, ended.taskId);
+      // Cancel and update ack it, as for any ended task.
+      for (const method of ['tasks/cancel', 'tasks/update']) {
+        assert.deepEqual(resultOf(await taskRequest(s, method, ended.taskId)), {
+          resultType: 'complete',
+        });
+      }
+      // Another session: not found, as an unknown task.
+      for (const method of ['tasks/get', 'tasks/cancel', 'tasks/update']) {
+        assert.equal(
+          JSON.stringify(
+            errorOf(await taskRequest(other, method, ended.taskId)),
+          ),
+          JSON.stringify(NOT_FOUND),
+        );
+      }
+    } finally {
+      await other.close();
+      await s.close();
+    }
+  });
+
+  it('not found, alike: unknown, another session’s, no or a non-string taskId', async () => {
     const shared = ownerStand();
     const s = await stand({ owner: shared });
     const other = await stand({ owner: shared });
     try {
       const mine = await startTask(s);
-      // A finished run StopScript discards.
-      const discarded = await startTask(s);
-      discarded.child.done(1);
-      await until(() => s.store.finished.length === 1);
-      const stopped = resultOf(
-        await s.client.request('tools/call', {
-          name: 'StopScript',
-          arguments: { handle: discarded.taskId },
-          _meta: meta(true),
-        }),
-      );
-      assert.equal(documentOf(stopped).state, 'discarded');
       const errors: unknown[] = [];
       for (const method of ['tasks/get', 'tasks/cancel', 'tasks/update']) {
         errors.push(errorOf(await taskRequest(s, method, 'T-unknown')));
@@ -478,7 +512,6 @@ describe('a run as a task', () => {
         errors.push(
           errorOf(await s.client.request(method, { _meta: meta(true) })),
         );
-        errors.push(errorOf(await taskRequest(s, method, discarded.taskId)));
       }
       for (const error of errors) {
         assert.equal(JSON.stringify(error), JSON.stringify(NOT_FOUND));

@@ -9,6 +9,9 @@
  *   `completed`, its `result` the answer the waiting call would have given
  *   (`runAnswer`); `stopped`, by anyone → `cancelled` (§7.7). The task
  *   status `failed` is never used: a script's failure is a run state.
+ * - A run `StopScript` discarded answers `cancelled`, with
+ *   `DISCARDED_TASK_WORDS` as its status message and no result, until its
+ *   session ends (the owner's trace, `discardedTask`).
  * - An unknown handle, another session's and a session that ended answer
  *   the same: not available (`undefined`).
  */
@@ -46,7 +49,13 @@ export interface ScriptRunTaskView {
   readonly lastUpdatedAt: string;
   /** Only when `completed`: the waiting call's result. */
   readonly result?: CallToolResult;
+  /** Only for a run `StopScript` discarded: `DISCARDED_TASK_WORDS`. */
+  readonly statusMessage?: string;
 }
+
+/** The status message of a task whose run `StopScript` discarded. */
+export const DISCARDED_TASK_WORDS =
+  'The run was discarded by StopScript after it ended; its result is gone.';
 
 /** The tasks of one session's script runs. */
 export interface ScriptRunTasks {
@@ -110,7 +119,16 @@ export function scriptRunTasks(options: ScriptRunTasksOptions): ScriptRunTasks {
   return {
     get: async (taskId) => {
       const answer = await unlessEnded(() => owner.get(taskId, runs));
-      return answer === undefined ? undefined : viewOf(taskId, answer, render);
+      if (answer !== undefined) return viewOf(taskId, answer, render);
+      const discarded = owner.discardedTask(taskId, runs);
+      return discarded === undefined
+        ? undefined
+        : {
+            status: 'cancelled',
+            createdAt: discarded.createdAt,
+            lastUpdatedAt: discarded.lastUpdatedAt,
+            statusMessage: DISCARDED_TASK_WORDS,
+          };
     },
     cancel: async (taskId) => {
       const cancelled = await unlessEnded(() => owner.cancel(taskId, runs));

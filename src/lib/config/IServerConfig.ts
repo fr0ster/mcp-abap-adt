@@ -156,6 +156,13 @@ export interface IServerConfig {
   guides?: boolean | undefined;
 
   /**
+   * Whether the operation prompts are listed (`--tool-prompts`,
+   * `MCP_TOOL_PROMPTS`, `tool-prompts.enabled`): `true` lists them before
+   * the guides' catalog. Our launchers read it; absent: `false`.
+   */
+  toolPrompts?: boolean | undefined;
+
+  /**
    * The tools registered with `readOnlyHint` (`--read-only-hint-actions`,
    * `MCP_READ_ONLY_HINT_ACTIONS`, `annotations.read-only-hint`): tool-name
    * patterns, checked; `[]` (`none`) marks none. Absent: the default.

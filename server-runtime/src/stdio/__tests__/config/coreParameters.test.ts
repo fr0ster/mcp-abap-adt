@@ -599,6 +599,7 @@ describe('the YAML template and validation come from the table', () => {
         'sysnr',
         'structured-content',
         'system-type',
+        'tool-prompts',
         'unsafe',
       ].sort(),
     );

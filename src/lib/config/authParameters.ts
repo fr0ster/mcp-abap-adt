@@ -1544,6 +1544,52 @@ export const GUIDES_ROW: Parameter = {
   help: 'Serves the guides: what to call and how (mcp-abap://guide/…), found and read through ListResources, ReadResource, FindGuide, ReadGuide and FindTool. on or off (true or false); on by default (not given or blank). off hides them: nothing of them is listed, read or found, and the instructions do not point to them.',
 };
 
+export const TOOL_PROMPTS_CLI = '--tool-prompts';
+export const TOOL_PROMPTS_ENV = 'MCP_TOOL_PROMPTS';
+export const TOOL_PROMPTS_YAML = 'tool-prompts.enabled';
+
+/** The refusal of a `--tool-prompts` value that is none of its words: fixed, the value not repeated. */
+export function toolPromptsRefusal(name: string): string {
+  return `Invalid ${name}: must be on, off, true or false`;
+}
+
+/**
+ * `--tool-prompts`'s value, read by plain code: `on` / `true` lists the
+ * operation prompts, `off` / `false` hides them, in any case, around white
+ * space; a YAML boolean as it is. Any other value is refused in fixed words
+ * (`toolPromptsRefusal`), never repeated.
+ */
+export function parseToolPrompts(raw: JsonValue, name: string): boolean {
+  if (typeof raw === 'boolean') return raw;
+  const word = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  if (word === 'on' || word === 'true') return true;
+  if (word === 'off' || word === 'false') return false;
+  throw new ParameterRefusal(toolPromptsRefusal(name));
+}
+
+/**
+ * `--tool-prompts` / `MCP_TOOL_PROMPTS` / YAML `tool-prompts.enabled`
+ * (owner, 2026-12-16): whether our binaries list the operation prompts —
+ * the nine prompts lib builds, each a start of one tool's work (`create`,
+ * `get`, `update`, `delete`, `activate`, `check`, `unit_test`,
+ * `where_used`, `transport`). Off by default: only the prompts that run a
+ * script or are tailored to a use case (the guides' catalog) are listed;
+ * `on` or `true` lists the operation prompts before them. In every
+ * binary's table. lib: `BaseMcpServer`'s `toolPrompts` option.
+ */
+export const TOOL_PROMPTS_ROW: Parameter = {
+  key: 'toolPrompts',
+  cli: TOOL_PROMPTS_CLI,
+  env: TOOL_PROMPTS_ENV,
+  yaml: TOOL_PROMPTS_YAML,
+  kind: 'custom',
+  parse: parseToolPrompts,
+  valueHint: '=on|off',
+  default: false,
+  section: 'OPTIONS',
+  help: "Lists the operation prompts: create, get, update, delete, activate, check, unit_test, where_used and transport, each the start of one tool's work. on or off (true or false); off by default (not given or blank): only the prompts that run a script or are tailored to a use case are listed, and prompts/get answers an operation prompt as unknown.",
+};
+
 export const ENABLE_DATA_TOOLS_CLI = '--enable-data-tools';
 export const ENABLE_DATA_TOOLS_ENV = 'MCP_ENABLE_DATA_TOOLS';
 export const ENABLE_DATA_TOOLS_YAML = 'enable-data-tools';

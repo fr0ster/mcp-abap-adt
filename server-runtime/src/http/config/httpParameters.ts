@@ -47,6 +47,7 @@ import {
   STATE_IDLE_ROW,
   STRUCTURED_CONTENT_ROW,
   type TlsConfig,
+  TOOL_PROMPTS_ROW,
   textValue,
   tlsConfigOf,
   tlsRows,
@@ -165,6 +166,7 @@ export function httpParameters(
       SCRIPT_NESTING_DEPTH_ROW,
       SCRIPT_LIBRARY_ROW,
       GUIDES_ROW,
+      TOOL_PROMPTS_ROW,
       READ_ONLY_HINT_ROW,
       BATCH_OPEN_ENVELOPES_ROW,
       ENABLE_DATA_TOOLS_ROW,
@@ -264,6 +266,8 @@ export function readHttpConfig(
     // On unless a form switched it off.
     scriptLibrary: values.scriptLibrary !== false,
     guides: values.guides !== false,
+    // Off unless a form switched it on.
+    toolPrompts: values.toolPrompts === true,
     readOnlyHintActions: readOnlyHintActionsValue(values.readOnlyHintActions),
     batchOpenEnvelopes: numberValue(values.batchOpenEnvelopes),
     enableDataTools: values.enableDataTools === true,

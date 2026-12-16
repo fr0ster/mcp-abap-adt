@@ -27,6 +27,7 @@ describe('YAML_CONFIG.md has a row for every YAML key', () => {
     for (const key of [
       'protocol',
       'guides.enabled',
+      'tool-prompts.enabled',
       'script-library.enabled',
       'script-runs.nesting-depth',
       'script-runs.parallel-calls',

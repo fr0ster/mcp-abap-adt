@@ -520,6 +520,7 @@ describe('the YAML template and validation come from the table', () => {
         'state-idle-minutes',
         'structured-content',
         'system-type',
+        'tool-prompts',
       ].sort(),
     );
     // RunScripts' bound and the readOnlyHint list: one row each.

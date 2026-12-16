@@ -5,7 +5,9 @@
  * leaves of the set — on compact `HandlerGet` with the page's values
  * alone —, a `restrictions` deny still closes one of them (the
  * intersection, never the union), and the prompts are the profile page's
- * (with the operation prompts beside them under `--tool-prompts=on`). An
+ * (with the operation prompts beside them under `--tool-prompts=on`, each
+ * where the profile serves its tools: no write prompt under an analytics
+ * profile, which serves its hints' reads alone). An
  * unknown profile, a custom one named like a shipped one, and one that
  * leaves the set no tool stop the start, naming the profile. The
  * instructions name no run and no library where the model is served no
@@ -358,6 +360,8 @@ function objectTypes(schema: unknown): string[] {
 
 const EXPLAIN = 'analytics/explain-report';
 const ENHANCEMENT = 'workaround/class-enhancement';
+/** A development page: its hints whole, writes included. */
+const CHANGE = 'development/change-activate';
 
 for (const [label, start] of [
   ['stdio', stdioStart],
@@ -446,7 +450,7 @@ for (const [label, start] of [
       assert.equal(types.includes('CLASS'), false, types.join());
     });
 
-    it("lists the profile page's prompts alone, the operation prompts with --tool-prompts=on", async () => {
+    it("lists the profile page's prompts alone, the operation prompts with --tool-prompts=on, each where the profile serves its tools", async () => {
       const profiled = surface(
         await start(fullToolSet, [`--profile=${EXPLAIN}`]),
       );
@@ -458,13 +462,22 @@ for (const [label, start] of [
       const withOperations = surface(
         await start(fullToolSet, [`--profile=${EXPLAIN}`, '--tool-prompts=on']),
       );
+      // An analytics profile serves its hints' reads alone: no write tool,
+      // so no write prompt.
       assert.deepEqual(
         withOperations.prompts.filter((name) => OPERATIONS.includes(name)),
-        OPERATIONS,
+        ['get'],
       );
       assert.equal(
         withOperations.prompts.includes('analytics-change-impact'),
         false,
+      );
+      const writing = surface(
+        await start(fullToolSet, [`--profile=${CHANGE}`, '--tool-prompts=on']),
+      );
+      assert.deepEqual(
+        writing.prompts.filter((name) => OPERATIONS.includes(name)),
+        OPERATIONS,
       );
     });
 

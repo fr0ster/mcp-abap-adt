@@ -14,7 +14,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
-import { offersValue, type ProviderView } from '@mcp-abap-adt/lib/embeddable';
+import {
+  isReadTool,
+  offersValue,
+  type ProviderView,
+} from '@mcp-abap-adt/lib/embeddable';
 import {
   fullToolSet,
   setProviderView,
@@ -140,7 +144,7 @@ describe('the shipped tool profiles', () => {
         }
       });
 
-      it("a page's own served tool links and hints are in its profile, with the link's value on compact", async () => {
+      it("a page's own served tool links and hints are in its profile, with the link's value on compact; an analytics or support page's hints, their reads alone", async () => {
         const view = await viewOf(set);
         const profiles = shippedProfiles(view, library);
         const family = kind === 'compact' ? 'compact' : 'core';
@@ -150,6 +154,8 @@ describe('the shipped tool profiles', () => {
           return kind === 'tiny' ? profile.scriptOnly : profile.allow;
         };
         for (const [name, page] of PAGES) {
+          const readsOnly =
+            name.startsWith('analytics/') || name.startsWith('support/');
           // The page's own links alone: a linked page is not followed.
           for (const each of [page]) {
             for (const link of linksOf(each, family)) {
@@ -182,6 +188,12 @@ describe('the shipped tool profiles', () => {
                 for (const grant of expected) {
                   if (!servedGrant(view, grant)) continue;
                   const dot = grant.indexOf('.');
+                  const named = dot === -1 ? grant : grant.slice(0, dot);
+                  const tool =
+                    view.modelTools.get(named) ?? view.scriptTools.get(named);
+                  if (readsOnly && tool !== undefined && !isReadTool(tool)) {
+                    continue;
+                  }
                   assert.ok(
                     grants.includes(grant) ||
                       (dot !== -1 && grants.includes(grant.slice(0, dot))),
@@ -217,6 +229,94 @@ describe('the shipped tool profiles', () => {
       });
     });
   }
+
+  it('an analytics profile grants no write but the script run; a support profile none but its own tool links', async () => {
+    // The script run is a write on a full set (`[read-only]` only on -ro).
+    const runs = ['RunScript', 'HandlerScriptRun'];
+    for (const [kind, set] of SETS) {
+      const view = await viewOf(set);
+      const family = kind === 'compact' ? 'compact' : 'core';
+      const profiles = shippedProfiles(view, library);
+      const writes: string[] = [];
+      let checked = 0;
+      for (const [name, page] of PAGES) {
+        const group = name.slice(0, name.indexOf('/'));
+        if (group !== 'analytics' && group !== 'support') continue;
+        const profile = profiles.get(name);
+        if (profile === undefined) continue;
+        checked += 1;
+        // A support page names the tools it drives (a breakpoint, a run).
+        const linked =
+          group === 'support'
+            ? linksOf(page, family).flatMap((link) => {
+                if (!('tool' in link)) return [];
+                const tool =
+                  family === 'compact' ? link.tool.compact : link.tool.core;
+                return tool === undefined ? [] : [tool];
+              })
+            : [];
+        for (const grant of [...profile.allow, ...profile.scriptOnly]) {
+          const dot = grant.indexOf('.');
+          const tool = dot === -1 ? grant : grant.slice(0, dot);
+          const served =
+            view.modelTools.get(tool) ?? view.scriptTools.get(tool);
+          if (served === undefined || isReadTool(served)) continue;
+          if (runs.includes(tool) || linked.includes(tool)) continue;
+          writes.push(`${name}: ${grant}`);
+        }
+      }
+      assert.ok(checked >= 6, kind);
+      assert.deepEqual(writes, [], kind);
+    }
+  });
+
+  it('a development page keeps its hints whole, writes included (change-activate)', async () => {
+    const profile = shippedProfiles(await viewOf(fullToolSet), library).get(
+      'development/change-activate',
+    );
+    assert.ok(profile !== undefined);
+    for (const tool of ['CreateProgram', 'DeleteInclude', 'CreateClass']) {
+      assert.ok(profile.allow.includes(tool), tool);
+    }
+  });
+
+  it('explain-report grants what its steps read: function modules, where-used, the searches', async () => {
+    const expected: ReadonlyArray<readonly [ToolSet, readonly string[]]> = [
+      [
+        fullToolSet,
+        [
+          'GetFunctionModule',
+          'GetFunctionInclude',
+          'GetFunctionGroup',
+          'ListFunctionModules',
+          'ListFunctionGroupIncludes',
+          'GetWhereUsed',
+          'SearchSource',
+          'SearchObject',
+        ],
+      ],
+      [
+        compactSet,
+        [
+          'HandlerGet.FUNCTION_MODULE',
+          'HandlerGet.FUNCTION_GROUP',
+          'HandlerGetPartial.FUNCTION_MODULE',
+          'HandlerSystem.where_used',
+          'HandlerSystem.search_source',
+          'HandlerSystem.search_object',
+        ],
+      ],
+    ];
+    for (const [set, grants] of expected) {
+      const profile = shippedProfiles(await viewOf(set), library).get(
+        'analytics/explain-report',
+      );
+      assert.ok(profile !== undefined);
+      for (const grant of grants) {
+        assert.ok(profile.allow.includes(grant), grant);
+      }
+    }
+  });
 
   it('compact grants HandlerGet by its values, never whole, on explain-report', async () => {
     const profile = shippedProfiles(await viewOf(compactSet), library).get(

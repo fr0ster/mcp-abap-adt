@@ -11,9 +11,12 @@
  * - the tools the page names on the set: its tool links (on compact the
  *   tool with the link's value, `HandlerGet.PROGRAM`, the whole tool only
  *   where the link carries none) and the tools of each tool hint it links
- *   to, the group whole (on compact each entry's values) — never another
- *   page's: a linked workaround or use case is not followed (owner,
- *   2026-12-16: a profile carries its primary use case alone);
+ *   to (on compact each entry's values) — never another page's: a linked
+ *   workaround or use case is not followed (owner, 2026-12-16: a profile
+ *   carries its primary use case alone). A hint's group is granted whole
+ *   on a development or workaround page, which writes; on an analytics or
+ *   support page only its reads, the tools whose description carries
+ *   `[read-only]` (lib's `isReadTool`; owner, 2026-12-16);
  * - the guide tools (`FindGuide`, `ReadGuide`, `FindTool`) and the
  *   resource tools (`ListResources`, `ReadResource`);
  * - the set's own tools no use case names, where it serves them: the long
@@ -35,6 +38,7 @@
  * tools, its script's calls script-only.
  */
 import {
+  isReadTool,
   offersValue,
   type ProviderView,
   type ResourceProvider,
@@ -45,7 +49,7 @@ import type { ToolGroup } from './groups.js';
 import { type Link, type Page, servedTool, type ToolNames } from './pages.js';
 import { PROMPT_ROWS, type PromptRow, promptName } from './prompts.js';
 import { GUIDE_PREFIX } from './provider.js';
-import { USE_CASES } from './useCases.js';
+import { USE_CASES, type UseCaseGroup } from './useCases.js';
 import { WORKAROUNDS } from './workarounds.js';
 
 /** A profile's lists, in the grammar of `allow-actions` and `script-only-actions`. */
@@ -62,7 +66,15 @@ interface ProfilePage {
   readonly page: Page;
   /** Its prompt rows' group (a use case's group, `workaround`). */
   readonly group: string;
+  /** Whether its hints grant their reads alone: an analytics or support page. */
+  readonly readsOnly: boolean;
 }
+
+/** The use-case groups whose pages write nothing: their hints grant reads alone. */
+const READING_GROUPS: ReadonlySet<UseCaseGroup> = new Set([
+  'analytics',
+  'support',
+]);
 
 /** Every page a profile is shipped for, in the guides' order: the use cases, then the workarounds. */
 const PROFILE_PAGES: readonly ProfilePage[] = [
@@ -70,11 +82,13 @@ const PROFILE_PAGES: readonly ProfilePage[] = [
     name: `${page.group}/${page.name}`,
     page,
     group: page.group,
+    readsOnly: READING_GROUPS.has(page.group),
   })),
   ...WORKAROUNDS.map((page) => ({
     name: `workaround/${page.name}`,
     page,
     group: 'workaround',
+    readsOnly: false,
   })),
 ];
 
@@ -152,24 +166,45 @@ function toolGrant(view: ProviderView, names: ToolNames): string | undefined {
     : `${name}.${names.compactValue}`;
 }
 
-/** The grants of the tool hint `group` on `view`'s set: its tools, on compact each entry's values. */
-function hintGrants(view: ProviderView, group: ToolGroup): string[] {
+/** Whether `view` serves `name`, and, with `readsOnly`, as a read. */
+function grantable(
+  view: ProviderView,
+  name: string,
+  readsOnly: boolean,
+): boolean {
+  const tool = viewTool(view, name);
+  return tool !== undefined && (!readsOnly || isReadTool(tool));
+}
+
+/**
+ * The grants of the tool hint `group` on `view`'s set: its tools, on
+ * compact each entry's values; with `readsOnly`, its reads alone.
+ */
+function hintGrants(
+  view: ProviderView,
+  group: ToolGroup,
+  readsOnly: boolean,
+): string[] {
   if (view.setKind !== 'compact') {
-    return CORE_GROUP_TOOLS[group].filter(
-      (name) => viewTool(view, name) !== undefined,
+    return CORE_GROUP_TOOLS[group].filter((name) =>
+      grantable(view, name, readsOnly),
     );
   }
-  return COMPACT_GROUP_TOOLS[group].flatMap((entry) =>
-    'field' in entry
-      ? entry.values.flatMap(
-          (value) => valueGrant(view, entry.tool, value) ?? [],
-        )
-      : (valueGrant(view, entry.tool, undefined) ?? []),
-  );
+  return COMPACT_GROUP_TOOLS[group]
+    .filter((entry) => grantable(view, entry.tool, readsOnly))
+    .flatMap((entry) =>
+      'field' in entry
+        ? entry.values.flatMap(
+            (value) => valueGrant(view, entry.tool, value) ?? [],
+          )
+        : (valueGrant(view, entry.tool, undefined) ?? []),
+    );
 }
 
 /** What a walk over a page's links finds. */
 interface Found {
+  /** Whether a hint grants its reads alone. */
+  readonly readsOnly: boolean;
   readonly tools: string[];
   /** The library scripts named, `<group>/<name>`. */
   readonly scripts: string[];
@@ -187,7 +222,9 @@ function walkLink(view: ProviderView, link: Link, found: Found): void {
     const grant = toolGrant(view, link.tool);
     if (grant !== undefined) add(found.tools, grant);
   } else if ('hint' in link) {
-    for (const grant of hintGrants(view, link.hint)) add(found.tools, grant);
+    for (const grant of hintGrants(view, link.hint, found.readsOnly)) {
+      add(found.tools, grant);
+    }
   } else if ('script' in link) {
     found.scriptRoute = true;
     add(found.scripts, link.script);
@@ -292,6 +329,7 @@ function profileOf(
   each: ProfilePage,
 ): ProfileGrants | undefined {
   const found: Found = {
+    readsOnly: each.readsOnly,
     tools: [],
     scripts: [],
     scriptRoute: false,

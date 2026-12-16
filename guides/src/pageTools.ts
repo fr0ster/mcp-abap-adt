@@ -71,6 +71,11 @@ export const SEARCH_SOURCE = tool(
   'HandlerSystem',
   'search_source',
 );
+export const SEARCH_OBJECT = tool(
+  'SearchObject',
+  'HandlerSystem',
+  'search_object',
+);
 export const DUMPS = tool('RuntimeListFeeds', 'HandlerDumpList');
 export const DUMP = tool('RuntimeGetDumpById', 'HandlerDumpView');
 export const BREAKPOINTS = tool(

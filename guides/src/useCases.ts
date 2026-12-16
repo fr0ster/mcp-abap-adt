@@ -27,6 +27,7 @@ import {
   RUN_ANY,
   RUN_CLASS,
   RUN_PROGRAM,
+  SEARCH_OBJECT,
   SEARCH_SOURCE,
   STACK,
   TABLE_FIELDS,
@@ -115,6 +116,19 @@ export const USE_CASES: readonly UseCase[] = [
         text: 'Follow the flow from the events (START-OF-SELECTION first) down the calls; read only the units the question needs.',
       },
       {
+        text: 'When the flow calls function modules: read the ones the question needs, and the includes of their groups, in parts.',
+        see: [{ hint: 'function' }],
+      },
+      {
+        text: 'Find an object the code names only by a text, or a name it builds at run time: search the objects by name and the source by the text.',
+        needs: [{ anyOf: [SEARCH_OBJECT, SEARCH_SOURCE] }],
+        see: [SEARCH_OBJECT, SEARCH_SOURCE],
+      },
+      {
+        text: "Name the program's consumers: the transactions and programs that start it, the objects that use it.",
+        needs: [WHERE_USED],
+      },
+      {
         text: "Only when the question asks what a parameter or a message means: read the program's selection texts and text symbols. The flow and the selection screen in the code answer the rest.",
         // The tool is the step's, never named: its hint is.
         needs: [{ anyOf: [PROGRAM_TEXTS] }],
@@ -131,7 +145,7 @@ export const USE_CASES: readonly UseCase[] = [
       },
     ],
     answer:
-      'What the program is for, in one paragraph; its inputs (the selection screen); its main flow as numbered steps in call order, each naming its unit; the data it reads and writes; its output; and what stays open (dynamic calls, units not read). Name the unit and line behind each claim so the reader can check it.',
+      'What the program is for, in one paragraph; its inputs (the selection screen); its main flow as numbered steps in call order, each naming its unit; the data it reads and writes; its output; who starts or uses it; and what stays open (dynamic calls, units not read). Name the unit and line behind each claim so the reader can check it.',
   },
   {
     group: 'analytics',
@@ -170,6 +184,15 @@ export const USE_CASES: readonly UseCase[] = [
         unless: [CORPUS],
       },
       {
+        text: "Read the part of each user that reaches the change, in parts, through its group's tool hint.",
+        unless: [CORPUS],
+        see: [
+          { hint: 'class-interface' },
+          { hint: 'program-include' },
+          { hint: 'function' },
+        ],
+      },
+      {
         text: 'For a dictionary object, follow its users up the chain: a domain reaches data elements, they reach structures, tables and views.',
         see: [{ hint: 'ddic' }],
       },
@@ -201,6 +224,15 @@ export const USE_CASES: readonly UseCase[] = [
       {
         text: 'For one method or one routine, narrow the users down: run the corpus script over them and the call graph from its index, and keep the units that call that part.',
         needs: [CORPUS, CALL_GRAPH],
+      },
+      {
+        text: "For one method or one routine: read the users' code in parts, through their group's tool hint, and keep the units that call that part.",
+        unless: [CORPUS, CALL_GRAPH],
+        see: [
+          { hint: 'class-interface' },
+          { hint: 'program-include' },
+          { hint: 'function' },
+        ],
       },
       {
         text: 'Search the source for the name to find dynamic uses, which where-used does not list.',
@@ -235,6 +267,11 @@ export const USE_CASES: readonly UseCase[] = [
         needs: [CORPUS, EXCERPT],
       },
       ...CHAIN,
+      {
+        text: 'List where each object is used: what uses the development.',
+        needs: [WHERE_USED],
+        unless: [CORPUS],
+      },
       {
         text: "Read each object's structure, then only the parts that say what it does.",
         unless: [CORPUS],

@@ -95,6 +95,23 @@ async function inLanes(items, work) {
   return results;
 }
 
+/**
+ * `items` in `count` groups, in order, each a run of neighbours, their sizes
+ * differing by one at most (the first ones the larger).
+ */
+function balancedGroups(items, count) {
+  const groups = [];
+  const size = Math.floor(items.length / count);
+  const larger = items.length % count;
+  let start = 0;
+  for (let group = 0; group < count; group += 1) {
+    const end = start + size + (group < larger ? 1 : 0);
+    groups.push(items.slice(start, end));
+    start = end;
+  }
+  return groups;
+}
+
 // ---- names and their objects ------------------------------------------------
 
 /** The group of a function module, from its URI (`…/groups/<group>/fmodules/…`). */
@@ -583,20 +600,35 @@ for (const root of roots) {
 
 let level = roots;
 for (let depth = 1; level.length > 0 && (depthLimit === undefined || depth <= depthLimit); depth += 1) {
-  // The users of every target of the hop, in one where-used call.
-  let queries = [];
-  try {
-    queries = (await call(
-      'GetWhereUsed',
-      { objects: level.map((target) => ({ object_type: target.object_type, object_name: target.object_name })), detail: 'medium' },
-      0,
-    )).queries;
-  } catch (error) {
-    for (const target of level) gaps.push({ target: targetKey(target), code: 'where_used_failed', message: String(error?.message ?? error) });
-  }
+  // The users of every target of the hop. One where-used call for many
+  // objects is one ADT batch, and SAP answers its parts one after another;
+  // so the targets go in balanced groups, one call per group, the groups side
+  // by side on the keys 0..parallel-1 — as many groups as keys, no more than
+  // targets. A group's call that fails is a gap for each of its targets.
+  const groups = balancedGroups(level, Math.min(parallel, level.length));
+  const answered = await inLanes(groups, async (group, key) => {
+    try {
+      const found = await call(
+        'GetWhereUsed',
+        { objects: group.map((target) => ({ object_type: target.object_type, object_name: target.object_name })), detail: 'medium' },
+        key,
+      );
+      return { queries: found.queries };
+    } catch (error) {
+      return { failed: String(error?.message ?? error) };
+    }
+  });
+  const queried = [];
+  groups.forEach((group, at) => {
+    const found = answered[at];
+    if (found.failed !== undefined) {
+      for (const target of group) gaps.push({ target: targetKey(target), code: 'where_used_failed', message: found.failed });
+      return;
+    }
+    found.queries.forEach((query, inGroup) => queried.push({ target: group[inGroup], query }));
+  });
   const pairs = [];
-  queries.forEach((query, at) => {
-    const target = level[at];
+  for (const { target, query } of queried) {
     for (const error of query.errors ?? []) {
       gaps.push({ target: targetKey(target), code: error.code, message: error.message });
     }
@@ -608,7 +640,7 @@ for (let depth = 1; level.length > 0 && (depthLimit === undefined || depth <= de
       seen.add(key);
       pairs.push({ target, user: item });
     }
-  });
+  }
   // Each use's lines: where-used inside the one using object, the line it is on.
   const lines = await inLanes(pairs, async ({ target, user }, key) => {
     try {

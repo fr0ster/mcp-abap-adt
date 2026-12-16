@@ -15,6 +15,7 @@ import { providerViewOf } from '@mcp-abap-adt/lib/embeddable';
 import type {
   JsonObject,
   JsonValue,
+  McpResult,
 } from '../../../script-runs/src/runner/wire';
 import {
   CLASS_IMPLEMENTATIONS,
@@ -38,7 +39,12 @@ import {
   TOP_TEXT,
   TRANSPORT,
 } from './fixtures/analyticsCorpus';
-import { overlapOnDistinctKeys, runScript } from './quickjsRun';
+import { hopWhereUsed, sameAsOneKey } from './parallelFixture';
+import {
+  inFlightTogether,
+  overlapOnDistinctKeys,
+  runScript,
+} from './quickjsRun';
 import { compactSet, viewOf } from './stand';
 
 const SETS = ['core', 'compact'] as const;
@@ -1366,7 +1372,7 @@ for (const set of SETS) {
       ]);
     });
 
-    it('takes a corpus’s objects as the targets, one where-used call per hop for them all', async () => {
+    it('takes a corpus’s objects as the targets, each in a where-used group of its own with sixteen keys', async () => {
       const server = new FixtureServer();
       const index = await indexOn(set, server);
       const { graph, description } = await impactOf(server, {
@@ -1374,10 +1380,15 @@ for (const set of SETS) {
         depth: 1,
       });
       assert.equal(description, `${CORPUS} / reverse dependency graph`);
+      // Three targets, sixteen keys: three groups of one.
       const batches = batchCalls(server);
-      assert.equal(batches.length, 1);
       assert.deepEqual(
-        listOf(batches[0]?.objects)
+        batches.map((batch) => listOf(batch.objects).length),
+        [1, 1, 1],
+      );
+      assert.deepEqual(
+        batches
+          .flatMap((batch) => listOf(batch.objects))
           .map((each) => stringOf(objectOf(each).object_name))
           .sort(),
         ['ZCL_FIX_A', 'ZCL_FIX_B', 'ZFIX_P'],
@@ -1404,6 +1415,159 @@ for (const set of SETS) {
       // The root alone: ZFG, RSTDSIB and the logical database, read whole to
       // explain it, are standard objects it calls.
       assert.deepEqual(targets, ['RSTDROOT']);
+    });
+
+    /** Five targets of the fixture, in the order given. */
+    const FIVE: JsonObject = {
+      targets: [
+        { type: 'CLAS', name: 'ZCL_FIX_B' },
+        { type: 'CLAS', name: 'ZCL_FIX_A' },
+        { type: 'PROG', name: 'ZFIX_P' },
+        { type: 'FUNC', name: 'Z_FM', group: 'ZFG' },
+        { type: 'PROG', name: 'ZROOT' },
+      ],
+      depth: 1,
+    };
+
+    /** The hop's where-used calls: each group's targets, its key, in the order sent. */
+    function groupsOf(server: FixtureServer): [string[], number][] {
+      return server.calls
+        .filter(hopWhereUsed)
+        .map((call) => [
+          listOf(objectOf(call.args).objects).map((each) =>
+            stringOf(objectOf(each).object_name),
+          ),
+          call.session,
+        ]);
+    }
+
+    it('asks where-used for a hop’s targets in balanced groups of neighbours, one call per key, side by side', async () => {
+      for (const [bound, expected] of [
+        [
+          2,
+          [
+            [['ZCL_FIX_B', 'ZCL_FIX_A', 'ZFIX_P'], 0],
+            [['ZFG|Z_FM', 'ZROOT'], 1],
+          ],
+        ],
+        [
+          3,
+          [
+            [['ZCL_FIX_B', 'ZCL_FIX_A'], 0],
+            [['ZFIX_P', 'ZFG|Z_FM'], 1],
+            [['ZROOT'], 2],
+          ],
+        ],
+        [
+          16,
+          [
+            [['ZCL_FIX_B'], 0],
+            [['ZCL_FIX_A'], 1],
+            [['ZFIX_P'], 2],
+            [['ZFG|Z_FM'], 3],
+            [['ZROOT'], 4],
+          ],
+        ],
+        [1, [[['ZCL_FIX_B', 'ZCL_FIX_A', 'ZFIX_P', 'ZFG|Z_FM', 'ZROOT'], 0]]],
+      ] as const) {
+        const server = new FixtureServer();
+        await runScript(codeOf(set, 'impact'), FIVE, server, bound);
+        assert.deepEqual(groupsOf(server), expected, `bound ${bound}`);
+        if (bound > 1) {
+          assert.ok(
+            inFlightTogether(server.calls, hopWhereUsed, hopWhereUsed),
+            `bound ${bound}: the groups' calls are in flight together`,
+          );
+        }
+      }
+    });
+
+    it('answers with groups the graph one call answers: nodes, edges, gaps and their order', async () => {
+      // The uses in the order of the targets given, as one call lists them.
+      const { graph } = await impactOf(new FixtureServer(), FIVE);
+      assert.deepEqual(
+        listOf(graph.edges).map((edge) => [
+          objectOf(edge).target,
+          objectOf(edge).user,
+        ]),
+        [
+          ['CLAS/OC ZCL_FIX_B', 'CLAS/OC ZCL_FIX_A'],
+          ['CLAS/OC ZCL_FIX_A', 'PROG/P ZUSE_A'],
+          ['FUGR/FF ZFG|Z_FM', 'PROG/P ZROOT'],
+        ],
+      );
+      await sameAsOneKey(set, 'impact', FIVE, false);
+      await sameAsOneKey(
+        set,
+        'impact',
+        { targets: listOf(FIVE.targets), depth: 2 },
+        false,
+      );
+    });
+
+    it('a group whose call fails is a where_used_failed gap for each of its targets; the other groups are kept', async () => {
+      const tool = set === 'core' ? 'GetWhereUsed' : 'HandlerSystem';
+      /** A server that refuses the hop's where-used call naming ZCL_FIX_A. */
+      class RefusingServer extends FixtureServer {
+        override async answer(
+          name: string,
+          args: JsonValue,
+        ): Promise<McpResult> {
+          if (
+            hopWhereUsed({ name, args }) &&
+            listOf(objectOf(args).objects).some(
+              (each) => objectOf(each).object_name === 'ZCL_FIX_A',
+            )
+          ) {
+            return {
+              content: [{ type: 'text', text: 'where-used refused' }],
+              isError: true,
+            };
+          }
+          return super.answer(name, args);
+        }
+      }
+      const args: JsonObject = {
+        targets: [
+          { type: 'CLAS', name: 'ZCL_FIX_B' },
+          { type: 'CLAS', name: 'ZCL_FIX_A' },
+          { type: 'PROG', name: 'ZFIX_P' },
+        ],
+        depth: 1,
+      };
+      const failedOf = (graph: JsonObject): JsonValue[] =>
+        listOf(graph.gaps).filter(
+          (gap) => objectOf(gap).code === 'where_used_failed',
+        );
+      const graphAt = async (bound: number): Promise<JsonObject> => {
+        const server = new RefusingServer();
+        const answer = objectOf(
+          await runScript(codeOf(set, 'impact'), args, server, bound),
+        );
+        return resourceJson(server, stringOf(answer.graph_uri));
+      };
+
+      // Three keys, three groups: ZCL_FIX_A's alone fails.
+      const grouped = await graphAt(3);
+      assert.deepEqual(failedOf(grouped), [
+        {
+          target: 'CLAS/OC ZCL_FIX_A',
+          code: 'where_used_failed',
+          message: `${tool}: where-used refused`,
+        },
+      ]);
+      assert.deepEqual(
+        listOf(grouped.edges).map((edge) => objectOf(edge).target),
+        ['CLAS/OC ZCL_FIX_B'],
+      );
+
+      // One key, one group: the hop's one call fails for all, as before.
+      const single = await graphAt(1);
+      assert.deepEqual(
+        failedOf(single).map((gap) => objectOf(gap).target),
+        ['CLAS/OC ZCL_FIX_B', 'CLAS/OC ZCL_FIX_A', 'PROG/P ZFIX_P'],
+      );
+      assert.deepEqual(listOf(single.edges), []);
     });
   });
 }

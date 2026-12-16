@@ -13,7 +13,7 @@ to another needs another set without a restart. A switch must reach the client, 
 1. **`UseProfile { name }`** — a tool served beside the session and store tools on every set (core, compact, tiny,
    their `-ro` and HTTP twins). It switches the tools the MODEL is served to a shipped or custom profile, bounded by
    the restrictions alone (and the binary's own set: tiny's ceiling, `-ro`). `--profile` is only the START set, never
-   a bound: started small, the model switches up to a bigger profile (owner, 2026-12-16). Scripts are not affected and cannot call it; a script keeps the view the launch gave.
+   a bound: started small, the model switches up to a bigger profile (owner, 2026-12-16). Scripts are not affected and cannot call it; a script keeps the view the launch gave — the restrictions and the binary's set, never a profile, the start's `--profile` included (owner, 2026-12-16): a start with a profile and a switch to it serve scripts alike.
 2. **Where the switch lives:** stdio — the server instance (one instance, one MCP session). HTTP — the long session,
    by its `state_handle`, checked against the caller like every handle; never per connection or per POST. Outside a
    long session on HTTP the tool answers that a switch needs one.

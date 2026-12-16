@@ -25,8 +25,12 @@ fraction of that list. The owner planned per-use-case tool sets for exactly this
 
 ## Design
 
-1. **A profile** is a name plus `allow-actions`, `deny-actions`, `script-only-actions` in the grammar
-   `restrictions` already accepts (`Tool`, `Tool.value`, prefixes as each list allows).
+1. **A profile** is a name plus `allow-actions` and `deny-actions` in the grammar `restrictions` already
+   accepts (`Tool`, `Tool.value`, prefixes as each list allows). **A profile decides the model's tool list
+   alone** (owner, 2026-12-16), at a start with `--profile` and after `UseProfile` alike: a script's view is
+   the launch's bound — `restrictions` and the binary's set (its `-ro` set; tiny's scripts the whole core set
+   behind the model ceiling) — never the profile. So a profile has no `script-only-actions`: that list is
+   `restrictions`'.
 2. **Shipped profiles are derived, never hand-listed.** For each page in `guides/src/useCases.ts` and
    `guides/src/workarounds.ts` (names `<group>/<page>`, e.g. `analytics/explain-report`,
    `workaround/class-enhancement`), the profile for a set is:
@@ -34,15 +38,16 @@ fraction of that list. The owner planned per-use-case tool sets for exactly this
      `compactValue` as a `Tool.value` grant, so `HandlerGet.PROG` rather than all of `HandlerGet`);
    - the guide and resource tools (`ReadGuide`, `ListResources`, `ReadResource`, and their compact names);
    - the script-run tools (`RunScript`/`GetScriptRun`/`StopScript` and compact equivalents) when the page has
-     a scripts route on that set; on tiny, the script tools, with the page's tools script-only.
+     a scripts route on that set; on tiny, the script tools alone (the model ceiling; the page's tools are its
+     scripts', which the launch serves them).
    A test proves each shipped profile on each set equals this derivation and names only tools that set serves.
-3. **Custom profiles:** YAML `profiles: { <name>: { allow-actions: [...], deny-actions: [...],
-   script-only-actions: [...] } }`. A custom name may not shadow a shipped one.
+3. **Custom profiles:** YAML `profiles: { <name>: { allow-actions: [...], deny-actions: [...] } }`; a
+   `script-only-actions` key is refused (it is `restrictions`'). A custom name may not shadow a shipped one.
 4. **Selection:** CLI `--profile <name>`, env `MCP_PROFILE`, YAML `profile: <name>`, and the lib option on
    HandlerExporter for embedders. Each has its YAML row (`yamlConfigRows.test.ts`).
-5. **With `restrictions`:** the profile only narrows. A tool denied by `restrictions` stays denied; packages,
-   requests and tables rules still apply. Exact semantics: the served set is (set ∩ profile) under the
-   ordinary `restrictions` evaluation.
+5. **With `restrictions`:** the profile only narrows the model's list. A tool denied by `restrictions` stays
+   denied to the model and to scripts; packages, requests and tables rules still apply. Exact semantics: the
+   model is served (set ∩ profile) under the ordinary `restrictions` evaluation, a script the set under it.
 6. **Prompts:** under a profile, only the prompts of its page are listed (both subgroups, as the set allows);
    the single-tool operations prompts follow `--tool-prompts` as usual.
 7. **Refusals at start:** an unknown profile name, or a profile that leaves the set no tool (e.g. a page with

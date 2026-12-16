@@ -119,8 +119,9 @@ instructions name no run, no library catalog and no `scripts` guide, and the lib
 `<group>/<page>` (`analytics/explain-report`, `workaround/class-enhancement`), on core, compact and
 tiny: `--profile <name>` serves only the tools that page itself names (its tool links and the tools
 of the hints it links, on compact by value; a linked page is not followed), the guide, resource,
-session and store tools and, where the page has a scripts route, the run tools with what its own
-library scripts call (script-only). Under a profile the
+session and store tools and, where the page has a scripts route, the run tools. A profile decides
+the model's list alone: a script's view is the launch's bound (the restrictions and the binary's
+set), at a start with `--profile` as after `UseProfile`. Under a profile the
 instructions start from that page and the prompt catalog lists only its prompts
 ([Tool profiles](ACCESS_RESTRICTIONS.md#tool-profiles)).
 

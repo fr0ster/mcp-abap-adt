@@ -714,20 +714,25 @@ restrictions allow ([Switching the profile at run time](#switching-the-profile-a
 | The profile served | `--profile` | `MCP_PROFILE` | `profile` |
 | The config file's own profiles | — | — | `profiles` |
 
-**It only narrows.** The served set is (set ∩ profile) under the ordinary restrictions: a tool, a value or a row is
-served where the binary's set, the profile and `restrictions` all serve it. A tool `deny-actions` names stays denied, an
+**It decides the model's list alone** (owner, 2026-12-16), at a start with `--profile` and after `UseProfile` alike.
+A script's view is the launch's bound — `restrictions` and the binary's set (a `-ro` binary's read-only set; tiny's
+scripts the whole core set behind the model ceiling) —, never the profile: under `--profile support/script-generation`
+the model holds no ABAP tool and its scripts reach every SAP tool the server allows.
+
+**It only narrows.** The model's list is (set ∩ profile) under the ordinary restrictions: a tool, a value or a row is
+the model's where the binary's set, the profile and `restrictions` all serve it. A tool `deny-actions` names stays denied, an
 `allow-actions` list beside a profile serves what both allow (never the union), and the package, request and table
 lists still apply. The model ceiling of a tiny binary still holds, and stays whole: every profile keeps the session and
 store tools (below).
 
-A profile is a name and three lists in the grammar of their `restrictions` lists — `allow-actions` (exact tools and
-`Tool.value` actions), `deny-actions`, `script-only-actions`; nothing named is denied:
+A profile is a name and two lists in the grammar of their `restrictions` lists — `allow-actions` (exact tools and
+`Tool.value` actions) and `deny-actions`; nothing named is denied. A `script-only-actions` key in a profile is refused:
+what scripts reach is `restrictions`' (`restrictions.script-only-actions`), never a profile's.
 
 ```yaml
 profiles:
   my-reads:
     allow-actions: [GetProgram, GetInclude, ReadResource]
-    script-only-actions: [GetSqlQuery]
 profile: my-reads
 ```
 
@@ -747,16 +752,16 @@ derived from the page at start, never hand-listed:
   `DiscardResource`), so a Streamable HTTP session and a tiny model ceiling work under a profile;
 - where the page has a scripts route on the set (a library script or the scripts guide among its links, or a scripts
   prompt of it): `RunScript`, `GetScriptRun`, `StopScript` (compact `HandlerScriptRun`, `HandlerScriptGet`,
-  `HandlerScriptStop`), and what the page's own library scripts call (`@calls`, through each script they run,
-  `@runs`) as script-only, so a run of them is served;
-- on tiny, whose model calls no ABAP tool: the script-run tools, with the page's tools script-only.
+  `HandlerScriptStop`); what its library scripts call is theirs through the launch's script view;
+- on tiny, whose model calls no ABAP tool: the script-run tools; the page's tools are its scripts', through the
+  launch's script view.
 
-A page whose own tools and own scripts' calls the set serves none of has no profile on that set. A page whose route
-is its library script alone (`workaround/class-enhancement`, `workaround/texts`) gets the guide, session, store and run
-tools, its script's calls script-only: no ABAP tool for the model itself. `support/script-generation` names only the
-script, resource and guide tools: its profile is the guide, session, store and run tools, nothing script-only, so under
-it the model holds no ABAP tool and a script reaches what the start gave scripts (a start with this profile gives
-scripts these tools alone).
+A page whose own tools and own scripts' calls (`@calls`, through each script they run, `@runs`) the set serves none
+of has no profile on that set. A page whose route is its library script alone (`workaround/class-enhancement`,
+`workaround/texts`) gets the guide, session, store and run tools: no ABAP tool for the model itself, its script's
+calls the launch's. `support/script-generation` names only the script, resource and guide tools: its profile is the
+guide, session, store and run tools, so under it the model holds no ABAP tool and its scripts reach every SAP tool the
+server allows.
 
 | Profile | Page | core | compact | tiny |
 |---|---|---|---|---|
@@ -812,8 +817,9 @@ one with the user first (the `choose-profile` prompt, where served).
   narrowed schemas, the tools the server adds beside them, the guide tools (`FindTool`, `FindGuide`, `ReadGuide`) built
   from the view now, and the profile page's prompts (`choose-profile` stays). The `instructions` are sent once, at
   `initialize`, and stay as they were.
-- **Scripts keep the start's view.** A script reaches every tool the start gave it, whatever the profile, and never
-  `UseProfile`: a tool a switch hides from the model is still called from a script (`FindTool` shows its call).
+- **Scripts keep the launch's view.** A script reaches every tool the launch's bound gives it — `restrictions` and the
+  binary's set, never a profile, the start's `--profile` included — and never `UseProfile`: a tool a profile hides
+  from the model is still called from a script (`FindTool` shows its call).
 - **One notification per switch:** `notifications/tools/list_changed` once where the tool list changed, and
   `notifications/prompts/list_changed` once where the prompts did; nothing for a switch to the profile served now.
 - **The answer** — `{ profile, tools, if_not_offered }` — lists the tools served now and says what to do where the

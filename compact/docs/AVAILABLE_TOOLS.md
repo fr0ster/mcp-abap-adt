@@ -135,7 +135,7 @@ per request.
 - `object_name` (required) — ABAP object name.
 - `function_group_name` — Enclosing function group of a function module; without it, the group the repository search names.
 - `version` — "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
-- `targets` — Outline addresses or refs (copy refs verbatim); omit targets to browse the outline, omit view, filters and pagination with targets, and select one target for a range.
+- `targets` — Element addresses, each the element's type and name (a form PROG/PU, a method CLAS/OM, a function module FUGR/FF, …), or outline refs (copy refs verbatim); omit targets to browse the outline, omit view, filters and pagination with targets, and select one target for a range.
 - `start_line` — First element-relative line.
 - `end_line` — Inclusive last element-relative line.
 - `element_types` — Index or parts view: keep these ADT element types.

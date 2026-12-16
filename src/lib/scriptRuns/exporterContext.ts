@@ -388,7 +388,10 @@ export function exporterRunContext(input: ExporterRunInput): RunContextBuilder {
       // its turn, after the call in flight on it; any other logs off at once.
       endSessions: (signal) =>
         runAsOwner(run, () => sessions.endSessions(signal)),
-      heldLocks: () => locks.held(),
+      heldLocks: () => ({
+        held: locks.held(),
+        inFlight: sessions.lockCallsInFlight(),
+      }),
       dispose: async () => {
         try {
           await locks.dispose();

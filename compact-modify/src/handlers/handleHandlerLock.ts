@@ -125,7 +125,15 @@ async function lockAction(context: HandlerContext, args: HandlerLockArgs) {
             );
             return unlocked.isError !== true;
           },
-          { object_type: member, object_name: name },
+          // As the unlock takes it: a function include by its own name,
+          // its group beside it.
+          {
+            object_type: member,
+            object_name: args.object_name,
+            ...(args.function_group_name !== undefined && {
+              function_group_name: args.function_group_name,
+            }),
+          },
         );
       }
     },

@@ -126,13 +126,16 @@ export type LockedObjectEntry =
   | {
       readonly object_type?: string;
       readonly object_name?: string;
+      readonly function_group_name?: string;
       readonly lock_handle: string;
     }
   | {
       readonly object_type?: string;
       readonly object_name?: string;
+      readonly function_group_name?: string;
       readonly run: string;
-    };
+    }
+  | { readonly run: string; readonly in_flight: true };
 
 /** The locked objects of a session, its own first, then each run's. */
 export function lockedObjects(locks: SessionLocks): LockedObjectEntry[] {
@@ -142,15 +145,20 @@ export function lockedObjects(locks: SessionLocks): LockedObjectEntry[] {
       : {
           object_type: entry.object.object_type,
           object_name: entry.object.object_name,
+          ...(entry.object.function_group_name !== undefined && {
+            function_group_name: entry.object.function_group_name,
+          }),
         };
   return [
     ...locks.own.map((entry) => ({
       ...named(entry),
       lock_handle: entry.lock_handle,
     })),
-    ...locks.runs.flatMap(({ run, locks: held }) =>
-      held.map((entry) => ({ ...named(entry), run })),
-    ),
+    ...locks.runs.flatMap(({ run, locks: held, inFlight }) => [
+      ...held.map((entry) => ({ ...named(entry), run })),
+      // A lock call still in flight: its object is locked once it answers.
+      ...Array.from({ length: inFlight }, () => ({ run, in_flight: true })),
+    ]),
   ];
 }
 

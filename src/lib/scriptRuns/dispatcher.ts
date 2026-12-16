@@ -406,6 +406,8 @@ export interface RunSessions {
    * released. Called before the run's other connections are logged off.
    */
   endSessions(signal: AbortSignal): Promise<boolean>;
+  /** How many lock-taking calls are in flight on the run's sessions (each records its lock when it answers). */
+  lockCallsInFlight(): number;
 }
 
 /**
@@ -631,6 +633,8 @@ export function runSessions(options: {
     }
   };
   return {
+    lockCallsInFlight: () =>
+      [...sessions.values()].reduce((sum, entry) => sum + entry.lockCalls, 0),
     connect: async () => {
       const entry = sessionOf(0);
       const main = await open((made) => {
@@ -996,7 +1000,10 @@ export function detachedContext(
     // an unlock opens is the run's.
     endSessions: (signal) =>
       runAsOwner(run, () => inRequestScope(() => sessions.endSessions(signal))),
-    heldLocks: () => locks.held(),
+    heldLocks: () => ({
+      held: locks.held(),
+      inFlight: sessions.lockCallsInFlight(),
+    }),
     endDebugger: (shutdown) => debug.end(shutdown),
     debuggerShutdown: () => debug.shutdown(),
     dispose: () => locks.dispose(),

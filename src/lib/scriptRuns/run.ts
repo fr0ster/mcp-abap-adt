@@ -175,6 +175,12 @@ export interface ScriptRunner {
 }
 
 /** What the run's detached context does for it (`detachedContext`). */
+/** What a run holds of locks: its held locks, and its lock-taking calls in flight. */
+export interface RunLocks {
+  readonly held: readonly HeldLockEntry[];
+  readonly inFlight: number;
+}
+
 export interface RunContext {
   /** Opens the run's main connection, owned by the run (spec §5.2 step 3). */
   connect(): Promise<IAbapConnection>;
@@ -215,10 +221,11 @@ export interface RunContext {
   /** The run's state and held locks let go; a late handler repopulates nothing. */
   dispose(): Promise<void>;
   /**
-   * Every lock the run's sessions hold now (a long session's close is
-   * refused while one is held). Absent: the context keeps none.
+   * The locks the run's sessions hold now, and how many lock-taking calls
+   * are in flight on them: a long session's close is refused while either
+   * is not none.
    */
-  heldLocks?(): readonly HeldLockEntry[];
+  heldLocks(): RunLocks;
   /** Where the run's own lines go (a runner fault's cause); none, nothing is logged. */
   readonly logger?: Logger | undefined;
 }
@@ -506,9 +513,9 @@ export class ScriptRun {
     return pending;
   }
 
-  /** Every lock the run's sessions hold now; none before its context is built. */
-  heldLocks(): readonly HeldLockEntry[] {
-    return this.context?.heldLocks?.() ?? [];
+  /** The run's locks now; none before its context is built. */
+  heldLocks(): RunLocks {
+    return this.context?.heldLocks() ?? { held: [], inFlight: 0 };
   }
 
   /** The run's detached context, built at step 3. */

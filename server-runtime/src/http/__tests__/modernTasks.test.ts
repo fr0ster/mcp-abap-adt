@@ -415,6 +415,55 @@ describe('a run as a task, inside a long session', () => {
     assert.equal(closed.isError, false, closed.text);
   });
 
+  it('a script lock call still in flight refuses SessionClose: listed as the run, in_flight; once it answered, the run holds the lock', async () => {
+    const handle = await open();
+    const { taskId, child } = await startTask(handle);
+    const lock = s.standIn.hold((r) => r.url.includes('_action=LOCK'));
+    child.call(1, 'HandlerLock', {
+      object_type: 'CLASS',
+      object_name: 'ZCL_LOCKED',
+    });
+    await lock.arrived;
+    const refused = await s.call('SessionClose', { state_handle: handle });
+    assert.equal(refused.isError, true, refused.text);
+    assert.deepEqual(JSON.parse(refused.text).locks, [
+      { run: taskId, in_flight: true },
+    ]);
+    lock.release();
+    await until(() =>
+      child.sent.some((sent) => sent.type === 'answer' && sent.id === 1),
+    );
+    const held = await s.call('SessionClose', { state_handle: handle });
+    assert.deepEqual(JSON.parse(held.text).locks, [
+      { object_type: 'CLASS', object_name: 'ZCL_LOCKED', run: taskId },
+    ]);
+  });
+
+  it("a nested sub-run's lock refuses SessionClose too, named by the sub-run", async () => {
+    const handle = await open();
+    const { taskId, child } = await startTask(handle);
+    const index = runner.children.length;
+    // A script's own RunScript waits for its sub-run (the only form a script may start).
+    child.call(1, 'RunScript', { script: 'return 2' });
+    const sub = await ready(index);
+    sub.call(1, 'HandlerLock', {
+      object_type: 'CLASS',
+      object_name: 'ZCL_NESTED',
+    });
+    await until(() =>
+      sub.sent.some((sent) => sent.type === 'answer' && sent.id === 1),
+    );
+    const refused = await s.call('SessionClose', { state_handle: handle });
+    assert.equal(refused.isError, true, refused.text);
+    const locks = JSON.parse(refused.text).locks as Array<
+      Record<string, unknown>
+    >;
+    assert.equal(locks.length, 1, refused.text);
+    assert.equal(locks[0]?.object_name, 'ZCL_NESTED');
+    assert.notEqual(locks[0]?.run, taskId);
+    assert.equal(typeof locks[0]?.run, 'string');
+  });
+
   it('SessionClose with no lock held while a task runs: the run stopped (its process killed, its records ended with the session), every SAP session logged off, then -32602, the route gone', async () => {
     const handle = await open();
     const { taskId, child } = await startTask(handle);

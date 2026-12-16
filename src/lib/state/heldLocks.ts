@@ -57,6 +57,8 @@ export type LockRelease = (signal: AbortSignal) => Promise<boolean>;
 export interface LockedObject {
   readonly object_type: string;
   readonly object_name: string;
+  /** A function include's group, as the unlock takes it beside `object_name`. */
+  readonly function_group_name?: string | undefined;
 }
 
 /** One held lock: its handle and, where its tool named it, its object. */

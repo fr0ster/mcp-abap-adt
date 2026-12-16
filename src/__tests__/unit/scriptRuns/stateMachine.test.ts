@@ -66,6 +66,7 @@ async function contextRun(
         return held.answer.promise;
       },
       endSessions: async () => true,
+      heldLocks: () => ({ held: [], inFlight: 0 }),
       dispose: async () => undefined,
     }),
   });

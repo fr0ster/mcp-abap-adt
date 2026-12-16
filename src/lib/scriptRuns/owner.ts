@@ -460,13 +460,18 @@ export class ScriptRunOwner implements ScriptRunChildren {
    * runs holding none left out: a long session's close is refused while one
    * is held.
    */
-  heldLocksOf(
-    instance: object,
-  ): Array<{ readonly run: string; readonly locks: readonly HeldLockEntry[] }> {
+  heldLocksOf(instance: object): Array<{
+    readonly run: string;
+    readonly locks: readonly HeldLockEntry[];
+    readonly inFlight: number;
+  }> {
     return [...this.runs.values()]
       .filter((run) => run.instance === instance)
-      .map((run) => ({ run: run.handle, locks: run.heldLocks() }))
-      .filter((entry) => entry.locks.length > 0);
+      .map((run) => {
+        const { held, inFlight } = run.heldLocks();
+        return { run: run.handle, locks: held, inFlight };
+      })
+      .filter((entry) => entry.locks.length > 0 || entry.inFlight > 0);
   }
 
   /**

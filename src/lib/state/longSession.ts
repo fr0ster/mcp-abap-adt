@@ -43,6 +43,8 @@ export interface SessionLocks {
   readonly runs: ReadonlyArray<{
     readonly run: string;
     readonly locks: readonly HeldLockEntry[];
+    /** Lock-taking calls of the run still in flight: each may hold a lock when it answers. */
+    readonly inFlight: number;
   }>;
 }
 

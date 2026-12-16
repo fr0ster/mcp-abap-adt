@@ -353,6 +353,37 @@ it('close while the session holds a lock is refused, naming the lock and how to 
   assert.equal(poolSize(), 0);
 });
 
+it('a function include is listed as the unlock takes it: the listed fields, copied into the unlock, release it, then the close goes through', async () => {
+  const handle = handleOf((await s.call('SessionOpen', {})).text);
+  const include = {
+    object_type: 'FUNCTION_INCLUDE',
+    object_name: 'LZMCP_FGTOP',
+    function_group_name: 'ZMCP_FG',
+  };
+  const locked = await s.call('HandlerLock', {
+    ...include,
+    state_handle: handle,
+  });
+  assert.equal(locked.isError, false, locked.text);
+  const refused = await s.call('SessionClose', { state_handle: handle });
+  assert.equal(refused.isError, true, refused.text);
+  const [entry, ...others] = JSON.parse(refused.text).locks as Array<
+    Record<string, string>
+  >;
+  assert.deepEqual(others, []);
+  const { lock_handle } = JSON.parse(locked.text) as { lock_handle: string };
+  assert.deepEqual(entry, { ...include, lock_handle });
+
+  const unlocked = await s.call('HandlerLock', {
+    ...entry,
+    action: 'unlock',
+    state_handle: handle,
+  });
+  assert.equal(unlocked.isError, false, unlocked.text);
+  const closed = await s.call('SessionClose', { state_handle: handle });
+  assert.equal(closed.isError, false, closed.text);
+});
+
 it('a close whose batch was the only thing held beside the session: the pool runs no disposal on the closed instance', async (t) => {
   const handle = handleOf((await s.call('SessionOpen', {})).text);
   const begun = await s.call('HandlerBatch', {

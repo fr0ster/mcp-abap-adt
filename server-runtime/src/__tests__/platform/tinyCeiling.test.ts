@@ -1,8 +1,8 @@
 /**
  * tiny's fixed model ceiling, through the real launchers (tiny design,
  * "Behaviour"): the model's `tools/list` is exactly the set's tools in
- * `SCRIPT_MODEL_CEILING` — plus `SessionOpen` and `SessionClose` on
- * Streamable HTTP — and no allow / deny entry adds or removes one; scripts
+ * `SCRIPT_MODEL_CEILING` — plus `UseProfile`, and `SessionOpen` and
+ * `SessionClose` on Streamable HTTP — and no allow / deny entry adds or removes one; scripts
  * see the set under the ordinary allow / deny decision; a script-only list
  * in any form stops the start; the read-only sets hint their run tools; core
  * and core-ro, which carry no ceiling, are unchanged.
@@ -57,6 +57,8 @@ const STDIO_CEILING = [
   'RunScript',
   'RunScripts',
   'StopScript',
+  // The profile switch (26.6.0): served beside the ceiling, outside it.
+  'UseProfile',
   'WriteResource',
   'WriteScript',
 ];

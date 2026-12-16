@@ -14,9 +14,9 @@
  *   to (on compact each entry's values) — never another page's: a linked
  *   workaround or use case is not followed (owner, 2026-12-16: a profile
  *   carries its primary use case alone). A hint's group is granted whole
- *   on a development or workaround page, which writes; on an analytics or
- *   support page only its reads, the tools whose description carries
- *   `[read-only]` (lib's `isReadTool`; owner, 2026-12-16);
+ *   on a development, support or workaround page; on an analytics page
+ *   only its reads, the tools whose description carries `[read-only]`
+ *   (lib's `isReadTool`; owner, 2026-12-16);
  * - the guide tools (`FindGuide`, `ReadGuide`, `FindTool`) and the
  *   resource tools (`ListResources`, `ReadResource`);
  * - the set's own tools no use case names, where it serves them: the long
@@ -66,15 +66,12 @@ interface ProfilePage {
   readonly page: Page;
   /** Its prompt rows' group (a use case's group, `workaround`). */
   readonly group: string;
-  /** Whether its hints grant their reads alone: an analytics or support page. */
+  /** Whether its hints grant their reads alone: an analytics page. */
   readonly readsOnly: boolean;
 }
 
 /** The use-case groups whose pages write nothing: their hints grant reads alone. */
-const READING_GROUPS: ReadonlySet<UseCaseGroup> = new Set([
-  'analytics',
-  'support',
-]);
+const READING_GROUPS: ReadonlySet<UseCaseGroup> = new Set(['analytics']);
 
 /** Every page a profile is shipped for, in the guides' order: the use cases, then the workarounds. */
 const PROFILE_PAGES: readonly ProfilePage[] = [

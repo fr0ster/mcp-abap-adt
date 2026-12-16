@@ -735,11 +735,10 @@ profile: my-reads
 derived from the page at start, never hand-listed:
 
 - the tools the page itself names on the set: its tool links and the tools of each tool hint it links
-  (`program-include`, `ddic`, …). A development or workaround page takes each hint's group whole, write tools
-  included; an analytics or support page only its reads — the tools whose description opens with `[read-only]`
-  (owner, 2026-12-16), so `analytics/explain-report` serves `GetProgram` and `GetFunctionModule`, never
-  `CreateProgram` or `DeleteTable`; a tool the page links by name stays (`support/debug`'s breakpoints and
-  listener). On compact the tool with the link's value as a `Tool.value` grant (`HandlerGet.PROGRAM`, never all of
+  (`program-include`, `ddic`, …). A development, support or workaround page takes each hint's group whole, write
+  tools included (the debugger's breakpoints and listener, a trace's schedule); an analytics page only its reads —
+  the tools whose description opens with `[read-only]` (owner, 2026-12-16), so `analytics/explain-report` serves
+  `GetProgram` and `GetFunctionModule`, never `CreateProgram` or `DeleteTable`. On compact the tool with the link's value as a `Tool.value` grant (`HandlerGet.PROGRAM`, never all of
   `HandlerGet`), the whole tool only where the link carries no value. A profile carries its primary use case alone: a workaround or use case the page links to is not
   followed (`development/run-class-or-fm` does not carry the `workaround/helper-class` tools);
 - the guide tools `FindGuide`, `ReadGuide`, `FindTool` and the resource tools `ListResources`, `ReadResource`;

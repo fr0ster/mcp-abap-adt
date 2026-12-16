@@ -144,7 +144,7 @@ describe('the shipped tool profiles', () => {
         }
       });
 
-      it("a page's own served tool links and hints are in its profile, with the link's value on compact; an analytics or support page's hints, their reads alone", async () => {
+      it("a page's own served tool links and hints are in its profile, with the link's value on compact; an analytics page's hints, their reads alone", async () => {
         const view = await viewOf(set);
         const profiles = shippedProfiles(view, library);
         const family = kind === 'compact' ? 'compact' : 'core';
@@ -154,8 +154,7 @@ describe('the shipped tool profiles', () => {
           return kind === 'tiny' ? profile.scriptOnly : profile.allow;
         };
         for (const [name, page] of PAGES) {
-          const readsOnly =
-            name.startsWith('analytics/') || name.startsWith('support/');
+          const readsOnly = name.startsWith('analytics/');
           // The page's own links alone: a linked page is not followed.
           for (const each of [page]) {
             for (const link of linksOf(each, family)) {
@@ -230,44 +229,48 @@ describe('the shipped tool profiles', () => {
     });
   }
 
-  it('an analytics profile grants no write but the script run; a support profile none but its own tool links', async () => {
+  it('an analytics profile grants no write but the script run', async () => {
     // The script run is a write on a full set (`[read-only]` only on -ro).
     const runs = ['RunScript', 'HandlerScriptRun'];
     for (const [kind, set] of SETS) {
       const view = await viewOf(set);
-      const family = kind === 'compact' ? 'compact' : 'core';
       const profiles = shippedProfiles(view, library);
       const writes: string[] = [];
       let checked = 0;
-      for (const [name, page] of PAGES) {
-        const group = name.slice(0, name.indexOf('/'));
-        if (group !== 'analytics' && group !== 'support') continue;
+      for (const [name] of PAGES) {
+        if (!name.startsWith('analytics/')) continue;
         const profile = profiles.get(name);
         if (profile === undefined) continue;
         checked += 1;
-        // A support page names the tools it drives (a breakpoint, a run).
-        const linked =
-          group === 'support'
-            ? linksOf(page, family).flatMap((link) => {
-                if (!('tool' in link)) return [];
-                const tool =
-                  family === 'compact' ? link.tool.compact : link.tool.core;
-                return tool === undefined ? [] : [tool];
-              })
-            : [];
         for (const grant of [...profile.allow, ...profile.scriptOnly]) {
           const dot = grant.indexOf('.');
           const tool = dot === -1 ? grant : grant.slice(0, dot);
           const served =
             view.modelTools.get(tool) ?? view.scriptTools.get(tool);
           if (served === undefined || isReadTool(served)) continue;
-          if (runs.includes(tool) || linked.includes(tool)) continue;
+          if (runs.includes(tool)) continue;
           writes.push(`${name}: ${grant}`);
         }
       }
-      assert.ok(checked >= 6, kind);
+      assert.ok(checked >= 4, kind);
       assert.deepEqual(writes, [], kind);
     }
+  });
+
+  it('a support page keeps its hints whole: the debugger drives on dump-analysis, the schedule on compact trace-profile', async () => {
+    const core = shippedProfiles(await viewOf(fullToolSet), library);
+    const dump = core.get('support/dump-analysis');
+    assert.ok(dump !== undefined);
+    for (const tool of ['DebugSetBreakpoints', 'DebugStartListener']) {
+      assert.ok(dump.allow.includes(tool), tool);
+    }
+    const compact = shippedProfiles(await viewOf(compactSet), library);
+    const trace = compact.get('support/trace-profile');
+    assert.ok(trace !== undefined);
+    assert.ok(
+      trace.allow.includes('HandlerProfileSchedule'),
+      trace.allow.join(),
+    );
   });
 
   it('a development page keeps its hints whole, writes included (change-activate)', async () => {

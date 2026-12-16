@@ -47,7 +47,7 @@ const WHOLE_UPDATE: Advice = {
 };
 
 const WHOLE_BESIDE_PARTIAL: Advice = {
-  text: 'Answers a whole source, as large as it; `HandlerGetPartial` answers its structure or chosen parts.',
+  text: 'Answers an object’s whole source, or its document where it has no source, as large as it; `HandlerGetPartial` answers a source’s structure or chosen parts.',
   names: ['HandlerGetPartial'],
 };
 
@@ -74,7 +74,7 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
     text: 'Answers the whole module with its signature, as large as its source; the group’s global data is in the group’s includes.',
   },
   GetObjectOutline: {
-    text: 'Answers an object’s structure, by view: `kinds` the counts of its elements by type and include, small whatever the object’s size; the default outline the elements it defines, growing with their number; `parts` the chosen elements with their interfaces and the addresses `GetSourcePart` reads — for a large program without a filter about as large as its source. A view answers terse at every `detail`; `medium` on the default outline answers it whole.',
+    text: 'Answers an object’s structure, by view: `kinds` the counts of its elements by type and include, small whatever the object’s size; the default outline the elements it defines, growing with their number; `parts` the chosen elements with their interfaces, refs and the addresses `GetSourcePart` reads — for a large program, even narrowed by element type, a large share of its source. A view answers terse at every `detail`; `medium` on the default outline answers it whole.',
     names: ['GetSourcePart'],
     property: 'view',
   },
@@ -188,7 +188,7 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
   'program-include:HandlerGet': WHOLE_BESIDE_PARTIAL,
   'function:HandlerGet': WHOLE_BESIDE_PARTIAL,
   HandlerGetPartial: {
-    text: 'Answers an object’s structure or chosen parts, several in one call: view `kinds` the counts of its elements by type and include, small whatever the object’s size; view `index` the elements’ names and addresses, growing with their number; view `parts` the elements with their interfaces — for a large program without a filter about as large as its source; a part read each part as large as its source.',
+    text: 'Answers an object’s structure or chosen parts, several in one call: view `kinds` the counts of its elements by type and include, small whatever the object’s size; view `index` the elements’ names and addresses, growing with their number; view `parts` the elements with their interfaces — for a large program, even narrowed by element type, a large share of its source; a part read each part as large as its source. A function module takes no view: its source or a range of it.',
     property: 'view',
   },
   HandlerUpdate: {

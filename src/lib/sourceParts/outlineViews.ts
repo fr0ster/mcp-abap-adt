@@ -40,7 +40,7 @@ export const OUTLINE_VIEW_SHAPE = {
     .enum(['kinds', 'parts'])
     .optional()
     .describe(
-      'Omit for the standard outline. kinds: counts by type and include, the smallest answer and the first read. parts: flat elements with addresses, refs and interfaces, narrowed by element_types, element_name and parent. A view answers terse at every detail.',
+      'Omit for the standard outline. kinds: counts by type and include, the smallest answer. parts: flat elements with addresses, refs and interfaces, narrowed by element_types, element_name and parent. A view answers terse at every detail.',
     ),
   element_types: z
     .array(z.string())

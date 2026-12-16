@@ -84,7 +84,7 @@ export const TOOL_HINTS: Readonly<Record<ToolGroup, HintText>> = {
   'class-interface': {
     title: 'Classes and interfaces',
     summary:
-      'Classes and interfaces (CLAS, INTF): read in parts, change, test, check, activate.',
+      'Classes and interfaces (CLAS, INTF): read, change, test, check, activate.',
     core: coreClassInterface,
     compact: compactClassInterface,
     extras: [
@@ -98,7 +98,7 @@ export const TOOL_HINTS: Readonly<Record<ToolGroup, HintText>> = {
   'program-include': {
     title: 'Programs and includes',
     summary:
-      'Programs and includes (PROG): read in parts, change, check, activate, text elements.',
+      'Programs and includes (PROG): read, change, check, activate, text elements.',
     core: coreProgramInclude,
     compact: compactProgramInclude,
   },

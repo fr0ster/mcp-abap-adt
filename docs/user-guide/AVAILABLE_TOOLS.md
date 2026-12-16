@@ -2168,7 +2168,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `object_type` (string, required, one of: `CLAS/OC`, `INTF/OI`, `PROG/P`, `PROG/I`, `FUGR/F`) - An include gives its main program or function group outline.
 - `parent` (string, optional) - Innermost enclosing element name, case ignored.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
-- `view` (string, optional, one of: `kinds`, `parts`) - Omit for the standard outline. kinds: counts by type and include, the smallest answer and the first read. parts: flat elements with addresses, refs and interfaces, narrowed by element_types, element_name and parent. A view answers terse at every detail.
+- `view` (string, optional, one of: `kinds`, `parts`) - Omit for the standard outline. kinds: counts by type and include, the smallest answer. parts: flat elements with addresses, refs and interfaces, narrowed by element_types, element_name and parent. A view answers terse at every detail.
 
 ---
 

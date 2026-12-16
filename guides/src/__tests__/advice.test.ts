@@ -97,6 +97,16 @@ describe('the tool hints’ content', () => {
     assert.ok(include?.includes('as large as'), include);
   });
 
+  it('GetObjectOutline’s view promises no first read: kinds is the smallest answer (owner ruling, 2026-12-16)', async () => {
+    const tool = (await viewOf(fullToolSet)).modelTools.get('GetObjectOutline');
+    const words = JSON.stringify(tool?.inputSchema ?? {});
+    assert.ok(
+      words.includes('kinds: counts by type and include, the smallest answer.'),
+      words,
+    );
+    assert.equal(words.includes('first read'), false);
+  });
+
   it('names the partial read beside the whole one only where it serves the group (compact)', async () => {
     const view = await viewOf(compactSet);
     for (const group of TOOL_GROUPS) {

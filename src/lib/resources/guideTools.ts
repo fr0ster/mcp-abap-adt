@@ -50,9 +50,9 @@ export type GuideKind = (typeof GUIDE_KINDS)[number];
 /** What each kind holds, as FindGuide's schema says it. */
 const KIND_WORDS: Readonly<Record<GuideKind, string>> = {
   usecase:
-    'ready advice for a typical task: which library script to start with, what to read next, how to shape the answer',
+    'ready advice for a typical task: which library script to start with, what to read next with the tools its steps name, how to shape the answer',
   tools:
-    'a tool hint for one object class: what each tool is for, what saves tokens, its pitfalls',
+    'a tool hint for one object class: its method, what each tool answers and how large, its pitfalls',
   workaround: 'what no tool does, and how a script does it',
   library:
     'a catalog of ready scripts, each with its args and what it returns, run by its URI',

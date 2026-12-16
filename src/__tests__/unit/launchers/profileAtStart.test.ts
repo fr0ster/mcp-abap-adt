@@ -373,8 +373,10 @@ for (const [label, start] of [
         shipped(fullToolSet, EXPLAIN, label === 'stdio' ? 'stdio' : 'http')
           .allow,
       );
-      // RunScripts takes RunScript's verdict.
+      // RunScripts takes RunScript's verdict; UseProfile is served beside
+      // every profile.
       allowed.add('RunScripts');
+      allowed.add('UseProfile');
       const names = profiled.tools.map((tool) => tool.name);
       for (const name of names) assert.ok(allowed.has(name), name);
       for (const name of ['GetProgram', 'GetInclude', 'RunScript']) {
@@ -406,9 +408,11 @@ for (const [label, start] of [
           '--allow-actions=GetProgram,CreateServiceBinding,ReadResource',
         ]),
       );
+      // UseProfile beside them: the start's own profile is the one it takes.
       assert.deepEqual(profiled.tools.map((tool) => tool.name).sort(), [
         'GetProgram',
         'ReadResource',
+        'UseProfile',
       ]);
     });
 
@@ -449,6 +453,7 @@ for (const [label, start] of [
       assert.deepEqual(profiled.prompts, [
         'analytics-explain-report',
         'analytics-explain-report-script',
+        'choose-profile',
       ]);
       const withOperations = surface(
         await start(fullToolSet, [`--profile=${EXPLAIN}`, '--tool-prompts=on']),
@@ -541,11 +546,13 @@ for (const [label, start] of [
           },
         }),
       );
+      // UseProfile beside them: the start's own profile is the one it takes.
       assert.deepEqual(profiled.tools.map((tool) => tool.name).sort(), [
         'GetProgram',
         'ReadResource',
+        'UseProfile',
       ]);
-      assert.deepEqual(profiled.prompts, []);
+      assert.deepEqual(profiled.prompts, ['choose-profile']);
     });
 
     it('instructions: no run and no library where RunScript is denied', async () => {

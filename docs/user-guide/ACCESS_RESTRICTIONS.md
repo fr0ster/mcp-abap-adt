@@ -706,7 +706,8 @@ tool except the `Delete*` tools other than `DeleteClass`. See
 
 A tool profile serves only the tools one use case needs: `tools/list` carries a fraction of the set (core
 `analytics/explain-report`: 109 of 309 tools; compact: 27 of 53, measured on stdio,
-2026-12-16). One profile at a time, fixed at start:
+2026-12-16). One profile at a time: chosen at start, and switched by the model at run time within what the start
+allows ([Switching the profile at run time](#switching-the-profile-at-run-time-useprofile)):
 
 | Setting | CLI | Environment | YAML (`--conf`) |
 |---|---|---|---|
@@ -786,6 +787,45 @@ malformed entry of a config-file profile is refused like any config-file value, 
 **Embedders**: `HandlerExporter`'s `profile` option (`ToolProfile`, built with `toolProfileOf(name, { allow, deny,
 scriptOnly }, form)` from `@mcp-abap-adt/lib/handlers`) applies one the same way; the guides export
 `shippedProfiles(view, library)`, `profilePromptNames(name)` and `profilePageUri(name)`.
+
+### Switching the profile at run time (`UseProfile`)
+
+New in 26.6.0 (owner-approved design 2026-12-16). Every binary — core, compact, tiny, their read-only and Streamable
+HTTP twins — serves the tool `UseProfile { name }` beside the session and store tools, and the prompt
+[`choose-profile`](PROMPTS.md#choose-profile) beside it, wherever the start allows a profile at all.
+
+- **Never more than the start.** The bound is what the start serves the model: the set under `restrictions` and the
+  start's `--profile`, if any. A profile is offered (in `UseProfile`'s `name` enum, and in `choose-profile`) only where
+  the start allows it whole — every tool it names under the restrictions is served by the start. Started without
+  `--profile`, every profile of the set is offered; started with one, only that profile and those lying wholly inside
+  it. A tool the start profile narrowed (compact `HandlerGet` to its page's `object_type` values) keeps that narrowing.
+- **What a switch serves** is what a start with `--profile <name>` serves the model: the profile's tools with their
+  narrowed schemas, the tools the server adds beside them, the guide tools (`FindTool`, `FindGuide`, `ReadGuide`) built
+  from the view now, and the profile page's prompts (`choose-profile` stays). The `instructions` are sent once, at
+  `initialize`, and stay as they were.
+- **Scripts keep the start's view.** A script reaches every tool the start gave it, whatever the profile, and never
+  `UseProfile`: a tool a switch hides from the model is still called from a script (`FindTool` shows its call).
+- **One notification per switch:** `notifications/tools/list_changed` once where the tool list changed, and
+  `notifications/prompts/list_changed` once where the prompts did; nothing for a switch to the profile served now.
+- **The answer** — `{ profile, tools, if_not_offered }` — lists the tools served now and says what to do where the
+  client did not reload its tool list: call them inside a script with `mcp.call` (named only where the model is served
+  the run tool, `RunScript` / compact `HandlerScriptRun`), or start the server with `--profile <name>`; and that
+  `FindTool` follows the switch. On the 2026-07-28 era a client with a `subscriptions/listen` stream open gets the
+  change on it, and the answer waits — no timer — until the client re-reads `tools/list` or sends any other request,
+  whichever comes first, so its next model request carries the new tools; without a listen it answers at once.
+- **Where the switch lives.** stdio: the server instance (one instance, one MCP session). Streamable HTTP: the long
+  session, by its `state_handle` — `UseProfile` declares the argument; outside a long session it answers that a switch
+  needs one, and a handle that names no open long session of the instance it reached (unknown, ended, another
+  session's) is answered `state is not available`, alike. Another long session, and a request without a handle, keep
+  the start's tools. On HTTP a client sees the switched list only on requests that carry the long session's handle
+  (`x-mcp-state-handle` on `tools/list` and on its `subscriptions/listen`); one that sends no header keeps listing the
+  start's tools, so a switch reaches it only through the answer's routes.
+
+Which clients reload their tools after a switch: [Client configuration](CLIENT_CONFIGURATION.md#which-clients-follow-a-profile-switch).
+
+**Embedders**: `BaseMcpServer`'s `profileSwitch` option (`ToolProfileSwitch`, built with `profileSwitchOf` from
+`@mcp-abap-adt/lib/tool-set`) serves it; `useProfile(name)` switches
+programmatically, and `onListChanged(listener)` tells a host of each list a switch changed.
 
 ## Guides
 

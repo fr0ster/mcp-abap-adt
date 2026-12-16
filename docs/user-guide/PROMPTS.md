@@ -31,6 +31,19 @@ Every other refusal is the protocol's invalid-params error, with no instruction.
 
 A prompt lists only the `object_type` values supported by tools available under the [tool policy](ACCESS_RESTRICTIONS.md). A prompt with no supported values is omitted.
 
+## `choose-profile`
+
+New in 26.6.0. No argument. Listed only where [`UseProfile`](ACCESS_RESTRICTIONS.md#switching-the-profile-at-run-time-useprofile)
+is served. Its text lists exactly the profiles `UseProfile` takes on this start — the ones the start allows whole —, by
+group (`analytics`, `development`, `support`, `workaround`, and the config file's own as "this server's
+configuration"), each with its guide page's one-line purpose, and the profile served at the start. It tells the agent
+to work from the conversation: no task yet → ask which group fits, then offer that group's profiles; a task already
+given → pick the group itself and offer the two or three profiles that fit best, each with one line on why; every
+offer ends with "something else — describe it, or let's discuss"; it switches with `UseProfile` only after the user
+chose. Its last line says what to do when the client did not reload its tools after the switch: call them inside a
+script with `mcp.call` (only where the model is served the run tool), or start the server with `--profile <name>`;
+and that `FindTool` follows the switch.
+
 ## The prompt catalog
 
 Beside the operation prompts, the guides provider offers a prompt per use case of the guides (`mcp-abap://guide/usecase/<group>/<name>`) and per workaround (`mcp-abap://guide/workaround/<name>`), each a simple way to start that process, in two subgroups. Without the guides (`--guides off`, a plain registration, an embedder without the guides provider) no catalog prompt is listed: the operation prompts alone with `--tool-prompts=on`, else none (and no `prompts` capability is declared).

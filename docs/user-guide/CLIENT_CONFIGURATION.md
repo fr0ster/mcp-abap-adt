@@ -121,7 +121,12 @@ A 2026-07-28 request carries these headers beside its body, as the binding of th
 A missing or different header is answered `400`, JSON-RPC `-32020`, in fixed words. A request
 claiming another version is answered `-32022` with the supported versions; a JSON-RPC batch holding
 a 2026-07-28 request is `400` `-32600`; `GET` is `405`; a method the server does not implement
-(`subscriptions/listen` among them) is `404` with JSON-RPC `-32601`. `server/discover` and `ping`
+is `404` with JSON-RPC `-32601`. `subscriptions/listen` is served (26.6.0): a POST naming a long session in
+`x-mcp-state-handle` gets an SSE stream — the acknowledgment, then each list change a
+[profile switch](ACCESS_RESTRICTIONS.md#switching-the-profile-at-run-time-useprofile) of that long session makes,
+stamped with the listen's id — closed with its empty result when the long session ends and at the shutdown; a listen
+that names no open long session is acknowledged with nothing to deliver and closed at once, since there is no list
+change outside one. `server/discover` states `listChanged` for tools and prompts only where `UseProfile` is served. `server/discover` and `ping`
 need no `x-sap-*` header; every other request carries them as before, and `x-mcp-state-handle` (or the
 `state_handle` argument) where it works in a long session. A script run is a task only inside a
 long session, and its task id is the run's handle: `tasks/get` and `tasks/cancel` carry the task id
@@ -130,6 +135,26 @@ alone ([A run as a task](SCRIPT_RUNS.md#a-run-as-a-task)).
 **Notes:**
 - For a token that is renewed for you, use a destination with browser login on `mcp-abap-adt` (stdio, below), not a header.
 - 16.0 stopped reading the earlier headers for a destination, an authentication type and a refresh token; see the [migration note](../MIGRATION-16.0.md).
+
+### Which clients follow a profile switch
+
+[`UseProfile`](ACCESS_RESTRICTIONS.md#switching-the-profile-at-run-time-useprofile) changes the tools the server
+serves the model; whether the model can call a tool the switch added depends on the client re-reading `tools/list`
+after `notifications/tools/list_changed` (on the 2026-07-28 era: on its `subscriptions/listen` stream, which stdio
+serves too). Measured with the probe of the 26.6.0 branch, 2026-12-16:
+
+| Client | Era it speaks | Re-reads `tools/list` after a switch | Notes |
+|---|---|---|---|
+| Claude Code 2.1.346 | 2026-07-28 (default) | yes — it opens a `subscriptions/listen`, and `UseProfile`'s answer waits for its re-list | a tool the switch removed is refused by the client itself; one added is offered in the model's next request |
+| Claude Code 2.1.346 | earlier (`MCP_PROTOCOL_NEGOTIATION=legacy`) | yes — after the plain `notifications/tools/list_changed` | the answer is not held on that era: the re-list may come one request late |
+| agy 1.5.32 | 2026-07-28 | yes — it opens a listen and re-lists | its lazy tool caller calls a tool by name even when its list lacks it; the server refuses one switched off |
+| Codex 0.177.4 | 2026-07-28 (default) | no — it opens no listen, so on that era no change reaches it | `mcp_tool_list_changed` (an under-development flag, off by default) does not change that on this era |
+| Codex 0.177.4, `features.mcp_tool_list_changed=true`, server on `--protocol legacy` | earlier | yes — after the plain `notifications/tools/list_changed` | the switch works there; without the flag, or on the 2026-07-28 era, use `--profile <name>` at the start |
+
+A client that never re-reads keeps the list it got at the start: the switch's answer names the way round — the
+tools inside a script with `mcp.call` where the model has the run tool, else `--profile <name>` at the start. A switch
+down saves no tokens in a running Claude Code session (the removed definitions stay in its prompt); the token win of a
+small profile is at the start.
 
 ## Basic Authentication
 

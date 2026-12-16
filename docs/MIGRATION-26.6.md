@@ -75,6 +75,10 @@ Every client of the earlier eras (`initialize`) is served exactly as in 26.5, by
   [client configuration](user-guide/CLIENT_CONFIGURATION.md#the-2026-07-28-era-over-streamable-http) and
   [CLI options](user-guide/CLI_OPTIONS.md).
 
+- **`subscriptions/listen` is served** (stdio, and on Streamable HTTP for a long session named in
+  `x-mcp-state-handle`): it was answered `-32601` before. A client that opens one gets the list changes a profile
+  switch makes; nothing to do for one that does not.
+
 ## Script runs as tasks
 
 In the 2026-07-28 era, a client that names the tasks extension (`io.modelcontextprotocol/tasks`) in the client
@@ -116,3 +120,16 @@ file's own (YAML `profiles`). It only narrows: `restrictions` apply on top. See
   `instructionsFor(setKind, providers, scope)` and `ResourceProvider.instructionLines(setKind, scope)` take the scope
   (a provider's own `instructionLines` gets it as a second argument it may ignore).
 
+## Switching the profile at run time (new)
+
+Nothing to migrate. Every binary serves the tool `UseProfile { name }` and the prompt `choose-profile` where the start
+allows a profile: the model switches its own tool list to a profile within what the start serves (its `restrictions`
+and its `--profile`, never more). Scripts keep the start's view. On stdio the switch is the server instance's; on
+Streamable HTTP the long session's (`state_handle`). A client that does not reload its tool list after
+`notifications/tools/list_changed` keeps the start's tools: start it with `--profile <name>` instead. See
+[Switching the profile at run time](user-guide/ACCESS_RESTRICTIONS.md#switching-the-profile-at-run-time-useprofile)
+and [which clients follow a switch](user-guide/CLIENT_CONFIGURATION.md#which-clients-follow-a-profile-switch).
+
+- **Exact tool lists grow by one**: a test or a consumer that pins the list of a start gets `UseProfile` beside it,
+  and the prompt list `choose-profile`.
+- **Embedders** on `BaseMcpServer` get it only by passing `profileSwitch`; without it nothing changes.

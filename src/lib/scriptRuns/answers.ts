@@ -463,21 +463,11 @@ export async function answerScriptGet(
   return runAnswer(handle, await port.get(handle));
 }
 
-/**
- * Stops the caller's run `handle` (spec §2.3); a run that had already ended
- * is answered with its state and `already_ended: true`, kept as it was.
- */
+/** Stops the caller's run `handle`, or discards it once ended (spec §2.3). */
 export async function answerScriptStop(
   context: HandlerContext,
   handle: string,
 ): Promise<ScriptRunToolAnswer> {
   const stopped = await portOf(context).stop(handle);
-  if ('already_ended' in stopped) {
-    return json({
-      handle: stopped.handle,
-      state: stopped.state,
-      already_ended: true,
-    });
-  }
   return json({ handle: stopped.handle, state: stopped.state });
 }

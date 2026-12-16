@@ -519,6 +519,8 @@ export class StreamableHttpServer extends BaseMcpServer {
     this.allowedOrigins = opts?.allowedOrigins;
     this.enableDnsRebindingProtection = opts?.enableDnsRebindingProtection;
     this.protocol = opts?.protocol ?? 'auto';
+    // A discarded run's task routes nowhere any more (spec §7.2).
+    opts?.scriptRunOwner?.onDiscard((handle) => this.pool.dropTask(handle));
     // Register handlers once for shared MCP server
     this.registerHandlers(this.handlersRegistry);
   }

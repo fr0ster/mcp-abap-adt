@@ -10,7 +10,7 @@ import type { HandlerContext } from '../interfaces';
 const STOP_SCRIPT_PARTS = {
   tag: 'read-only',
   purpose: purpose(
-    "Stops one of this session's script runs by its handle; a run that has already ended is answered with its state and already_ended, and stays readable.",
+    "Stops one of this session's script runs by its handle, or discards a script run that has ended.",
   ),
 } as const;
 

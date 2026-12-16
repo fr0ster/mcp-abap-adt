@@ -452,42 +452,24 @@ describe('a run as a task', () => {
     }
   });
 
-  it('StopScript on an ended task: already_ended, nothing discarded; tasks/get still finds it completed', async () => {
-    const s = await stand();
-    try {
-      const ended = await startTask(s);
-      ended.child.done(1);
-      await until(() => s.store.finished.length === 1);
-      const stopped = resultOf(
-        await s.client.request('tools/call', {
-          name: 'StopScript',
-          arguments: { handle: ended.taskId },
-          _meta: meta(true),
-        }),
-      );
-      assert.deepEqual(documentOf(stopped), {
-        handle: ended.taskId,
-        state: 'finished',
-        already_ended: true,
-      });
-      const completed = resultOf(
-        await taskRequest(s, 'tasks/get', ended.taskId),
-      );
-      assert.equal(completed.status, 'completed');
-      const result = completed.result;
-      assert.ok(typeof result === 'object' && result !== null);
-      assert.equal(documentOf({ ...result }).state, 'finished');
-    } finally {
-      await s.close();
-    }
-  });
-
-  it('not found, alike: unknown, another session’s, no or a non-string taskId', async () => {
+  it('not found, alike: unknown, another session’s, no or a non-string taskId, discarded', async () => {
     const shared = ownerStand();
     const s = await stand({ owner: shared });
     const other = await stand({ owner: shared });
     try {
       const mine = await startTask(s);
+      // A finished run StopScript discards.
+      const discarded = await startTask(s);
+      discarded.child.done(1);
+      await until(() => s.store.finished.length === 1);
+      const stopped = resultOf(
+        await s.client.request('tools/call', {
+          name: 'StopScript',
+          arguments: { handle: discarded.taskId },
+          _meta: meta(true),
+        }),
+      );
+      assert.equal(documentOf(stopped).state, 'discarded');
       const errors: unknown[] = [];
       for (const method of ['tasks/get', 'tasks/cancel', 'tasks/update']) {
         errors.push(errorOf(await taskRequest(s, method, 'T-unknown')));
@@ -496,6 +478,7 @@ describe('a run as a task', () => {
         errors.push(
           errorOf(await s.client.request(method, { _meta: meta(true) })),
         );
+        errors.push(errorOf(await taskRequest(s, method, discarded.taskId)));
       }
       for (const error of errors) {
         assert.equal(JSON.stringify(error), JSON.stringify(NOT_FOUND));

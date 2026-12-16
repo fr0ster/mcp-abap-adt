@@ -18,7 +18,7 @@ exposes — a server instance, `registerOnServer()` on its own `McpServer`, or t
 | `RunScript` | `HandlerScriptRun` | exactly one of `script` or `script_uri`; `args` (optional); `wait` (optional) | runs a script and answers once it ended, with its result; with `wait: false`, answers its handle at once |
 | `RunScripts` | `HandlerScriptRuns` | `runs` (required): a list of items, each `script` or `script_uri` and optional `args` | runs several scripts in parallel inside one call and answers once every one has ended ([below](#runscripts)) |
 | `GetScriptRun` | `HandlerScriptGet` | `handle` (optional) | reads one run by its handle; without a handle, lists your runs |
-| `StopScript` | `HandlerScriptStop` | `handle` (required) | stops a run; one that has already ended is answered with its state, kept |
+| `StopScript` | `HandlerScriptStop` | `handle` (required) | stops a run, or discards one that has ended |
 
 Every binary serves them — full, compact and their `-ro` sets, on stdio and Streamable HTTP ([the tiny binaries serve little else](#the-tiny-binaries)),
 on premise and in the cloud — when the server runs on **Node 22.13 or later** (see
@@ -197,13 +197,14 @@ is ready; the session that started it is not blocked and goes on serving other c
   `script_owner_mismatch` (the run's own connection does not authenticate as the user who
   started it), `script_context_unavailable` (the run's context could not be built),
   or, on an exporter's own paths, `fresh_connection_unavailable` with its factory's connection not
-  a new one. No script code ran. Such a run is kept like any ended run, until its long session ends.
+  a new one. No script code ran. Such a run is kept and counted like any ended run; discard it
+  with `StopScript`.
 
 **By default** (`wait` absent or `true`; since 26.5.15 — before, a start always answered at once)
 the call answers once the run ended, with the document
 `GetScriptRun` answers for it then ([below](#getscriptrun)): `state` `finished`, `failed` or
 `stopped`, the `result` or the `error`, `calls`, `log`. The run is the same as with `wait: false`: it
-is kept, and `GetScriptRun` reads it again by its handle until its long session
+is kept, and `GetScriptRun` reads it again by its handle until it is discarded or its long session
 ends; the answer of the waiting call does not depend on either. The wait ends only by the run's own
 end — its script's, a `StopScript` from another call, its long session's end, the server's
 shutdown — never by a timer of the server's. A client that stops waiting for its call first stops nothing
@@ -267,7 +268,8 @@ sub-runs too, and its cleanup logs its connections off. On an ended task it chan
 discards nothing. **`tasks/update`** changes nothing: no script asks for input. Both answer an
 empty result on the caller's own task.
 
-**Not available.** A task id that is unknown or another session's is answered alike: `-32602` `Failed to retrieve task: Task not found`. Reading and
+**Not available.** A task id that is unknown, another session's, or whose run `StopScript`
+discarded is answered alike: `-32602` `Failed to retrieve task: Task not found`. Reading and
 cancelling a task asks no access verdict of `GetScriptRun` or `StopScript`: the verdict that
 admitted the starting call covers them.
 
@@ -285,9 +287,8 @@ bound, and none waits for a call of that session in flight.
 session's runs, those started as tasks among them.
 
 **No TTL.** `ttlMs` is `null`: the server expires nothing. A task lives as its run's record lives
-([below](#whose-run-and-how-long-it-lives)) — until its session ends or the server ends;
-`StopScript` on a task whose run has ended answers it `already_ended` and keeps it, as
-`tasks/cancel` does. On stdio the client closing its input ends the process, and the shutdown stops every
+([below](#whose-run-and-how-long-it-lives)) — until `StopScript` discards it, its session ends, or
+the server ends. On stdio the client closing its input ends the process, and the shutdown stops every
 run (`host_shutdown`): a client gets no task back after it closed. A cancellation
 (`notifications/cancelled`) of the `tools/call` already answered as a task is ignored: the run
 started without the call's signal, as with `wait: false`.
@@ -453,7 +454,7 @@ With a handle, the run as it is now:
 | `log` | the script's `console.log` lines received so far |
 | `cleanup_failures` | only when a step of the run's cleanup failed: fixed words per step (a lock the script left that could not be released — `a lock the script left held could not be released; its session's logoff follows` —; a process not confirmed ended — the server keeps it and kills it at its shutdown —; a connection not logged off completely — a logoff that failed is recorded here; the run's SAP session then ends by SAP's own timeout, and its locks with it; the server does not send it again) |
 | `cleanup_notes` | only when the run's cleanup has something to tell that is no failure: what SAP answered to the end of the run's debugger and keeps on the system (a final refusal of the listener's stop, the breakpoints that stay) |
-| `store_failure` | only when the store refused the run's final record: the server keeps the run until its session ends |
+| `store_failure` | only when the store refused the run's final record: the server keeps the run until it is discarded |
 
 When the script runner itself fails outside the script, `error.message` is one of these fixed
 words, one per cause. Nothing else of the cause reaches the answer; the server logs the cause
@@ -483,11 +484,11 @@ An unknown handle and another session's handle get the same answer: `script_run_
 | starting, running, or its script just returned while a call was still settling | stopped: its process killed at once, its sessions logged off; then `{ handle, state: "stopped" }` |
 | already being stopped (a second stop, the session's close, the shutdown) | the call joins the first stop and answers the same |
 | ending on its own (its cleanup under way) | waits for that end and answers `{ handle, state: "finished" \| "failed" }`; nothing is discarded |
-| already ended | nothing changes and nothing is discarded: `{ handle, state, already_ended: true }`, `state` as the run ended (`finished`, `failed` or `stopped`); the run stays readable by its handle (and a task of it is still found by `tasks/get`) until its long session ends |
+| ended | its record is discarded and the handle forgotten: `{ handle, state: "discarded" }` |
 | unknown, or another session's | `script_run_not_available` |
 
-Until 2026-12-16 (unreleased), a stop of an ended run discarded it: its handle was forgotten,
-and a task of it was no longer found.
+A discard the store refuses answers `script_run_discard_failed` and changes nothing: the run stays
+readable and can be discarded again.
 
 ## The script
 
@@ -932,7 +933,7 @@ without its `state_handle` is refused `long_session_required`), on an applicatio
 channels the server or entry list. Its own calls act in that session, and once the session has
 ended they are refused `state_unavailable` (`the session this run belonged to has ended`).
 
-- **The handle is not authorization.** Every read and stop checks the caller's long
+- **The handle is not authorization.** Every read, stop and discard checks the caller's long
   session first; another session's handle reads exactly as an unknown one — two sessions of one
   technical SAP user see nothing of each other's runs.
 - **Connection identity is still checked.** At start the server reads the SAP user your
@@ -942,7 +943,8 @@ ended they are refused `state_unavailable` (`the session this run belonged to ha
   connection must authenticate as the same user (`script_owner_mismatch`). The user identifies the
   connection; it no longer owns the run.
 - **16 runs executing at once per long session**, counted from the start until the run ends. A
-  kept answer counts nothing: it stays until its long session ends.
+  kept answer counts nothing: it stays until you discard it with `StopScript` or its long
+  session ends.
 
 **The run's resources.** A run opens its own SAP connection when it starts, from the starting
 session's settings, and owns every connection opened on its behalf (a lock session, a package's
@@ -1131,7 +1133,7 @@ return { transport, request_objects: [...objects.values()], edges, unresolved };
 
 The model calls `RunScript` with that text and `args: { transport_number: "<transport_request>" }`;
 the call answers once the run ended, with its `result`. The run stays readable by its handle until
-its long session ends.
+the model discards it with `StopScript`.
 
 - An entry `GetWhereUsed` cannot take as it is (a sub-object such as a `LIMU` method, a function
   module, which it names `GROUP|FM_NAME`, or a type code with several sub-types) comes back as an

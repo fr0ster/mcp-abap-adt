@@ -1185,9 +1185,9 @@ await server.start(); // standalone, or registers its routes on `app` (registerR
     `'modern'`, `onTaskCreated` recording the task's route); its answer is written as JSON (a
     notification: `202`), then the exchange is closed, so the instance can be connected again.
 
-  A task's route goes with its instance: a long session's close, the idle bound, an eviction, the
-  shutdown. A stop of an ended run discards nothing (`ScriptRunOwner.stop` answers it
-  `already_ended`), so its task stays found. A `tasks/*` counts as a call for the idle bound.
+  A task's route goes with its run's discard (`ScriptRunOwner.onDiscard`, subscribed once at
+  construction) and with its instance: a long session's close, the idle bound, an eviction, the
+  shutdown. A `tasks/*` counts as a call for the idle bound.
 - **Shutdown** (`beginShutdown()`, `stopListening()`, `releaseConnections()`, driven by lib's
   `installTransportShutdown`): the pool stops admitting (`503`) in the latch's tick, the listener
   closes, every connection of the process is logged off at once and every running tool

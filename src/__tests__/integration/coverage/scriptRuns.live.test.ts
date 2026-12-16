@@ -30,9 +30,8 @@
  *
  * Each case asserts what the script returned (the run's `result`) and the
  * run's end as `GetScriptRun` / `HandlerScriptGet` reads it — `finished`,
- * no error, no cleanup failure, the calls the script made — then stops the
- * ended run with `StopScript` / `HandlerScriptStop`, answered `already_ended`,
- * and reads it still kept.
+ * no error, no cleanup failure, the calls the script made — then discards
+ * the run with `StopScript` / `HandlerScriptStop` and reads it gone.
  *
  * **Where the calls go.** The suite is a `liveSuite`; its cases go to an
  * in-process server of their own (`useLiveRunner`), as in
@@ -383,23 +382,18 @@ function runRead(tool: string, answer: LiveAnswer, handle: string): unknown {
   return read;
 }
 
-/** A stop of the ended run: answered with its state and `already_ended`, kept. */
-function endedKeptBy(tool: string, answer: LiveAnswer, handle: string): void {
-  const stopped = payloadOf(succeeded(tool, answer));
-  assert.equal(member(stopped, 'handle'), handle);
-  assert.equal(member(stopped, 'already_ended'), true);
-  assert.ok(
-    ['finished', 'failed', 'stopped'].includes(
-      String(member(stopped, 'state')),
-    ),
-    answer.text,
-  );
+/** The ended run discarded by a stop. */
+function discardedBy(tool: string, answer: LiveAnswer, handle: string): void {
+  assertEquals(payloadOf(succeeded(tool, answer)), {
+    handle,
+    state: 'discarded',
+  });
 }
 
-/** A read after the stop of an ended run: the run, still kept. */
-function keptReadable(answer: LiveAnswer, handle: string): void {
-  assert.notEqual(answer.isError, true, answer.text);
-  assert.equal(member(payloadOf(answer), 'handle'), handle);
+/** A read after the discard: "not available". */
+function notAvailable(answer: LiveAnswer): void {
+  assert.equal(answer.isError, true, answer.text);
+  assert.equal(member(payloadOf(answer), 'error'), 'script_run_not_available');
 }
 
 /**
@@ -818,7 +812,7 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
         42,
       );
     } finally {
-      endedKeptBy(
+      discardedBy(
         'StopScript',
         await livePrepare('StopScript', { handle }),
         handle,
@@ -867,7 +861,7 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
           doubled,
         );
       } finally {
-        endedKeptBy(
+        discardedBy(
           'StopScript',
           await livePrepare('StopScript', { handle }),
           handle,
@@ -958,8 +952,8 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
     assertEquals(result, expected);
 
     const stopped = await liveCall('StopScript', { handle });
-    endedKeptBy('StopScript', stopped, handle);
-    keptReadable(await livePrepare('GetScriptRun', { handle }), handle);
+    discardedBy('StopScript', stopped, handle);
+    notAvailable(await livePrepare('GetScriptRun', { handle }));
   });
 
   it('RunScript: a script reads three objects in parallel with Promise.all and each answer is its own read', async () => {
@@ -1013,8 +1007,8 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
     assert.equal(member(result, 'methods'), await methodCount(first));
 
     const stopped = await liveCall('StopScript', { handle });
-    endedKeptBy('StopScript', stopped, handle);
-    keptReadable(await livePrepare('GetScriptRun', { handle }), handle);
+    discardedBy('StopScript', stopped, handle);
+    notAvailable(await livePrepare('GetScriptRun', { handle }));
   });
 
   it('RunScripts: three scripts, each reading another shared object on its own session, answer in input order, each its own read', async () => {
@@ -1115,8 +1109,8 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
       assert.ok(read.text.includes(`DATA ${MARKER} TYPE i.`), read.text);
 
       const stopped = await liveCall('HandlerScriptStop', { handle });
-      endedKeptBy('HandlerScriptStop', stopped, handle);
-      keptReadable(await livePrepare('HandlerScriptGet', { handle }), handle);
+      discardedBy('HandlerScriptStop', stopped, handle);
+      notAvailable(await livePrepare('HandlerScriptGet', { handle }));
     });
 
     it('HandlerScriptRun: lock, HandlerGet, HandlerUpdate under the handle and unlock complete on session 0 at the default bound', async () => {
@@ -1163,8 +1157,8 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
       );
 
       const stopped = await liveCall('HandlerScriptStop', { handle });
-      endedKeptBy('HandlerScriptStop', stopped, handle);
-      keptReadable(await livePrepare('HandlerScriptGet', { handle }), handle);
+      discardedBy('HandlerScriptStop', stopped, handle);
+      notAvailable(await livePrepare('HandlerScriptGet', { handle }));
     });
 
     it("HandlerScriptRun: a lock the script leaves is released by the run's cleanup; the model then locks and unlocks the class", async () => {
@@ -1213,8 +1207,8 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
       );
 
       const stopped = await liveCall('HandlerScriptStop', { handle });
-      endedKeptBy('HandlerScriptStop', stopped, handle);
-      keptReadable(await livePrepare('HandlerScriptGet', { handle }), handle);
+      discardedBy('HandlerScriptStop', stopped, handle);
+      notAvailable(await livePrepare('HandlerScriptGet', { handle }));
     });
   });
 });

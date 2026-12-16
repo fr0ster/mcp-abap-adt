@@ -6,11 +6,11 @@
  * - **It holds each run from its reservation until the store kept its
  *   terminal record** (`ScriptRun`); while it holds a run, a get and a list
  *   answer from it, after the session check. A record the store refused stays
- *   here, ended, with `store_failure`, until its session ends — at once when
- *   the refusal was its session's end (`state_unavailable`): then it is let
- *   go, and nothing of the ended session stays.
- * - **A run is its starting session's** (spec §5): every get and stop
- *   is asked with the caller's session store (`SessionScriptRuns`,
+ *   here, ended, with `store_failure`, until it is discarded — unless the
+ *   refusal was its session's end (`state_unavailable`): then it is let go,
+ *   and nothing of the ended session stays.
+ * - **A run is its starting session's** (spec §5): every get, stop and
+ *   discard is asked with the caller's session store (`SessionScriptRuns`,
  *   bound to the call's session key); a held run answers only when its
  *   captured key is the caller's, the store only for that key. A handle is
  *   an identifier, never authorization: an unknown handle and another
@@ -18,9 +18,8 @@
  * - **Stop** (spec §2.3): a `starting`, `running` or `finishing` run is
  *   stopped and answered `stopped` once its record was asked; a run already
  *   stopping is joined; a run in cleanup after its script ended is awaited
- *   and answered with its state; an ended run is answered with its state and
- *   `already_ended`, and nothing is discarded (owner, 2026-12-16): as
- *   `cancel`, it stays until its session's end.
+ *   and answered with its state; an ended run is discarded — the store's
+ *   `discard` first, the held record dropped only when it succeeded.
  * - **The runs of one call** (RunScripts, `callScriptRuns`): held like any
  *   run, under the session's key — the session's end and the shutdown stop
  *   them —, but never shown or touched by `list`, `get` and `stop`; each
@@ -40,6 +39,7 @@
  */
 
 import { isLatched } from '../activeTools';
+import { ServerRefusal } from '../auth/serverRefusal';
 import type { IResourceStore } from '../resources/index.js';
 import type { ScriptRunChildren } from '../shutdownSequence';
 import type { HeldLockEntry } from '../state/heldLocks';
@@ -49,7 +49,6 @@ import type {
   IScriptRuns,
   ScriptRunAnswer,
   ScriptRunListing,
-  ScriptRunState,
 } from './contract';
 import {
   DEFAULT_PARALLEL_CALLS,
@@ -76,22 +75,17 @@ import {
   startScriptRun,
 } from './start';
 
-/**
- * A stop's answer (spec §2.3): the run's state once the stop ended it, or —
- * `already_ended` — the state of a run that had ended before the stop,
- * kept as it was.
- */
+/** A stop's answer (spec §2.3). */
 export type StopAnswer =
   | {
       readonly handle: string;
-      readonly state: 'stopped' | 'finished' | 'failed';
+      readonly state: 'stopped' | 'finished' | 'failed' | 'discarded';
     }
   | {
-      readonly handle: string;
-      readonly state: ScriptRunState;
-      readonly already_ended: true;
-    }
-  | { readonly refused: 'script_run_not_available' };
+      readonly refused:
+        | 'script_run_not_available'
+        | 'script_run_discard_failed';
+    };
 
 export interface ScriptRunOwnerOptions {
   /**
@@ -145,12 +139,12 @@ const NOT_AVAILABLE = { refused: 'script_run_not_available' } as const;
 
 /**
  * How `stop` and `cancel` find a run (`lookUp`): held by the owner, or a
- * reservation stopped as it was held; a kept record no start holds, with
- * its state; or not available.
+ * reservation stopped as it was held; a kept record no start holds; or not
+ * available.
  */
 type Found =
   | { readonly held: 'held' | 'reserved'; readonly run: ScriptRun }
-  | { readonly kept: ScriptRunState }
+  | 'kept-ended'
   | 'not-available';
 
 /** Stops waiting for a start to hold their handle (`heldAfterReservations`). */
@@ -194,6 +188,8 @@ export class ScriptRunOwner implements ScriptRunChildren {
   private readonly calls = new Set<CallScope>();
   /** `killAll()` ran: no call opens and no run starts from here. */
   private shutDown = false;
+  /** Told each handle a successful discard removed (`onDiscard`). */
+  private readonly discardListeners = new Set<(handle: string) => void>();
   private readonly port: StartPort;
   readonly resources: IResourceStore | undefined;
   /** How many of a run's calls are in flight at once (`ScriptRunOwnerOptions.parallelCalls`). */
@@ -304,6 +300,19 @@ export class ScriptRunOwner implements ScriptRunChildren {
     return startScriptRun(this.port, input);
   }
 
+  /**
+   * `listener` is told the handle of each run a discard removed, after the
+   * discard succeeded (a host's routes by handle go with it: the
+   * 2026-07-28 tasks on Streamable HTTP). Answers the unsubscribe. A
+   * listener must not throw.
+   */
+  onDiscard(listener: (handle: string) => void): () => void {
+    this.discardListeners.add(listener);
+    return () => {
+      this.discardListeners.delete(listener);
+    };
+  }
+
   /** The session's run `handle` (spec §4); `undefined` for an unknown handle and another session's alike. */
   async get(
     handle: string,
@@ -327,12 +336,7 @@ export class ScriptRunOwner implements ScriptRunChildren {
     ];
   }
 
-  /**
-   * Stops the session's run `handle` (spec §2.3); a run that had already
-   * ended — kept, or held with its record written — is answered with its
-   * state and `already_ended`, and nothing is discarded: as `cancel`, it
-   * stays until its session's end (owner, 2026-12-16).
-   */
+  /** Stops the session's run `handle`, or discards it once ended (spec §2.3). */
   async stop(
     handle: string,
     runs: SessionScriptRuns,
@@ -342,16 +346,11 @@ export class ScriptRunOwner implements ScriptRunChildren {
     const found =
       this.heldFound(handle, runs) ?? (await this.lookUp(handle, runs, by));
     if (found === 'not-available') return NOT_AVAILABLE;
-    if ('kept' in found) {
-      return { handle, state: found.kept, already_ended: true };
-    }
+    // Ended and not live: discarded.
+    if (found === 'kept-ended') return this.discard(handle, runs, undefined);
     const { run } = found;
     if (found.held === 'held' && run.recorded) {
-      return {
-        handle,
-        state: run.terminalState() ?? 'failed',
-        already_ended: true,
-      };
+      return this.discard(handle, runs, run);
     }
     // Stopped, or joined; a reservation stopped as it was held: its own end
     // answers, wherever the owner keeps it by then.
@@ -374,8 +373,9 @@ export class ScriptRunOwner implements ScriptRunChildren {
   ): Promise<'stopped' | 'ended' | 'not-available'> {
     const found =
       this.heldFound(handle, runs) ?? (await this.lookUp(handle, runs, 'stop'));
-    if (found === 'not-available') return found;
-    if ('kept' in found) return 'ended';
+    if (found === 'not-available' || found === 'kept-ended') {
+      return found === 'kept-ended' ? 'ended' : found;
+    }
     const { run } = found;
     if (found.held === 'held' && run.recorded) return 'ended';
     await run.stop('stop');
@@ -405,7 +405,7 @@ export class ScriptRunOwner implements ScriptRunChildren {
       const run = await this.heldAfterReservations(handle, by);
       if (run !== undefined) return { held: 'reserved', run };
     }
-    return { kept: kept.state };
+    return 'kept-ended';
   }
 
   /**
@@ -613,5 +613,41 @@ export class ScriptRunOwner implements ScriptRunChildren {
   /** How many children the owner still owns: those whose end is not confirmed. */
   liveChildren(): number {
     return this.children.size;
+  }
+
+  /**
+   * The ended run's discard: the store's first (it accepts any state); the
+   * held record is dropped only once it succeeded. A refusal changes nothing.
+   */
+  private async discard(
+    handle: string,
+    runs: SessionScriptRuns,
+    held: ScriptRun | undefined,
+  ): Promise<StopAnswer> {
+    let discarded: Awaited<ReturnType<SessionScriptRuns['discard']>>;
+    try {
+      discarded = await runs.discard(handle);
+    } catch (error) {
+      // The caller's session ended: its own refusal, as every call's.
+      if (
+        error instanceof ServerRefusal &&
+        error.serverRefusal === 'state_unavailable'
+      ) {
+        throw error;
+      }
+      return { refused: 'script_run_discard_failed' };
+    }
+    if (discarded === 'refused') {
+      return { refused: 'script_run_discard_failed' };
+    }
+    if (discarded === 'not-available' && held === undefined) {
+      return NOT_AVAILABLE;
+    }
+    // The store holds it no more (or never kept it): the held record goes.
+    if (held !== undefined && this.runs.get(handle) === held) {
+      this.runs.delete(handle);
+    }
+    for (const listener of [...this.discardListeners]) listener(handle);
+    return { handle, state: 'discarded' };
   }
 }

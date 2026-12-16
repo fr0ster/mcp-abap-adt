@@ -1475,7 +1475,7 @@
       },
       {
         "name": "RunScript",
-        "description": "Runs JavaScript in QuickJS with access to the session's MCP tools, including resource tools when available. In the program, mcp.call(name, args) calls a tool and resolves to its result; every tool of the session is callable but the session-bound ones (long and leftover sessions, batch mode, recorded reads, the debugger batch), the background-run tools and the script tools, except that the program may start a script and wait for it, down to the server's nesting depth. Where the resource tools are available, a program that may run again is better saved once as a script and run by its uri as script_uri than sent again through the context; args carry what changes between runs. A call that waits ends with the run. The client's per-tool time limit bounds that wait, and a call cut by it stops its run; work larger than that limit is split into runs (by root, package or objects) that each fit. Where the client asks for background tasks, a run started with wait absent or true comes back as a task the client follows; otherwise the call waits. Runs up to 16 SAP sessions at once: the third argument of mcp.call, an object whose session is n from 0 to 15, runs a call on its own SAP session n; calls on one session run in order; calls that omit session run on session 0.",
+        "description": "Runs JavaScript in QuickJS with access to the session's MCP tools, including resource tools when available. In the program, mcp.call(name, args) calls a tool and resolves to its result; every tool of the session is callable but the session-bound ones (long and leftover sessions, batch mode, recorded reads, the debugger batch), the background-run tools and the script tools, except that the program may start a script and wait for it, down to the server's nesting depth. Where the resource tools are available, a program that may run again is better saved once as a script and run by its uri as script_uri than sent again through the context; args carry what changes between runs. A call that waits ends with the run. The client's per-tool time limit bounds that wait, and a call cut by it stops its run; work larger than that limit is split into runs (by root, package or objects) that each fit. Where the client asks for background tasks, a run started with wait absent or true comes back as a task the client follows, and the client is given the run's result when it ends, which is the way to wait for it; otherwise the call waits. Runs up to 16 SAP sessions at once: the third argument of mcp.call, an object whose session is n from 0 to 15, runs a call on its own SAP session n; calls on one session run in order; calls that omit session run on session 0.",
         "schema": "128eb049ce4a0aa450c2ddacf8b06fa9dbfbcd57a40000fa394426bfed633936"
       },
       {
@@ -1490,7 +1490,7 @@
       },
       {
         "name": "GetScriptRun",
-        "description": "[read-only] Reads one of this session's script runs by its handle, with its state and result, or lists this session's script runs.",
+        "description": "[read-only] Reads one of this session's script runs by its handle, with its state and result, or lists this session's script runs. A run the client follows as a task reaches the client with its result when it ends: that is the way to wait for it, rather than reads here.",
         "schema": "cd9c59f4aa92195e25e627ee16bff93986b640490700c24173a03af5d2876f5f"
       },
       {
@@ -1511,7 +1511,7 @@
       {
         "name": "ReadGuide",
         "description": "[read-only] Reads one guide page this server offers: a use case, a tool hint, a workaround, a library catalog or a script-only tool's schema.",
-        "schema": "a48dc8e3e91b1f33c66d078ca20fe747c02ebf3dfb9b18773fc1873a791fdfa8"
+        "schema": "2a7afeecd2af7cedf936366ff58a703b2226c797be55c1fa1269ff8f50ca3e86"
       },
       {
         "name": "FindTool",
@@ -1651,6 +1651,10 @@
       {
         "uri": "mcp-abap://guide/workaround/version-history",
         "description": "Workaround: Read the versions of an object whose history ADT does not serve (a package, a view, a message class, text elements, an enhancement other than a source code plugin, an older version of a class enhancement; a data element or a domain where the version tools do not list it) with the version function modules, through a helper class."
+      },
+      {
+        "uri": "mcp-abap://guide/workaround/class-enhancement",
+        "description": "Workaround: Read the code of a class enhancement (an enhancement implementation of a class), or of each active one of a class, which ADT does not serve: its includes read through a helper class."
       }
     ],
     "prompts": [
@@ -1761,6 +1765,10 @@
       {
         "name": "workaround-version-history",
         "description": "Read the versions of an object whose history ADT does not serve (a package, a view, a message class, text elements, an enhancement other than a source code plugin, an older version of a class enhancement; a data element or a domain where the version tools do not list it) with the version function modules, through a helper class. Step by step, with this server's tools."
+      },
+      {
+        "name": "workaround-class-enhancement",
+        "description": "Read the code of a class enhancement (an enhancement implementation of a class), or of each active one of a class, which ADT does not serve: its includes read through a helper class. Step by step, with this server's tools."
       }
     ]
   },
@@ -1945,7 +1953,7 @@
       },
       {
         "name": "HandlerScriptRun",
-        "description": "Runs JavaScript in QuickJS with access to the session's MCP tools, including resource tools when available. In the program, mcp.call(name, args) calls a tool and resolves to its result; every tool of the session is callable but the session-bound ones (long and leftover sessions, batch mode, recorded reads, the debugger batch), the background-run tools and the script tools, except that the program may start a script and wait for it, down to the server's nesting depth. Where the resource tools are available, a program that may run again is better saved once as a script and run by its uri as script_uri than sent again through the context; args carry what changes between runs. A call that waits ends with the run. The client's per-tool time limit bounds that wait, and a call cut by it stops its run; work larger than that limit is split into runs (by root, package or objects) that each fit. Where the client asks for background tasks, a run started with wait absent or true comes back as a task the client follows; otherwise the call waits. Runs up to 16 SAP sessions at once: the third argument of mcp.call, an object whose session is n from 0 to 15, runs a call on its own SAP session n; calls on one session run in order; calls that omit session run on session 0.",
+        "description": "Runs JavaScript in QuickJS with access to the session's MCP tools, including resource tools when available. In the program, mcp.call(name, args) calls a tool and resolves to its result; every tool of the session is callable but the session-bound ones (long and leftover sessions, batch mode, recorded reads, the debugger batch), the background-run tools and the script tools, except that the program may start a script and wait for it, down to the server's nesting depth. Where the resource tools are available, a program that may run again is better saved once as a script and run by its uri as script_uri than sent again through the context; args carry what changes between runs. A call that waits ends with the run. The client's per-tool time limit bounds that wait, and a call cut by it stops its run; work larger than that limit is split into runs (by root, package or objects) that each fit. Where the client asks for background tasks, a run started with wait absent or true comes back as a task the client follows, and the client is given the run's result when it ends, which is the way to wait for it; otherwise the call waits. Runs up to 16 SAP sessions at once: the third argument of mcp.call, an object whose session is n from 0 to 15, runs a call on its own SAP session n; calls on one session run in order; calls that omit session run on session 0.",
         "schema": "3e692ca02b1eb11d204f3493628d99baaec9e704116121b7d10bcdb5542bdf14"
       },
       {
@@ -1960,7 +1968,7 @@
       },
       {
         "name": "HandlerScriptGet",
-        "description": "[read-only] Reads one of this session's script runs by its handle, with its state and result, or lists this session's script runs.",
+        "description": "[read-only] Reads one of this session's script runs by its handle, with its state and result, or lists this session's script runs. A run the client follows as a task reaches the client with its result when it ends: that is the way to wait for it, rather than reads here.",
         "schema": "3635242d8b66fd43089d11a25a6d8f30639f485d28b81792aba8c57761f77026"
       },
       {
@@ -1996,7 +2004,7 @@
       {
         "name": "ReadGuide",
         "description": "[read-only] Reads one guide page this server offers: a use case, a tool hint, a workaround, a library catalog or a script-only tool's schema.",
-        "schema": "a48dc8e3e91b1f33c66d078ca20fe747c02ebf3dfb9b18773fc1873a791fdfa8"
+        "schema": "2a7afeecd2af7cedf936366ff58a703b2226c797be55c1fa1269ff8f50ca3e86"
       },
       {
         "name": "FindTool",
@@ -2136,6 +2144,10 @@
       {
         "uri": "mcp-abap://guide/workaround/version-history",
         "description": "Workaround: Read the versions of an object whose history ADT does not serve (a package, a view, a message class, text elements, an enhancement other than a source code plugin, an older version of a class enhancement; a data element or a domain where the version tools do not list it) with the version function modules, through a helper class."
+      },
+      {
+        "uri": "mcp-abap://guide/workaround/class-enhancement",
+        "description": "Workaround: Read the code of a class enhancement (an enhancement implementation of a class), or of each active one of a class, which ADT does not serve: its includes read through a helper class."
       }
     ],
     "prompts": [
@@ -2246,6 +2258,10 @@
       {
         "name": "workaround-version-history",
         "description": "Read the versions of an object whose history ADT does not serve (a package, a view, a message class, text elements, an enhancement other than a source code plugin, an older version of a class enhancement; a data element or a domain where the version tools do not list it) with the version function modules, through a helper class. Step by step, with this server's tools."
+      },
+      {
+        "name": "workaround-class-enhancement",
+        "description": "Read the code of a class enhancement (an enhancement implementation of a class), or of each active one of a class, which ADT does not serve: its includes read through a helper class. Step by step, with this server's tools."
       }
     ]
   }

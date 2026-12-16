@@ -1,5 +1,9 @@
 import * as z from 'zod';
-import { purpose, toolDescription } from '../../lib/description';
+import {
+  purpose,
+  scriptTaskNoRead,
+  toolDescription,
+} from '../../lib/description';
 import { answerScriptGet } from '../../lib/scriptRuns/answers';
 import type { HandlerContext } from '../interfaces';
 
@@ -19,6 +23,7 @@ export const TOOL_DEFINITION = {
     purpose: purpose(
       "Reads one of this session's script runs by its handle, with its state and result, or lists this session's script runs.",
     ),
+    notes: [scriptTaskNoRead],
   }),
   inputSchema: GET_SCRIPT_RUN_SCHEMA,
 } as const;

@@ -39,6 +39,7 @@ export {
   scriptParallelCalls,
   scriptRunsParallel,
   scriptSavedRun,
+  scriptTaskNoRead,
   scriptTaskRoute,
   sourcePartTargets,
   sourcePartUpdate,

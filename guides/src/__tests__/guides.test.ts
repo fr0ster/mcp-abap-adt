@@ -281,7 +281,7 @@ describe('the scripts guide', () => {
 
   it('names the task route for the single-run tool only', async () => {
     const sentence =
-      'where the client asks for background tasks, a run started with wait absent or true comes back as a task the client follows; otherwise the call waits.';
+      "where the client asks for background tasks, a run started with wait absent or true comes back as a task the client follows, and the client is given the run's result when it ends, which is the way to wait for it; otherwise the call waits.";
     const core1 = textOf(await core(), 'scripts');
     assert.ok(
       core1.includes(

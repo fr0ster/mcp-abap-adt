@@ -129,7 +129,7 @@ function answersWhenEnded(runTools: readonly string[], one: string): string {
   const bound =
     " A call that waits answers when the run ended. The client's per-tool time limit bounds that wait, and a call cut by it stops its run, so split work larger than that limit into runs (by root, package or objects) that each fit. After a run ended, read the resources it stored with ListResources and ReadResource, starting at the URI its answer names.";
   const lead = runTools.includes(one)
-    ? `**${one}: where the client asks for background tasks, a run started with wait absent or true comes back as a task the client follows; otherwise the call waits and answers when the run has ended,** with its result.`
+    ? `**${one}: where the client asks for background tasks, a run started with wait absent or true comes back as a task the client follows, and the client is given the run's result when it ends, which is the way to wait for it; otherwise the call waits and answers when the run has ended,** with its result.`
     : '';
   const several = runTools.filter((name) => name !== one);
   const rest = several.map(

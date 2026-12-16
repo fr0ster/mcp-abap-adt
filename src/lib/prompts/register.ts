@@ -16,19 +16,29 @@ import { promptKindOf, promptSourceOf } from './source.js';
  * Registers each of `prompts` on `server`, in their order — lib's
  * operation prompts, or a provider's (`ResourceProvider.prompts`) after
  * them —; answers what was registered, for the server to remove when it
- * registers them again.
+ * registers them again. All or nothing: where one throws, those it
+ * registered before are removed and the throw goes on.
  */
 export function registerPrompts(
   server: McpServer,
   prompts: readonly ProvidedPrompt[],
 ): RegisteredPrompt[] {
-  return prompts.map((prompt) =>
-    server.registerPrompt(
-      prompt.name,
-      { description: prompt.description, argsSchema: prompt.argsSchema },
-      (args) => promptResult(prompt, args),
-    ),
-  );
+  const registered: RegisteredPrompt[] = [];
+  try {
+    for (const prompt of prompts) {
+      registered.push(
+        server.registerPrompt(
+          prompt.name,
+          { description: prompt.description, argsSchema: prompt.argsSchema },
+          (args) => promptResult(prompt, args),
+        ),
+      );
+    }
+  } catch (thrown) {
+    for (const each of registered) each.remove();
+    throw thrown;
+  }
+  return registered;
 }
 
 /**

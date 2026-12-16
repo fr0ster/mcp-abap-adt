@@ -41,6 +41,7 @@ import {
 } from '@mcp-abap-adt/compact-readonly-entries';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import {
   type JSONRPCMessage,
   ListPromptsResultSchema,
@@ -63,11 +64,13 @@ import {
   CHOOSE_PROFILE,
   chooseProfileText,
   notReloadedWords,
+  switchFailedWords,
   switchNeedsLongSessionWords,
   USE_PROFILE,
   useProfileDescription,
 } from '../../../lib/access/profileSwitch';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
+import type { YamlConfig } from '../../../lib/config/yamlConfig';
 import { STATE_UNAVAILABLE_WORDS } from '../../../lib/state/InstanceState';
 import {
   compactReadOnlyToolSetOf,
@@ -172,7 +175,11 @@ const turns = async (count = 20) => {
 // ---------------------------------------------------------------- stdio --
 
 /** The stdio launcher of `set` started on an in-memory pair: the client's side, and its end. */
-async function launchedStdio(set: ToolSet, argv: readonly string[]) {
+async function launchedStdio(
+  set: ToolSet,
+  argv: readonly string[],
+  yaml: YamlConfig | null = null,
+) {
   resetProcessLatchForTests();
   const config = readCoreConfig(
     [
@@ -182,7 +189,7 @@ async function launchedStdio(set: ToolSet, argv: readonly string[]) {
       ...argv,
     ],
     process.env,
-    null,
+    yaml,
     set,
   );
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
@@ -228,8 +235,9 @@ interface StdioStarted {
 async function stdioStart(
   set: ToolSet,
   argv: readonly string[] = [],
+  yaml: YamlConfig | null = null,
 ): Promise<StdioStarted> {
-  const { clientSide, end } = await launchedStdio(set, argv);
+  const { clientSide, end } = await launchedStdio(set, argv, yaml);
   const client = new Client({ name: 'use-profile', version: '1' });
   let tools = 0;
   let prompts = 0;
@@ -770,7 +778,7 @@ describe('a script never reaches UseProfile', () => {
     const before = new Map(scriptMap());
     assert.equal(before.has(USE_PROFILE), false);
     assert.ok(before.has(ONLY_BIG));
-    assert.ok(server.useProfile(SMALL) !== undefined);
+    assert.ok(Array.isArray(server.useProfile(SMALL)));
     assert.equal(maps.siteTools.has(USE_PROFILE), false);
     const afterSwitch = scriptMap();
     assert.deepEqual([...afterSwitch.keys()], [...before.keys()]);
@@ -1067,12 +1075,13 @@ interface HttpStarted {
 async function httpStart(
   set: ToolSet,
   argv: readonly string[] = [],
+  yaml: YamlConfig | null = null,
 ): Promise<HttpStarted> {
   resetProcessLatchForTests();
   const config = readHttpConfig(
     ['--system-type=onprem', '--host=127.0.0.1', '--port=0', ...argv],
     process.env,
-    null,
+    yaml,
     set,
   );
   const exits: number[] = [];
@@ -1578,5 +1587,269 @@ describe('UseProfile on the 2026-07-28 era (Streamable HTTP)', () => {
       z.object({ resultType: z.string() }).parse(closed?.result).resultType,
       'complete',
     );
+  });
+});
+
+// ------------------------------------------------------- narrow starts --
+
+/**
+ * Starts that register no prompt with a completable argument and few
+ * tools (the bench's measured failure, 2026-12-16): a custom profile of the
+ * guide tools alone, and one of `ListResources` alone. A switch from them
+ * registers prompts the start did not, after the connect.
+ */
+const NARROW_STARTS: ReadonlyArray<readonly [string, YamlConfig]> = [
+  [
+    'guides-only',
+    {
+      profiles: {
+        'guides-only': {
+          'allow-actions': [
+            'FindGuide',
+            'ReadGuide',
+            'FindTool',
+            'ListResources',
+            'ReadResource',
+          ],
+        },
+      },
+    },
+  ],
+  [
+    'use-profile-min',
+    { profiles: { 'use-profile-min': { 'allow-actions': ['ListResources'] } } },
+  ],
+];
+
+/** A tool answer that the server does not serve that tool: the SDK's words. */
+const notServed = (name: string, answer: unknown): boolean =>
+  textOf(answer).includes(`Tool ${name} not found`) ||
+  textOf(answer).includes(`Tool ${name} disabled`);
+
+describe('UseProfile from a narrow start profile (stdio)', () => {
+  for (const [label, set] of STDIO_SETS) {
+    for (const [profile, yaml] of NARROW_STARTS) {
+      it(`${label}, started with ${profile}: the switch succeeds; its tools and prompts are served and callable`, async () => {
+        const server = await stdioStart(set, [`--profile=${profile}`], yaml);
+        try {
+          const atStart = (await server.client.listTools()).tools;
+          assert.ok(offered(atStart).includes(BIG), offered(atStart).join());
+          const startNames = new Set(atStart.map((tool) => tool.name));
+          const promptsAtStart = await promptNames(server.client);
+          const answer = await useProfile(server.client, BIG);
+          await server.client.ping();
+          const now = (await server.client.listTools()).tools;
+          assert.deepEqual(
+            [...answer.tools].sort(),
+            now.map((tool) => tool.name).sort(),
+          );
+          // A tool the start did not serve answers as a served one.
+          const added = answer.tools.filter((name) => !startNames.has(name));
+          assert.ok(added.length > 0, 'the switch added no tool');
+          for (const name of added.slice(0, 3)) {
+            const called = await server.client.callTool({
+              name,
+              arguments: {},
+            });
+            assert.equal(notServed(name, called), false, textOf(called));
+          }
+          // What a start with that profile serves: its tools; of its
+          // prompts, those a script's view (the launch's) does not decide.
+          const listed = (await server.client.listPrompts()).prompts;
+          const profiled = await stdioStart(set, [`--profile=${BIG}`]);
+          let served: string[];
+          try {
+            sameAsStart(now, (await profiled.client.listTools()).tools);
+            served = await promptNames(profiled.client);
+          } finally {
+            await profiled.stop();
+          }
+          for (const prompt of listed) {
+            assert.ok(served.includes(prompt.name), prompt.name);
+          }
+          // The switch lists page prompts the narrow start did not, and
+          // completes them (the completions the narrow start did not
+          // need) — on every set but tiny, whose page prompts are a
+          // script's (its view is the launch's, narrow here).
+          const argued = listed.find(
+            (prompt) =>
+              !promptsAtStart.includes(prompt.name) &&
+              (prompt.arguments?.length ?? 0) > 0,
+          );
+          assert.equal(argued === undefined, label.startsWith('tiny'));
+          const argument = argued?.arguments?.[0];
+          if (argued !== undefined && argument !== undefined) {
+            await server.client.complete({
+              ref: { type: 'ref/prompt', name: argued.name },
+              argument: { name: argument.name, value: '' },
+            });
+          }
+        } finally {
+          await server.stop();
+        }
+      });
+    }
+  }
+});
+
+/**
+ * On Streamable HTTP a switch is a long session's: the narrow start also
+ * allows the tool that opens one (each set serves one of the two).
+ */
+function withOpener(yaml: YamlConfig, profile: string): YamlConfig {
+  const allowed = z
+    .object({
+      profiles: z.record(
+        z.string(),
+        z.object({ 'allow-actions': z.array(z.string()) }),
+      ),
+    })
+    .parse(yaml).profiles[profile]?.['allow-actions'];
+  assert.ok(allowed !== undefined, profile);
+  return {
+    profiles: {
+      [profile]: {
+        'allow-actions': [...allowed, 'SessionOpen', 'HandlerSession'],
+      },
+    },
+  };
+}
+
+describe('UseProfile from a narrow start profile (Streamable HTTP)', () => {
+  for (const [label, set] of HTTP_SETS) {
+    for (const [profile, yaml] of NARROW_STARTS) {
+      it(`${label}, started with ${profile}: the long session's switch succeeds; its tools and prompts are served and callable`, async () => {
+        const server = await httpStart(
+          set,
+          [`--profile=${profile}`],
+          withOpener(yaml, profile),
+        );
+        try {
+          const atStart = await httpTools(server.url);
+          assert.ok(offered(atStart).includes(BIG), offered(atStart).join());
+          const startNames = new Set(atStart.map((tool) => tool.name));
+          const a = await openSession(server.url);
+          const promptsAtStart = await httpPrompts(server.url, a);
+          const switched = await httpCall(server.url, USE_PROFILE, {
+            name: BIG,
+            state_handle: a,
+          });
+          assert.notEqual(switched.isError, true, textOf(switched));
+          const answer = SwitchAnswer.parse(JSON.parse(textOf(switched)));
+          const inA = await httpTools(server.url, a);
+          assert.deepEqual(
+            [...answer.tools].sort(),
+            inA.map((tool) => tool.name).sort(),
+          );
+          const added = answer.tools.filter((name) => !startNames.has(name));
+          assert.ok(added.length > 0, 'the switch added no tool');
+          for (const name of added.slice(0, 3)) {
+            const called = await httpCall(
+              server.url,
+              name,
+              {},
+              handleHeader(a),
+            );
+            assert.equal(notServed(name, called), false, textOf(called));
+          }
+          const listed = ListPromptsResultSchema.parse(
+            resultIn(
+              await posted(server.url, 'prompts/list', {}, handleHeader(a)),
+            ),
+          ).prompts;
+          const profiled = await httpStart(set, [`--profile=${BIG}`]);
+          let served: string[];
+          try {
+            sameAsStart(inA, await httpTools(profiled.url));
+            served = await httpPrompts(profiled.url);
+          } finally {
+            await profiled.stop();
+          }
+          for (const prompt of listed) {
+            assert.ok(served.includes(prompt.name), prompt.name);
+          }
+          const argued = listed.find(
+            (prompt) =>
+              !promptsAtStart.includes(prompt.name) &&
+              (prompt.arguments?.length ?? 0) > 0,
+          );
+          assert.equal(argued === undefined, label.startsWith('tiny'));
+          const argument = argued?.arguments?.[0];
+          if (argued !== undefined && argument !== undefined) {
+            const completed = await posted(
+              server.url,
+              'completion/complete',
+              {
+                ref: { type: 'ref/prompt', name: argued.name },
+                argument: { name: argument.name, value: '' },
+              },
+              handleHeader(a),
+            );
+            assert.equal(completed.error, undefined, JSON.stringify(completed));
+          }
+        } finally {
+          await server.stop();
+        }
+      });
+    }
+  }
+});
+
+describe('a failed switch leaves the served lists as they were', () => {
+  it('stdio: a registration failing mid-switch answers a tool error; tools, prompts and FindTool unchanged, nothing notified', async () => {
+    const server = await stdioStart(fullToolSet, [`--profile=${SMALL}`]);
+    try {
+      const toolsBefore = (await server.client.listTools()).tools;
+      const promptsBefore = (await server.client.listPrompts()).prompts;
+      assert.ok(toolsBefore.some((tool) => tool.name === 'FindTool'));
+      const findBefore = await server.client.callTool({
+        name: 'FindTool',
+        arguments: { query: 'program' },
+      });
+      const original = McpServer.prototype.registerTool;
+      let thrown = 0;
+      const failing: McpServer['registerTool'] = function (
+        this: McpServer,
+        name,
+        config,
+        callback,
+      ) {
+        if (name === ONLY_BIG) {
+          thrown += 1;
+          throw new Error('injected registration failure');
+        }
+        return original.call(this, name, config, callback);
+      };
+      mock.method(McpServer.prototype, 'registerTool', failing);
+      const answer = await server.client.callTool({
+        name: USE_PROFILE,
+        arguments: { name: BIG },
+      });
+      mock.restoreAll();
+      mock.method(console, 'error', () => {});
+      mock.method(process.stderr, 'write', () => true);
+      assert.equal(thrown, 1);
+      assert.equal(answer.isError, true);
+      assert.equal(textOf(answer), switchFailedWords(BIG));
+      await server.client.ping();
+      assert.equal(server.toolChanges(), 0);
+      assert.equal(server.promptChanges(), 0);
+      assert.deepEqual((await server.client.listTools()).tools, toolsBefore);
+      assert.deepEqual(
+        (await server.client.listPrompts()).prompts,
+        promptsBefore,
+      );
+      const findAfter = await server.client.callTool({
+        name: 'FindTool',
+        arguments: { query: 'program' },
+      });
+      assert.notEqual(findAfter.isError, true, textOf(findAfter));
+      assert.deepEqual(findAfter, findBefore);
+      // The same switch, nothing failing now, succeeds.
+      const big = await useProfile(server.client, BIG);
+      assert.ok(big.tools.includes(ONLY_BIG));
+    } finally {
+      await server.stop();
+    }
   });
 });

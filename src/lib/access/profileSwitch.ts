@@ -254,3 +254,12 @@ export function switchNeedsLongSessionWords(opener: LongSessionOpener): string {
         : '';
   return `a tool profile switch on Streamable HTTP lives in a long session: open one first${how} and pass its state_handle with UseProfile and with every later request`;
 }
+
+/**
+ * The words of a switch that failed part way: the lists served before the
+ * call are served again, unchanged (a switch is all or nothing). Fixed
+ * words; nothing of what failed.
+ */
+export function switchFailedWords(name: string): string {
+  return `the switch to tool profile "${name}" failed; the tools and prompts served are unchanged`;
+}

@@ -4,6 +4,7 @@ import type { IAdtError, SqlLineBreak } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { IAuthProvider } from '@mcp-abap-adt/interfaces-auth';
 import type { Logger } from '@mcp-abap-adt/logger';
+import { completable } from '@modelcontextprotocol/sdk/server/completable.js';
 import {
   McpServer,
   type RegisteredPrompt,
@@ -42,6 +43,7 @@ import {
   chooseProfileText,
   type SwitchedProfile,
   type SwitchRoutes,
+  switchFailedWords,
   switchNeedsLongSessionWords,
   type ToolProfileSwitch,
   USE_PROFILE,
@@ -462,6 +464,22 @@ function isCompositeRegistry(
   return registry instanceof CompositeHandlersRegistry;
 }
 
+/**
+ * What a model registration serves, as a switch registers it
+ * (`registerModelProfile`): a profile's (`SwitchedProfile`), or the
+ * start's, whose provider prompts may be all (`prompts: undefined`).
+ */
+type ModelRecipe = Omit<SwitchedProfile, 'prompts'> & {
+  /** The provider prompts listed; `undefined`: all. */
+  readonly prompts: ReadonlySet<string> | undefined;
+};
+
+/**
+ * The prompt `declareSwitchCapabilities` registers and removes at once:
+ * never listed, never answered.
+ */
+const SWITCH_COMPLETIONS_PROMPT = 'use-profile-completions';
+
 /** What a view's groups decide for each of its tools (`siteToolOf`). */
 interface SiteFlags {
   /** The view serves the read envelopes' tools (the core sets). */
@@ -768,6 +786,19 @@ export abstract class BaseMcpServer extends McpServer {
   private profileSwitchServed = false;
   /** The profile served now; `undefined`: none named (no start profile, no switch yet). */
   private currentProfile: string | undefined;
+  /**
+   * What the model's registration serves now, as a switch registers it
+   * (`registerModelProfile`): the start's (`registerHandlers`), then each
+   * profile a switch completed. A switch that fails registers it again.
+   */
+  private servedRecipe: ModelRecipe | undefined;
+  /** `UseProfile` and `choose-profile` as the SDK holds them: registered again after each switch, so they stay last. */
+  private switchEntries:
+    | {
+        readonly tool: RegisteredTool;
+        readonly prompt: RegisteredPrompt | undefined;
+      }
+    | undefined;
   /** The model's access decision under the profile switched to; `undefined`: the start's. */
   private switchedModelMay: ToolAccess['may'] | undefined;
   /** While a switch registers the lists again: the SDK's per-change `list_changed` held, one sent at its end. */
@@ -3034,12 +3065,20 @@ export abstract class BaseMcpServer extends McpServer {
       this.registerSiteGroups(groups, scriptGroups, true);
       this.describeLibraryScripts();
       this.listProvidedPrompts();
+      const filterImplicit = (implicit: IHandlerGroup[]) =>
+        handlersRegistry.filterImplicitGroups?.(implicit) ?? implicit;
       this.registerGuideTools(
-        (guideGroups) =>
-          handlersRegistry.filterImplicitGroups?.(guideGroups) ?? guideGroups,
+        filterImplicit,
         scriptGroups !== undefined,
         new Set(),
       );
+      // The start as a switch registers it: what a failed switch restores.
+      this.servedRecipe = {
+        groups: registered,
+        filterImplicit,
+        may: undefined,
+        prompts: this.providerPromptNames,
+      };
       this.serveProfileSwitch();
     } else {
       // A registry that registers its own tools: no connection is injected,
@@ -3168,8 +3207,7 @@ export abstract class BaseMcpServer extends McpServer {
   private serveProfileSwitch(): void {
     const profiles = this.profileSwitch;
     if (profiles === undefined) return;
-    const [first, ...others] = profiles.names;
-    if (first === undefined) return;
+    if (profiles.names.length === 0) return;
     if (this.scriptSiteTools === undefined) {
       this.scriptSiteTools = new Map(this.siteTools);
       this.scriptAbapGitSchemas = new Map(this.abapGitSchemas);
@@ -3177,54 +3215,99 @@ export abstract class BaseMcpServer extends McpServer {
     }
     this.currentProfile = profiles.initial;
     this.profileSwitchServed = true;
+    this.declareSwitchCapabilities(profiles);
+    this.registerSwitchEntries(profiles);
+  }
+
+  /**
+   * The capabilities a switch needs, declared before the transport opens:
+   * the SDK declares one when its first handler is registered and refuses
+   * any declaration once connected ("Cannot register capabilities after
+   * connecting to transport"), so a switch registering what the start did
+   * not would fail half way. `tools` and `prompts` come with `UseProfile`
+   * and `choose-profile`; `completions` the SDK declares with the first
+   * prompt holding a completable argument (every closed argument of the
+   * prompts, `completion.ts`), which a narrow start may not list. Where a
+   * switch may list such a prompt — the operation prompts are served, or a
+   * profile's page names prompts — one is registered here and removed at
+   * once: the SDK keeps its `completion/complete` handler, which answers
+   * every prompt listed later. Nothing where a switch lists no prompt.
+   */
+  private declareSwitchCapabilities(profiles: ToolProfileSwitch): void {
+    if (!this.promptsServed) return;
+    const switchListsPrompts =
+      this.toolPromptsServed ||
+      profiles.names.some(
+        (name) => (profiles.profile(name)?.prompts.size ?? 0) > 0,
+      );
+    if (!switchListsPrompts) return;
+    this.registerPrompt(
+      SWITCH_COMPLETIONS_PROMPT,
+      { argsSchema: { value: completable(z.string(), () => []) } },
+      () => ({ messages: [] }),
+    ).remove();
+  }
+
+  /**
+   * `UseProfile` and the `choose-profile` prompt, through the SDK alone, so
+   * no script reaches them; those registered before removed first, so a
+   * switch, which registers the model's tools and prompts again, keeps them
+   * after the model's, as the start lists them.
+   */
+  private registerSwitchEntries(profiles: ToolProfileSwitch): void {
+    const [first, ...others] = profiles.names;
+    if (first === undefined) return;
+    const before = this.switchEntries;
+    this.switchEntries = undefined;
+    before?.tool.remove();
+    before?.prompt?.remove();
     const description = useProfileDescription(
       profiles.names,
       this.promptsServed,
       this.stateHandleArgument,
     );
     const name = z.enum([first, ...others]).describe(USE_PROFILE_NAME_WORDS);
-    if (this.stateHandleArgument) {
-      // Streamable HTTP: the pool routes the call by its `state_handle`,
-      // which the model can send only where the schema declares it.
-      this.registerTool(
-        USE_PROFILE,
-        {
-          description,
-          inputSchema: {
-            name,
-            state_handle: z
-              .string()
-              .optional()
-              .describe(STATE_HANDLE_ARGUMENT_WORDS),
-          },
-        },
-        (args) => this.useProfileCall(args.name, args.state_handle),
-      );
-    } else {
-      this.registerTool(
-        USE_PROFILE,
-        { description, inputSchema: { name } },
-        (args) => this.useProfileCall(args.name, undefined),
-      );
-    }
-    // The prompt paired with it: listed only where UseProfile is.
-    if (this.promptsServed) {
-      this.registerPrompt(
-        CHOOSE_PROFILE,
-        { description: CHOOSE_PROFILE_DESCRIPTION },
-        () => ({
-          messages: [
-            {
-              role: 'user' as const,
-              content: {
-                type: 'text' as const,
-                text: chooseProfileText(profiles, this.switchRoutes()),
-              },
+    // Streamable HTTP: the pool routes the call by its `state_handle`,
+    // which the model can send only where the schema declares it.
+    const tool = this.stateHandleArgument
+      ? this.registerTool(
+          USE_PROFILE,
+          {
+            description,
+            inputSchema: {
+              name,
+              state_handle: z
+                .string()
+                .optional()
+                .describe(STATE_HANDLE_ARGUMENT_WORDS),
             },
-          ],
-        }),
-      );
-    }
+          },
+          (args) => this.useProfileCall(args.name, args.state_handle),
+        )
+      : this.registerTool(
+          USE_PROFILE,
+          { description, inputSchema: { name } },
+          (args) => this.useProfileCall(args.name, undefined),
+        );
+    // The prompt paired with it: listed only where UseProfile is.
+    const prompt = this.promptsServed
+      ? this.registerPrompt(
+          CHOOSE_PROFILE,
+          { description: CHOOSE_PROFILE_DESCRIPTION },
+          () => ({
+            messages: [
+              {
+                role: 'user' as const,
+                content: {
+                  type: 'text' as const,
+                  text: chooseProfileText(profiles, this.switchRoutes()),
+                },
+              },
+            ],
+          }),
+        )
+      : undefined;
+    this.switchEntries = { tool, prompt };
   }
 
   /**
@@ -3261,14 +3344,15 @@ export abstract class BaseMcpServer extends McpServer {
         return refused(STATE_UNAVAILABLE_WORDS);
       }
     }
-    const tools = this.useProfile(name);
-    if (tools === undefined) return refused(unknownProfileWords(name));
+    const outcome = this.useProfile(name);
+    if (outcome === 'unknown') return refused(unknownProfileWords(name));
+    if (outcome === 'failed') return refused(switchFailedWords(name));
     return {
       content: [
         {
           type: 'text',
           text: JSON.stringify(
-            useProfileAnswer(name, tools, this.switchRoutes()),
+            useProfileAnswer(name, outcome, this.switchRoutes()),
           ),
         },
       ],
@@ -3280,22 +3364,42 @@ export abstract class BaseMcpServer extends McpServer {
    * exactly as a start with that profile registers them
    * (`registerModelProfile`); then one `tools/list_changed` where the tool
    * list changed and one `prompts/list_changed` where the prompts did. A
-   * switch to the profile served now changes nothing. Answers the model's
-   * tools now, by name; `undefined` for a name the switch does not offer.
+   * switch to the profile served now changes nothing. All or nothing: where
+   * any of it throws, what was served before is registered again, nothing
+   * is announced, and the answer is `'failed'`. Answers the model's tools
+   * now, by name; `'unknown'` for a name the switch does not offer.
    */
-  useProfile(name: string): readonly string[] | undefined {
-    const profile = this.profileSwitch?.profile(name);
-    if (profile === undefined) return undefined;
+  useProfile(name: string): readonly string[] | 'unknown' | 'failed' {
+    const profiles = this.profileSwitch;
+    const profile = profiles?.profile(name);
+    if (profiles === undefined || profile === undefined) return 'unknown';
     if (name !== this.currentProfile) {
       const toolsBefore = this.modelListing();
       const promptsBefore = this.promptListing();
+      const served = this.servedRecipe;
       this.listsQuiet = true;
       try {
-        this.registerModelProfile(profile);
+        try {
+          this.registerModelProfile(profile, profiles);
+        } catch {
+          // What the failed registration held of a tool it did not get
+          // to register, forgotten; then what was served before,
+          // registered again: it was registered once, so it registers
+          // again.
+          this.forgetUnregisteredModelTools();
+          if (served !== undefined) {
+            this.registerModelProfile(served, profiles);
+          }
+          this.logger.warn(
+            `UseProfile: the switch to "${name}" failed; the lists served before are served again`,
+          );
+          return 'failed';
+        }
       } finally {
         this.listsQuiet = false;
       }
       this.currentProfile = name;
+      this.servedRecipe = profile;
       if (this.modelListing() !== toolsBefore) {
         this.sendToolListChanged();
         for (const listener of this.listChangeListeners) listener('tools');
@@ -3309,14 +3413,40 @@ export abstract class BaseMcpServer extends McpServer {
   }
 
   /**
+   * The model's entries of a tool the SDK does not hold: what a
+   * registration that threw part way through a tool (`registerSiteGroups`
+   * records the site, the view and the long-tool mark before the SDK
+   * registers it) left behind, which no removal reaches.
+   */
+  private forgetUnregisteredModelTools(): void {
+    const names = new Set([
+      ...this.siteTools.keys(),
+      ...this.modelViewTools.keys(),
+      ...this.abapGitSchemas.keys(),
+      ...this.longToolsInTheCall,
+    ]);
+    for (const name of names) {
+      if (this.modelToolsRegistered.has(name)) continue;
+      this.siteTools.delete(name);
+      this.modelViewTools.delete(name);
+      this.abapGitSchemas.delete(name);
+      this.longToolsInTheCall.delete(name);
+    }
+  }
+
+  /**
    * Every model tool registered through the call site removed, and
    * `profile`'s registered for the model as a start with it registers
    * them (`registerHandlers`): its groups and the groups the server adds
    * beside them under its filter, the library section, its page's
-   * prompts, the guide tools from the view now. The script's map is not
-   * touched (`[]`: no script view of its own here).
+   * prompts, the guide tools from the view now; then `UseProfile` and
+   * `choose-profile` again, after them. The script's map is not touched
+   * (`[]`: no script view of its own here).
    */
-  private registerModelProfile(profile: SwitchedProfile): void {
+  private registerModelProfile(
+    profile: ModelRecipe,
+    profiles: ToolProfileSwitch,
+  ): void {
     for (const [name, registered] of this.modelToolsRegistered) {
       registered.remove();
       this.siteTools.delete(name);
@@ -3348,6 +3478,7 @@ export abstract class BaseMcpServer extends McpServer {
       true,
       new Set(),
     );
+    this.registerSwitchEntries(profiles);
   }
 
   /** The routes the switch's words may name: the model's run tool and FindTool, where served now. */
@@ -3969,9 +4100,11 @@ export abstract class BaseMcpServer extends McpServer {
 
   /** Removes the providers' prompts registered before and registers {@link providedPrompts}, after the operation prompts. */
   private registerProvidedPromptsAgain(): void {
-    for (const registered of this.registeredProvidedPrompts) {
-      registered.remove();
-    }
+    const before = this.registeredProvidedPrompts;
+    // Cleared before anything is registered: a handle is removed once —
+    // the SDK's removal deletes by name, whoever holds it now.
+    this.registeredProvidedPrompts = [];
+    for (const registered of before) registered.remove();
     this.registeredProvidedPrompts = registerPrompts(
       this,
       this.providedPrompts,
@@ -3991,7 +4124,9 @@ export abstract class BaseMcpServer extends McpServer {
     const stated = promptKindOf(statedEnvironment(this.statedSystemType()));
     if (stated === undefined) return;
     this.promptTools.push(...tools);
-    for (const registered of this.registeredPrompts) registered.remove();
+    const before = this.registeredPrompts;
+    this.registeredPrompts = [];
+    for (const registered of before) registered.remove();
     this.promptSource = promptSourceOf(
       stated.kind,
       this.stateHandleArgument,

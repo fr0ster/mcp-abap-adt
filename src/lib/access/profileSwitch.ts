@@ -115,23 +115,20 @@ export function chooseProfileText(
  * The tool's description: what it does, and the profiles it takes; the
  * `choose-profile` prompt named only where it is served (`prompt`: owner,
  * 2026-12-16 — never a route to something switched off); on Streamable
- * HTTP (`routes.longSession`) that the client's own list stays the start's,
- * the script route named only where the model has the run tool.
+ * HTTP (`longSession`) that the client's own list stays the start's. It is
+ * built once, at registration, so it names no route a switch could remove
+ * (owner ruling, round 5): the answer, computed at the switch, names them.
  */
 export function useProfileDescription(
   names: readonly string[],
   prompt: boolean,
-  routes: SwitchRoutes,
+  longSession: boolean,
 ): string {
-  const reached =
-    routes.runTool === undefined
-      ? 'a client that calls tools by name'
-      : "a script's mcp.call, or a client that calls tools by name";
   return [
     "Switch the tools you are served to one named tool profile (a use case or workaround of the guides): the tools of that profile become available and the others of this server are hidden, within what this server's configuration allows. Answers the tools served now.",
-    ...(routes.longSession
+    ...(longSession
       ? [
-          `On Streamable HTTP the switch belongs to a long session and your client's own tool list stays as it was at the start: the switched tools are reached by calls that carry that session's state_handle (${reached}); for other clients, start the server with --profile <name>.`,
+          "On Streamable HTTP the switch belongs to a long session and your client's own tool list stays as it was at the start; the answer says how to reach the switched tools.",
         ]
       : []),
     prompt

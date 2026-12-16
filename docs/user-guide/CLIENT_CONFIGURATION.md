@@ -167,10 +167,10 @@ switch never changes the client's own tool list there.
 | Codex | the same: its list never changes, and it refuses the added tools itself |
 | agy | its list never changes either, but it reaches the switched tools through its generic `call_mcp_tool`, passing the long session's `state_handle` |
 
-So on HTTP `UseProfile`'s description, its answer and `choose-profile` say that the client's own list stays as it
-was: the switched tools are reached by calls that carry the long session's `state_handle` — from a script with
-`mcp.call` (where the model is served the run tool), or by a client that calls tools by name, like agy — and every
-other client is started with `--profile <name>`. The server side works with the header (checked with `curl`).
+So on HTTP `UseProfile`'s description says that the client's own list stays as it was, and its answer and
+`choose-profile` (computed at the switch) say how the switched tools are reached: by calls that carry the long
+session's `state_handle` — from a script with `mcp.call` (where the model is served the run tool), or by a client
+that calls tools by name, like agy — and every other client is started with `--profile <name>`. The server side works with the header (checked with `curl`).
 
 **A client that falls back** (stdio): a client whose `server/discover` probe gives up — Claude Code falls back after a
 few seconds when the answer is slow — sends `initialize` next; the server then serves that connection on the client's

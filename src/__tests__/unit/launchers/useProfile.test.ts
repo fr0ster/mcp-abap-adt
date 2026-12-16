@@ -629,30 +629,18 @@ describe('UseProfile on stdio (core)', () => {
 
 describe('UseProfile names only what is served', () => {
   it('its description names choose-profile only where that prompt is served', async () => {
-    const stdio = { runTool: 'RunScript', findTool: true, longSession: false };
-    const withPrompt = useProfileDescription([SMALL, BIG], true, stdio);
-    const without = useProfileDescription([SMALL, BIG], false, stdio);
+    const withPrompt = useProfileDescription([SMALL, BIG], true, false);
+    const without = useProfileDescription([SMALL, BIG], false, false);
     // stdio: nothing of Streamable HTTP in it.
     assert.equal(withPrompt.includes('Streamable HTTP'), false);
-    // Streamable HTTP: the client's list stays; the script route only
-    // where the model has the run tool.
-    const http = useProfileDescription([SMALL, BIG], true, {
-      ...stdio,
-      longSession: true,
-    });
+    // Streamable HTTP: the client's list stays; the answer names the
+    // routes, the description none (it outlives every switch).
+    const http = useProfileDescription([SMALL, BIG], true, true);
     assert.ok(
       http.includes(
-        "On Streamable HTTP the switch belongs to a long session and your client's own tool list stays as it was at the start",
+        "On Streamable HTTP the switch belongs to a long session and your client's own tool list stays as it was at the start; the answer says how to reach the switched tools.",
       ),
     );
-    assert.ok(http.includes("a script's mcp.call"));
-    const httpNoRun = useProfileDescription([SMALL, BIG], true, {
-      runTool: undefined,
-      findTool: false,
-      longSession: true,
-    });
-    assert.equal(httpNoRun.includes('mcp.call'), false);
-    assert.ok(httpNoRun.includes('a client that calls tools by name'));
     assert.ok(withPrompt.includes('(the choose-profile prompt)'));
     assert.equal(without.includes('choose-profile'), false);
     assert.ok(without.includes(`Profiles: ${SMALL}, ${BIG}.`));
@@ -669,6 +657,78 @@ describe('UseProfile names only what is served', () => {
         (await chooseProfile(server.client)).includes('Streamable HTTP'),
         false,
       );
+    } finally {
+      await server.stop();
+    }
+  });
+});
+
+/** Tool names a description built once must never name: the routes a switch may remove. */
+const SWITCHABLE_ROUTES = [
+  'mcp.call',
+  'RunScript',
+  'RunScripts',
+  'HandlerScriptRun',
+  'HandlerScriptRuns',
+  'FindTool',
+];
+
+describe('the UseProfile description names no route a switch removes', () => {
+  it('stdio: after a switch to a profile with no run tool', async () => {
+    const server = await stdioStart(fullToolSet);
+    try {
+      let switched = false;
+      for (const name of offered((await server.client.listTools()).tools)) {
+        const answer = await useProfile(server.client, name);
+        if (answer.tools.some((tool) => tool.startsWith('RunScript'))) continue;
+        switched = true;
+        const tool = (await server.client.listTools()).tools.find(
+          (each) => each.name === USE_PROFILE,
+        );
+        assert.ok(tool?.description !== undefined);
+        for (const route of SWITCHABLE_ROUTES) {
+          assert.equal(tool.description.includes(route), false, route);
+        }
+        break;
+      }
+      assert.ok(switched, 'a profile with no run tool');
+    } finally {
+      await server.stop();
+    }
+  });
+
+  it('Streamable HTTP: started with no profile, switched to one with no run tool, listed with the header', async () => {
+    const server = await httpStart(fullToolSet);
+    try {
+      const a = await openSession(server.url);
+      let switched = false;
+      for (const name of offered(await httpTools(server.url, a))) {
+        const answer = SwitchAnswer.parse(
+          JSON.parse(
+            textOf(
+              await httpCall(server.url, USE_PROFILE, {
+                name,
+                state_handle: a,
+              }),
+            ),
+          ),
+        );
+        if (answer.tools.some((tool) => tool.startsWith('RunScript'))) continue;
+        switched = true;
+        // The answer, computed at the switch, names no script route.
+        assert.equal(answer.if_not_offered.includes('mcp.call'), false);
+        const tool = (await httpTools(server.url, a)).find(
+          (each) => each.name === USE_PROFILE,
+        );
+        const description = tool?.description;
+        assert.ok(description !== undefined);
+        assert.ok(description.includes('On Streamable HTTP'));
+        for (const route of SWITCHABLE_ROUTES) {
+          assert.equal(description.includes(route), false, route);
+        }
+        break;
+      }
+      assert.ok(switched, 'a profile with no run tool');
     } finally {
       await server.stop();
     }

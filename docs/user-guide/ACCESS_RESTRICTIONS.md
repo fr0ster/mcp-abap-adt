@@ -822,8 +822,8 @@ HTTP twins — serves the tool `UseProfile { name }` beside the session and stor
   (`x-mcp-state-handle` on `tools/list` and on its `subscriptions/listen`); one that sends no header keeps listing the
   start's tools — and no client measured sends it (2026-12-16: Claude Code and Codex keep their list and refuse the
   added tools themselves; agy reaches them through its generic `call_mcp_tool` with the `state_handle`). So on HTTP
-  the tool's description, its answer and `choose-profile` say that the client's own list stays as it was, that the
-  switched tools are reached by calls carrying the long session's `state_handle` (a script's `mcp.call` where the
+  the tool's description says that the client's own list stays as it was, and its answer and `choose-profile`
+  (computed at the switch) say that the switched tools are reached by calls carrying the long session's `state_handle` (a script's `mcp.call` where the
   model has the run tool, or a client that calls tools by name), and otherwise `--profile <name>` at the start.
   ([Which clients follow a switch](CLIENT_CONFIGURATION.md#which-clients-follow-a-profile-switch).)
 

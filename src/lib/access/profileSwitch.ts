@@ -111,10 +111,20 @@ export function chooseProfileText(
   ].join('\n');
 }
 
-/** The tool's description: what it does, and the profiles it takes. */
-export function useProfileDescription(names: readonly string[]): string {
+/**
+ * The tool's description: what it does, and the profiles it takes; the
+ * `choose-profile` prompt named only where it is served (`prompt`: owner,
+ * 2026-12-16 — never a route to something switched off).
+ */
+export function useProfileDescription(
+  names: readonly string[],
+  prompt: boolean,
+): string {
   return [
-    'Switch the tools you are served to one named tool profile (a use case or workaround of the guides): the tools of that profile become available and the others of this server are hidden, never more than this server was started with. Answers the tools served now. Agree the profile with the user first (the choose-profile prompt).',
+    "Switch the tools you are served to one named tool profile (a use case or workaround of the guides): the tools of that profile become available and the others of this server are hidden, within what this server's configuration allows. Answers the tools served now.",
+    prompt
+      ? 'Agree the profile with the user first (the choose-profile prompt).'
+      : 'Agree the profile with the user first.',
     `Profiles: ${names.join(', ')}.`,
   ].join(' ');
 }
@@ -188,9 +198,20 @@ export function unknownProfileWords(name: string): string {
   return `no tool profile "${name}" on this server`;
 }
 
+/** The tool that opens a long session on the set: core's, compact's, or none served. */
+export type LongSessionOpener = 'SessionOpen' | 'HandlerSession' | undefined;
+
 /**
  * The words of `UseProfile` on Streamable HTTP outside a long session: the
- * switch lives with the long session, by its `state_handle`.
+ * switch lives with the long session, by its `state_handle`; the opening
+ * tool named only where the set serves it (`opener`).
  */
-export const SWITCH_NEEDS_LONG_SESSION_WORDS =
-  'a tool profile switch on Streamable HTTP lives in a long session: open one first (SessionOpen, or HandlerSession with action open) and pass its state_handle with UseProfile and with every later request';
+export function switchNeedsLongSessionWords(opener: LongSessionOpener): string {
+  const how =
+    opener === 'SessionOpen'
+      ? ' (SessionOpen)'
+      : opener === 'HandlerSession'
+        ? ' (HandlerSession with action open)'
+        : '';
+  return `a tool profile switch on Streamable HTTP lives in a long session: open one first${how} and pass its state_handle with UseProfile and with every later request`;
+}

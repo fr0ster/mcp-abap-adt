@@ -62,8 +62,9 @@ import { StdioServer } from '../../../../server-runtime/src/stdio/StdioServer';
 import {
   CHOOSE_PROFILE,
   chooseProfileText,
-  SWITCH_NEEDS_LONG_SESSION_WORDS,
+  switchNeedsLongSessionWords,
   USE_PROFILE,
+  useProfileDescription,
 } from '../../../lib/access/profileSwitch';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { STATE_UNAVAILABLE_WORDS } from '../../../lib/state/InstanceState';
@@ -625,6 +626,26 @@ describe('UseProfile on stdio (core)', () => {
   });
 });
 
+describe('UseProfile names only what is served', () => {
+  it('its description names choose-profile only where that prompt is served', async () => {
+    const withPrompt = useProfileDescription([SMALL, BIG], true);
+    const without = useProfileDescription([SMALL, BIG], false);
+    assert.ok(withPrompt.includes('(the choose-profile prompt)'));
+    assert.equal(without.includes('choose-profile'), false);
+    assert.ok(without.includes(`Profiles: ${SMALL}, ${BIG}.`));
+    // A binary serves the prompt: its listed description names it.
+    const server = await stdioStart(fullToolSet);
+    try {
+      const tool = (await server.client.listTools()).tools.find(
+        (each) => each.name === USE_PROFILE,
+      );
+      assert.ok(tool?.description?.includes('(the choose-profile prompt)'));
+    } finally {
+      await server.stop();
+    }
+  });
+});
+
 describe('a script never reaches UseProfile', () => {
   it('the script map holds no UseProfile, and a switch leaves it as the launch gave it', async () => {
     resetProcessLatchForTests();
@@ -1080,7 +1101,16 @@ describe('UseProfile on every Streamable HTTP set: the long session’s', () => 
         // Outside a long session: the answer says what it needs.
         const outside = await httpCall(server.url, USE_PROFILE, { name: BIG });
         assert.equal(outside.isError, true);
-        assert.equal(textOf(outside), SWITCH_NEEDS_LONG_SESSION_WORDS);
+        // Naming only the opening tool this set serves.
+        const listed = atStart.map((tool) => tool.name);
+        const opener = listed.includes('SessionOpen')
+          ? 'SessionOpen'
+          : 'HandlerSession';
+        assert.ok(listed.includes(opener));
+        assert.equal(textOf(outside), switchNeedsLongSessionWords(opener));
+        const other =
+          opener === 'SessionOpen' ? 'HandlerSession' : 'SessionOpen';
+        assert.equal(textOf(outside).includes(other), false);
         // The read-only sets have no class-enhancement workaround: their
         // last profile instead.
         const names = offered(atStart);

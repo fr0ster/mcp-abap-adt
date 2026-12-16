@@ -486,6 +486,8 @@ export class ModernEraShim implements Transport {
     if (typeof requestId !== 'string' && typeof requestId !== 'number') return;
     this.#modernRequests.delete(requestId);
     this.#taskCalls.delete(requestId);
+    // A cancelled switch is answered no more: a reused id is no switch.
+    this.#switchCalls.delete(requestId);
   }
 
   #pin(era: ProtocolEra): void {

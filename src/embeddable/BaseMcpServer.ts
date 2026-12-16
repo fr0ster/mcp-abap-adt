@@ -40,9 +40,9 @@ import {
   CHOOSE_PROFILE,
   CHOOSE_PROFILE_DESCRIPTION,
   chooseProfileText,
-  SWITCH_NEEDS_LONG_SESSION_WORDS,
   type SwitchedProfile,
   type SwitchRoutes,
+  switchNeedsLongSessionWords,
   type ToolProfileSwitch,
   USE_PROFILE,
   USE_PROFILE_NAME_WORDS,
@@ -759,7 +759,7 @@ export abstract class BaseMcpServer extends McpServer {
       readonly description: string;
       readonly inputSchema: z.ZodObject;
       readonly outputSchema: z.ZodObject | undefined;
-      readonly search: unknown;
+      readonly search: Extract<ListedTool, { listed: true }>['search'];
     }
   >();
   /** `UseProfile`'s switch; absent: none served. */
@@ -3177,7 +3177,10 @@ export abstract class BaseMcpServer extends McpServer {
     }
     this.currentProfile = profiles.initial;
     this.profileSwitchServed = true;
-    const description = useProfileDescription(profiles.names);
+    const description = useProfileDescription(
+      profiles.names,
+      this.promptsServed,
+    );
     const name = z.enum([first, ...others]).describe(USE_PROFILE_NAME_WORDS);
     if (this.stateHandleArgument) {
       // Streamable HTTP: the pool routes the call by its `state_handle`,
@@ -3240,7 +3243,15 @@ export abstract class BaseMcpServer extends McpServer {
     });
     if (this.admitsByLongSession()) {
       if (!this.requestCarriesHandle) {
-        return refused(SWITCH_NEEDS_LONG_SESSION_WORDS);
+        return refused(
+          switchNeedsLongSessionWords(
+            this.siteTools.has('SessionOpen')
+              ? 'SessionOpen'
+              : this.siteTools.has('HandlerSession')
+                ? 'HandlerSession'
+                : undefined,
+          ),
+        );
       }
       if (
         !this.inLongSession() ||

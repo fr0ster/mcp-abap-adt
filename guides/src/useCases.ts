@@ -2,7 +2,9 @@
  * The use cases (spec §7): ready advice for a typical task, grouped like
  * the script library — `mcp-abap://guide/usecase/<group>/<name>`. Each says
  * which library script to start with, how to compose scripts, what to read
- * next with which tools and how to shape the answer; it links to the tool
+ * next with which tools — a step names the tools it takes; a tool hint
+ * gives the method of its object class, never the choice (owner,
+ * 2026-12-16) — and how to shape the answer; it links to the tool
  * hints and workarounds it builds on instead of repeating them. Nothing
  * here is about any one task or object.
  */
@@ -12,6 +14,7 @@ import {
   ATTACH,
   BINDING_TYPES,
   BREAKPOINTS,
+  CLASS_OUTLINE,
   CREATE_BDEF,
   CREATE_SRVB,
   CREATE_SRVD,
@@ -20,19 +23,34 @@ import {
   DEBUG_WAIT,
   DUMP,
   DUMPS,
+  FUNCTION_GROUP_INCLUDES,
+  FUNCTION_GROUP_OUTLINE,
   LISTEN,
   LOCK,
+  PACKAGE_CONTENTS,
+  PROFILE_RUN,
+  PROFILE_SCHEDULE,
+  PROGRAM_INCLUDES,
+  PROGRAM_OUTLINE,
   PROGRAM_TEXTS,
   PUBLISH_SRVB,
+  READ_CLASS,
+  READ_FUNCTION_INCLUDE,
+  READ_FUNCTION_MODULE,
+  READ_INCLUDE,
+  READ_PROGRAM,
   RUN_ANY,
   RUN_CLASS,
   RUN_PROGRAM,
   SEARCH_OBJECT,
   SEARCH_SOURCE,
+  SOURCE_PARTS,
   STACK,
   TABLE_FIELDS,
   TRACE_VIEW,
   TRACES,
+  TRANSPORT_CREATE,
+  TRANSPORT_OBJECTS,
   TRANSPORTS,
   UNIT_TEST,
   UPDATE,
@@ -94,7 +112,7 @@ export const USE_CASES: readonly UseCase[] = [
     requires: [{ hint: 'program-include' }],
     steps: [
       {
-        text: 'Start with the corpus script from the program as its `root`: it reads the program, its includes, its logical database and the code of what the program calls once into resources (a customer program: its whole development, to the closure). Read the overview it answers first, then the resource of the one object you need.',
+        text: 'Start with the corpus script from the program as its `root`: it reads the program, its includes, its logical database and the code of what the program calls once into resources (a customer program: its whole development, to the closure). Read the overview it answers, then the resources of the objects the flow runs through, each whole.',
         needs: [CORPUS],
       },
       {
@@ -108,16 +126,28 @@ export const USE_CASES: readonly UseCase[] = [
       },
       ...CHAIN,
       {
-        text: "Read the program's structure — its counts by type and include first, then the elements of the types you need —, then its units in parts: the events first, then what they call.",
+        text: "Know the program's structure before you read it: its includes, and which of them hold its events and routines — the includes list names them; in a large program the outline's counts by type and include orient you. Then read the main program and the includes that hold its logic whole.",
         unless: [CORPUS],
-        see: [{ hint: 'program-include' }],
+        see: [
+          PROGRAM_INCLUDES,
+          PROGRAM_OUTLINE,
+          READ_PROGRAM,
+          READ_INCLUDE,
+          { hint: 'program-include' },
+        ],
       },
       {
-        text: 'Follow the flow from the events (START-OF-SELECTION first) down the calls; read only the units the question needs.',
+        text: 'Follow the flow from the events (START-OF-SELECTION first) down the calls, through the code you read whole; read one routine as a part where the question is about that routine alone.',
+        see: SOURCE_PARTS,
       },
       {
-        text: 'When the flow calls function modules: read the ones the question needs, and the includes of their groups, in parts.',
-        see: [{ hint: 'function' }],
+        text: 'When the flow calls function modules: read each one it calls whole, with its signature, and the includes of its group that hold the global data it uses.',
+        see: [
+          READ_FUNCTION_MODULE,
+          FUNCTION_GROUP_INCLUDES,
+          READ_FUNCTION_INCLUDE,
+          { hint: 'function' },
+        ],
       },
       {
         text: 'Find an object the code names only by a text, or a name it builds at run time: search the objects by name and the source by the text.',
@@ -130,9 +160,8 @@ export const USE_CASES: readonly UseCase[] = [
       },
       {
         text: "Only when the question asks what a parameter or a message means: read the program's selection texts and text symbols. The flow and the selection screen in the code answer the rest.",
-        // The tool is the step's, never named: its hint is.
         needs: [{ anyOf: [PROGRAM_TEXTS] }],
-        see: [{ hint: 'program-include' }],
+        see: [PROGRAM_TEXTS, { hint: 'program-include' }],
       },
       {
         text: 'Check each dynamic-call candidate the corpus lists: its target is known only at run time and is in no graph; say what it may call.',
@@ -141,7 +170,7 @@ export const USE_CASES: readonly UseCase[] = [
       {
         text: "Only when the question asks for a table's fields: read the full field list of the tables the code reads and writes. The statements in the code name the fields the flow uses.",
         needs: [{ anyOf: [TABLE_FIELDS] }],
-        see: [{ hint: 'ddic' }],
+        see: [TABLE_FIELDS, { hint: 'ddic' }],
       },
     ],
     answer:
@@ -184,17 +213,21 @@ export const USE_CASES: readonly UseCase[] = [
         unless: [CORPUS],
       },
       {
-        text: "Read the part of each user that reaches the change, in parts, through its group's tool hint.",
+        text: 'Read the part of each user that reaches the change: its structure names the part, a part read answers that part alone.',
         unless: [CORPUS],
         see: [
+          CLASS_OUTLINE,
+          PROGRAM_OUTLINE,
+          FUNCTION_GROUP_OUTLINE,
+          ...SOURCE_PARTS,
           { hint: 'class-interface' },
           { hint: 'program-include' },
           { hint: 'function' },
         ],
       },
       {
-        text: 'For a dictionary object, follow its users up the chain: a domain reaches data elements, they reach structures, tables and views.',
-        see: [{ hint: 'ddic' }],
+        text: 'For a dictionary object, follow its users up the chain, each by its where-used list: a domain reaches data elements, they reach structures, tables and views.',
+        see: [WHERE_USED, { hint: 'ddic' }],
       },
       {
         text: "Check the open transports for the object and its users: someone else's change may meet yours.",
@@ -226,9 +259,13 @@ export const USE_CASES: readonly UseCase[] = [
         needs: [CORPUS, CALL_GRAPH],
       },
       {
-        text: "For one method or one routine: read the users' code in parts, through their group's tool hint, and keep the units that call that part.",
+        text: "For one method or one routine: read in parts the users' units that may call it — each user's structure names them —, and keep the units that call that part.",
         unless: [CORPUS, CALL_GRAPH],
         see: [
+          CLASS_OUTLINE,
+          PROGRAM_OUTLINE,
+          FUNCTION_GROUP_OUTLINE,
+          ...SOURCE_PARTS,
           { hint: 'class-interface' },
           { hint: 'program-include' },
           { hint: 'function' },
@@ -252,7 +289,12 @@ export const USE_CASES: readonly UseCase[] = [
     steps: [
       {
         text: "Name the development: a transport's objects, or a package's.",
-        see: [{ hint: 'transport' }, { hint: 'package' }],
+        see: [
+          TRANSPORT_OBJECTS,
+          PACKAGE_CONTENTS,
+          { hint: 'transport' },
+          { hint: 'package' },
+        ],
       },
       {
         text: "Run the corpus script over it: the package scope, or the transport's scope where the corpus catalog lists one (else its objects as an objects scope).",
@@ -273,9 +315,17 @@ export const USE_CASES: readonly UseCase[] = [
         unless: [CORPUS],
       },
       {
-        text: "Read each object's structure, then only the parts that say what it does.",
+        text: "Know each object's structure before you read it — in a large object the outline's counts by type and include orient you —, then read whole the units that carry what it does.",
         unless: [CORPUS],
         see: [
+          CLASS_OUTLINE,
+          PROGRAM_OUTLINE,
+          FUNCTION_GROUP_OUTLINE,
+          READ_CLASS,
+          READ_PROGRAM,
+          READ_INCLUDE,
+          READ_FUNCTION_MODULE,
+          READ_FUNCTION_INCLUDE,
           { hint: 'class-interface' },
           { hint: 'program-include' },
           { hint: 'function' },
@@ -294,8 +344,13 @@ export const USE_CASES: readonly UseCase[] = [
     requires: [WRITE_ANY, ACTIVATE_GROUP, { on: 'compact', link: LOCK }],
     steps: [
       {
-        text: "Read only the part that changes, through its group's tool hint; the hint says what to read in parts and what to activate together.",
+        text: "Read the part that changes — a part read answers one method, routine or range —, or the whole object where the change spans it; its group's tool hint says what is activated together.",
         see: [
+          ...SOURCE_PARTS,
+          READ_CLASS,
+          READ_PROGRAM,
+          READ_INCLUDE,
+          READ_FUNCTION_MODULE,
           { hint: 'class-interface' },
           { hint: 'program-include' },
           { hint: 'function' },
@@ -305,7 +360,7 @@ export const USE_CASES: readonly UseCase[] = [
       },
       {
         text: 'Find an open transport request of the task, or create one; a local object needs none.',
-        see: [{ hint: 'transport' }],
+        see: [TRANSPORTS, TRANSPORT_CREATE, { hint: 'transport' }],
       },
       {
         only: 'core',
@@ -417,8 +472,14 @@ export const USE_CASES: readonly UseCase[] = [
     ],
     steps: [
       {
-        text: 'Find the lines to stop at by reading the code in parts; set the breakpoints there.',
+        text: 'Find the lines to stop at: the structure names the unit, a part read answers its lines; set the breakpoints there.',
         needs: [BREAKPOINTS],
+        see: [
+          CLASS_OUTLINE,
+          PROGRAM_OUTLINE,
+          FUNCTION_GROUP_OUTLINE,
+          ...SOURCE_PARTS,
+        ],
       },
       {
         only: 'core',
@@ -482,7 +543,8 @@ export const USE_CASES: readonly UseCase[] = [
         needs: [DUMPS, DUMP],
       },
       {
-        text: "From the dump take the exception, the program, include and line, and the call stack; read that part of the source and the stack's units.",
+        text: "From the dump take the exception, the program, include and line, and the call stack; read that part of the source and the stack's units, each as a part.",
+        see: SOURCE_PARTS,
       },
       {
         text: "When the cause is upstream, follow the callers: run the corpus script over the stack's objects and the call graph from its index.",
@@ -517,11 +579,13 @@ export const USE_CASES: readonly UseCase[] = [
       },
       {
         only: 'compact',
-        text: 'Profile the run and read its trace as the runtime hint says, the hit list first.',
-        needs: [{ hint: 'runtime-trace' }],
+        text: 'Schedule the trace parameters: the schedule answers a profiler id. Run the class or the report with that id; list the traces and take the newest of the object and your user; read its hit list first, then the statements and the database accesses of the top entries.',
+        needs: [PROFILE_SCHEDULE, PROFILE_RUN, TRACES, TRACE_VIEW],
+        see: [{ hint: 'runtime-trace' }],
       },
       {
         text: 'Read the source parts of the top units to see why they are slow.',
+        see: SOURCE_PARTS,
       },
     ],
     answer:

@@ -296,7 +296,9 @@ describe('a step whose tool is gone is removed whole', () => {
     );
     assert.equal(text.includes('index'), false, text);
     assert.equal(text.includes('corpus'), false, text);
-    assert.ok(text.includes("Read the program's structure"), text);
+    assert.ok(text.includes("Know the program's structure"), text);
+    assert.ok(text.includes('`GetIncludesList`'), text);
+    assert.ok(text.includes('`GetProgram`'), text);
   });
 });
 
@@ -326,7 +328,15 @@ describe('prerequisites', () => {
       'usecase/support/trace-profile',
     );
     assert.ok(compactText.includes(`${PREFIX}tools/runtime-trace`));
-    assert.equal(compactText.includes('HandlerProfileSchedule'), false);
+    // Compact schedules apart: its step names the order's tools (owner, 2026-12-16).
+    for (const tool of [
+      'HandlerProfileSchedule',
+      'HandlerProfileRun',
+      'HandlerProfileList',
+      'HandlerProfileView',
+    ]) {
+      assert.ok(compactText.includes(`\`${tool}\``), compactText);
+    }
     assert.equal(compactText.includes('profile: true'), false, compactText);
     assert.equal(text.includes(`${PREFIX}tools/runtime-trace`), false, text);
   });

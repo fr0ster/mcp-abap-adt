@@ -469,10 +469,8 @@ describe('a page tells the model to call no tool it lacks', () => {
       const text = textOf(withLibrary, view, useCaseUri(`analytics/${name}`));
       const line = text.split('\n').find((each) => each.includes(start)) ?? '';
       assert.ok(line.includes(CALL), `${name}: ${line}`);
-      // A hint-only step names its hint; the tool is the hint page's.
-      if (tool !== 'GetTextElements' && tool !== 'GetDdicFields') {
-        assert.ok(line.includes(`\`${tool}\``), line);
-      }
+      // A step names the tool it takes (owner, 2026-12-16).
+      assert.ok(line.includes(`\`${tool}\``), line);
     }
   });
 

@@ -133,6 +133,94 @@ export const PUBLISH_SRVB = tool(
   'HandlerUpdate',
   'SERVICE_BINDING',
 );
+/** The includes a program is made of; on compact, the structure of a program. */
+export const PROGRAM_INCLUDES = tool(
+  'GetIncludesList',
+  'HandlerGetPartial',
+  'PROGRAM',
+);
+/** The structure of a program: counts by type and include, its elements. */
+export const PROGRAM_OUTLINE = tool(
+  'GetObjectOutline',
+  'HandlerGetPartial',
+  'PROGRAM',
+);
+/** The structure of a class. */
+export const CLASS_OUTLINE = tool(
+  'GetObjectOutline',
+  'HandlerGetPartial',
+  'CLASS',
+);
+/** The structure of a function group. */
+export const FUNCTION_GROUP_OUTLINE = tool(
+  'GetObjectOutline',
+  'HandlerGetPartial',
+  'FUNCTION_GROUP',
+);
+/** The chosen parts of a program's source. */
+export const PROGRAM_PART = tool(
+  'GetSourcePart',
+  'HandlerGetPartial',
+  'PROGRAM',
+);
+/** The chosen parts of an include's source. */
+export const INCLUDE_PART = tool(
+  'GetSourcePart',
+  'HandlerGetPartial',
+  'INCLUDE',
+);
+/** The chosen methods or parts of a class's source. */
+export const CLASS_PART = tool('GetSourcePart', 'HandlerGetPartial', 'CLASS');
+/** A range of a function module's source. */
+export const FUNCTION_MODULE_PART = tool(
+  'GetSourcePart',
+  'HandlerGetPartial',
+  'FUNCTION_MODULE',
+);
+/** The chosen parts of any source a step reads in parts: a class's, a program's, an include's, a function module's. */
+export const SOURCE_PARTS: readonly Link[] = [
+  CLASS_PART,
+  PROGRAM_PART,
+  INCLUDE_PART,
+  FUNCTION_MODULE_PART,
+];
+export const READ_PROGRAM = tool('GetProgram', 'HandlerGet', 'PROGRAM');
+export const READ_INCLUDE = tool('GetInclude', 'HandlerGet', 'INCLUDE');
+export const READ_CLASS = tool('GetClass', 'HandlerGet', 'CLASS');
+export const READ_FUNCTION_MODULE = tool(
+  'GetFunctionModule',
+  'HandlerGet',
+  'FUNCTION_MODULE',
+);
+/** The includes of a function group: its global data, its forms. */
+export const FUNCTION_GROUP_INCLUDES = tool(
+  'ListFunctionGroupIncludes',
+  'HandlerGet',
+  'FUNCTION_GROUP',
+);
+/** A function include's source (core only: compact reads none alone). */
+export const READ_FUNCTION_INCLUDE = tool('GetFunctionInclude', undefined);
+/** The profiler's trace parameters (compact: the schedule answers the profiler id a run takes). */
+export const PROFILE_SCHEDULE = tool(undefined, 'HandlerProfileSchedule');
+/** A run under the profiler (compact: with the scheduled profiler id). */
+export const PROFILE_RUN = tool(undefined, 'HandlerProfileRun');
+/** The objects of a package, one level: on compact, `HandlerGet` `PACKAGE` with part `contents`. */
+export const PACKAGE_CONTENTS = tool(
+  'GetPackageContents',
+  'HandlerGet',
+  'PACKAGE',
+  'contents',
+);
+/** The objects a transport request holds. */
+export const TRANSPORT_OBJECTS = tool(
+  'ReadTransportObjects',
+  'HandlerGet',
+  'TRANSPORT',
+);
+export const TRANSPORT_CREATE = tool(
+  'CreateTransport',
+  'HandlerTransportCreate',
+);
 /** A table's rows. */
 export const TABLE_READ: ToolNames = {
   core: 'GetTableContents',

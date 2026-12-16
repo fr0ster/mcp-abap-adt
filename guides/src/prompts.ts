@@ -53,6 +53,7 @@ import {
   stepLine,
   stepsTakeable,
 } from './pages.js';
+import { PACKAGE_CONTENTS, TRANSPORT_OBJECTS } from './pageTools.js';
 import { descriptionOf, requiredOf } from './render.js';
 import { USE_CASES, type UseCaseGroup } from './useCases.js';
 import { WORKAROUNDS } from './workarounds.js';
@@ -144,26 +145,10 @@ function may(name: string, description: string): PromptArgument {
 /**
  * A read of what a development holds — a package's objects or a transport
  * request's — that the model calls: what the document-development tools
- * prompt starts from (its page names it through the tool hints alone).
+ * prompt starts from (its page's first step names both).
  */
 const DEVELOPMENT_READ: Link = {
-  anyOf: [
-    {
-      tool: {
-        core: 'GetPackageContents',
-        compact: 'HandlerGet',
-        compactValue: 'PACKAGE',
-        compactPart: 'contents',
-      },
-    },
-    {
-      tool: {
-        core: 'ReadTransportObjects',
-        compact: 'HandlerGet',
-        compactValue: 'TRANSPORT',
-      },
-    },
-  ],
+  anyOf: [PACKAGE_CONTENTS, TRANSPORT_OBJECTS],
 };
 
 const OBJECT_TYPE = says(

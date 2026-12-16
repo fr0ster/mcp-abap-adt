@@ -32,6 +32,7 @@ import {
   ACTIVATE_CLASS,
   CREATE_CLASS,
   DELETE_CLASS,
+  DUMPS,
   LOCK_CLASS,
   RUN_ANY,
   RUN_CLASS,
@@ -201,7 +202,7 @@ export const WORKAROUNDS: readonly Page[] = [
           compact:
             'Short dumps, system messages and SAP Gateway errors have tools of their own.',
         },
-        see: [{ hint: 'runtime-trace' }],
+        see: [DUMPS, { hint: 'runtime-trace' }],
       },
     ],
   },
@@ -238,9 +239,9 @@ export const WORKAROUNDS: readonly Page[] = [
     requires: [HELPER_CLASS],
     steps: [
       {
-        text: "The field list of a table, a structure or a database view, its includes and appends resolved, is a tool of the dictionary hint. Each field's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed values come from DDIF_FIELDINFO_GET in a helper class: pass DO_NOT_WRITE = 'X', since without it the function module may write its text buffer; a field's fixed values with its name as LFIELDNAME.",
+        text: "The field list of a table, a structure or a database view, its includes and appends resolved, has a tool of its own. Each field's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed values come from DDIF_FIELDINFO_GET in a helper class: pass DO_NOT_WRITE = 'X', since without it the function module may write its text buffer; a field's fixed values with its name as LFIELDNAME.",
         needs: [HELPER_CLASS],
-        see: [{ hint: 'ddic' }],
+        see: [TABLE_FIELDS, { hint: 'ddic' }],
       },
       {
         text: 'All of this in one script, which reads the field lists side by side with its helper class and deletes the class at the end:',

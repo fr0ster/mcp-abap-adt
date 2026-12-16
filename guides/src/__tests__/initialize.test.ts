@@ -12,22 +12,38 @@ import { fullToolSet, registryOf } from '@mcp-abap-adt/lib/tool-set';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { scriptLibraryProvider } from '../../../script-library/src/provider';
+import { InMemoryScriptRuns } from '../../../script-runs/src/InMemoryScriptRuns';
+import { MemoryResourceStore } from '../../../server-runtime/src/resourceStore';
 import { ProviderServer } from '../../../src/__tests__/unit/resources/providerStand';
+import { fakeRunner } from '../../../src/__tests__/unit/scriptRuns/runHarness';
+import { parseDeniedEntry } from '../../../src/lib/access/deniedActions';
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
+import { ScriptRunOwner } from '../../../src/lib/scriptRuns/owner';
 import { guidesProvider } from '../index';
 
 afterEach(() => {
   resetProcessLatchForTests();
 });
 
-async function initialized(): Promise<{
+/** A server serving the guides and the library, with an owner of script runs; `denied`, its deny list. */
+async function initialized(denied: readonly string[] = []): Promise<{
   readonly instructions: string;
   readonly description: string | undefined;
 }> {
   const library = scriptLibraryProvider();
   const server = new ProviderServer({
-    registry: registryOf(fullToolSet, 'stdio', { dataTools: false }),
+    registry: registryOf(
+      fullToolSet,
+      'stdio',
+      { dataTools: false },
+      denied.map((entry) => parseDeniedEntry(entry, 'test')),
+    ),
     providers: [guidesProvider({ library }), library],
+    owner: new ScriptRunOwner({
+      store: new InMemoryScriptRuns(),
+      runner: fakeRunner([]),
+      resources: new MemoryResourceStore(),
+    }),
   });
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'initialize', version: '1.0.0' });
@@ -81,6 +97,27 @@ describe('initialize', () => {
     for (const piece of ['`root`', 'call-graph.js', 'excerpt.js']) {
       assert.ok(chain.includes(piece), `${piece}\n${chain}`);
     }
+  });
+
+  it('names no run, no library and no scripts guide where the run tool is denied (owner, 2026-12-16)', async () => {
+    const { instructions } = await initialized(['RunScript']);
+    for (const piece of [
+      'RunScript',
+      'mcp-abap://library',
+      'mcp-abap://guide/scripts',
+    ]) {
+      assert.equal(
+        instructions.includes(piece),
+        false,
+        `${piece}\n${instructions}`,
+      );
+    }
+    assert.ok(
+      instructions.includes(
+        'mcp-abap://guide/usecase/analytics/explain-report',
+      ),
+      instructions,
+    );
   });
 
   it('the server describes itself and where its guidance starts', async () => {

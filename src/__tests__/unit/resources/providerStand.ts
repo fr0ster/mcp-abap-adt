@@ -9,7 +9,10 @@ import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
 import { noopLogger } from '../../../lib/handlerLogger';
 import type { IHandlersRegistry } from '../../../lib/handlers/interfaces';
-import { toolSetKindOf } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
+import {
+  modelRunServed,
+  toolSetKindOf,
+} from '../../../lib/handlers/registry/CompositeHandlersRegistry';
 import { registerFreshConnectionFactory } from '../../../lib/packageSessions';
 import type {
   ProviderEntry,
@@ -119,6 +122,11 @@ export class ProviderServer extends BaseMcpServer {
         ? { nativeResources: options.nativeResources }
         : {}),
       toolPrompts: options.toolPrompts === true,
+      // A run named only where the model is served one, as the hosts pass it.
+      instructionScope: {
+        scriptRuns:
+          options.owner !== undefined && modelRunServed(options.registry),
+      },
     });
     const connection =
       options.connection ?? sapConnection('starting', 'EMBEDDED_SAP');

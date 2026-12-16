@@ -34,6 +34,7 @@ import {
 } from '@mcp-abap-adt/lib/embeddable';
 import {
   type IHandlersRegistry,
+  modelRunServed,
   type SapEnvironment,
   toolSetKindOf,
 } from '@mcp-abap-adt/lib/handlers';
@@ -149,6 +150,11 @@ export interface StdioServerOptions {
    * `BaseMcpServer`). Absent: `false`, the guides' catalog alone.
    */
   toolPrompts?: boolean | undefined;
+  /**
+   * `--profile`: the guide page the instructions start from (the
+   * profile's). Absent: the use cases in general.
+   */
+  startPage?: string | undefined;
   /**
    * The owner of this instance's batch state (the launcher's, one for the
    * process's one instance). Absent: the batch tools answer
@@ -294,6 +300,14 @@ export class StdioServer extends BaseMcpServer {
       toolPrompts: opts?.toolPrompts === true,
       // The family the instructions and the view name: the registry's.
       toolSetKind: toolSetKindOf(handlersRegistry),
+      // The instructions name a run only where the model is served one,
+      // and a profile's page where one is served.
+      instructionScope: {
+        scriptRuns:
+          opts?.scriptRunOwner !== undefined &&
+          modelRunServed(handlersRegistry),
+        startPage: opts?.startPage,
+      },
       // The process is one session: the native resources answer what
       // ListResources answers in it, the store's included (spec §5).
       nativeResources: 'stdio',

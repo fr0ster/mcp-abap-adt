@@ -159,7 +159,8 @@ describe('the tool hints’ content', () => {
 describe('the instructions', () => {
   it('send the model to the use cases for a multi-step task', () => {
     for (const setKind of ['core', 'compact'] as const) {
-      const lines = provider.instructionLines?.(setKind) ?? [];
+      const lines =
+        provider.instructionLines?.(setKind, { scriptRuns: true }) ?? [];
       const line = lines.find((each) =>
         each.includes('mcp-abap://guide/usecase/'),
       );

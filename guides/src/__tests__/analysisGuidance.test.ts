@@ -254,7 +254,9 @@ describe('the where-used hints', () => {
 describe('the instructions', () => {
   it('name the two analytics use cases to read first', () => {
     for (const setKind of ['core', 'compact'] as const) {
-      const lines = guidesProvider().instructionLines?.(setKind) ?? [];
+      const lines =
+        guidesProvider().instructionLines?.(setKind, { scriptRuns: true }) ??
+        [];
       const line = lines.find((each) => each.includes('usecase/'));
       assert.ok(line !== undefined);
       assert.ok(

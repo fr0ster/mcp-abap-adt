@@ -103,11 +103,17 @@ describe('the script library: what a view serves', () => {
     const empty = scriptLibraryProvider({ scripts: [], useTexts: {} });
     for (const setKind of ['core', 'compact'] as const) {
       const run = setKind === 'compact' ? 'HandlerScriptRun' : 'RunScript';
-      assert.deepEqual(empty.instructionLines?.(setKind), [
-        `The ready scripts of the library and their interfaces — what each does and returns, its args with their types and modes — are listed in ${run}'s description: run one by its script_uri with those args. \`ListResources\` with query \`library\` lists them too, with each group's catalog.`,
-      ]);
+      assert.deepEqual(
+        empty.instructionLines?.(setKind, { scriptRuns: true }),
+        [
+          `The ready scripts of the library and their interfaces — what each does and returns, its args with their types and modes — are listed in ${run}'s description: run one by its script_uri with those args. \`ListResources\` with query \`library\` lists them too, with each group's catalog.`,
+        ],
+      );
       // The shipped library holds the analysis chain: its line names it.
-      const lines = scriptLibraryProvider().instructionLines?.(setKind) ?? [];
+      const lines =
+        scriptLibraryProvider().instructionLines?.(setKind, {
+          scriptRuns: true,
+        }) ?? [];
       assert.equal(lines.length, 2);
       for (const piece of [
         'mcp-abap://library/analytics/corpus.js',

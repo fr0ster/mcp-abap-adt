@@ -698,29 +698,40 @@ export function guidesProvider(options: GuidesOptions = {}): ResourceProvider {
         : renderedOf(guide.name, guide.description, text);
     },
     entryUri: `${GUIDE_PREFIX}index`,
-    instructionLines: (setKind) => {
+    instructionLines: (setKind, scope) => {
       const run = setKind === 'compact' ? 'HandlerScriptRun' : 'RunScript';
       // Fixed at construction, before any access view: generic where a
       // tool may be denied ("where served"), naming pages that always
-      // exist beside the guides.
+      // exist beside the guides; no script, run or library where the
+      // model is served no run (owner, 2026-12-16), and under a profile
+      // its own page.
+      const scripts = scope.scriptRuns && library !== undefined;
+      const start =
+        scope.startPage === undefined
+          ? `read the use case of the task with ReadResource — ${GUIDE_PREFIX}usecase/analytics/explain-report (what a program does), ${GUIDE_PREFIX}usecase/analytics/change-impact (the impact of a change), the others in ${GUIDE_PREFIX}index —,`
+          : `read ${scope.startPage} with ReadResource — the page this server's tools were chosen for —,`;
       return [
-        `Start here, before any other tool call: read the use case of the task with ReadResource — ${GUIDE_PREFIX}usecase/analytics/explain-report (what a program does), ${GUIDE_PREFIX}usecase/analytics/change-impact (the impact of a change), the others in ${GUIDE_PREFIX}index —, even where you can call every tool yourself${
-          library === undefined
-            ? ''
-            : ', and for an analysis the catalog of ready scripts, mcp-abap://library/analytics'
-        }; then follow the use case's steps. Do not read a program's source whole before that.`,
+        `Start here, before any other tool call: ${start} even where you can call every tool yourself${
+          scripts
+            ? ', and for an analysis the catalog of ready scripts, mcp-abap://library/analytics'
+            : ''
+        }; then follow ${scope.startPage === undefined ? "the use case's" : "the page's"} steps. Do not read a program's source whole before that.`,
         `Guides: ${GUIDE_PREFIX}index lists them by layer — use cases for typical tasks, tool hints by object class, workarounds for what no tool does.`,
-        `Read ${GUIDE_PREFIX}scripts next: it names the way to work here, scripts (${run}) before direct tool calls.`,
+        ...(scope.scriptRuns
+          ? [
+              `Read ${GUIDE_PREFIX}scripts next: it names the way to work here, scripts (${run}) before direct tool calls.`,
+            ]
+          : []),
         `To find guidance: start from the use case nearest the task (FindGuide finds it from words of the task, where served; else ListResources with query); open only the tool hints that use case names; pick a tool with FindTool by action, object or use case, where served, or with ${GUIDE_PREFIX}tool-search${
-          library === undefined
-            ? ''
-            : '; the ready scripts are in the library catalogs, mcp-abap://library/<group>'
+          scripts
+            ? '; the ready scripts are in the library catalogs, mcp-abap://library/<group>'
+            : ''
         }.`,
-        ...(library === undefined
-          ? []
-          : [
+        ...(scripts
+          ? [
               'Run a chain of library scripts as one script of your own, where scripts may run scripts: it runs them in order by their URI, passes each URI on, and returns only a short summary and the URIs.',
-            ]),
+            ]
+          : []),
       ];
     },
   };

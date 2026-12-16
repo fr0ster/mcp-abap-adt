@@ -85,6 +85,19 @@ export interface ProvidedPrompt {
   ): PromptInstruction;
 }
 
+/**
+ * What the server's instructions may point to (owner, 2026-12-16: never a
+ * route or a tool for something switched off), known when the server is
+ * constructed: whether the model is served a script run, and, under a
+ * tool profile, the guide page the work starts from.
+ */
+export interface InstructionScope {
+  /** The model's run tool (`RunScript`, compact `HandlerScriptRun`) is served. */
+  readonly scriptRuns: boolean;
+  /** The guide page to start from (a profile's page); absent: the use cases in general. */
+  readonly startPage?: string | undefined;
+}
+
 /** A read-only source of resources under one URI prefix. */
 export interface ResourceProvider {
   /** Every URI this provider serves starts with it; no other provider's does. */
@@ -96,8 +109,14 @@ export interface ResourceProvider {
     uri: string,
     view: ProviderView,
   ): { readonly entry: ProviderEntry; readonly text: string } | undefined;
-  /** Lines this provider adds to the server's instructions for `setKind`. */
-  instructionLines?(setKind: ProviderSetKind): readonly string[];
+  /**
+   * Lines this provider adds to the server's instructions for `setKind`,
+   * naming only what `scope` says is served.
+   */
+  instructionLines?(
+    setKind: ProviderSetKind,
+    scope: InstructionScope,
+  ): readonly string[];
   /** Where this provider's guidance starts, named in the server's description. */
   readonly entryUri?: string;
   /**

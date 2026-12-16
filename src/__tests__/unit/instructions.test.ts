@@ -16,17 +16,30 @@ import {
 } from '@mcp-abap-adt/compact-readonly-entries';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { InMemoryScriptRuns } from '../../../script-runs/src/InMemoryScriptRuns';
+import { MemoryResourceStore } from '../../../server-runtime/src/resourceStore';
+import { parseDeniedEntry } from '../../lib/access/deniedActions';
 import { resetProcessLatchForTests } from '../../lib/activeTools';
 import { CompositeHandlersRegistry } from '../../lib/handlers/registry/CompositeHandlersRegistry';
 import { instructionsFor } from '../../lib/instructions';
 import type { ResourceProvider } from '../../lib/resources/providers';
 import type { ProviderSetKind } from '../../lib/resources/providerView';
+import { ScriptRunOwner } from '../../lib/scriptRuns/owner';
 import { compactToolSetOf, fullToolSet, registryOf } from '../../lib/toolSet';
 import {
   fakeProvider,
   GUIDE_INDEX_URI,
   ProviderServer,
 } from './resources/providerStand';
+import { fakeRunner } from './scriptRuns/runHarness';
+
+/** An owner of script runs: the instance serves the run tool its instructions name. */
+const owner = () =>
+  new ScriptRunOwner({
+    store: new InMemoryScriptRuns(),
+    runner: fakeRunner([]),
+    resources: new MemoryResourceStore(),
+  });
 
 afterEach(() => {
   resetProcessLatchForTests();
@@ -88,7 +101,7 @@ describe('instructions at initialize', () => {
 
   it('hold the opening line alone without a provider', async () => {
     const instructions = await instructionsOf(
-      new ProviderServer({ registry: coreRegistry() }),
+      new ProviderServer({ registry: coreRegistry(), owner: owner() }),
     );
     assert.equal(instructions, instructionsFor('core', []));
     assert.equal(instructions.includes('\n'), false);
@@ -96,7 +109,11 @@ describe('instructions at initialize', () => {
 
   it('name RunScript on core and HandlerScriptRun on compact', async () => {
     const core = await instructionsOf(
-      new ProviderServer({ registry: coreRegistry(), toolSetKind: 'core' }),
+      new ProviderServer({
+        registry: coreRegistry(),
+        toolSetKind: 'core',
+        owner: owner(),
+      }),
     );
     assert.ok(core.includes('RunScript'), core);
     assert.equal(core.includes('HandlerScriptRun'), false);
@@ -106,6 +123,7 @@ describe('instructions at initialize', () => {
         registry: compactRegistry(),
         toolSetKind: 'compact',
         providers: [provider],
+        owner: owner(),
       }),
     );
     const opening = compact.split('\n')[0] ?? '';
@@ -122,6 +140,7 @@ describe('instructions at initialize', () => {
       registry: coreRegistry(),
       toolSetKind: 'compact',
       providers: [provider],
+      owner: owner(),
     });
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: 'view', version: '1.0.0' });
@@ -136,12 +155,30 @@ describe('instructions at initialize', () => {
     assert.equal(provider.views.at(-1)?.setKind, 'compact');
   });
 
+  it('name no run where the model is served none: no owner, or the run tool denied (owner, 2026-12-16)', async () => {
+    const without = await instructionsOf(
+      new ProviderServer({ registry: coreRegistry() }),
+    );
+    assert.equal(without.includes('RunScript'), false, without);
+    assert.equal(without, instructionsFor('core', [], { scriptRuns: false }));
+    const denied = await instructionsOf(
+      new ProviderServer({
+        registry: registryOf(fullToolSet, 'stdio', { dataTools: false }, [
+          parseDeniedEntry('RunScript', 'test'),
+        ]),
+        owner: owner(),
+      }),
+    );
+    assert.equal(denied.includes('RunScript'), false, denied);
+  });
+
   it('take compact from the script-run tools the host states, without a kind', async () => {
     const instructions = await instructionsOf(
       new ProviderServer({
         // A registry that declares no family.
         registry: new CompositeHandlersRegistry([]),
         scriptRunTools: { tools: 'compact', scope: 'all' },
+        owner: owner(),
       }),
     );
     assert.equal(instructions, instructionsFor('compact', []));

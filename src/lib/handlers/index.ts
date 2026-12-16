@@ -81,6 +81,7 @@ export * from './interfaces.js';
 // Registry implementations
 export {
   CompositeHandlersRegistry,
+  modelRunServed,
   toolSetKindOf,
 } from './registry/CompositeHandlersRegistry.js';
 export {

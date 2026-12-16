@@ -265,6 +265,7 @@ import {
 } from '../lib/resources/native.js';
 import { type ResourceTools, resourceTools } from '../lib/resources/port.js';
 import type {
+  InstructionScope,
   ProvidedPrompt,
   ResourceProvider,
 } from '../lib/resources/providers.js';
@@ -1196,6 +1197,14 @@ export abstract class BaseMcpServer extends McpServer {
      */
     toolPrompts?: boolean | undefined;
     /**
+     * What the instructions may point to, fixed at construction (owner,
+     * 2026-12-16: never a route or a tool for something switched off):
+     * whether the model is served a script run, and a tool profile's start
+     * page. Absent: a run is named where the instance has an owner of
+     * script runs (`scriptRunOwner`), no start page.
+     */
+    instructionScope?: InstructionScope | undefined;
+    /**
      * The first birth a tool call makes takes up the destination's one
      * leftover session (stdio's `--deferred-logon --restore-session`).
      * Default `false`: such a birth is a logon.
@@ -1250,6 +1259,9 @@ export abstract class BaseMcpServer extends McpServer {
     const instructions = instructionsFor(
       setKind,
       options.resourceProviders ?? [],
+      options.instructionScope ?? {
+        scriptRuns: options.scriptRunOwner !== undefined,
+      },
     );
     super(serverInfo, { instructions });
     this.serverInfo = serverInfo;

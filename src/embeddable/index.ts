@@ -240,6 +240,7 @@ export {
   resourceTools,
 } from '../lib/resources/port.js';
 export {
+  type InstructionScope,
   matchesQuery,
   type PromptKit,
   type ProvidedPrompt,

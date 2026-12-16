@@ -24,6 +24,7 @@ import {
   InstanceBatch,
   InstanceEnvelopes,
   type InstanceReadBuffer,
+  type InstructionScope,
   type LineMatchStrategy,
   type ProtocolOption,
   type ReadBufferSettings,
@@ -36,6 +37,7 @@ import {
 } from '@mcp-abap-adt/lib/embeddable';
 import {
   type IHandlersRegistry,
+  modelRunServed,
   type SapEnvironment,
   toolSetKindOf,
 } from '@mcp-abap-adt/lib/handlers';
@@ -278,6 +280,11 @@ export interface StreamableHttpServerOptions {
    */
   toolPrompts?: boolean | undefined;
   /**
+   * `--profile`: the guide page every instance's instructions start from
+   * (the profile's). Absent: the use cases in general.
+   */
+  startPage?: string | undefined;
+  /**
    * `--protocol` (spec §7.8): `auto` (absent) serves the 2026-07-28 era
    * beside the legacy one, per POST (`postEraOf`); `legacy` serves every
    * POST as 26.5 did — a 2026-07-28 request meets the SDK transport's own
@@ -436,6 +443,8 @@ export class StreamableHttpServer extends BaseMcpServer {
     | undefined;
   /** Whether every instance lists the operation prompts (`toolPrompts`). */
   private readonly instanceToolPrompts: boolean;
+  /** The guide page the instructions start from (`startPage`). */
+  private readonly instanceStartPage: string | undefined;
   private readonly batchSettings:
     | { keepRawParts: boolean; openEnvelopes?: number | undefined }
     | undefined;
@@ -500,6 +509,7 @@ export class StreamableHttpServer extends BaseMcpServer {
     this.sqlLineBreak = opts?.sqlLineBreak;
     this.instanceResourceProviders = opts?.resourceProviders;
     this.instanceToolPrompts = opts?.toolPrompts === true;
+    this.instanceStartPage = opts?.startPage;
     this.batchSettings =
       opts?.batch === undefined
         ? undefined
@@ -1059,6 +1069,7 @@ export class StreamableHttpServer extends BaseMcpServer {
           adtHeaderPairs?: AdtHeaderPairs;
           resourceProviders?: readonly ResourceProvider[];
           toolPrompts: boolean;
+          instructionScope: InstructionScope;
           toolSetKind?: 'core' | 'compact';
         },
       ) {
@@ -1197,6 +1208,14 @@ export class StreamableHttpServer extends BaseMcpServer {
           resourceProviders: this.instanceResourceProviders,
         }),
         toolPrompts: this.instanceToolPrompts,
+        // The instructions name a run only where the model is served one,
+        // and a profile's page where one is served.
+        instructionScope: {
+          scriptRuns:
+            this.instanceScriptRunOwner !== undefined &&
+            modelRunServed(this.handlersRegistry),
+          startPage: this.instanceStartPage,
+        },
         ...(toolSetKind !== undefined && { toolSetKind }),
       },
     );

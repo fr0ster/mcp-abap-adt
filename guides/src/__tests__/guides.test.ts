@@ -445,7 +445,8 @@ describe('fixed words name a tool only where the caller has it', () => {
 describe('the instruction lines', () => {
   it('name the index, its layers and the scripts guide', () => {
     for (const setKind of ['core', 'compact'] as const) {
-      const lines = provider.instructionLines?.(setKind) ?? [];
+      const lines =
+        provider.instructionLines?.(setKind, { scriptRuns: true }) ?? [];
       assert.equal(lines.length, 5);
       assert.ok(
         lines[0]?.startsWith('Start here, before any other tool call:'),

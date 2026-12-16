@@ -6,7 +6,10 @@
  * tools are registered: what a server actually offers, the model reads in
  * the guides. No tool list.
  */
-import type { ResourceProvider } from './resources/providers.js';
+import type {
+  InstructionScope,
+  ResourceProvider,
+} from './resources/providers.js';
 import { type ProviderSetKind, runToolOf } from './resources/providerView.js';
 
 /**
@@ -14,8 +17,16 @@ import { type ProviderSetKind, runToolOf } from './resources/providerView.js';
  * that a script runs by its URI, and that a run's answer names the SAP
  * system (its id, `system`).
  */
-function openingLine(setKind: ProviderSetKind): string {
-  return `Resources: ListResources lists them (its query keeps those whose URI or description holds every word), ReadResource reads one; ${runToolOf(setKind)} runs a script by its URI (script_uri) without its code being read, and its answer names the SAP system the run reached (system: its id).`;
+function openingLine(
+  setKind: ProviderSetKind,
+  scope: InstructionScope,
+): string {
+  const resources =
+    'Resources: ListResources lists them (its query keeps those whose URI or description holds every word), ReadResource reads one';
+  // No run tool served: no word of a run (owner, 2026-12-16).
+  return scope.scriptRuns
+    ? `${resources}; ${runToolOf(setKind)} runs a script by its URI (script_uri) without its code being read, and its answer names the SAP system the run reached (system: its id).`
+    : `${resources}.`;
 }
 
 /**
@@ -38,19 +49,22 @@ export function serverDescriptionFor(
 
 /**
  * The instructions of a server whose tools are of `setKind` and that
- * serves `providers`: the fixed opening line, then each provider's
- * `instructionLines(setKind)` in the providers' order, one per line. A
+ * serves `providers`: the opening line, then each provider's
+ * `instructionLines(setKind, scope)` in the providers' order, one per
+ * line. `scope` says what may be named: no run where the model is served
+ * none, and a profile's start page (default: a script run is served). A
  * `BaseMcpServer` sends it itself; an embedder with its own `McpServer`
  * passes it as `instructions` to that server's constructor.
  */
 export function instructionsFor(
   setKind: ProviderSetKind,
   providers: readonly ResourceProvider[],
+  scope: InstructionScope = { scriptRuns: true },
 ): string {
   return [
-    openingLine(setKind),
+    openingLine(setKind, scope),
     ...providers.flatMap(
-      (provider) => provider.instructionLines?.(setKind) ?? [],
+      (provider) => provider.instructionLines?.(setKind, scope) ?? [],
     ),
   ].join('\n');
 }

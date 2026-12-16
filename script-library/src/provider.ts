@@ -169,21 +169,25 @@ export function scriptLibraryProvider(
           header: script.header.script,
         })),
       ),
-    instructionLines: (setKind) => [
-      `The ready scripts of the library and their interfaces — what each does and returns, its args with their types and modes — are listed in ${runToolOf(setKind)}'s description: run one by its script_uri with those args. \`ListResources\` with query \`library\` lists them too, with each group's catalog.`,
-      // The analysis chain, where the library holds its scripts for the set.
-      ...(ANALYSIS_CHAIN.every((name) =>
-        scripts.some(
-          (script) =>
-            script.group === 'analytics' &&
-            script.name === name &&
-            script.set === setKind,
-        ),
-      )
-        ? [
-            `An analysis starts with the analytics scripts, which read the code once into resources: ${LIBRARY_PREFIX}analytics/corpus.js from the object as its \`root\`, then call-graph.js and dependency-graph.js on the corpus index, then excerpt.js for the lines that prove each claim; their arguments are in ${runToolOf(setKind)}'s description. Read what their answers name instead of reading the same code again.`,
-          ]
-        : []),
-    ],
+    // No run tool served: nothing of the library to name (owner, 2026-12-16).
+    instructionLines: (setKind, scope) =>
+      !scope.scriptRuns
+        ? []
+        : [
+            `The ready scripts of the library and their interfaces — what each does and returns, its args with their types and modes — are listed in ${runToolOf(setKind)}'s description: run one by its script_uri with those args. \`ListResources\` with query \`library\` lists them too, with each group's catalog.`,
+            // The analysis chain, where the library holds its scripts for the set.
+            ...(ANALYSIS_CHAIN.every((name) =>
+              scripts.some(
+                (script) =>
+                  script.group === 'analytics' &&
+                  script.name === name &&
+                  script.set === setKind,
+              ),
+            )
+              ? [
+                  `An analysis starts with the analytics scripts, which read the code once into resources: ${LIBRARY_PREFIX}analytics/corpus.js from the object as its \`root\`, then call-graph.js and dependency-graph.js on the corpus index, then excerpt.js for the lines that prove each claim; their arguments are in ${runToolOf(setKind)}'s description. Read what their answers name instead of reading the same code again.`,
+                ]
+              : []),
+          ],
   };
 }

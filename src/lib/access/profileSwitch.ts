@@ -114,14 +114,26 @@ export function chooseProfileText(
 /**
  * The tool's description: what it does, and the profiles it takes; the
  * `choose-profile` prompt named only where it is served (`prompt`: owner,
- * 2026-12-16 — never a route to something switched off).
+ * 2026-12-16 — never a route to something switched off); on Streamable
+ * HTTP (`routes.longSession`) that the client's own list stays the start's,
+ * the script route named only where the model has the run tool.
  */
 export function useProfileDescription(
   names: readonly string[],
   prompt: boolean,
+  routes: SwitchRoutes,
 ): string {
+  const reached =
+    routes.runTool === undefined
+      ? 'a client that calls tools by name'
+      : "a script's mcp.call, or a client that calls tools by name";
   return [
     "Switch the tools you are served to one named tool profile (a use case or workaround of the guides): the tools of that profile become available and the others of this server are hidden, within what this server's configuration allows. Answers the tools served now.",
+    ...(routes.longSession
+      ? [
+          `On Streamable HTTP the switch belongs to a long session and your client's own tool list stays as it was at the start: the switched tools are reached by calls that carry that session's state_handle (${reached}); for other clients, start the server with --profile <name>.`,
+        ]
+      : []),
     prompt
       ? 'Agree the profile with the user first (the choose-profile prompt).'
       : 'Agree the profile with the user first.',
@@ -142,6 +154,12 @@ export interface SwitchRoutes {
   readonly runTool: string | undefined;
   /** Whether the model is served `FindTool`, which follows the switch. */
   readonly findTool: boolean;
+  /**
+   * Streamable HTTP: the switch is the long session's, and the client's
+   * own tool list stays the start's — measured 2026-12-16, no client sends
+   * `x-mcp-state-handle` on its `tools/list` or its listen (owner, round 4).
+   */
+  readonly longSession: boolean;
 }
 
 /**
@@ -157,6 +175,7 @@ export function notReloadedWords(
 ): string {
   const option =
     profile === undefined ? '--profile <name>' : `--profile ${profile}`;
+  if (routes.longSession) return longSessionWords(option, routes);
   const remedy =
     routes.runTool === undefined
       ? `start the server with ${option}`
@@ -165,6 +184,29 @@ export function notReloadedWords(
     `If these tools are not among your tools, your client did not reload its tool list: ${remedy}.`,
     ...(routes.findTool
       ? ['FindTool follows the switch: use it to see the tools served now.']
+      : []),
+  ].join(' ');
+}
+
+/**
+ * The words of a switch on Streamable HTTP (owner, 2026-12-16, after the
+ * client probe): the client's own tool list stays the start's; the
+ * switched tools are reached by calls that carry this long session's
+ * `state_handle` — from a script with `mcp.call` where the model is served
+ * a run tool, or by a client that calls tools by name —, else the profile
+ * is given at the start.
+ */
+function longSessionWords(option: string, routes: SwitchRoutes): string {
+  const script =
+    routes.runTool === undefined
+      ? ''
+      : `from a script with mcp.call (${routes.runTool} with this state_handle: a script reaches every tool this server was started with), or `;
+  return [
+    `On Streamable HTTP your client's own tool list stays as it was at the start: the switched tools are reached by calls that carry this long session's state_handle — ${script}by a client that calls tools by name with the state_handle argument (some clients do; others call only what their own list shows). For a client of the second kind, start the server with ${option}.`,
+    ...(routes.findTool
+      ? [
+          'FindTool, called with this state_handle, follows the switch: use it to see the tools served now.',
+        ]
       : []),
   ].join(' ');
 }

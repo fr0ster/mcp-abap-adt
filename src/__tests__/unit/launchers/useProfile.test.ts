@@ -62,6 +62,7 @@ import { StdioServer } from '../../../../server-runtime/src/stdio/StdioServer';
 import {
   CHOOSE_PROFILE,
   chooseProfileText,
+  notReloadedWords,
   switchNeedsLongSessionWords,
   USE_PROFILE,
   useProfileDescription,
@@ -628,8 +629,30 @@ describe('UseProfile on stdio (core)', () => {
 
 describe('UseProfile names only what is served', () => {
   it('its description names choose-profile only where that prompt is served', async () => {
-    const withPrompt = useProfileDescription([SMALL, BIG], true);
-    const without = useProfileDescription([SMALL, BIG], false);
+    const stdio = { runTool: 'RunScript', findTool: true, longSession: false };
+    const withPrompt = useProfileDescription([SMALL, BIG], true, stdio);
+    const without = useProfileDescription([SMALL, BIG], false, stdio);
+    // stdio: nothing of Streamable HTTP in it.
+    assert.equal(withPrompt.includes('Streamable HTTP'), false);
+    // Streamable HTTP: the client's list stays; the script route only
+    // where the model has the run tool.
+    const http = useProfileDescription([SMALL, BIG], true, {
+      ...stdio,
+      longSession: true,
+    });
+    assert.ok(
+      http.includes(
+        "On Streamable HTTP the switch belongs to a long session and your client's own tool list stays as it was at the start",
+      ),
+    );
+    assert.ok(http.includes("a script's mcp.call"));
+    const httpNoRun = useProfileDescription([SMALL, BIG], true, {
+      runTool: undefined,
+      findTool: false,
+      longSession: true,
+    });
+    assert.equal(httpNoRun.includes('mcp.call'), false);
+    assert.ok(httpNoRun.includes('a client that calls tools by name'));
     assert.ok(withPrompt.includes('(the choose-profile prompt)'));
     assert.equal(without.includes('choose-profile'), false);
     assert.ok(without.includes(`Profiles: ${SMALL}, ${BIG}.`));
@@ -640,6 +663,12 @@ describe('UseProfile names only what is served', () => {
         (each) => each.name === USE_PROFILE,
       );
       assert.ok(tool?.description?.includes('(the choose-profile prompt)'));
+      // stdio's text names nothing of Streamable HTTP.
+      assert.equal(tool?.description?.includes('Streamable HTTP'), false);
+      assert.equal(
+        (await chooseProfile(server.client)).includes('Streamable HTTP'),
+        false,
+      );
     } finally {
       await server.stop();
     }
@@ -732,7 +761,7 @@ describe('choose-profile', () => {
               ? undefined
               : `purpose of ${name}`,
       },
-      { runTool: 'RunScript', findTool: true },
+      { runTool: 'RunScript', findTool: true, longSession: false },
     );
     assert.deepEqual(listedProfiles(text), [
       'analytics/explain-report',
@@ -1124,6 +1153,53 @@ describe('UseProfile on every Streamable HTTP set: the long session’s', () => 
         });
         assert.notEqual(switched.isError, true, textOf(switched));
         const answer = SwitchAnswer.parse(JSON.parse(textOf(switched)));
+        // On HTTP the words say the client's own list stays the start's;
+        // the script route only where the model has a run tool.
+        const runTool = listed.includes('RunScript')
+          ? 'RunScript'
+          : listed.includes('HandlerScriptRun')
+            ? 'HandlerScriptRun'
+            : undefined;
+        assert.equal(
+          answer.if_not_offered,
+          notReloadedWords(target, {
+            runTool,
+            findTool: listed.includes('FindTool'),
+            longSession: true,
+          }),
+        );
+        assert.ok(
+          answer.if_not_offered.startsWith(
+            "On Streamable HTTP your client's own tool list stays as it was at the start",
+          ),
+        );
+        assert.equal(
+          answer.if_not_offered.includes('mcp.call'),
+          runTool !== undefined,
+        );
+        const useProfileTool = atStart.find(
+          (tool) => tool.name === USE_PROFILE,
+        );
+        assert.ok(useProfileTool?.description?.includes('On Streamable HTTP'));
+        const choose = z
+          .object({
+            messages: z.array(
+              z.object({ content: z.object({ text: z.string() }) }),
+            ),
+          })
+          .parse(
+            resultIn(
+              await posted(server.url, 'prompts/get', {
+                name: CHOOSE_PROFILE,
+              }),
+            ),
+          ).messages[0]?.content.text;
+        assert.ok(
+          choose?.includes(
+            "On Streamable HTTP your client's own tool list stays as it was at the start",
+          ),
+          choose,
+        );
         const inA = await httpTools(server.url, a);
         assert.deepEqual(
           [...answer.tools].sort(),

@@ -3180,6 +3180,7 @@ export abstract class BaseMcpServer extends McpServer {
     const description = useProfileDescription(
       profiles.names,
       this.promptsServed,
+      this.switchRoutes(),
     );
     const name = z.enum([first, ...others]).describe(USE_PROFILE_NAME_WORDS);
     if (this.stateHandleArgument) {
@@ -3359,6 +3360,8 @@ export abstract class BaseMcpServer extends McpServer {
           (name) => startsScriptRun(name) && !startsScriptRuns(name),
         ) ?? names.find((name) => startsScriptRun(name)),
       findTool: names.includes(FIND_TOOL),
+      // Streamable HTTP: the long session's switch, the client's list kept.
+      longSession: this.stateHandleArgument,
     };
   }
 

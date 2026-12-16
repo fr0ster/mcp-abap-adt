@@ -7,9 +7,13 @@
  * - **The era.** `first-request` (stdio): unpinned until the first request
  *   that decides — `initialize` pins legacy; `server/discover`, or a
  *   request whose `_meta` claims `2026-07-28`, pins modern. A request that
- *   decides nothing (no claim) is passed as it is, nothing pinned.
- *   `modern` (an HTTP modern POST): modern from the start. The instance
- *   is told the era once, at the pin (`setRequestEra`).
+ *   decides nothing (no claim) is passed as it is, nothing pinned. An
+ *   `initialize` after a modern pin is a client that fell back to an
+ *   earlier era (its `server/discover` probe gave up): the connection is
+ *   pinned again, legacy, so its notifications reach it (owner,
+ *   2026-12-16) — the modern bookkeeping dropped, a held answer sent.
+ *   `modern` (an HTTP modern POST): modern from the start, never re-pinned.
+ *   The instance is told the era at each pin (`setRequestEra`).
  * - **Legacy, and unpinned:** every message passes as the same object,
  *   both ways — byte for byte what the SDK sends without the shim.
  * - **Modern:** a request claiming another version is answered `-32022`;
@@ -137,6 +141,8 @@ export class ModernEraShim implements Transport {
   /** The transport the shim decorates: what it reads from and writes to. */
   readonly inner: Transport;
   readonly #target: ShimTarget;
+  /** Whether the first request pins the era (stdio): only then may an `initialize` pin it again. */
+  readonly #firstRequest: boolean;
   #era: ProtocolEra | undefined;
   /** The modern requests passed to the SDK, by id: the method each answer is stamped for. */
   readonly #modernRequests = new Map<RequestId, string>();
@@ -179,6 +185,7 @@ export class ModernEraShim implements Transport {
     this.inner = inner;
     this.#target = options.target;
     this.#onTaskCreated = options.onTaskCreated;
+    this.#firstRequest = options.era === 'first-request';
     if (options.era === 'modern') this.#pin('modern');
     inner.onclose = () => {
       this.#onclose?.();
@@ -335,6 +342,14 @@ export class ModernEraShim implements Transport {
       this.#pass(message, extra);
       return;
     }
+    if (
+      this.#era === 'modern' &&
+      this.#firstRequest &&
+      message.method === 'initialize'
+    ) {
+      this.#fallBack(message, extra);
+      return;
+    }
     const claimed = claimedVersion(message.params);
     if (claimed !== undefined && claimed !== MODERN_PROTOCOL_VERSION) {
       this.#answerError(message.id, unsupportedVersionError(claimed));
@@ -445,6 +460,25 @@ export class ModernEraShim implements Transport {
     const held = [...this.#held.values()];
     this.#held.clear();
     for (const each of held) await this.inner.send(each.message, each.options);
+  }
+
+  /**
+   * An `initialize` on a connection pinned modern (stdio): the client fell
+   * back to an earlier era. Every held answer is sent, the modern records
+   * and open listens dropped (a legacy client reads notifications as they
+   * come), the connection pinned legacy, and the `initialize` passed on.
+   */
+  #fallBack(message: JSONRPCRequest, extra?: MessageExtraInfo): void {
+    this.#relistExpected = false;
+    void this.#release().catch(() => {
+      this.#onerror?.(new Error(UNSENT_ANSWER_WORDS));
+    });
+    this.#modernRequests.clear();
+    this.#taskCalls.clear();
+    this.#switchCalls.clear();
+    this.#listens.clear();
+    this.#pin('legacy');
+    this.#pass(message, extra);
   }
 
   /** A cancelled request's record dropped: its id is answered no more as recorded. */

@@ -85,7 +85,10 @@ function spying(server: ShimTarget): {
  * An inspection-only server behind the shim (`shimmed`) or bare, and its
  * raw client; `close` ends both.
  */
-async function connected(shimmed: boolean) {
+async function connected(
+  shimmed: boolean,
+  era: 'first-request' | 'modern' = 'first-request',
+) {
   const server = inspectionServer();
   const spy = spying(server);
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
@@ -95,7 +98,7 @@ async function connected(shimmed: boolean) {
     undefined,
     shimmed
       ? new ModernEraShim(serverSide, {
-          era: 'first-request',
+          era,
           target: spy.target,
         })
       : serverSide,
@@ -171,7 +174,7 @@ describe('the era pinned by initialize', () => {
 });
 
 describe('the modern era', () => {
-  it('server/discover pins modern', async () => {
+  it('server/discover pins modern, and alone keeps it modern', async () => {
     const side = await connected(true);
     try {
       const discovery: ServerDiscovery = side.server.discovery();
@@ -185,15 +188,66 @@ describe('the modern era', () => {
         cacheScope: 'private',
         _meta: { [SERVER_INFO_META]: discovery.serverInfo },
       });
-      // A later initialize goes to the SDK as it is; the era stays modern.
-      const initialized = resultOf(
-        await side.client.request('initialize', INITIALIZE),
-      );
-      assert.equal(initialized.protocolVersion, '2025-06-18');
       const listed = resultOf(await side.client.request('tools/list'));
       assert.equal(listed.resultType, 'complete');
       const again = resultOf(await side.client.request('server/discover'));
       assert.deepEqual(again.supportedVersions, [MODERN]);
+      // A notification travels only on a listen: none is open.
+      await side.server.server.notification({
+        method: 'notifications/tools/list_changed',
+      });
+      await side.client.request('tools/list');
+      assert.equal(
+        side.client.received.some(
+          (m) =>
+            'method' in m && m.method === 'notifications/tools/list_changed',
+        ),
+        false,
+      );
+      assert.deepEqual(side.eras, ['modern']);
+    } finally {
+      await side.close();
+    }
+  });
+
+  it('an initialize after server/discover (the client fell back) pins legacy again: its notifications reach it', async () => {
+    const side = await connected(true);
+    try {
+      await side.client.request('server/discover');
+      const initialized = resultOf(
+        await side.client.request('initialize', INITIALIZE),
+      );
+      assert.equal(initialized.protocolVersion, '2025-06-18');
+      assert.deepEqual(side.eras, ['modern', 'legacy']);
+      await side.client.notify('notifications/initialized');
+      // Legacy: the SDK's answer as it is, never stamped.
+      const listed = resultOf(await side.client.request('tools/list'));
+      assert.equal('resultType' in listed, false);
+      await side.server.server.notification({
+        method: 'notifications/tools/list_changed',
+      });
+      await side.client.request('tools/list');
+      assert.ok(
+        side.client.received.some(
+          (m) =>
+            'method' in m && m.method === 'notifications/tools/list_changed',
+        ),
+      );
+      // Legacy from now on: server/discover is no method of it.
+      const discover = await side.client.request('server/discover');
+      assert.equal(errorOf(discover).code, -32601);
+    } finally {
+      await side.close();
+    }
+  });
+
+  it('modern from the start (an HTTP modern POST): an initialize pins nothing again', async () => {
+    const side = await connected(true, 'modern');
+    try {
+      await side.client.request('initialize', INITIALIZE);
+      assert.deepEqual(side.eras, ['modern']);
+      const listed = resultOf(await side.client.request('tools/list'));
+      assert.equal(listed.resultType, 'complete');
     } finally {
       await side.close();
     }

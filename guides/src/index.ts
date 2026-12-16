@@ -25,6 +25,12 @@ export {
 export { scriptsGuide } from './hint.js';
 export type { Link, Page, SetText, Step, ToolNames } from './pages.js';
 export {
+  type ProfileGrants,
+  profilePromptNames,
+  SHIPPED_PROFILE_NAMES,
+  shippedProfiles,
+} from './profiles.js';
+export {
   PROMPT_ROWS,
   type PromptArgument,
   type PromptRow,

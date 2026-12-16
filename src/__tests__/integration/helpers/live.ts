@@ -654,11 +654,14 @@ export function throughServer(
     // read here, on the suite's own runner.
     const stated =
       typeof restriction === 'function' ? await restriction() : restriction;
+    // The server stands for the stdio binary a hard-mode run launches: the
+    // instance is its own long session, so a call that creates state
+    // (`background: true`) runs without a `SessionOpen`, as it does there.
     const server = await inProcessServer(
       base.system,
       { injected: base.connection() },
       undefined,
-      stated,
+      { ...stated, longSession: 'instance' },
     );
     ownRuns = () => server.runsEnded();
     serverRuns = ownRuns;

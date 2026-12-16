@@ -128,6 +128,14 @@ export interface ServerRestriction {
    * listed.
    */
   readonly resourceProviders?: readonly ResourceProvider[] | undefined;
+  /**
+   * `instance`: the server is its own long session, as a stdio binary's
+   * process is — no `LongSession` given, so its session key is minted at its
+   * start and a call that creates state (`background: true`, a script run)
+   * runs without a `SessionOpen`. Absent: a Streamable HTTP instance, whose
+   * state lives only inside a long session opened with `SessionOpen`.
+   */
+  readonly longSession?: 'instance' | undefined;
 }
 
 export interface PinServer {
@@ -451,7 +459,9 @@ export async function inProcessServer(
     envelopes: new InstanceEnvelopes({ keepRawParts: false }),
     backgroundRuns: runs,
     leftoverSessions,
-    longSession: new LongSession(),
+    ...(restriction.longSession === 'instance'
+      ? {}
+      : { longSession: new LongSession() }),
     ...(scriptRunOwner !== undefined ? { scriptRunOwner } : {}),
     ...(restriction.accessChecks !== undefined
       ? { accessChecks: restriction.accessChecks }

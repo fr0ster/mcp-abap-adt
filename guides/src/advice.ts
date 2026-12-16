@@ -1,8 +1,10 @@
 /**
- * The tool hints' advice (owner, 2026-12-13): one line per tool, only where
- * there is something the tool's schema and description do not say — what
- * it is for, when another tool serves better, how to save tokens, its
- * pitfalls. Never a description sentence: the model has those from
+ * The tool hints' advice (owner, 2026-12-13; its method 2026-12-16): one
+ * line per tool, only where there is something the tool's schema and
+ * description do not say — what it answers and how large that is next to
+ * the source, its pitfalls. A line gives no order of calls and promises no
+ * cheapest read: which tool a step takes is its use case's (owner,
+ * 2026-12-16). Never a description sentence: the model has those from
  * `tools/list`. Each fact is the handler code's:
  *
  * - the `Get<Type>` source reads answer the whole current source;
@@ -39,14 +41,14 @@ export interface Advice {
   readonly scripts?: readonly string[];
 }
 
-const OUTLINE_FIRST = (whole: string): Advice => ({
-  text: `Reads the whole ${whole}. To save tokens, read its outline (\`GetObjectOutline\`) and then only the parts you need (\`GetSourcePart\`).`,
-  names: ['GetObjectOutline', 'GetSourcePart'],
-});
-
 const WHOLE_UPDATE: Advice = {
   text: 'Replaces the whole source: for a change to one method or range, `UpdateSourcePart` sends only the diff.',
   names: ['UpdateSourcePart'],
+};
+
+const WHOLE_BESIDE_PARTIAL: Advice = {
+  text: 'Answers a whole source, as large as it; `HandlerGetPartial` answers its structure or chosen parts.',
+  names: ['HandlerGetPartial'],
 };
 
 const ASYNC_TEST_RUN: Advice = {
@@ -56,27 +58,34 @@ const ASYNC_TEST_RUN: Advice = {
 
 export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
   // Core: reading source.
-  GetClass: OUTLINE_FIRST('class source, its local parts excluded'),
-  GetInterface: OUTLINE_FIRST('interface'),
-  GetProgram: OUTLINE_FIRST('program source, its includes excluded'),
-  GetInclude: OUTLINE_FIRST('include'),
+  GetClass: {
+    text: 'Answers the whole class source, its local parts excluded: as large as that source.',
+  },
+  GetInterface: {
+    text: 'Answers the whole interface source: as large as it.',
+  },
+  GetProgram: {
+    text: 'Answers the program’s own source, as large as it; its includes are read on their own.',
+  },
+  GetInclude: {
+    text: 'Answers the whole include source: as large as it.',
+  },
   GetFunctionModule: {
-    text: 'Reads the whole module with its signature; for a function group, read its outline (`GetObjectOutline`) and then only the modules you need (`GetSourcePart`).',
-    names: ['GetObjectOutline', 'GetSourcePart'],
+    text: 'Answers the whole module with its signature, as large as its source; the group’s global data is in the group’s includes.',
   },
   GetObjectOutline: {
-    text: 'The cheapest first read of a class, interface, program, include or function group: start with view `kinds` (counts by type and include) or the default outline, then list only the types you need with view `parts` and `element_types`, `element_name` or `parent`, and read those parts (`GetSourcePart`). A view answers terse at every `detail`; `medium` on the default outline answers it whole.',
+    text: 'Answers an object’s structure, by view: `kinds` the counts of its elements by type and include, small whatever the object’s size; the default outline the elements it defines, growing with their number; `parts` the chosen elements with their interfaces and the addresses `GetSourcePart` reads — for a large program without a filter about as large as its source. A view answers terse at every `detail`; `medium` on the default outline answers it whole.',
     names: ['GetSourcePart'],
     property: 'view',
   },
   GetSourcePart: {
-    text: 'Name every part a step needs in one call instead of one read per part.',
+    text: 'Answers the named parts alone, each as large as its source; name every part a step needs in one call.',
   },
   GetIncludesList: {
-    text: 'Read it before the includes, to read only the ones that matter.',
+    text: 'Answers the include names alone, no source: small.',
   },
   GetMainPrograms: {
-    text: 'An include is checked in the context of a main program: find the one that matters here first.',
+    text: 'Answers an include’s main programs by name: small. An include is checked in the context of a main program.',
   },
   // Core: changing source.
   UpdateClass: WHOLE_UPDATE,
@@ -95,7 +104,7 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
   },
   // Core: packages and search.
   GetPackageContents: {
-    text: 'One level unless asked for subpackages: cheaper than the whole tree (`GetPackageTree`).',
+    text: 'One level unless asked for subpackages: smaller than the whole tree (`GetPackageTree`).',
     names: ['GetPackageTree'],
   },
   GetPackageTree: {
@@ -151,7 +160,7 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
     text: 'Takes no selection values: a report that needs them runs through a helper class (the helper-class workaround).',
   },
   RuntimeAnalyzeProfilerTrace: {
-    text: 'Read the ranked view first; the raw trace data (`RuntimeGetProfilerTraceData`) is larger.',
+    text: 'Answers a ranked view of a trace: small next to the raw trace data (`RuntimeGetProfilerTraceData`), which grows with the run.',
     names: ['RuntimeGetProfilerTraceData'],
   },
   RuntimeListFeeds: {
@@ -173,12 +182,14 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
   },
 
   // Compact.
-  HandlerGet: {
-    text: 'Reads a whole source: for a class, interface, program, include or function group, read its structure with `HandlerGetPartial` first and then only the parts you need.',
-    names: ['HandlerGetPartial'],
-  },
+  // The whole read beside the partial one: only where the partial read
+  // serves the group's objects (sources), never on cds, ddic or rap.
+  'class-interface:HandlerGet': WHOLE_BESIDE_PARTIAL,
+  'program-include:HandlerGet': WHOLE_BESIDE_PARTIAL,
+  'function:HandlerGet': WHOLE_BESIDE_PARTIAL,
   HandlerGetPartial: {
-    text: 'The cheapest first read: the structure, then only the methods or parts you need, several in one call.',
+    text: 'Answers an object’s structure or chosen parts, several in one call: view `kinds` the counts of its elements by type and include, small whatever the object’s size; view `index` the elements’ names and addresses, growing with their number; view `parts` the elements with their interfaces — for a large program without a filter about as large as its source; a part read each part as large as its source.',
+    property: 'view',
   },
   HandlerUpdate: {
     text: 'Replaces the whole source: for a change to one method or range, `HandlerUpdatePartial` sends less.',

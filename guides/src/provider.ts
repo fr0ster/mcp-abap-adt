@@ -366,7 +366,7 @@ function findingLines(
     );
     if (hints) {
       items.push(
-        'From the use case, open only the tool hints of the groups it names, not every group.',
+        'A use case names the tools of its steps; the tool hints it links say how each object class is built, read and changed.',
       );
     }
   }
@@ -420,8 +420,8 @@ function indexText(
     ...(has('usecase')
       ? [
           catalogs.length > 0
-            ? 'Pick the use case nearest your task: it says which library script to start with and links the tool hints and workarounds it needs.'
-            : 'Pick the use case nearest your task: it links the tool hints and workarounds it needs.',
+            ? 'Pick the use case nearest your task: it says which library script to start with, names the tools of its steps and links the tool hints and workarounds it builds on.'
+            : 'Pick the use case nearest your task: it names the tools of its steps and links the tool hints and workarounds it builds on.',
         ]
       : []),
     ...(view.modelTools.has('ReadResource')
@@ -715,14 +715,14 @@ export function guidesProvider(options: GuidesOptions = {}): ResourceProvider {
           scripts
             ? ', and for an analysis the catalog of ready scripts, mcp-abap://library/analytics'
             : ''
-        }; then follow ${scope.startPage === undefined ? "the use case's" : "the page's"} steps. Do not read a program's source whole before that.`,
+        }; then follow ${scope.startPage === undefined ? "the use case's" : "the page's"} steps, which name the tools each one takes. Know an object's structure before you read it; read whole what you must understand, a single unit where the question is about that unit.`,
         `Guides: ${GUIDE_PREFIX}index lists them by layer — use cases for typical tasks, tool hints by object class, workarounds for what no tool does.`,
         ...(scope.scriptRuns
           ? [
               `Read ${GUIDE_PREFIX}scripts next: it names the way to work here, scripts (${run}) before direct tool calls.`,
             ]
           : []),
-        `To find guidance: start from the use case nearest the task (FindGuide finds it from words of the task, where served; else ListResources with query); open only the tool hints that use case names; pick a tool with FindTool by action, object or use case, where served, or with ${GUIDE_PREFIX}tool-search${
+        `To find guidance: start from the use case nearest the task (FindGuide finds it from words of the task, where served; else ListResources with query); it names the tools of its steps, and the tool hints it links say how each object class is built, read and changed; find a tool by action, object or use case with FindTool, where served, or with ${GUIDE_PREFIX}tool-search${
           scripts
             ? '; the ready scripts are in the library catalogs, mcp-abap://library/<group>'
             : ''

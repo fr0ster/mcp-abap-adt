@@ -3,8 +3,9 @@ export const classInterfaceText = `Object types: \`CLASS\`, \`INTERFACE\`, and a
 \`LOCAL_TYPES\`, \`LOCAL_MACROS\`, \`LOCAL_TEST_CLASS\`, its unit tests \`UNIT_TEST\` and its text
 symbols \`CLASS_TEXT_ELEMENTS\`.
 
-A class is large: read its structure with the partial read first, then only the methods you need.
-A method is updated alone by the partial update.
+A class keeps its definition, its method implementations and its local parts apart. Know which part
+holds what you need before you read; read whole what you must understand, one method where the
+question is about one method. A method is updated alone by the partial update.
 
 One lock for the class: its local parts and test class are written under the class's lock handle.
 Activate the class once, after its last write. An interface whose method signatures changed is

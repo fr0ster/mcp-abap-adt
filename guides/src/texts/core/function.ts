@@ -1,6 +1,7 @@
 /** The handwritten text of a tool hint: what is particular to its group. */
-export const functionText = `A function module lives in a function group. Read the group first: its modules, its includes, then
-the module you need. The module's source carries its signature.
+export const functionText = `A function module lives in a function group, whose main program holds the group's global data and
+includes; the module's source carries its signature. To understand a module, read it whole with the
+global data it uses.
 
 To create: the function group first, then the module. To change: write the module (or a function
 include of the group), check, activate. A changed signature needs its callers checked: find them

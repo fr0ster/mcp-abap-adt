@@ -1,7 +1,8 @@
 /** The handwritten text of a tool hint: what is particular to its group. */
-export const classInterfaceText = `Read before you change. A class is large: read its outline first, then only the methods you need,
-by their source parts. Its local definitions, local types, local macros and local test class are
-read and written as parts of their own.
+export const classInterfaceText = `Read before you change. A class keeps its definition, its method implementations and its local
+parts apart: its local definitions, local types, local macros and local test class are read and
+written as parts of their own. Know which part holds what you need before you read; read whole what
+you must understand, one method where the question is about one method.
 
 To change a class: write the new source (whole, or one part), check it, then activate. A write of a
 class takes its lock and releases it itself. Activate the class once, after its last write; an

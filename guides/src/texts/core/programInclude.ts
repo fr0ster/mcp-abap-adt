@@ -1,6 +1,8 @@
 /** The handwritten text of a tool hint: what is particular to its group. */
-export const programIncludeText = `A program is often split into includes. Find them first (the includes list, or the main programs of
-an include), then read the outline and only the parts you need.
+export const programIncludeText = `A program is often split into includes, and an include can belong to several programs. Know a
+program's structure before you read it: which includes it has and which of them hold its events and
+routines, so that each piece is read once. Read whole what you must understand; read a single unit
+where the question is about that unit.
 
 To change: write the program or the include, check, then activate the related objects together, in
 one activation. An include is checked and activated in the context of a main program: the same

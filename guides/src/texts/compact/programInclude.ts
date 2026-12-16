@@ -2,8 +2,12 @@
 export const programIncludeText = `Object types: \`PROGRAM\`, \`INCLUDE\`, and a program's text elements \`PROGRAM_TEXT_ELEMENTS\` (text
 symbols, selection texts, headings), kept in the program's original language.
 
-A program is often split into includes: read its structure first, then only the parts you need. An
-include is locked, written and activated as \`INCLUDE\`; activate it together with its program, in one
+A program is often split into includes, and an include can belong to several programs. Know a
+program's structure before you read it: which includes it has and which of them hold its events and
+routines. Read whole what you must understand; read a single unit where the question is about that
+unit.
+
+An include is locked, written and activated as \`INCLUDE\`; activate it together with its program, in one
 activation. An include is checked in the context of a main program: the same include can be fine in
 one report and show errors in another, so check it in the context of the report that matters.
 

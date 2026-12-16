@@ -66,7 +66,7 @@ describe('initialize', () => {
       'mcp-abap://guide/usecase/analytics/explain-report',
       'mcp-abap://guide/usecase/analytics/change-impact',
       'query',
-      'only the tool hints',
+      'the tool hints it links',
       'mcp-abap://guide/tool-search',
       'mcp-abap://library/<group>',
       'one script of your own',

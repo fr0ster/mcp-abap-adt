@@ -72,14 +72,47 @@ describe('the tool hints’ content', () => {
     }
   });
 
-  it('carries the owner’s example: an include read whole, its outline and parts to save tokens', async () => {
-    const text = hintOf(await viewOf(fullToolSet), 'program-include') ?? '';
-    const line = text
+  it('says what a read answers and how large, never an order or the cheapest read (owner, 2026-12-16)', async () => {
+    for (const [label, make] of VIEWS) {
+      const view = await make();
+      for (const group of TOOL_GROUPS) {
+        const text = hintOf(view, group) ?? '';
+        for (const words of [
+          'cheapest',
+          'first read',
+          'To save tokens',
+          'Read the group first',
+        ]) {
+          assert.equal(
+            text.includes(words),
+            false,
+            `${label} ${group}: ${words}`,
+          );
+        }
+      }
+    }
+    const include = (hintOf(await viewOf(fullToolSet), 'program-include') ?? '')
       .split('\n')
       .find((each) => each.startsWith('- **GetInclude**'));
-    assert.ok(line !== undefined, text);
-    assert.ok(line.includes('`GetObjectOutline`'), line);
-    assert.ok(line.includes('`GetSourcePart`'), line);
+    assert.ok(include?.includes('as large as'), include);
+  });
+
+  it('names the partial read beside the whole one only where it serves the group (compact)', async () => {
+    const view = await viewOf(compactSet);
+    for (const group of TOOL_GROUPS) {
+      const text = hintOf(view, group) ?? '';
+      const block = text.split('### HandlerGet\n')[1]?.split('\n')[0] ?? '';
+      const partial = [
+        'class-interface',
+        'program-include',
+        'function',
+      ].includes(group);
+      assert.equal(
+        block.includes('`HandlerGetPartial`'),
+        partial,
+        `${group}: ${block}`,
+      );
+    }
   });
 
   it('names a tool with nothing to say once, in the closing line', async () => {

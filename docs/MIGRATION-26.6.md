@@ -122,9 +122,9 @@ file's own (YAML `profiles`). It only narrows: `restrictions` apply on top. See
 
 ## Switching the profile at run time (new)
 
-Nothing to migrate. Every binary serves the tool `UseProfile { name }` and the prompt `choose-profile` where the start
-allows a profile: the model switches its own tool list to a profile within what the start serves (its `restrictions`
-and its `--profile`, never more). Scripts keep the start's view. On stdio the switch is the server instance's; on
+Nothing to migrate. Every binary serves the tool `UseProfile { name }` and the prompt `choose-profile` where the
+restrictions allow a profile: the model switches its own tool list to any profile the restrictions allow (and the
+binary's set: tiny's ceiling, `-ro`); `--profile` only names where it starts, never a bound. Scripts keep the start's view. On stdio the switch is the server instance's; on
 Streamable HTTP the long session's (`state_handle`). A client that does not reload its tool list after
 `notifications/tools/list_changed` keeps the start's tools: start it with `--profile <name>` instead. See
 [Switching the profile at run time](user-guide/ACCESS_RESTRICTIONS.md#switching-the-profile-at-run-time-useprofile)

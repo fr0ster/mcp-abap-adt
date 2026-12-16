@@ -34,10 +34,10 @@ A prompt lists only the `object_type` values supported by tools available under 
 ## `choose-profile`
 
 New in 26.6.0. No argument. Listed only where [`UseProfile`](ACCESS_RESTRICTIONS.md#switching-the-profile-at-run-time-useprofile)
-is served. Its text lists exactly the profiles `UseProfile` takes on this start — the ones the start allows whole —, by
-group (`analytics`, `development`, `support`, `workaround`, and the config file's own as "this server's
-configuration"), each with its guide page's one-line purpose, and the profile served at the start. It tells the agent
-to work from the conversation: no task yet → ask which group fits, then offer that group's profiles; a task already
+is served. Its text lists exactly the profiles `UseProfile` takes on this start — the ones the restrictions allow,
+whatever the start profile —, by group (`analytics`, `development`, `support`, `workaround`, and the config file's
+own as "this server's configuration"), each with its guide page's one-line purpose, and the profile served at the
+start. It tells the agent to work from the conversation: no task yet → ask which group fits, then offer that group's profiles; a task already
 given → pick the group itself and offer the two or three profiles that fit best, each with one line on why; every
 offer ends with "something else — describe it, or let's discuss"; it switches with `UseProfile` only after the user
 chose. Its last line says what to do when the client did not reload its tools after the switch: call them inside a

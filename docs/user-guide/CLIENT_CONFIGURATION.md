@@ -148,8 +148,18 @@ serves too). Measured with the probe of the 26.6.0 branch, 2026-12-16:
 | Claude Code 2.1.346 | 2026-07-28 (default) | yes — it opens a `subscriptions/listen`, and `UseProfile`'s answer waits for its re-list | a tool the switch removed is refused by the client itself; one added is offered in the model's next request |
 | Claude Code 2.1.346 | earlier (`MCP_PROTOCOL_NEGOTIATION=legacy`) | yes — after the plain `notifications/tools/list_changed` | the answer is not held on that era: the re-list may come one request late |
 | agy 1.5.32 | 2026-07-28 | yes — it opens a listen and re-lists | its lazy tool caller calls a tool by name even when its list lacks it; the server refuses one switched off |
-| Codex 0.177.4 | 2026-07-28 (default) | no — it opens no listen, so on that era no change reaches it | `mcp_tool_list_changed` (an under-development flag, off by default) does not change that on this era |
-| Codex 0.177.4, `features.mcp_tool_list_changed=true`, server on `--protocol legacy` | earlier | yes — after the plain `notifications/tools/list_changed` | the switch works there; without the flag, or on the 2026-07-28 era, use `--profile <name>` at the start |
+| Codex 0.177.4 | 2026-07-28 — it sends `server/discover` first even with `features.mcp_2026_07_28 = false` | no — on that era it never opens `subscriptions/listen` ([openai/codex#62681](https://github.com/openai/codex/issues/62681), open as of 2026-12-16), so no change reaches it | `mcp_tool_list_changed` (an under-development flag, off by default) does not change that on this era |
+| Codex 0.177.4, `features.mcp_tool_list_changed = true`, server on `--protocol legacy` | earlier — our server answers no `server/discover`, so Codex falls back to `initialize` | yes — after the plain `notifications/tools/list_changed` | the only way a switch reaches Codex: both the flag **and** `--protocol legacy`; otherwise start it with `--profile <name>` |
+
+**Codex:** a switch reaches it only with `mcp_tool_list_changed = true` in its config **and** this server started
+with `--protocol legacy` (Codex 0.177.4 speaks the 2026-07-28 era whenever the server answers `server/discover`,
+whatever its `mcp_2026_07_28` setting, and on that era opens no listen). Otherwise give it the profile at the start:
+`--profile <name>`.
+
+**A client that falls back** (stdio): a client whose `server/discover` probe gives up — Claude Code falls back after a
+few seconds when the answer is slow — sends `initialize` next; the server then serves that connection on the client's
+earlier era from that request on, so the switch's `notifications/tools/list_changed` reaches it as a plain
+notification. A `server/discover` alone keeps the 2026-07-28 era.
 
 A client that never re-reads keeps the list it got at the start: the switch's answer names the way round — the
 tools inside a script with `mcp.call` where the model has the run tool, else `--profile <name>` at the start. A switch

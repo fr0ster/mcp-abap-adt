@@ -706,8 +706,8 @@ tool except the `Delete*` tools other than `DeleteClass`. See
 
 A tool profile serves only the tools one use case needs: `tools/list` carries a fraction of the set (core
 `analytics/explain-report`: 109 of 309 tools; compact: 27 of 53, measured on stdio,
-2026-12-16). One profile at a time: chosen at start, and switched by the model at run time within what the start
-allows ([Switching the profile at run time](#switching-the-profile-at-run-time-useprofile)):
+2026-12-16). One profile at a time: chosen at start, and switched by the model at run time within what the
+restrictions allow ([Switching the profile at run time](#switching-the-profile-at-run-time-useprofile)):
 
 | Setting | CLI | Environment | YAML (`--conf`) |
 |---|---|---|---|
@@ -792,13 +792,14 @@ scriptOnly }, form)` from `@mcp-abap-adt/lib/handlers`) applies one the same way
 
 New in 26.6.0 (owner-approved design 2026-12-16). Every binary — core, compact, tiny, their read-only and Streamable
 HTTP twins — serves the tool `UseProfile { name }` beside the session and store tools, and the prompt
-[`choose-profile`](PROMPTS.md#choose-profile) beside it, wherever the start allows a profile at all.
+[`choose-profile`](PROMPTS.md#choose-profile) beside it, wherever the restrictions allow a profile at all.
 
-- **Never more than the start.** The bound is what the start serves the model: the set under `restrictions` and the
-  start's `--profile`, if any. A profile is offered (in `UseProfile`'s `name` enum, and in `choose-profile`) only where
-  the start allows it whole — every tool it names under the restrictions is served by the start. Started without
-  `--profile`, every profile of the set is offered; started with one, only that profile and those lying wholly inside
-  it. A tool the start profile narrowed (compact `HandlerGet` to its page's `object_type` values) keeps that narrowing.
+- **`--profile` is only the start; the restrictions are the bound** (owner, 2026-12-16). The bound is what the set
+  serves the model under `restrictions` alone — the set's own ceiling kept (tiny's model ceiling, a `-ro` binary's
+  read-only set), never the start's `--profile`. A profile is offered (in `UseProfile`'s `name` enum, and in
+  `choose-profile`) where the restrictions leave it a tool, with or without a start profile: started small
+  (`--profile workaround/class-enhancement`), the model switches up to `analytics/explain-report`. A denied tool stays
+  closed whatever the profile, and each profile's tools carry the narrowing a start with it gives them.
 - **What a switch serves** is what a start with `--profile <name>` serves the model: the profile's tools with their
   narrowed schemas, the tools the server adds beside them, the guide tools (`FindTool`, `FindGuide`, `ReadGuide`) built
   from the view now, and the profile page's prompts (`choose-profile` stays). The `instructions` are sent once, at

@@ -36,12 +36,13 @@ its layers, and that the `scripts` guide names the way to work.
 | `mcp-abap://guide/scripts` | The script hint: scripts first, one per step, data through resources. |
 | `mcp-abap://guide/tool-search` | Each allowed tool's search keywords and semantic text. |
 | `mcp-abap://guide/tools/<group>` | A tool hint, one per object class, the same groups on every server kind: `class-interface`, `program-include`, `function`, `cds`, `ddic`, `rap`, `package`, `transport`, `search`, `debugger`, `runtime-trace`, `scripts-resources`. |
-| `mcp-abap://guide/usecase/<group>/<name>` | A use case, grouped like the library: `analytics` (`explain-report`, `change-impact`, `find-usages`, `document-development`), `development` (`change-activate`, `create-rap`, `run-class-or-fm`), `support` (`debug`, `dump-analysis`, `trace-profile`). |
+| `mcp-abap://guide/usecase/<group>/<name>` | A use case, grouped like the library: `analytics` (`explain-report`, `change-impact`, `find-usages`, `document-development`), `development` (`change-activate`, `create-rap`, `run-class-or-fm`), `support` (`debug`, `dump-analysis`, `trace-profile`, `script-generation`: writing a script of your own where no library script does the work). |
 | `mcp-abap://guide/workaround/<name>` | What no tool does but a script can: `helper-class`, `run-sequence`, `customizing`, `logs`, `texts`, `field-catalog`, `transport-keys`, `version-history`, `class-enhancement`. |
 
 No layer repeats another. A **tool hint** is a short handwritten text (one for the core names, one
 for compact) giving the method for that object class, no order of calls, then the tools this
-server allows for it, each with what it answers and how large. A **use case** says which library
+server allows for it: an advice line (what it answers and how large) where there is something to
+add, the name alone where there is none. A **use case** says which library
 script to start with, how to compose scripts, what to read next with which tools — its steps name
 them — and how to shape the answer, linking hints and workarounds instead of repeating them. A **workaround** is a helper
 class that calls standard function modules, and exists only where the handler code offers no tool

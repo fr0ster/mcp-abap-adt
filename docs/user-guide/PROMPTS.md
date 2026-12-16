@@ -216,6 +216,13 @@ Document a development, a transport or a package: what each object does, how the
 - `packages` (required): The development's packages, each with its subpackages.
 - `transports`: The development's transport requests; none by default: give them to take in the standard sources the development modifies, which are counted only by a mark of one of its requests.
 
+#### `support-script-generation-script`
+
+Write and run a script of your own where no library script does the work: reuse the library, read in parallel, store the results in resources. Scripts of your own, run with this server's run tool.
+
+- `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
+- `task` (required): What the script is to do: the objects it reads, what it works out, what it returns.
+
 #### `workaround-logs-script`
 
 Read the logs no tool reads: application log messages (SLG1) and background job logs (SM37), through a helper class. One run of the library script read-application-logs.js.
@@ -395,6 +402,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-find-usages-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-document-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-logs-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-texts-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-field-catalog-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -424,6 +432,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-find-usages-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-document-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-development` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -466,6 +475,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-find-usages-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-document-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-logs-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-texts-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-field-catalog-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -495,6 +505,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-find-usages-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-document-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-development` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -509,6 +520,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-find-usages-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-document-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-logs-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-texts-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-field-catalog-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -529,6 +541,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-find-usages-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-document-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-development` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -566,6 +579,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-find-usages-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-document-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-development` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -589,6 +603,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-find-usages-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-document-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-development` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -624,6 +639,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-find-usages-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-document-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-development` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -647,6 +663,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-find-usages-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-document-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-development` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -661,6 +678,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-find-usages-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-document-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-development` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -698,6 +716,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-find-usages-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-document-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-development` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -721,6 +740,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-find-usages-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-document-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-development` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -756,6 +776,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-find-usages-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-document-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-development` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -779,6 +800,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-find-usages-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-document-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-development` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -793,6 +815,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-find-usages-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-document-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-development` - `client`: `claude`, `codex`, `antigravity`, `other`

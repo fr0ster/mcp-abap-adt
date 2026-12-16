@@ -45,17 +45,17 @@ hints and workarounds it builds on instead of saying what they say.
 | `mcp-abap://guide/scripts` | How to work here: scripts first, one per step, data through resources. |
 | `mcp-abap://guide/tool-search` | Each allowed tool's search keywords and semantic text. |
 | `mcp-abap://guide/tools/<group>` | A tool hint, one per object class, the same groups on every binary: `class-interface`, `program-include`, `function`, `cds`, `ddic`, `rap`, `package`, `transport`, `search`, `debugger`, `runtime-trace`, `scripts-resources`. |
-| `mcp-abap://guide/usecase/<group>/<name>` | A use case, grouped like the library: `analytics` (`explain-report`, `change-impact`, `find-usages`, `document-development`), `development` (`change-activate`, `create-rap`, `run-class-or-fm`), `support` (`debug`, `dump-analysis`, `trace-profile`). |
+| `mcp-abap://guide/usecase/<group>/<name>` | A use case, grouped like the library: `analytics` (`explain-report`, `change-impact`, `find-usages`, `document-development`), `development` (`change-activate`, `create-rap`, `run-class-or-fm`), `support` (`debug`, `dump-analysis`, `trace-profile`, `script-generation`: writing a script of your own where no library script does the work). |
 | `mcp-abap://guide/workaround/<name>` | A workaround for what no tool does but a script can: `helper-class`, `run-sequence`, `customizing`, `logs`, `texts`, `field-catalog`, `transport-keys`, `version-history`, `class-enhancement`. |
 
 - **A tool hint** is a short handwritten text on the method for that object class — how it is
   built, that its structure is known before it is read, that what must be understood is read whole
   and a single unit where the question is about that unit, what to activate together, the usual
   pitfalls; it gives no order of calls, and which tool a step takes is the use case's — followed
-  by the tools this server allows for it, computed when the hint is read. On core and tiny each
-  tool comes with the first sentence of its description, or an advice line saying what it answers
-  and how large; a tool only a script reaches (on tiny, every SAP tool) is
-  shown with its call: `mcp.call('GetClass', { class_name })`. On compact a group lists the
+  by the tools this server allows for it, computed when the hint is read. On core and tiny a tool
+  with something to add comes with its advice line (what it answers and how large, its pitfalls),
+  and a tool with nothing to add is named alone in the closing "Also in this group" line; a tool
+  only a script reaches (on tiny, every SAP tool) is shown with its call: `mcp.call('GetClass', { class_name })`. On compact a group lists the
   `Handler*` tools with that group's values of their dispatch field — `HandlerGet` in
   `program-include` with `PROGRAM`, `INCLUDE` and `PROGRAM_TEXT_ELEMENTS` —, their other dispatch
   fields whole (`HandlerLock`'s `lock` and `unlock`), and an example of the arguments: the least
@@ -1041,16 +1041,23 @@ core | compact
    │               (each its composing script), and the seven per-script prompts
    │               analytics-corpus, -impact, -development, -call-graph,
    │               -dependency-graph, -excerpt, -classes (one run of that script)
+   ├─ support      script-generation (the model's own scripts: the page's steps)
    └─ workaround   logs, texts, field-catalog, transport-keys, version-history
 ```
 
-Full core and full compact, on `onprem` with the library and a nesting depth of 1, list all 34
-(18 tools, 16 scripts); tiny lists the 16 scripts prompts. The names: the group as a prefix, the
+Full core and full compact, on `onprem` with the library and a nesting depth of 1, list all 35
+(18 tools, 17 scripts); tiny lists the 17 scripts prompts. The names: the group as a prefix, the
 guide page's name, `-script` for the scripts subgroup — one name across guides, library and
 prompts, so the use case `find-usages` (`mcp-abap://guide/usecase/analytics/find-usages`,
 `find-usages.js`) does not clash with the `where_used` operation; the seven per-script prompts
 keep the name of their script. Development and support have no library script, and neither have the
 workarounds `helper-class`, `run-sequence` and `customizing`: they have a tools prompt alone.
+`support-script-generation-script` is a scripts prompt with no library script: the scripts are the
+model's own, so it shows the page's steps — look for a library script first, compose library
+scripts, read in parallel within `mcp.parallelCalls`, store results in resources, keep each run
+within the client's limit for one call, try a small input first — and takes `client` for lib's
+script-run paragraph: one long run as an MCP task on Claude Code, stages that each fit
+`tool_timeout_sec` (Codex) or `timeoutSeconds` (Antigravity), or the client's per-tool limit.
 
 Every count is a ceiling. Nothing switched off is shown — no prompt, no route inside one, no step
 and no library script for something the server does not serve:
@@ -1062,7 +1069,8 @@ and no library script for something the server does not serve:
 - **a tool or a value denied** (or script-only, for a tools prompt): a step that needs it
   is left out, a page or a row that requires it is not listed, and a tools prompt with no step left
   to take (a served tool, tool hint or workaround) is not listed;
-- **the library off**: no scripts prompt;
+- **the library off**: no scripts prompt but `support-script-generation-script`, whose library step
+  is left out;
 - **the run, `ListResources` or `ReadResource` not the model's**: no scripts prompt — the model
   launches the run and reads what it stored;
 - **a nesting depth of 0**: none of the four analytics use cases' scripts prompts (their composing
@@ -1076,7 +1084,8 @@ and no library script for something the server does not serve:
   own (tiny's scripts reach the whole core set, tiny-ro's the core-ro set, unless the access lists
   narrow it).
 
-`client` (claude, codex, antigravity, other) shapes only the scripts prompts' launch paragraph. See
+`client` (claude, codex, antigravity, other) shapes only the scripts prompts' launch paragraph (on
+`support-script-generation-script`, its script-run paragraph). See
 [MCP Prompts](PROMPTS.md#the-prompt-catalog) for every prompt and its arguments.
 
 ## Native resources

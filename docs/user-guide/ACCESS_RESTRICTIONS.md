@@ -753,7 +753,10 @@ derived from the page at start, never hand-listed:
 
 A page whose own tools and own scripts' calls the set serves none of has no profile on that set. A page whose route
 is its library script alone (`workaround/class-enhancement`, `workaround/texts`) gets the guide, session, store and run
-tools, its script's calls script-only: no ABAP tool for the model itself.
+tools, its script's calls script-only: no ABAP tool for the model itself. `support/script-generation` names only the
+script, resource and guide tools: its profile is the guide, session, store and run tools, nothing script-only, so under
+it the model holds no ABAP tool and a script reaches what the start gave scripts (a start with this profile gives
+scripts these tools alone).
 
 | Profile | Page | core | compact | tiny |
 |---|---|---|---|---|
@@ -767,6 +770,7 @@ tools, its script's calls script-only: no ABAP tool for the model itself.
 | `support/debug` | Debug running code | yes | yes | yes |
 | `support/dump-analysis` | Find why a short dump happened | yes | yes | yes |
 | `support/trace-profile` | Find where a run spends its time | yes | yes | yes |
+| `support/script-generation` | Write a script of your own | yes | yes | yes |
 | `workaround/helper-class` | Run code no tool runs: a helper class | yes | yes | yes |
 | `workaround/run-sequence` | Run several function modules, reports or classes in order | yes | yes | yes |
 | `workaround/customizing` | Customizing that only standard logic answers | yes | yes | yes |
@@ -794,7 +798,9 @@ scriptOnly }, form)` from `@mcp-abap-adt/lib/handlers`) applies one the same way
 
 New in 26.6.0 (owner-approved design 2026-12-16). Every binary — core, compact, tiny, their read-only and Streamable
 HTTP twins — serves the tool `UseProfile { name }` beside the session and store tools, and the prompt
-[`choose-profile`](PROMPTS.md#choose-profile) beside it, wherever the restrictions allow a profile at all.
+[`choose-profile`](PROMPTS.md#choose-profile) beside it, wherever the restrictions allow a profile at all. Its
+description tells the model to switch to the profile the user named and, when the user has yet to name one, to agree
+one with the user first (the `choose-profile` prompt, where served).
 
 - **`--profile` is only the start; the restrictions are the bound** (owner, 2026-12-16). The bound is what the set
   serves the model under `restrictions` alone — the set's own ceiling kept (tiny's model ceiling, a `-ro` binary's

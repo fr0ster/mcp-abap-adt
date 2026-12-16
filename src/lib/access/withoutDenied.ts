@@ -189,6 +189,19 @@ interface Selection {
   readonly fallback: boolean;
   readonly denied: DeniedActions;
   readonly allowed: DeniedActions;
+  /**
+   * A second selection a value must pass too (a profile's, spec of named
+   * tool profiles §5): the intersection, never the union.
+   */
+  readonly within?: Selection | undefined;
+}
+
+/** Whether unnamed values are open: in this selection and in every one it lies within. */
+function fallbackOf(selection: Selection): boolean {
+  return (
+    selection.fallback &&
+    (selection.within === undefined || fallbackOf(selection.within))
+  );
 }
 
 function selects(entries: DeniedActions, values: readonly string[]): boolean {
@@ -203,8 +216,9 @@ function selects(entries: DeniedActions, values: readonly string[]): boolean {
 
 function allows(selection: Selection, ...values: string[]): boolean {
   return (
-    selects(selection.allowed, values) ||
-    (selection.fallback && !selects(selection.denied, values))
+    (selects(selection.allowed, values) ||
+      (selection.fallback && !selects(selection.denied, values))) &&
+    (selection.within === undefined || allows(selection.within, ...values))
   );
 }
 
@@ -231,12 +245,12 @@ function leftOn(
   const allCodes = narrowing.codes?.(variant);
   const codes = allCodes?.filter((code) => allows(selection, code));
   const keepsUnnamed =
-    selection.fallback &&
+    fallbackOf(selection) &&
     (narrowing.tool === 'HandlerGet' || narrowing.tool === 'HandlerGetData');
   return {
     values,
     codes:
-      selection.fallback && codes?.length === allCodes?.length
+      fallbackOf(selection) && codes?.length === allCodes?.length
         ? undefined
         : codes,
     actions,
@@ -332,7 +346,7 @@ function narrowed(
   // A value list that matched nothing narrows nothing: the original entry
   // stays, unmarked, so a registry accepts a wrapper of it as of any tool.
   if (
-    selection.fallback &&
+    fallbackOf(selection) &&
     VARIANTS.every((variant) =>
       leavesEverything(
         narrowing,
@@ -351,7 +365,7 @@ function narrowed(
       left.values,
       left.codes,
       left.actions,
-      selection.fallback,
+      fallbackOf(selection),
     );
     let inputSchema = withRulesOf(
       schemaOn(entry.toolDefinition, variant),
@@ -472,10 +486,20 @@ export interface PreparedView {
   readonly rules: ViewRules;
   readonly denied: DeniedActions;
   readonly closed: ReadonlyMap<WritableRow, string>;
+  /**
+   * A second view this one lies within (a profile's, named tool profiles
+   * §5): a tool, a value or a row is kept only where both keep it.
+   */
+  readonly within?: PreparedView | undefined;
 }
 
-export function prepared(rules: ViewRules): PreparedView {
+/** `rules` prepared, lying `within` a second view when given. */
+export function prepared(
+  rules: ViewRules,
+  within?: PreparedView,
+): PreparedView {
   return {
+    ...(within === undefined ? {} : { within }),
     rules,
     denied: [
       ...withUnlockAction(rules.denied),
@@ -532,7 +556,41 @@ function ownVerdict(
   return undefined;
 }
 
+/**
+ * What two views both keep of one tool: closed where either closes it,
+ * the narrower where one narrows it, both selections where both do (a
+ * value passes both), the rows either closes.
+ */
+function meet(first: Verdict, second: Verdict): Verdict {
+  if (first.kind === 'closed' || second.kind === 'closed') return CLOSED;
+  if (first.kind === 'whole') return second;
+  if (second.kind === 'whole') return first;
+  if (first.kind === 'rows' && second.kind === 'rows') {
+    return {
+      kind: 'rows',
+      closed: new Map([...first.closed, ...second.closed]),
+    };
+  }
+  if (first.kind === 'narrowed' && second.kind === 'narrowed') {
+    return {
+      kind: 'narrowed',
+      narrowing: first.narrowing,
+      selection: { ...first.selection, within: second.selection },
+    };
+  }
+  // Rows beside a narrowing: never met, no tool has both
+  // (`UpdateSourcePart` has rows and no narrowing).
+  return first.kind === 'rows' ? first : second;
+}
+
 function verdictOf(view: PreparedView, name: string): Verdict {
+  const own = rulesVerdictOf(view, name);
+  return view.within === undefined
+    ? own
+    : meet(own, verdictOf(view.within, name));
+}
+
+function rulesVerdictOf(view: PreparedView, name: string): Verdict {
   const rules = view.rules;
   // RunScripts / HandlerScriptRuns: its base tool's verdict, whatever
   // produced it, unless an entry names it and not its base.
@@ -541,7 +599,7 @@ function verdictOf(view: PreparedView, name: string): Verdict {
     const own = ownVerdict(rules, name, base);
     if (own === 'open') return WHOLE;
     if (own === 'closed') return CLOSED;
-    return verdictOf(view, base);
+    return rulesVerdictOf(view, base);
   }
   if (rules.whole.some((entry) => deniesTool(entry, name))) return WHOLE;
   if (rules.scriptOnlyGiven && isScriptRunTool(name)) {

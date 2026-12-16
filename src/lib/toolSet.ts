@@ -62,8 +62,10 @@ import {
   SCRIPT_MODEL_CEILING,
   SCRIPT_MODEL_CEILING_HTTP,
   type ToolAccessOptions,
+  type ToolProfile,
   toolAccess,
 } from './access/toolAccess';
+import { type ProfileGrants, toolProfileOf } from './access/toolProfile';
 
 import { CompactAbapGitHandlersGroup } from './compact/abapGit/group';
 import { CompactBackgroundRunHandlersGroup } from './compact/backgroundRuns/group';
@@ -105,10 +107,11 @@ import { ReadOnlyHandlersGroup } from './handlers/groups/ReadOnlyHandlersGroup.j
 import { ScriptRunHandlersGroup } from './handlers/groups/ScriptRunHandlersGroup.js';
 import { SearchHandlersGroup } from './handlers/groups/SearchHandlersGroup.js';
 import { SystemHandlersGroup } from './handlers/groups/SystemHandlersGroup.js';
-import type {
-  HandlerContext,
-  HandlerEntry,
-  IHandlerGroup,
+import {
+  type HandlerContext,
+  type HandlerEntry,
+  type IHandlerGroup,
+  schemaOn,
 } from './handlers/interfaces';
 import { CompositeHandlersRegistry } from './handlers/registry/CompositeHandlersRegistry';
 import {
@@ -116,11 +119,19 @@ import {
   noConnectionContext,
 } from './handlers/registry/expositionRegistry';
 import { ResourceHandlersGroup } from './resources/group';
-import { SCRIPT_RUN_TOOL_NAMES } from './scriptRuns/tools.js';
+import {
+  type ProviderView,
+  providerViewOf,
+  type ViewTool,
+  viewToolOf,
+} from './resources/providerView';
+import { scriptEligible } from './scriptRuns/eligibility.js';
+import { SCRIPT_RUN_TOOL_NAMES, startsScriptRun } from './scriptRuns/tools.js';
 import {
   STATE_HANDLE_ARGUMENT_WORDS,
   withStateHandle,
 } from './state/stateHandleArgument';
+import { statedCodeRuns, statedSystemKind } from './systemKind';
 
 export {
   BINARIES,
@@ -134,6 +145,7 @@ export {
   type TinyKind,
   type ToolSetKind,
 } from './config/binaries';
+export { type ProfileGrants, type ToolProfile, toolProfileOf };
 
 /**
  * The tools a binary serves: fixed by the binary, but for the data tools,
@@ -917,4 +929,107 @@ export function restrictedStart(
       requests: (restrictions.lists.allowedRequests?.length ?? 0) > 0,
     },
   };
+}
+
+/** What a host serves beside a set that a provider view reads: the owner's bounds and the stated system. */
+export interface SetViewHost {
+  /** The launcher serves the resource tools beside the set (it holds a resource store). */
+  readonly resourceTools: boolean;
+  /** Whether script runs are served (the launcher has an owner of them). */
+  readonly scriptRuns: boolean;
+  /** One script run's session keys (`ScriptRunOwner.parallelCalls`), where served. */
+  readonly sessionKeys: number | undefined;
+  /** How deep a script runs scripts (`ScriptRunOwner.scriptNestingDepth`), where served. */
+  readonly nestingDepth: number | undefined;
+  /** The stated system type (`onprem`, `cloud`, `legacy`); `undefined` where none is stated. */
+  readonly systemType: string | undefined;
+}
+
+/**
+ * The provider view of `toolSet` on `transport` before any restriction or
+ * profile: what the set serves the model (under its own model ceiling) and
+ * a script (`scriptEligible`, where script runs are served), each tool
+ * with its schema on the stated system kind, and the host's run bounds.
+ * What a launcher derives the shipped tool profiles from (the guides'
+ * `shippedProfiles`) before it builds its registry; the guide tools, which
+ * a server adds from its providers, are not in it.
+ */
+export function setProviderView(
+  toolSet: ToolSet,
+  transport: ServedTransport,
+  served: ServedTools,
+  host: SetViewHost,
+): ProviderView {
+  const options = accessOptionsOf(toolSet, undefined);
+  const access = toolAccess([], {}, options);
+  const systemKind = statedSystemKind(host.systemType);
+  const groups = [
+    ...toolSet.groups(noConnectionContext(), transport, served),
+    ...(host.resourceTools
+      ? [new ResourceHandlersGroup(noConnectionContext())]
+      : []),
+  ];
+  const asViewTool = (entry: HandlerEntry): ViewTool =>
+    viewToolOf(
+      entry.toolDefinition.name,
+      entry.toolDefinition.description,
+      schemaOn(entry.toolDefinition, systemKind),
+      {},
+    );
+  const entriesOf = (view: readonly IHandlerGroup[]) =>
+    view.flatMap((group) => group.getHandlers());
+  const model = entriesOf(access.forModel(groups));
+  const script = host.scriptRuns
+    ? entriesOf(
+        access.hasScriptView()
+          ? access.forScripts(groups)
+          : access.forModel(groups),
+      ).filter((entry) => scriptEligible(entry))
+    : [];
+  const runs = [...model, ...script].some((entry) =>
+    startsScriptRun(entry.toolDefinition.name),
+  );
+  return providerViewOf({
+    setKind:
+      toolSet.kind === 'compact' || toolSet.kind === 'compact-ro'
+        ? 'compact'
+        : 'core',
+    registered: {
+      model: model.map(asViewTool),
+      script: script.map(asViewTool),
+    },
+    may: (caller, tool, value) => access.may(caller, tool, value),
+    ceiling: options?.modelCeiling !== undefined,
+    sessionKeys: runs ? host.sessionKeys : undefined,
+    nestingDepth: runs ? host.nestingDepth : undefined,
+    systemKind,
+    codeRuns: statedCodeRuns(host.systemType),
+  });
+}
+
+/**
+ * How many tools of `toolSet` on `transport` (the resource tools with
+ * `resourceTools`) the model or a script is served under `profile` alone,
+ * within the set's model ceiling: `0` is a profile that leaves the set no
+ * tool, which a launcher refuses at its start.
+ */
+export function profileToolCount(
+  toolSet: ToolSet,
+  transport: ServedTransport,
+  served: ServedTools,
+  resourceTools: boolean,
+  profile: ToolProfile,
+): number {
+  const access = toolAccess([], {}, accessOptionsOf(toolSet, { profile }));
+  const groups = [
+    ...toolSet.groups(noConnectionContext(), transport, served),
+    ...(resourceTools
+      ? [new ResourceHandlersGroup(noConnectionContext())]
+      : []),
+  ];
+  return new Set(
+    [...access.forModel(groups), ...access.forScripts(groups)].flatMap(
+      (group) => group.getHandlers().map((entry) => entry.toolDefinition.name),
+    ),
+  ).size;
 }

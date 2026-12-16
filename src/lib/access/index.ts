@@ -38,6 +38,8 @@ export {
   SCRIPT_MODEL_CEILING_HTTP,
   type ToolAccess,
   type ToolAccessOptions,
+  type ToolProfile,
   toolAccess,
 } from './toolAccess.js';
+export { type ProfileGrants, toolProfileOf } from './toolProfile.js';
 export { unmatchedEntries, withoutDenied } from './withoutDenied.js';

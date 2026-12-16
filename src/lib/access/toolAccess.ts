@@ -21,6 +21,7 @@ import {
   SCRIPT_RUN_TOOL_NAMES,
 } from '../scriptRuns/tools.js';
 import {
+  type AllowedEntry,
   type DeniedActions,
   namesText,
   type ToolActionPolicy,
@@ -37,12 +38,35 @@ import {
 /** Who calls: the model directly, or a script through `mcp.call`. */
 export type Caller = 'model' | 'script';
 
+/**
+ * A named tool profile (named tool profiles §1): the restriction lists'
+ * grammar, parsed — what one use case needs. It only narrows: a tool, a
+ * value or a row is served where the profile and the restrictions both
+ * serve it (§5), and the model ceiling still holds. Nothing named is
+ * denied by default.
+ */
+export interface ToolProfile {
+  /** The profile's name, as selected (`--profile`). */
+  readonly name: string;
+  /** Exact tools and `Tool.value` actions: what the model may call. */
+  readonly allowed: readonly AllowedEntry[];
+  /** Denied inside what `allowed` opens. */
+  readonly denied: DeniedActions;
+  /** Hidden from the model, callable from scripts: the script-only grammar. */
+  readonly scriptOnly: DeniedActions;
+}
+
 export interface ToolAccessOptions {
   /**
    * The model view by name, whatever the lists say (spec §5.3); a lib
    * option only, read from no configuration.
    */
   readonly modelCeiling?: ReadonlySet<string> | undefined;
+  /**
+   * A named tool profile: each view lies within the profile's (the
+   * intersection, never the union). Absent: no profile.
+   */
+  readonly profile?: ToolProfile | undefined;
 }
 
 /**
@@ -151,12 +175,69 @@ function wholeView(): PreparedView {
   });
 }
 
+/** A profile's two views: the model's and a script's, each denying what the profile does not name. */
+interface ProfileViews {
+  readonly model: PreparedView;
+  readonly script: PreparedView;
+  readonly scriptOnlyGiven: boolean;
+}
+
+/**
+ * The views of `profile`: an allow list with `default-action: deny`
+ * stated, its deny entries, and its script-only entries hidden from the
+ * model and opened for scripts — the restriction lists' own decision
+ * (§5.1), so a profile reads as `restrictions` do.
+ */
+function profileViews(
+  profile: ToolProfile | undefined,
+): ProfileViews | undefined {
+  if (profile === undefined) return undefined;
+  const whole = profile.allowed.filter((entry) => entry.value === undefined);
+  const values = profile.allowed.filter((entry) => entry.value !== undefined);
+  const exactDenied = new Set(
+    profile.denied
+      .filter((entry) => !entry.toolIsPrefix && entry.value === undefined)
+      .map((entry) => entry.tool),
+  );
+  const scriptOnlyGiven = profile.scriptOnly.length > 0;
+  const common = {
+    defaultAllowed: false,
+    defaultDenyStated: true,
+    exactDenied,
+    denyList: profile.denied,
+  };
+  return {
+    model: prepared({
+      ...common,
+      denied: [...profile.denied, ...profile.scriptOnly],
+      whole,
+      allowedValues: values,
+      scriptOnlyGiven,
+    }),
+    script: prepared({
+      ...common,
+      denied: profile.denied,
+      whole: [
+        ...whole,
+        ...profile.scriptOnly.filter((entry) => entry.value === undefined),
+      ],
+      allowedValues: [
+        ...values,
+        ...profile.scriptOnly.filter((entry) => entry.value !== undefined),
+      ],
+      scriptOnlyGiven: false,
+    }),
+    scriptOnlyGiven,
+  };
+}
+
 export function toolAccess(
   denied: DeniedActions,
   policy: ToolActionPolicy = {},
   options: ToolAccessOptions = {},
 ): ToolAccess {
   const ceiling = options.modelCeiling;
+  const profile = profileViews(options.profile);
   const scriptOnly = policy.scriptOnlyActions ?? [];
   const scriptOnlyGiven = scriptOnly.length > 0;
   // Only exact allow entries count.
@@ -172,52 +253,62 @@ export function toolAccess(
   const restricts =
     denied.length > 0 ||
     policy.allowedActions !== undefined ||
-    policy.defaultAction === 'deny';
+    policy.defaultAction === 'deny' ||
+    profile !== undefined;
   const exactDenied = new Set(
     denied
       .filter((entry) => !entry.toolIsPrefix && entry.value === undefined)
       .map((entry) => entry.tool),
   );
-  const model = prepared({
-    denied: [...denied, ...scriptOnly],
-    whole: allowedWhole,
-    allowedValues,
-    defaultAllowed,
-    defaultDenyStated,
-    exactDenied,
-    denyList: denied,
-    // Beside a script-only list the script-run tools follow §5.4 alone, so
-    // no script-only entry reaches them.
-    scriptOnlyGiven,
-  });
+  const model = prepared(
+    {
+      denied: [...denied, ...scriptOnly],
+      whole: allowedWhole,
+      allowedValues,
+      defaultAllowed,
+      defaultDenyStated,
+      exactDenied,
+      denyList: denied,
+      // Beside a script-only list the script-run tools follow §5.4 alone, so
+      // no script-only entry reaches them.
+      scriptOnlyGiven,
+    },
+    profile?.model,
+  );
   // The model view as it would be with no script-only list: what deny,
   // allow and the default close anyway.
-  const withoutScriptOnly = prepared({
-    denied,
-    whole: allowedWhole,
-    allowedValues,
-    defaultAllowed,
-    defaultDenyStated,
-    exactDenied,
-    denyList: denied,
-    scriptOnlyGiven: false,
-  });
-  const script = prepared({
-    denied,
-    whole: [
-      ...allowedWhole,
-      ...scriptOnly.filter((entry) => entry.value === undefined),
-    ],
-    allowedValues: [
-      ...allowedValues,
-      ...scriptOnly.filter((entry) => entry.value !== undefined),
-    ],
-    defaultAllowed,
-    defaultDenyStated,
-    exactDenied,
-    denyList: denied,
-    scriptOnlyGiven: false,
-  });
+  const withoutScriptOnly = prepared(
+    {
+      denied,
+      whole: allowedWhole,
+      allowedValues,
+      defaultAllowed,
+      defaultDenyStated,
+      exactDenied,
+      denyList: denied,
+      scriptOnlyGiven: false,
+    },
+    profile?.model,
+  );
+  const script = prepared(
+    {
+      denied,
+      whole: [
+        ...allowedWhole,
+        ...scriptOnly.filter((entry) => entry.value === undefined),
+      ],
+      allowedValues: [
+        ...allowedValues,
+        ...scriptOnly.filter((entry) => entry.value !== undefined),
+      ],
+      defaultAllowed,
+      defaultDenyStated,
+      exactDenied,
+      denyList: denied,
+      scriptOnlyGiven: false,
+    },
+    profile?.script,
+  );
 
   /**
    * Whether the ceiling keeps `name`: by name alone, whatever the lists say
@@ -235,7 +326,9 @@ export function toolAccess(
   function forModel(groups: readonly IHandlerGroup[]): IHandlerGroup[];
   function forModel(groups: readonly IHandlerGroup[]): IHandlerGroup[] {
     if (ceiling !== undefined) {
-      return underCeiling(groups, (name) => ceilingKeeps(ceiling, name));
+      const kept = underCeiling(groups, (name) => ceilingKeeps(ceiling, name));
+      // The ceiling's tools whole, within the profile's model view.
+      return profile === undefined ? kept : underRules(kept, profile.model);
     }
     if (!restricts && !scriptOnlyGiven) return [...groups];
     return underRules(groups, model);
@@ -255,11 +348,19 @@ export function toolAccess(
     may(caller, tool, value) {
       if (caller === 'script') return offers(script, tool, value);
       if (ceiling === undefined) return offers(model, tool, value);
-      // The ceiling's tools are whole: what the tool offers, unnarrowed.
-      return ceilingKeeps(ceiling, tool) && offers(wholeView(), tool, value);
+      // The ceiling's tools are whole: what the tool offers, unnarrowed —
+      // within the profile, where one is given.
+      return (
+        ceilingKeeps(ceiling, tool) &&
+        offers(profile?.model ?? wholeView(), tool, value)
+      );
     },
     hasScriptView() {
-      return scriptOnlyGiven || ceiling !== undefined;
+      return (
+        scriptOnlyGiven ||
+        ceiling !== undefined ||
+        (profile?.scriptOnlyGiven ?? false)
+      );
     },
     unmatched(groups) {
       return {

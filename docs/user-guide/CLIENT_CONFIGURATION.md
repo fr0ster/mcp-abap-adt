@@ -106,8 +106,9 @@ model keeps its handles: there is no list tool. See
 
 New in 26.6.0. The Streamable HTTP binaries serve MCP 2026-07-28 beside the earlier eras, decided
 per POST by its body: a request whose method is `server/discover`, or whose `_meta` claims
-`io.modelcontextprotocol/protocolVersion`, is of the 2026-07-28 era; every other POST
-(`initialize` and what follows it) is served exactly as before. `--protocol legacy` serves every
+`io.modelcontextprotocol/protocolVersion`, is of the 2026-07-28 era; a notification whose body claims no version
+takes the era of its `MCP-Protocol-Version` header (agy's `notifications/roots/list_changed` carries the header and
+no claim); every other POST (`initialize` and what follows it) is served exactly as before. `--protocol legacy` serves every
 POST as before ([CLI options](CLI_OPTIONS.md)).
 
 A 2026-07-28 request carries these headers beside its body, as the binding of that era requires:
@@ -155,6 +156,21 @@ serves too). Measured with the probe of the 26.6.0 branch, 2026-12-16:
 with `--protocol legacy` (Codex 0.177.4 speaks the 2026-07-28 era whenever the server answers `server/discover`,
 whatever its `mcp_2026_07_28` setting, and on that era opens no listen). Otherwise give it the profile at the start:
 `--profile <name>`.
+
+**Over Streamable HTTP** (measured 2026-12-16 with the HTTP client probe): no client sends `x-mcp-state-handle` on
+its own `tools/list` or `subscriptions/listen`, so those reach a fresh instance and answer the start's tools; a
+switch never changes the client's own tool list there.
+
+| Client | After a switch over Streamable HTTP |
+|---|---|
+| Claude Code | its tool list never changes; it refuses the added tools itself, before any call |
+| Codex | the same: its list never changes, and it refuses the added tools itself |
+| agy | its list never changes either, but it reaches the switched tools through its generic `call_mcp_tool`, passing the long session's `state_handle` |
+
+So on HTTP `UseProfile`'s description, its answer and `choose-profile` say that the client's own list stays as it
+was: the switched tools are reached by calls that carry the long session's `state_handle` — from a script with
+`mcp.call` (where the model is served the run tool), or by a client that calls tools by name, like agy — and every
+other client is started with `--profile <name>`. The server side works with the header (checked with `curl`).
 
 **A client that falls back** (stdio): a client whose `server/discover` probe gives up — Claude Code falls back after a
 few seconds when the answer is slow — sends `initialize` next; the server then serves that connection on the client's

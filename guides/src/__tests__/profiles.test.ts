@@ -28,10 +28,7 @@ import {
 } from '@mcp-abap-adt/lib/tool-set';
 import { scriptLibraryProvider } from '../../../script-library/src/provider';
 import { repositoryRoot } from '../../../src/__tests__/helpers/repoRoot';
-import {
-  parseAllowedEntry,
-  parseScriptOnlyEntry,
-} from '../../../src/lib/access/deniedActions';
+import { parseAllowedEntry } from '../../../src/lib/access/deniedActions';
 import { SCRIPT_MODEL_CEILING } from '../../../src/lib/access/toolAccess';
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
 import { COMPACT_GROUP_TOOLS } from '../compactGroups';
@@ -121,10 +118,6 @@ describe('the shipped tool profiles', () => {
             assert.ok(servedGrant(view, grant), `${name}: ${grant}`);
             parseAllowedEntry(grant, name);
           }
-          for (const grant of profile.scriptOnly) {
-            assert.ok(servedGrant(view, grant), `${name}: ${grant}`);
-            parseScriptOnlyEntry(grant, name);
-          }
         }
       });
 
@@ -138,24 +131,28 @@ describe('the shipped tool profiles', () => {
             for (const grant of profile.allow) {
               assert.ok(SCRIPT_MODEL_CEILING.has(grant), `${name}: ${grant}`);
             }
-            // A page about scripts of the model's own names only tools the
-            // model holds on tiny: nothing script-only (owner, 2026-12-16).
-            if (name !== 'support/script-generation') {
-              assert.ok(profile.scriptOnly.length > 0, name);
-            }
             assert.ok(profile.allow.includes('RunScript'), name);
           }
         }
       });
 
-      it("a page's own served tool links and hints are in its profile, with the link's value on compact; an analytics page's hints, their reads alone", async () => {
+      it("a page's own served tool links and hints are in its profile, with the link's value on compact; an analytics page's hints, their reads alone", async (t) => {
+        // On tiny the model holds the ceiling alone and a script's view is
+        // the launch's, never the profile (owner, 2026-12-16): a page's tools
+        // are no grant there.
+        if (kind === 'tiny') {
+          t.skip(
+            'tiny: the profile is the ceiling; the page tools are the launch’s scripts’',
+          );
+          return;
+        }
         const view = await viewOf(set);
         const profiles = shippedProfiles(view, library);
         const family = kind === 'compact' ? 'compact' : 'core';
         const pageGrants = (name: string): readonly string[] => {
           const profile = profiles.get(name);
           assert.ok(profile !== undefined, name);
-          return kind === 'tiny' ? profile.scriptOnly : profile.allow;
+          return profile.allow;
         };
         for (const [name, page] of PAGES) {
           const readsOnly = name.startsWith('analytics/');
@@ -214,25 +211,18 @@ describe('the shipped tool profiles', () => {
         }
       });
 
-      it('the script-run tools only where the page has a scripts route (always on tiny), with its scripts’ calls', async () => {
+      it('the script-run tools only where the page has a scripts route (always on tiny); its scripts’ calls are the launch’s, never the profile’s', async () => {
         const view = await viewOf(set);
         const run = kind === 'compact' ? 'HandlerScriptRun' : 'RunScript';
         const profiles = shippedProfiles(view, library);
         const explain = profiles.get('analytics/explain-report');
         assert.ok(explain !== undefined);
         assert.ok(explain.allow.includes(run));
-        // The corpus script reads programs: served to a run.
-        const read = kind === 'compact' ? 'HandlerGet.PROGRAM' : 'GetProgram';
-        assert.ok(
-          [...explain.allow, ...explain.scriptOnly].includes(read),
-          JSON.stringify(explain),
-        );
         if (kind !== 'tiny') {
           // No library script, no scripts guide, no scripts prompt.
           const change = profiles.get('development/change-activate');
           assert.ok(change !== undefined);
           assert.equal(change.allow.includes(run), false, change.allow.join());
-          assert.deepEqual([...change.scriptOnly], []);
         }
       });
     });
@@ -251,7 +241,7 @@ describe('the shipped tool profiles', () => {
         const profile = profiles.get(name);
         if (profile === undefined) continue;
         checked += 1;
-        for (const grant of [...profile.allow, ...profile.scriptOnly]) {
+        for (const grant of profile.allow) {
           const dot = grant.indexOf('.');
           const tool = dot === -1 ? grant : grant.slice(0, dot);
           const served =
@@ -343,13 +333,11 @@ describe('the shipped tool profiles', () => {
       profile.allow.includes('HandlerGet.INCLUDE'),
       profile.allow.join(),
     );
-    for (const list of [profile.allow, profile.scriptOnly]) {
-      assert.equal(list.includes('HandlerGet'), false, list.join());
-      assert.equal(list.includes('HandlerCreate'), false, list.join());
-    }
+    assert.equal(profile.allow.includes('HandlerGet'), false);
+    assert.equal(profile.allow.includes('HandlerCreate'), false);
   });
 
-  it('class-enhancement: its own script alone — the run tools, its calls script-only, nothing of the helper-class page', async () => {
+  it('class-enhancement: its own script alone — the run tools, nothing of the helper-class page; its script’s calls are the launch’s', async () => {
     for (const [kind, set] of SETS) {
       const profile = shippedProfiles(await viewOf(set), library).get(
         'workaround/class-enhancement',
@@ -359,10 +347,7 @@ describe('the shipped tool profiles', () => {
       const create = kind === 'compact' ? 'HandlerCreate.CLASS' : 'CreateClass';
       assert.ok(profile.allow.includes(run), kind);
       assert.equal(profile.allow.includes(create), false, kind);
-      assert.ok(
-        profile.scriptOnly.includes(create),
-        `${kind}: ${profile.scriptOnly.join()}`,
-      );
+      assert.deepEqual(Object.keys(profile), ['allow'], kind);
     }
   });
 
@@ -372,7 +357,6 @@ describe('the shipped tool profiles', () => {
     );
     assert.ok(profile !== undefined);
     assert.equal(profile.allow.includes('CreateClass'), false);
-    assert.equal(profile.scriptOnly.includes('CreateClass'), false);
   });
 
   it('every profile keeps the set’s session and store tools (tiny-http ceiling, core-http sessions)', async () => {
@@ -407,7 +391,7 @@ describe('the shipped tool profiles', () => {
         Object.fromEntries(
           [...derived].map(([name, profile]) => [
             name,
-            { allow: [...profile.allow], scriptOnly: [...profile.scriptOnly] },
+            { allow: [...profile.allow] },
           ]),
         ),
         SHIPPED_PROFILES[kind],
@@ -416,7 +400,7 @@ describe('the shipped tool profiles', () => {
     }
   });
 
-  it('support/script-generation: the guide, session, store and run tools alone, nothing script-only (owner, 2026-12-16)', async () => {
+  it('support/script-generation: the guide, session, store and run tools alone (owner, 2026-12-16)', async () => {
     const own = new Set([
       'FindGuide',
       'ReadGuide',
@@ -441,7 +425,6 @@ describe('the shipped tool profiles', () => {
         'support/script-generation',
       );
       assert.ok(profile !== undefined, kind);
-      assert.deepEqual([...profile.scriptOnly], [], kind);
       for (const grant of profile.allow)
         assert.ok(own.has(grant), `${kind}: ${grant}`);
       const run = kind === 'compact' ? 'HandlerScriptRun' : 'RunScript';
@@ -482,16 +465,11 @@ describe('the shipped tool profiles', () => {
       for (const [name, profile] of launcher) {
         const theirs = server.get(name);
         assert.ok(theirs !== undefined, name);
-        for (const [mine, them] of [
-          [profile.allow, theirs.allow],
-          [profile.scriptOnly, theirs.scriptOnly],
-        ] as const) {
-          assert.deepEqual(
-            mine.filter((grant) => servedGrant(view, grant)),
-            [...them],
-            `${kind} ${name}`,
-          );
-        }
+        assert.deepEqual(
+          profile.allow.filter((grant) => servedGrant(view, grant)),
+          [...theirs.allow],
+          `${kind} ${name}`,
+        );
       }
     }
   });

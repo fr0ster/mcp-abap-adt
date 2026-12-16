@@ -57,7 +57,6 @@ describe('YAML profiles', () => {
         reads: {
           'allow-actions': ['GetProgram', 'HandlerGet.PROGRAM'],
           'deny-actions': 'Delete*',
-          'script-only-actions': ['GetSqlQuery'],
         },
       },
     });
@@ -70,10 +69,6 @@ describe('YAML profiles', () => {
     assert.deepEqual(
       reads.denied.map((entry) => entry.text),
       ['Delete*'],
-    );
-    assert.deepEqual(
-      reads.scriptOnly.map((entry) => entry.text),
-      ['GetSqlQuery'],
     );
   });
 
@@ -99,9 +94,11 @@ describe('YAML profiles', () => {
       { profiles: { a: { 'allow-actions': ['Get*'] } } },
       'profiles.a.allow-actions (config file)',
     );
+    // A profile decides the model's list alone (owner, 2026-12-16): a
+    // script-only list is the restrictions'.
     refused(
-      { profiles: { a: { 'script-only-actions': ['RunScript'] } } },
-      'profiles.a.script-only-actions (config file)',
+      { profiles: { a: { 'script-only-actions': ['GetSqlQuery'] } } },
+      '"script-only-actions" is none of allow-actions, deny-actions',
     );
   });
 

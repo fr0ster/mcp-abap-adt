@@ -2,9 +2,11 @@
  * The shipped tool profiles (named tool profiles design, 2026-12-16): one
  * per use-case page and per workaround page, named `<group>/<page>`
  * (`analytics/explain-report`, `workaround/class-enhancement`), on every
- * set — core, compact, tiny. A profile is the restriction lists' grammar
- * (`allow-actions`, `script-only-actions`) that a server serves within its
- * set, so a start carries only the tools one use case needs. Never
+ * set — core, compact, tiny. A profile is the allow list's grammar
+ * (`allow-actions`) that a server applies to the model's list within its
+ * set, so the model carries only the tools one use case needs; a script's
+ * view is the launch's bound, never the profile (owner, 2026-12-16), so a
+ * profile holds no script-only list. Never
  * hand-listed: each is derived here from the page's links in the set's
  * view —
  *
@@ -26,16 +28,14 @@
  *   session keep working under a profile;
  * - where the page has a scripts route on the set (a library script or the
  *   scripts guide among its links, or a scripts prompt of it): the
- *   script-run tools, and what its library scripts call (`@calls`, through
- *   every script they run, `@runs`) as script-only, so a run of them is
- *   served;
- * - on tiny, whose model calls no ABAP tool: the script-run tools, the
- *   page's tools script-only.
+ *   script-run tools;
+ * - on tiny, whose model calls no ABAP tool: the script-run tools; the
+ *   page's tools are its scripts', which the launch serves them.
  *
  * A page the set serves none of its own tools and none of its scripts'
- * calls of has no profile on that set: a page whose route is its library
- * script alone (`workaround/class-enhancement`) gets the guide and run
- * tools, its script's calls script-only.
+ * calls (`@calls`, through every script they run, `@runs`) of has no
+ * profile on that set: a page whose route is its library script alone
+ * (`workaround/class-enhancement`) gets the guide, store and run tools.
  */
 import {
   isReadTool,
@@ -52,12 +52,10 @@ import { GUIDE_PREFIX } from './provider.js';
 import { USE_CASES, type UseCaseGroup } from './useCases.js';
 import { WORKAROUNDS } from './workarounds.js';
 
-/** A profile's lists, in the grammar of `allow-actions` and `script-only-actions`. */
+/** A profile's list, in the grammar of `allow-actions`. */
 export interface ProfileGrants {
   /** What the model may call: `Tool`, or `Tool.value` on compact. */
   readonly allow: readonly string[];
-  /** Hidden from the model, callable from scripts. */
-  readonly scriptOnly: readonly string[];
 }
 
 /** One shipped profile's page: its name and the page it is derived from. */
@@ -122,14 +120,6 @@ const SCRIPT_TOOLS: Readonly<Record<'core' | 'compact', readonly string[]>> = {
   core: ['RunScript', 'GetScriptRun', 'StopScript'],
   compact: ['HandlerScriptRun', 'HandlerScriptGet', 'HandlerScriptStop'],
 };
-
-/** Every tool that starts, reads or stops a run: never a script-only entry. */
-const RUN_TOOLS: ReadonlySet<string> = new Set([
-  ...SCRIPT_TOOLS.core,
-  ...SCRIPT_TOOLS.compact,
-  'RunScripts',
-  'HandlerScriptRuns',
-]);
 
 const LIBRARY_PREFIX = 'mcp-abap://library/';
 
@@ -371,17 +361,9 @@ function profileOf(
   // scripts names them: support/script-generation) is granted once, and on
   // tiny stays the model's.
   const own = pageTools.filter((grant) => !covered(granted, grant));
-  const allow = [...granted, ...(tiny ? [] : own)];
-  const scriptOnly = [
-    ...(tiny ? own : []),
-    ...calls.filter(
-      (grant) =>
-        !RUN_TOOLS.has(grant) &&
-        !covered(allow, grant) &&
-        !(tiny && covered(pageTools, grant)),
-    ),
-  ];
-  return { allow, scriptOnly: withoutCovered(scriptOnly) };
+  // On tiny the model holds the ceiling alone: the page's tools are its
+  // scripts', which the launch serves them whatever the profile.
+  return { allow: [...granted, ...(tiny ? [] : own)] };
 }
 
 /** The set `view` serves: tiny is the core family under a model ceiling. */

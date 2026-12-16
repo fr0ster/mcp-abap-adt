@@ -1015,9 +1015,10 @@ export function setProviderView(
 
 /**
  * How many tools of `toolSet` on `transport` (the resource tools with
- * `resourceTools`) the model or a script is served under `profile` alone,
- * within the set's model ceiling: `0` is a profile that leaves the set no
- * tool, which a launcher refuses at its start.
+ * `resourceTools`) the model is served under `profile` alone, within the
+ * set's model ceiling: `0` is a profile that leaves the model no tool,
+ * which a launcher refuses at its start. A script's view is the launch's,
+ * never the profile's (owner, 2026-12-16): it counts nothing here.
  */
 export function profileToolCount(
   toolSet: ToolSet,
@@ -1034,9 +1035,11 @@ export function profileToolCount(
       : []),
   ];
   return new Set(
-    [...access.forModel(groups), ...access.forScripts(groups)].flatMap(
-      (group) => group.getHandlers().map((entry) => entry.toolDefinition.name),
-    ),
+    access
+      .forModel(groups)
+      .flatMap((group) =>
+        group.getHandlers().map((entry) => entry.toolDefinition.name),
+      ),
   ).size;
 }
 

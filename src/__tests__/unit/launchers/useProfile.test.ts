@@ -60,6 +60,7 @@ import {
 import { readCoreConfig } from '../../../../server-runtime/src/stdio/config/coreParameters';
 import { launch as launchStdio } from '../../../../server-runtime/src/stdio/launcher';
 import { StdioServer } from '../../../../server-runtime/src/stdio/StdioServer';
+import { parseDeniedEntry } from '../../../lib/access/deniedActions';
 import {
   CHOOSE_PROFILE,
   chooseProfileText,
@@ -69,6 +70,7 @@ import {
   USE_PROFILE,
   useProfileDescription,
 } from '../../../lib/access/profileSwitch';
+import { toolProfileOf } from '../../../lib/access/toolProfile';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import type { YamlConfig } from '../../../lib/config/yamlConfig';
 import { STATE_UNAVAILABLE_WORDS } from '../../../lib/state/InstanceState';
@@ -755,6 +757,116 @@ describe('the UseProfile description names no route a switch removes', () => {
     } finally {
       await server.stop();
     }
+  });
+});
+
+describe('a profile decides the model’s list alone (owner, 2026-12-16)', () => {
+  /** What the model lists and what a script's `mcp.call` resolves against, on a stdio server of `registry`. */
+  async function lists(
+    registry: ReturnType<typeof registryOf>,
+    switchTo?: string,
+  ): Promise<{ model: string[]; script: Set<string> }> {
+    resetProcessLatchForTests();
+    const profileSwitch =
+      switchTo === undefined
+        ? undefined
+        : launcherProfileSwitch(
+            {},
+            fullToolSet,
+            'stdio',
+            { dataTools: false },
+            {
+              resourceTools: true,
+              scriptRuns: true,
+              sessionKeys: 16,
+              nestingDepth: 1,
+              systemType: 'onprem',
+            },
+            { deniedActions: [], lists: {} },
+            undefined,
+          );
+    const server = new StdioServer(registry, undefined, {
+      systemType: 'onprem',
+      protocol: 'legacy',
+      ...(profileSwitch === undefined ? {} : { profileSwitch }),
+    });
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    await server.start(undefined, serverSide);
+    try {
+      if (switchTo !== undefined) {
+        assert.ok(Array.isArray(server.useProfile(switchTo)));
+      }
+      // The maps are private: read here only to prove what a script's
+      // `mcp.call` resolves against.
+      const maps = server as unknown as {
+        scriptSiteTools: Map<string, unknown> | undefined;
+        siteTools: Map<string, unknown>;
+      };
+      return {
+        model: [...maps.siteTools.keys()],
+        script: new Set((maps.scriptSiteTools ?? maps.siteTools).keys()),
+      };
+    } finally {
+      await server.close();
+      await clientSide.close();
+    }
+  }
+
+  const narrow = toolProfileOf(
+    'narrow',
+    { allow: ['GetProgram', 'RunScript', 'ReadResource', 'ListResources'] },
+    () => 'test profile',
+  );
+
+  it('a start with --profile: the model lists the profile, a script reaches a tool outside it', async () => {
+    const start = await lists(
+      registryOf(fullToolSet, 'stdio', { dataTools: false }, [], undefined, {
+        profile: narrow,
+      }),
+    );
+    assert.ok(start.model.includes('GetProgram'), start.model.join());
+    assert.equal(start.model.includes('GetClass'), false);
+    assert.ok(start.script.has('GetClass'));
+    assert.ok(start.script.has('CreateTransport'));
+  });
+
+  it('after UseProfile: the same — the model lists the profile, a script reaches a tool outside it', async () => {
+    const switched = await lists(
+      registryOf(fullToolSet, 'stdio', { dataTools: false }),
+      SMALL,
+    );
+    assert.equal(switched.model.includes(ONLY_BIG), false);
+    assert.ok(switched.script.has(ONLY_BIG));
+    assert.ok(switched.script.has('CreateTransport'));
+  });
+
+  it('the restrictions still deny both: a denied tool is neither the model’s nor a script’s, under a profile', async () => {
+    const denied = [
+      parseDeniedEntry('GetClass', 'test'),
+      parseDeniedEntry('GetProgram', 'test'),
+    ];
+    const start = await lists(
+      registryOf(
+        fullToolSet,
+        'stdio',
+        { dataTools: false },
+        denied,
+        undefined,
+        {
+          profile: narrow,
+        },
+      ),
+    );
+    assert.equal(start.model.includes('GetProgram'), false);
+    assert.equal(start.script.has('GetClass'), false);
+    assert.equal(start.script.has('GetProgram'), false);
+    assert.ok(start.script.has('CreateTransport'));
+    const switched = await lists(
+      registryOf(fullToolSet, 'stdio', { dataTools: false }, denied),
+      SMALL,
+    );
+    assert.equal(switched.script.has('GetClass'), false);
+    assert.ok(switched.script.has('CreateTransport'));
   });
 });
 
@@ -1684,14 +1796,15 @@ describe('UseProfile from a narrow start profile (stdio)', () => {
           }
           // The switch lists page prompts the narrow start did not, and
           // completes them (the completions the narrow start did not
-          // need) — on every set but tiny, whose page prompts are a
-          // script's (its view is the launch's, narrow here).
+          // need) — on every set, tiny included: a script's view is the
+          // launch's bound, never the narrow start's profile (owner,
+          // 2026-12-16).
           const argued = listed.find(
             (prompt) =>
               !promptsAtStart.includes(prompt.name) &&
               (prompt.arguments?.length ?? 0) > 0,
           );
-          assert.equal(argued === undefined, label.startsWith('tiny'));
+          assert.ok(argued !== undefined, label);
           const argument = argued?.arguments?.[0];
           if (argued !== undefined && argument !== undefined) {
             await server.client.complete({
@@ -1788,7 +1901,8 @@ describe('UseProfile from a narrow start profile (Streamable HTTP)', () => {
               !promptsAtStart.includes(prompt.name) &&
               (prompt.arguments?.length ?? 0) > 0,
           );
-          assert.equal(argued === undefined, label.startsWith('tiny'));
+          // Tiny too: a script's view is the launch's bound (owner, 2026-12-16).
+          assert.ok(argued !== undefined, label);
           const argument = argued?.arguments?.[0];
           if (argued !== undefined && argument !== undefined) {
             const completed = await posted(

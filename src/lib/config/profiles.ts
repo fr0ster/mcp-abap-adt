@@ -9,12 +9,14 @@
  *   my-reads:
  *     allow-actions: [GetProgram, GetInclude]
  *     deny-actions: []
- *     script-only-actions: [GetSqlQuery]
  * ```
  *
  * Each list is in the grammar of its restriction list
- * (`restrictions.allow-actions`, …). A profile only narrows: a server
- * serves what its set, the profile and the restrictions all serve.
+ * (`restrictions.allow-actions`, …). A profile only narrows the model's
+ * list: the model is served what its set, the profile and the
+ * restrictions all serve; a script what its set and the restrictions
+ * serve, whatever the profile (owner, 2026-12-16) — so a profile has no
+ * script-only list, which `restrictions.script-only-actions` holds.
  */
 import type { ToolProfile } from '../access/toolAccess.js';
 import { toolProfileOf } from '../access/toolProfile.js';
@@ -33,11 +35,7 @@ export const PROFILE_YAML = 'profile';
 export const PROFILES_YAML = 'profiles';
 
 /** The lists a profile in YAML holds, by their keys. */
-const PROFILE_LISTS = [
-  'allow-actions',
-  'deny-actions',
-  'script-only-actions',
-] as const;
+const PROFILE_LISTS = ['allow-actions', 'deny-actions'] as const;
 
 type ProfileList = (typeof PROFILE_LISTS)[number];
 
@@ -115,7 +113,6 @@ function profileOf(name: string, lists: JsonValue): ToolProfile {
     {
       allow: read['allow-actions'] ?? [],
       deny: read['deny-actions'] ?? [],
-      scriptOnly: read['script-only-actions'] ?? [],
     },
     (list) => listForm(name, list),
   );

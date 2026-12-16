@@ -16,7 +16,10 @@
  * and trace-profile gain the outline and source-part reads their steps
  * name (compact: `HandlerGetPartial` by object type), compact
  * explain-report gains `HandlerGetPartial.CLASS`; nothing removed; the
- * other pages differ in order alone.
+ * other pages differ in order alone. Round 2 (owner, 2026-12-16):
+ * support/script-generation recorded — the guide, session, store and run
+ * tools alone, nothing script-only, on every set; document-development
+ * and compact explain-report differ in order alone.
  */
 export interface RecordedProfile {
   readonly allow: readonly string[];
@@ -319,6 +322,7 @@ export const SHIPPED_PROFILES: Readonly<
         'GetProgram',
         'GetInclude',
         'GetFunctionModule',
+        'ListFunctionGroupIncludes',
         'GetFunctionInclude',
         'GetInterface',
         'GetSourcePart',
@@ -353,7 +357,6 @@ export const SHIPPED_PROFILES: Readonly<
         'GetProgramVersionDiff',
         'GetFunctionGroup',
         'ListFunctionModules',
-        'ListFunctionGroupIncludes',
         'CheckFunctionGroup',
         'CheckFunctionModule',
         'GetFunctionModuleVersions',
@@ -843,6 +846,22 @@ export const SHIPPED_PROFILES: Readonly<
       ],
       scriptOnly: [],
     },
+    'support/script-generation': {
+      allow: [
+        'FindGuide',
+        'ReadGuide',
+        'FindTool',
+        'ListResources',
+        'ReadResource',
+        'WriteResource',
+        'WriteScript',
+        'DiscardResource',
+        'RunScript',
+        'GetScriptRun',
+        'StopScript',
+      ],
+      scriptOnly: [],
+    },
     'workaround/helper-class': {
       allow: [
         'FindGuide',
@@ -1255,8 +1274,8 @@ export const SHIPPED_PROFILES: Readonly<
         'HandlerGetPartial.CLASS',
         'HandlerGetPartial.FUNCTION_MODULE',
         'HandlerGet.FUNCTION_MODULE',
-        'HandlerGet.FUNCTION_GROUP',
         'HandlerGetPartial.FUNCTION_GROUP',
+        'HandlerGet.FUNCTION_GROUP',
         'HandlerGet.FUNCTION_GROUP_TEXT_ELEMENTS',
         'HandlerValidate.FUNCTION_GROUP',
         'HandlerValidate.FUNCTION_MODULE',
@@ -1882,6 +1901,22 @@ export const SHIPPED_PROFILES: Readonly<
         'HandlerGetPartial.PROGRAM',
         'HandlerGetPartial.INCLUDE',
         'HandlerGetPartial.FUNCTION_MODULE',
+      ],
+      scriptOnly: [],
+    },
+    'support/script-generation': {
+      allow: [
+        'FindGuide',
+        'ReadGuide',
+        'FindTool',
+        'ListResources',
+        'ReadResource',
+        'WriteResource',
+        'WriteScript',
+        'DiscardResource',
+        'HandlerScriptRun',
+        'HandlerScriptGet',
+        'HandlerScriptStop',
       ],
       scriptOnly: [],
     },
@@ -2541,6 +2576,7 @@ export const SHIPPED_PROFILES: Readonly<
         'GetProgram',
         'GetInclude',
         'GetFunctionModule',
+        'ListFunctionGroupIncludes',
         'GetFunctionInclude',
         'GetInterface',
         'GetSourcePart',
@@ -2575,7 +2611,6 @@ export const SHIPPED_PROFILES: Readonly<
         'GetProgramVersionDiff',
         'GetFunctionGroup',
         'ListFunctionModules',
-        'ListFunctionGroupIncludes',
         'CheckFunctionGroup',
         'CheckFunctionModule',
         'GetFunctionModuleVersions',
@@ -3073,6 +3108,22 @@ export const SHIPPED_PROFILES: Readonly<
         'RuntimeAnalyzeProfilerTrace',
         'GetSourcePart',
       ],
+    },
+    'support/script-generation': {
+      allow: [
+        'FindGuide',
+        'ReadGuide',
+        'FindTool',
+        'ListResources',
+        'ReadResource',
+        'WriteResource',
+        'WriteScript',
+        'DiscardResource',
+        'RunScript',
+        'GetScriptRun',
+        'StopScript',
+      ],
+      scriptOnly: [],
     },
     'workaround/helper-class': {
       allow: [
@@ -3764,6 +3815,7 @@ export const SHIPPED_PROFILES: Readonly<
         'GetProgram',
         'GetInclude',
         'GetFunctionModule',
+        'ListFunctionGroupIncludes',
         'GetFunctionInclude',
         'GetInterface',
         'GetSourcePart',
@@ -3798,7 +3850,6 @@ export const SHIPPED_PROFILES: Readonly<
         'GetProgramVersionDiff',
         'GetFunctionGroup',
         'ListFunctionModules',
-        'ListFunctionGroupIncludes',
         'CheckFunctionGroup',
         'CheckFunctionModule',
         'GetFunctionModuleVersions',
@@ -4308,6 +4359,24 @@ export const SHIPPED_PROFILES: Readonly<
         'RuntimeAnalyzeProfilerTrace',
         'GetSourcePart',
       ],
+    },
+    'support/script-generation': {
+      allow: [
+        'FindGuide',
+        'ReadGuide',
+        'FindTool',
+        'ListResources',
+        'ReadResource',
+        'SessionOpen',
+        'SessionClose',
+        'WriteResource',
+        'WriteScript',
+        'DiscardResource',
+        'RunScript',
+        'GetScriptRun',
+        'StopScript',
+      ],
+      scriptOnly: [],
     },
     'workaround/helper-class': {
       allow: [

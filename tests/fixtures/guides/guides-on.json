@@ -226,7 +226,7 @@
       {
         "name": "GetObjectOutline",
         "description": "[read-only] Reads ABAP object components and their source locations. Start with view \"kinds\" (counts by type and include) or the default outline; then read only the types you need with view \"parts\" and element_types, element_name or parent, which narrow the parts view. A view always answers terse, so detail applies to the default outline alone, where \"medium\" answers the full outline. When view is absent and element_types is absent and element_name is absent and parent is absent, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "schema": "79db1e8d4504c6d82e34e519b0a852130b99fd042859f7ed1bb4ce1cedd18a33"
+        "schema": "ab4dff6dd82754da2f91a3a00f4ccf016688d21ca178104e02872db8e659443f"
       },
       {
         "name": "GetSourcePart",
@@ -1506,17 +1506,17 @@
       {
         "name": "FindGuide",
         "description": "[read-only] Finds the guidance for a multi-step task — use cases, tool hints, workarounds and ready library scripts this server offers — from words of the task.",
-        "schema": "1027811aca128f625f49e0462b179510c46359933e4c254c86de25f13113b9d1"
+        "schema": "3c9926c6f68b2c0db1169ca7679d61ed96377508b3ea9f0929cab49eba64dc67"
       },
       {
         "name": "ReadGuide",
         "description": "[read-only] Reads one guide page this server offers: a use case, a tool hint, a workaround, a library catalog or a script-only tool's schema.",
-        "schema": "2a7afeecd2af7cedf936366ff58a703b2226c797be55c1fa1269ff8f50ca3e86"
+        "schema": "671ceed7ab1e2fc108393012dffdec04b46d89f101ce2e429ff9cafc56eb1c77"
       },
       {
         "name": "FindTool",
         "description": "[read-only] Finds the tools this server serves by action, object, use case or a few words, with each tool's purpose and tool hint, and a script-only tool's call.",
-        "schema": "f0424dd97e3f59aa349cc07212b7637f4fb267e59b424761504987601375c405"
+        "schema": "67e5e2e97f0dfcd14bb5fe4e2ae5edba08f8285746ec3cce53d7cadca96ac83e"
       }
     ],
     "resources": [
@@ -1534,11 +1534,11 @@
       },
       {
         "uri": "mcp-abap://guide/tools/class-interface",
-        "description": "Tool hint: Classes and interfaces (CLAS, INTF): read in parts, change, test, check, activate."
+        "description": "Tool hint: Classes and interfaces (CLAS, INTF): read, change, test, check, activate."
       },
       {
         "uri": "mcp-abap://guide/tools/program-include",
-        "description": "Tool hint: Programs and includes (PROG): read in parts, change, check, activate, text elements."
+        "description": "Tool hint: Programs and includes (PROG): read, change, check, activate, text elements."
       },
       {
         "uri": "mcp-abap://guide/tools/function",
@@ -1619,6 +1619,10 @@
       {
         "uri": "mcp-abap://guide/usecase/support/trace-profile",
         "description": "Use case (support): Profile a run: trace it, read the hit list, find the hot spots and their database accesses."
+      },
+      {
+        "uri": "mcp-abap://guide/usecase/support/script-generation",
+        "description": "Use case (support): Write and run a script of your own where no library script does the work: reuse the library, read in parallel, store the results in resources."
       },
       {
         "uri": "mcp-abap://guide/workaround/helper-class",
@@ -1733,6 +1737,10 @@
       {
         "name": "workaround-class-enhancement",
         "description": "Read the code of a class enhancement (an enhancement implementation of a class), or of each active one of a class, which ADT does not serve: its includes read through a helper class. Step by step, with this server's tools."
+      },
+      {
+        "name": "support-script-generation-script",
+        "description": "Write and run a script of your own where no library script does the work: reuse the library, read in parallel, store the results in resources. Scripts of your own, run with this server's run tool."
       }
     ]
   },
@@ -1963,17 +1971,17 @@
       {
         "name": "FindGuide",
         "description": "[read-only] Finds the guidance for a multi-step task — use cases, tool hints, workarounds and ready library scripts this server offers — from words of the task.",
-        "schema": "1027811aca128f625f49e0462b179510c46359933e4c254c86de25f13113b9d1"
+        "schema": "3c9926c6f68b2c0db1169ca7679d61ed96377508b3ea9f0929cab49eba64dc67"
       },
       {
         "name": "ReadGuide",
         "description": "[read-only] Reads one guide page this server offers: a use case, a tool hint, a workaround, a library catalog or a script-only tool's schema.",
-        "schema": "2a7afeecd2af7cedf936366ff58a703b2226c797be55c1fa1269ff8f50ca3e86"
+        "schema": "671ceed7ab1e2fc108393012dffdec04b46d89f101ce2e429ff9cafc56eb1c77"
       },
       {
         "name": "FindTool",
         "description": "[read-only] Finds the tools this server serves by action, object, use case or a few words, with each tool's purpose and tool hint, and a script-only tool's call.",
-        "schema": "948cb3472ebcf6ca0fb60a837aa9836732a2ee3548c7f289901547a632f15815"
+        "schema": "a1185967c2251c78f13a9a6de697559d5354d30a4b877353005fef03403fa65c"
       }
     ],
     "resources": [
@@ -1991,11 +1999,11 @@
       },
       {
         "uri": "mcp-abap://guide/tools/class-interface",
-        "description": "Tool hint: Classes and interfaces (CLAS, INTF): read in parts, change, test, check, activate."
+        "description": "Tool hint: Classes and interfaces (CLAS, INTF): read, change, test, check, activate."
       },
       {
         "uri": "mcp-abap://guide/tools/program-include",
-        "description": "Tool hint: Programs and includes (PROG): read in parts, change, check, activate, text elements."
+        "description": "Tool hint: Programs and includes (PROG): read, change, check, activate, text elements."
       },
       {
         "uri": "mcp-abap://guide/tools/function",
@@ -2076,6 +2084,10 @@
       {
         "uri": "mcp-abap://guide/usecase/support/trace-profile",
         "description": "Use case (support): Profile a run: trace it, read the hit list, find the hot spots and their database accesses."
+      },
+      {
+        "uri": "mcp-abap://guide/usecase/support/script-generation",
+        "description": "Use case (support): Write and run a script of your own where no library script does the work: reuse the library, read in parallel, store the results in resources."
       },
       {
         "uri": "mcp-abap://guide/workaround/helper-class",
@@ -2190,6 +2202,10 @@
       {
         "name": "workaround-class-enhancement",
         "description": "Read the code of a class enhancement (an enhancement implementation of a class), or of each active one of a class, which ADT does not serve: its includes read through a helper class. Step by step, with this server's tools."
+      },
+      {
+        "name": "support-script-generation-script",
+        "description": "Write and run a script of your own where no library script does the work: reuse the library, read in parallel, store the results in resources. Scripts of your own, run with this server's run tool."
       }
     ]
   }

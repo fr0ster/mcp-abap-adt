@@ -204,7 +204,7 @@ function scriptsRow(
   };
 }
 
-/** The catalog (spec §6.1): 18 tools rows, 9 scripts rows. */
+/** The catalog (spec §6.1): 19 tools rows, 10 scripts rows. */
 export const PROMPT_ROWS: readonly PromptRow[] = [
   toolsRow('analytics', 'explain-report', [
     says(
@@ -350,6 +350,17 @@ export const PROMPT_ROWS: readonly PromptRow[] = [
     ],
     { requires: [ON_PREMISE] },
   ),
+  toolsRow(
+    'workaround',
+    'class-enhancement',
+    [
+      says(
+        'object',
+        'The class enhancement to read, by its name; or the class whose active class enhancements are read.',
+      ),
+    ],
+    { requires: [ON_PREMISE] },
+  ),
   scriptsRow(
     'analytics',
     'explain-report',
@@ -389,6 +400,12 @@ export const PROMPT_ROWS: readonly PromptRow[] = [
     'workaround',
     'version-history',
     'workaround/read-version-history',
+    [ON_PREMISE],
+  ),
+  scriptsRow(
+    'workaround',
+    'class-enhancement',
+    'workaround/read-class-enhancement',
     [ON_PREMISE],
   ),
 ];

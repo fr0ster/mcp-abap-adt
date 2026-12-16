@@ -123,6 +123,7 @@ const TOOLS_NAMES = [
   'workaround-field-catalog',
   'workaround-transport-keys',
   'workaround-version-history',
+  'workaround-class-enhancement',
 ];
 
 /** The analytics use cases' scripts prompts: each launches a composing script (decision 7). */
@@ -139,6 +140,7 @@ const WORKAROUND_SCRIPTS = [
   'workaround-field-catalog-script',
   'workaround-transport-keys-script',
   'workaround-version-history-script',
+  'workaround-class-enhancement-script',
 ];
 
 const PER_SCRIPT = [
@@ -167,6 +169,7 @@ const ON_PREMISE_PAGES = [
   'field-catalog',
   'transport-keys',
   'version-history',
+  'class-enhancement',
 ];
 
 /** The prompts of an on-premise page: its tools and its scripts prompt. */

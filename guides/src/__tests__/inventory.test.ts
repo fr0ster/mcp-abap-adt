@@ -71,6 +71,7 @@ const WORKAROUNDS = [
   'workaround/field-catalog',
   'workaround/transport-keys',
   'workaround/version-history',
+  'workaround/class-enhancement',
 ];
 
 const EVERYTHING = [

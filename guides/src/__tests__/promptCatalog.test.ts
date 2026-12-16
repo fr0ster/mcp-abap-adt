@@ -79,6 +79,7 @@ const TOOLS_NAMES = [
   'workaround-field-catalog',
   'workaround-transport-keys',
   'workaround-version-history',
+  'workaround-class-enhancement',
 ];
 
 const USE_CASE_SCRIPTS = [
@@ -105,6 +106,7 @@ const SCRIPTS_NAMES = [
   'workaround-field-catalog-script',
   'workaround-transport-keys-script',
   'workaround-version-history-script',
+  'workaround-class-enhancement-script',
   ...PER_SCRIPT,
 ];
 
@@ -116,6 +118,7 @@ const ON_PREMISE_ONLY = [
   'field-catalog',
   'transport-keys',
   'version-history',
+  'class-enhancement',
 ];
 
 /** The members a script answers: never an argument of a tools prompt. */

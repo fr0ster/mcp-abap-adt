@@ -296,4 +296,24 @@ export const WORKAROUNDS: readonly Page[] = [
       },
     ],
   },
+  {
+    name: 'class-enhancement',
+    title: 'Read a class enhancement',
+    summary:
+      'Read the code of a class enhancement (an enhancement implementation of a class), or of each active one of a class, which ADT does not serve: its includes read through a helper class.',
+    requires: [HELPER_CLASS],
+    steps: [
+      {
+        text: "ADT does not read a class enhancement's code. Its object (ENHO, subtype XH) is listed by the package, the where-used list and the object search, and its object properties answer; a read of the object itself fails (500, or 406 for every content type), it serves no source, and the enhancement list of the class answers none (measured on premise, 2026-12-16). Its code is in program includes named after it, padded with = to 30 characters: …E (its declarations and hooks), …EIMP (its method bodies) and one …EMnnn per method it adds.",
+      },
+      {
+        text: 'A helper class finds the includes in TRDIR (the …E include and every one whose name continues it) and reads each with READ REPORT, writing every line out. To start from the class, its active class enhancements are rows of ENHOBJ (the class as the enhanced object) with ENHHEADER, tool CLASENH.',
+        needs: [HELPER_CLASS],
+      },
+      {
+        text: 'All of this in one script, by the enhancement or by the class it enhances, which stores each include as a resource of its own and deletes its helper class at the end:',
+        needs: [READ_CLASS_ENHANCEMENT],
+      },
+    ],
+  },
 ];

@@ -46,7 +46,7 @@ on instead of saying what they say.
 | `mcp-abap://guide/tool-search` | Each allowed tool's search keywords and semantic text. |
 | `mcp-abap://guide/tools/<group>` | A tool hint, one per object class, the same groups on every binary: `class-interface`, `program-include`, `function`, `cds`, `ddic`, `rap`, `package`, `transport`, `search`, `debugger`, `runtime-trace`, `scripts-resources`. |
 | `mcp-abap://guide/usecase/<group>/<name>` | A use case, grouped like the library: `analytics` (`explain-report`, `change-impact`, `find-usages`, `document-development`), `development` (`change-activate`, `create-rap`, `run-class-or-fm`), `support` (`debug`, `dump-analysis`, `trace-profile`). |
-| `mcp-abap://guide/workaround/<name>` | A workaround for what no tool does but a script can: `helper-class`, `run-sequence`, `customizing`, `logs`, `texts`, `field-catalog`, `transport-keys`, `version-history`. |
+| `mcp-abap://guide/workaround/<name>` | A workaround for what no tool does but a script can: `helper-class`, `run-sequence`, `customizing`, `logs`, `texts`, `field-catalog`, `transport-keys`, `version-history`, `class-enhancement`. |
 
 - **A tool hint** is a short handwritten text on how to work with that object class's tools — what
   to read in parts, what to activate together, the usual pitfalls — followed by the tools this
@@ -77,7 +77,10 @@ on instead of saying what they say.
   class enhancement's two includes and read their current code —, through
   `SVRS_GET_VERSION_DIRECTORY_46`, `SVRS_GET_REPS_FROM_OBJECT`, `SVRS_GET_VERSION_REPS_40`,
   `SVRS_GET_VERSION_DTED_40` and `SVRS_GET_VERSION_DOMD_40`;
-  the library script `workaround/read-version-history.js` does it in one run). It needs a class to be created and run, so a read-only binary serves none. Where a
+  the library script `workaround/read-version-history.js` does it in one run), and a class
+  enhancement's code, which ADT does not serve (`class-enhancement`: its …E, …EIMP and …EMnnn
+  includes found in `TRDIR` and read with `READ REPORT`, by the enhancement or by the class it
+  enhances; `workaround/read-class-enhancement.js`). It needs a class to be created and run, so a read-only binary serves none. Where a
   tool already covers the work — a table read (the data hints name the SQL read, customizing kept
   in plain tables included), short dumps, text elements, system messages, the SAP Gateway error
   log — there is no workaround; the tool hint names it. The data tools are off by default, though,
@@ -1045,7 +1048,7 @@ and no library script for something the server does not serve:
 - **a nesting depth of 0**: none of the four analytics use cases' scripts prompts (their composing
   script runs scripts by URI); the seven per-script prompts stay;
 - **`cloud`, or no system kind stated**: no `customizing`, `logs`, `texts`, `field-catalog`,
-  `transport-keys` or `version-history` prompt (function modules checked on premise only; their
+  `transport-keys`, `version-history` or `class-enhancement` prompt (function modules checked on premise only; their
   scripts carry `@kind onprem`);
 - **a `-ro` set**: no workaround prompt (a helper class is written);
 - **tiny**: no tools prompt; a page's tool step is worded as a call inside a script of the model's

@@ -161,6 +161,12 @@ Read the versions of an object whose history ADT does not serve (a package, a vi
 
 - `object` (required): The object whose version history is read: its name and its type.
 
+#### `workaround-class-enhancement`
+
+Read the code of a class enhancement (an enhancement implementation of a class), or of each active one of a class, which ADT does not serve: its includes read through a helper class. Step by step, with this server's tools.
+
+- `object` (required): The class enhancement to read, by its name; or the class whose active class enhancements are read.
+
 ### Scripts prompts
 
 #### `analytics-explain-report-script`
@@ -248,6 +254,16 @@ Read the versions of an object whose history ADT does not serve (a package, a vi
 - `type` (required): The version object type (VRSD-OBJTYPE): DTED data element, DOMD domain, DEVC package, VIED view, TABD table, MSAD message class, MESS message, ENHO enhancement implementation, REPS program or include source; DTEL, DOMA, VIEW, TABL and MSAG are taken for theirs.
 - `version`: A version to read (0 or 'active': the active one): its code for REPS and ENHO, its definition as text for DTED and DOMD.
 - `package`: The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).
+- `transport`: The transport request for a package that is not local.
+
+#### `workaround-class-enhancement-script`
+
+Read the code of a class enhancement (an enhancement implementation of a class), or of each active one of a class, which ADT does not serve: its includes read through a helper class. One run of the library script read-class-enhancement.js.
+
+- `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
+- `enhancement`: With enhancement: the class enhancement's name (an enhancement implementation of a class); all its includes are read.
+- `class`: With class: the enhanced class; each of its active class enhancements is found and all its includes read.
+- `package`: The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
 - `transport`: The transport request for a package that is not local.
 
 #### `analytics-corpus`
@@ -357,6 +373,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `workaround-field-catalog` - 
 - `workaround-transport-keys` - 
 - `workaround-version-history` - 
+- `workaround-class-enhancement` - 
 - `analytics-explain-report-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-find-usages-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -366,6 +383,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `workaround-field-catalog-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-transport-keys-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-version-history-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `workaround-class-enhancement-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-development` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -426,6 +444,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `workaround-field-catalog` - 
 - `workaround-transport-keys` - 
 - `workaround-version-history` - 
+- `workaround-class-enhancement` - 
 - `analytics-explain-report-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-find-usages-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -435,6 +454,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `workaround-field-catalog-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-transport-keys-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-version-history-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `workaround-class-enhancement-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-development` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -477,6 +497,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `workaround-field-catalog-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-transport-keys-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-version-history-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `workaround-class-enhancement-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-development` - `client`: `claude`, `codex`, `antigravity`, `other`

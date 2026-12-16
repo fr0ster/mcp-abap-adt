@@ -2491,7 +2491,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 **Source:** `src/handlers/script_run/handleRunScript.ts`
 
-**Prompt:** the `analytics-call-graph`, `analytics-change-impact-script`, `analytics-classes`, `analytics-corpus`, `analytics-dependency-graph`, `analytics-development`, `analytics-document-development-script`, `analytics-excerpt`, `analytics-explain-report-script`, `analytics-find-usages-script`, `analytics-impact`, `workaround-field-catalog-script`, `workaround-logs-script`, `workaround-texts-script`, `workaround-transport-keys-script`, `workaround-version-history-script` prompts ask the model to call this tool ([PROMPTS.md](PROMPTS.md)).
+**Prompt:** the `analytics-call-graph`, `analytics-change-impact-script`, `analytics-classes`, `analytics-corpus`, `analytics-dependency-graph`, `analytics-development`, `analytics-document-development-script`, `analytics-excerpt`, `analytics-explain-report-script`, `analytics-find-usages-script`, `analytics-impact`, `workaround-class-enhancement-script`, `workaround-field-catalog-script`, `workaround-logs-script`, `workaround-texts-script`, `workaround-transport-keys-script`, `workaround-version-history-script` prompts ask the model to call this tool ([PROMPTS.md](PROMPTS.md)).
 
 **Parameters:**
 - `args` (object, optional) - A JSON object the program reads as the global args, with either script or script_uri; absent, args is {}.

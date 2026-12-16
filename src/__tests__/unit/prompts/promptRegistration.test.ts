@@ -71,6 +71,8 @@ class PromptServer extends BaseMcpServer {
       systemType: options.systemType,
       systemTypeFromEnvironment: false,
       prompts: options.prompts,
+      // The operation prompts on (`--tool-prompts=on`): this file is about them.
+      toolPrompts: true,
       stateHandleArgument: options.stateHandleArgument,
       ...(options.backgroundRuns === true && {
         backgroundRuns: new InMemoryBackgroundRuns(),
@@ -128,6 +130,7 @@ describe('BaseMcpServer lists the prompts', () => {
       owner: listingScriptRunOwner(),
       scriptRunTools: { tools: 'full', scope: 'all' },
       toolSetKind: 'core',
+      toolPrompts: true,
     });
     const client = await connected(server);
     try {
@@ -285,32 +288,50 @@ describe('BaseMcpServer lists the prompts', () => {
   });
 });
 
-describe('TestMcpServer passes prompts through', () => {
-  const embedded = (prompts?: boolean) =>
+describe('TestMcpServer passes prompts and toolPrompts through', () => {
+  const embedded = (options: { prompts?: boolean; toolPrompts?: boolean }) =>
     new TestMcpServer({
       connection: {} as never,
       systemType: 'onprem',
       handlersRegistry: registryOf(compactToolSet, 'stdio', {
         dataTools: false,
       }),
-      ...(prompts !== undefined && { prompts }),
+      ...options,
     });
 
-  it('absent, the prompts are listed', async () => {
-    const client = await connected(embedded());
+  it('toolPrompts absent: no operation prompt, and with no provider no prompts capability', async () => {
+    const client = await connected(embedded({}));
     try {
-      assert.ok((await client.listPrompts()).prompts.length > 0);
+      assert.equal(client.getServerCapabilities()?.prompts, undefined);
+      await assert.rejects(
+        client.getPrompt({ name: 'get', arguments: {} }),
+        (error: Error) => error.message.includes('not found'),
+      );
     } finally {
       await client.close();
     }
   });
 
-  it('false, no prompts capability is declared', async () => {
-    const client = await connected(embedded(false));
+  it('toolPrompts: true, the nine operation prompts are listed', async () => {
+    const client = await connected(embedded({ toolPrompts: true }));
     try {
-      assert.equal(client.getServerCapabilities()?.prompts, undefined);
+      assert.deepEqual(
+        (await client.listPrompts()).prompts.map(({ name }) => name),
+        OPERATIONS,
+      );
     } finally {
       await client.close();
+    }
+  });
+
+  it('prompts: false, no prompts capability is declared, toolPrompts or not', async () => {
+    for (const toolPrompts of [false, true]) {
+      const client = await connected(embedded({ prompts: false, toolPrompts }));
+      try {
+        assert.equal(client.getServerCapabilities()?.prompts, undefined);
+      } finally {
+        await client.close();
+      }
     }
   });
 });

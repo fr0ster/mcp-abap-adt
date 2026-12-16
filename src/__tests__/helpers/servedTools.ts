@@ -184,6 +184,10 @@ const backgroundRunsOf = (toolSet: ToolSet) =>
  */
 const launcherProviders = () => ({
   resourceProviders: launcherResourceProviders({}),
+  // The operation prompts listed, as `--tool-prompts=on` lists them: the
+  // prompt listings and their rules cover them (off by default, where the
+  // catalog alone is listed: `toolPromptsSwitch.test.ts`).
+  toolPrompts: true,
 });
 
 async function stdioTools(toolSet: ToolSet): Promise<ListedTool[]> {

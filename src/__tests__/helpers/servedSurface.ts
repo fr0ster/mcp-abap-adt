@@ -61,10 +61,12 @@ const compactSet = compactToolSetOf({
 const digest = (text: string): string =>
   createHash('sha256').update(text).digest('hex');
 
-/** The surface of a server of `set` serving `providers`, over an in-memory transport. */
+/** The surface of a server of `set` serving `providers` (and the operation prompts with `toolPrompts`), over an in-memory transport. */
 export async function surfaceOf(
   set: SurfaceSet,
   providers: readonly ResourceProvider[],
+  /** `--tool-prompts`: the operation prompts listed; default off, as launched. */
+  toolPrompts = false,
 ): Promise<Surface> {
   const server = new ProviderServer({
     registry:
@@ -79,6 +81,7 @@ export async function surfaceOf(
     },
     toolSetKind: set,
     nativeResources: 'stdio',
+    toolPrompts,
   });
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'surface', version: '1.0.0' });
@@ -128,6 +131,8 @@ export async function surfaceOf(
 export async function bodiesOf(
   set: SurfaceSet,
   providers: readonly ResourceProvider[],
+  /** `--tool-prompts`: the operation prompts listed; default off, as launched. */
+  toolPrompts = false,
 ): Promise<ReadonlyArray<readonly [string, string]>> {
   const owner = stand().owner;
   Object.assign(owner, { resources: new MemoryResourceStore() });
@@ -143,6 +148,7 @@ export async function bodiesOf(
       scope: 'all',
     },
     toolSetKind: set,
+    toolPrompts,
   });
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'bodies', version: '1.0.0' });

@@ -41,7 +41,8 @@
  *
  * Plus everything on is shown (spec §6.1): full core and full compact,
  * onprem, library and guides on, `nestingDepth` 1 → their 34 rows; tiny its
- * 16; and with the guides off the operation prompts alone.
+ * 16; and with the guides off no prompt, or the operation prompts alone
+ * with `--tool-prompts=on`.
  *
  * Runs in the unit suite: nothing leaves the process.
  */
@@ -244,6 +245,8 @@ interface Settings {
   readonly sessionKeys: number;
   readonly library: boolean;
   readonly guides: boolean;
+  /** `--tool-prompts`: the operation prompts listed; absent, not (the default). */
+  readonly toolPrompts?: boolean;
 }
 
 /** A provider stand that hands out the view its instance built. */
@@ -289,6 +292,7 @@ async function serverOf(settings: Settings): Promise<{
       guides: settings.guides,
     }),
     systemType: settings.kind,
+    toolPrompts: settings.toolPrompts === true,
   });
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'prompt-matrix', version: '1' });
@@ -1189,41 +1193,60 @@ describe('nothing switched off is shown, over every set and switch', () => {
     }
   });
 
-  it('with the guides off, the operation prompts alone — on every set, kind and library', async () => {
+  it('with the guides off, no prompt — the operation prompts alone with --tool-prompts=on — on every set, kind and library', async () => {
     for (const [setName, set] of Object.entries(TOOL_SETS)) {
       const transport = setName.includes('-http') ? 'http' : 'stdio';
       for (const kind of KINDS) {
         for (const library of [true, false]) {
-          const server = await serverOf({
-            set,
-            transport,
-            narrowing: { label: 'none' },
-            kind,
-            nestingDepth: 1,
-            sessionKeys: 2,
-            library,
-            guides: false,
-          });
-          try {
-            const label = `${setName} ${kind} library ${library}`;
-            const listed = await listedNames(server.client);
-            assert.deepEqual(
-              listed.filter((name) => !OPERATIONS.includes(name)),
-              [],
-              label,
-            );
-            if (kind === 'legacy') assert.deepEqual(listed, [], label);
-            if (setName === 'core' && kind === 'onprem') {
-              assert.deepEqual([...listed].sort(), [...OPERATIONS].sort());
-            }
-            for (const name of CATALOG) {
-              await assertNotFound(
-                server.client.getPrompt({ name, arguments: {} }),
-                `${label} ${name}`,
+          for (const toolPrompts of [false, true]) {
+            const server = await serverOf({
+              set,
+              transport,
+              narrowing: { label: 'none' },
+              kind,
+              nestingDepth: 1,
+              sessionKeys: 2,
+              library,
+              guides: false,
+              toolPrompts,
+            });
+            try {
+              const label = `${setName} ${kind} library ${library} tool prompts ${toolPrompts}`;
+              const listed = await listedNames(server.client);
+              if (!toolPrompts) {
+                // Nothing to list: no prompts capability, as any server with no prompt.
+                assert.equal(
+                  server.client.getServerCapabilities()?.prompts,
+                  undefined,
+                  label,
+                );
+                for (const name of OPERATIONS) {
+                  await assertNotFound(
+                    server.client.getPrompt({ name, arguments: {} }),
+                    `${label} ${name}`,
+                  );
+                }
+              }
+              assert.deepEqual(
+                listed.filter((name) => !OPERATIONS.includes(name)),
+                [],
+                label,
               );
+              if (kind === 'legacy' || !toolPrompts) {
+                assert.deepEqual(listed, [], label);
+              }
+              if (setName === 'core' && kind === 'onprem' && toolPrompts) {
+                assert.deepEqual([...listed].sort(), [...OPERATIONS].sort());
+              }
+              for (const name of CATALOG) {
+                await assertNotFound(
+                  server.client.getPrompt({ name, arguments: {} }),
+                  `${label} ${name}`,
+                );
+              }
+            } finally {
+              await server.close();
             }
-          } finally {
-            await server.close();
           }
         }
       }

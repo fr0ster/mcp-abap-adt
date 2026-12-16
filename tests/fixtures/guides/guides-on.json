@@ -1659,42 +1659,6 @@
     ],
     "prompts": [
       {
-        "name": "create",
-        "description": "Creates an ABAP object of object_type named name in package_name."
-      },
-      {
-        "name": "get",
-        "description": "Reads an ABAP object of object_type named name."
-      },
-      {
-        "name": "update",
-        "description": "Changes an ABAP object of object_type named name as change says: reads the object, then writes its new content."
-      },
-      {
-        "name": "delete",
-        "description": "Deletes an ABAP object of object_type named name."
-      },
-      {
-        "name": "activate",
-        "description": "Activates an ABAP object of object_type named name."
-      },
-      {
-        "name": "check",
-        "description": "Runs a syntax check of an ABAP object of object_type named name."
-      },
-      {
-        "name": "unit_test",
-        "description": "Runs the ABAP Unit tests of the object of object_type named name, or of a package, and reads the result."
-      },
-      {
-        "name": "where_used",
-        "description": "Lists the objects that use the object of object_type named name."
-      },
-      {
-        "name": "transport",
-        "description": "Works with transport requests and their entries, by the action given."
-      },
-      {
         "name": "analytics-explain-report",
         "description": "Explain a program, or a set of objects: its purpose, inputs, flow, data and output. Step by step, with this server's tools."
       },
@@ -2151,42 +2115,6 @@
       }
     ],
     "prompts": [
-      {
-        "name": "create",
-        "description": "Creates an ABAP object of object_type named name in package_name."
-      },
-      {
-        "name": "get",
-        "description": "Reads an ABAP object of object_type named name."
-      },
-      {
-        "name": "update",
-        "description": "Changes an ABAP object of object_type named name as change says: reads the object, then writes its new content."
-      },
-      {
-        "name": "delete",
-        "description": "Deletes an ABAP object of object_type named name."
-      },
-      {
-        "name": "activate",
-        "description": "Activates an ABAP object of object_type named name."
-      },
-      {
-        "name": "check",
-        "description": "Runs a syntax check of an ABAP object of object_type named name."
-      },
-      {
-        "name": "unit_test",
-        "description": "Runs the ABAP Unit tests of the object of object_type named name, or of a package, and reads the result."
-      },
-      {
-        "name": "where_used",
-        "description": "Lists the objects that use the object of object_type named name."
-      },
-      {
-        "name": "transport",
-        "description": "Works with transport requests and their entries, by the action given."
-      },
       {
         "name": "analytics-explain-report",
         "description": "Explain a program, or a set of objects: its purpose, inputs, flow, data and output. Step by step, with this server's tools."

@@ -96,6 +96,8 @@ export class ProviderServer extends BaseMcpServer {
     readonly nativeResources?: 'stdio' | 'http' | undefined;
     /** The system type the instance states; absent, `onprem`; `none`, none. */
     readonly systemType?: 'onprem' | 'cloud' | 'legacy' | 'none' | undefined;
+    /** Whether the operation prompts are listed (`--tool-prompts`); absent, not, as launched. */
+    readonly toolPrompts?: boolean | undefined;
   }) {
     const systemType = options.systemType ?? 'onprem';
     super({
@@ -116,6 +118,7 @@ export class ProviderServer extends BaseMcpServer {
       ...(options.nativeResources !== undefined
         ? { nativeResources: options.nativeResources }
         : {}),
+      toolPrompts: options.toolPrompts === true,
     });
     const connection =
       options.connection ?? sapConnection('starting', 'EMBEDDED_SAP');

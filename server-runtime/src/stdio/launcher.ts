@@ -1069,6 +1069,8 @@ async function launchStdio(
       // --script-library=off:
       // every instance serves them, each from its own view.
       resourceProviders: launcherResourceProviders(config),
+      // The operation prompts only with --tool-prompts=on.
+      toolPrompts: config.toolPrompts === true,
       // SearchSource's strategies: the shipped ones (DO22, DO24).
       sapAnswerStrategy: skipSapAnswers,
       lineMatchStrategy: substringLineMatch,

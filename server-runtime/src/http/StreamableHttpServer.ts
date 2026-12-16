@@ -272,6 +272,12 @@ export interface StreamableHttpServerOptions {
    */
   resourceProviders?: readonly ResourceProvider[] | undefined;
   /**
+   * `--tool-prompts`: every instance lists the operation prompts
+   * (`toolPrompts` of `BaseMcpServer`). Absent: `false`, the guides'
+   * catalog alone.
+   */
+  toolPrompts?: boolean | undefined;
+  /**
    * `--protocol` (spec §7.8): `auto` (absent) serves the 2026-07-28 era
    * beside the legacy one, per POST (`postEraOf`); `legacy` serves every
    * POST as 26.5 did — a 2026-07-28 request meets the SDK transport's own
@@ -428,6 +434,8 @@ export class StreamableHttpServer extends BaseMcpServer {
   private readonly instanceResourceProviders:
     | readonly ResourceProvider[]
     | undefined;
+  /** Whether every instance lists the operation prompts (`toolPrompts`). */
+  private readonly instanceToolPrompts: boolean;
   private readonly batchSettings:
     | { keepRawParts: boolean; openEnvelopes?: number | undefined }
     | undefined;
@@ -491,6 +499,7 @@ export class StreamableHttpServer extends BaseMcpServer {
     this.requestsInFlight = opts?.requestsInFlight;
     this.sqlLineBreak = opts?.sqlLineBreak;
     this.instanceResourceProviders = opts?.resourceProviders;
+    this.instanceToolPrompts = opts?.toolPrompts === true;
     this.batchSettings =
       opts?.batch === undefined
         ? undefined
@@ -1049,6 +1058,7 @@ export class StreamableHttpServer extends BaseMcpServer {
           toolAnnotations?: ToolAnnotationsOption;
           adtHeaderPairs?: AdtHeaderPairs;
           resourceProviders?: readonly ResourceProvider[];
+          toolPrompts: boolean;
           toolSetKind?: 'core' | 'compact';
         },
       ) {
@@ -1186,6 +1196,7 @@ export class StreamableHttpServer extends BaseMcpServer {
         ...(this.instanceResourceProviders !== undefined && {
           resourceProviders: this.instanceResourceProviders,
         }),
+        toolPrompts: this.instanceToolPrompts,
         ...(toolSetKind !== undefined && { toolSetKind }),
       },
     );

@@ -453,6 +453,12 @@ export interface TestMcpServerBaseOptions {
    * @default true
    */
   prompts?: boolean;
+  /**
+   * Whether the operation prompts are registered (`toolPrompts` of
+   * `BaseMcpServer`, `--tool-prompts`).
+   * @default false
+   */
+  toolPrompts?: boolean;
 }
 
 /**
@@ -520,6 +526,7 @@ export class TestMcpServer extends BaseMcpServer {
       sessionKeepAliveMs: 0,
       stateLogger: options.stateLogger,
       prompts: options.prompts,
+      toolPrompts: options.toolPrompts,
       ...(options.transportCloseEndsSession !== undefined && {
         transportCloseEndsSession: options.transportCloseEndsSession,
       }),

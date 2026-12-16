@@ -191,6 +191,8 @@ function serverOn(
     scriptRunPrincipal: 'ALICE',
     handlersRegistry: registry,
     scriptRuns: { owner: s.owner, tools, scope: 'all' },
+    // The operation prompts listed (`--tool-prompts=on`): their texts are searched too.
+    toolPrompts: true,
   });
 }
 

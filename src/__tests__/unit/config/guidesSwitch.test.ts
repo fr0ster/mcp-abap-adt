@@ -8,9 +8,10 @@
  *
  * Hidden, a client finds nothing of the guides: no guide tool, no guide
  * resource, a guide URI is not found, no instructions text, tool
- * description, resource description or prompt names a guide, and the
- * prompts are the nine operation prompts alone — the catalog's come from
- * the guides provider (prompt catalog spec §6, decision 10). Served (the
+ * description, resource description or prompt names a guide, and no prompt
+ * is listed — the catalog's come from the guides provider (prompt catalog
+ * spec §6, decision 10) —, or the nine operation prompts alone with
+ * `--tool-prompts=on`. Served (the
  * default), the instructions, the tool and resource lists and every
  * description are what they were before the switch existed
  * (`tests/fixtures/guides/guides-on.json`, recorded then; recorded again
@@ -253,8 +254,13 @@ describe('--guides=off: nothing of the guides is listed, read or found', () => {
         );
       });
 
-      it(`${set} ${which}: the nine operation prompts alone, no catalog prompt`, async () => {
+      it(`${set} ${which}: no prompt by default`, async () => {
         const surface = await surfaceOf(set, providers());
+        assert.deepEqual(surface.prompts, []);
+      });
+
+      it(`${set} ${which}: with --tool-prompts=on the nine operation prompts alone, no catalog prompt`, async () => {
+        const surface = await surfaceOf(set, providers(), true);
         assert.deepEqual(
           surface.prompts.map((prompt) => prompt.name),
           [
@@ -272,7 +278,7 @@ describe('--guides=off: nothing of the guides is listed, read or found', () => {
       });
 
       it(`${set} ${which}: no instructions, description, tool, resource or prompt names a guide`, async () => {
-        const surface = await surfaceOf(set, providers());
+        const surface = await surfaceOf(set, providers(), true);
         for (const [where, text] of textsOf(surface)) {
           assert.equal(
             text.toLowerCase().includes('guide'),
@@ -289,9 +295,11 @@ describe('--guides=off: nothing of the guides is listed, read or found', () => {
     }
 
     it(`${set}: no resource or prompt body names a guide, the library's catalogs among them`, async () => {
+      // The operation prompts on: their bodies are searched too.
       const bodies = await bodiesOf(
         set,
         launcherResourceProviders({ guides: false }),
+        true,
       );
       assert.ok(
         bodies.some(([where]) =>

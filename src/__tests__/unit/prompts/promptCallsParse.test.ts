@@ -158,6 +158,8 @@ class PromptServer extends BaseMcpServer {
       systemType: options.systemType,
       systemTypeFromEnvironment: false,
       stateHandleArgument: options.stateHandleArgument,
+      // The operation prompts on (`--tool-prompts=on`): this file is about them.
+      toolPrompts: true,
       ...(options.backgroundRuns && {
         backgroundRuns: new InMemoryBackgroundRuns(),
       }),

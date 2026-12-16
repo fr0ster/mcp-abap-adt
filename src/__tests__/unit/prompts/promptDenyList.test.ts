@@ -53,6 +53,8 @@ async function clientOf(
   );
   const server = new StdioServer(registry, undefined, {
     backgroundRuns: new InMemoryBackgroundRuns(),
+    // The operation prompts on (`--tool-prompts=on`): this file is about them.
+    toolPrompts: true,
   });
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   await server.start(undefined, serverSide);

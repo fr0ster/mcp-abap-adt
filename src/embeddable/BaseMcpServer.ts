@@ -837,6 +837,9 @@ export abstract class BaseMcpServer extends McpServer {
   /** Whether the prompts are registered (`prompts` option). */
   private readonly promptsServed: boolean;
 
+  /** Whether the operation prompts are registered (`toolPrompts` option). */
+  private readonly toolPromptsServed: boolean;
+
   /**
    * What the prompts read of this instance's listing, set by
    * `registerHandlers`: the tools it listed on its kind. `undefined` before,
@@ -1182,6 +1185,17 @@ export abstract class BaseMcpServer extends McpServer {
      */
     prompts?: boolean | undefined;
     /**
+     * Whether the operation prompts are registered (default `false`; owner,
+     * 2026-12-16): the nine prompts that each start one tool's work
+     * (`create`, `get`, `update`, `delete`, `activate`, `check`,
+     * `unit_test`, `where_used`, `transport`). Off, only the providers'
+     * prompts (the guides' catalog: the prompts that run a script or are
+     * tailored to a use case) are listed, and `prompts/get` answers an
+     * operation prompt as any unknown prompt. Our binaries' `--tool-prompts`.
+     * Read only when `prompts` is not `false`.
+     */
+    toolPrompts?: boolean | undefined;
+    /**
      * The first birth a tool call makes takes up the destination's one
      * leftover session (stdio's `--deferred-logon --restore-session`).
      * Default `false`: such a birth is a logon.
@@ -1362,6 +1376,7 @@ export abstract class BaseMcpServer extends McpServer {
     this.stateHandleArgument = options.stateHandleArgument === true;
     this.clientCancelReachesCall = options.transportCloseEndsSession !== false;
     this.promptsServed = options.prompts !== false;
+    this.toolPromptsServed = options.toolPrompts === true;
     this.adtHeaderPairs = options.adtHeaderPairs ?? new AdtHeaderPairs();
     // One kind per server, fixed here: the stated `systemType`, else
     // `SAP_SYSTEM_TYPE` as it is now (an embedder's fallback). Nothing
@@ -3571,7 +3586,7 @@ export abstract class BaseMcpServer extends McpServer {
    * of the view (`promptKitOf`), and what it offers is registered after the
    * operation prompts. Nothing with `prompts: false` or where no provider
    * offers a prompt — a server without the guides lists the operation
-   * prompts alone. The view reads `legacy` as on premise, so a provider's
+   * prompts alone (`toolPrompts`), else none. The view reads `legacy` as on premise, so a provider's
    * prompt is listed there where its requirements are served.
    */
   private listProvidedPrompts(): void {
@@ -3603,11 +3618,11 @@ export abstract class BaseMcpServer extends McpServer {
    * kind, `tools` (this registration's) joining those of the registrations
    * before: the prompts an earlier registration registered are removed and
    * the set is registered again, so each name is registered once. Nothing
-   * with `prompts: false`, or on `legacy`, where none is listed. Before any
-   * `connect`, as the tools are.
+   * with `prompts: false`, without `toolPrompts`, or on `legacy`, where
+   * none is listed. Before any `connect`, as the tools are.
    */
   private registerListedPrompts(tools: readonly ListedPromptTool[]): void {
-    if (!this.promptsServed) return;
+    if (!this.promptsServed || !this.toolPromptsServed) return;
     const stated = promptKindOf(statedEnvironment(this.statedSystemType()));
     if (stated === undefined) return;
     this.promptTools.push(...tools);

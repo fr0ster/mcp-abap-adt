@@ -61,6 +61,7 @@ const CASES: ReadonlyArray<{
         handlersRegistry: coreRegistry(),
         systemType: 'onprem',
         logger: noopLogger,
+        toolPrompts: true,
       }),
     has: ['tools', 'prompts'],
     lacks: ['resources'],
@@ -73,9 +74,23 @@ const CASES: ReadonlyArray<{
         handlersRegistry: compactRegistry(),
         systemType: 'onprem',
         logger: noopLogger,
+        toolPrompts: true,
       }),
     has: ['tools', 'prompts'],
     lacks: ['resources'],
+  },
+  {
+    // The operation prompts off (the default) and no provider: nothing to list.
+    name: 'tool prompts off',
+    make: () =>
+      new TestMcpServer({
+        connection: sapConnection('no-tool-prompts', 'EMBEDDED_SAP'),
+        handlersRegistry: coreRegistry(),
+        systemType: 'onprem',
+        logger: noopLogger,
+      }),
+    has: ['tools'],
+    lacks: ['prompts', 'resources'],
   },
   {
     name: 'prompts off',

@@ -145,6 +145,11 @@ export interface StdioServerOptions {
    */
   resourceProviders?: readonly ResourceProvider[] | undefined;
   /**
+   * `--tool-prompts`: the operation prompts are listed (`toolPrompts` of
+   * `BaseMcpServer`). Absent: `false`, the guides' catalog alone.
+   */
+  toolPrompts?: boolean | undefined;
+  /**
    * The owner of this instance's batch state (the launcher's, one for the
    * process's one instance). Absent: the batch tools answer
    * `batch_mode_unavailable`.
@@ -285,6 +290,8 @@ export class StdioServer extends BaseMcpServer {
       ...(opts?.resourceProviders !== undefined && {
         resourceProviders: opts.resourceProviders,
       }),
+      // --tool-prompts: the operation prompts beside the catalog.
+      toolPrompts: opts?.toolPrompts === true,
       // The family the instructions and the view name: the registry's.
       toolSetKind: toolSetKindOf(handlersRegistry),
       // The process is one session: the native resources answer what

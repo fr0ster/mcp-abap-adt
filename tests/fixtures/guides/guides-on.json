@@ -230,7 +230,7 @@
       },
       {
         "name": "GetSourcePart",
-        "description": "[read-only] Reads selected ABAP source elements or ranges. Copy targets from the outline parts view. An event handler that crosses an include is read through its includes, in reading order, when the call reads the active version of a whole element.",
+        "description": "[read-only] Reads selected ABAP source elements or ranges. An address is the element's type and name: a form PROG/PU (FUGR/PU in a function group), an event PROG/PE, a dialog module PROG/PM, a local class PROG/PL and its method PROG/PLM, a class method CLAS/OM, an interface method INTF/IO, a function module FUGR/FF; include, scope, side and occurrence single out one of several elements of one name, as the outline parts view shows them, or its ref does. An event handler that crosses an include is read through its includes, in reading order, when the call reads the active version of a whole element.",
         "schema": "c7db6d3175b84dc40164b317921bd70707538c5e48d685f89083127218fd68ef"
       },
       {
@@ -1756,7 +1756,7 @@
       {
         "name": "HandlerGetPartial",
         "description": "[read-only] Reads the structure of a class (CLAS): its interfaces (INTF), attributes, methods, events, types, macros and local classes, reads chosen methods and other elements of a class (CLAS), reads the structure of an interface (INTF): its types, attributes, methods and events, reads chosen elements of an interface (INTF), reads the structure of a program (PROG): its includes (PROG), data, types, forms, events, local classes, macros and screens, reads chosen forms and other elements of a program (PROG), reads the structure of the program (PROG) or function group (FUGR) an include (PROG) belongs to, reads chosen elements of an include (PROG), reads the structure of a function group (FUGR): its function modules (FUGR), includes (PROG), data, forms, dialog modules and screens, reads chosen elements of a function group (FUGR), reads the source code of a function module (FUGR) or a chosen range of it.",
-        "schema": "34ce8dc2b80138ceae78fc346fa4cbae747ad5b9f61244b22fc6dc709f4323b1"
+        "schema": "bbf71f0f3fbd240050909496fac257007eeeb6f7f1e36371189e5646ec1433da"
       },
       {
         "name": "HandlerSystem",

@@ -138,7 +138,11 @@ describe('the shipped tool profiles', () => {
             for (const grant of profile.allow) {
               assert.ok(SCRIPT_MODEL_CEILING.has(grant), `${name}: ${grant}`);
             }
-            assert.ok(profile.scriptOnly.length > 0, name);
+            // A page about scripts of the model's own names only tools the
+            // model holds on tiny: nothing script-only (owner, 2026-12-16).
+            if (name !== 'support/script-generation') {
+              assert.ok(profile.scriptOnly.length > 0, name);
+            }
             assert.ok(profile.allow.includes('RunScript'), name);
           }
         }
@@ -167,8 +171,13 @@ describe('the shipped tool profiles', () => {
                 const grant = value === undefined ? tool : `${tool}.${value}`;
                 if (!servedGrant(view, grant)) continue;
                 const grants = pageGrants(name);
+                // A tool every profile, or a profile with a scripts route,
+                // grants the model already stays the model's on tiny.
+                const allow = profiles.get(name)?.allow ?? [];
                 assert.ok(
-                  grants.includes(grant) || grants.includes(tool),
+                  grants.includes(grant) ||
+                    grants.includes(tool) ||
+                    allow.includes(tool),
                   `${kind} ${name}: ${grant}`,
                 );
               }
@@ -404,6 +413,42 @@ describe('the shipped tool profiles', () => {
         SHIPPED_PROFILES[kind],
         kind,
       );
+    }
+  });
+
+  it('support/script-generation: the guide, session, store and run tools alone, nothing script-only (owner, 2026-12-16)', async () => {
+    const own = new Set([
+      'FindGuide',
+      'ReadGuide',
+      'FindTool',
+      'ListResources',
+      'ReadResource',
+      'WriteResource',
+      'WriteScript',
+      'DiscardResource',
+      'SessionOpen',
+      'SessionClose',
+      'HandlerSession',
+      'RunScript',
+      'GetScriptRun',
+      'StopScript',
+      'HandlerScriptRun',
+      'HandlerScriptGet',
+      'HandlerScriptStop',
+    ]);
+    for (const [kind, set] of SETS) {
+      const profile = shippedProfiles(await viewOf(set), library).get(
+        'support/script-generation',
+      );
+      assert.ok(profile !== undefined, kind);
+      assert.deepEqual([...profile.scriptOnly], [], kind);
+      for (const grant of profile.allow)
+        assert.ok(own.has(grant), `${kind}: ${grant}`);
+      const run = kind === 'compact' ? 'HandlerScriptRun' : 'RunScript';
+      for (const tool of [run, 'WriteScript', 'WriteResource']) {
+        assert.ok(profile.allow.includes(tool), `${kind}: ${tool}`);
+      }
+      assert.equal(new Set(profile.allow).size, profile.allow.length, kind);
     }
   });
 

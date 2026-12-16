@@ -66,6 +66,12 @@ export interface PromptKit {
    * whose text has none (claude, other).
    */
   readonly subagentRoute: (client: AnalyticsClient) => string | undefined;
+  /**
+   * How the runs of a script the model writes itself fit `client`
+   * (`scriptRunParagraph(client)`): one long run as a task, or stages that
+   * each fit the client's per-tool time limit.
+   */
+  readonly scriptRun: (client: AnalyticsClient) => string;
   /** What is asked after the run: the stored resources read. */
   readonly readParagraph: string;
   /** What is asked of each step: its reason, said first. */

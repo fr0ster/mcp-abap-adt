@@ -355,19 +355,25 @@ function profileOf(
       : [];
   const calls =
     runTools.length === 0 ? [] : libraryCalls(view, library, found.scripts);
-  // Nothing of its own served: no tool, no script call.
-  if (pageTools.length === 0 && calls.length === 0) return undefined;
+  // Nothing of its own served: no tool beyond the guide and resource reads
+  // every profile has, no script call.
+  if (
+    pageTools.every((grant) => GUIDE_TOOLS.includes(grant)) &&
+    calls.length === 0
+  ) {
+    return undefined;
+  }
   const house = HOUSE_TOOLS.filter(
     (name) => viewTool(view, name) !== undefined,
   );
-  const allow = [
-    ...GUIDE_TOOLS,
-    ...house,
-    ...runTools,
-    ...(tiny ? [] : pageTools),
-  ];
+  const granted = [...GUIDE_TOOLS, ...house, ...runTools];
+  // A page tool the guide, house or run tools already grant (a page about
+  // scripts names them: support/script-generation) is granted once, and on
+  // tiny stays the model's.
+  const own = pageTools.filter((grant) => !covered(granted, grant));
+  const allow = [...granted, ...(tiny ? [] : own)];
   const scriptOnly = [
-    ...(tiny ? pageTools : []),
+    ...(tiny ? own : []),
     ...calls.filter(
       (grant) =>
         !RUN_TOOLS.has(grant) &&

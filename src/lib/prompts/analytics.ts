@@ -42,6 +42,31 @@ export const LAUNCH_PARAGRAPHS: { readonly [C in AnalyticsClient]: string } = {
 };
 
 /**
+ * How the runs of a script the model writes itself fit the client, one
+ * paragraph per client (the support use case script-generation, owner
+ * 2026-12-16): a client that follows a run as an MCP task takes one long
+ * run; one whose per-tool time limit bounds a call has the work split into
+ * stages that each fit.
+ */
+export const SCRIPT_RUN_PARAGRAPHS: {
+  readonly [C in AnalyticsClient]: string;
+} = {
+  claude:
+    'Runs: start each run of your script once, with wait absent. Where Claude Code asks for background tasks, the call comes back as an MCP task, and the client follows the task until the run ends, so one long run fits: do not call the tool again and do not poll the run; end your turn, and when the task completes, read what the run stored and go on.',
+  codex:
+    "Runs: each run of your script ends within this server's `tool_timeout_sec` in Codex's config.toml, and a call cut by the limit stops its run. Split work that may take longer into stages, one run each, that each fit, every stage storing in resources what the next one reads.",
+  antigravity:
+    "Runs: each run of your script ends within this server's `timeoutSeconds` in Antigravity's mcp_config.json, and a call cut by the limit stops its run. Split work that may take longer into stages, one run each, that each fit, every stage storing in resources what the next one reads.",
+  other:
+    "Runs: your client's per-tool time limit bounds each run of your script, and a call cut by it stops its run. Split work that may take longer into stages, one run each, that each fit, every stage storing in resources what the next one reads.",
+};
+
+/** How the runs of a script the model writes fit `client` (`SCRIPT_RUN_PARAGRAPHS`). */
+export function scriptRunParagraph(client: AnalyticsClient): string {
+  return SCRIPT_RUN_PARAGRAPHS[client];
+}
+
+/**
  * What every text asks after the run, of whoever needs the stored
  * resources (the main agent, or a subagent the reading was handed to):
  * the stored resources read from the run's index.

@@ -65,7 +65,9 @@ export type Link =
   /** Served where `link` is, its tools checked for `caller` alone; never named. */
   | { readonly caller: Caller; readonly link: Link }
   /** Served where code runs on the system (`view.codeRuns`: not on legacy); never named. */
-  | { readonly codeRuns: true };
+  | { readonly codeRuns: true }
+  /** Served where the script library beside the guides lists a catalog in this view; never named. */
+  | { readonly library: true };
 
 /** One step of a page. */
 export interface Step {
@@ -138,7 +140,8 @@ function scriptGroup(path: string): string {
  * with its value on compact (`HandlerSystem` `where_used`) —, where served:
  * in `caller`'s tools (the model's or a script's; absent, either), its
  * registered schema offering the value, the argument and the part asked
- * for.
+ * for; a part is named after the value (`HandlerGet` `PACKAGE` part
+ * `contents`).
  */
 export function servedTool(
   view: ProviderView,
@@ -163,7 +166,9 @@ export function servedTool(
       (part === undefined || enumOf(tool.inputSchema, 'part').includes(part)),
   );
   if (!offered) return undefined;
-  return value === undefined ? `\`${name}\`` : `\`${name}\` \`${value}\``;
+  const named =
+    value === undefined ? `\`${name}\`` : `\`${name}\` \`${value}\``;
+  return part === undefined ? named : `${named} part \`${part}\``;
 }
 
 /** How `link` is named on this server; `undefined` where it is not served. */
@@ -216,6 +221,13 @@ function named(links: Links, link: Link): string | undefined {
   }
   if ('codeRuns' in link) {
     return links.view.codeRuns ? '' : undefined;
+  }
+  if ('library' in link) {
+    return (links.library?.list(links.view) ?? []).some(
+      (entry) => entry.kind === 'catalog',
+    )
+      ? ''
+      : undefined;
   }
   if ('caller' in link) {
     return named({ ...links, caller: link.caller }, link.link) === undefined

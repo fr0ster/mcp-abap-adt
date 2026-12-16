@@ -60,6 +60,7 @@ const USE_CASES = [
   'usecase/support/debug',
   'usecase/support/dump-analysis',
   'usecase/support/trace-profile',
+  'usecase/support/script-generation',
 ];
 
 const WORKAROUNDS = [
@@ -83,13 +84,14 @@ const EVERYTHING = [
   ...WORKAROUNDS,
 ];
 
-/** The analytics use cases and the hints a read-only server keeps. */
+/** The analytics use cases, the reading support pages and the hints a read-only server keeps. */
 const READ_ONLY_PAGES = [
   'usecase/analytics/explain-report',
   'usecase/analytics/change-impact',
   'usecase/analytics/find-usages',
   'usecase/analytics/document-development',
   'usecase/support/dump-analysis',
+  'usecase/support/script-generation',
 ];
 
 async function core(served: Served = {}): Promise<ProviderView> {
@@ -169,6 +171,7 @@ describe('an allow list', () => {
       'tools/scripts-resources',
       'usecase/analytics/change-impact',
       'usecase/analytics/find-usages',
+      'usecase/support/script-generation',
     ]);
   });
 });
@@ -285,6 +288,18 @@ describe('a step whose tool is gone is removed whole', () => {
     const pages = served(view);
     assert.equal(pages.includes('usecase/development/change-activate'), false);
     assert.equal(pages.includes('workaround/helper-class'), false);
+  });
+
+  it('explain-report reads a called module’s group includes where they are listed: compact’s partial read of the group, never its metadata read (review, 2026-12-16)', async () => {
+    const text = textOf(await compact(), 'usecase/analytics/explain-report');
+    const line =
+      text
+        .split('\n')
+        .find((each) => each.includes('calls function modules')) ?? '';
+    assert.ok(line.includes('`HandlerGetPartial` `FUNCTION_GROUP`'), line);
+    assert.equal(line.includes('`HandlerGet` `FUNCTION_GROUP`'), false, line);
+    const coreText = textOf(await core(), 'usecase/analytics/explain-report');
+    assert.ok(coreText.includes('`ListFunctionGroupIncludes`'), coreText);
   });
 
   it('the explain-report fallback where the corpus script is hidden', async () => {

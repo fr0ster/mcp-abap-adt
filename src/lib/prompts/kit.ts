@@ -16,6 +16,7 @@ import {
   launchParagraph,
   READ_PARAGRAPH,
   readingClientArgument,
+  scriptRunParagraph,
   subagentRouteParagraph,
 } from './analytics.js';
 import { jsonLiteral } from './instruction.js';
@@ -33,6 +34,7 @@ export function promptKitOf(
     clientArgument,
     launchParagraph: (client) => launchParagraph(client, stateHandle),
     readingClientArgument,
+    scriptRun: scriptRunParagraph,
     subagentRoute: (client) => subagentRouteParagraph(client, stateHandle),
     readParagraph: READ_PARAGRAPH,
     explainParagraph: EXPLAIN_PARAGRAPH,

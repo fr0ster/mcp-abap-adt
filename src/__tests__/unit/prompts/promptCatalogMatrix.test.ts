@@ -40,8 +40,8 @@
  *   alone.
  *
  * Plus everything on is shown (spec §6.1): full core and full compact,
- * onprem, library and guides on, `nestingDepth` 1 → their 34 rows; tiny its
- * 16; and with the guides off no prompt, or the operation prompts alone
+ * onprem, library and guides on, `nestingDepth` 1 → their 35 rows; tiny its
+ * 17; and with the guides off no prompt, or the operation prompts alone
  * with `--tool-prompts=on`.
  *
  * Runs in the unit suite: nothing leaves the process.
@@ -74,6 +74,7 @@ import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import {
   ANALYTICS_CLIENTS,
   launchParagraph,
+  scriptRunParagraph,
   subagentRouteParagraph,
 } from '../../../lib/prompts/analytics';
 import { renderInstruction } from '../../../lib/prompts/instruction';
@@ -136,6 +137,13 @@ const USE_CASE_SCRIPTS = [
   'analytics-document-development-script',
 ];
 
+/**
+ * The scripts prompt whose scripts are the model's own
+ * (support/script-generation, owner 2026-12-16): no library script, the
+ * page's steps, lib's script-run paragraph per client.
+ */
+const OWN_SCRIPTS = ['support-script-generation-script'];
+
 const WORKAROUND_SCRIPTS = [
   'workaround-logs-script',
   'workaround-texts-script',
@@ -157,6 +165,7 @@ const PER_SCRIPT = [
 
 const SCRIPTS_NAMES = [
   ...USE_CASE_SCRIPTS,
+  ...OWN_SCRIPTS,
   ...WORKAROUND_SCRIPTS,
   ...PER_SCRIPT,
 ];
@@ -469,7 +478,9 @@ function pageOf(row: PromptRow): Page {
 
 /** Whether a requirement `row` declares is unserved for its subgroup's caller. */
 function declaredUnserved(reader: Reader, row: PromptRow): boolean {
-  const caller = row.subgroup === 'tools' ? 'model' : 'script';
+  // The model's own scripts: the model launches them with its run tool.
+  const caller =
+    row.subgroup === 'tools' || row.ownScripts === true ? 'model' : 'script';
   const links: Link[] = [
     ...pageOf(row).requires,
     ...(row.requires ?? []),
@@ -743,6 +754,7 @@ function checkPrompt(
   const { view } = reader;
   const name = `${where} ${prompt.name}`;
   const tools = TOOLS_NAMES.includes(prompt.name);
+  const own = OWN_SCRIPTS.includes(prompt.name);
   tally.listed += 1;
   // A tools prompt with a subagent route (the analytics use cases) takes
   // `client` too.
@@ -755,7 +767,7 @@ function checkPrompt(
     const instruction = prompt.instruction(argumentsFor(prompt, client));
     const text = renderInstruction(instruction);
     tally.texts += 1;
-    if (tools) {
+    if (tools || own) {
       assert.deepEqual(instruction.steps, [], name);
     } else {
       // The run: the model's run tool, a visible script.
@@ -845,7 +857,12 @@ function checkPrompt(
         remainders.push(rest);
       }
     } else if (client !== undefined) {
-      const rest = without(text, launchParagraph(client, stateHandle), name);
+      // The model's own scripts carry lib's script-run paragraph instead.
+      const rest = without(
+        text,
+        own ? scriptRunParagraph(client) : launchParagraph(client, stateHandle),
+        name,
+      );
       for (const each of CLIENT_NAMES) {
         assert.ok(!rest.toLowerCase().includes(each), `${name}: ${each}`);
       }
@@ -898,7 +915,10 @@ function checkListing(
     );
     if (kind === 'legacy') forbid(names, 'legacy lists none');
     if (mode === 'absent') {
-      forbid(SCRIPTS_NAMES, 'no library, no scripts prompt');
+      forbid(
+        SCRIPTS_NAMES.filter((name) => !OWN_SCRIPTS.includes(name)),
+        'no library, no scripts prompt but the model’s own scripts',
+      );
     }
     if (kind !== 'onprem') {
       forbid(ON_PREMISE_NAMES, 'the on-premise workarounds on onprem alone');
@@ -1158,7 +1178,7 @@ describe('nothing switched off is shown, over every set and switch', () => {
     });
   }
 
-  it('everything on is shown: full core and full compact their 34 rows, tiny its 16, each answered by prompts/get', async () => {
+  it('everything on is shown: full core and full compact their 35 rows, tiny its 17, each answered by prompts/get', async () => {
     for (const [setName, rows] of [
       ['core', CATALOG],
       ['compact', CATALOG],

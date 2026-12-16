@@ -20,7 +20,10 @@
  *   excerpt, decision 7) and the read notes; never the page's own steps,
  *   which the script takes — but on tiny, whose model calls no ABAP tool,
  *   the page's steps that need a tool, worded as calls inside a script of
- *   the model's own where a script may call that tool; and the seven
+ *   the model's own where a script may call that tool; support's
+ *   script-generation, whose scripts are the model's own, its page's steps
+ *   with lib's script-run paragraph for the client (owner, 2026-12-16);
+ *   and the seven
  *   per-script prompts
  *   (`analytics-<script>`), one per analytics library script.
  *
@@ -95,6 +98,14 @@ export interface PromptRow {
   readonly arguments: readonly PromptArgument[];
   /** Arguments of which at least one is given: none given is refused `<prompt>: give <a> or <b>.` */
   readonly oneOf?: readonly string[];
+  /**
+   * A scripts row whose scripts are the model's own, no library script's
+   * (support/script-generation, owner 2026-12-16): the prompt is the
+   * page's steps, with the library catalogs and the scripts guide they
+   * point to, `client` first, and lib's script-run paragraph for that
+   * client in its notes.
+   */
+  readonly ownScripts?: true;
   /**
    * Scripts rows: what the model does after the run (the analytics
    * excerpt, decision 7), each shown where its links are served, with them
@@ -193,7 +204,7 @@ function scriptsRow(
   };
 }
 
-/** The catalog (spec §6.1): 19 tools rows, 10 scripts rows. */
+/** The catalog (spec §6.1): 19 tools rows, 11 scripts rows (one of the model's own scripts). */
 export const PROMPT_ROWS: readonly PromptRow[] = [
   toolsRow('analytics', 'explain-report', [
     says(
@@ -373,6 +384,20 @@ export const PROMPT_ROWS: readonly PromptRow[] = [
     [NESTED],
     [EXCERPT_AFTER],
   ),
+  {
+    page: 'script-generation',
+    group: 'support',
+    subgroup: 'scripts',
+    sets: SCRIPTS_SETS,
+    requires: [CODE_RUNS, ...READS_STORED],
+    arguments: [
+      says(
+        'task',
+        'What the script is to do: the objects it reads, what it works out, what it returns.',
+      ),
+    ],
+    ownScripts: true,
+  },
   scriptsRow('workaround', 'logs', 'workaround/read-application-logs', [
     ON_PREMISE,
   ]),
@@ -688,6 +713,7 @@ function scriptsPrompt(
   page: Page,
 ): ProvidedPrompt | undefined {
   const { view } = kit;
+  if (row.ownScripts === true) return ownScriptsPrompt(links, kit, row, page);
   if (row.script === undefined || !uriRunnable(view, 'model')) {
     return undefined;
   }
@@ -730,6 +756,47 @@ function scriptsPrompt(
         ].join('\n'),
         steps: [runStep(view, uri, values)],
         notes: runNotes(kit, client, after),
+      };
+    },
+  };
+}
+
+/**
+ * The scripts prompt of a row whose scripts are the model's own
+ * (`ownScripts`): the page's steps as the model takes them — its run,
+ * store and resource tools, the library catalogs and the scripts guide
+ * the steps point to —, `client` first, and lib's script-run paragraph for
+ * that client, then the read and explain paragraphs. `undefined` where the
+ * page or the row is not served for the model.
+ */
+function ownScriptsPrompt(
+  links: Links,
+  kit: PromptKit,
+  row: PromptRow,
+  page: Page,
+): ProvidedPrompt | undefined {
+  const own = linksFor(links, 'model', links.library);
+  if (!allServed(own, row.requires ?? [])) return undefined;
+  const text = renderPage(own, page);
+  if (text === undefined || !stepsTakeable(own, page)) return undefined;
+  const name = promptName(row);
+  const taken = row.arguments.filter((argument) =>
+    allServed(own, argument.needs ?? []),
+  );
+  return {
+    name,
+    description: `${page.summary} Scripts of your own, run with this server's run tool.`,
+    argsSchema: argsSchemaOf(kit, taken, kit.clientArgument()),
+    instruction: (args) => {
+      const client = kit.client(name, args);
+      const values = givenValues(kit, name, taken, args);
+      return {
+        headline: [
+          `The use case "${page.title}", for ${kit.literal(values)}.`,
+          text.trimEnd(),
+        ].join('\n'),
+        steps: [],
+        notes: [kit.scriptRun(client), kit.readParagraph, kit.explainParagraph],
       };
     },
   };

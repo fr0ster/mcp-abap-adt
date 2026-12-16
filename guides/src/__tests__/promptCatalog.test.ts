@@ -26,6 +26,7 @@ import {
   launchParagraph,
   READ_PARAGRAPH,
   READING_SUBAGENT_SESSION,
+  scriptRunParagraph,
   subagentRouteParagraph,
 } from '../../../src/lib/prompts/analytics';
 import { renderInstruction } from '../../../src/lib/prompts/instruction';
@@ -109,8 +110,12 @@ const PER_SCRIPT = [
   'analytics-classes',
 ];
 
+/** The scripts prompt whose scripts are the model's own (support/script-generation): no library script. */
+const OWN_SCRIPTS = 'support-script-generation-script';
+
 const SCRIPTS_NAMES = [
   ...USE_CASE_SCRIPTS,
+  'support-script-generation-script',
   'workaround-logs-script',
   'workaround-texts-script',
   'workaround-field-catalog-script',
@@ -259,8 +264,8 @@ describe('the prompt catalog', () => {
       ];
       assert.equal(
         scripts.length > 0,
-        row.subgroup === 'scripts',
-        `${promptName(row)}: a scripts row names its script`,
+        row.subgroup === 'scripts' && row.ownScripts !== true,
+        `${promptName(row)}: a scripts row names its script, but one of the model's own scripts`,
       );
       for (const set of row.sets) {
         for (const script of scripts) {
@@ -279,7 +284,7 @@ describe('the prompt catalog', () => {
     }
   });
 
-  it('full core onprem with the library lists the 18 tools and 16 scripts prompts; full compact the same; tiny the scripts ones alone', async () => {
+  it('full core onprem with the library lists the 18 tools and 17 scripts prompts; full compact the same; tiny the scripts ones alone', async () => {
     assert.deepEqual(await namesOf(fullToolSet), [
       ...TOOLS_NAMES,
       ...SCRIPTS_NAMES,
@@ -409,7 +414,13 @@ describe('the prompt catalog', () => {
           const text = renderInstruction(
             prompt.instruction({ ...requiredArgs(prompt), client }),
           );
-          const rest = without(text, launchParagraph(client, false));
+          // The own-scripts prompt's client paragraph is lib's script-run one.
+          const rest = without(
+            text,
+            prompt.name === OWN_SCRIPTS
+              ? scriptRunParagraph(client)
+              : launchParagraph(client, false),
+          );
           for (const name of CLIENT_NAMES) {
             assert.ok(!rest.toLowerCase().includes(name), `${prompt.name}`);
           }
@@ -447,7 +458,9 @@ describe('the prompt catalog', () => {
         await namesOf(set, { denied: [run] }),
       ]) {
         assert.deepEqual(
-          names.filter((name) => SCRIPTS_NAMES.includes(name)),
+          names.filter(
+            (name) => SCRIPTS_NAMES.includes(name) && name !== OWN_SCRIPTS,
+          ),
           [],
         );
         assert.ok(names.includes('analytics-explain-report'));
@@ -559,6 +572,8 @@ describe('the prompt catalog', () => {
       );
       assert.equal(prompts.length, SCRIPTS_NAMES.length);
       for (const prompt of prompts) {
+        // The model's own scripts have no library run: their own test below.
+        if (prompt.name === OWN_SCRIPTS) continue;
         const text = renderInstruction(
           prompt.instruction({ ...requiredArgs(prompt), client: 'other' }),
         );
@@ -999,6 +1014,56 @@ describe('the prompt catalog', () => {
         !renderInstruction(prompt.instruction(args)).includes('Subagents:'),
         prompt.name,
       );
+    }
+  });
+});
+
+describe('the scripts prompt of the model’s own scripts (support/script-generation, owner 2026-12-16)', () => {
+  it('shows the page’s steps with the run, store and resource tools, client first, and lib’s script-run paragraph for that client', async () => {
+    for (const [set, run, get] of [
+      [fullToolSet, 'RunScript', 'GetScriptRun'],
+      [compactSet, 'HandlerScriptRun', 'HandlerScriptGet'],
+      [tinyToolSet, 'RunScript', 'GetScriptRun'],
+    ] as const) {
+      const prompt = promptNamed(promptsOf(await viewOf(set)), OWN_SCRIPTS);
+      const [client, task] = argumentsOf(prompt);
+      assert.equal(client?.name, 'client');
+      assert.equal(client?.required, true);
+      assert.equal(task?.name, 'task');
+      for (const each of ANALYTICS_CLIENTS) {
+        const instruction = prompt.instruction({ client: each, task: 'X' });
+        assert.deepEqual(instruction.notes, [
+          scriptRunParagraph(each),
+          READ_PARAGRAPH,
+          EXPLAIN_PARAGRAPH,
+        ]);
+        const text = renderInstruction(instruction);
+        for (const words of [
+          'Look for a library script that does the work first',
+          'mcp.parallelCalls',
+          'Try the script on a small input first',
+        ]) {
+          assert.ok(text.includes(words), `${words}\n${text}`);
+        }
+        assert.ok(text.includes(`\`${run}\``), text);
+        assert.ok(text.includes(`\`${get}\``), text);
+        assert.ok(text.includes('`WriteResource`'), text);
+      }
+      // The run paragraph: one long run as a task for claude, stages for the others.
+      assert.ok(scriptRunParagraph('claude').includes('MCP task'));
+      for (const each of ['codex', 'antigravity', 'other'] as const) {
+        assert.ok(scriptRunParagraph(each).includes('stages'), each);
+      }
+    }
+  });
+
+  it('is gone where no script runs: the run tool denied', async () => {
+    for (const [set, run] of [
+      [fullToolSet, 'RunScript'],
+      [compactSet, 'HandlerScriptRun'],
+    ] as const) {
+      assert.ok(!(await namesOf(set, { denied: [run] })).includes(OWN_SCRIPTS));
+      assert.ok((await namesOf(set)).includes(OWN_SCRIPTS));
     }
   });
 });

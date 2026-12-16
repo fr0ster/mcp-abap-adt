@@ -15,7 +15,7 @@
 import type { AdtReadVersion } from '@mcp-abap-adt/interfaces-adt';
 import * as z from 'zod';
 import type { McpResult } from '../answer';
-import { cutSource } from '../handlers/sourceRange';
+import { cutSource, withLfLineEnds } from '../handlers/sourceRange';
 import type { AnswerObject, JsonObject } from '../json';
 import {
   identity,
@@ -142,7 +142,10 @@ function linesOf(text: string, first: number, last: number): string {
   return cut instanceof Error ? '' : cut.text;
 }
 
-/** An interface entry as the answer carries it. */
+/**
+ * An interface entry as the answer carries it: its text with LF line ends,
+ * as every source read answers it (`withLfLineEnds`); its lines are SAP's.
+ */
 function interfaceFields(value: ElementInterface): AnswerObject {
   if (value.kind === 'statement') {
     return {
@@ -150,7 +153,7 @@ function interfaceFields(value: ElementInterface): AnswerObject {
       include: value.include,
       first_line: value.firstLine,
       last_line: value.lastLine,
-      text: value.text,
+      text: withLfLineEnds(value.text),
     };
   }
   const part = value.part;
@@ -159,7 +162,7 @@ function interfaceFields(value: ElementInterface): AnswerObject {
     include: part.include,
     first_line: part.firstLine,
     last_line: part.lastLine,
-    text: linesOf(part.text, part.firstLine, part.lastLine),
+    text: withLfLineEnds(linesOf(part.text, part.firstLine, part.lastLine)),
     shares: part.shares,
   };
 }

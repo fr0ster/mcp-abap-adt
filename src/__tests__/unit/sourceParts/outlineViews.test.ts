@@ -210,6 +210,37 @@ describe('GetObjectOutline: view parts', () => {
     assert.equal('informational' in abbreviated, false);
   });
 
+  it('SAP sending CRLF: every interface text answered with LF line ends, its lines unchanged', async () => {
+    const crlf = (text: string) => text.split('\n').join('\r\n');
+    const connection = world({
+      texts: {
+        [PROGRAM]: crlf(fixture('zprog.abap.txt')),
+        [INCLUDE]: crlf(fixture('zprog_i01.abap.txt')),
+      },
+    });
+    const answer = await outline(connection, { ...PROG, view: 'parts' });
+    assert.equal(answer.isError, false);
+    const entries: Array<{ kind: string; text: string; first_line: number }> =
+      answer.payload.interfaces;
+    assert.ok(entries.some((each) => each.kind === 'statement'));
+    assert.ok(entries.some((each) => each.kind === 'definition'));
+    for (const each of entries) {
+      assert.equal(each.text.includes('\r'), false, JSON.stringify(each));
+    }
+    const definition = entries.find(
+      (each) => each.kind === 'definition' && each.first_line === 5,
+    );
+    assert.equal(
+      definition?.text,
+      fixture('zprog.abap.txt').split('\n').slice(4, 10).join('\n'),
+    );
+    const calc = entries.find((each) => each.first_line === 23);
+    assert.equal(
+      calc?.text,
+      'FORM calc USING iv TYPE i " input\n* comment\n          CHANGING cv TYPE string.',
+    );
+  });
+
   it('the measured report outline: its abbreviated handlers are parts with a ref', async () => {
     const connection = world({
       programOutline: fixture('report-events-outline.xml'),

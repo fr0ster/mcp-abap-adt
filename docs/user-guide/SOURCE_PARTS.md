@@ -18,8 +18,9 @@ anything is sent (`not_served_on_legacy`).
 
 1. **Size.** Every source read (`GetClass`, `GetProgram`, `GetInclude`, the
    local-include reads, `GetFunctionModule`, `GetDdl`, …) takes
-   `part: "size"` and answers the source's address, `version`, `bytes`,
-   `lines`, `source_hash` and the `etag` SAP sent — no text. SAP sends the
+   `part: "size"` and answers the source's address, `version`, `bytes`
+   (of the text a whole read answers, with LF line ends), `lines`,
+   `source_hash` and the `etag` SAP sent — no text. SAP sends the
    whole source for it (it has no size of its own), so it saves the model's
    context, not SAP's work.
 2. **Outline.** `GetObjectOutline` with `view: "kinds"` answers each element
@@ -233,7 +234,8 @@ A read answers that text with LF line ends (the source reads, `GetSourcePart`,
 `HandlerGetPartial`, the version source): inside a JSON answer each CRLF is
 escaped into four characters, about 5 % more text for no information. The line
 numbers and the `source_hash` are those of SAP's text, so a diff of the LF text
-applies as before.
+applies as before. An outline's interface texts (`view: "parts"`) are answered
+with LF too, and a size read's `bytes` counts the LF text.
 
 ### After the write
 

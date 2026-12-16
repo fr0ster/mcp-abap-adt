@@ -100,7 +100,8 @@ describe('part "size" on every source read', () => {
         version: 'active',
         part: 'size',
         source: read.address,
-        bytes: 21,
+        // SIZED_SOURCE's CRLF answered as LF by the whole read: 20 bytes.
+        bytes: 20,
         lines: 2,
         source_hash: sourceHash(SIZED_SOURCE),
         etag: '"e-1"',
@@ -118,8 +119,9 @@ describe('part "size" on every source read', () => {
     ['empty', '', 0, 0],
     ['no final line feed', 'A.\nB.', 5, 2],
     ['a final line feed', 'A.\nB.\n', 6, 2],
-    ['CRLF', 'A.\r\nB.\r\n', 8, 2],
-    ['mixed line ends', 'A.\r\nB.\nC.', 9, 3],
+    // bytes: of the text a whole read answers, with LF line ends.
+    ['CRLF', 'A.\r\nB.\r\n', 6, 2],
+    ['mixed line ends', 'A.\r\nB.\nC.', 8, 3],
     ['non-ASCII: UTF-8 bytes', 'WRITE ä.\n', 10, 1],
   ] as const) {
     it(`${name}: bytes ${bytes}, lines ${lines}`, async () => {

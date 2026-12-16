@@ -142,7 +142,9 @@ it('table and class: whole, ranged, empty, metadata and size keep one read, orig
       assert.equal(size.kind, 'answer');
       assert.equal(size.data.part, 'size');
       assert.equal(size.data.source_hash, answer.data.source_part.source_hash);
-      assert.equal(size.data.bytes, Buffer.byteLength(raw));
+      // bytes: of the text the whole read answers, with LF line ends.
+      const answered = raw.split('\r\n').join('\n');
+      assert.equal(size.data.bytes, Buffer.byteLength(answered));
       assert.equal(size.data.lines, answer.data.line_count);
       assert.equal(size.data.etag, '"tag"');
       assert.equal(Object.hasOwn(size.data, 'text'), false);
@@ -159,7 +161,7 @@ it('table and class: whole, ranged, empty, metadata and size keep one read, orig
           version: 'active',
           part: 'size',
           source: size.data.include,
-          bytes: Buffer.byteLength(raw),
+          bytes: Buffer.byteLength(answered),
           lines: size.data.lines,
           source_hash: sourceHash(raw),
           etag: '"tag"',

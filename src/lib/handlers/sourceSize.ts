@@ -28,7 +28,7 @@ import { sourceHash } from '../sourceParts/sourceHash';
 import { rawOf } from '../strategies/reading';
 import type { HandlerContext } from './interfaces';
 import type { SourceRangeArgs } from './sourceRange';
-import { lineCountOf } from './sourceRange';
+import { lineCountOf, withLfLineEnds } from './sourceRange';
 
 /** What `part: "size"` adds to a read's description. */
 export const SIZE_PART_WORDS =
@@ -87,7 +87,12 @@ function etagOf(wire: IAdtWireResponse): string | undefined {
   return undefined;
 }
 
-/** The size of a source as answered: from its text and its read's headers. */
+/**
+ * The size of a source as answered: from its text and its read's headers.
+ * `bytes` is the size of the text a whole read answers — with LF line ends
+ * (`withLfLineEnds`) —; `lines` and `source_hash` are of SAP's text, as a
+ * partial update checks them (a line count is the same either way).
+ */
 export function sizeOf(
   text: string,
   etag: string | undefined,
@@ -98,7 +103,7 @@ export function sizeOf(
   etag?: string;
 } {
   return {
-    bytes: Buffer.byteLength(text, 'utf8'),
+    bytes: Buffer.byteLength(withLfLineEnds(text), 'utf8'),
     lines: lineCountOf(text),
     source_hash: sourceHash(text),
     ...(etag === undefined ? {} : { etag }),

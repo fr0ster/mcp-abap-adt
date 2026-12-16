@@ -15,6 +15,8 @@ import {
   EXPLAIN_PARAGRAPH,
   launchParagraph,
   READ_PARAGRAPH,
+  readingClientArgument,
+  subagentRouteParagraph,
 } from './analytics.js';
 import { jsonLiteral } from './instruction.js';
 import { promptRefusal } from './refusals.js';
@@ -30,6 +32,8 @@ export function promptKitOf(
     clients: ANALYTICS_CLIENTS,
     clientArgument,
     launchParagraph: (client) => launchParagraph(client, stateHandle),
+    readingClientArgument,
+    subagentRoute: (client) => subagentRouteParagraph(client, stateHandle),
     readParagraph: READ_PARAGRAPH,
     explainParagraph: EXPLAIN_PARAGRAPH,
     refuse: (words) => {

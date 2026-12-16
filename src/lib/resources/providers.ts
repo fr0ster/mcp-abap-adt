@@ -52,6 +52,20 @@ export interface PromptKit {
   readonly clientArgument: () => PromptArgumentsSchema[string];
   /** How the run is launched for `client` (`launchParagraph(client, stateHandle)`). */
   readonly launchParagraph: (client: AnalyticsClient) => string;
+  /**
+   * The required `client` argument of a prompt whose model reads a corpus
+   * with the set's tools: which client, so whether the reading goes to
+   * subagents.
+   */
+  readonly readingClientArgument: () => PromptArgumentsSchema[string];
+  /**
+   * The subagent route for `client` of such a prompt
+   * (`subagentRouteParagraph(client, stateHandle)`): the corpus determined
+   * by the main agent, its reading handed to subagents in the same session,
+   * the report composed from their evidence lines; `undefined` for a client
+   * whose text has none (claude, other).
+   */
+  readonly subagentRoute: (client: AnalyticsClient) => string | undefined;
   /** What is asked after the run: the stored resources read. */
   readonly readParagraph: string;
   /** What is asked of each step: its reason, said first. */

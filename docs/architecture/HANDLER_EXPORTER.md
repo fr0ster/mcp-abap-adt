@@ -135,8 +135,10 @@ The prompt module is `@mcp-abap-adt/lib/prompts` (`src/lib/prompts/`): the nine 
 `transport`), built from the entries the registry lists on its kind, after applying the tool policy.
 
 - **A server instance** (`BaseMcpServer`, and so every binary) registers
-  the prompts after its tools, from the same listing; a `createRegistry()` registry handed to
-  either gets them. The option `prompts: false` registers none.
+  the prompts after its tools, from the same listing, when its option `toolPrompts: true` is given
+  (default `false` since 26.6.0: only its providers' prompts, the guides' catalog, are listed; our
+  binaries' `--tool-prompts`); a `createRegistry()` registry handed to either gets them. The option
+  `prompts: false` registers none, the providers' included.
 - **A plain registration** (`registerOnServer`, `createRegistry().registerAllTools(mcpServer)`)
   registers no prompt, so the embedder's own prompt names stay its own. `registerAbapPrompts(mcpServer, registry)`
   (`@mcp-abap-adt/lib/prompts`) registers them, from the registry's groups and the kind they

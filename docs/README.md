@@ -12,7 +12,7 @@ This directory contains all documentation for the `mcp-abap-adt` project, organi
 - **abapGit**: link, pull, stage and push a package with a git host, full and compact — [abapGit](../README.md#abapgit-the-git-loop-on-a-package)
 - **Access restrictions**: deny tools, allow only listed packages, requests or tables; draft detection — [Access restrictions](user-guide/ACCESS_RESTRICTIONS.md)
 - **Read-only and compact binaries**: the sixteen binaries and the tools each serves; the read-only ones serve every read (new in 25.0.0) — [Handler sets](user-guide/HANDLERS_MANAGEMENT.md), [Compact tools](../compact/docs/AVAILABLE_TOOLS.md)
-- **MCP prompts**: nine slash-command prompts per binary and kind — [Prompts](user-guide/PROMPTS.md)
+- **MCP prompts**: the prompt catalog, and nine operation prompts with `--tool-prompts=on` — [Prompts](user-guide/PROMPTS.md)
 - **Script runs** (new in 26.2.0): a model's JavaScript program calling the session's tools, started, read and stopped by its handle — [Script runs](user-guide/SCRIPT_RUNS.md)
 - **Batch mode**: independent calls sent to SAP together (compact binaries: `HandlerBatch`; core binaries, new in 25.0.0: read envelopes by `envelope_handle`) — [Batch Mode](user-guide/BATCH_MODE.md)
 - **Source code in parts** (new in 25.0.0): an object's size, its outline with each piece's interface, one element at a time (`GetSourcePart`, or Compact `HandlerGetPartial`, new in 26.0.0), and a part changed by a unified diff (`UpdateSourcePart`, Compact `HandlerUpdatePartial`, new in 26.1.0) — [Source Parts](user-guide/SOURCE_PARTS.md)

@@ -47,7 +47,7 @@ set, onprem an ECC or S/4HANA system, cloud SAP BTP ABAP Cloud. What is **new in
 - **SAP authorization stays the boundary**: every call runs as the connected SAP user, and the restrictions only take away — [Security](SECURITY.md).
 
 **Work with agents**
-- **MCP prompts**: nine ready-made requests — `create`, `get`, `update`, `delete`, `activate`, `check`, `unit_test`, `where_used`, `transport` — that a client shows as slash commands, each answering the tools to call in order; every binary on onprem and cloud (the `-ro` ones `get`, `check`, `where_used`, `transport`); with the guides, the prompt catalog beside them — a prompt per use case and workaround, with the tools or as one script run, the tiny binaries the script runs alone — [MCP Prompts](docs/user-guide/PROMPTS.md).
+- **MCP prompts**: with the guides, the prompt catalog — a prompt per use case and workaround, with the tools or as one script run, the tiny binaries the script runs alone — that a client shows as slash commands; with `--tool-prompts=on` (off by default since 26.6.0) also nine operation prompts — `create`, `get`, `update`, `delete`, `activate`, `check`, `unit_test`, `where_used`, `transport` — each answering the tools to call in order, every binary on onprem and cloud (the `-ro` ones `get`, `check`, `where_used`, `transport`) — [MCP Prompts](docs/user-guide/PROMPTS.md).
 - **Guides and the script library** (new in 26.6.0): every binary serves guides on what to call and how (`mcp-abap://guide/…`) and a library of ready scripts the model runs by their URI (`mcp-abap://library/…`), found through `ListResources` and the server's instructions; `--script-library=off` hides the library and `--guides=off` the guides — [Guides and the script library](docs/user-guide/GUIDES_AND_LIBRARY.md).
 - **Terse answers**: every tool answers what the next call needs — TSV for a list, every row answered — and `detail` (`terse`, `medium`, `full`, `raw`) chooses the reading before the call — [Answers](#answers).
 - **Batch mode**: record independent calls and send them to SAP together in one ADT batch request (compact binaries, `-ro` included) — [Batch Mode](docs/user-guide/BATCH_MODE.md).
@@ -461,7 +461,10 @@ user. In [Claude Code's words](https://code.claude.com/docs/en/mcp.md#use-mcp-pr
 server named `abap`: `/abap:get (MCP)` in the list, `/mcp__abap__get class ZCL_DEMO` typed.
 Other clients show prompts in their own pickers. A prompt answers with an
 instruction that names the tools to call, in order, with the user's values filled in; the model
-follows it with the tools of the same binary. Nine prompts, plain names:
+follows it with the tools of the same binary. Nine operation prompts, plain names, each the start of
+one tool's work — listed only with `--tool-prompts=on` (`MCP_TOOL_PROMPTS=true`, YAML
+`tool-prompts.enabled: true`); off by default since 26.6.0, when only the prompt catalog below is
+listed ([CLI options](docs/user-guide/CLI_OPTIONS.md)):
 
 | Prompt | Arguments | Asks the model to |
 |---|---|---|
@@ -484,13 +487,13 @@ its tools serve on the system kind: the read-only binaries list `get`, `where_us
 and a prompt with none left is not listed. [PROMPTS.md](docs/user-guide/PROMPTS.md) lists the
 prompts and values per binary and kind.
 
-With the guides, the prompt catalog follows the nine: per use case and workaround of the guides a
+With the guides, the prompt catalog follows the nine (or stands alone, the default): per use case and workaround of the guides a
 tools prompt (`analytics-change-impact`: the steps with the tools the model calls) and, where the
 page has a library script, a scripts prompt (`analytics-change-impact-script`: one run of the
 script, its `client` argument picking how the long run is launched), and one prompt per analytics
 script (`analytics-corpus`, …), each listed only where what it needs is served. The tiny binaries'
 model sees the script runs and the resources only, so they list none of the nine and the scripts
-prompts alone; `--guides off` leaves the nine. See
+prompts alone; `--guides off` leaves the nine with `--tool-prompts=on`, else no prompt. See
 [The prompt catalog](docs/user-guide/PROMPTS.md#the-prompt-catalog).
 
 One example per family. `/get class ZCL_DEMO` on a full binary answers:

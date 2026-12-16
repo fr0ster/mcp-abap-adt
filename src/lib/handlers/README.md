@@ -62,7 +62,8 @@ handlersRegistry.registerAllTools(mcpServer);
 registerAbapPrompts(mcpServer, handlersRegistry);
 ```
 
-`BaseMcpServer` registers them itself after its tools; `prompts: false` turns that off.
+`BaseMcpServer` registers them itself after its tools when given `toolPrompts: true` (default
+`false` since 26.6.0, our binaries' `--tool-prompts`); `prompts: false` turns every prompt off.
 
 ### Which variant a plain registration lists
 

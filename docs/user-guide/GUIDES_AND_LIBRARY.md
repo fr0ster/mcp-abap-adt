@@ -1002,7 +1002,8 @@ const resourceProviders = [guidesProvider({ library }), library];
 ### The prompt catalog
 
 From the same pages the guides offer the prompt catalog (`ResourceProvider.prompts`), listed after
-lib's nine operation prompts. Prompts are listed per set, so the set is the root of the tree, not
+lib's nine operation prompts where `--tool-prompts=on` lists them (off by default: the catalog
+alone). Prompts are listed per set, so the set is the root of the tree, not
 part of a name; under it a subgroup — **tools** (the model calls each tool itself) or **scripts**
 (the model launches one run of a library script) —, then the use case's group, then the use case.
 
@@ -1036,7 +1037,7 @@ Every count is a ceiling. Nothing switched off is shown — no prompt, no route 
 and no library script for something the server does not serve:
 
 - **without the guides** (`--guides=off`, a plain registration, an embedder without
-  `guidesProvider()`) only the operation prompts;
+  `guidesProvider()`) only the operation prompts with `--tool-prompts=on`, else no prompt;
 - **on `legacy`** no prompt at all: no code runs there, so no scripts prompt, and no tool a
   catalog prompt would take is listed;
 - **a tool or a value denied** (or script-only, for a tools prompt): a step that needs it

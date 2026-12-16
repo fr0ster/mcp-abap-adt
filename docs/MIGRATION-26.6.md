@@ -83,3 +83,20 @@ returns at once with a `taskId`, and the client polls `tasks/get` until `complet
 `tasks/cancel`. The task id is the run's handle; over HTTP it is checked by its long session alone. Every other
 client, an explicit `wait: false`, and `RunScripts` keep the waiting call as before. Nothing to do for a client that
 does not name the extension. See [Script runs](user-guide/SCRIPT_RUNS.md#a-run-as-a-task).
+
+## The operation prompts are off by default
+
+The nine operation prompts — `create`, `get`, `update`, `delete`, `activate`, `check`, `unit_test`, `where_used`,
+`transport`, each the start of one tool's work — are no longer listed by default. A binary lists only the prompts that
+run a script or are tailored to a use case (the guides' prompt catalog: its tools and scripts prompts, the workaround
+ones included), and `prompts/get` answers an operation prompt as any unknown prompt. With `--guides=off` as well, no
+prompt is listed and no `prompts` capability is declared. A client's slash commands such as `/abap:get (MCP)` are gone
+until you turn them back on.
+
+- **To get them back**, start with `--tool-prompts=on` (`MCP_TOOL_PROMPTS=true`, YAML `tool-prompts.enabled: true`):
+  they are listed before the catalog and answered as in 26.5. See [CLI options](user-guide/CLI_OPTIONS.md) and
+  [MCP Prompts](user-guide/PROMPTS.md).
+- **Embedders** on `BaseMcpServer` (`@mcp-abap-adt/lib/embeddable`, and so `StdioServer` and `StreamableHttpServer`)
+  pass `toolPrompts: true` to keep them; the default is `false`. `prompts: false` still turns every prompt off. A plain
+  registration (`HandlerExporter.registerOnServer`, `registerAllTools`) registered no prompt before and registers none
+  now; `registerAbapPrompts(server, registry)` registers the operation prompts as before.

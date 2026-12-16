@@ -557,12 +557,13 @@ A destination with browser login renews its token itself: with the refresh token
 
 ## MCP Prompts in clients
 
-Every binary lists MCP prompts (`prompts/list`) beside its tools: `create`, `get`, `update`,
-`delete`, `activate`, `check`, `unit_test`, `where_used` and `transport`, and, with the guides,
-the prompt catalog — a prompt per use case and workaround, with the tools
-(`analytics-change-impact`) or as one script run (`analytics-change-impact-script`,
-`analytics-corpus`, …), whose `client` argument picks how the long run is launched
-([MCP Prompts](PROMPTS.md#the-prompt-catalog)). A client shows them where it shows server prompts:
+Every binary lists MCP prompts (`prompts/list`) beside its tools: with the guides, the prompt
+catalog — a prompt per use case and workaround, with the tools (`analytics-change-impact`) or as
+one script run (`analytics-change-impact-script`, `analytics-corpus`, …), whose `client` argument
+picks how the long run is launched ([MCP Prompts](PROMPTS.md#the-prompt-catalog)); and, with
+`--tool-prompts=on` (off by default since 26.6.0), the operation prompts `create`, `get`,
+`update`, `delete`, `activate`, `check`, `unit_test`, `where_used` and `transport` before it
+([CLI options](CLI_OPTIONS.md)). With neither, no prompt is listed. A client shows them where it shows server prompts:
 
 - **Claude Code**: in [its own words](https://code.claude.com/docs/en/mcp.md#use-mcp-prompts-as-commands), "Claude Code lists each MCP prompt as `/servername:promptname (MCP)`. Typing `/mcp__servername__promptname` also runs it." The arguments follow the
   name, space-separated ("Claude Code splits the arguments on whitespace, so each argument is a

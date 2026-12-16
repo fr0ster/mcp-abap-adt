@@ -247,11 +247,12 @@ the compact ones none of the full set's high tools; only read-only reads may app
 
 ### Prompts
 
-Each binary lists up to nine MCP prompts beside its tools, built from the tools the binary lists
+With `--tool-prompts=on` (off by default since 26.6.0) each binary lists up to nine operation
+prompts beside its tools, built from the tools the binary lists
 (after applying the tool policy): a prompt lists the `object_type` values whose tools are all registered,
 and a prompt with none left is not listed. The read-only binaries list `get`, `where_used` and
 `transport` (compact-ro: `get`, `check`, `where_used`, `transport`); the write binaries list all
-nine. `prompts: false` on `BaseMcpServer` lists none. See
+nine. On `BaseMcpServer` they need `toolPrompts: true`; `prompts: false` lists no prompt at all. See
 [PROMPTS.md](PROMPTS.md).
 
 ### Config File

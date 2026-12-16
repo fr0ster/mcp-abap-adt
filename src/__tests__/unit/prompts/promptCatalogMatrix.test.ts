@@ -74,6 +74,7 @@ import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import {
   ANALYTICS_CLIENTS,
   launchParagraph,
+  subagentRouteParagraph,
 } from '../../../lib/prompts/analytics';
 import { renderInstruction } from '../../../lib/prompts/instruction';
 import { promptKitOf } from '../../../lib/prompts/kit';
@@ -593,8 +594,8 @@ const JSON_VALUES: Readonly<Record<string, string>> = {
 };
 
 /**
- * Valid arguments of `prompt`: a tools prompt every argument, a scripts
- * prompt `client` and its required members.
+ * Valid arguments of `prompt`: a tools prompt every argument (and `client`
+ * where it takes one), a scripts prompt `client` and its required members.
  */
 function argumentsFor(
   prompt: ProvidedPrompt,
@@ -606,7 +607,13 @@ function argumentsFor(
       if (client !== undefined) args[name] = client;
       continue;
     }
-    if (client !== undefined && schema.safeParse(undefined).success) continue;
+    if (
+      client !== undefined &&
+      !TOOLS_NAMES.includes(prompt.name) &&
+      schema.safeParse(undefined).success
+    ) {
+      continue;
+    }
     args[name] = JSON_VALUES[name] ?? `SOME_${name}`;
   }
   return args;
@@ -737,7 +744,12 @@ function checkPrompt(
   const name = `${where} ${prompt.name}`;
   const tools = TOOLS_NAMES.includes(prompt.name);
   tally.listed += 1;
-  const clients = tools ? [undefined] : [...ANALYTICS_CLIENTS];
+  // A tools prompt with a subagent route (the analytics use cases) takes
+  // `client` too.
+  const clients =
+    tools && !('client' in prompt.argsSchema)
+      ? [undefined]
+      : [...ANALYTICS_CLIENTS];
   const remainders: string[] = [];
   for (const client of clients) {
     const instruction = prompt.instruction(argumentsFor(prompt, client));
@@ -814,6 +826,24 @@ function checkPrompt(
           urisOf(text, `${GUIDE_PREFIX}workaround/`).length > 0,
         `${name}: a step to take`,
       );
+      if (client !== undefined) {
+        // The texts differ in the subagent route alone: codex and
+        // antigravity carry lib's, claude and other none.
+        const route = subagentRouteParagraph(client, stateHandle);
+        assert.equal(
+          route !== undefined,
+          client === 'codex' || client === 'antigravity',
+          name,
+        );
+        // A note of its own, followed by the explain paragraph's line:
+        // taken out with its line end.
+        const rest =
+          route === undefined ? text : without(text, `${route}\n`, name);
+        for (const each of CLIENT_NAMES) {
+          assert.ok(!rest.toLowerCase().includes(each), `${name}: ${each}`);
+        }
+        remainders.push(rest);
+      }
     } else if (client !== undefined) {
       const rest = without(text, launchParagraph(client, stateHandle), name);
       for (const each of CLIENT_NAMES) {
@@ -1162,9 +1192,11 @@ describe('nothing switched off is shown, over every set and switch', () => {
           // Tiny words a tool step as a call inside a script of the model's own.
           let scriptCalls = 0;
           for (const prompt of prompts) {
-            const client = TOOLS_NAMES.includes(prompt.name)
-              ? undefined
-              : 'other';
+            const client =
+              TOOLS_NAMES.includes(prompt.name) &&
+              !('client' in prompt.argsSchema)
+                ? undefined
+                : 'other';
             const args = argumentsFor(prompt, client);
             const { messages } = await server.client.getPrompt({
               name: prompt.name,

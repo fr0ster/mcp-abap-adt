@@ -25,6 +25,8 @@ import {
   EXPLAIN_PARAGRAPH,
   launchParagraph,
   READ_PARAGRAPH,
+  READING_SUBAGENT_SESSION,
+  subagentRouteParagraph,
 } from '../../../src/lib/prompts/analytics';
 import { renderInstruction } from '../../../src/lib/prompts/instruction';
 import {
@@ -82,6 +84,14 @@ const TOOLS_NAMES = [
   'workaround-class-enhancement',
 ];
 
+/** The tools prompts with a subagent route: the analytics use cases, which read a corpus. */
+const READING_TOOLS = [
+  'analytics-explain-report',
+  'analytics-change-impact',
+  'analytics-find-usages',
+  'analytics-document-development',
+];
+
 const USE_CASE_SCRIPTS = [
   'analytics-explain-report-script',
   'analytics-change-impact-script',
@@ -134,13 +144,14 @@ const CLIENT_NAMES = ['claude', 'codex', 'antigravity'];
 function promptsOf(
   view: ProviderView,
   library: boolean | ResourceProvider = true,
+  stateHandle = false,
 ): readonly ProvidedPrompt[] {
   const guides = guidesProvider(
     library === false
       ? {}
       : { library: library === true ? scriptLibraryProvider() : library },
   );
-  return guides.prompts?.(promptKitOf(view, false)) ?? [];
+  return guides.prompts?.(promptKitOf(view, stateHandle)) ?? [];
 }
 
 /** The names the guides offer in the view of `set` under `served`. */
@@ -329,7 +340,11 @@ describe('the prompt catalog', () => {
         promptNamed(
           promptsOf(await viewOf(fullToolSet, served)),
           'analytics-change-impact',
-        ).instruction({ object: 'ZCL_A', object_type: 'class' }),
+        ).instruction({
+          client: 'claude',
+          object: 'ZCL_A',
+          object_type: 'class',
+        }),
       );
     assert.ok((await text({})).includes('`ListTransports`'));
     const scriptOnly = await text({ scriptOnly: ['ListTransports'] });
@@ -464,7 +479,19 @@ describe('the prompt catalog', () => {
           `${prompt.name} ${name}`,
         );
       }
-      assert.ok(!('client' in prompt.argsSchema), prompt.name);
+      // `client` only where the prompt has a subagent route: first,
+      // required, in words of its own — never the launch's.
+      const [first] = argumentsOf(prompt);
+      if (READING_TOOLS.includes(prompt.name)) {
+        assert.equal(first?.name, 'client', prompt.name);
+        assert.equal(first?.required, true, prompt.name);
+        assert.equal(
+          first?.description,
+          'The MCP client that runs the prompt, which decides whether the reading is handed to subagents: claude, codex, antigravity, other.',
+        );
+      } else {
+        assert.ok(!('client' in prompt.argsSchema), prompt.name);
+      }
     }
   });
 
@@ -472,15 +499,33 @@ describe('the prompt catalog', () => {
     const prompts = promptsOf(await viewOf(fullToolSet));
     assert.throws(
       () => promptNamed(prompts, 'analytics-explain-report').instruction({}),
+      /analytics-explain-report: client is required\./,
+    );
+    assert.throws(
+      () =>
+        promptNamed(prompts, 'analytics-explain-report').instruction({
+          client: 'gemini',
+          program: 'ZREPORT',
+        }),
+      /analytics-explain-report: client is one of claude, codex, antigravity, other\./,
+    );
+    assert.throws(
+      () =>
+        promptNamed(prompts, 'analytics-explain-report').instruction({
+          client: 'claude',
+        }),
       /analytics-explain-report: program is required\./,
     );
     assert.throws(
       () =>
-        promptNamed(prompts, 'analytics-document-development').instruction({}),
+        promptNamed(prompts, 'analytics-document-development').instruction({
+          client: 'claude',
+        }),
       /analytics-document-development: give package or transport\./,
     );
     const text = renderInstruction(
       promptNamed(prompts, 'analytics-document-development').instruction({
+        client: 'claude',
         package: 'ZPACKAGE',
       }),
     );
@@ -785,25 +830,33 @@ describe('the prompt catalog', () => {
       for (const systemType of ['onprem', 'cloud'] as const) {
         for (const prompt of promptsOf(await viewOf(set, { systemType }))) {
           if (!tools.has(prompt.name)) continue;
-          const args: Record<string, string> = {};
-          for (const { name } of argumentsOf(prompt)) args[name] = 'X';
-          const text = [
-            prompt.description,
-            renderInstruction(prompt.instruction(args)),
-            ...argumentsOf(prompt).map(({ description }) => description ?? ''),
-          ].join('\n');
-          read += 1;
-          const words = wordsOf(text);
-          for (const word of [
-            'script',
-            'scripts',
-            'runscript',
-            'handlerscriptrun',
-          ]) {
-            assert.ok(
-              !words.includes(word),
-              `${prompt.name}: ${word}\n${text}`,
-            );
+          // Every client's text: the subagent route never names a script.
+          const clients =
+            'client' in prompt.argsSchema ? [...ANALYTICS_CLIENTS] : ['X'];
+          for (const client of clients) {
+            const args: Record<string, string> = {};
+            for (const { name } of argumentsOf(prompt)) args[name] = 'X';
+            if ('client' in prompt.argsSchema) args.client = client;
+            const text = [
+              prompt.description,
+              renderInstruction(prompt.instruction(args)),
+              ...argumentsOf(prompt).map(
+                ({ description }) => description ?? '',
+              ),
+            ].join('\n');
+            read += 1;
+            const words = wordsOf(text);
+            for (const word of [
+              'script',
+              'scripts',
+              'runscript',
+              'handlerscriptrun',
+            ]) {
+              assert.ok(
+                !words.includes(word),
+                `${prompt.name}: ${word}\n${text}`,
+              );
+            }
           }
         }
       }
@@ -857,6 +910,95 @@ describe('the prompt catalog', () => {
       '`HandlerActivate`',
     ]) {
       assert.ok(compact.change.includes(tool), `${tool}\n${compact.change}`);
+    }
+  });
+  it('the analytics tools prompts: codex and antigravity get lib’s subagent route, claude and other none; the texts differ in it alone', async () => {
+    for (const set of [fullToolSet, compactSet]) {
+      for (const stateHandle of [false, true]) {
+        const prompts = promptsOf(await viewOf(set), true, stateHandle).filter(
+          (prompt) => READING_TOOLS.includes(prompt.name),
+        );
+        assert.equal(prompts.length, READING_TOOLS.length);
+        for (const prompt of prompts) {
+          const args: Record<string, string> = {};
+          for (const { name } of argumentsOf(prompt)) args[name] = 'X';
+          const remainders = ANALYTICS_CLIENTS.map((client) => {
+            const instruction = prompt.instruction({ ...args, client });
+            const route = subagentRouteParagraph(client, stateHandle);
+            if (client === 'codex' || client === 'antigravity') {
+              assert.ok(route !== undefined);
+              // A note of its own, before the explain paragraph.
+              assert.deepEqual(instruction.notes, [route, EXPLAIN_PARAGRAPH]);
+            } else {
+              assert.equal(route, undefined);
+              assert.deepEqual(instruction.notes, [EXPLAIN_PARAGRAPH]);
+            }
+            const text = renderInstruction(instruction);
+            // The route is a note of its own, followed by the explain
+            // paragraph's: taken out with its line end.
+            const rest =
+              route === undefined ? text : without(text, `${route}\n`);
+            for (const name of CLIENT_NAMES) {
+              assert.ok(!rest.toLowerCase().includes(name), prompt.name);
+            }
+            return rest;
+          });
+          for (const remainder of remainders) {
+            assert.equal(remainder, remainders[0], prompt.name);
+          }
+        }
+      }
+    }
+  });
+
+  it('the subagent route as rendered: the corpus first, groups to the client’s subagents in the same session, evidence lines back, the report composed', () => {
+    const codex = subagentRouteParagraph('codex', false);
+    const agy = subagentRouteParagraph('antigravity', true);
+    assert.equal(
+      codex,
+      `Subagents: first determine the corpus yourself — which objects the work reads. Then hand the reading of those objects, a group of objects to each, to subagents (Codex needs subagents enabled: \`[agents] enabled = true\` in config.toml). ${READING_SUBAGENT_SESSION.connection} Each subagent returns its findings with the exact evidence for each — the object, the line and a short excerpt of that line —, never a retelling of the code. Compose the report from what they returned, and read more yourself only where a gap is left.`,
+    );
+    assert.equal(
+      agy,
+      `Subagents: first determine the corpus yourself — which objects the work reads. Then hand the reading of those objects, a group of objects to each, to subagents (\`invoke_subagent\`). ${READING_SUBAGENT_SESSION.longSession} Each subagent returns its findings with the exact evidence for each — the object, the line and a short excerpt of that line —, never a retelling of the code. Compose the report from what they returned, and read more yourself only where a gap is left.`,
+    );
+    assert.ok(READING_SUBAGENT_SESSION.longSession.includes('state_handle'));
+    assert.equal(subagentRouteParagraph('claude', true), undefined);
+    assert.equal(subagentRouteParagraph('other', false), undefined);
+  });
+
+  it('no scripts prompt carries the subagent route, for any client', async () => {
+    for (const set of [fullToolSet, compactSet, tinyToolSet]) {
+      for (const stateHandle of [false, true]) {
+        const prompts = promptsOf(await viewOf(set), true, stateHandle).filter(
+          (prompt) => SCRIPTS_NAMES.includes(prompt.name),
+        );
+        assert.equal(prompts.length, SCRIPTS_NAMES.length);
+        for (const prompt of prompts) {
+          for (const client of ANALYTICS_CLIENTS) {
+            const text = renderInstruction(
+              prompt.instruction({ ...requiredArgs(prompt), client }),
+            );
+            for (const each of ['codex', 'antigravity'] as const) {
+              const route = subagentRouteParagraph(each, stateHandle);
+              assert.ok(route !== undefined);
+              assert.ok(!text.includes(route), `${prompt.name} ${client}`);
+            }
+            assert.ok(!text.includes('Subagents: first determine the corpus'));
+          }
+        }
+      }
+    }
+    // Nor any tools prompt but the analytics ones.
+    for (const prompt of promptsOf(await viewOf(fullToolSet))) {
+      if (!TOOLS_NAMES.includes(prompt.name)) continue;
+      if (READING_TOOLS.includes(prompt.name)) continue;
+      const args: Record<string, string> = {};
+      for (const { name } of argumentsOf(prompt)) args[name] = 'X';
+      assert.ok(
+        !renderInstruction(prompt.instruction(args)).includes('Subagents:'),
+        prompt.name,
+      );
     }
   });
 });

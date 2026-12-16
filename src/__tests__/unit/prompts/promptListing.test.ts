@@ -118,7 +118,8 @@ interface Answered {
   readonly transport: ServedTransport;
   readonly kind: ToolSetKind;
   readonly tools: ReadonlyMap<string, readonly string[]>;
-  readonly texts: ReadonlyArray<{ key: string; text: string }>;
+  /** Each text; `steps`: the prompt calls tools step by step (a tools prompt of the catalog may point to hint pages alone). */
+  readonly texts: ReadonlyArray<{ key: string; text: string; steps: boolean }>;
 }
 
 async function answeredBy(
@@ -130,7 +131,7 @@ async function answeredBy(
   for (const tool of (await client.listTools()).tools) {
     tools.set(tool.name, tool.inputSchema.required ?? []);
   }
-  const texts: Array<{ key: string; text: string }> = [];
+  const texts: Array<{ key: string; text: string; steps: boolean }> = [];
   for (const listed of await promptsOf(client)) {
     for (const { value, args } of askedOf(listed)) {
       if (!binary.asks(listed.prompt.name, value)) continue;
@@ -141,6 +142,9 @@ async function answeredBy(
       texts.push({
         key: `${listed.prompt.name} ${value}`,
         text: textOfAnswer(messages),
+        steps: !(listed.prompt.description ?? '').endsWith(
+          "Step by step, with this server's tools.",
+        ),
       });
     }
   }
@@ -242,10 +246,14 @@ describe('the prompts each binary lists and answers (WRITE_LISTED_PROMPTS=1 rewr
     const known = new Set(answered.flatMap(({ tools }) => [...tools.keys()]));
     let asked = 0;
     for (const { listing, tools, texts: each } of answered) {
-      for (const { key, text } of each) {
+      for (const { key, text, steps } of each) {
         asked += 1;
         const named = toolsNamed(text, known);
-        assert.ok(named.length > 0, `${listing} ${key} names a tool`);
+        // A catalog tools prompt (asked per client) may name hint pages
+        // alone: its takeable steps are the catalog tests'.
+        if (steps) {
+          assert.ok(named.length > 0, `${listing} ${key} names a tool`);
+        }
         assert.deepEqual(
           named.filter((tool) => !tools.has(tool)),
           [],

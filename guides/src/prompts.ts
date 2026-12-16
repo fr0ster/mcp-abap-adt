@@ -8,7 +8,11 @@
  * - **tools** (`<group>-<page>`, core and compact): the page's steps the
  *   model takes with the tools it calls itself — the page rendered with
  *   every tool link checked for the model alone, no library script and no
- *   script at all (a step worded as a script of its own is left out);
+ *   script at all (a step worded as a script of its own is left out); the
+ *   analytics use cases' take `client`, and for codex and antigravity add
+ *   lib's subagent route (the corpus determined, its reading handed to
+ *   subagents in the same session, the report composed from their
+ *   evidence lines — owner, 2026-12-16), for claude and other nothing;
  * - **scripts** (`<group>-<page>-script`, core, compact and tiny): the
  *   script route alone — one run of the page's library script, launched as
  *   the user's MCP client runs a long call (`client`), what the run does
@@ -522,15 +526,14 @@ function headerOf(
     ?.header;
 }
 
-/** The arguments `taken` as a prompt lists them, `client` first where it launches a run. */
+/** The arguments `taken` as a prompt lists them, `client` first where the prompt takes one. */
 function argsSchemaOf(
   kit: PromptKit,
   taken: readonly TakenArgument[],
-  client: boolean,
+  client: ProvidedPrompt['argsSchema'][string] | undefined,
 ): ProvidedPrompt['argsSchema'] {
-  const schema: Record<string, ProvidedPrompt['argsSchema'][string]> = client
-    ? { client: kit.clientArgument() }
-    : {};
+  const schema: Record<string, ProvidedPrompt['argsSchema'][string]> =
+    client === undefined ? {} : { client };
   for (const argument of taken) {
     schema[argument.name] = kit.argument(
       argument.description,
@@ -621,11 +624,21 @@ function toolsPrompt(
   const taken = row.arguments.filter((argument) =>
     allServed(own, argument.needs ?? []),
   );
+  // The analytics use cases read a corpus: for a client that hands work to
+  // subagents, the reading goes to them (lib's subagent route).
+  const reads = row.group === 'analytics';
   return {
     name,
     description: `${page.summary} Step by step, with this server's tools.`,
-    argsSchema: argsSchemaOf(kit, taken, false),
+    argsSchema: argsSchemaOf(
+      kit,
+      taken,
+      reads ? kit.readingClientArgument() : undefined,
+    ),
     instruction: (args) => {
+      const route = reads
+        ? kit.subagentRoute(kit.client(name, args))
+        : undefined;
       const values = givenValues(kit, name, taken, args);
       const oneOf = (row.oneOf ?? []).filter((each) =>
         taken.some((argument) => argument.name === each),
@@ -639,7 +652,7 @@ function toolsPrompt(
           text.trimEnd(),
         ].join('\n'),
         steps: [],
-        notes: [kit.explainParagraph],
+        notes: [...(route === undefined ? [] : [route]), kit.explainParagraph],
       };
     },
   };
@@ -721,7 +734,7 @@ function scriptsPrompt(
   return {
     name,
     description: `${page.summary} One run of the library script ${header.name}.js.`,
-    argsSchema: argsSchemaOf(kit, taken, true),
+    argsSchema: argsSchemaOf(kit, taken, kit.clientArgument()),
     instruction: (args) => {
       const client = kit.client(name, args);
       const values = givenValues(kit, name, taken, args);
@@ -758,7 +771,7 @@ function perScriptPrompt(
   return {
     name,
     description: header.description,
-    argsSchema: argsSchemaOf(kit, taken, true),
+    argsSchema: argsSchemaOf(kit, taken, kit.clientArgument()),
     instruction: (args) => {
       const client = kit.client(name, args);
       const values = givenValues(kit, name, taken, args);

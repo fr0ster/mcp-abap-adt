@@ -358,7 +358,7 @@ describe('a run as a task, inside a long session', () => {
     }
   });
 
-  it('StopScript discarding the ended run: tasks/get -32602, the route dropped', async () => {
+  it('StopScript on the ended run: already_ended, nothing discarded; tasks/get still completed, the route kept', async () => {
     const handle = await open();
     const { taskId, child } = await startTask(handle);
     child.done(4);
@@ -372,11 +372,15 @@ describe('a run as a task, inside a long session', () => {
       state_handle: handle,
     });
     assert.equal(stopped.isError, false, stopped.text);
-    assert.equal(JSON.parse(stopped.text).state, 'discarded');
-    assert.ok(pool().taskInstance(taskId) === undefined, 'the route is gone');
-    assert.deepEqual(
-      errorOfPosted(await taskRequest('tasks/get', taskId)),
-      NOT_FOUND,
+    assert.deepEqual(JSON.parse(stopped.text), {
+      handle: taskId,
+      state: 'finished',
+      already_ended: true,
+    });
+    assert.ok(pool().taskInstance(taskId) !== undefined, 'the route is kept');
+    assert.equal(
+      await statusOf(await taskRequest('tasks/get', taskId)),
+      'completed',
     );
   });
 

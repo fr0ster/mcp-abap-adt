@@ -27,7 +27,6 @@ import {
   FRESH_CONNECTION_UNAVAILABLE_WORDS,
   NO_RUN_CONNECTION_SOURCE_WORDS,
   SCRIPT_OWNER_UNKNOWN_WORDS,
-  SCRIPT_RUN_DISCARD_FAILED_WORDS,
   SCRIPT_RUN_NOT_AVAILABLE_WORDS,
   SCRIPT_RUNS_UNAVAILABLE_WORDS,
   SCRIPT_TOOL_NAME_CONFLICT_WORDS,
@@ -813,7 +812,7 @@ describe('GetScriptRun (spec §2.2, §4)', () => {
 });
 
 describe('StopScript (spec §2.3)', () => {
-  it('a running run: { handle, state: stopped }; an ended one: { handle, state: discarded }, then forgotten', async () => {
+  it('a running run: { handle, state: stopped }; stopped again: its state, already_ended, still readable', async () => {
     const s = stand();
     const client = await clientOf(s.server);
     try {
@@ -822,17 +821,22 @@ describe('StopScript (spec §2.3)', () => {
       const stopped = await client.call('StopScript', { handle });
       assert.equal(stopped.isError, false);
       assert.deepEqual(stopped.payload, { handle, state: 'stopped' });
-      const discarded = await client.call('StopScript', { handle });
-      assert.deepEqual(discarded.payload, { handle, state: 'discarded' });
-      const gone = await client.call('GetScriptRun', { handle });
-      assert.equal(gone.isError, true);
-      assert.equal(gone.payload.error, 'script_run_not_available');
+      const again = await client.call('StopScript', { handle });
+      assert.equal(again.isError, false);
+      assert.deepEqual(again.payload, {
+        handle,
+        state: 'stopped',
+        already_ended: true,
+      });
+      const kept = await client.call('GetScriptRun', { handle });
+      assert.equal(kept.isError, false);
+      assert.equal(kept.payload.state, 'stopped');
     } finally {
       await client.close();
     }
   });
 
-  it('a discard the store refuses: script_run_discard_failed, the run still readable', async () => {
+  it('a run that ended by itself: its state, already_ended; nothing discarded, still readable', async () => {
     const s = stand();
     const client = await clientOf(s.server);
     try {
@@ -840,13 +844,17 @@ describe('StopScript (spec §2.3)', () => {
       const handle = String(answer.payload.handle);
       child.done(1);
       await until(() => s.events.includes('finish finished'));
-      s.store.discardAnswer = 'refused';
-      const refused = await client.call('StopScript', { handle });
-      assert.equal(refused.isError, true);
-      assert.deepEqual(refused.payload, {
-        error: 'script_run_discard_failed',
-        message: SCRIPT_RUN_DISCARD_FAILED_WORDS,
+      const stopped = await client.call('StopScript', { handle });
+      assert.equal(stopped.isError, false);
+      assert.deepEqual(stopped.payload, {
+        handle,
+        state: 'finished',
+        already_ended: true,
       });
+      assert.equal(
+        s.events.some((event) => event.startsWith('discard')),
+        false,
+      );
       assert.equal(
         (await client.call('GetScriptRun', { handle })).payload.state,
         'finished',
@@ -874,6 +882,15 @@ describe('StopScript (spec §2.3)', () => {
       assert.deepEqual(
         (await client.call('HandlerScriptStop', { handle })).payload,
         { handle, state: 'stopped' },
+      );
+      // Ended: answered as it is, kept.
+      assert.deepEqual(
+        (await client.call('HandlerScriptStop', { handle })).payload,
+        { handle, state: 'stopped', already_ended: true },
+      );
+      assert.equal(
+        (await client.call('HandlerScriptGet', { handle })).payload.state,
+        'stopped',
       );
     } finally {
       await client.close();

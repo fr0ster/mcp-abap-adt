@@ -24,7 +24,7 @@ import { type CallScope, callScriptRuns } from './callRuns';
 import type { ScriptRunAnswer, ScriptRunListing } from './contract';
 import type { ScriptRunSnapshot } from './dispatcher';
 import type { ScriptOwnerRefusal } from './identity';
-import type { ScriptRunOwner } from './owner';
+import type { ScriptRunOwner, StopAnswer } from './owner';
 import type { ScriptRun } from './run';
 import type { SessionScriptRuns } from './sessionRuns';
 import type {
@@ -35,11 +35,14 @@ import type {
   StartRefusal,
 } from './start';
 
-/** A stop's answer once the run was the caller's (spec §2.3). */
-export interface StoppedScriptRun {
-  readonly handle: string;
-  readonly state: 'stopped' | 'finished' | 'failed' | 'discarded';
-}
+/**
+ * A stop's answer once the run was the caller's (spec §2.3): `already_ended`
+ * when the run had ended before the stop, kept as it was.
+ */
+export type StoppedScriptRun = Exclude<
+  StopAnswer,
+  { readonly refused: string }
+>;
 
 export interface ScriptRunTools {
   /**
@@ -59,7 +62,7 @@ export interface ScriptRunTools {
   get(handle: string): Promise<ScriptRunAnswer>;
   /** The session's runs, `starting` ones included. */
   list(): Promise<ScriptRunListing[]>;
-  /** Stops the session's run `handle`, or discards it once ended. */
+  /** Stops the session's run `handle`; an ended one is answered as it is, kept. */
   stop(handle: string): Promise<StoppedScriptRun>;
 }
 

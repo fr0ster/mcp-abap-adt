@@ -54,8 +54,8 @@
  * (`ownPackage`), through the path itself.
  *
  * Each run ends `finished`, no error, no cleanup or store failure, with the
- * calls its script made; it is read with `GetScriptRun` and discarded with
- * `StopScript`, and then reads not available.
+ * calls its script made; it is read with `GetScriptRun`, then stopped with
+ * `StopScript`, which answers it `already_ended` and keeps it readable.
  *
  * **What is waited on.** A run's end is waited for on the store — its
  * terminal record kept (`finish`), after the run's cleanup logged its
@@ -562,15 +562,14 @@ function finishedResult(
   return member(run, 'result');
 }
 
-/** The ended run discarded by `StopScript`, then read not available. */
-async function discarded(answer: LiveAnswer, handle: string): Promise<void> {
-  assertEquals(payloadOf(succeeded('StopScript', answer)), {
-    handle,
-    state: 'discarded',
-  });
+/** A `StopScript` of the ended run: answered `already_ended`, then still read. */
+async function endedKept(answer: LiveAnswer, handle: string): Promise<void> {
+  const stopped = payloadOf(succeeded('StopScript', answer));
+  assert.equal(member(stopped, 'handle'), handle);
+  assert.equal(member(stopped, 'already_ended'), true);
   const read = await livePrepare('GetScriptRun', { handle });
-  assert.equal(read.isError, true, read.text);
-  assert.equal(member(payloadOf(read), 'error'), 'script_run_not_available');
+  assert.notEqual(read.isError, true, read.text);
+  assert.equal(member(payloadOf(read), 'handle'), handle);
 }
 
 // ---------------------------------------------------------------------------
@@ -933,7 +932,7 @@ liveSuite(['onprem', 'cloud'], 'Script tools: getHandlerEntries()', () => {
     const read = await liveCall('GetScriptRun', { handle });
     await run.check(read, handle);
     const stopped = await liveCall('StopScript', { handle });
-    await discarded(stopped, handle);
+    await endedKept(stopped, handle);
   });
 
   it(BOTH_CASE, async () => {
@@ -947,7 +946,7 @@ liveSuite(['onprem', 'cloud'], 'Script tools: getHandlerEntries()', () => {
     const read = await liveCall('GetScriptRun', { handle });
     await run.check(read, handle);
     const stopped = await liveCall('StopScript', { handle });
-    await discarded(stopped, handle);
+    await endedKept(stopped, handle);
   });
 
   describe(OWN_CLASS, () => {
@@ -964,7 +963,7 @@ liveSuite(['onprem', 'cloud'], 'Script tools: getHandlerEntries()', () => {
       const read = await liveCall('GetScriptRun', { handle });
       await run.check(read, handle);
       const stopped = await liveCall('StopScript', { handle });
-      await discarded(stopped, handle);
+      await endedKept(stopped, handle);
     });
 
     it(WRITE_CASE, async () => {
@@ -978,7 +977,7 @@ liveSuite(['onprem', 'cloud'], 'Script tools: getHandlerEntries()', () => {
       const read = await liveCall('GetScriptRun', { handle });
       await run.check(read, handle);
       const stopped = await liveCall('StopScript', { handle });
-      await discarded(stopped, handle);
+      await endedKept(stopped, handle);
     });
   });
 });
@@ -997,7 +996,7 @@ liveSuite(['onprem', 'cloud'], 'Script tools: registerOnServer()', () => {
     const read = await liveCall('GetScriptRun', { handle });
     await run.check(read, handle);
     const stopped = await liveCall('StopScript', { handle });
-    await discarded(stopped, handle);
+    await endedKept(stopped, handle);
   });
 
   it(BOTH_CASE, async () => {
@@ -1011,7 +1010,7 @@ liveSuite(['onprem', 'cloud'], 'Script tools: registerOnServer()', () => {
     const read = await liveCall('GetScriptRun', { handle });
     await run.check(read, handle);
     const stopped = await liveCall('StopScript', { handle });
-    await discarded(stopped, handle);
+    await endedKept(stopped, handle);
   });
 
   describe(OWN_CLASS, () => {
@@ -1028,7 +1027,7 @@ liveSuite(['onprem', 'cloud'], 'Script tools: registerOnServer()', () => {
       const read = await liveCall('GetScriptRun', { handle });
       await run.check(read, handle);
       const stopped = await liveCall('StopScript', { handle });
-      await discarded(stopped, handle);
+      await endedKept(stopped, handle);
     });
 
     it(WRITE_CASE, async () => {
@@ -1042,7 +1041,7 @@ liveSuite(['onprem', 'cloud'], 'Script tools: registerOnServer()', () => {
       const read = await liveCall('GetScriptRun', { handle });
       await run.check(read, handle);
       const stopped = await liveCall('StopScript', { handle });
-      await discarded(stopped, handle);
+      await endedKept(stopped, handle);
     });
   });
 });
@@ -1061,7 +1060,7 @@ liveSuite(['onprem', 'cloud'], 'Script tools: createRegistry()', () => {
     const read = await liveCall('GetScriptRun', { handle });
     await run.check(read, handle);
     const stopped = await liveCall('StopScript', { handle });
-    await discarded(stopped, handle);
+    await endedKept(stopped, handle);
   });
 
   it(BOTH_CASE, async () => {
@@ -1075,7 +1074,7 @@ liveSuite(['onprem', 'cloud'], 'Script tools: createRegistry()', () => {
     const read = await liveCall('GetScriptRun', { handle });
     await run.check(read, handle);
     const stopped = await liveCall('StopScript', { handle });
-    await discarded(stopped, handle);
+    await endedKept(stopped, handle);
   });
 
   describe(OWN_CLASS, () => {
@@ -1092,7 +1091,7 @@ liveSuite(['onprem', 'cloud'], 'Script tools: createRegistry()', () => {
       const read = await liveCall('GetScriptRun', { handle });
       await run.check(read, handle);
       const stopped = await liveCall('StopScript', { handle });
-      await discarded(stopped, handle);
+      await endedKept(stopped, handle);
     });
 
     it(WRITE_CASE, async () => {
@@ -1106,7 +1105,7 @@ liveSuite(['onprem', 'cloud'], 'Script tools: createRegistry()', () => {
       const read = await liveCall('GetScriptRun', { handle });
       await run.check(read, handle);
       const stopped = await liveCall('StopScript', { handle });
-      await discarded(stopped, handle);
+      await endedKept(stopped, handle);
     });
   });
 });

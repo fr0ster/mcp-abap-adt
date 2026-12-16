@@ -3,8 +3,9 @@
  * the order — the child's exit, the logoffs, the state —; a child whose
  * exit is not confirmed and a logoff that did not complete recorded in
  * `cleanup_failures`, both staying owned and reached at shutdown; a store
- * refusing `finish` (answered from the owner with `store_failure`, then
- * discardable); a refused discard leaving the run readable; the connection
+ * refusing `finish` (answered from the owner with `store_failure`, a stop
+ * of it answered `already_ended`, kept); an ended run stopped again kept
+ * readable, nothing discarded; the connection
  * latch refusing a connection asked after it; a lock session the script
  * opened logged off at the end; the session-ending close cutting a run
  * (`stopped_by: 'session_closed'`) where it ends the session, and not where
@@ -136,7 +137,7 @@ describe("a run's cleanup", () => {
     assert.equal(ownedConnections().includes(main), false);
   });
 
-  it('a store refusing finish: answered from the owner with store_failure, then discardable', async () => {
+  it('a store refusing finish: answered from the owner with store_failure; a stop answers already_ended and keeps it', async () => {
     const s = stand();
     s.store.finishAnswer = 'refused';
     const { handle, child } = await running(s);
@@ -154,21 +155,18 @@ describe("a run's cleanup", () => {
     assert.ok(listed[0]?.ended_at !== undefined);
     // No second record anywhere.
     assert.equal(s.store.finished.length, 1);
-    // A refused discard of the held record changes nothing.
-    s.store.discardAnswer = 'refused';
+    // A stop of the held, ended record: answered as it is, nothing discarded.
     assert.deepEqual(await s.owner.stop(handle, s.runs, 'stop'), {
-      refused: 'script_run_discard_failed',
+      handle,
+      state: 'finished',
+      already_ended: true,
     });
+    assert.equal(s.events.includes('discard'), false);
+    assert.equal(s.owner.heldRuns(), 1);
     assert.equal(
       (await s.owner.get(handle, s.runs))?.store_failure,
       STORE_FAILURE_WORDS,
     );
-    s.store.discardAnswer = undefined;
-    assert.deepEqual(await s.owner.stop(handle, s.runs, 'stop'), {
-      handle,
-      state: 'discarded',
-    });
-    assert.equal(await s.owner.get(handle, s.runs), undefined);
   });
 
   it('the end of its session lets go of a run the store refused to keep: nothing of the session stays in the owner', async () => {
@@ -194,22 +192,22 @@ describe("a run's cleanup", () => {
     }
   });
 
-  it('a refused discard leaves the run readable, owned and discardable again', async () => {
+  it('a stop of a kept, ended run answers already_ended and discards nothing: still read and listed', async () => {
     const s = stand();
     const { handle, child } = await running(s);
     child.done(5);
     await until(() => s.store.finished.length === 1);
-    s.store.discardAnswer = 'refused';
-    assert.deepEqual(await s.owner.stop(handle, s.runs, 'stop'), {
-      refused: 'script_run_discard_failed',
-    });
+    await until(() => s.owner.heldRuns() === 0);
+    for (let stop = 0; stop < 2; stop++) {
+      assert.deepEqual(await s.owner.stop(handle, s.runs, 'stop'), {
+        handle,
+        state: 'finished',
+        already_ended: true,
+      });
+    }
+    assert.equal(s.events.includes('discard'), false);
     assert.equal((await s.owner.get(handle, s.runs))?.result, 5);
     assert.equal((await s.owner.list(s.runs)).length, 1);
-    s.store.discardAnswer = undefined;
-    assert.deepEqual(await s.owner.stop(handle, s.runs, 'stop'), {
-      handle,
-      state: 'discarded',
-    });
   });
 
   it("another session's handle and an unknown one answer the same: not available", async () => {

@@ -1663,7 +1663,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="stopscript-read-only-script-run"></a>
 #### StopScript (Read-Only / Script Run)
-**Description:** [read-only] Stops one of this session's script runs by its handle, or discards a script run that has ended.
+**Description:** [read-only] Stops one of this session's script runs by its handle; a run that has already ended is answered with its state and already_ended, and stays readable.
 
 **Source:** `src/handlers/script_run/handleStopScript.ts`
 

@@ -609,7 +609,7 @@ describe("a start's ended answer (RunScript wait): read from the run itself", ()
     );
   });
 
-  it('a discard of the ended run takes nothing from the answer awaited', async () => {
+  it('a stop of the ended run takes nothing from the answer awaited', async () => {
     const s = stand();
     const { started, child } = await running(s);
     const ended = started.ended();
@@ -618,7 +618,8 @@ describe("a start's ended answer (RunScript wait): read from the run itself", ()
     await until(() => s.owner.heldRuns() === 0);
     assert.deepEqual(await s.owner.stop(started.handle, s.runs, 'stop'), {
       handle: started.handle,
-      state: 'discarded',
+      state: 'finished',
+      already_ended: true,
     });
     const answer = await ended;
     assert.equal(answer.state, 'finished');

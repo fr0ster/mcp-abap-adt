@@ -94,9 +94,10 @@ function gotFinished(answer: McpResult): void {
   assert.equal(payloadOf(answer).state, 'finished');
 }
 
-/** StopScript / HandlerScriptStop on an ended run: its record let go. */
-function stoppedDiscarded(answer: McpResult): void {
-  assert.equal(payloadOf(answer).state, 'discarded');
+/** StopScript / HandlerScriptStop on an ended run: answered as it is, kept. */
+function stoppedAlreadyEnded(answer: McpResult): void {
+  assert.equal(payloadOf(answer).state, 'finished');
+  assert.equal(payloadOf(answer).already_ended, true);
 }
 
 describe('onprem', () => {
@@ -442,7 +443,7 @@ describe('onprem', () => {
       bind: { handle: { from: 1, field: 'handle' } },
       args: {},
       expected: 'none',
-      ran: stoppedDiscarded,
+      ran: stoppedAlreadyEnded,
     },
     {
       tool: 'HandlerScriptRun',
@@ -726,7 +727,7 @@ describe('onprem', () => {
       bind: { handle: { from: 1, field: 'handle' } },
       args: {},
       expected: 'none',
-      ran: stoppedDiscarded,
+      ran: stoppedAlreadyEnded,
     },
   ]);
 });
@@ -1168,7 +1169,7 @@ describe('cloud', () => {
       bind: { handle: { from: 1, field: 'handle' } },
       args: {},
       expected: 'none',
-      ran: stoppedDiscarded,
+      ran: stoppedAlreadyEnded,
     },
     {
       tool: 'HandlerScriptRun',
@@ -1546,7 +1547,7 @@ describe('cloud', () => {
       bind: { handle: { from: 1, field: 'handle' } },
       args: {},
       expected: 'none',
-      ran: stoppedDiscarded,
+      ran: stoppedAlreadyEnded,
     },
   ]);
 });

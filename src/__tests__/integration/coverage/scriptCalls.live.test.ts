@@ -596,12 +596,17 @@ function endedHandle(tool: string, run: unknown): string {
   return handle;
 }
 
-/** The ended run discarded by a stop. */
-function discardedBy(tool: string, answer: LiveAnswer, handle: string): void {
-  assertEquals(payloadOf(succeeded(tool, answer)), {
-    handle,
-    state: 'discarded',
-  });
+/** A stop of the ended run: answered with its state and `already_ended`, kept. */
+function endedKeptBy(tool: string, answer: LiveAnswer, handle: string): void {
+  const stopped = payloadOf(succeeded(tool, answer));
+  assert.equal(member(stopped, 'handle'), handle);
+  assert.equal(member(stopped, 'already_ended'), true);
+  assert.ok(
+    ['finished', 'failed', 'stopped'].includes(
+      String(member(stopped, 'state')),
+    ),
+    answer.text,
+  );
 }
 
 /**
@@ -1248,8 +1253,8 @@ liveSuite(['onprem'], 'What a script may call', () => {
       detached.text,
     );
 
-    const stopped = await liveCall('StopScript', { handle });
-    discardedBy('StopScript', stopped, handle);
+    const stoppedAgain = await liveCall('StopScript', { handle });
+    endedKeptBy('StopScript', stoppedAgain, handle);
   });
 
   it("the model's compact debugger: a breakpoint its end leaves is caught by the next listen of the user, and after the stopListener nothing is", async () => {
@@ -1333,8 +1338,8 @@ liveSuite(['onprem'], 'What a script may call', () => {
     // Freed, the probe ran to its end on key 2.
     assert.ok(String(member(trace, 'output')).includes(PROBE_OUTPUT), text);
 
-    const stopped = await liveCall('StopScript', { handle });
-    discardedBy('StopScript', stopped, handle);
+    const stoppedAgain = await liveCall('StopScript', { handle });
+    endedKeptBy('StopScript', stoppedAgain, handle);
     succeeded('DiscardResource', await livePrepare('DiscardResource', { uri }));
     await nothingLeft();
   });
@@ -1378,8 +1383,8 @@ liveSuite(['onprem'], 'What a script may call', () => {
     // Released by the run's cleanup, the probe ran to its end.
     ranToItsEnd('the probe the run held', await ran.answered);
 
-    const stopped = await liveCall('StopScript', { handle });
-    discardedBy('StopScript', stopped, handle);
+    const stoppedAgain = await liveCall('StopScript', { handle });
+    endedKeptBy('StopScript', stoppedAgain, handle);
     await nothingLeft();
   });
 
@@ -1403,8 +1408,8 @@ liveSuite(['onprem'], 'What a script may call', () => {
     assert.ok(typeof id === 'string' && id !== '', answer.text);
     assert.equal(member(result, 'ended'), true, answer.text);
 
-    const stopped = await liveCall('StopScript', { handle });
-    discardedBy('StopScript', stopped, handle);
+    const stoppedAgain = await liveCall('StopScript', { handle });
+    endedKeptBy('StopScript', stoppedAgain, handle);
     // The model's own end leaves such a breakpoint (the case above); the
     // run's cleanup removed this one.
     await nothingLeft();
@@ -1534,7 +1539,7 @@ liveSuite(['onprem'], 'What a script may call', () => {
     );
     left.amdp = undefined;
 
-    const discarded = await liveCall('StopScript', { handle });
-    discardedBy('StopScript', discarded, handle);
+    const stoppedAgain = await liveCall('StopScript', { handle });
+    endedKeptBy('StopScript', stoppedAgain, handle);
   });
 });

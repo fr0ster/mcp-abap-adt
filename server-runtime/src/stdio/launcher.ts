@@ -54,7 +54,7 @@ import {
   thrownAs,
 } from '@mcp-abap-adt/lib/utils';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
-import { launcherProfile } from '../profiles.js';
+import { launcherProfile, launcherProfileSwitch } from '../profiles.js';
 import { launcherResourceProviders } from '../resourceProviders.js';
 import { launcherScriptRuns } from '../scriptRuns.js';
 import { secondCopyLine } from '../secondCopy.js';
@@ -943,6 +943,23 @@ async function launchStdio(
     profile === undefined ? undefined : { profile },
   );
   const handlersRegistry = restricted.registry;
+  // UseProfile: the profiles the model may switch to, bounded by this
+  // start's set, restrictions and profile.
+  const profileSwitch = launcherProfileSwitch(
+    config,
+    options.toolSet,
+    'stdio',
+    { dataTools: config.enableDataTools === true },
+    {
+      resourceTools: scriptRuns !== undefined,
+      scriptRuns: scriptRuns !== undefined,
+      sessionKeys: scriptRuns?.parallelCalls,
+      nestingDepth: scriptRuns?.scriptNestingDepth,
+      systemType: config.systemType,
+    },
+    config.accessRestrictions ?? { deniedActions: [], lists: {} },
+    profile,
+  );
 
   // The browser of a login, mapped by the platform; a choice that
   // cannot be served stops the start before anything is read.
@@ -1096,6 +1113,8 @@ async function launchStdio(
       resourceProviders: launcherResourceProviders(config),
       // The operation prompts only with --tool-prompts=on.
       toolPrompts: config.toolPrompts === true,
+      // UseProfile and choose-profile, within the launch's bound.
+      profileSwitch,
       // Under a profile, only its page's prompts of the catalog.
       ...(selected !== undefined && {
         providerPrompts: selected.prompts,

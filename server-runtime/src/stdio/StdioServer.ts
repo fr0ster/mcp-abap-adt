@@ -47,6 +47,7 @@ import {
   type StateLogger,
   stateLoggerOf,
 } from '@mcp-abap-adt/lib/state';
+import type { ToolProfileSwitch } from '@mcp-abap-adt/lib/tool-set';
 import type { Logger } from '@mcp-abap-adt/logger';
 import { responsibleRules } from '@mcp-abap-adt/responsible-rules';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
@@ -155,6 +156,8 @@ export interface StdioServerOptions {
    * profile page's; `providerPrompts` of `BaseMcpServer`). Absent: all.
    */
   providerPrompts?: ReadonlySet<string> | undefined;
+  /** `UseProfile`: the switch the launcher built (`profileSwitch` of `BaseMcpServer`). */
+  profileSwitch?: ToolProfileSwitch | undefined;
   /**
    * `--profile`: the guide page the instructions start from (the
    * profile's). Absent: the use cases in general.
@@ -305,6 +308,9 @@ export class StdioServer extends BaseMcpServer {
       toolPrompts: opts?.toolPrompts === true,
       ...(opts?.providerPrompts !== undefined && {
         providerPrompts: opts.providerPrompts,
+      }),
+      ...(opts?.profileSwitch !== undefined && {
+        profileSwitch: opts.profileSwitch,
       }),
       // The family the instructions and the view name: the registry's.
       toolSetKind: toolSetKindOf(handlersRegistry),

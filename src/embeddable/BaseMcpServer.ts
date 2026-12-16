@@ -9,6 +9,7 @@ import {
   type RegisteredPrompt,
   type RegisteredTool,
 } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { toJsonSchemaCompat } from '@modelcontextprotocol/sdk/server/zod-json-schema-compat.js';
 import { mergeCapabilities } from '@modelcontextprotocol/sdk/shared/protocol.js';
 import type {
   CallToolResult,
@@ -35,6 +36,20 @@ import { installToolRequestSeam } from '../lib/abapGit/toolRequestSeam.js';
 import { isAbapGitTool } from '../lib/abapGit/tools.js';
 import type { IAccessChecks } from '../lib/access/accessChecks.js';
 import { checkedArgumentsOf } from '../lib/access/checkedArguments.js';
+import {
+  CHOOSE_PROFILE,
+  CHOOSE_PROFILE_DESCRIPTION,
+  chooseProfileText,
+  SWITCH_NEEDS_LONG_SESSION_WORDS,
+  type SwitchedProfile,
+  type SwitchRoutes,
+  type ToolProfileSwitch,
+  USE_PROFILE,
+  USE_PROFILE_NAME_WORDS,
+  unknownProfileWords,
+  useProfileAnswer,
+  useProfileDescription,
+} from '../lib/access/profileSwitch.js';
 import type { ToolAccess } from '../lib/access/toolAccess.js';
 import {
   isLatched,
@@ -254,7 +269,7 @@ import {
   READ_RESOURCE,
   ResourceHandlersGroup,
 } from '../lib/resources/group.js';
-import { guideToolsGroup } from '../lib/resources/guideTools.js';
+import { FIND_TOOL, guideToolsGroup } from '../lib/resources/guideTools.js';
 import {
   offeredResourceScopes,
   type ResourceScopeInfo,
@@ -345,7 +360,10 @@ import {
   type SessionKey,
 } from '../lib/state/sessionKeys.js';
 import { callCreatesState } from '../lib/state/stateCreation.js';
-import { withStateHandle } from '../lib/state/stateHandleArgument.js';
+import {
+  STATE_HANDLE_ARGUMENT_WORDS,
+  withStateHandle,
+} from '../lib/state/stateHandleArgument.js';
 import { compactDispatches } from '../lib/structuredAnswers/compact';
 import { registerStructuredTool } from '../lib/structuredAnswers/registration';
 import {
@@ -732,6 +750,33 @@ export abstract class BaseMcpServer extends McpServer {
    */
   private readonly runToolsRegistered = new Map<string, RegisteredTool>();
 
+  /** Every tool registered for the model through the call site, by name: what `UseProfile` enables and disables. */
+  private readonly modelToolsRegistered = new Map<string, RegisteredTool>();
+  /** What tools/list shows of each model tool registered through the call site: what a switch compares. */
+  private readonly modelListings = new Map<
+    string,
+    {
+      readonly description: string;
+      readonly inputSchema: z.ZodObject;
+      readonly outputSchema: z.ZodObject | undefined;
+      readonly search: unknown;
+    }
+  >();
+  /** `UseProfile`'s switch; absent: none served. */
+  private readonly profileSwitch: ToolProfileSwitch | undefined;
+  /** Whether `UseProfile` is registered (`serveProfileSwitch`). */
+  private profileSwitchServed = false;
+  /** The profile served now; `undefined`: none named (no start profile, no switch yet). */
+  private currentProfile: string | undefined;
+  /** The model's access decision under the profile switched to; `undefined`: the start's. */
+  private switchedModelMay: ToolAccess['may'] | undefined;
+  /** While a switch registers the lists again: the SDK's per-change `list_changed` held, one sent at its end. */
+  private listsQuiet = false;
+  /** Who is told of each list a switch changed (`onListChanged`). */
+  private readonly listChangeListeners = new Set<
+    (list: 'tools' | 'prompts') => void
+  >();
+
   /** The script-run tools the host stated (`scriptRunTools`). */
   private readonly scriptRunTools: ScriptRunToolsStatement | undefined;
   /** The strategy a script's calls meet (`scriptRunStrategy`); absent: 26.2.0's runs. */
@@ -842,7 +887,7 @@ export abstract class BaseMcpServer extends McpServer {
   private readonly toolPromptsServed: boolean;
 
   /** The providers' prompts listed, by name (`providerPrompts` option); `undefined`: all. */
-  private readonly providerPromptNames: ReadonlySet<string> | undefined;
+  private providerPromptNames: ReadonlySet<string> | undefined;
 
   /**
    * What the prompts read of this instance's listing, set by
@@ -1207,6 +1252,11 @@ export abstract class BaseMcpServer extends McpServer {
      */
     providerPrompts?: ReadonlySet<string> | undefined;
     /**
+     * `UseProfile`: the profiles the model may switch its tools to, within
+     * the launch bound (`ToolProfileSwitch`). Absent: no `UseProfile`.
+     */
+    profileSwitch?: ToolProfileSwitch | undefined;
+    /**
      * What the instructions may point to, fixed at construction (owner,
      * 2026-12-16: never a route or a tool for something switched off):
      * whether the model is served a script run, and a tool profile's start
@@ -1400,6 +1450,7 @@ export abstract class BaseMcpServer extends McpServer {
     this.promptsServed = options.prompts !== false;
     this.toolPromptsServed = options.toolPrompts === true;
     this.providerPromptNames = options.providerPrompts;
+    this.profileSwitch = options.profileSwitch;
     this.adtHeaderPairs = options.adtHeaderPairs ?? new AdtHeaderPairs();
     // One kind per server, fixed here: the stated `systemType`, else
     // `SAP_SYSTEM_TYPE` as it is now (an embedder's fallback). Nothing
@@ -2989,6 +3040,7 @@ export abstract class BaseMcpServer extends McpServer {
         scriptGroups !== undefined,
         new Set(),
       );
+      this.serveProfileSwitch();
     } else {
       // A registry that registers its own tools: no connection is injected,
       // but every tool it registers goes through the same call tracking —
@@ -3080,15 +3132,7 @@ export abstract class BaseMcpServer extends McpServer {
     scriptView: boolean,
     taken: ReadonlySet<string>,
   ): void {
-    if (this.resourceProviders.length === 0) return;
-    const view = this.providerView();
-    const pages = this.resourceProviders.flatMap(
-      (provider) => provider.guidePages?.(view) ?? [],
-    );
-    const cards = this.resourceProviders.flatMap(
-      (provider) => provider.toolCards?.(view) ?? [],
-    );
-    const group = guideToolsGroup(noConnectionContext(), pages, cards);
+    const group = this.guideGroup();
     if (group === undefined) return;
     this.builtProviderView = undefined;
     this.registerSiteGroups(
@@ -3098,6 +3142,269 @@ export abstract class BaseMcpServer extends McpServer {
       taken,
       true,
     );
+  }
+
+  /** The guide tools' group in the provider view now; `undefined` where no provider offers guidance. */
+  private guideGroup(): IHandlerGroup | undefined {
+    if (this.resourceProviders.length === 0) return undefined;
+    const view = this.providerView();
+    const pages = this.resourceProviders.flatMap(
+      (provider) => provider.guidePages?.(view) ?? [],
+    );
+    const cards = this.resourceProviders.flatMap(
+      (provider) => provider.toolCards?.(view) ?? [],
+    );
+    return guideToolsGroup(noConnectionContext(), pages, cards);
+  }
+
+  /**
+   * `UseProfile`, once every other tool is registered: the script's map,
+   * where it was the model's, copied first, so it stays what the launch gave
+   * whatever a switch registers for the model; then `UseProfile` and the
+   * `choose-profile` prompt, through the SDK alone, so no script reaches
+   * them. Before the transport opens, so nothing is announced. Nothing where
+   * the switch offers no profile.
+   */
+  private serveProfileSwitch(): void {
+    const profiles = this.profileSwitch;
+    if (profiles === undefined) return;
+    const [first, ...others] = profiles.names;
+    if (first === undefined) return;
+    if (this.scriptSiteTools === undefined) {
+      this.scriptSiteTools = new Map(this.siteTools);
+      this.scriptAbapGitSchemas = new Map(this.abapGitSchemas);
+      this.scriptViewTools = new Map(this.modelViewTools);
+    }
+    this.currentProfile = profiles.initial;
+    this.profileSwitchServed = true;
+    const description = useProfileDescription(profiles.names);
+    const name = z.enum([first, ...others]).describe(USE_PROFILE_NAME_WORDS);
+    if (this.stateHandleArgument) {
+      // Streamable HTTP: the pool routes the call by its `state_handle`,
+      // which the model can send only where the schema declares it.
+      this.registerTool(
+        USE_PROFILE,
+        {
+          description,
+          inputSchema: {
+            name,
+            state_handle: z
+              .string()
+              .optional()
+              .describe(STATE_HANDLE_ARGUMENT_WORDS),
+          },
+        },
+        (args) => this.useProfileCall(args.name, args.state_handle),
+      );
+    } else {
+      this.registerTool(
+        USE_PROFILE,
+        { description, inputSchema: { name } },
+        (args) => this.useProfileCall(args.name, undefined),
+      );
+    }
+    // The prompt paired with it: listed only where UseProfile is.
+    if (this.promptsServed) {
+      this.registerPrompt(
+        CHOOSE_PROFILE,
+        { description: CHOOSE_PROFILE_DESCRIPTION },
+        () => ({
+          messages: [
+            {
+              role: 'user' as const,
+              content: {
+                type: 'text' as const,
+                text: chooseProfileText(profiles, this.switchRoutes()),
+              },
+            },
+          ],
+        }),
+      );
+    }
+  }
+
+  /**
+   * `UseProfile { name }` as the model calls it. On Streamable HTTP the
+   * switch is the long session's: a call outside one is answered that it
+   * needs one; a call whose handle names no open long session of this
+   * instance — none, ended, or another one's than the instance's — is not
+   * available, as every handle is.
+   */
+  private useProfileCall(
+    name: string,
+    handle: string | undefined,
+  ): CallToolResult {
+    const refused = (text: string): CallToolResult => ({
+      content: [{ type: 'text', text }],
+      isError: true,
+    });
+    if (this.admitsByLongSession()) {
+      if (!this.requestCarriesHandle) {
+        return refused(SWITCH_NEEDS_LONG_SESSION_WORDS);
+      }
+      if (
+        !this.inLongSession() ||
+        (handle !== undefined && handle !== this.stateHandle)
+      ) {
+        return refused(STATE_UNAVAILABLE_WORDS);
+      }
+    }
+    const tools = this.useProfile(name);
+    if (tools === undefined) return refused(unknownProfileWords(name));
+    return {
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify(
+            useProfileAnswer(name, tools, this.switchRoutes()),
+          ),
+        },
+      ],
+    };
+  }
+
+  /**
+   * The switch to the profile `name`: the model's tools registered again
+   * exactly as a start with that profile registers them
+   * (`registerModelProfile`); then one `tools/list_changed` where the tool
+   * list changed and one `prompts/list_changed` where the prompts did. A
+   * switch to the profile served now changes nothing. Answers the model's
+   * tools now, by name; `undefined` for a name the switch does not offer.
+   */
+  useProfile(name: string): readonly string[] | undefined {
+    const profile = this.profileSwitch?.profile(name);
+    if (profile === undefined) return undefined;
+    if (name !== this.currentProfile) {
+      const toolsBefore = this.modelListing();
+      const promptsBefore = this.promptListing();
+      this.listsQuiet = true;
+      try {
+        this.registerModelProfile(profile);
+      } finally {
+        this.listsQuiet = false;
+      }
+      this.currentProfile = name;
+      if (this.modelListing() !== toolsBefore) {
+        this.sendToolListChanged();
+        for (const listener of this.listChangeListeners) listener('tools');
+      }
+      if (this.promptListing() !== promptsBefore) {
+        this.sendPromptListChanged();
+        for (const listener of this.listChangeListeners) listener('prompts');
+      }
+    }
+    return [...this.modelToolsRegistered.keys(), USE_PROFILE];
+  }
+
+  /**
+   * Every model tool registered through the call site removed, and
+   * `profile`'s registered for the model as a start with it registers
+   * them (`registerHandlers`): its groups and the groups the server adds
+   * beside them under its filter, the library section, its page's
+   * prompts, the guide tools from the view now. The script's map is not
+   * touched (`[]`: no script view of its own here).
+   */
+  private registerModelProfile(profile: SwitchedProfile): void {
+    for (const [name, registered] of this.modelToolsRegistered) {
+      registered.remove();
+      this.siteTools.delete(name);
+      this.modelViewTools.delete(name);
+      this.abapGitSchemas.delete(name);
+      this.longToolsInTheCall.delete(name);
+      this.runToolsRegistered.delete(name);
+    }
+    this.modelToolsRegistered.clear();
+    this.modelListings.clear();
+    this.promptTools.length = 0;
+    this.switchedModelMay = profile.may;
+    this.builtProviderView = undefined;
+    const registered = [...profile.groups];
+    const inferred = this.withScriptRunTools(
+      this.withBackgroundRunTools(registered),
+    ).slice(registered.length);
+    inferred.push(...this.resourceGroups());
+    this.registerSiteGroups(
+      [...registered, ...profile.filterImplicit(inferred)],
+      [],
+      true,
+    );
+    this.describeLibraryScripts();
+    this.providerPromptNames = profile.prompts;
+    this.listProvidedPrompts();
+    this.registerGuideTools(
+      (groups) => profile.filterImplicit(groups),
+      true,
+      new Set(),
+    );
+  }
+
+  /** The routes the switch's words may name: the model's run tool and FindTool, where served now. */
+  private switchRoutes(): SwitchRoutes {
+    const names = [...this.modelToolsRegistered.keys()];
+    return {
+      // The one-script run tool where served, else one that runs several.
+      runTool:
+        names.find(
+          (name) => startsScriptRun(name) && !startsScriptRuns(name),
+        ) ?? names.find((name) => startsScriptRun(name)),
+      findTool: names.includes(FIND_TOOL),
+    };
+  }
+
+  /** What tools/list shows of the model's site tools, as one string: what a switch compares. */
+  private modelListing(): string {
+    return JSON.stringify(
+      [...this.modelListings].map(([name, listed]) => [
+        name,
+        listed.description,
+        toJsonSchemaCompat(listed.inputSchema),
+        listed.outputSchema === undefined
+          ? null
+          : toJsonSchemaCompat(listed.outputSchema),
+        listed.search ?? null,
+      ]),
+    );
+  }
+
+  /** What prompts/list shows of the operation and provider prompts, as one string. */
+  private promptListing(): string {
+    return JSON.stringify(
+      [...this.listedPrompts, ...this.providedPrompts].map((prompt) => [
+        prompt.name,
+        prompt.description,
+        Object.keys(prompt.argsSchema),
+      ]),
+    );
+  }
+
+  /**
+   * Tells `listener` of each list a profile switch changed (`tools`,
+   * `prompts`), after the SDK's own notification: a host that delivers
+   * them on a stream of its own (Streamable HTTP's listen). Answers the
+   * unsubscribe.
+   */
+  onListChanged(listener: (list: 'tools' | 'prompts') => void): () => void {
+    this.listChangeListeners.add(listener);
+    return () => {
+      this.listChangeListeners.delete(listener);
+    };
+  }
+
+  /** Whether this instance serves `UseProfile`: the only list changes it makes. */
+  servesProfileSwitch(): boolean {
+    return this.profileSwitchServed;
+  }
+
+  /** The SDK's `tools/list_changed`, held while a switch registers the lists again (`useProfile`). */
+  override sendToolListChanged(): void {
+    if (this.listsQuiet) return;
+    super.sendToolListChanged();
+  }
+
+  /** The SDK's `prompts/list_changed`, held while a switch registers the lists again (`useProfile`). */
+  override sendPromptListChanged(): void {
+    if (this.listsQuiet) return;
+    super.sendPromptListChanged();
   }
 
   /**
@@ -3264,11 +3571,12 @@ export abstract class BaseMcpServer extends McpServer {
         const environment = statedEnvironment(this.statedSystemType());
         const name = entry.toolDefinition.name;
         if (taken.has(name)) continue;
-        const tool = this.siteToolOf(entry, environment, {
+        const siteFlags: SiteFlags = {
           servesEnvelopes,
           served,
           model: true,
-        });
+        };
+        const tool = this.siteToolOf(entry, environment, siteFlags);
         if (tool === undefined) continue;
         const { listed, definition, withHandle, enveloping } = tool;
         const inputSchema = tool.site.inputSchema;
@@ -3289,22 +3597,7 @@ export abstract class BaseMcpServer extends McpServer {
         if (scriptGroups === undefined) {
           this.scriptSiteTools?.set(toolName, tool.site);
         }
-        const description =
-          enveloping === undefined
-            ? servedDescription(
-                listed.description,
-                entry.toolDefinition.name,
-                sentenced && !runsBesideBatch(entry.toolDefinition.name),
-              )
-            : envelopeSurfaceOf({
-                name: entry.toolDefinition.name,
-                description: servedDescription(
-                  listed.description,
-                  entry.toolDefinition.name,
-                  sentenced && !runsBesideBatch(entry.toolDefinition.name),
-                ),
-                inputSchema: withHandle,
-              }).description;
+        const description = this.modelDescriptionOf(tool, sentenced);
         // The tool as a provider sees it: as registered, below.
         const viewTool = viewToolOf(
           toolName,
@@ -3427,6 +3720,14 @@ export abstract class BaseMcpServer extends McpServer {
           this.structuredContent,
           wrappedHandler,
         );
+        this.modelToolsRegistered.set(toolName, registered);
+        // What tools/list shows of it: what a profile switch compares.
+        this.modelListings.set(toolName, {
+          description,
+          inputSchema,
+          outputSchema,
+          search: listed.search,
+        });
         if (startsScriptRun(toolName)) {
           this.runToolsRegistered.set(toolName, registered);
         }
@@ -3467,6 +3768,31 @@ export abstract class BaseMcpServer extends McpServer {
         }
       }
     }
+  }
+
+  /**
+   * The description the model's registration lists `tool` with: the
+   * variant's, with its batch sentence where `sentenced` and the tool does
+   * not run beside the batch, and its envelope sentence where it stands
+   * beside the read envelopes.
+   */
+  private modelDescriptionOf(
+    tool: NonNullable<ReturnType<BaseMcpServer['siteToolOf']>>,
+    sentenced: boolean,
+  ): string {
+    const name = tool.site.entry.toolDefinition.name;
+    const served = servedDescription(
+      tool.listed.description,
+      name,
+      sentenced && !runsBesideBatch(name),
+    );
+    return tool.enveloping === undefined
+      ? served
+      : envelopeSurfaceOf({
+          name,
+          description: served,
+          inputSchema: tool.withHandle,
+        }).description;
   }
 
   /**
@@ -4319,7 +4645,16 @@ export abstract class BaseMcpServer extends McpServer {
       }
     }
     const access = this.registeredAccess;
-    const may = access.may;
+    // After a profile switch the model's decision is the profile's; a
+    // script's stays the start's.
+    const switched = this.switchedModelMay;
+    const may: ToolAccess['may'] | undefined =
+      switched === undefined
+        ? access.may
+        : (caller, tool, value) =>
+            caller === 'model'
+              ? switched(caller, tool, value)
+              : (access.may?.(caller, tool, value) ?? true);
     // The run bounds only where the final surface starts a run, for the
     // model or for a script.
     const runs =
@@ -4331,7 +4666,10 @@ export abstract class BaseMcpServer extends McpServer {
     const view = providerViewOf({
       // The family resolved at construction, as the instructions name it.
       setKind: this.setKind,
-      registered: { model: [...this.modelViewTools.values()], script },
+      registered: {
+        model: [...this.modelViewTools.values()],
+        script,
+      },
       may: may === undefined ? () => true : may,
       ceiling: access.ceiling,
       sessionKeys: runs?.parallelCalls,

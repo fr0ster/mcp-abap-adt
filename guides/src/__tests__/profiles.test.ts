@@ -28,7 +28,13 @@ import {
   USE_CASES,
   WORKAROUNDS,
 } from '../index';
-import { type Link, servedTool, setText, stepLine } from '../pages';
+import {
+  type Link,
+  SCRIPT_CALL,
+  servedTool,
+  setText,
+  stepLine,
+} from '../pages';
 import { RUN_CLASS } from '../pageTools';
 import { profileOf } from '../profiles';
 import { linksOf } from '../provider';
@@ -119,6 +125,10 @@ describe('use-case routes under their shipped profiles', () => {
         for (const page of USE_CASES) {
           const id = `${page.group}/${page.name}`;
           const profile = profiles.get(id);
+          if (page.profile === false) {
+            assert.equal(profile, undefined, id);
+            continue;
+          }
           assert.ok(profile, id);
           const restricted = await viewOf(set, {
             backgroundRuns: true,
@@ -128,20 +138,39 @@ describe('use-case routes under their shipped profiles', () => {
             profile.allow.includes(name) ||
             (value !== undefined && profile.allow.includes(`${name}.${value}`));
           const visited = new Set<string>();
+          const restrictedLinks = linksOf(restricted, scripts);
           const walk = (
             route: typeof page | (typeof WORKAROUNDS)[number],
           ): void => {
             if (visited.has(route.name)) return;
             visited.add(route.name);
+            const throughAnalyticsWorkaround =
+              page.group === 'analytics' && route !== page;
+            const routeLinks = throughAnalyticsWorkaround
+              ? restrictedLinks
+              : links;
             for (const step of route.steps) {
               // A narrowed launch can expose fallbacks that the full set hides.
-              const rendered = stepLine(links, { ...step, unless: [] });
+              const rendered = stepLine(routeLinks, { ...step, unless: [] });
               if (rendered === undefined) continue;
               const label = `${view.setKind} ${id} via ${route.name}: ${rendered}`;
               const check = (link: Link): void => {
                 if ('tool' in link) {
+                  const scriptCall =
+                    throughAnalyticsWorkaround &&
+                    (step.inScript === true ||
+                      rendered.startsWith(SCRIPT_CALL));
                   const named = servedTool(view, link.tool, 'model');
                   if (named === undefined || !rendered.includes(named)) return;
+                  // Workaround steps can render as calls within the launch's
+                  // script view, which keeps its own access restrictions.
+                  if (
+                    scriptCall &&
+                    servedTool(restricted, link.tool, 'script') !== undefined
+                  ) {
+                    assert.ok(granted(run), label);
+                    return;
+                  }
                   const compact = view.setKind === 'compact';
                   const name = compact ? link.tool.compact : link.tool.core;
                   assert.ok(name);
@@ -156,7 +185,7 @@ describe('use-case routes under their shipped profiles', () => {
                     label,
                   );
                 } else if ('workaround' in link) {
-                  if (!links.workaround(link.workaround)) return;
+                  if (!routeLinks.workaround(link.workaround)) return;
                   const target = WORKAROUNDS.find(
                     ({ name }) => name === link.workaround,
                   );
@@ -245,10 +274,75 @@ describe('use-case routes under their shipped profiles', () => {
         core: ['RuntimeGetProfilerTraceData'],
         compact: ['HandlerProfileView'],
       },
+      'analytics/data-and-customizing': {
+        core: [
+          'GetDdicFields',
+          'GetDomain',
+          'GetDdl',
+          'GetSqlQuery',
+          'GetTableContents',
+        ],
+        compact: [
+          'HandlerGet.TABLE',
+          'HandlerGet.DOMAIN',
+          'HandlerGet.DDL',
+          'HandlerGetData',
+        ],
+      },
+      'analytics/authorization-analysis': {
+        core: [
+          'SearchSource',
+          'SearchObject',
+          'GetWhereUsed',
+          'GetDdl',
+          'GetObjectVersionSource',
+        ],
+        compact: [
+          'HandlerSystem.search_source',
+          'HandlerSystem.search_object',
+          'HandlerSystem.where_used',
+          'HandlerGet.DDL',
+        ],
+      },
+      'analytics/quality-and-readiness': {
+        core: [
+          'RunATC',
+          'GetATCRunStatus',
+          'GetATCFindings',
+          'ListATCResults',
+          'GetATCResult',
+          'GetSourcePart',
+        ],
+        compact: [
+          'HandlerSystem.atc_findings',
+          'HandlerSystem.atc_results',
+          'HandlerSystem.atc_result',
+          'HandlerGetPartial.PROGRAM',
+        ],
+      },
+      'development/prepare-transport': {
+        core: [
+          'ListTransports',
+          'GetTransport',
+          'ReadTransportObjects',
+          'CreateTransport',
+          'CreateTransportTask',
+          'AddTransportObject',
+          'MoveTransportObjects',
+          'RunScript',
+        ],
+        compact: [
+          'HandlerSystem.transports',
+          'HandlerGet.TRANSPORT',
+          'HandlerTransportCreate',
+          'HandlerTransportMoveObjects',
+          'HandlerScriptRun',
+        ],
+      },
     };
     for (const { set } of DIRECT_SETS) {
       const view = await viewOf(set);
-      const profiles = shippedProfiles(view);
+      const profiles = shippedProfiles(view, library);
       const family = view.setKind === 'compact' ? 'compact' : 'core';
       for (const [name, routes] of Object.entries(gaps)) {
         const profile = profiles.get(name);
@@ -382,7 +476,20 @@ describe('the shipped tool profiles', () => {
   it('ships profiles for the use-case pages only', async () => {
     assert.deepEqual(
       [...SHIPPED_PROFILE_NAMES],
-      USE_CASES.map((page) => `${page.group}/${page.name}`),
+      [
+        'analytics/understand-development',
+        'analytics/change-impact',
+        'analytics/data-and-customizing',
+        'analytics/authorization-analysis',
+        'analytics/quality-and-readiness',
+        'development/change-activate',
+        'development/create-rap',
+        'development/run-code',
+        'development/prepare-transport',
+        'support/debug',
+        'support/diagnose-incident',
+        'support/trace-profile',
+      ],
     );
     const profiles = shippedProfiles(await viewOf(fullToolSet), library);
     for (const page of WORKAROUNDS) {
@@ -490,7 +597,7 @@ describe('the shipped tool profiles', () => {
     }
   });
 
-  it('an analytics profile grants no write but the script run', async () => {
+  it('analytics profiles grant read-only model tools and the script runner where a step needs it', async () => {
     for (const [set, run] of [
       [fullToolSet, 'RunScript'],
       [compactSet, 'HandlerScriptRun'],
@@ -500,10 +607,15 @@ describe('the shipped tool profiles', () => {
       const analytics = [...profiles].filter(([name]) =>
         name.startsWith('analytics/'),
       );
-      assert.equal(analytics.length, 2);
+      assert.equal(analytics.length, 5);
       const writes: string[] = [];
       for (const [name, profile] of analytics) {
-        assert.ok(profile.allow.includes(run), `${name}: ${run}`);
+        assert.equal(
+          profile.allow.includes(run),
+          name !== 'analytics/authorization-analysis' &&
+            name !== 'analytics/quality-and-readiness',
+          `${name}: ${run}`,
+        );
         for (const grant of profile.allow) {
           const [tool] = grant.split('.');
           if (tool === undefined || tool === run || GUIDE_TOOLS.includes(tool))
@@ -586,7 +698,7 @@ describe('the shipped tool profiles', () => {
     ] as const) {
       const view = await viewOf(set, { transport });
       const profiles = shippedProfiles(view, library);
-      assert.equal(profiles.size, USE_CASES.length);
+      assert.equal(profiles.size, SHIPPED_PROFILE_NAMES.length);
       const whole = new Set([...GUIDE_TOOLS, ...view.modelTools.keys()]);
       for (const [name, profile] of profiles) {
         assert.deepEqual(new Set(profile.allow), whole, name);
@@ -635,40 +747,17 @@ describe('the shipped tool profiles', () => {
     }
   });
 
-  it('support/script-generation: the guide, session, store and run tools alone (owner, 2026-12-16)', async () => {
-    const own = new Set([
-      'FindGuide',
-      'ReadGuide',
-      'FindTool',
-      'ListResources',
-      'ReadResource',
-      'WriteResource',
-      'WriteScript',
-      'DiscardResource',
-      'SessionOpen',
-      'SessionClose',
-      'HandlerSession',
-      'RunScript',
-      'RunScripts',
-      'GetScriptRun',
-      'StopScript',
-      'HandlerScriptRun',
-      'HandlerScriptRuns',
-      'HandlerScriptGet',
-      'HandlerScriptStop',
-    ]);
+  it('script-generation stays a guide and prompt outside the task profiles', async () => {
+    assert.equal(profilePageUri('support/script-generation'), undefined);
+    assert.deepEqual(profilePromptNames('support/script-generation'), []);
     for (const [kind, set] of SETS) {
-      const profile = shippedProfiles(await viewOf(set), library).get(
-        'support/script-generation',
+      assert.equal(
+        shippedProfiles(await viewOf(set), library).has(
+          'support/script-generation',
+        ),
+        false,
+        kind,
       );
-      assert.ok(profile !== undefined, kind);
-      for (const grant of profile.allow)
-        assert.ok(own.has(grant), `${kind}: ${grant}`);
-      const run = kind === 'compact' ? 'HandlerScriptRun' : 'RunScript';
-      for (const tool of [run, 'WriteScript', 'WriteResource']) {
-        assert.ok(profile.allow.includes(tool), `${kind}: ${tool}`);
-      }
-      assert.equal(new Set(profile.allow).size, profile.allow.length, kind);
     }
   });
 

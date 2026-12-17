@@ -98,6 +98,8 @@ export interface PromptRow {
   readonly arguments: readonly PromptArgument[];
   /** Arguments of which at least one is given: none given is refused `<prompt>: give <a> or <b>.` */
   readonly oneOf?: readonly string[];
+  /** This tools prompt distributes the reading of an object corpus. */
+  readonly readingClient?: true;
   /**
    * A scripts row whose scripts are the model's own, no library script's
    * (support/script-generation, owner 2026-12-16): the prompt is the
@@ -163,7 +165,7 @@ function toolsRow(
   group: UseCaseGroup | 'workaround',
   page: string,
   args: readonly PromptArgument[],
-  more: Pick<PromptRow, 'requires' | 'oneOf'> = {},
+  more: Pick<PromptRow, 'requires' | 'oneOf' | 'readingClient'> = {},
 ): PromptRow {
   return {
     page,
@@ -195,7 +197,7 @@ function scriptsRow(
   };
 }
 
-/** The catalog (spec §6.1): 17 tools rows, 9 scripts rows (one of the model's own scripts). */
+/** The catalog: tools rows and scripts rows (including the model's own scripts). */
 export const PROMPT_ROWS: readonly PromptRow[] = [
   toolsRow(
     'analytics',
@@ -217,18 +219,52 @@ export const PROMPT_ROWS: readonly PromptRow[] = [
         needs: [TRANSPORT_OBJECTS],
       },
     ],
-    { oneOf: ['object', 'package', 'transport'] },
+    { oneOf: ['object', 'package', 'transport'], readingClient: true },
   ),
-  toolsRow('analytics', 'change-impact', [
+  toolsRow(
+    'analytics',
+    'change-impact',
+    [
+      says(
+        'object',
+        'The object whose usages or change impact to assess, by name.',
+      ),
+      OBJECT_TYPE,
+      may(
+        'mode',
+        'List usages only, or assess the impact of a proposed change.',
+      ),
+      may(
+        'part',
+        'One method or routine, when only the units that call it are wanted.',
+      ),
+    ],
+    { readingClient: true },
+  ),
+  toolsRow('analytics', 'data-and-customizing', [
     says(
-      'object',
-      'The object whose usages or change impact to assess, by name.',
+      'subject',
+      'The table, CDS entity, field or customizing setting to investigate, with the client and keys if known.',
     ),
-    OBJECT_TYPE,
-    may('mode', 'List usages only, or assess the impact of a proposed change.'),
+  ]),
+  toolsRow('analytics', 'authorization-analysis', [
+    says(
+      'scope',
+      'The ABAP entry point, package, CDS entity or authorization object to investigate.',
+    ),
     may(
-      'part',
-      'One method or routine, when only the units that call it are wanted.',
+      'operation',
+      'The operation, user or business values for which access needs verification.',
+    ),
+  ]),
+  toolsRow('analytics', 'quality-and-readiness', [
+    says(
+      'scope',
+      'The objects or packages to assess, or the ATC worklist or display ID to review.',
+    ),
+    may(
+      'target',
+      'The target release or clean-core policy, and the check variant if known.',
     ),
   ]),
   toolsRow('development', 'change-activate', [
@@ -247,6 +283,12 @@ export const PROMPT_ROWS: readonly PromptRow[] = [
     says(
       'object',
       'The class, report or function module to run, with its inputs, or the ordered sequence and its shared state.',
+    ),
+  ]),
+  toolsRow('development', 'prepare-transport', [
+    says(
+      'scope',
+      'The transport request or task to audit, or the change to assemble with its target and owner.',
     ),
   ]),
   toolsRow('support', 'debug', [
@@ -619,7 +661,7 @@ function toolsPrompt(
   );
   // The analytics use cases read a corpus: for a client that hands work to
   // subagents, the reading goes to them (lib's subagent route).
-  const reads = row.group === 'analytics';
+  const reads = row.readingClient === true;
   return {
     name,
     description: `${page.summary} Step by step, with this server's tools.`,

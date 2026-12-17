@@ -331,7 +331,7 @@ function objectTypes(schema: unknown): string[] {
 }
 
 const EXPLAIN = 'analytics/understand-development';
-const SCRIPT_GENERATION = 'support/script-generation';
+const RUN_CODE = 'development/run-code';
 const CHANGE = 'development/change-activate';
 
 it('the stdio change-impact profile serves the dynamic search fallback when RunScript is denied', async () => {
@@ -640,7 +640,7 @@ for (const [label, start] of [
         ['compact', compactSet],
       ] as const) {
         const sizes: string[] = [];
-        for (const profile of [undefined, EXPLAIN, SCRIPT_GENERATION]) {
+        for (const profile of [undefined, EXPLAIN, RUN_CODE]) {
           const each = surface(
             await start(
               set,

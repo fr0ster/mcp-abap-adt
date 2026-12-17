@@ -52,9 +52,13 @@ const TOOL_HINTS = [
 const USE_CASES = [
   'usecase/analytics/understand-development',
   'usecase/analytics/change-impact',
+  'usecase/analytics/data-and-customizing',
+  'usecase/analytics/authorization-analysis',
+  'usecase/analytics/quality-and-readiness',
   'usecase/development/change-activate',
   'usecase/development/create-rap',
   'usecase/development/run-code',
+  'usecase/development/prepare-transport',
   'usecase/support/debug',
   'usecase/support/diagnose-incident',
   'usecase/support/trace-profile',
@@ -86,6 +90,10 @@ const EVERYTHING = [
 const READ_ONLY_PAGES = [
   'usecase/analytics/understand-development',
   'usecase/analytics/change-impact',
+  'usecase/analytics/data-and-customizing',
+  'usecase/analytics/authorization-analysis',
+  'usecase/analytics/quality-and-readiness',
+  'usecase/development/prepare-transport',
   'usecase/support/diagnose-incident',
   'usecase/support/script-generation',
 ];
@@ -167,6 +175,7 @@ describe('an allow list', () => {
       'tools/scripts-resources',
       'usecase/analytics/understand-development',
       'usecase/analytics/change-impact',
+      'usecase/analytics/authorization-analysis',
       'usecase/support/script-generation',
     ]);
   });

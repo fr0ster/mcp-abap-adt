@@ -713,9 +713,8 @@ restrictions allow ([Switching the profile at run time](#switching-the-profile-a
 | The config file's own profiles | — | — | `profiles` |
 
 **It decides the model's list alone** (owner, 2026-12-16), at a start with `--profile` and after `UseProfile` alike.
-A script's view is the launch's bound — `restrictions` and the binary's set (a `-ro` binary's read-only set; tiny's
-scripts the whole core set behind the model ceiling) —, never the profile: under `--profile support/script-generation`
-the model holds no ABAP tool and its scripts reach every SAP tool the server allows.
+A script's view follows the launch's `restrictions` and the binary's set. This is the read-only
+set on a `-ro` binary and the core set behind the model ceiling on tiny.
 
 **It only narrows.** The model's list is (set ∩ profile) under the ordinary restrictions: a tool, a value or a row is
 the model's where the binary's set, the profile and `restrictions` all serve it. A tool `deny-actions` names stays denied, an
@@ -749,13 +748,19 @@ tiny set's model tool list.
 |---|---|---|---|---|
 | `analytics/understand-development` | Understand a development | yes | yes | yes |
 | `analytics/change-impact` | Find usages and assess change impact | yes | yes | yes |
+| `analytics/data-and-customizing` | Investigate data and customizing | yes | yes | yes |
+| `analytics/authorization-analysis` | Analyze authorization in ABAP and CDS | yes | yes | yes |
+| `analytics/quality-and-readiness` | Assess quality and migration readiness | yes | yes | yes |
 | `development/change-activate` | Change an object and activate it | yes | yes | yes |
 | `development/create-rap` | Create a RAP business object and its service | yes | yes | yes |
 | `development/run-code` | Run code | yes | yes | yes |
+| `development/prepare-transport` | Prepare a transport for handoff | yes | yes | yes |
 | `support/debug` | Debug running code | yes | yes | yes |
 | `support/diagnose-incident` | Diagnose an incident | yes | yes | yes |
 | `support/trace-profile` | Find where a run spends its time | yes | yes | yes |
-| `support/script-generation` | Write a script of your own | yes | yes | yes |
+
+The `support/script-generation` guide and `support-script-generation-script` prompt are available
+through the guides and prompt catalog. The table lists the twelve task profiles.
 
 **Under a profile** the guides' prompt catalog lists only the profile page's prompts (its tools and scripts prompts, as
 the set serves them; none for a config-file profile); the operation prompts still follow `--tool-prompts`. The
@@ -782,7 +787,7 @@ one with the user first (the `choose-profile` prompt, where served).
   serves the model under `restrictions` alone — the set's own ceiling kept (tiny's model ceiling, a `-ro` binary's
   read-only set), never the start's `--profile`. A profile is offered (in `UseProfile`'s `name` enum, and in
   `choose-profile`) where the restrictions leave it a tool, with or without a start profile: started small
-  (`--profile support/script-generation`), the model switches up to `analytics/understand-development`. A denied tool stays
+  (`--profile development/run-code`), the model switches up to `analytics/understand-development`. A denied tool stays
   closed whatever the profile, and each profile's tools carry the narrowing a start with it gives them.
 - **What a switch serves** is what a start with `--profile <name>` serves the model: the profile's tools with their
   narrowed schemas, the tools the server adds beside them, the guide tools (`FindTool`, `FindGuide`, `ReadGuide`) built

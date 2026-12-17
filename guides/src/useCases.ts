@@ -13,6 +13,11 @@ import {
   ABAP_WRITES,
   ACTIVATE_GROUP,
   ACTIVATE_SRVB,
+  ATC_FINDINGS,
+  ATC_RESULT,
+  ATC_RESULTS,
+  ATC_RUN,
+  ATC_STATUS,
   ATTACH,
   BINDING_TYPES,
   BINDING_URLS,
@@ -82,14 +87,21 @@ import {
   SEARCH_OBJECT,
   SEARCH_SOURCE,
   SOURCE_PARTS,
+  SQL_READ,
   STACK,
   STOP_SCRIPT,
+  STRUCTURE_FIELDS_PART,
   TABLE_FIELDS,
+  TABLE_FIELDS_PART,
+  TABLE_READ,
   TRACE_DATA,
   TRACE_VIEW,
   TRACES,
+  TRANSPORT_ADD_OBJECT,
   TRANSPORT_CREATE,
+  TRANSPORT_CREATE_TASK,
   TRANSPORT_HEADER,
+  TRANSPORT_MOVE_OBJECTS,
   TRANSPORT_OBJECTS,
   TRANSPORTS,
   UNIT_LISTS,
@@ -125,6 +137,8 @@ export type UseCaseGroup = (typeof USE_CASE_GROUPS)[number];
 /** One use case: a page in its group. */
 export interface UseCase extends Page {
   readonly group: UseCaseGroup;
+  /** A guide and prompt about using the server, independent of task profiles. */
+  readonly profile?: false;
 }
 
 const CORPUS = { script: 'analytics/corpus' } as const;
@@ -140,6 +154,9 @@ const NESTED = { nestedRuns: true } as const;
 const LIBRARY = { library: true } as const;
 /** Code runs on the system: a script run is one; none runs on legacy. */
 const CODE_RUNS = { codeRuns: true } as const;
+const FIELD_CATALOG = { workaround: 'field-catalog' } as const;
+const CUSTOMIZING = { workaround: 'customizing' } as const;
+const TRANSPORT_KEYS = { workaround: 'transport-keys' } as const;
 
 /**
  * How a chain of library scripts runs: as one script of the model's own
@@ -438,6 +455,123 @@ export const USE_CASES: readonly UseCase[] = [
       'For a list-only request, group users by package and object type with counts, name the calling units for a selected part, and list unconfirmed dynamic candidates separately. For an impact assessment, group affected objects by how they use the changed part, give the evidence and consequences, and name the tests, joint activations and open transport risks.',
   },
   {
+    group: 'analytics',
+    name: 'data-and-customizing',
+    title: 'Investigate data and customizing',
+    summary:
+      'Trace a field, a value or a client-dependent setting to its definition and source.',
+    requires: [{ anyOf: [TABLE_FIELDS_PART, STRUCTURE_FIELDS_PART, READ_DDL] }],
+    steps: [
+      {
+        text: 'Read the resolved fields of the table or structure. Follow the declared data element and domain for type, length and declared values. Record the keys, including the client field where present.',
+        needs: [{ anyOf: [TABLE_FIELDS_PART, STRUCTURE_FIELDS_PART] }],
+        see: [TABLE_FIELDS_PART, STRUCTURE_FIELDS_PART, ...READ_DICTIONARY],
+      },
+      {
+        text: 'Read the CDS definition and each relevant input. Trace the requested field through aliases, joins, associations, expressions and filters to the underlying field or calculation.',
+        needs: [READ_DDL],
+      },
+      {
+        text: 'For lineage in application code, look up where the table or view is used. Search the relevant packages for the field or object name to locate the reads, writes and value transformations.',
+        needs: [WHERE_USED, SEARCH_SOURCE],
+      },
+      {
+        text: 'Read a bounded sample using the exact business and customizing keys. Select the fields needed to confirm the value and its joins. Record the SAP system and session client for client-dependent values.',
+        needs: [{ tool: SQL_READ }],
+      },
+      {
+        text: 'For a preview of one table or view, read a small sample of whole rows. Record the SAP system and session client for client-dependent values.',
+        needs: [{ tool: TABLE_READ }],
+      },
+      {
+        text: 'For field offsets, labels, check tables or fixed values still missing after the dictionary reads, the field-catalog workaround documents how to obtain them in a session with helper-class tools.',
+        needs: [FIELD_CATALOG],
+      },
+      {
+        text: 'For settings computed by standard logic, the customizing workaround documents how to obtain values such as factory-calendar dates and number range levels in a session with helper-class tools.',
+        needs: [CUSTOMIZING, { kind: 'onprem' }],
+      },
+    ],
+    answer:
+      'Give the field definition, the lineage with source lines, the selection keys, and the values observed in the stated system and client. Identify any metadata, computed values or client settings that still need evidence.',
+  },
+  {
+    group: 'analytics',
+    name: 'authorization-analysis',
+    title: 'Analyze authorization in ABAP and CDS',
+    summary:
+      'Find ABAP authorization checks and CDS access controls, and identify the evidence needed to verify effective access.',
+    requires: [{ anyOf: [SEARCH_SOURCE, WHERE_USED, SEARCH_OBJECT] }],
+    steps: [
+      {
+        text: 'Search the packages in scope for `AUTHORITY-CHECK` and the authorization object name. Include the called function groups, classes and program includes. Read the relevant source units to trace the checked fields and values, the handling of `sy-subrc`, and the operation each check guards.',
+        needs: [SEARCH_SOURCE],
+        see: [
+          ...SOURCE_PARTS,
+          METHOD_BODY,
+          FUNCTION_MODULE_BODY,
+          EVENT_BODY,
+          FORM_BODY,
+        ],
+      },
+      {
+        text: 'Use where-used with object type `AUTH` for each authorization object. Check which object types the search covered. For one using object, request its usage lines with `in_object` where SAP serves them.',
+        needs: [WHERE_USED],
+      },
+      {
+        text: 'For CDS, search the package source for `@AccessControl.authorizationCheck` and read the relevant CDS definition. Search the repository for access-control objects (`DCLS/DL`) and relate the candidates to the entity using where-used evidence.',
+        needs: [SEARCH_SOURCE, READ_DDL, SEARCH_OBJECT, WHERE_USED],
+      },
+      {
+        text: 'When the DCL definition is available in version history, list the access-control versions and read the relevant version by its content URI. Check the version before citing its grant conditions, field mappings and PFCG aspects.',
+        needs: [VERSIONS, VERSION_SOURCE],
+      },
+      {
+        text: 'The server cannot read user roles or their assignments. To confirm effective access, obtain the relevant role authorizations and assignments from an administrator, plus a test or authorization trace for the same user, client, entry point, operation and business values. Ask for the active DCL source if its rules could not be verified.',
+        facts: true,
+      },
+    ],
+    answer:
+      'Give each check or access-control rule with its object, source location, checked fields and values, and the operation or rows it governs. State what the code establishes and what evidence is still needed to confirm effective access.',
+  },
+  {
+    group: 'analytics',
+    name: 'quality-and-readiness',
+    title: 'Assess quality and migration readiness',
+    summary:
+      'Run or read ABAP Test Cockpit checks, triage findings, and assess migration or clean-core readiness.',
+    requires: [{ anyOf: [ATC_RUN, ATC_FINDINGS, ATC_RESULTS, ATC_RESULT] }],
+    steps: [
+      {
+        text: 'For a fresh ATC assessment, identify the objects or packages and agree on the check variant for the target release or clean-core policy. Run that variant and keep the worklist ID and any limit on findings.',
+        needs: [ATC_RUN],
+      },
+      {
+        text: 'If the run returned a run ID, check its status before drawing conclusions from the worklist.',
+        needs: [ATC_STATUS],
+      },
+      {
+        text: 'Read the findings when you have a worklist ID, whether the run was started here or supplied by the user.',
+        needs: [ATC_FINDINGS],
+      },
+      {
+        text: 'For a stored result, find the matching run by creator and age and note the display ID. Verify that the result covers the requested scope, variant and baseline before drawing conclusions.',
+        needs: [ATC_RESULTS],
+      },
+      {
+        text: 'Read the stored result by display ID and use its priorities and source locations to triage the findings.',
+        needs: [ATC_RESULT],
+      },
+      {
+        text: 'Read the source at representative finding locations. Group findings by check and shared cause, and identify which ones block the target, such as a dependency on an unreleased API or a changed data model.',
+        needs: [{ anyOf: [...SOURCE_PARTS, READ_DDL] }],
+        see: [...SOURCE_PARTS, READ_DDL],
+      },
+    ],
+    answer:
+      'Report the scope, variant, run or result ID, priorities, and remaining blockers with source evidence and remediation. State which target requirements the checks covered and where coverage, stale results or a findings cap limit the readiness assessment.',
+  },
+  {
     group: 'development',
     name: 'change-activate',
     title: 'Change an object and activate it',
@@ -649,6 +783,46 @@ export const USE_CASES: readonly UseCase[] = [
       'What ran, with which inputs; its output as returned, not reinterpreted; on a failure, the message or the dump ID.',
   },
   {
+    group: 'development',
+    name: 'prepare-transport',
+    title: 'Prepare a transport for handoff',
+    summary:
+      'Assemble or audit a transport request and its tasks, repository objects and customizing keys.',
+    requires: [TRANSPORT_HEADER, TRANSPORT_OBJECTS],
+    steps: [
+      {
+        text: 'Find the relevant user’s modifiable requests. Confirm the intended target and whether this change belongs in a workbench or customizing request.',
+        needs: [TRANSPORTS],
+      },
+      {
+        text: 'Read the request and task metadata and list their objects. Check status and ownership, identify the task that holds each entry, and compare the inventory with the intended change and its dependencies.',
+        needs: [TRANSPORT_HEADER, TRANSPORT_OBJECTS],
+      },
+      {
+        text: 'When the user requests a new transport, create the request with the agreed type, target, description and task type. Record the request and initial task SAP returns.',
+        needs: [TRANSPORT_CREATE],
+      },
+      {
+        text: 'When the user requests a separate task, create it under the request with the agreed owner and task type.',
+        needs: [TRANSPORT_CREATE_TASK],
+      },
+      {
+        text: 'Add agreed missing repository objects to the task by their object-directory type and name.',
+        needs: [TRANSPORT_ADD_OBJECT],
+      },
+      {
+        text: 'Move agreed entries between tasks by their positions in the source task. Read the object lists again to verify the source and destination after the move.',
+        needs: [TRANSPORT_MOVE_OBJECTS, TRANSPORT_OBJECTS],
+      },
+      {
+        text: 'For table entries such as `TABU` or `CDAT`, use the transport-keys workaround to verify which table keys the request and its tasks carry. Flag generic keys and compare their scope with the intended client-dependent changes.',
+        needs: [TRANSPORT_KEYS, { kind: 'onprem' }],
+      },
+    ],
+    answer:
+      'Give the request type, target, request and task IDs, owners, object inventory and verified customizing keys. Flag missing dependencies, open tasks and any keys still to verify before the release and import handoff.',
+  },
+  {
     group: 'support',
     name: 'debug',
     title: 'Debug running code',
@@ -849,6 +1023,7 @@ export const USE_CASES: readonly UseCase[] = [
   {
     group: 'support',
     name: 'script-generation',
+    profile: false,
     title: 'Write a script of your own',
     summary:
       'Write and run a script of your own where no library script does the work: reuse the library, read in parallel, store the results in resources.',

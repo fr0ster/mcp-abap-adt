@@ -39,6 +39,18 @@ export const ACTIVATE_CLASS = tool('ActivateClass', 'HandlerActivate', 'CLASS');
 export const DELETE_CLASS = tool('DeleteClass', 'HandlerDelete', 'CLASS');
 /** A table's field list: on compact, `HandlerGet` on a table (part fields). */
 export const TABLE_FIELDS = tool('GetDdicFields', 'HandlerGet', 'TABLE');
+export const TABLE_FIELDS_PART = tool(
+  'GetDdicFields',
+  'HandlerGet',
+  'TABLE',
+  'fields',
+);
+export const STRUCTURE_FIELDS_PART = tool(
+  'GetDdicFields',
+  'HandlerGet',
+  'STRUCTURE',
+  'fields',
+);
 /** A program's text elements: text symbols, selection texts, headings. */
 export const PROGRAM_TEXTS = tool(
   'GetTextElements',
@@ -111,6 +123,19 @@ export const SEARCH_OBJECT = tool(
   'HandlerSystem',
   'search_object',
 );
+export const ATC_RUN = tool('RunATC', undefined);
+export const ATC_STATUS = tool('GetATCRunStatus', undefined);
+export const ATC_FINDINGS = tool(
+  'GetATCFindings',
+  'HandlerSystem',
+  'atc_findings',
+);
+export const ATC_RESULTS = tool(
+  'ListATCResults',
+  'HandlerSystem',
+  'atc_results',
+);
+export const ATC_RESULT = tool('GetATCResult', 'HandlerSystem', 'atc_result');
 export const DUMPS = tool('RuntimeListFeeds', 'HandlerDumpList');
 export const DUMP = tool('RuntimeGetDumpById', 'HandlerDumpView');
 export const BREAKPOINTS = tool(
@@ -455,6 +480,12 @@ export const VERSION_SOURCE = tool('GetObjectVersionSource', undefined);
 export const TRANSPORT_CREATE = tool(
   'CreateTransport',
   'HandlerTransportCreate',
+);
+export const TRANSPORT_CREATE_TASK = tool('CreateTransportTask', undefined);
+export const TRANSPORT_ADD_OBJECT = tool('AddTransportObject', undefined);
+export const TRANSPORT_MOVE_OBJECTS = tool(
+  'MoveTransportObjects',
+  'HandlerTransportMoveObjects',
 );
 /** A table's rows. */
 export const TABLE_READ: ToolNames = {

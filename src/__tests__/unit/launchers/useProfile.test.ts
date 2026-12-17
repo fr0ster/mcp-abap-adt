@@ -92,8 +92,8 @@ const USER = 'SWITCH_USER';
 const PASSWORD = 'switch-password';
 /** A big profile: the understand-development use case. */
 const BIG = 'analytics/understand-development';
-/** A small profile: the script-generation use case. */
-const SMALL = 'support/script-generation';
+/** A small profile: the run-code use case. */
+const SMALL = 'development/run-code';
 /** A tool of the big profile and not of the small one. */
 const ONLY_BIG = 'GetProgram';
 const SUBSCRIPTION_ID = 'io.modelcontextprotocol/subscriptionId';

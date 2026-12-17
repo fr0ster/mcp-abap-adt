@@ -40,7 +40,7 @@
  *   alone.
  *
  * Plus everything on is shown (spec §6.1): full core and full compact,
- * onprem, library and guides on, `nestingDepth` 1 → their 35 rows; tiny its
+ * onprem, library and guides on, `nestingDepth` 1 → their 37 rows; tiny its
  * 17; and with the guides off no prompt, or the operation prompts alone
  * with `--tool-prompts=on`.
  *
@@ -110,9 +110,13 @@ const OPERATIONS = [
 const TOOLS_NAMES = [
   'analytics-understand-development',
   'analytics-change-impact',
+  'analytics-data-and-customizing',
+  'analytics-authorization-analysis',
+  'analytics-quality-and-readiness',
   'development-change-activate',
   'development-create-rap',
   'development-run-code',
+  'development-prepare-transport',
   'support-debug',
   'support-diagnose-incident',
   'support-trace-profile',
@@ -1170,7 +1174,7 @@ describe('nothing switched off is shown, over every set and switch', () => {
     });
   }
 
-  it('everything on is shown: full core and full compact their 33 rows, tiny its 16, each answered by prompts/get', async () => {
+  it('everything on is shown: full core and full compact their 37 rows, tiny its 16, each answered by prompts/get', async () => {
     for (const [setName, rows] of [
       ['core', CATALOG],
       ['compact', CATALOG],

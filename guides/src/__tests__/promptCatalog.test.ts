@@ -66,9 +66,13 @@ const OPERATIONS = [
 const TOOLS_NAMES = [
   'analytics-understand-development',
   'analytics-change-impact',
+  'analytics-data-and-customizing',
+  'analytics-authorization-analysis',
+  'analytics-quality-and-readiness',
   'development-change-activate',
   'development-create-rap',
   'development-run-code',
+  'development-prepare-transport',
   'support-debug',
   'support-diagnose-incident',
   'support-trace-profile',
@@ -278,7 +282,7 @@ describe('the prompt catalog', () => {
     }
   });
 
-  it('full core onprem with the library lists the 17 tools and 16 scripts prompts; full compact the same; tiny the scripts ones alone', async () => {
+  it('full core onprem with the library lists the 21 tools and 16 scripts prompts; full compact the same; tiny the scripts ones alone', async () => {
     assert.deepEqual(await namesOf(fullToolSet), [
       ...TOOLS_NAMES,
       ...SCRIPTS_NAMES,

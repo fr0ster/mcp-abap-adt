@@ -81,6 +81,26 @@ List the users of an object or one of its parts, or assess what a change would a
 - `mode`: List usages only, or assess the impact of a proposed change.
 - `part`: One method or routine, when only the units that call it are wanted.
 
+#### `analytics-data-and-customizing`
+
+Trace a field, a value or a client-dependent setting to its definition and source. Step by step, with this server's tools.
+
+- `subject` (required) — The table, CDS entity, field or customizing setting to investigate, with the client and keys if known.
+
+#### `analytics-authorization-analysis`
+
+Find ABAP authorization checks and CDS access controls, and identify the evidence needed to verify effective access. Step by step, with this server's tools.
+
+- `scope` (required) — The ABAP entry point, package, CDS entity or authorization object to investigate.
+- `operation` — The operation, user or business values for which access needs verification.
+
+#### `analytics-quality-and-readiness`
+
+Run or read ABAP Test Cockpit checks, triage findings, and assess migration or clean-core readiness. Step by step, with this server's tools.
+
+- `scope` (required) — The objects or packages to assess, or the ATC worklist or display ID to review.
+- `target` — The target release or clean-core policy, and the check variant if known.
+
 #### `development-change-activate`
 
 Create or change code and data definitions, check and activate them, and maintain class tests. Step by step, with this server's tools.
@@ -98,6 +118,12 @@ Create a RAP business object end to end: table, CDS views, behavior, service def
 Run a class, report, function module or sequence and read its output. Step by step, with this server's tools.
 
 - `object` (required): The class, report or function module to run, with its inputs, or the ordered sequence and its shared state.
+
+#### `development-prepare-transport`
+
+Assemble or audit a transport request and its tasks, repository objects and customizing keys. Step by step, with this server's tools.
+
+- `scope` (required) — The transport request or task to audit, or the change to assemble with its target and owner.
 
 #### `support-debug`
 

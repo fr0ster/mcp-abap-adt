@@ -29,7 +29,10 @@ export interface ProfileGrants {
 }
 
 const PROFILE_PAGES = new Map(
-  USE_CASES.map((page) => [`${page.group}/${page.name}`, page]),
+  USE_CASES.filter((page) => page.profile !== false).map((page) => [
+    `${page.group}/${page.name}`,
+    page,
+  ]),
 );
 
 /** The names of every shipped profile, whatever the set. */

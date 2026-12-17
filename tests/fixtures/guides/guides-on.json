@@ -234,6 +234,61 @@
         "schema": "c7db6d3175b84dc40164b317921bd70707538c5e48d685f89083127218fd68ef"
       },
       {
+        "name": "GetClassDefinition",
+        "description": "[read-only] Reads the definition of a class (CLAS): its sections and declarations.",
+        "schema": "1770333ae4ac76483c8774d0817f29a44cf4547fd6816f4aaf6afa0eead0e5a3"
+      },
+      {
+        "name": "ListClassMethods",
+        "description": "[read-only] Lists the methods of a class (CLAS) and where each is declared and implemented.",
+        "schema": "634461a64f7c11f6acb705048822bc64cbb30252ebb439fa1ad290c6104d1ccd"
+      },
+      {
+        "name": "GetMethodSignature",
+        "description": "[read-only] Reads the declaration of one method of a class (CLAS): its parameters and exceptions.",
+        "schema": "d1037ac5acf3da41f305480f586a82d26c3eb2f71c6e8c0f28f74cf91c8dc9bf"
+      },
+      {
+        "name": "GetMethodBody",
+        "description": "[read-only] Reads the implementation of one method of a class (CLAS).",
+        "schema": "81641ee7e7c60118a6c25d2e18fa44d3661f5a71162f1fd31ba56e042b9d9100"
+      },
+      {
+        "name": "GetProgramMain",
+        "description": "[read-only] Reads the main source of a program (PROG) as stored, its INCLUDE statements unexpanded.",
+        "schema": "3ed1755fdd0aef227f153a1539776d2160a9bbc14bcf11a2f0fd079d70dd0b74"
+      },
+      {
+        "name": "ListProgramEvents",
+        "description": "[read-only] Lists the event blocks of a program (PROG) and the includes (PROG) that hold them.",
+        "schema": "3a6e0f5ea3ac0ac4d797928aa4b85cf0d7e46dad8146caff63acd23d0a749840"
+      },
+      {
+        "name": "ListProgramForms",
+        "description": "[read-only] Lists the forms of a program (PROG) and the includes (PROG) that hold them.",
+        "schema": "3a6e0f5ea3ac0ac4d797928aa4b85cf0d7e46dad8146caff63acd23d0a749840"
+      },
+      {
+        "name": "GetEventBody",
+        "description": "[read-only] Reads one event block of a program (PROG).",
+        "schema": "a5304e9a29ac0cf3633053c10b0648c766790bea16446126f82b94a0e77fe627"
+      },
+      {
+        "name": "GetFormBody",
+        "description": "[read-only] Reads one form of a program (PROG).",
+        "schema": "30ba1ca7a53f36f877b21c23c76e9141162a01cbe31d6a9b5d802c946f899574"
+      },
+      {
+        "name": "GetFunctionModuleSignature",
+        "description": "[read-only] Reads the parameter interface (INTF) of a function module (FUGR).",
+        "schema": "2c3b7670883787f7f74b06e5bd81c539fe594adcab28b9ba69b42f19a25b1a1c"
+      },
+      {
+        "name": "GetFunctionModuleBody",
+        "description": "[read-only] Reads the source of one function module (FUGR).",
+        "schema": "229a8a296524941cea5a937c346015712dd2160f71a96cacc4f66d4942edd19b"
+      },
+      {
         "name": "GetObjectNodeFromCache",
         "description": "[read-only] Reads one repository object the last objects listing named, by its type, name and technical name, with the content at its URI in the active version.",
         "schema": "042a78a9b2305aaa636d1a41b13eb66b7424666e902cc5da6d442bf5d9c6f072"
@@ -1755,8 +1810,8 @@
       },
       {
         "name": "HandlerGetPartial",
-        "description": "[read-only] Reads the structure of a class (CLAS): its interfaces (INTF), attributes, methods, events, types, macros and local classes, reads chosen methods and other elements of a class (CLAS), reads the structure of an interface (INTF): its types, attributes, methods and events, reads chosen elements of an interface (INTF), reads the structure of a program (PROG): its includes (PROG), data, types, forms, events, local classes, macros and screens, reads chosen forms and other elements of a program (PROG), reads the structure of the program (PROG) or function group (FUGR) an include (PROG) belongs to, reads chosen elements of an include (PROG), reads the structure of a function group (FUGR): its function modules (FUGR), includes (PROG), data, forms, dialog modules and screens, reads chosen elements of a function group (FUGR), reads the source code of a function module (FUGR) or a chosen range of it.",
-        "schema": "bbf71f0f3fbd240050909496fac257007eeeb6f7f1e36371189e5646ec1433da"
+        "description": "[read-only] Reads the structure of a class (CLAS): its interfaces (INTF), attributes, methods, events, types, macros and local classes, reads chosen methods and other elements of a class (CLAS), lists the methods of a class (CLAS) and reads its definition or one method by name, reads the structure of an interface (INTF): its types, attributes, methods and events, reads chosen elements of an interface (INTF), reads the structure of a program (PROG): its includes (PROG), data, types, forms, events, local classes, macros and screens, reads chosen forms and other elements of a program (PROG), lists the events or forms of a program (PROG) and reads its main source or one event or form by name, reads the structure of the program (PROG) or function group (FUGR) an include (PROG) belongs to, reads chosen elements of an include (PROG), reads the structure of a function group (FUGR): its function modules (FUGR), includes (PROG), data, forms, dialog modules and screens, reads chosen elements of a function group (FUGR), reads the source code of a function module (FUGR) or a chosen range of it, reads the parameter interface (INTF) of a function module (FUGR).",
+        "schema": "17d444f9a460f0d850292564e7eedfa19b4d3092f6caa9a717f09427e2d677af"
       },
       {
         "name": "HandlerSystem",

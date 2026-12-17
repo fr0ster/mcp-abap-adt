@@ -1420,7 +1420,7 @@
       },
       {
         "name": "SearchSource",
-        "description": "[read-only] Searches the ABAP source code of one or more packages (DEVC) for a text: programs (PROG), includes (PROG), function groups (FUGR), classes (CLAS), interfaces (INTF) and CDS sources. Runs on an ABAP session of its own and answers its result in the call.",
+        "description": "[read-only] Searches the ABAP source of packages (DEVC) for a text, for when it is not known in which object, include (PROG) or unit the text is. Runs on an ABAP session of its own and answers its result in the call.",
         "schema": "f2abcd282ebf4dd466735ee90b4ed61f132845d0d10b11ac6c5691d5f41d1799"
       },
       {
@@ -1799,8 +1799,8 @@
       },
       {
         "name": "HandlerSystem",
-        "description": "[read-only] Searches the source code of packages (DEVC) for text, finds repository objects by name, finds where a repository object is used, reads a package (DEVC) with its subpackages and their objects, reads a user's transports, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings, reads the ABAP keyword documentation. Runs on an ABAP session of its own and answers its result in the call.",
-        "schema": "66534077a19c6013959340102c4f3b4d67396bf1675ae58cd88160947cf004fc"
+        "description": "[read-only] Searches ABAP source in packages (DEVC) for text whose object, include (PROG) or unit is unknown, finds repository objects by name, finds where a repository object is used, reads a package (DEVC) with its subpackages and their objects, reads a user's transports, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings, reads the ABAP keyword documentation. Runs on an ABAP session of its own and answers its result in the call.",
+        "schema": "83b70f26bef5d851cdb334752df8d0ce3e145bdd4e1d2045601fac97d4008a35"
       },
       {
         "name": "HandlerValidate",

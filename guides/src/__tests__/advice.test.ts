@@ -113,10 +113,14 @@ describe('the tool hints’ content', () => {
         .split('\n')
         .find((each) => each.startsWith('- **SearchSource**')) ?? '';
     for (const words of [
-      'a class is searched in its source and its local includes',
+      'Read the lists and outline to find units and their lines',
+      'read the unit you need by name',
+      'when you do not know which object, include or unit holds the text',
+      'includes subpackages by default',
+      'A class is searched in its source and its local includes',
       'a function group in its modules and includes',
       'a program in its main source alone',
-      'its includes are objects of their own',
+      'includes are objects of their own',
     ]) {
       assert.ok(line.includes(words), `${words}\n${line}`);
     }

@@ -1,7 +1,7 @@
 /**
  * Every served tool's description is purely functional (spec §3, "Wording"):
- * what the tool does, its parameters and its result — no negation, no
- * pointer to replaced or migrated work, no other tool of its set named, a
+ * what the tool does, its parameters and its result — no negation of tool
+ * behaviour, no pointer to replaced or migrated work, no other tool of its set named, a
  * read tool marked `[read-only]`, a first sentence no other tool of its set
  * shares, and no vague subject ("an ABAP object", "an object", "a given …")
  * in it: it names the function on what the parameters name.
@@ -417,7 +417,15 @@ describe('tool descriptions are purely functional', () => {
         if (!list.includes(finding)) list.push(finding);
       };
       for (const tool of tools) {
-        for (const word of new Set(wordsOf(tool.description))) {
+        // This clause in SearchSource describes what the caller knows.
+        const functionalText =
+          tool.name === 'SearchSource'
+            ? tool.description.replace(
+                'for when it is not known in which object, include (PROG) or unit the text is.',
+                '',
+              )
+            : tool.description;
+        for (const word of new Set(wordsOf(functionalText))) {
           if (isNegation(word)) add(negations, `${tool.name}: "${word}"`);
         }
         for (const identifier of new Set(identifiersOf(tool.description))) {

@@ -175,7 +175,7 @@ export const TOOL_DEFINITION = {
   description: toolDescription({
     tag: 'read-only',
     purpose: purpose(
-      'Searches the ABAP source code of one or more packages for a text: programs, includes, function groups, classes, interfaces and CDS sources.',
+      'Searches the ABAP source of packages for a text, for when it is not known in which object, include or unit the text is.',
     ),
     notes: [longRunning],
   }),

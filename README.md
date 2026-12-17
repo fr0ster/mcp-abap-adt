@@ -11,7 +11,7 @@ set, onprem an ECC or S/4HANA system, cloud SAP BTP ABAP Cloud. What is **new in
 
 **Analyse code and its impact**
 - **Where-used and impact analysis**: find every object that uses a class, table, CDS view, function module or text element before you change it — [GetWhereUsed](docs/user-guide/AVAILABLE_TOOLS.md#read-only-system).
-- **Search objects and source text**: find objects by name and type, and search ABAP source inside packages — `SearchObject`, `SearchSource`, [Read-only tools](docs/user-guide/AVAILABLE_TOOLS_READONLY.md).
+- **Search objects and source text**: find objects by name and type, and search ABAP source inside packages when the location of the text is unknown — `SearchObject`, `SearchSource`, [Read-only tools](docs/user-guide/AVAILABLE_TOOLS_READONLY.md).
 - **Read any repository object**: source and metadata of classes, interfaces, programs, includes, function groups and modules, DDIC, CDS, RAP behavior, service definitions and bindings, message classes, enhancements, type groups (**new in 25.0.0**) — [Read-only tools](docs/user-guide/AVAILABLE_TOOLS_READONLY.md).
 - **Structure and outline**: an object's components with the source lines each occupies, package trees and contents, includes and main programs (onprem and cloud) — `GetObjectOutline`, `GetObjectStructure`, `GetPackageTree`.
 - **Source code in parts** (**new in 25.0.0**): an object's size without its text (`part: "size"`), its outline by element kind or element with each piece's interface (`GetObjectOutline` `view`), and one element at a time (`GetSourcePart`). Compact reads them with `HandlerGetPartial` (**new in 26.0.0**): the structure, browsed, and selected code — [Source Parts](docs/user-guide/SOURCE_PARTS.md).
@@ -583,7 +583,7 @@ A family on one system kind says so; the rest are onprem and cloud.
 - **🕓 Versions and drafts**: `GetObjectVersions`, `GetObjectVersionSource`, `GetObjectVersionDiff`, and per type (`Get<Type>Versions`, `…VersionSource`, `…VersionDiff`); `GetObjectDraft` — whether an object holds an unactivated change, and whose
 
 **Analysis and search**:
-- **🔎 Where-used and search**: `GetWhereUsed`, `SearchObject`, `SearchSource` (ABAP source text inside packages), `GetObjectsByType`, `GetObjectsList`
+- **🔎 Where-used and search**: `GetWhereUsed`, `SearchObject`, `SearchSource` (locate text in ABAP source inside packages), `GetObjectsByType`, `GetObjectsList`
 - **🧭 Structure and metadata**: `GetObjectOutline` (components with their source lines; its `kinds` and `parts` views new in 25.0.0), `GetSourcePart` (one element's source, new in 25.0.0), `UpdateSourcePart` (a part changed by a unified diff, new in 26.1.0), `GetObjectStructure`, `GetObjectInfo`, `DescribeByList`, `GetObjectNodeFromCache`, `GetTypeInfo`, `GetAdtTypes`, `GetTransaction`
 - **📖 ABAP keyword documentation**: `GetAbapKeywordDocumentation` (the system's own documentation: a page for a word or phrase, or a topic a link names), compact `HandlerSystem` `keyword_documentation`
 

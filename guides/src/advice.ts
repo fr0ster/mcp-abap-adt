@@ -190,14 +190,14 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
     text: 'Use it for many objects at once instead of one read per object.',
   },
   SearchObject: {
-    text: 'Finds names only; to find text inside the code use `SearchSource`.',
+    text: 'Finds object names. Use the lists or outline to locate a unit and read it by name. Use `SearchSource` when you do not know where the text appears.',
     names: ['SearchSource'],
   },
   SearchSource: {
-    text: 'Goes into subpackages unless told not to; narrow it by packages and an object filter to keep the answer small. `object_filter` is a glob over the objects’ names in the packages given: a class is searched in its source and its local includes; a function group in its modules and includes, each hit naming the module or include and the line in it; a program in its main source alone — its includes are objects of their own, reached by a mask of the name they share with it (`ZREPORT*`) or each by its name, and their hits name the include. A snippet is the matched line alone; small, a line per hit.',
+    text: 'Read the lists and outline to find units and their lines, then read the unit you need by name. Search the source when you do not know which object, include or unit holds the text. The search includes subpackages by default. Narrow it by package and use `object_filter` as a glob over object names. A class is searched in its source and its local includes, a function group in its modules and includes, and a program in its main source alone. A program’s includes are objects of their own. Reach them by a mask of the name they share with the program (`ZREPORT*`) or by each include’s name. Hits name the module or include and its line. A snippet is one matched line.',
   },
   GetWhereUsed: {
-    text: 'Static uses only: a name a program holds in a variable is not found; search the source for it (`SearchSource`). A function module is named by its name alone or as `GROUP|MODULE`. A widely used object has hundreds of users and SAP pages nothing: the terse answer opens with the counts by type — narrow with `enable_only_types` or `disable_types` (SAP’s own scope) before a medium or full read.',
+    text: 'Lists static uses. For a name held in a variable, use the lists or outline to identify a candidate unit and read it by name. Use `SearchSource` if the location of the text is unknown. A function module is named by its name alone or as `GROUP|MODULE`. A widely used object has hundreds of users and SAP pages nothing: the terse answer opens with the counts by type — narrow with `enable_only_types` or `disable_types` (SAP’s own scope) before a medium or full read.',
     names: ['SearchSource'],
     property: 'enable_only_types',
   },
@@ -319,7 +319,7 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
     text: 'Records many small calls to send together: fewer round trips than one call each.',
   },
   'search:HandlerSystem': {
-    text: '`search_source`’s `object_filter` is a glob over the objects’ names in the packages given: a class is searched in its source and its local includes; a function group in its modules and includes, each hit naming the module or include and the line in it; a program in its main source alone — its includes are objects of their own, reached by a mask of the name they share with it (`ZREPORT*`) or each by its name. A snippet is the matched line alone; small, a line per hit. `where_used` lists static uses only: a name a program holds in a variable is found by `search_source`. A function module is named by its name alone or as `GROUP|MODULE`. A widely used object has hundreds of users and SAP pages nothing: the terse answer opens with the counts by type — narrow with `enable_only_types` or `disable_types` (SAP’s own scope) before a medium or full read.',
+    text: 'Read the lists and outline to find units and their lines, then read the unit you need by name. Search the source when you do not know which object, include or unit holds the text. `search_source` includes subpackages by default. Its `object_filter` is a glob over the objects’ names in scope. A class is searched in its source and its local includes, a function group in its modules and includes, and a program in its main source alone. A program’s includes are objects of their own. Reach them by a mask of the name they share with the program (`ZREPORT*`) or by each include’s name. Hits name the module or include and its line. A snippet is one matched line. `where_used` lists static uses. For a name held in a variable, use `search_source` if you cannot locate the unit from its structure. A function module is named by its name alone or as `GROUP|MODULE`. A widely used object can have hundreds of users. SAP returns them in one list. The terse answer opens with counts by type. Narrow SAP’s scope with `enable_only_types` or `disable_types` before a medium or full read.',
     values: ['where_used', 'search_source'],
     property: 'enable_only_types',
   },

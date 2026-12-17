@@ -2321,7 +2321,8 @@ const DETAIL_WORDS = DETAIL_SHAPE.detail.description ?? '';
 
 /** Each action as `action` lists it. */
 const ACTION_WORDS: Readonly<Record<SystemAction, string>> = {
-  search_source: 'search_source (source text in packages)',
+  search_source:
+    'search_source (ABAP source text in packages when its location is unknown)',
   search_object: 'search_object (objects by name or mask)',
   where_used: 'where_used (the objects that use an object)',
   package_tree: 'package_tree (a package tree)',
@@ -2839,7 +2840,8 @@ function actionTargetRule(variant: ProjectionVariant | undefined) {
 
 /** What each read gives, in the purpose's words. */
 const SYSTEM_PAIRS: Readonly<Record<SystemAction, string>> = {
-  search_source: 'searches the source code of packages for text',
+  search_source:
+    'searches ABAP source in packages for text whose object, include or unit is unknown',
   search_object: 'finds repository objects by name',
   where_used: 'finds where a repository object is used',
   package_tree: 'reads a package with its subpackages and their objects',

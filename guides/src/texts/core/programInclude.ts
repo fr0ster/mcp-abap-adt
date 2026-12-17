@@ -1,10 +1,10 @@
 /** The handwritten text of a tool hint: what is particular to its group. */
 export const programIncludeText = `A program is often split into includes, and an include can belong to several programs. Know a
-program's structure before you read it: which includes it has and which of them hold its events and
-routines, so that each piece is read once. Read whole what you must understand; read a single unit
-where the question is about that unit. When you know the name of a form, module or event, read it by
-name; when you look for a place in the code, find its lines with a search over the program and its
-includes — each include is an object of its own —, then read around them.
+program's structure before you read it. The lists and outline show its includes and the names and
+lines of its events, forms and dialog modules. Read a single unit by name when that answers the
+question. Read the whole program or include when you need all of it. If you do not know which
+unit holds the text, search the program and its includes, then read around the matching lines.
+Each include is an object of its own.
 
 To change: write the program or the include, check, then activate the related objects together, in
 one activation. An include is checked and activated in the context of a main program: the same

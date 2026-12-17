@@ -2,9 +2,9 @@
 export const classInterfaceText = `Read before you change. A class keeps its definition, its method implementations and its local
 parts apart: its local definitions, local types, local macros and local test class are read and
 written as parts of their own. Know which part holds what you need before you read; read whole what
-you must understand, one method where the question is about one method. When you know a method's
-name, read it by name; when you look for a place in the code, find its lines with a search in the
-object, then read around them.
+you must understand, one method where the question is about one method. The method list and
+outline name the units and their lines. Read the method you need by name. If you do not know
+which unit holds the text, search within the class and read around the matching lines.
 
 To change a class: write the new source (whole, or one part), check it, then activate. A write of a
 class takes its lock and releases it itself. Activate the class once, after its last write; an

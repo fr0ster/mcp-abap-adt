@@ -193,7 +193,7 @@ export const USE_CASES: readonly UseCase[] = [
         ],
       },
       {
-        text: "Follow the flow from the events (START-OF-SELECTION first) down the calls, by the names the code calls: read each event and form by its name, a method by its name (the class's method list names them with their lines) — each read answers that unit alone, its own size; a large unit in a range of the lines its list gives. A dialog module, a local class's method or another unit no list names is read by its address with the part read. To find a place the code names by no unit (a message, a table it writes), search the program and its includes for its text — the includes are objects of their own: a mask of the name they share with the program, or each include by its name; the hits give the include and line; read around those lines. Read the program or an include whole where the question needs all of it.",
+        text: "Follow the flow from the events (START-OF-SELECTION first) down the calls. Read each event, form or method by its name. The lists name these units and their lines. Each read returns one unit and its size. Use a line range for a large unit, or the outline's address and the part read for a dialog module or another unit without a named read. If you still do not know which unit holds a message or table write, search the program and its includes. The includes are objects of their own, reached by a mask of the name they share with the program or by each include’s name. Read around the matching lines. Read the whole program or include when the question needs all of it.",
         see: [
           EVENT_BODY,
           FORM_BODY,
@@ -233,7 +233,7 @@ export const USE_CASES: readonly UseCase[] = [
         needs: [WHERE_USED],
       },
       {
-        text: 'For CDS or RAP references still unresolved, search for the entity or implementation name in its package and inspect the matching statements.',
+        text: 'For unresolved CDS or RAP references, inspect the known object’s structure and read any relevant unit you can identify by name. If you still do not know where the entity or implementation name appears, search its package and inspect the matching statements.',
         needs: [SEARCH_SOURCE],
       },
       {
@@ -242,7 +242,7 @@ export const USE_CASES: readonly UseCase[] = [
         see: [FUNCTION_GROUP_OUTLINE, ...UNIT_LISTS, ...UNIT_READS, WHERE_USED],
       },
       {
-        text: 'Find an object the code names only by a text, or a name it builds at run time: search the objects by name and the source by the text.',
+        text: 'Use object-name search to resolve a name the code builds at run time. When the object is known, use its lists or outline to find the unit and read it by name. Search the source when you have text and do not know where it appears.',
         needs: [{ anyOf: [SEARCH_OBJECT, SEARCH_SOURCE] }],
         see: [SEARCH_OBJECT, SEARCH_SOURCE],
       },
@@ -300,12 +300,12 @@ export const USE_CASES: readonly UseCase[] = [
         needs: [CORPUS],
       },
       {
-        text: "For an impact assessment, search the source for the name where it may be used dynamically — where-used does not see a name held in a variable — in the object's own packages only, never a whole application area: a search over a large package runs for minutes.",
+        text: "For an impact assessment, where-used misses a name held in a variable. Read the units you can identify from the lists and outline by name. If you still do not know where the text appears, search the object's own packages only for the name.",
         needs: [SEARCH_SOURCE],
         unless: [CORPUS],
       },
       {
-        text: "Read the unit of each user that reaches the change, by its name: a search over the user for the changed name (a program's includes are objects of their own: a mask of the name they share with the program, or each include by its name) gives the include and line of each use, the lists name a class's methods and a program's events and forms with their lines; read that method, event, form or function module alone, a large one in a range of its lines. A unit no list names (a dialog module, a local class's method) is read by its address with the part read, the outline naming it.",
+        text: "For each user, consult the lists and outline first. They name the methods, events, forms and other units with their lines. Read the relevant method, event, form or function module by name. For a large unit, read a range of its lines. Use the part read with the outline's address for a unit without a named read. If you still do not know where the changed name appears, search the user's source. A program's includes are objects of their own, reached by a mask of the name they share with the program or by each include's name.",
         unless: [CORPUS],
         see: [
           SEARCH_SOURCE,
@@ -334,7 +334,7 @@ export const USE_CASES: readonly UseCase[] = [
         needs: [CORPUS, CALL_GRAPH],
       },
       {
-        text: "To list users of one method or routine: find the units of each user that may call it — a search over the user for its name (a program's includes are objects of their own: a mask of the name they share with the program, or each include by its name) gives the include and line of each call, the lists name the user's methods, events and forms with their lines —, read those units by their names, and keep the ones that call that part. A unit no list names is read by its address with the part read, the outline naming it.",
+        text: "To list users of one method or routine, use each user's lists and outline to find candidate calling units and their lines. Read them by name and keep the ones that call that part. Use the part read with the outline's address for a unit without a named read. Search the user's source if you still do not know where the method or routine name appears. A program's includes are objects of their own, reached by a mask of the name they share with the program or by each include's name.",
         unless: [CORPUS, CALL_GRAPH],
         see: [
           SEARCH_SOURCE,
@@ -354,7 +354,7 @@ export const USE_CASES: readonly UseCase[] = [
         see: [WHERE_USED, { hint: 'ddic' }],
       },
       {
-        text: "For a list-only request, search the object's own packages for the name when you need candidates for dynamic uses. Mark source matches as unconfirmed.",
+        text: "For a list-only request, read candidate units by name when the lists and outline identify them. If you still do not know where the name appears, search the object's own packages for it. Mark source matches as unconfirmed.",
         needs: [SEARCH_SOURCE],
       },
       {

@@ -150,7 +150,7 @@ describe('the description', () => {
   it('starts with what it reads, marked read-only', () => {
     assert.equal(
       TOOL_DEFINITION.description.startsWith(
-        '[read-only] Searches the source code of packages (DEVC) for text, ',
+        '[read-only] Searches ABAP source in packages (DEVC) for text whose object, include (PROG) or unit is unknown, ',
       ),
       true,
     );

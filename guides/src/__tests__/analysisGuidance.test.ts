@@ -144,7 +144,10 @@ describe('the analytics use cases', () => {
     const impactSteps = (page: string) =>
       page
         .split('\n')
-        .filter((line) => !line.includes('For a list-only request, search'));
+        .filter(
+          (line) =>
+            !line.includes('For a list-only request, read candidate units'),
+        );
     // The impact script reads the where-used lists and the corpus lists the
     // dynamic call candidates. Only the list-only route can search directly.
     const full = steps(guidesProvider({ library: FULL }));
@@ -159,7 +162,7 @@ describe('the analytics use cases', () => {
         .split('\n')
         .some(
           (line) =>
-            line.includes('For a list-only request, search') &&
+            line.includes('For a list-only request, read candidate units') &&
             line.includes('SearchSource'),
         ),
       full,
@@ -189,7 +192,11 @@ describe('the analytics use cases', () => {
       .find((line) => line.includes('SearchSource'));
     assert.ok(search !== undefined, bare);
     assert.ok(search.includes("the object's own packages only"), search);
-    assert.ok(search.includes('runs for minutes'), search);
+    assert.ok(search.includes('Read the units you can identify'), search);
+    assert.ok(
+      search.includes('If you still do not know where the text appears'),
+      search,
+    );
   });
 
   it('understand-development reads text elements and field lists only when the question asks for them', async () => {
@@ -461,11 +468,11 @@ describe('the granular reads (owner, 2026-12-17)', () => {
     for (const [name, words] of [
       [
         'usecase/analytics/change-impact',
-        'a search over the user for the changed name',
+        'If you still do not know where the changed name appears',
       ],
       [
         'usecase/analytics/change-impact',
-        'a search over the user for its name',
+        'if you still do not know where the method or routine name appears',
       ],
     ] as const) {
       const line =
@@ -474,10 +481,13 @@ describe('the granular reads (owner, 2026-12-17)', () => {
           .find((each) => each.includes(words)) ?? '';
       assert.ok(
         line.includes(
-          "(a program's includes are objects of their own: a mask of the name they share with the program, or each include by its name)",
+          "A program's includes are objects of their own, reached by a mask of the name they share with the program",
         ),
         `${name}\n${line}`,
       );
+      const structure = line.indexOf('lists and outline');
+      assert.ok(structure >= 0 && structure < line.indexOf(words), line);
+      assert.ok(line.includes('by name'), line);
     }
   });
 

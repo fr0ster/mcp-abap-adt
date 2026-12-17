@@ -1154,8 +1154,9 @@ the model discards it with `StopScript`.
   counting `items` by name and package.
 - **Where-used sees static references only.** A call made over RFC by a name computed at run time,
   a class or a program created or called dynamically (`CREATE OBJECT … TYPE (name)`,
-  `CALL FUNCTION name`, `SUBMIT (name)`) is not in its answer. To find those, search the code for
-  the name as a string — `SearchSource` from the same script.
+  `CALL FUNCTION name`, `SUBMIT (name)`) is not in its answer. Use the source lists and outline to identify candidate units and read them
+  by name. If you do not know where the name appears, use `SearchSource` from the same script to
+  search for it as text.
 
 ## Example: from outline to source part
 

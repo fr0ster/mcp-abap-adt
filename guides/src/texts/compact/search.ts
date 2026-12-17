@@ -1,6 +1,8 @@
 /** The handwritten text of a compact tool hint: what is particular to its group. */
-export const searchText = `Find objects by name (wildcards allowed), find text in the source of packages, list where an object
-is used, or read the ABAP keyword documentation.
+export const searchText = `Find objects by name (wildcards allowed), list where an object is used, or read the ABAP keyword
+documentation. Use the lists and outline to see the names and lines of an object's units, then read
+the unit you need by name. Search the ABAP source of packages when you do not know which object,
+include or unit holds the text.
 
 Pitfalls: a source search covers the packages it is given and, unless told not to, their
 subpackages; where-used lists static uses, not a name a program holds in a variable.

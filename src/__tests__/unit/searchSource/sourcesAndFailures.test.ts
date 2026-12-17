@@ -919,19 +919,14 @@ describe('SearchSource: the description is functional', () => {
     });
   }
 
-  it('names what it searches; its masks are told by the packages parameter', () => {
-    // Plan step 10: the description states the function and what comes
-    // back; how a parameter is read is the parameter's own text.
-    for (const text of [
-      'programs',
-      'includes',
-      'function groups',
-      'classes',
-      'interfaces',
-      'CDS sources',
-    ]) {
-      assert.ok(description.includes(text), text);
-    }
+  it('describes locating text of unknown whereabouts and tells the mask syntax in the packages parameter', () => {
+    assert.ok(
+      description.includes(
+        'Searches the ABAP source of packages (DEVC) for a text, for when it is not known in which object, include (PROG) or unit the text is.',
+      ),
+      description,
+    );
+    assert.ok(description.includes('With background true'), description);
     const packages = TOOL_DEFINITION.inputSchema.shape.packages.description;
     for (const text of [
       '`*` stands for zero or more characters',

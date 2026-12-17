@@ -3,11 +3,11 @@ export const programIncludeText = `Object types: \`PROGRAM\`, \`INCLUDE\`, and a
 symbols, selection texts, headings), kept in the program's original language.
 
 A program is often split into includes, and an include can belong to several programs. Know a
-program's structure before you read it: which includes it has and which of them hold its events and
-routines. Read whole what you must understand; read a single unit where the question is about that
-unit. When you know the name of a form, module or event, read it by name; when you look for a place
-in the code, find its lines with a search over the program and its includes — each include is an
-object of its own —, then read around them.
+program's structure before you read it. The lists and outline show its includes and the names and
+lines of its events, forms and dialog modules. Read a single unit by name when that answers the
+question. Read the whole program or include when you need all of it. If you do not know which
+unit holds the text, search the program and its includes, then read around the matching lines.
+Each include is an object of its own.
 
 An include is locked, written and activated as \`INCLUDE\`; activate it together with its program, in one
 activation. An include is checked in the context of a main program: the same include can be fine in

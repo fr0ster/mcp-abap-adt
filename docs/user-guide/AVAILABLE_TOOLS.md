@@ -2569,7 +2569,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="searchsource-read-only-system"></a>
 #### SearchSource (Read-Only / System)
-**Description:** [read-only] Searches the ABAP source code of one or more packages (DEVC) for a text: programs (PROG), includes (PROG), function groups (FUGR), classes (CLAS), interfaces (INTF) and CDS sources. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.
+**Description:** [read-only] Searches the ABAP source of packages (DEVC) for a text, for when it is not known in which object, include (PROG) or unit the text is. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.
 
 **Source:** `src/handlers/system/readonly/handleSearchSource.ts`
 

@@ -146,7 +146,7 @@ per request.
 - `limit` — Maximum number of elements in an index page.
 - `offset` — Zero-based index offset. Requires limit. Use next_offset from the previous page with the same filters.
 - `read` — One unit by name instead of targets: CLASS_DEFINITION of a CLASS; METHOD_DEFINITION of a CLASS; METHOD_BODY of a CLASS; MAIN_PROGRAM of a PROGRAM; EVENT_BODY of a PROGRAM; FORM_BODY of a PROGRAM; FUNCTION_MODULE_SIGNATURE of a FUNCTION_MODULE or FUNCTION_GROUP with name the module; FUNCTION_MODULE_BODY of a FUNCTION_MODULE or FUNCTION_GROUP with name the module. With it start_line and end_line are include lines, as list gives them.
-- `name` — With read METHOD_DEFINITION, METHOD_BODY, EVENT_BODY, FORM_BODY, FUNCTION_MODULE_SIGNATURE, FUNCTION_MODULE_BODY: the unit's name.
+- `name` — With read METHOD_DEFINITION, METHOD_BODY, EVENT_BODY, FORM_BODY, FUNCTION_MODULE_SIGNATURE, FUNCTION_MODULE_BODY: the unit's name (a function module read of a FUNCTION_MODULE: its object_name, the same name optional here).
 - `occurrence` — With an event read: which block of a repeated event name in its include, from 1, as list gives it.
 - `include` — With an event read: the include list names the event under, for a name found in several includes.
 - `local_class` — With a method read: the local or test class the method belongs to, as list names it; omit for the class's own methods.

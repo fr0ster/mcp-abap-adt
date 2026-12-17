@@ -291,11 +291,11 @@ text says the same thing twice.
 2. **Use cases, grouped like the library**: `mcp-abap://guide/usecase/<group>/<name>`. Each is ready advice for a
    typical task: which library script to start with, how to compose scripts, what to read next with which tools,
    how to shape the answer.
-   - `analytics`: report explanation, `change-impact`, `where-used`.
-   - `development`: `change-activate`, `create-rap`, code execution.
-   - `support`: `debug`, short-dump analysis, `trace-profile`.
+   - `analytics`: `explain-report`, `change-impact`, `where-used`.
+   - `development`: `change-activate`, `create-rap`, `run-class-or-fm`.
+   - `support`: `debug`, `dump-analysis`, `trace-profile`.
    - A use case links to the tool hints and workaround guides it needs; it does not repeat them.
-   - The report explanation use case is written in general terms, with nothing of any one task. The owner's comparison
+   - The `explain-report` use case is written in general terms, with nothing of any one task. The owner's comparison
      task must not be answered by it.
 3. **Guides: hard points and workarounds**: `mcp-abap://guide/workaround/<name>`. These cover what ADT does not
    offer directly but a script can do:

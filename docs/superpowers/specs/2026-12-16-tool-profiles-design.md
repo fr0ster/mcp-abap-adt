@@ -32,8 +32,8 @@ fraction of that list. The owner planned per-use-case tool sets for exactly this
    behind the model ceiling) — never the profile. So a profile has no `script-only-actions`: that list is
    `restrictions`'.
 2. **Shipped profiles are derived, never hand-listed.** For each page in `guides/src/useCases.ts` and
-   `guides/src/workarounds.ts` (names `<group>/<page>`, e.g. report explanation,
-   the former class-enhancement profile), the profile for a set is:
+   `guides/src/workarounds.ts` (names `<group>/<page>`, e.g. `analytics/explain-report`,
+   `workaround/class-enhancement`), the profile for a set is:
    - the tools the page names on that set (`pageTools.ts` links: core names; on compact the tool plus its
      `compactValue` as a `Tool.value` grant, so `HandlerGet.PROG` rather than all of `HandlerGet`);
    - the guide and resource tools (`ReadGuide`, `ListResources`, `ReadResource`, and their compact names);
@@ -58,7 +58,7 @@ fraction of that list. The owner planned per-use-case tool sets for exactly this
 ## Measured by
 
 Matrix 2 gets an arm "use-case profile": core and compact started with the case's profile
-(report explanation for `rfbila00-discovery`, the former class-enhancement profile for `enhancement-graph`),
+(`analytics/explain-report` for `rfbila00-discovery`, `workaround/class-enhancement` for `enhancement-graph`),
 plain prompt, compared with arc-1 and with the tools-only arm.
 
 ## Left to the builder

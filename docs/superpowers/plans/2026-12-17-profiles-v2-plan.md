@@ -23,7 +23,7 @@
 - A step that tells the model to use a tool its profile does not serve (text naming a route without its link).
 - A granted tool that can answer a `run_handle` while the profile lacks the run-result tools.
 - An analytics profile receiving a write through a followed workaround link.
-- Old ids (report explanation, usage listing, development documentation, code execution, short-dump analysis, workaround profile names) left in prompts, `FindTool`'s enum, docs, YAML examples, the bench.
+- Old ids (`explain-report`, `find-usages`, `document-development`, `run-class-or-fm`, `dump-analysis`, workaround profile names) left in prompts, `FindTool`'s enum, docs, YAML examples, the bench.
 - Compact grants as `Tool.value` (never a whole compact tool where the step names one value).
 
 ---
@@ -36,7 +36,7 @@
 
 ### Task 2: Merged and renamed pages
 **Files:** `guides/src/useCases.ts`, `workarounds.ts`, `pageTools.ts`, `prompts.ts`, prompt registration, `FindTool` use-case enum, tests and fixtures.
-- [ ] `understand-development` from report explanation + development documentation (reports, classes, FMs, CDS, RAP; package or transport documentation as a branch); `change-impact` takes usage listing as its list-only branch; `run-code` from code execution + run-sequence; `diagnose-incident` from short-dump analysis + logs; `debug` takes dump reproduction.
+- [ ] `understand-development` from explain-report + document-development (reports, classes, FMs, CDS, RAP; package or transport documentation as a branch); `change-impact` takes find-usages as its list-only branch; `run-code` from run-class-or-fm + run-sequence; `diagnose-incident` from dump-analysis + logs; `debug` takes dump reproduction.
 - [ ] Old ids gone everywhere (grep the repo, docs, YAML examples); prompts follow the new pages.
 - [ ] Re-record renderings, profiles, `guides-on.json`; commit.
 

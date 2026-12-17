@@ -858,8 +858,8 @@ names; no regex; CHANGELOG entries dated; the Task 7 CHANGELOG entry stays as wr
 ### Task 10: The composing analytics scripts
 
 **Files:**
-- Create the composing scripts for report explanation, change impact, usage listing and development
-  documentation under `script-library/scripts/analytics/{core,compact}/`.
+- Create: `script-library/scripts/analytics/core/{explain-report,change-impact,find-usages,document-development}.js`
+  and the same four under `compact/`
 - Modify: `script-library/scripts/analytics/USE.md` (a section per composing script, a composition section naming
   what each runs), `script-library/src/shipped.ts` (regenerated)
 - Test: `script-library/src/__tests__/analyticsUseCases.test.ts` (new; QuickJS runs as `analytics.test.ts` drives
@@ -875,10 +875,10 @@ names; no regex; CHANGELOG entries dated; the Task 7 CHANGELOG entry stays as wr
   `index` filled, and the reads):
   | Script | `@input` (members copied, words included, from the named script's header) | Runs, in order |
   |---|---|---|
-  | report explanation | corpus's `root` (required) | corpus (`root`), call-graph and dependency-graph (`index`) |
+  | `explain-report` | corpus's `root` (required) | corpus (`root`), call-graph and dependency-graph (`index`) |
   | `change-impact` | corpus's `root` (required); impact's `depth` | corpus (`root`), impact (`index`, `depth`) |
-  | usage listing | impact's `targets` (required) | impact (`targets`, `depth: 1`) |
-  | development documentation | development's `packages`, `transports` (`anyOf`, one required) | development, corpus (`development`), call-graph and dependency-graph (`index`) |
+  | `find-usages` | impact's `targets` (required) | impact (`targets`, `depth: 1`) |
+  | `document-development` | development's `packages`, `transports` (`anyOf`, one required) | development, corpus (`development`), call-graph and dependency-graph (`index`) |
   The output names each URI it got (`index_uri`, `overview_uri`, `graph_uri`s, `development_uri`) and the counts of
   the runs it made; no source text.
 
@@ -886,13 +886,13 @@ names; no regex; CHANGELOG entries dated; the Task 7 CHANGELOG entry stays as wr
   are exactly the table's, in order, with the URIs of the previous answers (assert the `script_uri` and `args` of each
   recorded run call); its answer validates against its `@output`; a failed inner run ends the script with that run's
   error named (`error.script` the inner URI); with `nestingDepth: 0` the script is not listed and its catalog
-  section and composition section are absent (Task 9's `@runs`); the compact development documentation answer carries no
+  section and composition section are absent (Task 9's `@runs`); the compact `document-development` answer carries no
   default transports (compact reads no version history: assert `transports` absent from the development run's args).
 - [ ] **Step 2: Run; expect FAIL.** **Step 3: Write the scripts and the `USE.md` sections;** `npm run library:generate`.
 - [ ] **Step 4: Run** `script-library/src/__tests__/` (all); **expect PASS**. `npm run build` clean.
 - [ ] **Step 5: Mutate:** swap the order of two runs in one script (red); drop one `@runs` line (the nesting test red).
   Restore.
-- [ ] **Step 6: Live proof** (bench stand-in or SAP, one run per set): report explanation script on the bench's report case
+- [ ] **Step 6: Live proof** (bench stand-in or SAP, one run per set): `explain-report.js` on the bench's report case
   through `RunScript` / `HandlerScriptRun`: one run, the inner runs in its run tree, the URIs readable. Report the run
   directory.
 - [ ] **Step 7: Docs and commit:** `script-library/README.md` script list, CHANGELOG entry;
@@ -902,7 +902,7 @@ names; no regex; CHANGELOG entries dated; the Task 7 CHANGELOG entry stays as wr
 
 **Files:**
 - Create: `guides/src/prompts.ts` (the table and its renderer), `guides/src/__tests__/promptCatalog.test.ts`
-- Modify: `guides/src/useCases.ts` (the page `where-used` renamed usage listing: name, and every link to it),
+- Modify: `guides/src/useCases.ts` (the page `where-used` renamed `find-usages`: name, and every link to it),
   `guides/src/provider.ts` (`prompts(kit)`), `guides/src/index.ts`, `src/embeddable/BaseMcpServer.ts`
   (`listPromptsOfServedScripts` → `listProvidedPrompts`), `src/lib/prompts/analytics.ts` (keeps only the client words,
   launch, read and explain paragraphs; `ANALYTICS_USE_CASES`, `PARTIAL_ROUTES`, `RouteTool`, `PartialRoute`,
@@ -961,10 +961,10 @@ names; no regex; CHANGELOG entries dated; the Task 7 CHANGELOG entry stays as wr
   never an argument of a tools prompt):
   | Use case | Tools prompt | Scripts prompt |
   |---|---|---|
-  | report explanation | `program` (required) | `root` (required, corpus's words) |
+  | explain-report | `program` (required) | `root` (required, corpus's words) |
   | change-impact | `object` (required), `object_type` (required) | `root` (required), `depth` |
-  | usage listing | `object` (required), `object_type` (required), `part` (a method or routine) | `targets` (required, JSON) |
-  | development documentation | `package` or `transport` (one required, refused `<prompt>: give package or transport.`) | `packages` / `transports` (JSON) |
+  | find-usages | `object` (required), `object_type` (required), `part` (a method or routine) | `targets` (required, JSON) |
+  | document-development | `package` or `transport` (one required, refused `<prompt>: give package or transport.`) | `packages` / `transports` (JSON) |
   | development, support, workaround rows | the page's subject, one argument each, named in the row (`object`, `dump_id`, …) and described in the row | — |
   Implementer: write each development/support/workaround row's argument from its page's first step; the review
   checks each against the page.
@@ -983,8 +983,8 @@ names; no regex; CHANGELOG entries dated; the Task 7 CHANGELOG entry stays as wr
     the four `analytics-*-script` use-case prompts and still the seven per-script prompts.
   - `a tools prompt names model tools only`: on core with `ListTransports` script-only, `analytics-change-impact`'s
     text does not name `ListTransports`.
-  - `a scripts prompt launches one run`: report explanation script prompt's instruction has exactly one step, the
-    run tool with the report explanation script URI; its notes are Task 7's paragraphs for
+  - `a scripts prompt launches one run`: `analytics-explain-report-script`'s instruction has exactly one step, the
+    run tool with `script_uri` `mcp-abap://library/analytics/explain-report.js`; its notes are Task 7's paragraphs for
     each `client`, byte-equal to `launchParagraph(client, stateHandle)` etc.
   - `the four client texts differ only in the launch paragraph` (Task 7's rule, kept for every scripts prompt and
     every per-script prompt).
@@ -997,7 +997,7 @@ names; no regex; CHANGELOG entries dated; the Task 7 CHANGELOG entry stays as wr
   `BaseMcpServer` with the guides provider lists the operations then the provided ones; `guidesSwitch.test.ts`: with
   `--guides off` only the nine operation prompts (decision 10).
 - [ ] **Step 2: Run; expect FAIL.**
-- [ ] **Step 3: Implement** the rename (`where-used` → usage listing, page and links; nothing else of the page
+- [ ] **Step 3: Implement** the rename (`where-used` → `find-usages`, page and links; nothing else of the page
   changes), `prompts.ts`, the provider's `prompts(kit)`, the lib side (`listProvidedPrompts` builds the kit from the
   instance's view and `PromptSource.stateHandle`, re-registers once the view exists as today, after lib's operation
   prompts), and the deletions in `analytics.ts`, `types.ts`, `source.ts`, `prompts.ts`.
@@ -1007,7 +1007,7 @@ names; no regex; CHANGELOG entries dated; the Task 7 CHANGELOG entry stays as wr
 - [ ] **Step 5: Mutate:** drop `{ kind: 'onprem' }` from the `logs` tools row (cloud listing red); evaluate a tools
   row with no caller (the script-only test red); copy `impact`'s `depth` description into `analytics-change-impact`
   (the plain-words test red); register the provided prompts with the guides off (red). Restore.
-- [ ] **Step 6: Commits:** `refactor(guides): the where-used use case is usage listing`,
+- [ ] **Step 6: Commits:** `refactor(guides): the where-used use case is find-usages`,
   `feat(prompts): the catalog — a prompt per use case and subgroup, from the guides`,
   `refactor(prompts): lib keeps the operation prompts and the launch words`.
 
@@ -1019,8 +1019,8 @@ names; no regex; CHANGELOG entries dated; the Task 7 CHANGELOG entry stays as wr
 
 **Interfaces:**
 - Consumes: Task 9's `{ caller }` link; Task 11's scripts rows.
-- Produces: for each analytics follow-up step that needs a tool — report explanation's selection texts and field lists,
-  `change-impact`'s open transports and its source search, the source search for usage listing — a twin step:
+- Produces: for each analytics follow-up step that needs a tool — `explain-report`'s selection texts and field lists,
+  `change-impact`'s open transports and its source search, `find-usages`' source search — a twin step:
   `needs: [{ caller: 'script', link: X }]`, `unless: [{ caller: 'model', link: X }]`, text "…: make these calls inside
   a script of your own (the scripts guide shows how) and return only what the answer needs." with the original
   step's subject; the original step gets `needs`/`see` with `{ caller: 'model', link: X }`. On core and compact (the
@@ -1065,13 +1065,13 @@ names; no regex; CHANGELOG entries dated; the Task 7 CHANGELOG entry stays as wr
   generated page.
 - [ ] **Step 4: Docs:** `GUIDES_AND_LIBRARY.md` (the catalog tree: set → subgroup → group → use case; the names; the
   operations group; what hides a row), CHANGELOG entry (the catalog; the seven per-script prompts lose their partial
-  route; `where-used` → usage listing; lib's `PromptSource.servedScripts`, `AnalyticsScript`, `AnalyticsPromptName`
+  route; `where-used` → `find-usages`; lib's `PromptSource.servedScripts`, `AnalyticsScript`, `AnalyticsPromptName`
   removed, `ResourceProvider.prompts`, `ProviderView.systemKind` added; without the guides only the operation
   prompts).
 - [ ] **Step 5: Commits:** `test(prompts): nothing switched off is shown, over every set and switch`,
   `docs: the prompt catalog`.
 - [ ] **Step 6: Live proof:** one Claude run on core and one Codex run on compact (stdio, SAP), each started by
-  `prompts/get` of report explanation script prompt with its `client`: one run of report explanation script, the stored
+  `prompts/get` of `analytics-explain-report-script` with its `client`: one run of `explain-report.js`, the stored
   resources read, the answer given. Report the run directories.
 
 ### Task 14: Proof and the release gate
@@ -1104,7 +1104,7 @@ names; no regex; CHANGELOG entries dated; the Task 7 CHANGELOG entry stays as wr
   agent on the modern era, every tool working, results no worse than 26.5. It gets two more comparisons besides
   arc-1:
   - **Use-case prompt vs plain request:** the same case started once by the use-case scripts prompt of Task 11
-    (`prompts/get` with the agent's `client` value: report explanation script prompt for `rfbila00-discovery`; for
+    (`prompts/get` with the agent's `client` value: `analytics-explain-report-script` for `rfbila00-discovery`; for
     `enhancement-graph` the use case its case file names, recorded in the run metadata) and once by the plain case
     prompt.
   - **Guides on vs off:** the same case with `--guides off`.

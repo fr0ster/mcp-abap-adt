@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Profile names of shipped profiles: `<group>/<page>` for every page of `guides/src/useCases.ts` and `guides/src/workarounds.ts` (report explanation, …, the former class-enhancement profile).
+- Profile names of shipped profiles: `<group>/<page>` for every page of `guides/src/useCases.ts` and `guides/src/workarounds.ts` (`analytics/explain-report`, …, `workaround/class-enhancement`).
 - Grammar of a profile's lists = the grammar of `restrictions.allow-actions` / `deny-actions` / `script-only-actions` (ACCESS_RESTRICTIONS.md), nothing new.
 - Selection: CLI `--profile <name>`, env `MCP_PROFILE`, YAML `profile: <name>`, lib option on HandlerExporter (not EmbeddableMcpServer). Custom: YAML `profiles: { <name>: { allow-actions, deny-actions, script-only-actions } }`. Every option has its YAML row (`yamlConfigRows.test.ts`).
 - A profile only narrows; `restrictions` (actions, packages, requests, tables) still apply.
@@ -55,7 +55,7 @@
 
 **Files:** where restrictions decide registration (the access-restriction evaluation used at tool registration), `src/lib/prompts/register.ts` / the guides prompt provider; tests: served-surface tests (`servedSurface.ts` helper), prompts list tests.
 
-- [ ] Tests (stdio and HTTP): `--profile report explanation` on core lists exactly the derived tools; on compact `HandlerGet` accepts only the page's values; with `restrictions.deny-actions` naming one of them it is gone (intersection); tools/list size drops (assert the count, not bytes); prompts/list holds only that page's prompts (+ operations prompts with `--tool-prompts on`).
+- [ ] Tests (stdio and HTTP): `--profile analytics/explain-report` on core lists exactly the derived tools; on compact `HandlerGet` accepts only the page's values; with `restrictions.deny-actions` naming one of them it is gone (intersection); tools/list size drops (assert the count, not bytes); prompts/list holds only that page's prompts (+ operations prompts with `--tool-prompts on`).
 - [ ] Implement as set ∩ profile, then `restrictions` unchanged; break the intersection once (union) and see the test red; restore; commit.
 
 ### Task 4: Docs
@@ -66,6 +66,6 @@
 
 ### Task 5: Bench arm "use-case profile"
 
-**Files:** bench repo (local commits only): runner option `--profile`, recorded in run metadata; plan rows for core and compact × claude/codex/agy × 2 cases × 2 reps with the case's profile (report explanation, the former class-enhancement profile). Owner rule: no run both writes and runs a script — so two sub-arms: plain prompt with the script-run tool denied (tools only), and the case's library script by prompt start (claude now; codex/agy once the staged workaround scripts land). A control group with the profile and the script-run tool allowed (model writes and runs scripts) is reported apart.
+**Files:** bench repo (local commits only): runner option `--profile`, recorded in run metadata; plan rows for core and compact × claude/codex/agy × 2 cases × 2 reps with the case's profile (`analytics/explain-report`, `workaround/class-enhancement`). Owner rule: no run both writes and runs a script — so two sub-arms: plain prompt with the script-run tool denied (tools only), and the case's library script by prompt start (claude now; codex/agy once the staged workaround scripts land). A control group with the profile and the script-run tool allowed (model writes and runs scripts) is reported apart.
 
 - [ ] Reinstall the bench from the branch head; run one smoke run per set; commit the runner change. The arm's full runs join matrix 2.

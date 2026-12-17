@@ -1022,22 +1022,24 @@ operations (lib, every registration)    create, get, update, delete, activate, c
                                         unit_test, where_used, transport
 core | compact
 ├─ tools        <group>-<page>          core and compact; none on tiny
-│  ├─ analytics    understand-development, change-impact
-│  ├─ development  change-activate, create-rap, run-code
+│  ├─ analytics    understand-development, change-impact, data-and-customizing,
+│  │               authorization-analysis, quality-and-readiness
+│  ├─ development  change-activate, create-rap, run-code, prepare-transport
 │  ├─ support      debug, diagnose-incident, trace-profile
 │  └─ workaround   helper-class, run-sequence, customizing, logs, texts,
-│                  field-catalog, transport-keys, version-history
+│                  field-catalog, transport-keys, version-history, class-enhancement
 └─ scripts      <group>-<page>-script   core, compact and tiny
    ├─ analytics    understand-development, change-impact
    │               (each its composing script), and the seven per-script prompts
    │               analytics-corpus, -impact, -development, -call-graph,
    │               -dependency-graph, -excerpt, -classes (one run of that script)
    ├─ support      script-generation (the model's own scripts: the page's steps)
-   └─ workaround   logs, texts, field-catalog, transport-keys, version-history
+   └─ workaround   logs, texts, field-catalog, transport-keys, version-history,
+                   class-enhancement
 ```
 
-Full core and full compact, on `onprem` with the library and a nesting depth of 1, list 33 catalog prompts
-(17 tools, 16 scripts); tiny lists the 16 scripts prompts. The names: the group as a prefix, the
+Full core and full compact, on `onprem` with the library and a nesting depth of 1, list 37 catalog prompts
+(21 tools, 16 scripts); tiny lists the 16 scripts prompts. The names: the group as a prefix, the
 guide page's name, `-script` for the scripts subgroup — one name across guides, library and
 prompts. The usage-list branch of `analytics/change-impact` is separate from the `where_used` operation. The seven per-script prompts
 keep the name of their script. Development and support have no library script, and neither have the

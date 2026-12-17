@@ -1350,18 +1350,20 @@ describe('UseProfile on every Streamable HTTP set: the long session’s', () => 
         });
         assert.notEqual(switched.isError, true, textOf(switched));
         const answer = SwitchAnswer.parse(JSON.parse(textOf(switched)));
+        const inA = await httpTools(server.url, a);
+        const switchedNames = inA.map((tool) => tool.name);
         // On HTTP the words say the client's own list stays the start's;
-        // the script route only where the model has a run tool.
-        const runTool = listed.includes('RunScript')
+        // the script route only where the switched profile serves a run tool.
+        const runTool = switchedNames.includes('RunScript')
           ? 'RunScript'
-          : listed.includes('HandlerScriptRun')
+          : switchedNames.includes('HandlerScriptRun')
             ? 'HandlerScriptRun'
             : undefined;
         assert.equal(
           answer.if_not_offered,
           notReloadedWords(target, {
             runTool,
-            findTool: listed.includes('FindTool'),
+            findTool: switchedNames.includes('FindTool'),
             longSession: true,
           }),
         );
@@ -1397,11 +1399,7 @@ describe('UseProfile on every Streamable HTTP set: the long session’s', () => 
           ),
           choose,
         );
-        const inA = await httpTools(server.url, a);
-        assert.deepEqual(
-          [...answer.tools].sort(),
-          inA.map((tool) => tool.name).sort(),
-        );
+        assert.deepEqual([...answer.tools].sort(), switchedNames.sort());
         // What a start with that profile serves, tool for tool.
         const profiled = await httpStart(set, [`--profile=${target}`]);
         try {

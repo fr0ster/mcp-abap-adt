@@ -41,7 +41,7 @@
  *
  * Plus everything on is shown (spec §6.1): full core and full compact,
  * onprem, library and guides on, `nestingDepth` 1 → their 37 rows; tiny its
- * 17; and with the guides off no prompt, or the operation prompts alone
+ * 16; and with the guides off no prompt, or the operation prompts alone
  * with `--tool-prompts=on`.
  *
  * Runs in the unit suite: nothing leaves the process.

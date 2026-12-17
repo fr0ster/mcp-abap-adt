@@ -485,12 +485,14 @@ export const USE_CASES: readonly UseCase[] = [
         needs: [{ tool: TABLE_READ }],
       },
       {
-        text: 'For field offsets, labels, check tables or fixed values still missing after the dictionary reads, the field-catalog workaround documents how to obtain them in a session with helper-class tools.',
+        text: 'For field offsets, labels, check tables or fixed values still missing after the dictionary reads, follow the field-catalog workaround in a script. The script creates, activates and deletes a helper class on the SAP system.',
         needs: [FIELD_CATALOG],
+        inScript: true,
       },
       {
-        text: 'For settings computed by standard logic, the customizing workaround documents how to obtain values such as factory-calendar dates and number range levels in a session with helper-class tools.',
+        text: 'For settings computed by standard logic, such as factory-calendar dates and number range levels, follow the customizing workaround in a script. The script creates, activates and deletes a helper class on the SAP system.',
         needs: [CUSTOMIZING, { kind: 'onprem' }],
+        inScript: true,
       },
     ],
     answer:
@@ -516,7 +518,7 @@ export const USE_CASES: readonly UseCase[] = [
         ],
       },
       {
-        text: 'Use where-used with object type `AUTH` for each authorization object. Check which object types the search covered. For one using object, request its usage lines with `in_object` where SAP serves them.',
+        text: 'Use where-used on an authorization field (`AUTH`) to find code that uses the field. Check which object types the search covered. For one using object, request its usage lines with `in_object` where SAP serves them.',
         needs: [WHERE_USED],
       },
       {
@@ -528,7 +530,7 @@ export const USE_CASES: readonly UseCase[] = [
         needs: [VERSIONS, VERSION_SOURCE],
       },
       {
-        text: 'The server cannot read user roles or their assignments. To confirm effective access, obtain the relevant role authorizations and assignments from an administrator, plus a test or authorization trace for the same user, client, entry point, operation and business values. Ask for the active DCL source if its rules could not be verified.',
+        text: 'No tool of this server reads user roles or assignments directly. Where data tools are served, they may be able to read tables such as `AGR_USERS`. To confirm effective access, obtain the relevant role authorizations and assignments from an administrator, plus a test or authorization trace for the same user, client, entry point, operation and business values. Ask for the active DCL source if its rules could not be verified.',
         facts: true,
       },
     ],

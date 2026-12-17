@@ -88,9 +88,9 @@ const CLIENT_HINTS = [
     title: 'Codex',
     description: 'Command wait time, MCP tool timeout and profile switches.',
     paragraphs: [
-      'For long commands and tool calls, use `yield_time_ms: 60000` where the tool offers that parameter.',
+      'For long commands, use `yield_time_ms: 60000` in Codex command tools that offer the parameter.',
       'For slow MCP calls, set `tool_timeout_sec` in the server’s `[mcp_servers.<name>]` table in `config.toml`. The value is in seconds.',
-      'In the stdio test with Codex 0.177.4, `features.mcp_tool_list_changed = true` in `config.toml` and `--protocol legacy` on the server let Codex refresh its tool list after a profile switch. On Streamable HTTP, start the server with `--profile <name>` to set the tool list Codex sees.',
+      'In the stdio test with Codex 0.177.4, `features.mcp_tool_list_changed = true` in `config.toml` and `--protocol legacy` on the server let Codex refresh its tool list after a profile switch. The feature flag is under development and off by default. On Streamable HTTP, start the server with `--profile <name>` to set the tool list Codex sees.',
     ],
   },
   {
@@ -99,7 +99,7 @@ const CLIENT_HINTS = [
     description: 'Structured content and keeping answers in context.',
     paragraphs: [
       'Claude Code uses `structuredContent` when the server sends it. In the benchmark, large answers were dropped from the model’s context and replaced by file references the model could not open in that setup.',
-      'Keep foreground text results under about 51 KB for ASCII. Claude Code documents a 50,000-character threshold for saving these results to a file. Prefer `detail: "terse"` where supported and read one source unit or a small line range at a time.',
+      'By default, Claude Code drops successful foreground text answers longer than 50,000 characters from the conversation and replaces them with a file reference. Prefer `detail: "terse"` where supported and read one source unit or a small line range at a time. [Claude Code MCP output limits](https://code.claude.com/docs/en/mcp#mcp-output-limits-and-warnings).',
     ],
   },
   {

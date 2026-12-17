@@ -206,6 +206,25 @@ describe('an allow list', () => {
   });
 });
 
+describe('authorization analysis', () => {
+  it('finds authorization objects in source and uses AUTH where-used for fields', async () => {
+    const page = textOf(
+      await core({ allowed: ['SearchSource', 'GetWhereUsed'] }),
+      'usecase/analytics/authorization-analysis',
+    );
+    const steps = page.split('\n');
+    const source = steps.find((line) => line.startsWith('1. '));
+    const whereUsed = steps.find((line) => line.startsWith('2. '));
+    assert.ok(
+      source?.includes('`AUTHORITY-CHECK` and the authorization object name'),
+    );
+    assert.ok(source?.includes('`SearchSource`'));
+    assert.ok(whereUsed?.includes('authorization field (`AUTH`)'));
+    assert.ok(whereUsed?.includes('code that uses the field'));
+    assert.ok(whereUsed?.includes('`GetWhereUsed`'));
+  });
+});
+
 describe('the SQL read', () => {
   it('is named in the data hints only where it is served', async () => {
     assert.ok(textOf(await core(), 'tools/ddic').includes('ABAP SQL SELECT'));

@@ -20,11 +20,12 @@
  * - `RuntimeListFeeds` and `HandlerDumpList` serve dumps, system messages
  *   and SAP Gateway errors; the compact activation takes a list.
  *
- * - the granular reads list a class's own methods (`CLAS/OM`) and a
- *   program's events and forms by name with their include and lines, no
- *   source, and read one unit by name, its range in the include's
- *   numbering; a local class's methods (`CLAS/OLD`) are neither listed nor
- *   read by them.
+ * - the granular reads list a class's methods — its own (`CLAS/OM`) and
+ *   its local and test classes' (`CLAS/OLD`), by class — and a program's
+ *   events and forms by name with their include and lines, no source, and
+ *   read one unit by name (a local class's method with `local_class`), its
+ *   range in the include's numbering; an interface method's declaration is
+ *   read from the interface.
  *
  * A line names other tools only through `names`: it is shown only where
  * every one of them is served (and, with `property`, where the tool's
@@ -113,18 +114,17 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
   },
   // Core: the granular reads.
   ListClassMethods: {
-    text: 'Answers the class’s own methods by name with the lines of their declaration and implementation, no source: a line per method. An interface’s method the class implements (`IF~M`) has its implementation line alone: its declaration is in the interface. Its local classes’ methods are not listed: the outline names them, `GetSourcePart` reads them by address.',
-    names: ['GetObjectOutline', 'GetSourcePart'],
+    text: 'Answers the methods by class — the class’s own, then each local and test class with its includes — by name with the lines of their declaration and implementation, no source: a line per method. An interface’s method the class implements (`IF~M`) has its implementation line alone: its declaration is in the interface.',
   },
   GetClassDefinition: {
     text: 'Answers the definition part alone, no method implementation: as large as that part; `start_line` and `end_line` answer those lines alone.',
     property: 'start_line',
   },
   GetMethodSignature: {
-    text: 'Answers one method’s declaration alone, from the class itself: a few lines. An interface’s method the class implements (`IF~M`) is declared in the interface: read the interface.',
+    text: 'Answers one method’s declaration alone: a few lines; a local or test class’s method with `local_class`, the class the method list names. An interface’s method the class implements (`IF~M`) is declared in the interface, and its declaration is read there.',
   },
   GetMethodBody: {
-    text: 'Answers one method of the class itself, METHOD to ENDMETHOD: as large as it; `start_line` and `end_line`, in the include’s lines as the method list gives them, answer those lines alone.',
+    text: 'Answers one method, METHOD to ENDMETHOD: as large as it; a local or test class’s method with `local_class`, the class the method list names; `start_line` and `end_line`, in the include’s lines as the method list gives them, answer those lines alone.',
     property: 'start_line',
   },
   GetProgramMain: {
@@ -260,7 +260,7 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
   'function:HandlerGet': WHOLE_BESIDE_PARTIAL,
   HandlerGetPartial: PARTIAL,
   'class-interface:HandlerGetPartial': {
-    text: `${PARTIAL.text} \`list\` \`METHODS\` answers the class’s own methods by name with the lines of their definition and implementation, no source: a line per method; an interface’s method the class implements (\`IF~M\`) has its implementation line alone, its declaration being in the interface. \`read\` answers one unit alone, as large as it: \`CLASS_DEFINITION\` the definition part; with \`name\`, \`METHOD_DEFINITION\` a method’s declaration, \`METHOD_BODY\` its implementation, a range of it in the include’s lines the list gives. A local class’s methods are not listed: the index view names them, and a part read takes their address, their class as \`scope\`.`,
+    text: `${PARTIAL.text} \`list\` \`METHODS\` answers the methods by class — the class’s own, then each local and test class with its includes — by name with the lines of their definition and implementation, no source: a line per method; an interface’s method the class implements (\`IF~M\`) has its implementation line alone, and \`METHOD_DEFINITION\` reads its declaration from the interface. \`read\` answers one unit alone, as large as it: \`CLASS_DEFINITION\` the definition part; with \`name\`, \`METHOD_DEFINITION\` a method’s declaration, \`METHOD_BODY\` its implementation, a range of it in the include’s lines the list gives; a local or test class’s method with \`local_class\`.`,
     property: 'view',
     fieldValues: [
       { field: 'list', values: ['METHODS'] },

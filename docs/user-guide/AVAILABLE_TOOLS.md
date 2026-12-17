@@ -1998,6 +1998,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 **Parameters:**
 - `class_name` (string, required) - Class name.
+- `detail` (string, optional (default: terse), one of: `terse`, `full`) - "terse" (default) identifiers and summaries; "full" whole answer.
 - `end_line` (integer, optional) - Inclusive last line to read, inside the unit, in the same numbering.
 - `start_line` (integer, optional) - First line to read, inside the unit, in the numbering of the answer's first_line and last_line (the include's).
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
@@ -2011,6 +2012,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Source:** `src/handlers/source/readonly/handleGetEventBody.ts`
 
 **Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `full`) - "terse" (default) identifiers and summaries; "full" whole answer.
 - `end_line` (integer, optional) - Inclusive last line to read, inside the unit, in the same numbering.
 - `event_name` (string, required) - Event name as the event list gives it.
 - `include` (string, optional) - The include the event list names, for an event name found in several includes.
@@ -2028,6 +2030,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Source:** `src/handlers/source/readonly/handleGetFormBody.ts`
 
 **Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `full`) - "terse" (default) identifiers and summaries; "full" whole answer.
 - `end_line` (integer, optional) - Inclusive last line to read, inside the unit, in the same numbering.
 - `form_name` (string, required) - Form name.
 - `program_name` (string, required) - Program name.
@@ -2043,6 +2046,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Source:** `src/handlers/source/readonly/handleGetFunctionModuleBody.ts`
 
 **Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `full`) - "terse" (default) identifiers and summaries; "full" whole answer.
 - `end_line` (integer, optional) - Inclusive last line to read, inside the unit, in the same numbering.
 - `function_group_name` (string, optional) - Its function group; without it, the group the repository search names.
 - `function_module_name` (string, required) - Function module name.
@@ -2058,6 +2062,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Source:** `src/handlers/source/readonly/handleGetFunctionModuleSignature.ts`
 
 **Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `full`) - "terse" (default) identifiers and summaries; "full" whole answer.
 - `function_group_name` (string, optional) - Its function group; without it, the group the repository search names.
 - `function_module_name` (string, required) - Function module name.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
@@ -2072,7 +2077,9 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 **Parameters:**
 - `class_name` (string, required) - Class name.
+- `detail` (string, optional (default: terse), one of: `terse`, `full`) - "terse" (default) identifiers and summaries; "full" whole answer.
 - `end_line` (integer, optional) - Inclusive last line to read, inside the unit, in the same numbering.
+- `local_class` (string, optional) - The local or test class the method belongs to, as the method list names it; omit for the class's own methods.
 - `method_name` (string, required) - Method name, as the method list gives it.
 - `start_line` (integer, optional) - First line to read, inside the unit, in the numbering of the answer's first_line and last_line (the include's).
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
@@ -2087,6 +2094,8 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 **Parameters:**
 - `class_name` (string, required) - Class name.
+- `detail` (string, optional (default: terse), one of: `terse`, `full`) - "terse" (default) identifiers and summaries; "full" whole answer.
+- `local_class` (string, optional) - The local or test class the method belongs to, as the method list names it; omit for the class's own methods.
 - `method_name` (string, required) - Method name, as the method list gives it.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
 
@@ -2099,6 +2108,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Source:** `src/handlers/source/readonly/handleGetProgramMain.ts`
 
 **Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `full`) - "terse" (default) identifiers and summaries; "full" whole answer.
 - `end_line` (integer, optional) - Inclusive last line to read, inside the unit, in the same numbering.
 - `program_name` (string, required) - Program name.
 - `start_line` (integer, optional) - First line to read, inside the unit, in the numbering of the answer's first_line and last_line (the include's).
@@ -2115,6 +2125,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Structured answer:** `data.object`, `version`, `parts` and `errors` retain the root and per-target results. Pass an outline's exact ref or address (one per target); each entry carries `target_index` (zero-based) and a `kind`. A `part` entry has address, `include`, inclusive one-based absolute bounds, `text`, `line_count` (the element's lines, not the include's), `source_hash` (SHA-256), `shares`, optional `etag` and optional `header`. An `expanded` entry has `address`, `header`, `complete` and `segments`. Relative `start_line`/`end_line` are separate from absolute bounds. Per-target errors preserve indices; failures do not produce synthetic parts. An `expanded` entry is a handler crossing `INCLUDE`, read on the active version with no line range; each segment is of kind `source` or `gap`.
 
 **Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `full`) - "terse" (default) identifiers and summaries; "full" whole answer.
 - `end_line` (integer, optional) - Inclusive last element-relative line.
 - `function_group` (string, optional) - The function group of a FUGR/FF; without it, the group the repository search names.
 - `object_name` (string, required)
@@ -2127,7 +2138,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="listclassmethods-read-only-source"></a>
 #### ListClassMethods (Read-Only / Source)
-**Description:** [read-only] Lists the methods of a class (CLAS) and where each is declared and implemented.
+**Description:** [read-only] Lists the methods of a class (CLAS) and of its local and test classes, and where each is declared and implemented.
 
 **Source:** `src/handlers/source/readonly/handleListClassMethods.ts`
 

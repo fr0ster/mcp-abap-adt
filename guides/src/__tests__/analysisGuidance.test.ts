@@ -405,7 +405,7 @@ describe('the granular reads (owner, 2026-12-17)', () => {
     }
   });
 
-  it('the hints say what each granular read answers and how large, and where a local class’s methods are read', async () => {
+  it('the hints say what each granular read answers and how large, and how a local or test class’s methods are read', async () => {
     const view = await viewOf(fullToolSet);
     const lineOf = (text: string, tool: string) =>
       text.split('\n').find((line) => line.startsWith(`- **${tool}** — `)) ??
@@ -418,9 +418,14 @@ describe('the granular reads (owner, 2026-12-17)', () => {
     assert.ok(methods.includes('no source: a line per method'), methods);
     assert.ok(methods.includes('`IF~M`'), methods);
     assert.ok(
-      lineOf(classHint, 'GetMethodSignature').includes('read the interface'),
+      lineOf(classHint, 'GetMethodSignature').includes(
+        'its declaration is read there',
+      ),
     );
-    assert.ok(methods.includes('local classes’ methods'), methods);
+    // The fix wave (2026-12-17): the list holds the local and test classes'
+    // methods, read with local_class.
+    assert.ok(methods.includes('each local and test class'), methods);
+    assert.ok(lineOf(classHint, 'GetMethodBody').includes('`local_class`'));
     assert.ok(lineOf(classHint, 'GetMethodBody').includes('as large as it'));
     const program = textOf(alone, view, 'tools/program-include');
     for (const tool of ['ListProgramEvents', 'ListProgramForms']) {
@@ -443,7 +448,7 @@ describe('the granular reads (owner, 2026-12-17)', () => {
     const view = await viewOf(compactSet);
     const classHint = textOf(alone, view, 'tools/class-interface');
     assert.ok(classHint.includes('`list` `METHODS`'), classHint);
-    assert.ok(classHint.includes('their class as `scope`'), classHint);
+    assert.ok(classHint.includes('with `local_class`'), classHint);
     assert.ok(
       classHint.includes(
         "- By name: `HandlerGetPartial({ object_type: 'CLASS', object_name: 'ZCL_DEMO', list: 'METHODS' })`",

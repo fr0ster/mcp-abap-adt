@@ -138,6 +138,7 @@ per request.
 - `targets` — Element addresses, each the element's type and name (a form PROG/PU, a method CLAS/OM, a function module FUGR/FF, …), or outline refs (copy refs verbatim); omit targets to browse the outline, omit view, filters and pagination with targets, and select one target for a range.
 - `start_line` — First line to read: with targets counted from the element (1 its first line); with read the include line, as list and the answer's first_line give it.
 - `end_line` — Inclusive last line to read, in the numbering start_line uses.
+- `detail` — "terse" (default) identifiers and summaries; "full" whole answer.
 - `element_types` — Index or parts view: keep these ADT element types.
 - `element_name` — Index or parts view: exact element name or a * mask, case ignored.
 - `parent` — Index or parts view: keep children of this enclosing element name, case ignored.
@@ -148,6 +149,7 @@ per request.
 - `name` — With read METHOD_DEFINITION, METHOD_BODY, EVENT_BODY, FORM_BODY, FUNCTION_MODULE_SIGNATURE, FUNCTION_MODULE_BODY: the unit's name.
 - `occurrence` — With an event read: which block of a repeated event name in its include, from 1, as list gives it.
 - `include` — With an event read: the include list names the event under, for a name found in several includes.
+- `local_class` — With a method read: the local or test class the method belongs to, as list names it; omit for the class's own methods.
 - `list` — Unit names with their include and first and last line: METHODS of a CLASS; EVENTS of a PROGRAM; FORMS of a PROGRAM.
 
 ### HandlerSystem

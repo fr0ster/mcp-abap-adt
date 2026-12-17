@@ -47,15 +47,17 @@ smallest route (26.6.0). Each list answers names grouped by include, each
 with its first and last line — no `ref`, no address, no interface text, a
 few hundred bytes for a large report:
 
-- `ListClassMethods` — each method once, the lines of its declaration and of
-  its implementation (from the class's outline alone);
+- `ListClassMethods` — the methods by class: the class's own, then each
+  local and test class with its includes; each method once, the lines of its
+  declaration and of its implementation (from the class's outline alone);
 - `ListProgramEvents` — each event block, a repeated name with its
   `occurrence`, an abbreviated name with the `header` it stands for; `ListProgramForms` — each form.
 
-Each unit read answers as `GetSourcePart` answers one part (its include,
-lines, `source_hash` and `etag`, so `UpdateSourcePart` can follow), and an
-unknown name answers `not_found`: `GetClassDefinition`,
-`GetMethodSignature`, `GetMethodBody`; `GetProgramMain` (the main source as
+Each unit read answers as `GetSourcePart` answers one part, and an unknown
+name answers `not_found`: `GetClassDefinition`, `GetMethodSignature`,
+`GetMethodBody` (a local or test class's method with `local_class`; an
+interface method's `GetMethodSignature`, `IF~M`, reads its declaration from
+the interface); `GetProgramMain` (the main source as
 SAP holds it, its `INCLUDE` statements unexpanded); `GetEventBody` (with
 `occurrence`, and `include` for a name in several includes), `GetFormBody`;
 `GetFunctionModuleSignature` (the `FUNCTION` statement with its parameters,
@@ -71,6 +73,27 @@ On compact, `HandlerGetPartial` serves the same: `read` (`CLASS_DEFINITION`,
 (`METHODS`, `EVENTS`, `FORMS`), each answering what its core tool answers.
 With `read`, `start_line` and `end_line` are include lines; with `targets`
 they count from the element.
+
+### What a part read answers: `detail`
+
+`GetSourcePart`, the unit reads and compact `HandlerGetPartial` (`targets`,
+`read`) take `detail`. At `terse`, the default, a part is one head line, then
+its lines as SAP holds them (LF line ends):
+
+```text
+# CLAS/OM PUB /sap/bc/adt/oo/classes/zcl_demo/source/main 10-13 source_hash 3f…
+  METHOD pub.
+  …
+```
+
+— its type and name (an event's `occurrence`), its include, its lines (`of`
+the unit's line count when a range was read), and the include's
+`source_hash`, which a partial update takes with the include (it takes no
+`etag`); `shares` only when the part shares a line or a statement. An
+expanded handler is its head, then each segment's include and lines (`##`);
+a target's refusal is its own `# target <n> refused <code>: …` line.
+`full` answers the JSON answer (address, `etag`, `line_count`, version,
+object) with its typed record, which scripts read.
 
 ## Compact tools
 

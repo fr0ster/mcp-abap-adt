@@ -1489,6 +1489,10 @@ source_parts_read:
         # A function group whose first include is used in several main
         # programs (its outline read from the group's TOP include).
         shared_include_function_group_name: ""
+        # A class with local or test classes (their methods read with local_class).
+        local_classes_class_name: ""
+        # A class implementing a global interface (IF~M read from the interface).
+        interface_methods_class_name: ""
         # A program with one event's handler twice, and that event's name.
         events_program_name: ""
         repeated_event: ""

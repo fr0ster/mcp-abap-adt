@@ -15,9 +15,10 @@
  * - a function module (`function_group_name`, `function_module_name`): its
  *   signature inside its body.
  *
- * - the class's local or test class methods (when it has some) read with
- *   `local_class`, and an interface method's signature read from its
- *   interface (when the class implements one);
+ * - a class with local or test classes (`local_classes_class_name`): a
+ *   method of one read with `local_class`; a class implementing a global
+ *   interface (`interface_methods_class_name`): an interface method's
+ *   signature read from the interface;
  * - a method body at the default detail (terse): its head line, then the
  *   lines the list gave;
  * - a function group whose first include is shared by several main
@@ -262,9 +263,9 @@ liveSuite(['onprem', 'cloud'], 'The granular reads', () => {
   });
 
   it("a local or test class's method by local_class, at the lines the list gave", async () => {
-    const cls = configured('class_name');
+    const cls = configured('local_classes_class_name');
     if (cls === '') {
-      skipRunningTest('source_parts_read names no class_name');
+      skipRunningTest('source_parts_read names no local_classes_class_name');
       return;
     }
     const methods = await liveCall('ListClassMethods', { class_name: cls });
@@ -273,10 +274,10 @@ liveSuite(['onprem', 'cloud'], 'The granular reads', () => {
         each.owner !== cls &&
         Array.isArray(member(each.unit, 'implementation')),
     );
-    if (local === undefined) {
-      skipRunningTest(`${cls} lists no local or test class method`);
-      return;
-    }
+    assert.ok(
+      local !== undefined,
+      `${cls} lists no local or test class method`,
+    );
     const read = await liveCall('GetMethodBody', {
       detail: 'full',
       class_name: cls,
@@ -290,19 +291,18 @@ liveSuite(['onprem', 'cloud'], 'The granular reads', () => {
   });
 
   it("an interface method's signature, read from the interface that declares it", async () => {
-    const cls = configured('class_name');
+    const cls = configured('interface_methods_class_name');
     if (cls === '') {
-      skipRunningTest('source_parts_read names no class_name');
+      skipRunningTest(
+        'source_parts_read names no interface_methods_class_name',
+      );
       return;
     }
     const methods = await liveCall('ListClassMethods', { class_name: cls });
     const implemented = methodsOf(succeeded('ListClassMethods', methods)).find(
       (each) => String(member(each.unit, 'name')).includes('~'),
     );
-    if (implemented === undefined) {
-      skipRunningTest(`${cls} lists no interface method`);
-      return;
-    }
+    assert.ok(implemented !== undefined, `${cls} lists no interface method`);
     const read = await liveCall('GetMethodSignature', {
       detail: 'full',
       class_name: cls,

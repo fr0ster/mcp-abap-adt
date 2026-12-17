@@ -105,6 +105,18 @@ const CASES: readonly [string, ToolArgs, string, ToolArgs][] = [
     { function_module_name: 'z_fg_run', function_group_name: 'zfg' },
   ],
   [
+    'read FUNCTION_MODULE_BODY of a module, its own name given again as name',
+    {
+      object_type: 'FUNCTION_MODULE',
+      object_name: 'z_fg_run',
+      function_group_name: 'zfg',
+      read: 'FUNCTION_MODULE_BODY',
+      name: 'Z_FG_RUN',
+    },
+    'GetFunctionModuleBody',
+    { function_module_name: 'z_fg_run', function_group_name: 'zfg' },
+  ],
+  [
     'read FUNCTION_MODULE_BODY of a group, the module by name',
     {
       object_type: 'FUNCTION_GROUP',
@@ -202,6 +214,15 @@ describe('compact HandlerGetPartial read and list: refused by the schema, nothin
       { ...CLASS, read: 'METHOD_DEFINITION', name: 'PUB', start_line: 3 },
     ],
     ['a name without read', { ...PROGRAM, name: 'CALC' }],
+    [
+      'a module read naming another module',
+      {
+        object_type: 'FUNCTION_MODULE',
+        object_name: 'z_fg_run',
+        read: 'FUNCTION_MODULE_BODY',
+        name: 'Z_OTHER',
+      },
+    ],
     [
       'a local_class outside a method read',
       { ...PROGRAM, read: 'FORM_BODY', name: 'CALC', local_class: 'X' },

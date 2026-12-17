@@ -222,7 +222,7 @@ function granularFields(kept: readonly string[]) {
     name: nonBlankText('name must not be blank').describe(
       named.length === 0
         ? "With read: the unit's name."
-        : `With read ${named.join(', ')}: the unit's name.`,
+        : `With read ${named.join(', ')}: the unit's name${kept.includes('FUNCTION_MODULE') && named.some((read) => PARTIAL_READS[read].name === 'group') ? ' (a function module read of a FUNCTION_MODULE: its object_name, the same name optional here)' : ''}.`,
     ),
     occurrence: z
       .number()
@@ -258,6 +258,7 @@ function granularFields(kept: readonly string[]) {
 /** What a call of `HandlerGetPartial` with `read` or `list` must not combine, in words; nothing when it combines nothing it must not. */
 function granularRefusals(args: {
   object_type: string;
+  object_name: string;
   read?: PartialRead | undefined;
   list?: PartialList | undefined;
   name?: string | undefined;
@@ -301,10 +302,23 @@ function granularRefusals(args: {
     const named =
       row.name === 'required' ||
       (row.name === 'group' && args.object_type === 'FUNCTION_GROUP');
+    // A function module read by itself is named by object_name; the same
+    // name given again as name is the natural call (measured: models send
+    // it), so it is taken — another name is refused.
+    const moduleNamedTwice =
+      row.name === 'group' &&
+      args.object_type === 'FUNCTION_MODULE' &&
+      args.name !== undefined &&
+      args.name.trim().toUpperCase() === args.object_name.trim().toUpperCase();
     if (named && args.name === undefined)
       refusals.push([`read ${read} needs name`, 'name']);
-    if (!named && args.name !== undefined)
-      refusals.push([`read ${read} takes no name`, 'name']);
+    if (!named && args.name !== undefined && !moduleNamedTwice)
+      refusals.push([
+        row.name === 'group' && args.object_type === 'FUNCTION_MODULE'
+          ? `read ${read} of a FUNCTION_MODULE reads object_name; name, when given, must be the same module`
+          : `read ${read} takes no name`,
+        'name',
+      ]);
     if (args.occurrence !== undefined && read !== 'EVENT_BODY')
       refusals.push(['occurrence applies to read EVENT_BODY', 'occurrence']);
     if (args.include !== undefined && read !== 'EVENT_BODY')

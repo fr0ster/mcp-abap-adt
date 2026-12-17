@@ -2442,7 +2442,7 @@ if (args.root !== undefined) {
   corpus = args.name ?? \`DEVC \${pkg}\`;
   const contents = await call(
     'GetPackageContents',
-    { package_name: pkg, include_subpackages: args.subpackages === true, detail: 'medium' },
+    { package_name: pkg, include_subpackages: args.subpackages === true, detail: 'full' },
     0,
   );
   const seen = new Set();
@@ -3708,7 +3708,7 @@ async function listEnhancements(readNames, known) {
       try {
         const contents = await call(
         'GetPackageContents',
-        { package_names: [...development.packages], detail: 'medium' },
+        { package_names: [...development.packages], detail: 'full' },
           0,
         );
         for (const listing of contents.packages ?? []) {
@@ -5561,7 +5561,7 @@ function addMember(type, name, pkg, request) {
 if (development.packages.size > 0) {
   const contents = await call(
         'GetPackageContents',
-        { package_names: [...development.packages], detail: 'medium' },
+        { package_names: [...development.packages], detail: 'full' },
     0,
   );
   for (const listing of contents.packages ?? []) {
@@ -7182,7 +7182,7 @@ for (let depth = 1; level.length > 0 && (depthLimit === undefined || depth <= de
     try {
       const found = await call(
         'GetWhereUsed',
-        { objects: group.map((target) => ({ object_type: target.object_type, object_name: target.object_name })), detail: 'medium' },
+        { objects: group.map((target) => ({ object_type: target.object_type, object_name: target.object_name })), detail: 'full' },
         key,
       );
       return { queries: found.queries };
@@ -7218,7 +7218,7 @@ for (let depth = 1; level.length > 0 && (depthLimit === undefined || depth <= de
     try {
       const inside = await call(
         'GetWhereUsed',
-        { object_type: target.object_type, object_name: target.object_name, in_object: { object_type: user.object_type, object_name: user.object_name }, detail: 'medium' },
+        { object_type: target.object_type, object_name: target.object_name, in_object: { object_type: user.object_type, object_name: user.object_name }, detail: 'full' },
         key,
       );
       return { lines: inside.queries?.[0]?.items ?? [] };
@@ -9739,7 +9739,7 @@ if (args.root !== undefined) {
       part: 'contents',
       package_name: pkg,
       include_subpackages: args.subpackages === true,
-      detail: 'medium',
+      detail: 'full',
     },
     0,
   );
@@ -10240,7 +10240,7 @@ async function resolveAll(searches) {
           action: 'search_object',
           object_name: search.name,
           ...(typeOfSearch(search) === undefined ? {} : { object_type: typeOfSearch(search) }),
-          detail: 'medium',
+          detail: 'full',
         },
         key,
       );
@@ -10966,7 +10966,7 @@ async function listEnhancements(readNames, known) {
       try {
         const contents = await call(
         'HandlerGet',
-        { object_type: 'PACKAGE', part: 'contents', package_names: [...development.packages], detail: 'medium' },
+        { object_type: 'PACKAGE', part: 'contents', package_names: [...development.packages], detail: 'full' },
           0,
         );
         for (const listing of contents.packages ?? []) {
@@ -12162,7 +12162,7 @@ async function resolveAll(searches) {
           action: 'search_object',
           object_name: search.name,
           ...(typeOfSearch(search) === undefined ? {} : { object_type: typeOfSearch(search) }),
-          detail: 'medium',
+          detail: 'full',
         },
         key,
       );
@@ -12738,7 +12738,7 @@ function addMember(type, name, pkg, request) {
 if (development.packages.size > 0) {
   const contents = await call(
         'HandlerGet',
-        { object_type: 'PACKAGE', part: 'contents', package_names: [...development.packages], detail: 'medium' },
+        { object_type: 'PACKAGE', part: 'contents', package_names: [...development.packages], detail: 'full' },
     0,
   );
   for (const listing of contents.packages ?? []) {
@@ -13922,7 +13922,7 @@ async function resolveAll(searches) {
           action: 'search_object',
           object_name: search.name,
           ...(typeOfSearch(search) === undefined ? {} : { object_type: typeOfSearch(search) }),
-          detail: 'medium',
+          detail: 'full',
         },
         key,
       );
@@ -14316,7 +14316,7 @@ for (let depth = 1; level.length > 0 && (depthLimit === undefined || depth <= de
     try {
       const found = await call(
         'HandlerSystem',
-        { action: 'where_used', objects: group.map((target) => ({ object_type: target.object_type, object_name: target.object_name })), detail: 'medium' },
+        { action: 'where_used', objects: group.map((target) => ({ object_type: target.object_type, object_name: target.object_name })), detail: 'full' },
         key,
       );
       return { queries: found.queries };
@@ -14352,7 +14352,7 @@ for (let depth = 1; level.length > 0 && (depthLimit === undefined || depth <= de
     try {
       const inside = await call(
         'HandlerSystem',
-        { action: 'where_used', object_type: target.object_type, object_name: target.object_name, in_object: { object_type: user.object_type, object_name: user.object_name }, detail: 'medium' },
+        { action: 'where_used', object_type: target.object_type, object_name: target.object_name, in_object: { object_type: user.object_type, object_name: user.object_name }, detail: 'full' },
         key,
       );
       return { lines: inside.queries?.[0]?.items ?? [] };

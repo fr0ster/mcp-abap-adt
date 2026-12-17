@@ -39,7 +39,7 @@ import {
   withInCallSchema,
 } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
-import { type JsonObject, jsonOfNode } from '../../../lib/json';
+import type { JsonObject } from '../../../lib/json';
 import { LONG_BACKGROUND_FIELD } from '../../../lib/longTools';
 import {
   notASearchType,
@@ -329,7 +329,6 @@ async function searchWith(
           items,
           totals,
           errors,
-          document: document === undefined ? undefined : jsonOfNode(document),
         },
       },
     });

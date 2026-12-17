@@ -37,6 +37,7 @@ import { assertCountsAddUp, countedTotals } from '../../helpers/objectCounts';
 import { recordingConnection } from '../../helpers/recordingConnection';
 import { terseOf } from '../../integration/helpers/terseAnswer';
 import {
+  assertMediumText,
   assertTerseText,
   checkedHandler,
 } from '../structuredAnswers/checkAnswer';
@@ -186,8 +187,8 @@ async function called(
 
 /**
  * The text at `detail`, and the structured totals of the same reading: at
- * terse the structured answer is the text alone, so the totals are read at
- * medium.
+ * terse and medium the structured answer is the text alone, so the totals
+ * are read at full.
  */
 async function whereUsed(
   detail: 'terse' | 'medium' | 'full',
@@ -196,8 +197,9 @@ async function whereUsed(
 ) {
   const result = await called(detail, documents, objects);
   if (detail === 'terse') assertTerseText(result);
+  if (detail === 'medium') assertMediumText(result);
   const typed =
-    detail === 'terse' ? await called('medium', documents, objects) : result;
+    detail === 'full' ? result : await called('full', documents, objects);
   const structured: {
     answer: { data: { queries: Array<{ totals: unknown }> } };
   } = JSON.parse(JSON.stringify(typed.structuredContent));

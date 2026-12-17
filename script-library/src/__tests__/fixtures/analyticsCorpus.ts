@@ -817,15 +817,24 @@ export class FixtureServer {
 
   /**
    * The answer as the server gives it: a structured tool that takes `detail`
-   * answers its terse text in the structured channel at `terse` (the default)
-   * — `{ text }` — and the typed reading only at `medium` and `full`.
+   * answers its text's answer in the structured channel at `terse` (the
+   * default) — `{ text }` — and at `medium` — the medium text's JSON, here a
+   * stand-in no script reads —, and the typed reading only at `full`, its
+   * text rendered from it.
    */
   async answer(name: string, args: JsonValue): Promise<McpResult> {
     const result = await this.typed(name, args);
     if (result.isError === true || !followsDetail(name, args)) return result;
     const detail = text(args, 'detail');
-    if (detail === 'medium' || detail === 'full' || detail === 'raw') {
-      return result;
+    if (detail === 'full' || detail === 'raw') return result;
+    if (detail === 'medium') {
+      const medium = { medium: true };
+      return {
+        content: [{ type: 'text', text: JSON.stringify(medium) }],
+        structuredContent: {
+          answer: { kind: 'answer', detail: 'medium', data: medium },
+        },
+      };
     }
     const terse = 'object_type\tobject_name\tpackage\n';
     return {

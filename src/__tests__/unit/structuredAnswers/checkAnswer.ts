@@ -3,7 +3,7 @@ import { type Tool, ToolSchema } from '@modelcontextprotocol/sdk/types.js';
 import type * as z from 'zod';
 import type { McpResult } from '../../../lib/answer';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
-import { type JsonValue, jsonValueOf } from '../../../lib/json';
+import { type JsonValue, jsonOrText, jsonValueOf } from '../../../lib/json';
 import { outputJsonSchema } from '../../../lib/structuredAnswers';
 
 const provider = import('@modelcontextprotocol/sdk/validation/ajv').then(
@@ -120,4 +120,36 @@ export function assertTerseText(
     },
   });
   return text;
+}
+
+/**
+ * At `detail: medium` a structured answer is the medium text's answer as
+ * the text content carries it — its JSON value, else its text — and
+ * nothing more (`MediumTextArm`); `operation` beside it on a compact route.
+ * Answers that value.
+ */
+export function assertMediumText(
+  result: Pick<McpResult, 'structuredContent'> & {
+    content?: readonly { text?: string }[];
+  },
+  operation?: string,
+): JsonValue {
+  const text = (result.content ?? []).map((part) => part.text ?? '').join('\n');
+  const data = jsonOrText(text);
+  assert.deepEqual(result.structuredContent, {
+    answer: {
+      kind: 'answer',
+      detail: 'medium',
+      data,
+      ...(operation === undefined ? {} : { operation }),
+    },
+  });
+  return data;
+}
+
+/** A typed answer arm: any arm but `medium`'s, whose data is the text's JSON. */
+export function typedArm<A extends object>(
+  answer: A,
+): answer is Exclude<A, { detail: 'medium' }> {
+  return !('detail' in answer && answer.detail === 'medium');
 }

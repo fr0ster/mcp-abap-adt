@@ -28,11 +28,17 @@ import type {
   HandlerContext,
   HandlerEntry,
 } from '../../../lib/handlers/interfaces';
+import { isJsonObject } from '../../../lib/json';
 import { registerFreshConnectionFactory } from '../../../lib/packageSessions';
 import { declareSystemKind } from '../../../lib/systemKind';
 import { corpusBody } from '../../helpers/adtCorpus';
 import { recordingConnection } from '../../helpers/recordingConnection';
-import { assertTerseText, checkedAnswer, rejectsAnswer } from './checkAnswer';
+import {
+  assertMediumText,
+  assertTerseText,
+  checkedAnswer,
+  rejectsAnswer,
+} from './checkAnswer';
 
 function context(answers: { data: string; status?: number }[]) {
   const connection = recordingConnection(answers);
@@ -188,7 +194,11 @@ describe('structured listing contracts', () => {
         assertTerseText(result);
         continue;
       }
-      assert.ok(answer.kind === 'answer' && answer.detail !== 'terse');
+      if (detail === 'medium') {
+        assertMediumText(result);
+        continue;
+      }
+      assert.ok(answer.kind === 'answer' && answer.detail === 'full');
       const query = answer.data.queries[0];
       assert.ok(query);
       const usages = query.items.filter((row) => row.role === 'result');
@@ -211,8 +221,7 @@ describe('structured listing contracts', () => {
     }
   });
 
-  it('SearchObject preserves canonical hits and the whole document, with one read', async () => {
-    const hits = [];
+  it('SearchObject preserves canonical hits at full, with one read; medium is its text', async () => {
     for (const detail of ['terse', 'medium', 'full', 'raw'] as const) {
       const ctx = context([{ data: searchDocument }]);
       const result = await handleSearchObject(ctx, {
@@ -227,14 +236,17 @@ describe('structured listing contracts', () => {
         assert.equal(answer.data.document, searchDocument);
       } else if (detail === 'terse') {
         assertTerseText(result);
+      } else if (detail === 'medium') {
+        // The whole document, as the medium text carries it.
+        assert.ok(isJsonObject(assertMediumText(result)));
       } else {
-        assert.ok(answer.kind === 'answer' && answer.detail !== 'terse');
+        assert.ok(answer.kind === 'answer' && answer.detail === 'full');
+        // The typed hits alone: the document is the text's, not repeated.
         assert.equal(answer.data.totals.items, answer.data.items.length);
-        hits.push(answer.data.items);
-        assert.ok(answer.data.document);
+        assert.ok(answer.data.items.length > 0);
+        assert.equal(Object.hasOwn(answer.data, 'document'), false);
       }
     }
-    assert.deepEqual(hits[0], hits[1]);
   });
 
   it('SearchObject does not claim an unclassified whole document was an empty search', async () => {
@@ -247,7 +259,6 @@ describe('structured listing contracts', () => {
     assert.equal(answer.kind, 'answer');
     assert.equal(answer.detail, 'full');
     assert.equal(answer.data.errors[0]?.code, 'search_document_unclassified');
-    assert.ok(answer.data.document);
     assert.equal(ctx.connection.requests.length, 1);
   });
 
@@ -261,7 +272,8 @@ describe('structured listing contracts', () => {
         result,
       );
       assert.equal(answer.kind, 'answer');
-      assert.match(answer.data.note ?? '', /cannot tell/);
+      // Its terse list alone: the structured answer is that text.
+      assertTerseText(result);
       assert.equal(ctx.connection.requests.length, 1);
       results.push(result);
     }
@@ -331,7 +343,7 @@ describe('structured listing contracts', () => {
     const full = await handleGetWhereUsed(fullCtx, { ...args, detail: 'full' });
     assert.equal(full.isError, false);
     const { answer } = await checkedAnswer(WhereUsed.outputSchema, full);
-    assert.ok(answer.kind === 'answer' && answer.detail !== 'terse');
+    assert.ok(answer.kind === 'answer' && answer.detail === 'full');
     assert.equal(answer.data.queries.length, 2);
     const failed = answer.data.queries[1];
     assert.equal(failed?.totals.references_sap, undefined);
@@ -356,7 +368,7 @@ describe('structured listing contracts', () => {
     });
     assert.equal(full.isError, false);
     const { answer } = await checkedAnswer(PackageContents.outputSchema, full);
-    assert.ok(answer.kind === 'answer' && answer.detail !== 'terse');
+    assert.ok(answer.kind === 'answer' && answer.detail === 'full');
     assert.equal(answer.data.packages.length, 2);
     const failed = answer.data.packages[1];
     assert.equal(failed?.package_name, 'SECOND');
@@ -411,7 +423,13 @@ describe('structured listing contracts', () => {
         assert.ok(assertTerseText(result).includes('FUTURE/TYPE'));
         continue;
       }
-      assert.ok(answer.kind === 'answer' && answer.detail !== 'terse');
+      if (detail === 'medium') {
+        assert.ok(
+          JSON.stringify(assertMediumText(result)).includes('FUTURE/TYPE'),
+        );
+        continue;
+      }
+      assert.ok(answer.kind === 'answer' && answer.detail === 'full');
       assert.equal(answer.data.items[0]?.object_type, 'FUTURE/TYPE');
       assert.equal(answer.data.items[0]?.package, 'PACKAGE');
       assert.equal(ctx.connection.requests.length, 1);

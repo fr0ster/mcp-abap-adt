@@ -56,8 +56,20 @@ export function itemError(
     object_name: null,
   },
 ): ItemError {
-  const details = jsonValueOf(payload);
   const code = codeOf(payload);
+  const message = typeof payload.message === 'string' ? payload.message : code;
+  // The payload's other fields: its code and message are the error's own,
+  // said once (a second copy is what a client shows the model twice).
+  const { code: payloadCode, message: payloadMessage, ...rest } = payload;
+  const details = jsonValueOf({
+    ...rest,
+    ...(payloadCode === undefined || payloadCode === code
+      ? {}
+      : { code: payloadCode }),
+    ...(payloadMessage === undefined || payloadMessage === message
+      ? {}
+      : { message: payloadMessage }),
+  });
   return {
     object_type: target.object_type,
     object_name: target.object_name,
@@ -66,8 +78,12 @@ export function itemError(
       ? {}
       : { target_index: target.target_index }),
     code,
-    message: typeof payload.message === 'string' ? payload.message : code,
-    ...(details !== undefined && isJsonObject(details) ? { details } : {}),
+    message,
+    ...(details !== undefined &&
+    isJsonObject(details) &&
+    Object.keys(details).length > 0
+      ? { details }
+      : {}),
   };
 }
 

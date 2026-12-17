@@ -39,6 +39,7 @@ import { assertCountsAddUp, countedTotals } from '../../helpers/objectCounts';
 import { recordingConnection } from '../../helpers/recordingConnection';
 import { terseOf, whereUsedRows } from '../../integration/helpers/terseAnswer';
 import {
+  assertMediumText,
   assertTerseText,
   checkedAnswer,
   checkedHandler,
@@ -541,7 +542,11 @@ describe('where-used structured identity', () => {
         assertTerseText(result);
         continue;
       }
-      assert.ok(answer.kind === 'answer' && answer.detail !== 'terse');
+      if (detail === 'medium') {
+        assertMediumText(result);
+        continue;
+      }
+      assert.ok(answer.kind === 'answer' && answer.detail === 'full');
       const query = answer.data.queries[0];
       assert.ok(query);
       assert.equal(query.totals.references_sap, 99);
@@ -583,13 +588,13 @@ describe('where-used structured identity', () => {
     declareSystemKind(connection, 'cloud');
     const result = await readGetWhereUsed(
       { connection, logger: undefined },
-      { object_name: 'TARGET', object_type: 'INTF/OI', detail: 'medium' },
+      { object_name: 'TARGET', object_type: 'INTF/OI', detail: 'full' },
     );
     const { answer } = await checkedAnswer(
       GetWhereUsedDefinition.outputSchema,
       result,
     );
-    assert.ok(answer.kind === 'answer' && answer.detail !== 'terse');
+    assert.ok(answer.kind === 'answer' && answer.detail === 'full');
     assert.equal(answer.data.queries[0]?.totals.references_sap, undefined);
   });
 });

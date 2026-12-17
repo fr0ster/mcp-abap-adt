@@ -148,7 +148,7 @@ export function compactGetOutputSchema(
     if (draftTypes.includes(member)) arms.push(UNSTRUCTURED);
   }
   if (codes.length > 0) {
-    const [listing, raw, error, terse] =
+    const [listing, raw, error, terse, medium] =
       NodeStructureSchema.shape.answer.options;
     const data = listing.shape.data;
     arms.push(
@@ -161,6 +161,7 @@ export function compactGetOutputSchema(
         raw,
         error,
         terse,
+        medium,
       ]),
     );
     arms.push(UNSTRUCTURED);

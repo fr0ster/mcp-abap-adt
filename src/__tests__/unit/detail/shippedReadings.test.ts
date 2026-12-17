@@ -53,6 +53,7 @@ import {
 import { repositoryRoot } from '../../helpers/repoRoot';
 import { PARENT, REQUEST } from '../../helpers/transportTaskDocuments';
 import {
+  assertMediumText,
   assertTerseText,
   checkedAnswer,
   checkedHandler,
@@ -564,7 +565,11 @@ it('structured recursion keeps the actual containing package and nameless subpac
       assertTerseText(result);
       continue;
     }
-    assert.ok(answer.kind === 'answer' && answer.detail !== 'terse');
+    if (detail === 'medium') {
+      assertMediumText(result);
+      continue;
+    }
+    assert.ok(answer.kind === 'answer' && answer.detail === 'full');
     const part = answer.data.packages[0];
     assert.ok(part);
     const child = part.items.find((i) => i.object_type === 'PROG/P');

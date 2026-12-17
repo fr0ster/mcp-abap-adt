@@ -161,6 +161,24 @@ export const TerseTextArm = z.object({
   }),
 });
 export type TerseTextArm = z.infer<typeof TerseTextArm>;
+/**
+ * The answer at `detail: medium`, every tool's: what the text content
+ * carries at that level, as it carries it — its JSON value, or its text
+ * where it is not JSON. The structured channel follows `detail` like the
+ * text does, and a client that shows `structuredContent` in place of the
+ * text (Claude Code) gets the answer a client reading the text gets, never
+ * more.
+ */
+export const MediumTextArm = z.object({
+  kind: z.literal('answer'),
+  detail: z.literal('medium'),
+  data: z
+    .json()
+    .describe(
+      'The medium answer exactly as the text content carries it: its JSON value, or its text when it is not JSON.',
+    ),
+});
+export type MediumTextArm = z.infer<typeof MediumTextArm>;
 export function answerArm<S extends z.ZodObject>(data: S) {
   return z.object({ kind: z.literal('answer'), data });
 }

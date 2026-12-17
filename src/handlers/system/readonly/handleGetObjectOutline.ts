@@ -60,7 +60,6 @@ import {
 } from '../../../lib/detail';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { READ_VERSION_FIELD } from '../../../lib/handlers/readVersion';
-import { jsonValueOf } from '../../../lib/json';
 import { codeAnalyzerOf } from '../../../lib/sourceParts/codeAnalyzer';
 import { legacyRefusal } from '../../../lib/sourceParts/legacy';
 import {
@@ -605,7 +604,6 @@ function standardStructure(
         items,
         totals: recordTotals(items),
         errors: [],
-        ...(detail === 'full' ? { outline: jsonValueOf(outline) } : {}),
       },
     },
   });

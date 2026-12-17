@@ -52,6 +52,9 @@
  * program-include and search hints, explain-report and
  * document-development and SearchSource's schema page; GetFunctionModule's
  * and GetFunctionInclude's size part on the function hint and their pages.
+ * The GetObjectsByType tool pages re-recorded when its structured answer
+ * became its terse text (`TerseTextArm`, 2026-12-17): the page lists its
+ * output schema.
  */
 export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'core library mcp-abap://guide/index':
@@ -1121,7 +1124,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny library mcp-abap://guide/tool/GetObjectsList':
     'de7806c6d1eb311861685205cad4893a67603478c99672accbd552de92477514',
   'tiny library mcp-abap://guide/tool/GetObjectsByType':
-    'de4f783e1bb85936eb214e907823a9e4cd5bced1cd9ada9e5819e9d2f49ea105',
+    'd4944c8efbcf25b158afb785c20a53fbe985dd90ea0eb628a828ec0980f3c794',
   'tiny library mcp-abap://guide/tool/ListAbapGitRepos':
     'd06fae8029056ded9f95ae155b52d6b765c26772df5701d380275eff8db29c2e',
   'tiny library mcp-abap://guide/tool/CheckAbapGitExternalRepo':
@@ -1765,7 +1768,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny alone mcp-abap://guide/tool/GetObjectsList':
     'de7806c6d1eb311861685205cad4893a67603478c99672accbd552de92477514',
   'tiny alone mcp-abap://guide/tool/GetObjectsByType':
-    'de4f783e1bb85936eb214e907823a9e4cd5bced1cd9ada9e5819e9d2f49ea105',
+    'd4944c8efbcf25b158afb785c20a53fbe985dd90ea0eb628a828ec0980f3c794',
   'tiny alone mcp-abap://guide/tool/ListAbapGitRepos':
     'd06fae8029056ded9f95ae155b52d6b765c26772df5701d380275eff8db29c2e',
   'tiny alone mcp-abap://guide/tool/CheckAbapGitExternalRepo':
@@ -2085,7 +2088,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-ro library mcp-abap://guide/tool/GetObjectsList':
     'de7806c6d1eb311861685205cad4893a67603478c99672accbd552de92477514',
   'tiny-ro library mcp-abap://guide/tool/GetObjectsByType':
-    'de4f783e1bb85936eb214e907823a9e4cd5bced1cd9ada9e5819e9d2f49ea105',
+    'd4944c8efbcf25b158afb785c20a53fbe985dd90ea0eb628a828ec0980f3c794',
   'tiny-ro library mcp-abap://guide/tool/ListAbapGitRepos':
     'd06fae8029056ded9f95ae155b52d6b765c26772df5701d380275eff8db29c2e',
   'tiny-ro library mcp-abap://guide/tool/CheckAbapGitExternalRepo':
@@ -2395,7 +2398,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-ro alone mcp-abap://guide/tool/GetObjectsList':
     'de7806c6d1eb311861685205cad4893a67603478c99672accbd552de92477514',
   'tiny-ro alone mcp-abap://guide/tool/GetObjectsByType':
-    'de4f783e1bb85936eb214e907823a9e4cd5bced1cd9ada9e5819e9d2f49ea105',
+    'd4944c8efbcf25b158afb785c20a53fbe985dd90ea0eb628a828ec0980f3c794',
   'tiny-ro alone mcp-abap://guide/tool/ListAbapGitRepos':
     'd06fae8029056ded9f95ae155b52d6b765c26772df5701d380275eff8db29c2e',
   'tiny-ro alone mcp-abap://guide/tool/CheckAbapGitExternalRepo':
@@ -3029,7 +3032,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http library mcp-abap://guide/tool/GetObjectsList':
     'de7806c6d1eb311861685205cad4893a67603478c99672accbd552de92477514',
   'tiny-http library mcp-abap://guide/tool/GetObjectsByType':
-    'de4f783e1bb85936eb214e907823a9e4cd5bced1cd9ada9e5819e9d2f49ea105',
+    'd4944c8efbcf25b158afb785c20a53fbe985dd90ea0eb628a828ec0980f3c794',
   'tiny-http library mcp-abap://guide/tool/ListAbapGitRepos':
     'd06fae8029056ded9f95ae155b52d6b765c26772df5701d380275eff8db29c2e',
   'tiny-http library mcp-abap://guide/tool/CheckAbapGitExternalRepo':
@@ -3673,7 +3676,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http alone mcp-abap://guide/tool/GetObjectsList':
     'de7806c6d1eb311861685205cad4893a67603478c99672accbd552de92477514',
   'tiny-http alone mcp-abap://guide/tool/GetObjectsByType':
-    'de4f783e1bb85936eb214e907823a9e4cd5bced1cd9ada9e5819e9d2f49ea105',
+    'd4944c8efbcf25b158afb785c20a53fbe985dd90ea0eb628a828ec0980f3c794',
   'tiny-http alone mcp-abap://guide/tool/ListAbapGitRepos':
     'd06fae8029056ded9f95ae155b52d6b765c26772df5701d380275eff8db29c2e',
   'tiny-http alone mcp-abap://guide/tool/CheckAbapGitExternalRepo':
@@ -3993,7 +3996,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http-ro library mcp-abap://guide/tool/GetObjectsList':
     'de7806c6d1eb311861685205cad4893a67603478c99672accbd552de92477514',
   'tiny-http-ro library mcp-abap://guide/tool/GetObjectsByType':
-    'de4f783e1bb85936eb214e907823a9e4cd5bced1cd9ada9e5819e9d2f49ea105',
+    'd4944c8efbcf25b158afb785c20a53fbe985dd90ea0eb628a828ec0980f3c794',
   'tiny-http-ro library mcp-abap://guide/tool/ListAbapGitRepos':
     'd06fae8029056ded9f95ae155b52d6b765c26772df5701d380275eff8db29c2e',
   'tiny-http-ro library mcp-abap://guide/tool/CheckAbapGitExternalRepo':
@@ -4303,7 +4306,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http-ro alone mcp-abap://guide/tool/GetObjectsList':
     'de7806c6d1eb311861685205cad4893a67603478c99672accbd552de92477514',
   'tiny-http-ro alone mcp-abap://guide/tool/GetObjectsByType':
-    'de4f783e1bb85936eb214e907823a9e4cd5bced1cd9ada9e5819e9d2f49ea105',
+    'd4944c8efbcf25b158afb785c20a53fbe985dd90ea0eb628a828ec0980f3c794',
   'tiny-http-ro alone mcp-abap://guide/tool/ListAbapGitRepos':
     'd06fae8029056ded9f95ae155b52d6b765c26772df5701d380275eff8db29c2e',
   'tiny-http-ro alone mcp-abap://guide/tool/CheckAbapGitExternalRepo':

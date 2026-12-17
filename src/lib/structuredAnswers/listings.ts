@@ -14,6 +14,7 @@ import {
   answerEnvelope,
   ErrorArm,
   ItemError,
+  MediumTextArm,
   Parent,
   RawDocumentArm,
   RawResponsesArm,
@@ -47,8 +48,11 @@ export const PackagePart = z.object({
   items: z.array(PackageRecord),
   ...ListingFields,
 });
-/** The typed levels: `terse` answers its text (`TerseTextArm`). */
-const Level = z.enum(['medium', 'full']);
+/**
+ * The typed level: `terse` and `medium` answer their text (`TerseTextArm`,
+ * `MediumTextArm`); `full` the whole reading.
+ */
+const Level = z.literal('full');
 const PackageData = z.object({
   packages: z.array(PackagePart),
   errors: z.array(ItemError),
@@ -63,6 +67,7 @@ export const PackageContentsSchema = answerEnvelope(
     AssembledRaw,
     ErrorArm,
     TerseTextArm,
+    MediumTextArm,
   ]),
 );
 const Snippet = z.object({
@@ -142,6 +147,7 @@ export const WhereUsedSchema = answerEnvelope(
     AssembledRaw,
     ErrorArm,
     TerseTextArm,
+    MediumTextArm,
   ]),
 );
 const SearchData = z.object({
@@ -156,17 +162,8 @@ const SearchData = z.object({
 export const SearchObjectSchema = answerEnvelope(
   z.union([
     TerseTextArm,
-    answerArm(
-      SearchData.extend({
-        document: z
-          .json()
-          .describe(
-            'Whole parsed document, or the original text when not parsed.',
-          ),
-      }),
-    ).extend({
-      detail: z.enum(['medium', 'full']),
-    }),
+    MediumTextArm,
+    answerArm(SearchData).extend({ detail: Level }),
     RawDocumentArm.extend({ detail: z.literal('raw') }),
     ErrorArm,
   ]),
@@ -188,8 +185,9 @@ const NodeListingData = z.object({
   ),
   ...ListingFields,
 });
+/** GetObjectsByType answers its terse list alone: its text (`TerseTextArm`). */
 export const ObjectsByTypeSchema = answerEnvelope(
-  z.discriminatedUnion('kind', [answerArm(NodeListingData), ErrorArm]),
+  z.union([TerseTextArm, ErrorArm]),
 );
 export const NodeStructureSchema = answerEnvelope(
   z.union([
@@ -199,6 +197,7 @@ export const NodeStructureSchema = answerEnvelope(
     AssembledRaw,
     ErrorArm,
     TerseTextArm,
+    MediumTextArm,
   ]),
 );
 

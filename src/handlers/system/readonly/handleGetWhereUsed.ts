@@ -1683,7 +1683,7 @@ export async function handleGetWhereUsed(
           const parsed = WhereUsedSchema.safeParse(result.structuredContent);
           return parsed.success &&
             parsed.data.answer.kind === 'answer' &&
-            parsed.data.answer.detail !== 'terse'
+            parsed.data.answer.detail === 'full'
             ? parsed.data.answer.data.queries.flatMap((q) => q.errors)
             : [];
         },

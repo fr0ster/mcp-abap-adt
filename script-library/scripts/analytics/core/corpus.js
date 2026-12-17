@@ -528,7 +528,7 @@ if (args.root !== undefined) {
   corpus = args.name ?? `DEVC ${pkg}`;
   const contents = await call(
     'GetPackageContents',
-    { package_name: pkg, include_subpackages: args.subpackages === true, detail: 'medium' },
+    { package_name: pkg, include_subpackages: args.subpackages === true, detail: 'full' },
     0,
   );
   const seen = new Set();
@@ -1794,7 +1794,7 @@ async function listEnhancements(readNames, known) {
       try {
         const contents = await call(
         'GetPackageContents',
-        { package_names: [...development.packages], detail: 'medium' },
+        { package_names: [...development.packages], detail: 'full' },
           0,
         );
         for (const listing of contents.packages ?? []) {

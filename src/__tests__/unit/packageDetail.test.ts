@@ -34,6 +34,7 @@ import { declareSystemKind } from '../../lib/systemKind';
 import { assertCountsAddUp, countedTotals } from '../helpers/objectCounts';
 import { recordingConnection } from '../helpers/recordingConnection';
 import {
+  assertMediumText,
   assertTerseText,
   checkedAnswer,
   checkedHandler,
@@ -282,7 +283,11 @@ it('structured package listing keeps real ADT codes and counts unloaded nodes se
       assertTerseText(result);
       continue;
     }
-    assert.ok(answer.kind === 'answer' && answer.detail !== 'terse');
+    if (detail === 'medium') {
+      assertMediumText(result);
+      continue;
+    }
+    assert.ok(answer.kind === 'answer' && answer.detail === 'full');
     const part = answer.data.packages[0];
     assert.ok(part);
     // The unloaded node is a container: neither an object nor a row.

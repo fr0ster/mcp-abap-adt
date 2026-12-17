@@ -220,15 +220,15 @@ liveSuite(
       const typedAnswer = await liveCall('GetWhereUsed', {
         object_type: 'FUGR/FF',
         object_name: `${GROUP}|${MODULE}`,
-        detail: 'medium',
+        detail: 'full',
         background: false,
       });
-      const typed = succeeded('GetWhereUsed FUGR/FF medium', typedAnswer);
+      const typed = succeeded('GetWhereUsed FUGR/FF full', typedAnswer);
 
-      // The structured totals (medium): the numbers known before the call.
+      // The structured totals (full): the numbers known before the call.
       const { answer } = await checkedAnswer(GetWhereUsed.outputSchema, typed);
       assert.ok(
-        answer.kind === 'answer' && answer.detail !== 'terse',
+        answer.kind === 'answer' && answer.detail === 'full',
         used.text,
       );
       const query = answer.data.queries[0];

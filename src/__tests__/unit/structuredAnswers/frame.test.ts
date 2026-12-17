@@ -334,7 +334,8 @@ describe('structured answer frame', () => {
             object_name: null,
             code: payload.code,
             message: payload.message,
-            details: payload,
+            // The payload's other fields: its code and message said once.
+            details: { line: payload.line },
           },
         ],
       },

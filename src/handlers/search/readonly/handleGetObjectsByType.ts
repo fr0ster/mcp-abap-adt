@@ -35,11 +35,11 @@ import {
   answerWithStructure,
   itemError,
   structuredFailure,
+  TERSE_TEXT,
   withStructuredFailure,
 } from '../../../lib/structuredAnswers';
 import {
   identity,
-  nodeListing,
   ObjectsByTypeSchema,
 } from '../../../lib/structuredAnswers/listings';
 import { return_error } from '../../../lib/utils';
@@ -365,16 +365,9 @@ export async function handleGetObjectsByType(
       objectsListCache.setCache(listing);
       return text;
     },
-    (level: NodeLevel) =>
-      nodeListing(level, {
-        parent: {
-          ...identity(parentType, parentName),
-          tech_name: parent_tech_name,
-        },
-        nodeId: node_id,
-        descriptions: withDescriptions,
-        inconclusiveEmpty: true,
-      }),
+    // It answers its terse list alone, so its structured content is that
+    // text (`TerseTextArm`): never a typed listing beside it.
+    TERSE_TEXT,
     identity(parentType, parentName),
   );
 }

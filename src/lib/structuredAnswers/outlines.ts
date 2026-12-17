@@ -17,6 +17,7 @@ import {
   ErrorArm,
   ItemError,
   Line,
+  MediumTextArm,
   ObjectRecord,
   RawDocumentArm,
   RecordFields,
@@ -59,8 +60,15 @@ export const StandardElement = z.object({
   read_only: z.literal(true).optional(),
   final: z.literal(true).optional(),
 });
+/**
+ * An element of the `parts` view: what its text carries — its type, name and
+ * scope name it; no record identity beside them (the identity would repeat
+ * its type and name, and its parent its scope).
+ */
 export const OutlinePartElement = z.object({
-  ...ElementFields,
+  type: z.string(),
+  name: z.string(),
+  scope: ElementFields.scope,
   include: z.string(),
   readable: z.boolean(),
   first_line: Line.optional(),
@@ -70,6 +78,26 @@ export const OutlinePartElement = z.object({
   ref: z.string().optional(),
   interface: Count.optional(),
 });
+/**
+ * An element of the `index` view, as its text carries it: its include as the
+ * index into `includes`; its scope only when it has one; `readable: false`
+ * only when it cannot be read; its `ref` (else its address) only when its
+ * type and name do not name it alone.
+ */
+const IndexElement = z.object({
+  type: z.string(),
+  name: z.string(),
+  scope: z.array(z.string()).optional(),
+  include: Count.describe('Index into includes.'),
+  first_line: Line.optional(),
+  last_line: Line.optional(),
+  readable: z.literal(false).optional(),
+  informational: z.string().optional(),
+  ref: z.string().optional(),
+  address: FullAddressSchema.optional(),
+});
+/** An element with its record identity, which its totals count. */
+const OutlinePartRecord = OutlinePartElement.extend(RecordFields);
 const Interface = SourcePart.extend({
   id: Count,
   kind: z.enum(['statement', 'definition']),
@@ -90,10 +118,8 @@ const StandardData = z.object({
 });
 export const GetObjectOutlineSchema = answerEnvelope(
   z.union([
-    answerArm(StandardData).extend({ detail: z.literal('medium') }),
-    answerArm(StandardData.extend({ outline: z.json() })).extend({
-      detail: z.literal('full'),
-    }),
+    MediumTextArm,
+    answerArm(StandardData).extend({ detail: z.literal('full') }),
     RawDocumentArm.extend({ detail: z.literal('raw') }),
     answerArm(
       z.object({
@@ -115,9 +141,13 @@ export const GetObjectOutlineSchema = answerEnvelope(
       z.object({
         ...Header,
         view: z.literal('index'),
-        elements: z.array(OutlinePartElement),
         offset: Count,
         next_offset: Count.optional(),
+        read_with: z.string().describe('How an element is read.'),
+        includes: z
+          .array(z.string())
+          .describe('The includes of the window, each once.'),
+        elements: z.array(IndexElement),
       }),
     ),
     ErrorArm,
@@ -148,8 +178,8 @@ export function outlineElements(
     types.add(element.type);
     typesByScope.set(key, types);
   }
-  const elements = kept.map(
-    (element, index): z.infer<typeof OutlinePartElement> => {
+  const records = kept.map(
+    (element, index): z.infer<typeof OutlinePartRecord> => {
       const isRoot =
         element.scope.length === 0 &&
         element.type === object.type &&
@@ -251,9 +281,18 @@ export function outlineElements(
     }
   }
   return {
-    elements,
+    elements: records.map(
+      ({
+        object_type: _type,
+        object_name: _name,
+        package: _package,
+        parent: _parent,
+        role: _role,
+        ...element
+      }): z.infer<typeof OutlinePartElement> => element,
+    ),
     errors,
     interfaces: definitions,
-    totals: recordTotals(elements),
+    totals: recordTotals(records),
   };
 }

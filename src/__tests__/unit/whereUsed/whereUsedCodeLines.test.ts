@@ -47,6 +47,7 @@ import { envelopeConnection, partByPart } from '../../helpers/batchEnvelope';
 import { listed } from '../../helpers/listedDeclaration';
 import { recordingConnection } from '../../helpers/recordingConnection';
 import {
+  assertMediumText,
   assertTerseText,
   checkedAnswer,
 } from '../structuredAnswers/checkAnswer';
@@ -591,14 +592,20 @@ describe('in_object over several usages of one class', () => {
         { element: 'M4', code: undefined, snippets_absent: true },
       ],
     );
+    // At medium the structured answer is the medium text's own answer.
+    await checkedAnswer(TOOL_DEFINITION.outputSchema, result);
+    assertMediumText(result);
+    // The typed totals are the full answer's: at full a usage's code lines
+    // are its snippets, one row per usage.
+    const full = await whereUsed('full', multi, { data: snippets }, references);
     const structured = (
-      await checkedAnswer(TOOL_DEFINITION.outputSchema, result)
+      await checkedAnswer(TOOL_DEFINITION.outputSchema, full.result)
     ).answer;
-    assert.ok(structured.kind === 'answer' && structured.detail !== 'terse');
+    assert.ok(structured.kind === 'answer' && structured.detail === 'full');
     const query = structured.data.queries[0];
     assert.equal(query?.totals.references_sap, 6);
     assert.equal(query?.totals.references_returned, 4);
-    assert.equal(query?.totals.usage_rows, 5);
+    assert.equal(query?.totals.usage_rows, 4);
     assert.equal(query?.totals.snippets_absent, 1);
     assert.equal(query?.items.filter((item) => item.snippets_absent).length, 1);
   });
@@ -798,7 +805,11 @@ it('structured snippets retain the reference identifier and owner before expansi
       assertTerseText(result);
       continue;
     }
-    assert.ok(answer.kind === 'answer' && answer.detail !== 'terse');
+    if (detail === 'medium') {
+      assertMediumText(result);
+      continue;
+    }
+    assert.ok(answer.kind === 'answer' && answer.detail === 'full');
     const query = answer.data.queries[0];
     assert.ok(query);
     assert.equal(query.totals.references_sap, 5);

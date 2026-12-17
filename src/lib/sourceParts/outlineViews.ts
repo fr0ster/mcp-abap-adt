@@ -258,13 +258,15 @@ const INDEX_READ_WITH =
  * The requested index window over the filtered outline, without reading
  * interfaces. The index is a map to read from, so it says each thing once:
  * the text lists the window's includes once (`includes`), each element as
- * `indexElementFields` gives it, and how an element is read (`read_with`);
- * the structured answer's elements carry no address or `ref` where the
- * short address names them alone, and else their `ref` without the address
- * it encodes. Measured on premise (2026-12-14): a 271-element report index
- * answered 95 KB of text and 137 KB of structured content before, each
- * element naming its include, its address and a `ref` of that address (an
- * event's `ref` lists every event of the program).
+ * `indexElementFields` gives it, and how an element is read (`read_with`).
+ * The structured answer is that same window under the outline's header —
+ * one answer for both channels, never a larger copy. Measured on premise
+ * (2026-12-14): a 271-element report index answered 95 KB of text and 137 KB
+ * of structured content before, each element naming its include, its
+ * address and a `ref` of that address (an event's `ref` lists every event of
+ * the program); in the bench's direct replay (2026-12-17) the structured
+ * index was still 3.8 times its text, each element naming its include and
+ * its record identity.
  */
 export function outlineIndexAnswer(
   object: SourceObject,
@@ -277,23 +279,8 @@ export function outlineIndexAnswer(
   const offset = args.offset ?? 0;
   const end = Math.min(kept.length, offset + (args.limit ?? kept.length));
   const window = kept.slice(offset, end);
-  const { elements, errors, totals } = outlineElements(object, outline, window);
+  const { errors, totals } = outlineElements(object, outline, window);
   const unique = uniqueShortAddress(outline.elements);
-  const structured = outlineStructure({
-    object: sourceObjectRecord(object),
-    version,
-    view: 'index',
-    elements: elements.map(({ address, ref, ...element }, at) => {
-      const kept = window[at];
-      if (kept === undefined || unique(kept)) return element;
-      if (ref !== undefined) return { ...element, ref };
-      return address === undefined ? element : { ...element, address };
-    }),
-    errors,
-    totals: { ...totals, elements: kept.length },
-    offset,
-    ...(end < kept.length ? { next_offset: end } : {}),
-  });
   const includes: string[] = [];
   const includeAt = (include: string): number => {
     const at = includes.indexOf(include);
@@ -304,17 +291,25 @@ export function outlineIndexAnswer(
   const listed = window.map((element) =>
     indexElementFields(element, includeAt, unique),
   );
+  const page = {
+    offset,
+    ...(end < kept.length ? { next_offset: end } : {}),
+    read_with: INDEX_READ_WITH,
+    includes,
+    elements: listed,
+  };
+  // One answer for both channels: the structured index is the text's
+  // window, under the outline's header.
+  const structured = outlineStructure({
+    object: sourceObjectRecord(object),
+    version,
+    view: 'index',
+    errors,
+    totals: { ...totals, elements: kept.length },
+    ...page,
+  });
   return answered(
-    {
-      ...head,
-      view: 'index',
-      total: kept.length,
-      offset,
-      ...(end < kept.length ? { next_offset: end } : {}),
-      read_with: INDEX_READ_WITH,
-      includes,
-      elements: listed,
-    },
+    { ...head, view: 'index', total: kept.length, ...page },
     structured,
   );
 }

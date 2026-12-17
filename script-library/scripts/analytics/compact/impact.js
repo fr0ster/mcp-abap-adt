@@ -173,7 +173,7 @@ async function resolveAll(searches) {
           action: 'search_object',
           object_name: search.name,
           ...(typeOfSearch(search) === undefined ? {} : { object_type: typeOfSearch(search) }),
-          detail: 'medium',
+          detail: 'full',
         },
         key,
       );
@@ -567,7 +567,7 @@ for (let depth = 1; level.length > 0 && (depthLimit === undefined || depth <= de
     try {
       const found = await call(
         'HandlerSystem',
-        { action: 'where_used', objects: group.map((target) => ({ object_type: target.object_type, object_name: target.object_name })), detail: 'medium' },
+        { action: 'where_used', objects: group.map((target) => ({ object_type: target.object_type, object_name: target.object_name })), detail: 'full' },
         key,
       );
       return { queries: found.queries };
@@ -603,7 +603,7 @@ for (let depth = 1; level.length > 0 && (depthLimit === undefined || depth <= de
     try {
       const inside = await call(
         'HandlerSystem',
-        { action: 'where_used', object_type: target.object_type, object_name: target.object_name, in_object: { object_type: user.object_type, object_name: user.object_name }, detail: 'medium' },
+        { action: 'where_used', object_type: target.object_type, object_name: target.object_name, in_object: { object_type: user.object_type, object_name: user.object_name }, detail: 'full' },
         key,
       );
       return { lines: inside.queries?.[0]?.items ?? [] };

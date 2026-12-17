@@ -29,6 +29,7 @@ import { cellsOf } from '../../../lib/detail/tsvCells';
 import { declareSystemKind } from '../../../lib/systemKind';
 import { recordingConnection } from '../../helpers/recordingConnection';
 import {
+  assertTerseText,
   checkedAnswer,
   checkedHandler,
 } from '../structuredAnswers/checkAnswer';
@@ -231,18 +232,9 @@ describe('a list call at terse: every line through Written', () => {
       GetObjectsByTypeDefinition.outputSchema,
       result,
     );
+    // It answers its terse list alone: the structured answer is that text.
     assert.equal(answer.kind, 'answer');
-    assert.deepEqual(answer.data.totals, {
-      items: 2,
-      containers: 2,
-      not_loaded: 2,
-    });
-    assert.equal(
-      answer.data.items.find(
-        (i) => i.object_name === null && i.role === 'result',
-      )?.uri,
-      '/sap/bc/adt/oo/classes/nameless',
-    );
+    assertTerseText(result);
     assert.equal(connection.requests.length, 1);
     assert.equal(result.isError, false, result.content[0]?.text);
     assert.equal(
@@ -281,10 +273,7 @@ describe('a list call at terse: every line through Written', () => {
       result,
     );
     assert.equal(answer.kind, 'answer');
-    assert.deepEqual(
-      answer.data.items.map((i) => [i.role, i.object_name, i.node_id]),
-      [['container', null, '000007']],
-    );
+    assertTerseText(result);
     assert.equal(connection.requests.length, 1);
     assert.ok(
       (result.content[0]?.text ?? '')

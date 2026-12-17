@@ -493,7 +493,7 @@ export async function handleGetPackageContents(
           );
           return parsed.success &&
             parsed.data.answer.kind === 'answer' &&
-            parsed.data.answer.detail !== 'terse'
+            parsed.data.answer.detail === 'full'
             ? parsed.data.answer.data.packages.flatMap((p) => p.errors)
             : [];
         },

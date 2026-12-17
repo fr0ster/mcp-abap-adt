@@ -45,7 +45,13 @@ import { assertMatchObject } from '../../helpers/assertions';
 import { recordingConnection } from '../../helpers/recordingConnection';
 import { repositoryRoot } from '../../helpers/repoRoot';
 import { CLASS_MAIN, fixture, world } from '../../helpers/sourcePartsWorld';
-import { assertTerseText, checkedAnswer, rejectsAnswer } from './checkAnswer';
+import {
+  assertMediumText,
+  assertTerseText,
+  checkedAnswer,
+  rejectsAnswer,
+  typedArm,
+} from './checkAnswer';
 
 const source = 'A.\r\nB.\r\nC.\r\n';
 const metadata =
@@ -266,7 +272,18 @@ it('standard outline at every detail retains topology and link positions; raw st
       assertTerseText(result);
       continue;
     }
-    assert.ok(answer.kind === 'answer' && 'view' in answer.data);
+    if (detail === 'medium') {
+      // The outline's medium text answer, its links kept.
+      assert.ok(
+        JSON.stringify(assertMediumText(result)).includes(
+          'definitionIdentifier',
+        ),
+      );
+      continue;
+    }
+    assert.ok(
+      answer.kind === 'answer' && typedArm(answer) && 'view' in answer.data,
+    );
     assert.equal(answer.data.view, 'standard');
     assert.equal(answer.data.items[0]?.role, 'container');
     assert.equal(answer.data.items[0]?.parent, null);
@@ -279,7 +296,6 @@ it('standard outline at every detail retains topology and link positions; raw st
       answer.data.totals.items + answer.data.totals.containers,
       answer.data.items.length,
     );
-    if ('outline' in answer.data) assert.ok(answer.data.outline);
   }
   const invalid = context('not an outline');
   const refused = await handleGetObjectOutline(invalid, classObject);
@@ -305,7 +321,9 @@ it('parts outline hands exact ref and address to GetSourcePart; main hash matche
     },
   );
   const { answer } = await checkedAnswer(Outline.outputSchema, outline);
-  assert.ok(answer.kind === 'answer' && 'view' in answer.data);
+  assert.ok(
+    answer.kind === 'answer' && typedArm(answer) && 'view' in answer.data,
+  );
   assert.equal(answer.data.view, 'parts');
   const member = answer.data.elements.find(
     (each) =>
@@ -399,7 +417,9 @@ it('kinds and compact index count the filtered elements; parts errors link to in
   );
   expectLegacy('kinds', kinds);
   const { answer } = await checkedAnswer(Outline.outputSchema, kinds);
-  assert.ok(answer.kind === 'answer' && 'view' in answer.data);
+  assert.ok(
+    answer.kind === 'answer' && typedArm(answer) && 'view' in answer.data,
+  );
   assert.equal(answer.data.view, 'kinds');
   assert.equal(
     answer.data.totals.elements,
@@ -437,7 +457,9 @@ it('kinds and compact index count the filtered elements; parts errors link to in
       assert.equal(Object.hasOwn(Object(element), left), false, left);
   }
   const indexed = (await checkedAnswer(Outline.outputSchema, index)).answer;
-  assert.ok(indexed.kind === 'answer' && 'view' in indexed.data);
+  assert.ok(
+    indexed.kind === 'answer' && typedArm(indexed) && 'view' in indexed.data,
+  );
   assert.equal(indexed.data.view, 'index');
   assert.equal(indexed.data.totals.elements, 5);
   assert.equal(indexed.data.elements.length, 2);
@@ -462,7 +484,11 @@ it('kinds and compact index count the filtered elements; parts errors link to in
   assert.equal(Object.hasOwn(Object(only[0]), 'address'), false);
   const firstIndexed = (await checkedAnswer(Outline.outputSchema, first))
     .answer;
-  assert.ok(firstIndexed.kind === 'answer' && 'view' in firstIndexed.data);
+  assert.ok(
+    firstIndexed.kind === 'answer' &&
+      typedArm(firstIndexed) &&
+      'view' in firstIndexed.data,
+  );
   assert.equal(firstIndexed.data.view, 'index');
   assert.equal(firstIndexed.data.elements[0]?.ref, undefined);
   assert.equal(firstIndexed.data.elements[0]?.address, undefined);
@@ -472,7 +498,9 @@ it('kinds and compact index count the filtered elements; parts errors link to in
   );
   expectLegacy('parts-refusal', parts);
   const partial = (await checkedAnswer(Outline.outputSchema, parts)).answer;
-  assert.ok(partial.kind === 'answer' && 'view' in partial.data);
+  assert.ok(
+    partial.kind === 'answer' && typedArm(partial) && 'view' in partial.data,
+  );
   assert.equal(partial.data.view, 'parts');
   assert.equal(parts.isError, false);
   const calc = partial.data.elements.find((each) => each.name === 'CALC');

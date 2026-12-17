@@ -535,7 +535,7 @@ if (args.root !== undefined) {
       part: 'contents',
       package_name: pkg,
       include_subpackages: args.subpackages === true,
-      detail: 'medium',
+      detail: 'full',
     },
     0,
   );
@@ -1036,7 +1036,7 @@ async function resolveAll(searches) {
           action: 'search_object',
           object_name: search.name,
           ...(typeOfSearch(search) === undefined ? {} : { object_type: typeOfSearch(search) }),
-          detail: 'medium',
+          detail: 'full',
         },
         key,
       );
@@ -1762,7 +1762,7 @@ async function listEnhancements(readNames, known) {
       try {
         const contents = await call(
         'HandlerGet',
-        { object_type: 'PACKAGE', part: 'contents', package_names: [...development.packages], detail: 'medium' },
+        { object_type: 'PACKAGE', part: 'contents', package_names: [...development.packages], detail: 'full' },
           0,
         );
         for (const listing of contents.packages ?? []) {

@@ -51,7 +51,12 @@ import { recordingConnection } from '../../helpers/recordingConnection';
 import { servedEntries } from '../../helpers/servedEntries';
 import { world } from '../../helpers/sourcePartsWorld';
 import { TestMcpServer } from '../../helpers/TestMcpServer';
-import { assertTerseText, checkedAnswer, rejectsAnswer } from './checkAnswer';
+import {
+  assertMediumText,
+  assertTerseText,
+  checkedAnswer,
+  rejectsAnswer,
+} from './checkAnswer';
 
 const variants = ['onprem', 'cloud'] as const;
 type Variant = (typeof variants)[number];
@@ -220,7 +225,7 @@ for (const variant of variants) {
     }
   });
 
-  it(`${variant}: node structure details, actual IDs, shared records, and blank ambiguity`, async () => {
+  it(`${variant}: node structure details, actual IDs, and blank ambiguity`, async () => {
     for (const detail of details) {
       for (const body of [nodeDocument, nodeObjects, incompleteNode]) {
         const a = context(variant, body);
@@ -252,30 +257,19 @@ for (const variant of variants) {
         // At terse the structured answer is the terse text (`parity`
         // compared it with the direct one): no typed listing to compare.
         if (detail === 'terse') assertTerseText(read, 'node_structure');
-        else if (detail !== 'raw') {
+        else if (detail === 'medium') assertMediumText(read, 'node_structure');
+        else if (detail === 'full') {
           assert.equal(
             jsonAt(read.structuredContent, 'answer', 'data', 'node_id'),
             '000000',
           );
-          const c = context(variant, body);
-          const byType = await entry(variant, 'GetObjectsByType').call(c, {
-            ...args,
-            parent_tech_name: 'PACKAGE',
-            node_id: '000000',
-          });
           const items = jsonAt(
             read.structuredContent,
             'answer',
             'data',
             'items',
           );
-          const other = jsonAt(
-            byType.structuredContent,
-            'answer',
-            'data',
-            'items',
-          );
-          assert.ok(Array.isArray(items) && Array.isArray(other));
+          assert.ok(Array.isArray(items));
           if (body === incompleteNode) {
             assert.equal(
               jsonAt(
@@ -295,19 +289,6 @@ for (const variant of variants) {
               ),
             );
           }
-          // Only GetObjectsByType's parent includes its caller-supplied technical name.
-          assert.deepEqual(
-            items.map((item) => {
-              assert.ok(isJsonObject(item));
-              const { parent: _parent, ...rest } = item;
-              return rest;
-            }),
-            other.map((item) => {
-              assert.ok(isJsonObject(item));
-              const { parent: _parent, ...rest } = item;
-              return rest;
-            }),
-          );
         }
       }
       const a = context(variant, '');
@@ -350,6 +331,13 @@ for (const variant of variants) {
           ),
         );
         assertTerseText(low);
+      } else if (detail === 'medium') {
+        // The medium text states the blank body; the structured answer is it.
+        assert.match(
+          JSON.stringify(assertMediumText(compact, 'node_structure')),
+          /package holds no objects/,
+        );
+        assertMediumText(low);
       } else {
         assert.match(
           String(jsonAt(compact.structuredContent, 'answer', 'data', 'blank')),

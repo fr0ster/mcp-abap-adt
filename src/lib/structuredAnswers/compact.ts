@@ -4,11 +4,13 @@ import type { CompactObjectType } from '../compact/compactObjectTypes';
 import {
   COMPACT_METADATA_MEMBERS,
   COMPACT_SIZE_MEMBERS,
+  isEnhancementHost,
 } from '../compact/readParts';
 import { isSourceless } from '../compact/sourceless';
 import type { ToolArgs } from '../handlers/interfaces';
 import { isJsonObject } from '../json';
 import type { ToolResultLike } from '../toolResult';
+import { EnhancementBindingsArm } from './enhancementBindings';
 import {
   NodeStructureSchema,
   PackageContentsSchema,
@@ -63,6 +65,7 @@ type SourcePartName = (typeof SOURCE_PARTS)[number];
 export function structuredGetRoute(member: string | undefined, part: string) {
   return (
     part === 'node_structure' ||
+    (part === 'enhancements' && isEnhancementHost(member)) ||
     (member === 'PACKAGE' && part === 'contents') ||
     ((member === 'TABLE' || member === 'CLASS') &&
       SOURCE_PARTS.some((sourcePart) => sourcePart === part))
@@ -118,6 +121,13 @@ export function compactGetOutputSchema(
           PackageContentsSchema.shape.answer.options,
         ),
       );
+    if (isEnhancementHost(member)) {
+      arms.push(
+        ...operationArms(getOperation(member, 'enhancements'), [
+          EnhancementBindingsArm,
+        ]),
+      );
+    }
     if (member === 'SERVICE_BINDING')
       arms.push(unstructured(getOperation(member, 'urls')));
     if (mainPrograms.includes(member))

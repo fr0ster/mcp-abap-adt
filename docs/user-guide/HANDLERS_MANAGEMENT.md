@@ -107,7 +107,7 @@ in the compact ones — and declares an optional `state_handle` argument on ever
    - `HandlerServiceBindingListTypes`, `HandlerServiceBindingValidate`
    - `HandlerTransportCreate`, `HandlerTransportSortAndCompress`, `HandlerTransportMoveObjects`
    - `HandlerCreate`
-   - `HandlerGet`
+   - `HandlerGet` — includes `part: "enhancements"` for the active enhancement bindings of a program or include.
    - `HandlerGetPartial` — a structure summary, filtered or paged index, and selected source elements. See [Source Parts](SOURCE_PARTS.md).
    - `HandlerSystem` — the system-wide reads by `action`: `search_source`, `search_object`, `where_used`, `package_tree`, `transports`, `atc_findings`, `atc_results`, `atc_result`, `keyword_documentation`, each one full tool's call (`SearchSource`, `SearchObject`, `GetWhereUsed`, `GetPackageTree`, `ListTransports`, `GetATCFindings`, `ListATCResults`, `GetATCResult`, `GetAbapKeywordDocumentation`) with its arguments
    - `HandlerGetData` (a data tool: served only with `--enable-data-tools`)
@@ -519,3 +519,17 @@ class RoleAwareDedup implements IReadOnlyDedupStrategy {
 ```
 
 The launcher passes no strategy: one tool per operation comes from the same-name rule alone.
+
+### Enhancement bindings in Compact
+
+To find where an active source-code plug-in is attached to an include, call
+`HandlerGet` with `part: "enhancements"`, `object_type: "INCLUDE"`, and its
+`include_name` (or `object_name`). SAP's include metadata supplies the main
+program. Supply `program` when it is missing or to select a known program
+context explicitly. For a program, use `object_type: "PROGRAM"` and
+`program_name` (or `object_name`).
+
+The answer lists implementations and their anchor IDs, names and URIs, along
+with the switch state when SAP supplies it. `source_uri` points into the
+implementation and `position_uri` points into the enhanced object. Use
+`GetEnhancementImpl` on Core when the implementation source itself is needed.

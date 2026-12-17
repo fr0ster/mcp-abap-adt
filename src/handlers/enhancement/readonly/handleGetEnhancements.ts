@@ -675,8 +675,24 @@ async function getEnhancementsForSingleObject(
     logger?.info(`Using context for include: ${objectInfo.context}`);
   }
 
-  // The host's own adt-clients member, read with the strategy every other
-  // read uses: SAP's refusal is the method's error as it is, with the step.
+  const xml = await readEnhancementDocument(objectInfo, objectName);
+  return {
+    object_name: objectName,
+    object_type: objectInfo.type,
+    context: objectInfo.context,
+    enhancements: parseEnhancementsFromXml(xml),
+    ...(objectInfo.unreadable ? { unreadable: objectInfo.unreadable } : {}),
+  };
+}
+
+async function readEnhancementDocument(
+  objectInfo: Pick<
+    Awaited<ReturnType<typeof determineObjectTypeAndPath>>,
+    'readElements'
+  >,
+  objectName: string,
+): Promise<string> {
+  // Preserve the method's error and the step where SAP refused the read.
   const step = 'read enhancements';
   let answer: IAdtResponse<string, IAdtError>;
   try {
@@ -702,18 +718,106 @@ async function getEnhancementsForSingleObject(
     );
   }
 
-  // Parse the XML to extract enhancement implementations
-  const enhancements = parseEnhancementsFromXml(
-    String(answer.getResult().value ?? ''),
-  );
+  return String(answer.getResult().value ?? '');
+}
 
-  return {
-    object_name: objectName,
-    object_type: objectInfo.type,
-    context: objectInfo.context,
-    enhancements: enhancements,
-    ...(objectInfo.unreadable ? { unreadable: objectInfo.unreadable } : {}),
-  };
+function bindingsOf(document: string) {
+  const parsed = parseStructure(document);
+  const root = child(parsed, 'enh:enhancements');
+  if (root === undefined) {
+    throw new EnhancementInputError('Expected an ADT enhancements document');
+  }
+  return walkStructure(root).flatMap(({ name, node }) => {
+    if (name !== 'enh:enhancementImplementations') return [];
+    const implementation = attributeOf(node, 'adtcore:name');
+    if (!implementation) return [];
+    const switchNode = child(node, 'enh:switch');
+    const switchName = attributeOf(
+      child(switchNode, 'enh:ref'),
+      'adtcore:name',
+    );
+    const state = attributeOf(switchNode, 'enh:state');
+    const anchors = walkStructure(node).flatMap(({ name, node }) => {
+      if (name !== 'enh:sourceCodePlugin') return [];
+      const option = child(
+        child(node, 'enh:option'),
+        'enh:sourceCodePluginOption',
+      );
+      const id = attributeOf(node, 'enh:id')?.trim();
+      const fullName =
+        attributeOf(node, 'enh:full_name') ??
+        attributeOf(option, 'enh:full_name');
+      const mode = attributeOf(node, 'enh:mode');
+      const replacing = attributeOf(node, 'enh:replacing');
+      const sourceUri = attributeOf(node, 'enh:uri');
+      const positionUri = attributeOf(
+        child(option, 'enh:position'),
+        'adtcore:uri',
+      );
+      return [
+        {
+          ...(id ? { id } : {}),
+          ...(fullName ? { full_name: fullName } : {}),
+          ...(mode ? { mode } : {}),
+          ...(replacing === 'true' || replacing === 'false'
+            ? { replacing: replacing === 'true' }
+            : {}),
+          ...(sourceUri ? { source_uri: sourceUri } : {}),
+          ...(positionUri ? { position_uri: positionUri } : {}),
+        },
+      ];
+    });
+    const type = attributeOf(node, 'adtcore:type');
+    return [
+      {
+        name: implementation,
+        ...(type ? { type } : {}),
+        ...(switchName || state
+          ? {
+              switch: {
+                ...(switchName ? { name: switchName } : {}),
+                ...(state ? { state } : {}),
+              },
+            }
+          : {}),
+        anchors,
+      },
+    ];
+  });
+}
+
+/** A compact projection of the same active elements read used by GetEnhancements. */
+export async function handleGetEnhancementBindings(
+  context: HandlerContext,
+  args: {
+    object_type: 'PROGRAM' | 'INCLUDE';
+    object_name: string;
+    program?: string | undefined;
+  },
+): Promise<McpResult> {
+  try {
+    const object = await determineObjectTypeAndPath(
+      context.connection,
+      args.object_name,
+      args.program,
+      args.object_type,
+    );
+    const data = {
+      object_name: args.object_name.toUpperCase(),
+      object_type: object.type,
+      ...(object.context === undefined ? {} : { context: object.context }),
+      implementations: bindingsOf(
+        await readEnhancementDocument(object, args.object_name),
+      ),
+    };
+    return {
+      isError: false,
+      content: [{ type: 'text', text: JSON.stringify(data) }],
+      structuredContent: { answer: { kind: 'answer', data } },
+    };
+  } catch (error) {
+    return return_error(error);
+  }
 }
 
 /**

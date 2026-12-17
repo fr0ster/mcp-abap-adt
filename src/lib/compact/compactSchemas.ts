@@ -61,6 +61,7 @@ import { FEED_PAGE_MAX } from '../strategies/feedPages';
 import { compactSystemOutputSchema } from '../structuredAnswers/compact';
 import { byVariant } from '../variantDefinition';
 import { exampleCodes, type Left, leftOf, listed, when } from './memberTexts';
+import { isEnhancementHost } from './readParts';
 
 /**
  * A compact tool's `object_type`: the members it routes on its variant (a
@@ -520,6 +521,14 @@ const GET_PROPERTIES = {
   class_name: z.string().optional().describe('Class name.'),
   interface_name: z.string().optional().describe('Interface name.'),
   program_name: z.string().optional().describe('Program name.'),
+  program: z
+    .string()
+    .trim()
+    .min(1)
+    .optional()
+    .describe(
+      'Main program for INCLUDE enhancement bindings; omit to use the context SAP provides.',
+    ),
   include_name: z.string().optional().describe('Include name.'),
   type_group_name: z
     .string()
@@ -652,9 +661,11 @@ export const COMPACT_MAIN_PROGRAMS = {
 function readPartFor(
   mainPrograms: readonly ReadMember[],
   draftTypes: readonly ReadMember[],
+  enhancements: boolean,
   scoped?: { readonly names: boolean; readonly codes: boolean },
 ) {
-  const extra: ('main_programs' | 'draft')[] = [
+  const extra = [
+    ...(enhancements ? (['enhancements'] as const) : []),
     ...(mainPrograms.length > 0 ? (['main_programs'] as const) : []),
     ...(draftTypes.length > 0 ? (['draft'] as const) : []),
   ];
@@ -683,6 +694,11 @@ function readPartFor(
     );
   }
   const words = [
+    ...(enhancements
+      ? [
+          'enhancements (PROGRAM, INCLUDE): the active source-code plug-in bindings, anchors and switch states.',
+        ]
+      : []),
     ...(mainPrograms.length > 0
       ? [
           `main_programs (${mainPrograms.join(', ')}): the include's main programs.`,
@@ -755,7 +771,7 @@ export const COMPACT_READ_TAKES = takesOf<
     LOCAL_DEFINITIONS: ['class_name', 'version'],
     LOCAL_MACROS: ['class_name', 'version'],
     PROGRAM: ['program_name', 'version'],
-    INCLUDE: ['include_name', 'version'],
+    INCLUDE: ['include_name', 'program', 'version'],
     TYPE_GROUP: ['type_group_name', 'version'],
     INTERFACE: ['interface_name', 'version'],
     FUNCTION_GROUP: ['function_group_name', 'version'],
@@ -841,6 +857,7 @@ export function compactGetSchemaWithNamesFor<
     part: readPartFor(
       mainPrograms,
       draftTypes,
+      members.some(isEnhancementHost),
       allowUnnamed
         ? undefined
         : { names: members.length > 0, codes: codes?.length !== 0 },
@@ -872,6 +889,7 @@ export function compactGetSchemaWithoutNamesFor(
     part: readPartFor(
       mainPrograms,
       draftTypes,
+      false,
       allowUnnamed ? undefined : { names: false, codes: codes?.length !== 0 },
     ),
     ...codeArgument,

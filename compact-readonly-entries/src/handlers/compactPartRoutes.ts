@@ -22,6 +22,7 @@ import {
   type CompactRoute,
   dispatchCompact,
   HANDLER_GET_DRAFT_TYPES,
+  isEnhancementHost,
   isSourceless,
 } from '@mcp-abap-adt/lib/compact-shared';
 import type { ToolResultLike } from '@mcp-abap-adt/lib/handlers';
@@ -189,6 +190,7 @@ export type CompactReadPart =
   | 'contents'
   | 'main_programs'
   | 'draft'
+  | 'enhancements'
   | 'size';
 
 /**
@@ -229,13 +231,14 @@ export function partsFor(
     parts.push('main_programs');
   }
   if (compactDraftRoutes(variant)[objectType]) parts.push('draft');
+  if (isEnhancementHost(objectType)) parts.push('enhancements');
   return parts;
 }
 
 /** Route a non-source part, or refuse naming what this type does offer. */
 export async function routeCompactPart(
   context: HandlerContext,
-  part: Exclude<CompactReadPart, 'source' | 'size'>,
+  part: Exclude<CompactReadPart, 'source' | 'size' | 'enhancements'>,
   args: { readonly object_type: CompactObjectType } & ToolArgs,
   hasSource: boolean,
 ): Promise<ToolResultLike> {

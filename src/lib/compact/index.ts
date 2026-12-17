@@ -147,7 +147,11 @@ export {
   textsOf,
   when,
 } from './memberTexts.js';
-export { COMPACT_METADATA_MEMBERS, COMPACT_SIZE_MEMBERS } from './readParts';
+export {
+  COMPACT_METADATA_MEMBERS,
+  COMPACT_SIZE_MEMBERS,
+  isEnhancementHost,
+} from './readParts';
 export { isSourceless, SOURCELESS } from './sourceless.js';
 export {
   COMPACT_PARTIAL_ROWS,

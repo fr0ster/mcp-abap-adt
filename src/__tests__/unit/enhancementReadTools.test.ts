@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { format } from 'node:util';
+import {
+  TOOL_DEFINITION as compactGet,
+  handleHandlerGet,
+} from '../../../compact-readonly-entries/src/handlers/handleHandlerGet';
 import { handleGetEnhancementImpl } from '../../handlers/enhancement/readonly/handleGetEnhancementImpl';
 import { handleGetEnhancementSpot } from '../../handlers/enhancement/readonly/handleGetEnhancementSpot';
+import { schemaOn } from '../../lib/handlers';
 import { assertMatchObject } from '../helpers/assertions';
 
 // The process declares its system type, as every launcher requires: the ADT
@@ -445,5 +450,122 @@ describe('GetEnhancementImpl', () => {
     assert.equal(r.isError, true);
     assert.equal(JSON.parse(text(r)).status, 401);
     assert.equal(connection.calls.length, 1);
+  });
+});
+
+const bindingsXml = `<enh:enhancements xmlns:enh="http://www.sap.com/adt/abapsource/enhancements" xmlns:adtcore="http://www.sap.com/adt/core">
+  <enh:enhancementImplementations adtcore:name="ZIMPL" adtcore:type="ENHO/XHH">
+    <enh:elements><enh:sourceCodePlugin enh:id="24 " enh:full_name="SAVE_29" enh:uri="/source/impl#start=349,0" enh:mode="dynamic" enh:replacing="false">
+      <enh:source>RU5IQU5DRU1FTlQ=</enh:source>
+      <enh:option><enh:sourceCodePluginOption><enh:position adtcore:uri="/source/include#start=1918,0"/></enh:sourceCodePluginOption></enh:option>
+    </enh:sourceCodePlugin></enh:elements>
+    <enh:switch enh:state="off"><enh:ref adtcore:name="ZSWITCH"/></enh:switch>
+  </enh:enhancementImplementations>
+</enh:enhancements>`;
+
+describe('Compact enhancement bindings', () => {
+  it('uses the SAP context and returns each exact anchor without the source', async () => {
+    const connection = connectionAnswering([
+      [/enhancements\/elements/, { status: 200, data: bindingsXml }],
+      [
+        /programs\/includes\/zinc/,
+        {
+          status: 200,
+          data: '<include:abapInclude><include:contextRef adtcore:uri="/sap/bc/adt/programs/programs/zmain"/></include:abapInclude>',
+        },
+      ],
+    ]);
+    const args = schemaOn(compactGet, 'onprem').parse({
+      part: 'enhancements',
+      object_type: 'INCLUDE',
+      include_name: 'zinc',
+    });
+    const result = await handleHandlerGet(ctx(connection), args);
+    assert.equal(result.isError, false);
+    assert.equal(connection.calls.length, 2);
+    const request = new URL(
+      connection.calls[1]?.url ?? '',
+      'https://example.test',
+    );
+    assert.match(request.searchParams.get('context') ?? '', /zmain/i);
+    assert.deepEqual(result.structuredContent, {
+      answer: {
+        operation: 'INCLUDE.enhancements',
+        kind: 'answer',
+        data: {
+          object_name: 'ZINC',
+          object_type: 'include',
+          context: '/sap/bc/adt/programs/programs/zmain',
+          implementations: [
+            {
+              name: 'ZIMPL',
+              type: 'ENHO/XHH',
+              switch: { name: 'ZSWITCH', state: 'off' },
+              anchors: [
+                {
+                  id: '24',
+                  full_name: 'SAVE_29',
+                  source_uri: '/source/impl#start=349,0',
+                  position_uri: '/source/include#start=1918,0',
+                  mode: 'dynamic',
+                  replacing: false,
+                },
+              ],
+            },
+          ],
+        },
+      },
+    });
+  });
+
+  it('accepts explicit context and reports missing context without an enhancement read', async () => {
+    const connection = connectionAnswering([
+      [/enhancements\/elements/, { status: 200, data: '<enh:enhancements/>' }],
+      [
+        /programs\/includes\/zinc/,
+        { status: 200, data: '<include:abapInclude/>' },
+      ],
+    ]);
+    const schema = schemaOn(compactGet, 'onprem');
+    const input = {
+      part: 'enhancements',
+      object_type: 'INCLUDE',
+      object_name: 'ZINC',
+    };
+    const missing = await handleHandlerGet(
+      ctx(connection),
+      schema.parse(input),
+    );
+    assert.equal(missing.isError, true);
+    assert.equal(connection.calls.length, 1);
+    const result = await handleHandlerGet(
+      ctx(connection),
+      schema.parse({ ...input, program: 'ZMAIN' }),
+    );
+    assert.equal(result.isError, false);
+    assert.equal(connection.calls.length, 3);
+    assert.equal(
+      schema.safeParse({ ...input, object_type: 'CLASS' }).success,
+      false,
+    );
+  });
+
+  it('reads a program in one request and preserves SAP errors', async () => {
+    const schema = schemaOn(compactGet, 'onprem');
+    const args = schema.parse({
+      part: 'enhancements',
+      object_type: 'PROGRAM',
+      program_name: 'ZMAIN',
+    });
+    const connection = connectionAnswering([
+      [
+        /programs\/programs\/zmain\/source\/main\/enhancements\/elements/,
+        { status: 403, data: '' },
+      ],
+    ]);
+    const result = await handleHandlerGet(ctx(connection), args);
+    assert.equal(result.isError, true);
+    assert.equal(connection.calls.length, 1);
+    assert.equal(JSON.parse(text(result)).status, 403);
   });
 });

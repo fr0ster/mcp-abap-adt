@@ -31,6 +31,7 @@ import { HANDLER_GET_DRAFT_TYPES } from '../draft/draftTypes';
 import type { CompactObjectType } from './compactObjectTypes';
 import { LOCK_ACTIONS } from './compactSchemas';
 import { leftOf } from './memberTexts';
+import { isEnhancementHost } from './readParts';
 
 /** Each member as the description names it, with the arguments it takes. */
 type Tokens<M extends string> = { readonly [K in M]: string };
@@ -259,6 +260,12 @@ export function compactGetParts(
     tag: 'read-only',
     purpose: pairsPurpose([
       ...members.flatMap(readPairs),
+      ...members
+        .filter(isEnhancementHost)
+        .map(
+          (member) =>
+            `reads the active enhancement bindings of ${withArticle(TYPE_WORDS[member])}`,
+        ),
       ...(variant === 'onprem' && left(variant, members).has('INCLUDE')
         ? ['reads the main programs of an include']
         : []),

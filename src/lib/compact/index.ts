@@ -161,6 +161,8 @@ export {
   COMPACT_UPDATE_PARTIAL,
   handlerGetPartialDefinitionFor,
   handlerUpdatePartialDefinitionFor,
+  PARTIAL_LISTS,
+  PARTIAL_READS,
   partialOutlineViewOf,
 } from './sourceParts';
 export {

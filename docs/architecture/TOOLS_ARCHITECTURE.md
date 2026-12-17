@@ -295,7 +295,10 @@ Paired projections (`projectedAnswer`, `answerWithStructure`) use the same typed
 reading to produce legacy content and structured data, not a parse of rendered
 text and not an extra SAP read. For a tool that takes `detail` the structured channel
 follows `detail` like the text, decided in one place (`structureAt`): at `terse` it is
-the terse text exactly (`data.text`), the typed projection only at `medium` and `full`.
+the terse text exactly (`data.text`), at `medium` the medium text's JSON (`data`), and the
+typed projection only at `full` and `raw`. `GetWhereUsed` (compact `where_used`) and the
+standard `GetObjectOutline` are larger than their text at `full` by design (owner,
+2026-12-17): their typed records carry what no text level carries as JSON.
 Typed success, raw and error arms preserve existing
 failure semantics, and per-item failures keep their association with the result.
 Deferred and recorded acknowledgments have explicit arms; retrieval keeps the

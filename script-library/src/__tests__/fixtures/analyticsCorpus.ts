@@ -864,7 +864,6 @@ export class FixtureServer {
         ) {
           return metadataOf(
             text(args, 'program_name'),
-            true,
             this.connection !== undefined,
           );
         }
@@ -872,13 +871,13 @@ export class FixtureServer {
           text(args, 'object_type') === 'PACKAGE' &&
           text(args, 'part') === 'metadata'
         ) {
-          return packageOf(text(args, 'package_name'), true);
+          return packageOf(text(args, 'package_name'));
         }
         if (text(args, 'object_type') === 'INCLUDE') {
           return includeOf(text(args, 'include_name'), true);
         }
         if (text(args, 'object_type') === 'TRANSPORT') {
-          return transportOf(text(args, 'transport_number'), true);
+          return transportOf(text(args, 'transport_number'));
         }
         if (
           text(args, 'object_type') === 'PACKAGE' &&
@@ -896,20 +895,19 @@ export class FixtureServer {
         return text(args, 'part') === 'metadata'
           ? metadataOf(
               text(args, 'program_name'),
-              false,
               this.connection !== undefined,
             )
           : refused('GetProgram: the fixture serves the metadata only');
       case 'GetEnhancements':
         return enhancementsOf(text(args, 'object_name'));
       case 'GetPackage':
-        return packageOf(text(args, 'package_name'), false);
+        return packageOf(text(args, 'package_name'));
       case 'GetObjectVersions':
         return versionsOf(text(args, 'object_name'));
       case 'GetInclude':
         return includeOf(text(args, 'include_name'), false);
       case 'ReadTransportObjects':
-        return transportOf(text(args, 'transport_number'), false);
+        return transportOf(text(args, 'transport_number'));
       case 'SearchObject':
         return searched(args);
       case 'GetWhereUsed':
@@ -975,7 +973,7 @@ export class FixtureServer {
         // At its default detail the read answers a table as text, not
         // JSON (measured live): the scripts ask for medium.
         return text(args, 'detail') === 'medium'
-          ? sqlOf(text(args, 'sql_query'), name === 'HandlerGetData')
+          ? sqlOf(text(args, 'sql_query'))
           : { content: [{ type: 'text', text: '# SQL\n| TRKORR |' }] };
       case 'ReadResource': {
         const stored = this.resources.get(text(args, 'uri') ?? '');
@@ -1039,11 +1037,7 @@ async function handled(
 }
 
 /** A program's metadata document, its logical database named where it has one. */
-function metadataOf(
-  name: string | undefined,
-  compact: boolean,
-  anyProgram = false,
-): McpResult {
+function metadataOf(name: string | undefined, anyProgram = false): McpResult {
   const found = objectNamed(name);
   const object: FixtureObject | undefined =
     found ??
@@ -1064,16 +1058,7 @@ function metadataOf(
     part: 'metadata',
     metadata,
   });
-  return {
-    content: [{ type: 'text', text: body }],
-    ...(compact
-      ? {
-          structuredContent: {
-            answer: { kind: 'unstructured', operation: 'PROGRAM.metadata' },
-          },
-        }
-      : {}),
-  };
+  return { content: [{ type: 'text', text: body }] };
 }
 
 /** A search by exact name: the function module of a group, or an object of the walk. */
@@ -1222,22 +1207,9 @@ function described(args: JsonValue): McpResult {
   };
 }
 
-/** A JSON text answer, marked unstructured on compact as the compact routes mark one. */
-function textAnswer(
-  body: { [key: string]: JsonValue },
-  compact: boolean,
-  operation: string,
-): McpResult {
-  return {
-    content: [{ type: 'text', text: JSON.stringify(body) }],
-    ...(compact
-      ? {
-          structuredContent: {
-            answer: { kind: 'unstructured', operation },
-          },
-        }
-      : {}),
-  };
+/** A JSON text answer: its text alone, as a route with no structured form answers. */
+function textAnswer(body: { [key: string]: JsonValue }): McpResult {
+  return { content: [{ type: 'text', text: JSON.stringify(body) }] };
 }
 
 /**
@@ -1325,7 +1297,7 @@ const ENHANCEMENT_ROWS: Readonly<
  * names between the parentheses of its IN; read by plain code. Any other
  * query is refused.
  */
-function sqlOf(query: string | undefined, compact: boolean): McpResult {
+function sqlOf(query: string | undefined): McpResult {
   const lower = (query ?? '').toLowerCase();
   const open = lower.indexOf('(');
   const close = lower.indexOf(')', open);
@@ -1367,11 +1339,7 @@ function sqlOf(query: string | undefined, compact: boolean): McpResult {
   } else {
     return refused('not a table of the fixture');
   }
-  return textAnswer(
-    { sql_query: query ?? '', total_rows: rows.length, rows },
-    compact,
-    'SQL',
-  );
+  return textAnswer({ sql_query: query ?? '', total_rows: rows.length, rows });
 }
 
 /**
@@ -1384,7 +1352,7 @@ function includeOf(name: string | undefined, compact: boolean): McpResult {
   if (!compact && plain !== undefined) {
     return { content: [{ type: 'text', text: plain }] };
   }
-  return includeJson(name, compact);
+  return includeJson(name);
 }
 
 /** An include's code, or undefined for none. */
@@ -1411,35 +1379,27 @@ function includeText(name: string | undefined): string | undefined {
 }
 
 /** An include's source as a JSON text. */
-function includeJson(name: string | undefined, compact: boolean): McpResult {
+function includeJson(name: string | undefined): McpResult {
   const standard = STANDARD_SOURCES[name?.toUpperCase() ?? ''];
   if (standard !== undefined) {
-    return textAnswer(
-      {
-        success: true,
-        include_name: name?.toUpperCase() ?? '',
-        version: 'active',
-        part: 'source',
-        source: standard,
-      },
-      compact,
-      'INCLUDE.source',
-    );
+    return textAnswer({
+      success: true,
+      include_name: name?.toUpperCase() ?? '',
+      version: 'active',
+      part: 'source',
+      source: standard,
+    });
   }
   for (const object of [...OBJECTS, ...LISTED, ...WALK]) {
     for (const include of object.includes ?? []) {
       if (include.name === name?.toUpperCase()) {
-        return textAnswer(
-          {
-            success: true,
-            include_name: include.name,
-            version: 'active',
-            part: 'source',
-            source: include.text,
-          },
-          compact,
-          'INCLUDE.source',
-        );
+        return textAnswer({
+          success: true,
+          include_name: include.name,
+          version: 'active',
+          part: 'source',
+          source: include.text,
+        });
       }
     }
   }
@@ -1450,51 +1410,44 @@ function includeJson(name: string | undefined, compact: boolean): McpResult {
 export const TRANSPORT = 'ZFXK900001';
 
 /** Its entries, as ReadTransportObjects answers them at detail medium. */
-function transportOf(number: string | undefined, compact: boolean): McpResult {
+function transportOf(number: string | undefined): McpResult {
   if (number === DEVELOPMENT_TRANSPORT) {
-    return textAnswer(
-      {
-        success: true,
-        transport_number: number,
-        count: 4,
-        objects: [
-          { pgmid: 'R3TR', type: 'CLAS', name: 'ZCL_DEEP', position: null },
-          { pgmid: 'R3TR', type: 'CLAS', name: 'CL_STD_X', position: null },
-          { pgmid: 'LIMU', type: 'REPS', name: 'RSTD_INC', position: null },
-          { pgmid: 'R3TR', type: 'ENHO', name: 'ZENH_LDB', position: null },
-        ],
-      },
-      compact,
-      'TRANSPORT.source',
-    );
+    return textAnswer({
+      success: true,
+      transport_number: number,
+      count: 4,
+      objects: [
+        { pgmid: 'R3TR', type: 'CLAS', name: 'ZCL_DEEP', position: null },
+        { pgmid: 'R3TR', type: 'CLAS', name: 'CL_STD_X', position: null },
+        { pgmid: 'LIMU', type: 'REPS', name: 'RSTD_INC', position: null },
+        { pgmid: 'R3TR', type: 'ENHO', name: 'ZENH_LDB', position: null },
+      ],
+    });
   }
   if (number === NOTE_TRANSPORT) {
-    return textAnswer(
-      {
-        success: true,
-        transport_number: number,
-        count: 3,
-        objects: [
-          { pgmid: 'LIMU', type: 'REPS', name: 'RSTD_NOTE', position: null },
-          {
-            pgmid: 'LIMU',
-            type: 'METH',
-            name: `${'CL_STD_X'.padEnd(30, ' ')}RUN`,
-            position: null,
-          },
-          { pgmid: 'LIMU', type: 'FUNC', name: 'STD_FM', position: null },
-        ],
-      },
-      compact,
-      'TRANSPORT.source',
-    );
+    return textAnswer({
+      success: true,
+      transport_number: number,
+      count: 3,
+      objects: [
+        { pgmid: 'LIMU', type: 'REPS', name: 'RSTD_NOTE', position: null },
+        {
+          pgmid: 'LIMU',
+          type: 'METH',
+          name: `${'CL_STD_X'.padEnd(30, ' ')}RUN`,
+          position: null,
+        },
+        { pgmid: 'LIMU', type: 'FUNC', name: 'STD_FM', position: null },
+      ],
+    });
   }
   if (number === 'ZFXK999998' || number === 'ZFXK900004') {
-    return textAnswer(
-      { success: true, transport_number: number, count: 0, objects: [] },
-      compact,
-      'TRANSPORT.source',
-    );
+    return textAnswer({
+      success: true,
+      transport_number: number,
+      count: 0,
+      objects: [],
+    });
   }
   if (number !== TRANSPORT) return refused('no such transport');
   const entry = (pgmid: string, type: string, name: string): JsonValue => ({
@@ -1511,16 +1464,12 @@ function transportOf(number: string | undefined, compact: boolean): McpResult {
     entry('R3TR', 'TABL', 'ZFIX_T'),
     entry('LIMU', 'REPS', 'ZFIX_P_TOP'),
   ];
-  return textAnswer(
-    {
-      success: true,
-      transport_number: TRANSPORT,
-      count: objects.length,
-      objects,
-    },
-    compact,
-    'TRANSPORT.source',
-  );
+  return textAnswer({
+    success: true,
+    transport_number: TRANSPORT,
+    count: objects.length,
+    objects,
+  });
 }
 
 /** One use of a target, as where-used answers it: the using object and the lines it is on. */
@@ -1682,25 +1631,21 @@ const PACKAGES: Readonly<
 };
 
 /** A package's metadata, as GetPackage answers it at detail medium. */
-function packageOf(name: string | undefined, compact: boolean): McpResult {
+function packageOf(name: string | undefined): McpResult {
   const facts = PACKAGES[name ?? ''];
   if (facts === undefined) return refused('no such package');
-  return textAnswer(
-    {
-      success: true,
-      metadata: {
-        name: name ?? '',
-        package_type: facts.type,
-        ...(facts.super === undefined ? {} : { super_package: facts.super }),
-        sub_packages: facts.subs.map((sub) => ({
-          name: sub,
-          description: sub,
-        })),
-      },
+  return textAnswer({
+    success: true,
+    metadata: {
+      name: name ?? '',
+      package_type: facts.type,
+      ...(facts.super === undefined ? {} : { super_package: facts.super }),
+      sub_packages: facts.subs.map((sub) => ({
+        name: sub,
+        description: sub,
+      })),
     },
-    compact,
-    'PACKAGE.metadata',
-  );
+  });
 }
 
 /** The request the development's root was changed in: it also holds ZCL_DEEP and, locked with it, the standard CL_STD_X. */
@@ -1709,27 +1654,23 @@ export const DEVELOPMENT_TRANSPORT = 'ZFXK900003';
 /** The root's version history (GetObjectVersions, detail medium): its request. */
 function versionsOf(name: string | undefined): McpResult {
   if (name !== 'ZROOT') {
-    return textAnswer(
-      { object_type: 'program', object_name: name ?? '', versions: [] },
-      false,
-      '',
-    );
-  }
-  return textAnswer(
-    {
+    return textAnswer({
       object_type: 'program',
-      object_name: 'ZROOT',
-      versions: [
-        {
-          versionId: '00001',
-          author: 'DEVELOPER',
-          transportRequest: DEVELOPMENT_TRANSPORT,
-        },
-      ],
-    },
-    false,
-    '',
-  );
+      object_name: name ?? '',
+      versions: [],
+    });
+  }
+  return textAnswer({
+    object_type: 'program',
+    object_name: 'ZROOT',
+    versions: [
+      {
+        versionId: '00001',
+        author: 'DEVELOPER',
+        transportRequest: DEVELOPMENT_TRANSPORT,
+      },
+    ],
+  });
 }
 
 /**
@@ -1760,17 +1701,13 @@ function enhancementsOf(name: string | undefined): McpResult {
           sourceCode: each.source,
         }))
       : [];
-  return textAnswer(
-    {
-      object_name: name ?? '',
-      object_type: 'program',
-      detailed: false,
-      total_enhancements: enhancements.length,
-      enhancements,
-    },
-    false,
-    '',
-  );
+  return textAnswer({
+    object_name: name ?? '',
+    object_type: 'program',
+    detailed: false,
+    total_enhancements: enhancements.length,
+    enhancements,
+  });
 }
 
 /**

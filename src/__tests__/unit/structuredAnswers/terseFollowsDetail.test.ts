@@ -266,7 +266,14 @@ interface SizeCall {
 const levels = ['terse', 'medium', 'full', 'raw'] as const;
 type Level = (typeof levels)[number];
 const classOutline = corpusBody('read-outline-local-class--01-objectstructure');
-const source = 'first.\r\nsecond.\r\n';
+/**
+ * A source of a few KB, so the envelope allowance is small beside it: a
+ * structured answer that repeated the source would fail the rule.
+ */
+const source = Array.from(
+  { length: 120 },
+  (_, line) => `  WRITE / 'line ${line + 1} of the source'.\r\n`,
+).join('');
 const metadata =
   '<adtcore:metadata xmlns:adtcore="http://www.sap.com/adt/core"><adtcore:packageRef adtcore:name="PACKAGE"/></adtcore:metadata>';
 const program = { object_type: 'PROG/P', object_name: 'zprog' } as const;
@@ -368,23 +375,35 @@ const SIZE_CASES: Readonly<Record<string, readonly SizeCall[]>> = {
 const MIXED = new Set(['HandlerGet', 'HandlerSystem']);
 
 /**
- * OPEN — the owner's decision (2026-12-17): at `full` these typed answers
- * carry more than their full text — where-used's resolved owners, their
- * parents and the counted totals; the standard outline's records beside
- * its links — and the analytics scripts read those typed records at `full`
- * (no text level carries them as JSON). Rendering the full text from the
- * typed answer changes the full text other tools read (DescribeByList reads
- * SearchObject's), and answering the full text as the structured content
- * takes the records from the scripts. Until decided, each is held to the
- * ratio measured here (it may not grow), and the walk fails once it meets
- * {@link SIZE_RULE}, so the entry is removed with the fix. Keyed by tool and
- * detail.
+ * The owner's permanent exception (decided 2026-12-17): at `full` the
+ * structured answer is the typed reading, and for these routes it is larger
+ * than its full text by design — where-used's records carry the resolved
+ * using objects, their parents and the counted totals; the standard
+ * outline's records carry each element's identity beside its links. The
+ * analytics scripts read those records at `full`, and no text level carries
+ * them as JSON. Each is held to the ratio measured on its fixture (it may
+ * not grow); every other route and view, and every other level, is under
+ * {@link SIZE_RULE}. Keyed by tool, route ({@link routeOf}) and detail.
  */
-const OPEN_AT_FULL: Readonly<Record<string, number>> = {
-  'GetWhereUsed full': 2.0,
-  'HandlerSystem full': 2.0,
-  'GetObjectOutline full': 1.45,
+const FULL_TYPED_EXCEPTION: Readonly<Record<string, number>> = {
+  'GetWhereUsed where_used full': 2.0,
+  'HandlerSystem where_used full': 2.0,
+  'GetObjectOutline standard full': 1.45,
 };
+
+/**
+ * The route a call reads: HandlerSystem's action, the outline's view
+ * (`standard` when none is asked), where-used for GetWhereUsed; `-` for any
+ * other tool.
+ */
+function routeOf(name: string, args: ToolArgs): string {
+  if (name === 'HandlerSystem' && typeof args.action === 'string')
+    return args.action;
+  if (name === 'GetWhereUsed') return 'where_used';
+  if (name === 'GetObjectOutline')
+    return typeof args.view === 'string' ? args.view : 'standard';
+  return '-';
+}
 
 /** Every served tool that answers structured content, with its schema where it has one. */
 function structuredTools(
@@ -440,7 +459,6 @@ describe('structuredContent is never larger than its text, at any detail', () =>
         )?.inputSchema;
         assert.ok(input !== undefined, name);
         let checked = 0;
-        let exceeded = false;
         for (const call of calls) {
           // Every level the tool's own `detail` accepts; none without one.
           const leveled: readonly Level[] =
@@ -481,15 +499,15 @@ describe('structuredContent is never larger than its text, at any detail', () =>
             if (schema !== undefined) await checkedAnswer(schema, result);
             const text = textOf(result);
             const limit = SIZE_RULE.ratio * bytesOf(text) + SIZE_RULE.envelope;
-            const open = OPEN_AT_FULL[`${name} ${detail}`];
-            if (open !== undefined && bytesOf(structured) > limit) {
-              exceeded = true;
+            const ceiling =
+              FULL_TYPED_EXCEPTION[`${name} ${routeOf(name, args)} ${detail}`];
+            if (ceiling !== undefined)
               assert.ok(
                 bytesOf(structured) <=
-                  open * bytesOf(text) + SIZE_RULE.envelope,
-                `${where}: grew past its open ceiling ${open}`,
+                  ceiling * bytesOf(text) + SIZE_RULE.envelope,
+                `${where}: grew past its ceiling ${ceiling}`,
               );
-            } else
+            else
               assert.ok(
                 bytesOf(structured) <= limit,
                 `${where}: structured content ${bytesOf(structured)} bytes, its text ${bytesOf(text)}`,
@@ -498,11 +516,6 @@ describe('structuredContent is never larger than its text, at any detail', () =>
           }
         }
         assert.ok(checked > 0, name);
-        if (OPEN_AT_FULL[`${name} full`] !== undefined)
-          assert.ok(
-            exceeded,
-            `${name}: meets the size rule at full now; remove it from OPEN_AT_FULL`,
-          );
       });
     }
   }

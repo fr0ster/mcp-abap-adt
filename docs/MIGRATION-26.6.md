@@ -135,3 +135,24 @@ and [which clients follow a switch](user-guide/CLIENT_CONFIGURATION.md#which-cli
 - **Exact tool lists grow by one**: a test or a consumer that pins the list of a start gets `UseProfile` beside it,
   and the prompt list `choose-profile`.
 - **Embedders** on `BaseMcpServer` get it only by passing `profileSwitch`; without it nothing changes.
+
+## Structured answers follow `detail` (changed)
+
+Only with structured delivery on (`--structured-content`), and for direct calls and scripts:
+
+- **At `detail: "medium"` the structured answer is the medium text's own answer**:
+  `structuredContent.answer` is `{ kind: "answer", detail: "medium", data }`, `data` the JSON value the text
+  carries — no longer typed records (`queries`, `items`, `packages`, `totals`). A consumer or script that reads
+  typed records must ask `detail: "full"`, where the typed answer is unchanged. Terse answers its text as before.
+- **At `full`, `GetWhereUsed` (compact `where_used`) and the standard `GetObjectOutline` answer structured content
+  larger than their text, by design**: the typed records carry the resolved using objects and counts, and each
+  outline element's record, which no text level carries as JSON.
+- **`HandlerGet` and `HandlerSystem` publish no output schema**: they serve routes with no structured form, which
+  now answer their text alone (no `kind: "unstructured"` stub), and MCP requires structured content on every
+  success of a tool that declares a schema. Their structured routes still send the direct read's structured
+  content with `operation`; their background and batch acknowledgments are text. `HandlerGetPartial` keeps its schema.
+- `SearchObject`'s typed answer no longer repeats the document (`data.document`; the text and `raw` carry it), the
+  standard outline's full answer no longer repeats the tree (`data.outline`), an item error's `details` no longer
+  repeat its `code` and `message`; the outline `index` view's structured answer is its text's window (`includes`,
+  an element's `include` an index into it), a `parts` element carries no record identity, and `GetObjectsByType`
+  answers its terse text (`detail: "terse"`, `data.text`).

@@ -108,8 +108,7 @@ until you turn them back on.
 ## Tool profiles (new)
 
 Nothing to migrate: a server started without `--profile` serves its whole set, as before. `--profile <name>`
-(`MCP_PROFILE`, YAML `profile`) serves only what one use case needs — a shipped profile per use-case and workaround
-guide page (`analytics/explain-report`, `workaround/class-enhancement`, …) on core, compact and tiny, or one of the config
+(`MCP_PROFILE`, YAML `profile`) serves only what one use case needs — a shipped profile per use-case guide page (`analytics/understand-development`, `support/debug`, …) on core, compact and tiny, or one of the config
 file's own (YAML `profiles`). It only narrows: `restrictions` apply on top. See
 [Tool profiles](user-guide/ACCESS_RESTRICTIONS.md#tool-profiles).
 

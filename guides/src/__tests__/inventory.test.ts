@@ -50,15 +50,13 @@ const TOOL_HINTS = [
 ];
 
 const USE_CASES = [
-  'usecase/analytics/explain-report',
+  'usecase/analytics/understand-development',
   'usecase/analytics/change-impact',
-  'usecase/analytics/find-usages',
-  'usecase/analytics/document-development',
   'usecase/development/change-activate',
   'usecase/development/create-rap',
-  'usecase/development/run-class-or-fm',
+  'usecase/development/run-code',
   'usecase/support/debug',
-  'usecase/support/dump-analysis',
+  'usecase/support/diagnose-incident',
   'usecase/support/trace-profile',
   'usecase/support/script-generation',
 ];
@@ -86,11 +84,9 @@ const EVERYTHING = [
 
 /** The analytics use cases, the reading support pages and the hints a read-only server keeps. */
 const READ_ONLY_PAGES = [
-  'usecase/analytics/explain-report',
+  'usecase/analytics/understand-development',
   'usecase/analytics/change-impact',
-  'usecase/analytics/find-usages',
-  'usecase/analytics/document-development',
-  'usecase/support/dump-analysis',
+  'usecase/support/diagnose-incident',
   'usecase/support/script-generation',
 ];
 
@@ -169,8 +165,8 @@ describe('an allow list', () => {
       'tool-search',
       'tools/search',
       'tools/scripts-resources',
+      'usecase/analytics/understand-development',
       'usecase/analytics/change-impact',
-      'usecase/analytics/find-usages',
       'usecase/support/script-generation',
     ]);
   });
@@ -239,7 +235,7 @@ describe('a compact schema left with one value (`const`)', () => {
     const text = textOf(view, 'tools/search');
     assert.ok(text.includes('- action: `where_used`'), text);
     assert.ok(text.includes("`HandlerSystem({ action: 'where_used',"), text);
-    assert.ok(served(view).includes('usecase/analytics/find-usages'));
+    assert.ok(served(view).includes('usecase/analytics/change-impact'));
   });
 
   it('with HandlerProfileRun CLASS denied: the report run stays, no class example', async () => {
@@ -252,7 +248,7 @@ describe('a compact schema left with one value (`const`)', () => {
       hint,
     );
     assert.equal(hint.includes("target_type: 'CLASS'"), false, hint);
-    const run = textOf(view, 'usecase/development/run-class-or-fm');
+    const run = textOf(view, 'usecase/development/run-code');
     assert.ok(run.includes('A report without selection values'), run);
     assert.equal(run.includes('if_oo_adt_classrun'), false, run);
   });
@@ -290,35 +286,45 @@ describe('a step whose tool is gone is removed whole', () => {
     assert.equal(pages.includes('workaround/helper-class'), false);
   });
 
-  it('explain-report reads a called module’s group includes where they are listed: compact’s partial read of the group, never its metadata read (review, 2026-12-16)', async () => {
-    const text = textOf(await compact(), 'usecase/analytics/explain-report');
+  it('understand-development reads a called module’s group includes where they are listed: compact’s partial read of the group, never its metadata read (review, 2026-12-16)', async () => {
+    const text = textOf(
+      await compact(),
+      'usecase/analytics/understand-development',
+    );
     const line =
       text
         .split('\n')
         .find((each) => each.includes('calls function modules')) ?? '';
     assert.ok(line.includes('`HandlerGetPartial` `FUNCTION_GROUP`'), line);
     assert.equal(line.includes('`HandlerGet` `FUNCTION_GROUP`'), false, line);
-    const coreText = textOf(await core(), 'usecase/analytics/explain-report');
+    const coreText = textOf(
+      await core(),
+      'usecase/analytics/understand-development',
+    );
     assert.ok(coreText.includes('`ListFunctionGroupIncludes`'), coreText);
   });
 
-  it('the explain-report fallback where the corpus script is hidden', async () => {
-    const open = textOf(await core(), 'usecase/analytics/explain-report');
-    assert.ok(open.includes('Then the call graph'), open);
+  it('the understand-development fallback where the corpus script is hidden', async () => {
+    const open = textOf(
+      await core(),
+      'usecase/analytics/understand-development',
+    );
+    assert.ok(open.includes('Use the call graph'), open);
     const text = textOf(
       await core({ denied: ['GetObjectOutline'] }),
-      'usecase/analytics/explain-report',
+      'usecase/analytics/understand-development',
     );
     assert.equal(text.includes('index'), false, text);
     assert.equal(text.includes('corpus'), false, text);
-    assert.ok(text.includes("Know the program's units by name"), text);
+    assert.ok(text.includes('For a report, identify its units'), text);
     assert.ok(text.includes('`GetIncludesList`'), text);
     // Units read by name, places found by a search in the object (owner,
     // 2026-12-16); the lists first to learn the names, then the unit reads
     // by name, the whole reads kept (granular reads, owner 2026-12-17).
     const lines = text.split('\n');
     const structure =
-      lines.find((line) => line.includes("Know the program's units")) ?? '';
+      lines.find((line) => line.includes('For a report, identify its units')) ??
+      '';
     for (const name of ['`ListProgramEvents`', '`ListProgramForms`']) {
       assert.ok(structure.includes(name), structure);
     }

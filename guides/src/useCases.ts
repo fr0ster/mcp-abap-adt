@@ -127,20 +127,45 @@ const CHAIN: readonly Step[] = [
 export const USE_CASES: readonly UseCase[] = [
   {
     group: 'analytics',
-    name: 'explain-report',
-    title: 'Explain what a program does',
+    name: 'understand-development',
+    title: 'Understand a development',
     summary:
-      'Explain a program, or a set of objects: its purpose, inputs, flow, data and output.',
-    requires: [{ hint: 'program-include' }],
+      'Explain a report, class, function module, CDS or RAP object, or document the objects in a package or transport.',
+    requires: [
+      {
+        anyOf: [
+          READ_PROGRAM,
+          READ_CLASS,
+          READ_FUNCTION_MODULE,
+          WHERE_USED,
+          PACKAGE_CONTENTS,
+          TRANSPORT_OBJECTS,
+          CORPUS,
+        ],
+      },
+    ],
     steps: [
       {
-        text: 'Start with the corpus script from the program as its `root`: it reads the program, its includes, its logical database and the code of what the program calls once into resources (a customer program: its whole development, to the closure). Read the overview it answers, then the resources of the objects the flow runs through, each whole.',
+        text: 'For package or transport documentation, start by identifying the objects in scope.',
+        needs: [{ anyOf: [TRANSPORT_OBJECTS, PACKAGE_CONTENTS] }],
+        see: [
+          TRANSPORT_OBJECTS,
+          PACKAGE_CONTENTS,
+          { hint: 'transport' },
+          { hint: 'package' },
+        ],
+      },
+      {
+        text: 'For one report, class or function module, run the corpus with the object as its `root`. It collects its source and what it reaches, including a report’s includes and logical database. Read the overview and the resources for the units involved.',
         needs: [CORPUS],
       },
       {
-        text: 'Then the call graph and, when the program uses other objects, the dependency graph, from the corpus index.',
-        needs: [CORPUS, CALL_GRAPH],
-        see: [DEPENDENCY_GRAPH],
+        text: 'For documentation, run the corpus on the package or transport scope described in its catalog. Check which inventory entries the corpus did not read.',
+        needs: [CORPUS],
+      },
+      {
+        text: 'Use the call graph for the flow and the dependency graph for what the objects use and what uses them.',
+        needs: [CORPUS, CALL_GRAPH, DEPENDENCY_GRAPH],
       },
       {
         text: 'Take the lines that prove each claim with the excerpt script, from the corpus.',
@@ -148,8 +173,13 @@ export const USE_CASES: readonly UseCase[] = [
       },
       ...CHAIN,
       {
-        text: "Know the program's units by name before you read them: the event list and the form list name each event and form with its include and lines; the includes list names its includes; the outline names its dialog modules and local classes, and in a large program its counts by type and include orient you.",
+        text: 'For a report, identify its units before reading: the event list and the form list name each event and form with its include and lines; the includes list names its includes; the outline names its dialog modules and local classes, and in a large program its counts by type and include orient you.',
         unless: [CORPUS],
+        needs: [
+          {
+            anyOf: [LIST_EVENTS, LIST_FORMS, PROGRAM_INCLUDES, PROGRAM_OUTLINE],
+          },
+        ],
         see: [
           LIST_EVENTS,
           LIST_FORMS,
@@ -183,12 +213,37 @@ export const USE_CASES: readonly UseCase[] = [
         ],
       },
       {
+        text: 'For a class, read the definition for the public contract and the class source when the whole implementation matters. Use the method list and bodies to follow the entry points and their collaborators.',
+        needs: [{ anyOf: [CLASS_DEFINITION, READ_CLASS, METHOD_BODY] }],
+        see: [
+          CLASS_DEFINITION,
+          READ_CLASS,
+          LIST_CLASS_METHODS,
+          METHOD_BODY,
+          CLASS_OUTLINE,
+          { hint: 'class-interface' },
+        ],
+      },
+      {
+        text: 'For a CDS or RAP object, use where-used to identify its consumers. Trace CDS inputs, associations and exposed fields, or RAP entities, behavior, implementation and service exposure. Cite the available source and flag details that still need verification.',
+        needs: [WHERE_USED],
+      },
+      {
+        text: 'For CDS or RAP references still unresolved, search for the entity or implementation name in its package and inspect the matching statements.',
+        needs: [SEARCH_SOURCE],
+      },
+      {
+        text: 'For package or transport documentation, record the purpose, public entry points, dependencies and consumers per object. Use the function-group outline for the modules and shared includes, and the same unit reads for the classes and programs in the inventory.',
+        needs: [{ anyOf: [FUNCTION_GROUP_OUTLINE, ...UNIT_LISTS, WHERE_USED] }],
+        see: [FUNCTION_GROUP_OUTLINE, ...UNIT_LISTS, ...UNIT_READS, WHERE_USED],
+      },
+      {
         text: 'Find an object the code names only by a text, or a name it builds at run time: search the objects by name and the source by the text.',
         needs: [{ anyOf: [SEARCH_OBJECT, SEARCH_SOURCE] }],
         see: [SEARCH_OBJECT, SEARCH_SOURCE],
       },
       {
-        text: "Name the program's consumers: the transactions and programs that start it, the objects that use it.",
+        text: 'Identify who starts the code and which objects use it. For a report, distinguish transaction entry points from program callers.',
         needs: [WHERE_USED],
       },
       {
@@ -207,14 +262,14 @@ export const USE_CASES: readonly UseCase[] = [
       },
     ],
     answer:
-      'What the program is for, in one paragraph; its inputs (the selection screen); its main flow as numbered steps in call order, each naming its unit; the data it reads and writes; its output; who starts or uses it; and what stays open (dynamic calls, units not read). Name the unit and line behind each claim so the reader can check it.',
+      'For one object, explain its purpose, inputs, flow, data, outputs and consumers. For a package or transport, give the inventory, the relationships between objects and what each contributes. Cite the object, unit and line behind each claim, and flag dynamic calls and sources still unread.',
   },
   {
     group: 'analytics',
     name: 'change-impact',
-    title: 'The impact of a change',
+    title: 'Find usages and assess change impact',
     summary:
-      'What a change to an object would touch: its users, what breaks, what to test and activate together.',
+      'List the users of an object or one of its parts, or assess what a change would affect.',
     requires: [WHERE_USED],
     steps: [
       {
@@ -223,16 +278,16 @@ export const USE_CASES: readonly UseCase[] = [
         unless: [IMPACT],
       },
       {
-        text: 'Run the corpus script from the object as its `root`, then the impact script on its index: the reverse dependency graph, every object that reaches the change, each use with its line — the where-used lists it reads are not read again by hand.',
+        text: 'For an impact assessment, run the corpus script from the object as its `root`, then the impact script on its index: the reverse dependency graph, every object that reaches the change, each use with its line — the where-used lists it reads are not read again by hand.',
         needs: [CORPUS, IMPACT],
       },
       {
-        text: 'Run the corpus script from the object as its `root`, then the call graph and the dependency graph from its index: they show which units reach the part that changes.',
+        text: 'For an impact assessment, run the corpus script from the object as its `root`, then the call graph and the dependency graph from its index: they show which units reach the part that changes.',
         needs: [CORPUS, CALL_GRAPH, DEPENDENCY_GRAPH],
         unless: [IMPACT],
       },
       {
-        text: 'Take the lines that prove each impact with the excerpt script, from the corpus.',
+        text: 'For the impact assessment, take the lines that prove each impact with the excerpt script, from the corpus.',
         needs: [CORPUS, EXCERPT],
       },
       ...CHAIN,
@@ -241,9 +296,8 @@ export const USE_CASES: readonly UseCase[] = [
         needs: [CORPUS],
       },
       {
-        text: "Search the source for the name where it may be used dynamically — where-used does not see a name held in a variable — in the object's own packages only, never a whole application area: a search over a large package runs for minutes.",
+        text: "When you still need dynamic-use candidates, search the source for the name in the object's own packages only. Where-used misses names held in variables, and source matches are leads to verify.",
         needs: [SEARCH_SOURCE],
-        unless: [CORPUS],
       },
       {
         text: "Read the unit of each user that reaches the change, by its name: a search over the user for the changed name (a program's includes are objects of their own: a mask of the name they share with the program, or each include by its name) gives the include and line of each use, the lists name a class's methods and a program's events and forms with their lines; read that method, event, form or function module alone, a large one in a range of its lines. A unit no list names (a dialog module, a local class's method) is read by its address with the part read, the outline naming it.",
@@ -262,40 +316,20 @@ export const USE_CASES: readonly UseCase[] = [
         ],
       },
       {
-        text: 'For a dictionary object, follow its users up the chain, each by its where-used list: a domain reaches data elements, they reach structures, tables and views.',
-        see: [WHERE_USED, { hint: 'ddic' }],
-      },
-      {
-        text: "Check the open transports for the object and its users: someone else's change may meet yours.",
-        needs: [TRANSPORTS],
-      },
-    ],
-    answer:
-      'The affected objects grouped by how they are affected (calls the changed part, uses its type, inherits or implements it, uses it dynamically), each with what breaks (syntax or behavior) and the line that shows it; the unit tests to run; the objects to activate together; the open transports that touch them.',
-  },
-  {
-    group: 'analytics',
-    name: 'find-usages',
-    title: 'Where an object is used',
-    summary:
-      'Where an object, or one part of it, is used, grouped so a long list stays readable.',
-    requires: [WHERE_USED],
-    steps: [
-      {
-        text: 'List where the object is used.',
+        text: 'For a list-only request, use the where-used list to collect direct users and group them by package and object type.',
         needs: [WHERE_USED],
       },
       {
-        text: 'For many objects, run the lists in one script and write the result to a resource.',
-        needs: [WHERE_USED],
+        text: 'For a list of users across many objects, run the lists in one script and write the result to a resource.',
+        needs: [WHERE_USED, RUN_SCRIPT, WRITE_RESOURCE],
         inScript: true,
       },
       {
-        text: 'For one method or one routine, narrow the users down: run the corpus script over them and the call graph from its index, and keep the units that call that part.',
+        text: 'To list users of one method or routine, narrow the users down: run the corpus script over them and the call graph from its index, and keep the units that call that part.',
         needs: [CORPUS, CALL_GRAPH],
       },
       {
-        text: "For one method or one routine: find the units of each user that may call it — a search over the user for its name (a program's includes are objects of their own: a mask of the name they share with the program, or each include by its name) gives the include and line of each call, the lists name the user's methods, events and forms with their lines —, read those units by their names, and keep the ones that call that part. A unit no list names is read by its address with the part read, the outline naming it.",
+        text: "To list users of one method or routine: find the units of each user that may call it — a search over the user for its name (a program's includes are objects of their own: a mask of the name they share with the program, or each include by its name) gives the include and line of each call, the lists name the user's methods, events and forms with their lines —, read those units by their names, and keep the ones that call that part. A unit no list names is read by its address with the part read, the outline naming it.",
         unless: [CORPUS, CALL_GRAPH],
         see: [
           SEARCH_SOURCE,
@@ -311,74 +345,16 @@ export const USE_CASES: readonly UseCase[] = [
         ],
       },
       {
-        text: 'Search the source for the name to find dynamic uses, which where-used does not list.',
-        needs: [SEARCH_SOURCE],
+        text: 'For a dictionary object, follow its users up the chain, each by its where-used list: a domain reaches data elements, they reach structures, tables and views.',
+        see: [WHERE_USED, { hint: 'ddic' }],
+      },
+      {
+        text: "For an impact assessment, check the open transports for the object and its users: someone else's change may meet yours.",
+        needs: [TRANSPORTS],
       },
     ],
     answer:
-      'The users grouped by package and object type, with counts; for a part, the calling units; the dynamic-use candidates apart, marked as unconfirmed.',
-  },
-  {
-    group: 'analytics',
-    name: 'document-development',
-    title: 'Document a development',
-    summary:
-      'Document a development, a transport or a package: what each object does, how they call and use each other, with the lines that show it.',
-    requires: [{ hint: 'package' }],
-    steps: [
-      {
-        text: "Name the development: a transport's objects, or a package's.",
-        see: [
-          TRANSPORT_OBJECTS,
-          PACKAGE_CONTENTS,
-          { hint: 'transport' },
-          { hint: 'package' },
-        ],
-      },
-      {
-        text: "Run the corpus script over it: the package scope, or the transport's scope where the corpus catalog lists one (else its objects as an objects scope).",
-        needs: [CORPUS],
-      },
-      {
-        text: 'Then both graphs from the corpus index: the call graph for the flow, the dependency graph for what the development uses and what uses it.',
-        needs: [CORPUS, CALL_GRAPH, DEPENDENCY_GRAPH],
-      },
-      {
-        text: 'Take the lines that prove each statement with the excerpt script, from the corpus.',
-        needs: [CORPUS, EXCERPT],
-      },
-      ...CHAIN,
-      {
-        text: 'List where each object is used: what uses the development.',
-        needs: [WHERE_USED],
-        unless: [CORPUS],
-      },
-      {
-        text: "Know each object's units by name before you read them: the lists name a class's methods and a program's events and forms with their lines; the outline names the rest — a function group's modules, a dialog module, a local class —, and in a large object its counts by type and include orient you. Then read by their names the units that carry what it does — a class's definition, a method, an event, a form, a function module's parameters or source, each alone —, another unit by its address with the part read, and an object whole where a statement needs all of it; find a place no unit names with a search over the object — a program with its includes, which are objects of their own —, then read around its lines.",
-        unless: [CORPUS],
-        see: [
-          ...UNIT_LISTS,
-          CLASS_OUTLINE,
-          PROGRAM_OUTLINE,
-          FUNCTION_GROUP_OUTLINE,
-          CLASS_DEFINITION,
-          ...UNIT_READS,
-          FUNCTION_MODULE_SIGNATURE,
-          ...SOURCE_PARTS,
-          READ_CLASS,
-          READ_PROGRAM,
-          READ_INCLUDE,
-          READ_FUNCTION_MODULE,
-          FUNCTION_GROUP_INCLUDES,
-          SEARCH_SOURCE,
-          { hint: 'class-interface' },
-          { hint: 'program-include' },
-          { hint: 'function' },
-        ],
-      },
-    ],
-    answer:
-      'Per object: what it is for, its main units and how they call each other, what it uses and what uses it, the tables it reads and writes; one excerpt with include and line per statement; what stays open (dynamic calls, objects not read).',
+      'For a list-only request, group users by package and object type with counts, name the calling units for a selected part, and list unconfirmed dynamic candidates separately. For an impact assessment, group affected objects by how they use the changed part, give the evidence and consequences, and name the tests, joint activations and open transport risks.',
   },
   {
     group: 'development',
@@ -476,10 +452,10 @@ export const USE_CASES: readonly UseCase[] = [
   },
   {
     group: 'development',
-    name: 'run-class-or-fm',
-    title: 'Run a class, a report or a function module',
+    name: 'run-code',
+    title: 'Run code',
     summary:
-      'Run code on the system and read its result: a class, a report, a function module.',
+      'Run a class, report, function module or sequence and read its output.',
     requires: [RUN_ANY],
     steps: [
       {
@@ -491,20 +467,20 @@ export const USE_CASES: readonly UseCase[] = [
         needs: [RUN_PROGRAM],
       },
       {
-        text: 'A function module, or a report that needs selection values: there is no tool to run it; run it through a helper class.',
+        text: 'For a function module or a report with selection values, use the helper class and pass the inputs there.',
         needs: [{ workaround: 'helper-class' }],
       },
       {
-        text: 'Several in a row, above all when they must share one session or one commit: run them in sequence.',
+        text: 'For a sequence, identify which calls share state or a commit, then follow the run-sequence workaround for that case.',
         needs: [{ workaround: 'run-sequence' }],
       },
       {
-        text: 'When the run fails with a short dump: list the dumps and read it.',
+        text: 'When the run fails with a short dump, list the matching dumps and capture the ID for diagnosis.',
         needs: [DUMPS],
       },
     ],
     answer:
-      'What ran, with which inputs; its output as returned, not reinterpreted; on a failure, the message or the dump.',
+      'What ran, with which inputs; its output as returned, not reinterpreted; on a failure, the message or the dump ID.',
   },
   {
     group: 'support',
@@ -520,6 +496,13 @@ export const USE_CASES: readonly UseCase[] = [
       { on: 'core', link: DEBUG_WAIT },
     ],
     steps: [
+      {
+        text: 'To reproduce a short dump in an environment where you can rerun the code, start with the failing unit, call stack and input values from the dump. Set a breakpoint before the failure and inspect the values as execution reaches it.',
+        needs: [
+          BREAKPOINTS,
+          { anyOf: [RUN_ANY, { workaround: 'helper-class' }] },
+        ],
+      },
       {
         text: "Find the lines to stop at: the lists give a class's methods and a program's events and forms with their include and lines; read the unit by its name to choose the statement — a unit no list names by its address with the part read, the outline naming it —; set the breakpoints there.",
         needs: [BREAKPOINTS],
@@ -583,15 +566,19 @@ export const USE_CASES: readonly UseCase[] = [
   },
   {
     group: 'support',
-    name: 'dump-analysis',
-    title: 'Find why a short dump happened',
+    name: 'diagnose-incident',
+    title: 'Diagnose an incident',
     summary:
-      'Analyse a short dump: the exception, the failing line, the values, the cause and a fix.',
-    requires: [DUMPS, DUMP],
+      'Correlate short dumps, application and job logs, system messages and Gateway errors to identify the failing component.',
+    requires: [{ anyOf: [DUMPS, DUMP, { workaround: 'logs' }] }],
     steps: [
       {
-        text: 'List the short dumps by user, time or program, then read the one that matters by its id.',
-        needs: [DUMPS, DUMP],
+        text: 'List the short dumps by user, time or program to identify the relevant dump.',
+        needs: [DUMPS],
+      },
+      {
+        text: 'Read the relevant dump by its ID and record the exception, failing line and call stack.',
+        needs: [DUMP],
       },
       {
         text: "From the dump take the exception, the program, include and line, and the call stack; read the unit that holds that line and the stack's units by their names — a method, an event, a form, a function module, each alone —, another unit by its address with the part read, and a range of the include's lines where the stack names no unit.",
@@ -602,12 +589,20 @@ export const USE_CASES: readonly UseCase[] = [
         needs: [CORPUS, CALL_GRAPH],
       },
       {
-        text: 'Reproduce it with the values the dump shows, in the debugger when the values alone do not explain it.',
-        needs: [{ hint: 'debugger' }],
+        text: 'For application logs (SLG1) or background job logs (SM37), use the logs workaround. Match by incident time and user, then by application object, external number or job name.',
+        needs: [{ kind: 'onprem' }, { workaround: 'logs' }],
+      },
+      {
+        only: 'core',
+        text: 'For a system message or a Gateway incident, select the `system_messages` or `gateway_errors` feed for the relevant time window.',
+        needs: [DUMPS],
+      },
+      {
+        text: 'Correlate the available dump and log evidence with any system messages or Gateway errors. Match times, user, operation and component before drawing a causal link.',
       },
     ],
     answer:
-      'What failed (exception, program and line), why (the values at the failure and where they came from), a proposed fix, and how to verify it.',
+      'Give the incident timeline, failing component and supporting dump or log entries. Explain the likely cause, any gaps in the evidence, and how to verify a proposed fix.',
   },
   {
     group: 'support',

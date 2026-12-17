@@ -39,17 +39,17 @@ the guides; they are shown as their own branch until the owner files them (Q1).
 core | compact                                   tiny (subset of core)
 ├─ tools   (plain tools; the model calls them)    ├─ tools  — none: the model has no plain tool (decision)
 │  ├─ analytics                                   └─ scripts
-│  │  ├─ explain-report        analytics-explain-report       ├─ analytics   (the 4 analytics use cases, -script)
+│  │  ├─ report explanation        report explanation tools prompt       ├─ analytics   (the 4 analytics use cases, -script)
 │  │  ├─ change-impact         analytics-change-impact        ├─ development (the 3, -script)
 │  │  ├─ where-used            analytics-where-used           ├─ support     (the 3, -script)
-│  │  └─ document-development  analytics-document-development └─ workaround  (the 8, -script)
+│  │  └─ development documentation  development documentation tools prompt └─ workaround  (the 8, -script)
 │  ├─ development
 │  │  ├─ change-activate       development-change-activate
 │  │  ├─ create-rap            development-create-rap
-│  │  └─ run-class-or-fm       development-run-class-or-fm
+│  │  └─ code execution       code execution tools prompt
 │  ├─ support
 │  │  ├─ debug                 support-debug
-│  │  ├─ dump-analysis         support-dump-analysis
+│  │  ├─ short-dump analysis         short-dump analysis tools prompt
 │  │  └─ trace-profile         support-trace-profile
 │  └─ workaround (no guide group — Q1)
 │     helper-class, run-sequence, customizing, logs, texts,
@@ -82,30 +82,30 @@ whose server lists no ABAP tool (none declares `legacy`), that is none that name
 
 | Prompt | Needs on core | Needs on compact | Exists | Missing | Core | Compact | Kind |
 |---|---|---|---|---|---|---|---|
-| analytics-explain-report | `GetObjectOutline`, `GetSourcePart`, `GetIncludesList`/`GetProgram`; hints program-include, ddic | `HandlerGetPartial`, `HandlerGet` | guide page, tools | prompt text | A | A | cloud: no customer reports in ABAP Cloud — classes only (Inference) |
+| report explanation tools prompt | `GetObjectOutline`, `GetSourcePart`, `GetIncludesList`/`GetProgram`; hints program-include, ddic | `HandlerGetPartial`, `HandlerGet` | guide page, tools | prompt text | A | A | cloud: no customer reports in ABAP Cloud — classes only (Inference) |
 | analytics-change-impact | `GetWhereUsed`; `SearchSource`, `ListTransports`, outline/parts | `HandlerSystem` `where_used`/`search_source`/`transports`, `HandlerGetPartial` | guide, tools | prompt text | A | A | — |
 | analytics-where-used | `GetWhereUsed`, `SearchSource` | `HandlerSystem` `where_used`/`search_source` | guide, tools, `where_used` op prompt | prompt text | A | A | — |
-| analytics-document-development | hint package/transport; `GetPackageContents`, `ReadTransportObjects`, outline/parts | `HandlerGet` `PACKAGE` part `contents`, `TRANSPORT`; `HandlerGetPartial` | guide, tools | prompt text | A | A | — |
+| development documentation tools prompt | hint package/transport; `GetPackageContents`, `ReadTransportObjects`, outline/parts | `HandlerGet` `PACKAGE` part `contents`, `TRANSPORT`; `HandlerGetPartial` | guide, tools | prompt text | A | A | — |
 | development-change-activate | one write tool (`WRITE_ANY`), `ActivateObjects`, `RunUnitTest` | `HandlerLock`, `HandlerUpdate`, `HandlerActivate`, `HandlerUnitTestRun` | guide, tools, `update` op prompt | prompt text | A | A | cloud: `UpdateProgram` onprem only (drops with the tool) |
 | development-create-rap | `CreateBehaviorDefinition`, `CreateServiceDefinition`, `CreateServiceBinding`, `ListServiceBindingTypes`, `UpdateServiceBinding`, `ActivateObjects` | `HandlerCreate` `BEHAVIOR_DEFINITION`/`SERVICE_DEFINITION`/`SERVICE_BINDING`, `HandlerServiceBindingListTypes`, `HandlerUpdate` `SERVICE_BINDING`, `HandlerActivate` | guide, tools | prompt text | A | A | — |
-| development-run-class-or-fm | `RuntimeRunClass` or `RuntimeRunProgram`; helper-class, run-sequence workarounds; `RuntimeListFeeds` | `HandlerProfileRun` `CLASS`/`PROGRAM`; `HandlerDumpList` | guide, tools | prompt text | A | A | cloud: report route drops (`RuntimeRunProgram` onprem); FM via helper class: released APIs only |
+| code execution tools prompt | `RuntimeRunClass` or `RuntimeRunProgram`; helper-class, run-sequence workarounds; `RuntimeListFeeds` | `HandlerProfileRun` `CLASS`/`PROGRAM`; `HandlerDumpList` | guide, tools | prompt text | A | A | cloud: report route drops (`RuntimeRunProgram` onprem); FM via helper class: released APIs only |
 | support-debug | `DebugSetBreakpoints`, `DebugStartListener`, `DebugWait`; a run tool; two calls at once or a 2-key script | `HandlerDebugBreakpoints`, `HandlerDebugSession` `listen`/`attach` | guide (both sets' steps) | prompt text | A | A | — ; the listen-and-run step needs the client to make two calls without awaiting the first |
-| support-dump-analysis | `RuntimeListFeeds`, `RuntimeGetDumpById` | `HandlerDumpList`, `HandlerDumpView` | guide, tools | prompt text | A | A | — |
+| short-dump analysis tools prompt | `RuntimeListFeeds`, `RuntimeGetDumpById` | `HandlerDumpList`, `HandlerDumpView` | guide, tools | prompt text | A | A | — |
 | support-trace-profile | `RuntimeRunClass`/`RuntimeRunProgram` (`profile`), `RuntimeListProfilerTraceFiles`, `RuntimeAnalyzeProfilerTrace` | runtime-trace hint (`HandlerProfileRun`/`List`/`View`) | guide, tools | prompt text | A | A | cloud: report profiling drops |
 
 ### 2.2 Use cases — scripts
 
 | Prompt | Scripts | Exists | Missing | Core | Compact | Tiny | Kind |
 |---|---|---|---|---|---|---|---|
-| analytics-explain-report-script | corpus → call-graph, dependency-graph → excerpt | all 4 scripts, both sets; launch paragraphs (`analytics.ts`); guide's CHAIN steps | prompt text; tiny: the guide's follow-up steps (selection texts, field lists) worded for a script of the model's own | A | A | B | as plain |
+| report explanation script prompt | corpus → call-graph, dependency-graph → excerpt | all 4 scripts, both sets; launch paragraphs (`analytics.ts`); guide's CHAIN steps | prompt text; tiny: the guide's follow-up steps (selection texts, field lists) worded for a script of the model's own | A | A | B | as plain |
 | analytics-change-impact-script | corpus → impact → excerpt | scripts, guide | as above; tiny: the transports and dynamic-search follow-ups | A | A | B | — |
 | analytics-where-used-script | impact (depth 1) or corpus → call-graph | scripts, guide | as above; tiny: the `SearchSource` follow-up | A | A | B | — |
-| analytics-document-development-script | development → corpus → graphs → excerpt | scripts, guide | as above | A | A | B | compact `development` reads no version history (no version tool) — default transports absent |
+| development documentation script prompt | development → corpus → graphs → excerpt | scripts, guide | as above | A | A | B | compact `development` reads no version history (no version tool) — default transports absent |
 | development-change-activate-script | none — guide asks for a script of the model's own | — | a `development/` library script (write, check, activate, unit test; compact: lock/unlock) | C | C | C | cloud: no program writes |
 | development-create-rap-script | none | — | a `development/` RAP-stack script | C | C | C | — |
-| development-run-class-or-fm-script | none (helper class lives inside each workaround script) | — | a `development/` run script (class run, helper-class FM call, sequence) | C | C | C | cloud: released APIs only |
+| code execution script prompt | none (helper class lives inside each workaround script) | — | a `development/` run script (class run, helper-class FM call, sequence) | C | C | C | cloud: released APIs only |
 | support-debug-script | none | — | a `support/` debug script (listen + run on two session keys) | C | C | C | needs `sessionKeys ≥ 2` |
-| support-dump-analysis-script | corpus + call-graph only for the upstream step | analytics scripts | a `support/` dump script (list, read, read the stack's units) | C | C | C | — |
+| short-dump analysis script prompt | corpus + call-graph only for the upstream step | analytics scripts | a `support/` dump script (list, read, read the stack's units) | C | C | C | — |
 | support-trace-profile-script | none | — | a `support/` profile script (run with profile, newest trace, hit list) | C | C | C | cloud: classes only |
 
 ### 2.3 Workarounds (group pending Q1)
@@ -223,7 +223,7 @@ model: `uriRunnable(view, 'model')`) and tool links checked against `scriptTools
 | use case | the guide page's name | one name across guides, library and prompts |
 | subgroup | suffix `-script` for the scripts subgroup, none for plain tools | the plain prompt is the default; tiny lists only `-script`, the same names as core, so docs carry one name per prompt |
 
-Examples: `analytics-change-impact`, `analytics-change-impact-script`, `support-dump-analysis`,
+Examples: `analytics-change-impact`, `analytics-change-impact-script`, short-dump analysis tools prompt,
 `workaround-logs-script`. The operation prompts keep their names (Q2).
 
 ## 5. Open questions for the owner — settled by §6
@@ -250,8 +250,8 @@ Each question below is decided in §6 (same numbers); the list is kept as the re
 2. **Operation prompts stay outside the tree.** `create`, `get`, `update`, `delete`, `activate`, `check`,
    `unit_test`, `transport` and `where_used` keep their names and behaviour as an **operations** group, listed by lib
    on every registration (with or without the guides). The use case `where-used` is renamed so that it does not
-   clash with the `where_used` operation: the guide page becomes `find-usages` (still unreleased, so the rename is
-   free), its prompts `analytics-find-usages` and `analytics-find-usages-script`; §4's rule of one name across guides,
+   clash with the `where_used` operation: the guide page becomes usage listing (still unreleased, so the rename is
+   free), its prompts usage listing tools prompt and usage listing script prompt; §4's rule of one name across guides,
    library and prompts holds.
 3. **The seven per-script prompts stay** — `analytics-corpus`, `analytics-impact`, `analytics-development`,
    `analytics-call-graph`, `analytics-dependency-graph`, `analytics-excerpt`, `analytics-classes` — in the scripts
@@ -271,8 +271,8 @@ Each question below is decided in §6 (same numbers); the list is kept as the re
 6. **One prompt per subgroup.** A use case has a tools prompt (`<group>-<page>`) and a scripts prompt
    (`<group>-<page>-script`); the HEAD two-route prompt (partial route + script route in one text,
    `ROUTES_HEADLINE`, `SCRIPT_ONLY_WORDS`, `PARTIAL_ROUTES`) goes away.
-7. **An analytics use case launches one composing library script** — one task, one run: `explain-report.js`,
-   `change-impact.js`, `find-usages.js`, `document-development.js` in `script-library/scripts/analytics/{core,compact}/`,
+7. **An analytics use case launches one composing library script** — one task, one run: report explanation script,
+   `change-impact.js`, usage listing script, development documentation script in `script-library/scripts/analytics/{core,compact}/`,
    each running the analytics scripts it composes by URI (nested runs). Where a script may not run scripts
    (`nestedRuns` unserved), the use case's scripts prompt is not offered (no one-run-per-script fallback in a
    prompt). The excerpt step stays the model's after the run (it needs the lines the question picks): the composing

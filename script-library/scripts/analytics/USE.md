@@ -393,59 +393,40 @@ It returns `{ resources, next, unread? }`: every resource it wrote with a line s
 holds — each class's overview first, then its other resources —, then the interfaces and the index;
 `next` reads each overview and runs `excerpt` on the index.
 
-## explain-report
+## understand-development
 
-Answers: what a report or an object does, in one run — `corpus` from its `root`, then `call-graph`
-and `dependency-graph` on the index it answered, each run one level down inside this one. It
-answers the URIs each run gave (`index_uri`, `overview_uri`, `candidates_uri`, `call_graph_uri`,
-`call_overview_uri`, `dependency_graph_uri`), each run's counts, and `runs_uri`, the record of the
-runs (each script with its args and its answer); no source text. Read the corpus overview first,
-then the graphs' overviews; find the lines a point rests on with `excerpt`, which `next` names with
-the index filled in. A run that fails ends this one with its error, naming that run's script.
+Give one scope. For a report, class or function module, give its `root` to read the
+object and what it reaches. For package documentation, give `packages` and optionally
+`transports` to include modifications recorded in those requests. The script runs
+`development` and passes its inventory to `corpus`. To document one transport, give
+`transport` and the script passes it directly to `corpus`.
+
+The script runs `call-graph` and `dependency-graph` on the corpus index. It returns the
+URIs and counts from each run, including `development_uri` for a package scope, and
+`runs_uri` for the record of inputs and answers. Read the corpus overview and graphs.
+Use the `excerpt` run in `next` to collect evidence lines. A failed run reports the
+script that failed and its error.
 
 ## change-impact
 
-Answers: what a change to an object touches, in one run — `corpus` from its `root`, then
-`impact` on the index it answered (with `depth` where given). It answers the corpus's URIs, the
-reverse graph's (`graph_uri`), each run's counts and `runs_uri`; read the reverse graph first, then
-`excerpt` on the index for the lines the users depend on.
+Give `root` and optionally `depth` to run `corpus` on an object, then run `impact` on
+its index. Read the reverse graph first and use `excerpt` on the index for evidence.
 
-## find-usages
+For a list of direct users, give `targets`. The script runs `impact` directly with
+`depth: 1`. The graph records each usage with its include, line and statement.
 
-Answers: where objects are used, in one run — `impact` on the `targets` with `depth: 1`, their
-direct users only, each use with its include, line and statement. It answers the reverse graph's URI
-(`graph_uri`), the counts and `runs_uri`. No corpus is read: for the users' users, run `impact`
-yourself with a larger `depth`.
+Both branches return the reverse graph URI (`graph_uri`), counts and `runs_uri`.
+The root branch also returns the corpus URIs.
 
-## document-development
+## composition: understand-development, development, corpus, call-graph, dependency-graph
 
-Answers: a development documented, in one run — `development` on its `packages` (with its
-`transports` where given: none are defaulted, in either set — give them to take in the standard
-sources the development modifies, counted only by a mark of one of its requests), `corpus`
-on the development it answered (its own code, its modifications and enhancements), then
-`call-graph` and `dependency-graph` on the corpus index. It answers every URI the runs gave
-(`development_uri` too), each run's counts and `runs_uri`; read the corpus overview first, then
-`excerpt` on the index for the evidence.
-
-## composition: explain-report, corpus, call-graph, dependency-graph
-
-`explain-report` is the chain `corpus` → `call-graph`, `dependency-graph` in one run: it runs each
-by its URI, passing the corpus's `index_uri` to both graphs.
+The package branch passes the development inventory URI to the corpus. All scopes
+pass the corpus index URI to both graphs.
 
 ## composition: change-impact, corpus, impact
 
-`change-impact` is the chain `corpus` → `impact` in one run: it runs each by its URI, passing the
-corpus's `index_uri` to `impact` as `index`.
-
-## composition: find-usages, impact
-
-`find-usages` is one run of `impact` with the `targets` and `depth: 1`, by its URI.
-
-## composition: document-development, development, corpus, call-graph, dependency-graph
-
-`document-development` is the chain `development` → `corpus` → `call-graph`, `dependency-graph` in
-one run: it runs each by its URI, passing the `development_uri` to `corpus` as `development` and
-the corpus's `index_uri` to both graphs.
+The root branch passes the corpus index to the impact script. The list-only branch
+passes the targets directly to the impact script.
 
 ## composition: corpus, dependency-graph
 

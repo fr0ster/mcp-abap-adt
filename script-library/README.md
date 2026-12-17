@@ -94,7 +94,7 @@ return nothing.
 
 The analytics group ships, beside its single scripts (`development`, `corpus`, `call-graph`,
 `dependency-graph`, `impact`, `excerpt`, `classes`), one composing script per use case —
-`explain-report`, `change-impact`, `find-usages` and `document-development`. Each runs the scripts
+`understand-development` and `change-impact`. Each runs the scripts
 it composes by their URI, one level down (`RunScript`, compact `HandlerScriptRun`), declares them
 with `@runs`, writes the record of its runs to one resource and answers every URI the runs gave
 with their counts; a run that fails ends it with that run's error as JSON naming the inner script

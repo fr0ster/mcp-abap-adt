@@ -37,6 +37,7 @@ import {
   RUN_ANY,
   RUN_CLASS,
   RUN_PROGRAM,
+  RUN_SCRIPT,
   TABLE_FIELDS,
   UPDATE_CLASS,
   VERSIONS,
@@ -130,13 +131,13 @@ export const WORKAROUNDS: readonly Page[] = [
     requires: [RUN_ANY],
     steps: [
       {
-        text: 'Steps that share nothing: one script runs the classes and reports in order on one session, keeps each output, and stops at the first failure.',
-        needs: [RUN_ANY],
+        text: 'For independent class and report calls, use one script to run them in order, keep each output and stop at the first failure.',
+        needs: [RUN_ANY, RUN_SCRIPT],
         see: [RUN_CLASS, RUN_PROGRAM],
         inScript: true,
       },
       {
-        text: 'Steps that must share state (one logical unit of work, memory, a function module and the commit after it): every run is its own session, so put the whole sequence into one helper class: its main method calls them in order, commits once at the end, and writes each step’s result.',
+        text: 'Steps that must share state (one logical unit of work, memory, a function module and the commit after it): put the whole sequence in one helper class. Its main method calls the steps in order, commits once at the end if required, and writes each step’s result.',
         needs: [HELPER_CLASS],
       },
       {
@@ -197,12 +198,8 @@ export const WORKAROUNDS: readonly Page[] = [
         needs: [READ_JOB_LOGS],
       },
       {
-        text: {
-          core: 'Short dumps, system messages and the SAP Gateway error log have tools of their own.',
-          compact:
-            'Short dumps, system messages and SAP Gateway errors have tools of their own.',
-        },
-        see: [DUMPS, { hint: 'runtime-trace' }],
+        text: 'When the incident also has a short dump, note its ID and correlate its timestamp with the application or job log.',
+        needs: [DUMPS],
       },
     ],
   },

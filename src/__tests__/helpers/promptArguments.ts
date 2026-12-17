@@ -28,7 +28,7 @@ const OPERATIONS: readonly string[] = [
 /**
  * The argument whose values a prompt is asked for, one text each: an
  * operation's closed argument, a catalog prompt's `client` (a tools prompt
- * without one — all but the four analytics ones — is asked for nothing).
+ * without one — all but the analytics ones — is asked for nothing).
  */
 export function closedArgumentOf(
   prompt: string,
@@ -60,7 +60,7 @@ const BESIDE: Readonly<
 > = {
   where_used: { text_elements: { container: 'program' } },
   // Package or transport, one of them given: the package, for every client.
-  'analytics-document-development': Object.fromEntries(
+  'analytics-understand-development': Object.fromEntries(
     ANALYTICS_CLIENTS.map((client) => [client, { package: 'SOME_PACKAGE' }]),
   ),
 };

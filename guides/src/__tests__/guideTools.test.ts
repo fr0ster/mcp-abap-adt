@@ -187,14 +187,14 @@ describe('FindGuide, ReadGuide and FindTool', () => {
         assert.ok(enumOf(find, 'kind').includes(kind), kind);
       }
       assert.ok(
-        describedOf(find, 'query').includes('analytics/explain-report'),
+        describedOf(find, 'query').includes('analytics/understand-development'),
         describedOf(find, 'query'),
       );
       const read = enumOf(tools.get('ReadGuide'), 'uri');
       for (const uri of [
         'mcp-abap://guide/index',
         'mcp-abap://guide/tools/rap',
-        'mcp-abap://guide/usecase/analytics/explain-report',
+        'mcp-abap://guide/usecase/analytics/understand-development',
         'mcp-abap://library/analytics',
       ]) {
         assert.ok(read.includes(uri), uri);
@@ -204,7 +204,17 @@ describe('FindGuide, ReadGuide and FindTool', () => {
         assert.ok(enumOf(findTool, 'action').includes(action), action);
       }
       assert.ok(enumOf(findTool, 'object').includes('class'));
-      assert.ok(enumOf(findTool, 'usecase').includes('support/debug'));
+      const useCases = enumOf(findTool, 'usecase');
+      for (const name of [
+        'analytics/understand-development',
+        'analytics/change-impact',
+        'development/run-code',
+        'support/debug',
+        'support/diagnose-incident',
+      ]) {
+        assert.ok(useCases.includes(name), name);
+      }
+      assert.ok(useCases.every((name) => !name.startsWith('workaround/')));
     } finally {
       await served.close();
     }
@@ -278,7 +288,7 @@ describe('FindGuide, ReadGuide and FindTool', () => {
           stringOf(entry, 'description'),
         );
       }
-      const uri = 'mcp-abap://guide/usecase/analytics/explain-report';
+      const uri = 'mcp-abap://guide/usecase/analytics/understand-development';
       const page = await call(served.client, 'ReadGuide', { uri });
       const resource = await call(served.client, 'ReadResource', { uri });
       assert.equal(

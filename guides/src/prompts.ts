@@ -139,7 +139,7 @@ const READS_STORED: readonly Link[] = [
 ];
 /** The excerpt step a composing analytics script leaves to the model (decision 7). */
 const EXCERPT_AFTER: Step = {
-  text: 'After the run, take the lines that prove each claim with the excerpt script, on the corpus index the run answered: its next names that run with the index filled in.',
+  text: 'When the run returns a corpus index, take the lines that prove each claim with the excerpt script. The result’s next steps supply the index.',
   needs: [{ script: 'analytics/excerpt' }],
 };
 
@@ -152,15 +152,6 @@ function says(name: string, description: string): PromptArgument {
 function may(name: string, description: string): PromptArgument {
   return { name, description, required: false, json: false };
 }
-
-/**
- * A read of what a development holds — a package's objects or a transport
- * request's — that the model calls: what the document-development tools
- * prompt starts from (its page's first step names both).
- */
-const DEVELOPMENT_READ: Link = {
-  anyOf: [PACKAGE_CONTENTS, TRANSPORT_OBJECTS],
-};
 
 const OBJECT_TYPE = says(
   'object_type',
@@ -204,41 +195,42 @@ function scriptsRow(
   };
 }
 
-/** The catalog (spec §6.1): 19 tools rows, 11 scripts rows (one of the model's own scripts). */
+/** The catalog (spec §6.1): 17 tools rows, 9 scripts rows (one of the model's own scripts). */
 export const PROMPT_ROWS: readonly PromptRow[] = [
-  toolsRow('analytics', 'explain-report', [
-    says(
-      'program',
-      'The program (a report) to explain, by its name; or a set of objects, by their types and names.',
-    ),
-  ]),
-  toolsRow('analytics', 'change-impact', [
-    says('object', 'The object that is to change, by its name.'),
-    OBJECT_TYPE,
-  ]),
-  toolsRow('analytics', 'find-usages', [
-    says('object', 'The object whose uses are listed, by its name.'),
-    OBJECT_TYPE,
-    may(
-      'part',
-      'One method or routine of the object, where only the units that call it are wanted.',
-    ),
-  ]),
   toolsRow(
     'analytics',
-    'document-development',
+    'understand-development',
     [
       may(
-        'package',
-        'The package whose objects are documented; give this or transport.',
+        'object',
+        'One report, class, function module, CDS or RAP object to explain, by type and name.',
       ),
-      may(
-        'transport',
-        'The transport request whose objects are documented; give this or package.',
-      ),
+      {
+        ...may('package', 'The package whose objects are documented.'),
+        needs: [PACKAGE_CONTENTS],
+      },
+      {
+        ...may(
+          'transport',
+          'The transport request whose objects are documented.',
+        ),
+        needs: [TRANSPORT_OBJECTS],
+      },
     ],
-    { oneOf: ['package', 'transport'], requires: [DEVELOPMENT_READ] },
+    { oneOf: ['object', 'package', 'transport'] },
   ),
+  toolsRow('analytics', 'change-impact', [
+    says(
+      'object',
+      'The object whose usages or change impact to assess, by name.',
+    ),
+    OBJECT_TYPE,
+    may('mode', 'List usages only, or assess the impact of a proposed change.'),
+    may(
+      'part',
+      'One method or routine, when only the units that call it are wanted.',
+    ),
+  ]),
   toolsRow('development', 'change-activate', [
     says(
       'object',
@@ -251,22 +243,22 @@ export const PROMPT_ROWS: readonly PromptRow[] = [
       'The business object to create: its name and the data it holds.',
     ),
   ]),
-  toolsRow('development', 'run-class-or-fm', [
+  toolsRow('development', 'run-code', [
     says(
       'object',
-      'The class, report or function module to run, by its name, with the inputs it takes.',
+      'The class, report or function module to run, with its inputs, or the ordered sequence and its shared state.',
     ),
   ]),
   toolsRow('support', 'debug', [
     says(
       'object',
-      'The code to stop in: the object, and the behavior to inspect there.',
+      'The code to stop in and the behavior to inspect, or the failing unit and inputs from the dump to reproduce.',
     ),
   ]),
-  toolsRow('support', 'dump-analysis', [
+  toolsRow('support', 'diagnose-incident', [
     says(
-      'dump',
-      'The short dump to analyse: its id, or the user, the time or the program to find it by in the dump list.',
+      'incident',
+      'The incident to diagnose: its time, user and failing operation, with any known dump IDs, application log or job identifiers, system messages or Gateway errors.',
     ),
   ]),
   toolsRow('support', 'trace-profile', [
@@ -363,8 +355,8 @@ export const PROMPT_ROWS: readonly PromptRow[] = [
   ),
   scriptsRow(
     'analytics',
-    'explain-report',
-    'analytics/explain-report',
+    'understand-development',
+    'analytics/understand-development',
     [NESTED],
     [EXCERPT_AFTER],
   ),
@@ -372,15 +364,6 @@ export const PROMPT_ROWS: readonly PromptRow[] = [
     'analytics',
     'change-impact',
     'analytics/change-impact',
-    [NESTED],
-    [EXCERPT_AFTER],
-  ),
-  // find-usages reads no corpus: nothing to excerpt; the read note covers its graph.
-  scriptsRow('analytics', 'find-usages', 'analytics/find-usages', [NESTED]),
-  scriptsRow(
-    'analytics',
-    'document-development',
-    'analytics/document-development',
     [NESTED],
     [EXCERPT_AFTER],
   ),

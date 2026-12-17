@@ -1,6 +1,5 @@
 /**
- * The composing analytics scripts — explain-report, change-impact,
- * find-usages, document-development — in each set, run in QuickJS through
+ * The composing analytics scripts in each set, run in QuickJS through
  * script-runs' job pump against the fixture corpus
  * (`fixtures/analyticsCorpus.ts`): the fake answers the run tool by running
  * the named library script in QuickJS on the same fake, as a nested run
@@ -190,27 +189,21 @@ const USE_CASES: readonly {
   readonly runs: readonly string[];
 }[] = [
   {
-    name: 'explain-report',
-    args: { root: ROOT },
-    runs: ['corpus', 'call-graph', 'dependency-graph'],
+    name: 'understand-development',
+    args: { packages: [PACKAGE] },
+    runs: ['development', 'corpus', 'call-graph', 'dependency-graph'],
   },
   {
     name: 'change-impact',
     args: { root: ROOT, depth: 1 },
     runs: ['corpus', 'impact'],
   },
-  { name: 'find-usages', args: { targets: TARGETS }, runs: ['impact'] },
-  {
-    name: 'document-development',
-    args: { packages: [PACKAGE] },
-    runs: ['development', 'corpus', 'call-graph', 'dependency-graph'],
-  },
 ];
 
 for (const set of SETS) {
   describe(`analytics/${set}: the composing scripts`, () => {
-    it('explain-report runs corpus from the root, then call-graph and dependency-graph on its index', async () => {
-      const { answer, server } = await useCase(set, 'explain-report', {
+    it('understanding a root runs corpus from the root, then call-graph and dependency-graph on its index', async () => {
+      const { answer, server } = await useCase(set, 'understand-development', {
         root: ROOT,
       });
       const corpus = resultOf(server, 'corpus');
@@ -281,8 +274,8 @@ for (const set of SETS) {
       ]);
     });
 
-    it('find-usages runs impact on the targets, their direct users only', async () => {
-      const { answer, server } = await useCase(set, 'find-usages', {
+    it('the list-only branch runs impact on the targets, their direct users only', async () => {
+      const { answer, server } = await useCase(set, 'change-impact', {
         targets: TARGETS,
       });
       assert.deepEqual(runsAsked(set, server), [
@@ -299,8 +292,8 @@ for (const set of SETS) {
       );
     });
 
-    it('document-development runs development, corpus on it, then call-graph and dependency-graph on its index', async () => {
-      const { answer, server } = await useCase(set, 'document-development', {
+    it('documenting a package runs development, corpus on it, then call-graph and dependency-graph on its index', async () => {
+      const { answer, server } = await useCase(set, 'understand-development', {
         packages: [PACKAGE],
       });
       const development = stringOf(
@@ -320,7 +313,7 @@ for (const set of SETS) {
       assert.equal(answer.runs, 4);
       holdsNoSource(answer);
       // Transports given: passed on as they are.
-      const given = await useCase(set, 'document-development', {
+      const given = await useCase(set, 'understand-development', {
         packages: [PACKAGE],
         transports: [DEVELOPMENT_TRANSPORT],
       });
@@ -330,19 +323,16 @@ for (const set of SETS) {
       ]);
     });
 
-    it('document-development promises no default its run cannot give: no root, no defaulted transports', () => {
-      const header = parseHeader(codeOf(set, 'document-development'));
-      assert.ok(!('problems' in header), JSON.stringify(header));
-      const members = header.script.input.properties ?? [];
-      for (const member of members) {
-        const words = member.schema.description ?? '';
-        assert.equal(words.includes('root'), false, `${member.name}: ${words}`);
-      }
-      const transports = members.find((each) => each.name === 'transports');
-      assert.ok(
-        transports?.schema.description?.includes('none by default'),
-        JSON.stringify(transports),
-      );
+    it('documents a transport without requiring packages', async () => {
+      const { answer, server } = await useCase(set, 'understand-development', {
+        transport: DEVELOPMENT_TRANSPORT,
+      });
+      assert.deepEqual(runsAsked(set, server)[0], [
+        `${LIBRARY}corpus.js`,
+        { transport: DEVELOPMENT_TRANSPORT },
+      ]);
+      assert.equal(answer.runs, 3);
+      assert.equal(answer.development_uri, undefined);
     });
 
     for (const { name, args, runs } of USE_CASES) {
@@ -434,12 +424,12 @@ for (const set of SETS) {
 
     for (const { name, args, label } of [
       {
-        name: 'explain-report',
+        name: 'understand-development',
         args: { root: ROOT },
-        label: 'PROG ZROOT / explain report',
+        label: 'PROG ZROOT / object explanation',
       },
       {
-        name: 'document-development',
+        name: 'understand-development',
         args: { packages: [PACKAGE] },
         label: `DEVC ${PACKAGE} / development documentation`,
       },
@@ -541,6 +531,10 @@ describe('the composing scripts in the catalog', () => {
         assert.ok(uris(open).includes(uri), `${name} listed`);
         assert.ok(catalog(open).includes(`\n## ${name}\n`), name);
         assert.ok(catalog(open).includes(composition), composition);
+        assert.ok(
+          catalog(open).includes(`script_uri: '${uri}', args: { root }`),
+          `${name}: the example supplies a scope`,
+        );
         assert.equal(uris(flat).includes(uri), false, `${name} not listed`);
         assert.equal(catalog(flat).includes(`\n## ${name}\n`), false, name);
         assert.equal(catalog(flat).includes(composition), false, composition);

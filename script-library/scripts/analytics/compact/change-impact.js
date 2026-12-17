@@ -1,34 +1,100 @@
 /**
  * @script change-impact
- * @description The impact of a change in one run: runs corpus from its root, then impact on
- * the corpus index; stores the record of its runs in a session resource and
- * returns the URIs each run answered, with counts.
+ * @description Assesses a change from a root and its corpus, or lists direct users
+ * for given targets; stores the record of its runs in a session resource.
  * @input {
  *   "type": "object",
- *   "description": "The impact of a change to a development: one run that runs corpus from the root — the root whole and what it reaches inside its development —, then impact on the index corpus answered: what uses the development's objects, with call sites. The excerpt step stays the caller's: next names excerpt with the index filled in.",
+ *   "description": "Give root for a change assessment or targets to list their direct users only.",
  *   "properties": {
- *     "root": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"], "description": "With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read."},
- *     "depth": {"type": "integer", "description": "At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed)."}
+ *     "root": {
+ *       "type": "object",
+ *       "properties": {
+ *         "type": {
+ *           "type": "string"
+ *         },
+ *         "name": {
+ *           "type": "string"
+ *         }
+ *       },
+ *       "required": [
+ *         "type",
+ *         "name"
+ *       ],
+ *       "description": "With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read."
+ *     },
+ *     "depth": {
+ *       "type": "integer",
+ *       "description": "At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed)."
+ *     },
+ *     "targets": {
+ *       "type": "array",
+ *       "items": {
+ *         "type": "object",
+ *         "properties": {
+ *           "type": {
+ *             "type": "string"
+ *           },
+ *           "name": {
+ *             "type": "string"
+ *           }
+ *         },
+ *         "required": [
+ *           "type",
+ *           "name"
+ *         ]
+ *       },
+ *       "description": "With targets: the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search)."
+ *     }
  *   },
- *   "required": ["root"]
+ *   "anyOf": [{"required": ["root"]}, {"required": ["targets"]}]
  * }
  * @output {
  *   "type": "object",
  *   "description": "The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the reverse dependency graph (impact) —, runs (how many it made), counts (each run's counts by script) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the reverse graph and the corpus overview to read, excerpt with the index filled in.",
  *   "properties": {
- *     "index_uri": {"type": "string"},
- *     "overview_uri": {"type": "string"},
- *     "candidates_uri": {"type": "string"},
- *     "graph_uri": {"type": "string"},
- *     "runs": {"type": "integer"},
- *     "counts": {"type": "object"},
- *     "runs_uri": {"type": "string"},
- *     "system": {"type": "string"},
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"}
+ *     "index_uri": {
+ *       "type": "string"
+ *     },
+ *     "overview_uri": {
+ *       "type": "string"
+ *     },
+ *     "candidates_uri": {
+ *       "type": "string"
+ *     },
+ *     "graph_uri": {
+ *       "type": "string"
+ *     },
+ *     "runs": {
+ *       "type": "integer"
+ *     },
+ *     "counts": {
+ *       "type": "object"
+ *     },
+ *     "runs_uri": {
+ *       "type": "string"
+ *     },
+ *     "system": {
+ *       "type": "string"
+ *     },
+ *     "stored_in": {
+ *       "type": "string"
+ *     },
+ *     "resources": {
+ *       "type": "array"
+ *     },
+ *     "next": {
+ *       "type": "array"
+ *     }
  *   },
- *   "required": ["index_uri", "overview_uri", "candidates_uri", "graph_uri", "runs", "counts", "runs_uri", "stored_in", "resources", "next"]
+ *   "required": [
+ *     "graph_uri",
+ *     "runs",
+ *     "counts",
+ *     "runs_uri",
+ *     "stored_in",
+ *     "resources",
+ *     "next"
+ *   ]
  * }
  * @calls HandlerScriptRun
  * @calls ReadResource
@@ -163,7 +229,22 @@ async function answer({ label, first, index, uris }) {
   };
 }
 
-if (args.root === undefined) throw new Error('root: the object to start from is required');
+if ((args.root === undefined) === (args.targets === undefined)) {
+  throw new Error('Give one of root or targets.');
+}
+if (args.targets !== undefined) {
+  if (!Array.isArray(args.targets) || args.targets.length === 0) {
+    throw new Error('targets: a list of at least one object is required');
+  }
+  if (args.depth !== undefined) throw new Error('depth: only applies with root');
+  const impact = await run('impact', { targets: args.targets, depth: 1 });
+  const target = args.targets[0];
+  return await answer({
+    label: `${target.type} ${target.name}${args.targets.length > 1 ? ` and ${args.targets.length - 1} more` : ''} / usages`,
+    first: impact.graph_uri,
+    uris: { graph_uri: impact.graph_uri },
+  });
+}
 
 const corpus = await run('corpus', { root: args.root });
 const impact = await run('impact', {

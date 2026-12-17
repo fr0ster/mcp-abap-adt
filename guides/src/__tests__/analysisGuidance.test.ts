@@ -69,10 +69,26 @@ function textOf(
 }
 
 describe('the analytics use cases', () => {
+  it('offers the merged workflows while keeping their workaround pages readable', async () => {
+    const view = await viewOf(fullToolSet);
+    const provider = guidesProvider({ library: scriptLibraryProvider() });
+    const run = textOf(provider, view, 'usecase/development/run-code');
+    const incident = textOf(
+      provider,
+      view,
+      'usecase/support/diagnose-incident',
+    );
+    const debug = textOf(provider, view, 'usecase/support/debug');
+    assert.ok(run.includes(`${GUIDE_PREFIX}workaround/run-sequence`), run);
+    assert.ok(incident.includes(`${GUIDE_PREFIX}workaround/logs`), incident);
+    assert.ok(debug.includes('To reproduce a short dump'), debug);
+    assert.ok(!incident.includes('To reproduce a short dump'), incident);
+  });
+
   it('start the corpus from a root, not an objects scope', async () => {
     const view = await viewOf(fullToolSet);
     const provider = guidesProvider({ library: scriptLibraryProvider() });
-    for (const name of ['explain-report', 'change-impact']) {
+    for (const name of ['understand-development', 'change-impact']) {
       const text = textOf(provider, view, `usecase/analytics/${name}`);
       assert.equal(text.includes('objects scope'), false, text);
       assert.ok(text.includes('`root`'), text);
@@ -82,7 +98,11 @@ describe('the analytics use cases', () => {
   it('take evidence with the excerpt script and the impact with the impact script, where the library serves them', async () => {
     const view = await viewOf(fullToolSet);
     const served = guidesProvider({ library: FULL });
-    const explain = textOf(served, view, 'usecase/analytics/explain-report');
+    const explain = textOf(
+      served,
+      view,
+      'usecase/analytics/understand-development',
+    );
     assert.ok(explain.includes(`\`${LIBRARY}/excerpt.js\``), explain);
     const impact = textOf(served, view, 'usecase/analytics/change-impact');
     assert.ok(impact.includes(`\`${LIBRARY}/impact.js\``), impact);
@@ -90,7 +110,7 @@ describe('the analytics use cases', () => {
     const without = guidesProvider({
       library: stubLibrary(['corpus', 'call-graph', 'dependency-graph']),
     });
-    for (const name of ['explain-report', 'change-impact']) {
+    for (const name of ['understand-development', 'change-impact']) {
       const text = textOf(without, view, `usecase/analytics/${name}`);
       assert.equal(text.includes('excerpt'), false, text);
       assert.equal(text.includes('impact.js'), false, text);
@@ -105,7 +125,10 @@ describe('the analytics use cases', () => {
     // dynamic call candidates: no direct where-used step, no source search.
     const full = steps(guidesProvider({ library: FULL }));
     assert.equal(full.includes('List where the object is used.'), false, full);
-    assert.equal(full.includes('SearchSource'), false, full);
+    assert.ok(
+      full.includes('When you still need dynamic-use candidates'),
+      full,
+    );
     assert.ok(full.includes('dynamic call candidates the corpus lists'), full);
     // Without the impact script, where-used is listed directly.
     const noImpact = steps(
@@ -114,7 +137,10 @@ describe('the analytics use cases', () => {
       }),
     );
     assert.ok(noImpact.includes('List where the object is used.'), noImpact);
-    assert.equal(noImpact.includes('SearchSource'), false, noImpact);
+    assert.ok(
+      noImpact.includes('When you still need dynamic-use candidates'),
+      noImpact,
+    );
     // Without the library, the source search is scoped to the object's own packages.
     const bare = steps(guidesProvider());
     const search = bare
@@ -124,12 +150,12 @@ describe('the analytics use cases', () => {
     assert.ok(search.includes("the object's own packages only"), search);
   });
 
-  it('explain-report reads text elements and field lists only when the question asks for them', async () => {
+  it('understand-development reads text elements and field lists only when the question asks for them', async () => {
     const view = await viewOf(fullToolSet);
     const text = textOf(
       guidesProvider({ library: FULL }),
       view,
-      'usecase/analytics/explain-report',
+      'usecase/analytics/understand-development',
     );
     const lines = text.split('\n');
     const texts = lines.find((line) => line.includes('selection texts'));
@@ -143,7 +169,7 @@ describe('the analytics use cases', () => {
     const text = textOf(
       guidesProvider({ library: FULL }),
       view,
-      'usecase/analytics/document-development',
+      'usecase/analytics/understand-development',
     );
     for (const name of [
       'corpus',
@@ -260,7 +286,9 @@ describe('the instructions', () => {
       const line = lines.find((each) => each.includes('usecase/'));
       assert.ok(line !== undefined);
       assert.ok(
-        line.includes(`${GUIDE_PREFIX}usecase/analytics/explain-report`),
+        line.includes(
+          `${GUIDE_PREFIX}usecase/analytics/understand-development`,
+        ),
       );
       assert.ok(
         line.includes(`${GUIDE_PREFIX}usecase/analytics/change-impact`),
@@ -287,13 +315,17 @@ describe('a chain of library scripts in one script', () => {
     const provider = guidesProvider({ library: FULL });
     const text = textOf(provider, view, 'scripts');
     assert.equal(text.includes('library chain'), false, text);
-    const explain = textOf(provider, view, 'usecase/analytics/explain-report');
+    const explain = textOf(
+      provider,
+      view,
+      'usecase/analytics/understand-development',
+    );
     assert.equal(explain.includes('one script of your own'), false, explain);
     assert.ok(explain.includes('one by one'), explain);
     const open = textOf(
       provider,
       await viewOf(fullToolSet),
-      'usecase/analytics/explain-report',
+      'usecase/analytics/understand-development',
     );
     assert.ok(open.includes('one script of your own'), open);
     assert.ok(open.includes(`\`${GUIDE_PREFIX}scripts\``), open);
@@ -304,19 +336,17 @@ describe('the granular reads (owner, 2026-12-17)', () => {
   const alone = guidesProvider();
   /** The use cases that read source, by URI under the guide prefix. */
   const READING = [
-    'usecase/analytics/explain-report',
+    'usecase/analytics/understand-development',
     'usecase/analytics/change-impact',
-    'usecase/analytics/find-usages',
-    'usecase/analytics/document-development',
     'usecase/development/change-activate',
     'usecase/support/debug',
-    'usecase/support/dump-analysis',
+    'usecase/support/diagnose-incident',
     'usecase/support/trace-profile',
   ];
   /** Those whose steps learn names from the lists first. */
   const LISTING = READING.filter(
     (name) =>
-      !name.endsWith('dump-analysis') && !name.endsWith('trace-profile'),
+      !name.endsWith('diagnose-incident') && !name.endsWith('trace-profile'),
   );
 
   it('the use cases name the unit reads by name, and the lists where a step learns names — core', async () => {
@@ -338,7 +368,10 @@ describe('the granular reads (owner, 2026-12-17)', () => {
           '`ListProgramEvents`',
           '`ListProgramForms`',
         ]) {
-          if (name.endsWith('explain-report') && list === '`ListClassMethods`')
+          if (
+            name.endsWith('understand-development') &&
+            list === '`ListClassMethods`'
+          )
             continue;
           assert.ok(text.includes(list), `${name}: ${list}\n${text}`);
         }
@@ -374,7 +407,10 @@ describe('the granular reads (owner, 2026-12-17)', () => {
         'usecase/analytics/change-impact',
         'a search over the user for the changed name',
       ],
-      ['usecase/analytics/find-usages', 'a search over the user for its name'],
+      [
+        'usecase/analytics/change-impact',
+        'a search over the user for its name',
+      ],
     ] as const) {
       const line =
         textOf(alone, view, name)
@@ -391,7 +427,11 @@ describe('the granular reads (owner, 2026-12-17)', () => {
 
   it('whole reads stay named where a step needs the whole object', async () => {
     const view = await viewOf(fullToolSet);
-    const explain = textOf(alone, view, 'usecase/analytics/explain-report');
+    const explain = textOf(
+      alone,
+      view,
+      'usecase/analytics/understand-development',
+    );
     for (const tool of [
       '`GetProgram`',
       '`GetInclude`',

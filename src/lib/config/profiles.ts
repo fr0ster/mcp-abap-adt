@@ -1,7 +1,7 @@
 /**
  * Named tool profiles in a launch configuration (named tool profiles
  * design, 2026-12-16): `--profile` / `MCP_PROFILE` / YAML `profile` selects
- * one profile, shipped (the guides', one per use-case and workaround page)
+ * one profile, shipped (the guides', one per use-case page)
  * or the configuration's own, YAML `profiles`:
  *
  * ```yaml
@@ -41,8 +41,8 @@ type ProfileList = (typeof PROFILE_LISTS)[number];
 
 /**
  * `--profile` / `MCP_PROFILE` / YAML `profile`: the one tool profile a
- * start serves — a shipped one by its page (`analytics/explain-report`,
- * `workaround/class-enhancement`) or one of YAML `profiles`. Not given:
+ * start serves — a shipped one by its page (`analytics/understand-development`,
+ * `support/debug`) or one of YAML `profiles`. Not given:
  * none, the whole set. An unknown name, or a profile that leaves the set
  * no tool, stops the start (the launcher's `launcherProfile`).
  */
@@ -54,7 +54,7 @@ export const PROFILE_ROW: Parameter = {
   kind: 'string',
   valueHint: '=<name>',
   section: 'OPTIONS',
-  help: 'Serves only the tools one use case needs: a shipped profile, named after its guide page (analytics/explain-report, workaround/class-enhancement, …), or one of the config file’s profiles. Within the tool set and the restrictions: it only narrows the model’s list; scripts keep the launch’s view. Not given: the whole set. An unknown name, or one that leaves the model no tool, stops the start.',
+  help: 'Serves only the tools one use case needs: a shipped profile, named after its guide page (analytics/understand-development, support/debug, …), or one of the config file’s profiles. Within the tool set and the restrictions: it only narrows the model’s list; scripts keep the launch’s view. Not given: the whole set. An unknown name, or one that leaves the model no tool, stops the start.',
 };
 
 /** The form one list of the custom profile `name` is read from. */

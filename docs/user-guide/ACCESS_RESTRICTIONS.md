@@ -704,9 +704,7 @@ tool except the `Delete*` tools other than `DeleteClass`. See
 
 ## Tool profiles
 
-A tool profile serves only the tools one use case needs: `tools/list` carries a fraction of the set (core
-`analytics/explain-report`: 75 of 310 tools; compact: 21 of 54, measured on stdio,
-2026-12-16). One profile at a time: chosen at start, and switched by the model at run time within what the
+A tool profile serves only the tools one use case needs: `tools/list` carries a fraction of the set. One profile at a time: chosen at start, and switched by the model at run time within what the
 restrictions allow ([Switching the profile at run time](#switching-the-profile-at-run-time-useprofile)):
 
 | Setting | CLI | Environment | YAML (`--conf`) |
@@ -736,55 +734,28 @@ profiles:
 profile: my-reads
 ```
 
-**The shipped profiles** — one per use-case and workaround guide page, named `<group>/<page>`, on every set — are
-derived from the page at start, never hand-listed:
+**The shipped profiles** take their names from use-case pages (`<group>/<page>`). Their
+tool list comes from the page's step links and the steps of linked workarounds.
+Tool hints provide background. Analytics step grants use the catalog's `[read-only]` tag.
+Compact links with action or object type values grant those specific values, such as
+`HandlerGet.PROGRAM`.
 
-- the tools the page itself names on the set: its tool links and the tools of each tool hint it links
-  (`program-include`, `ddic`, …). A development, support or workaround page takes each hint's group whole, write
-  tools included (the debugger's breakpoints and listener, a trace's schedule); an analytics page only its reads —
-  the tools whose description opens with `[read-only]` (owner, 2026-12-16), so `analytics/explain-report` serves
-  `GetProgram` and `GetFunctionModule`, never `CreateProgram` or `DeleteTable`. On compact the tool with the link's value as a `Tool.value` grant (`HandlerGet.PROGRAM`, never all of
-  `HandlerGet`), the whole tool only where the link carries no value. A profile carries its primary use case alone: a workaround or use case the page links to is not
-  followed (`development/run-class-or-fm` does not carry the `workaround/helper-class` tools);
-- the guide tools `FindGuide`, `ReadGuide`, `FindTool` and the resource tools `ListResources`, `ReadResource`;
-- the set's own tools no use case names, where the set serves them: the long session (`SessionOpen`,
-  `SessionClose`; compact `HandlerSession`) and the resource and script store (`WriteResource`, `WriteScript`,
-  `DiscardResource`), so a Streamable HTTP session and a tiny model ceiling work under a profile;
-- where the page has a scripts route on the set (a library script or the scripts guide among its links, or a scripts
-  prompt of it): `RunScript`, `GetScriptRun`, `StopScript` (compact `HandlerScriptRun`, `HandlerScriptGet`,
-  `HandlerScriptStop`); what its library scripts call is theirs through the launch's script view;
-- on tiny, whose model calls no ABAP tool: the script-run tools; the page's tools are its scripts', through the
-  launch's script view.
-
-A page whose own tools and own scripts' calls (`@calls`, through each script they run, `@runs`) the set serves none
-of has no profile on that set. A page whose route is its library script alone (`workaround/class-enhancement`,
-`workaround/texts`) gets the guide, session, store and run tools: no ABAP tool for the model itself, its script's
-calls the launch's. `support/script-generation` names only the script, resource and guide tools: its profile is the
-guide, session, store and run tools, so under it the model holds no ABAP tool and its scripts reach every SAP tool the
-server allows.
+Profiles also keep the available guide, resource and session tools. A page with a script
+route keeps the set's script-run tools. The launch's restrictions govern the tools
+the scripts call. On tiny, a profile selects the page and its prompts and keeps the
+tiny set's model tool list.
 
 | Profile | Page | core | compact | tiny |
 |---|---|---|---|---|
-| `analytics/explain-report` | Explain what a program does | yes | yes | yes |
-| `analytics/change-impact` | The impact of a change | yes | yes | yes |
-| `analytics/find-usages` | Where an object is used | yes | yes | yes |
-| `analytics/document-development` | Document a development | yes | yes | yes |
+| `analytics/understand-development` | Understand a development | yes | yes | yes |
+| `analytics/change-impact` | Find usages and assess change impact | yes | yes | yes |
 | `development/change-activate` | Change an object and activate it | yes | yes | yes |
 | `development/create-rap` | Create a RAP business object and its service | yes | yes | yes |
-| `development/run-class-or-fm` | Run a class, a report or a function module | yes | yes | yes |
+| `development/run-code` | Run code | yes | yes | yes |
 | `support/debug` | Debug running code | yes | yes | yes |
-| `support/dump-analysis` | Find why a short dump happened | yes | yes | yes |
+| `support/diagnose-incident` | Diagnose an incident | yes | yes | yes |
 | `support/trace-profile` | Find where a run spends its time | yes | yes | yes |
 | `support/script-generation` | Write a script of your own | yes | yes | yes |
-| `workaround/helper-class` | Run code no tool runs: a helper class | yes | yes | yes |
-| `workaround/run-sequence` | Run several function modules, reports or classes in order | yes | yes | yes |
-| `workaround/customizing` | Customizing that only standard logic answers | yes | yes | yes |
-| `workaround/logs` | Read application logs and job logs | yes | yes | yes |
-| `workaround/texts` | Read documentation, message long texts and SAPscript texts | yes | yes | yes |
-| `workaround/field-catalog` | A table's field catalog: offsets, labels, fixed values | yes | yes | yes |
-| `workaround/transport-keys` | The table keys a transport request carries | yes | yes | yes |
-| `workaround/version-history` | Read the version history ADT does not serve | yes | yes | yes |
-| `workaround/class-enhancement` | Read a class enhancement | yes | yes | yes |
 
 **Under a profile** the guides' prompt catalog lists only the profile page's prompts (its tools and scripts prompts, as
 the set serves them; none for a config-file profile); the operation prompts still follow `--tool-prompts`. The
@@ -811,7 +782,7 @@ one with the user first (the `choose-profile` prompt, where served).
   serves the model under `restrictions` alone — the set's own ceiling kept (tiny's model ceiling, a `-ro` binary's
   read-only set), never the start's `--profile`. A profile is offered (in `UseProfile`'s `name` enum, and in
   `choose-profile`) where the restrictions leave it a tool, with or without a start profile: started small
-  (`--profile workaround/class-enhancement`), the model switches up to `analytics/explain-report`. A denied tool stays
+  (`--profile support/script-generation`), the model switches up to `analytics/understand-development`. A denied tool stays
   closed whatever the profile, and each profile's tools carry the narrowing a start with it gives them.
 - **What a switch serves** is what a start with `--profile <name>` serves the model: the profile's tools with their
   narrowed schemas, the tools the server adds beside them, the guide tools (`FindTool`, `FindGuide`, `ReadGuide`) built

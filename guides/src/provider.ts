@@ -708,7 +708,7 @@ export function guidesProvider(options: GuidesOptions = {}): ResourceProvider {
       const scripts = scope.scriptRuns && library !== undefined;
       const start =
         scope.startPage === undefined
-          ? `read the use case of the task with ReadResource — ${GUIDE_PREFIX}usecase/analytics/explain-report (what a program does), ${GUIDE_PREFIX}usecase/analytics/change-impact (the impact of a change), the others in ${GUIDE_PREFIX}index —,`
+          ? `read the use case of the task with ReadResource — ${GUIDE_PREFIX}usecase/analytics/understand-development (understanding an object or documenting a package or transport), ${GUIDE_PREFIX}usecase/analytics/change-impact (the impact of a change), the others in ${GUIDE_PREFIX}index —,`
           : `read ${scope.startPage} with ReadResource — the page this server's tools were chosen for —,`;
       return [
         `Start here, before any other tool call: ${start} even where you can call every tool yourself${

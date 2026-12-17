@@ -9,12 +9,12 @@ workaround page".
 The profile audit (`.superpowers/sdd/2026-12-16-tool-profiles-plan/profiles-audit.md`) and the Codex coverage
 review (`…/codex-profiles-coverage-review.md`) found:
 
-- whole hint groups make most of a profile: 47 % of `explain-report`'s list bytes (the bench used 8 of those
+- whole hint groups make most of a profile: 47 % of report explanation's list bytes (the bench used 8 of those
   52 tools), 79 % of `change-activate` (89 writes), 92 % of `customizing`;
 - profiles that cannot carry out their own page (`customizing`, every "in one script" step, `create-rap`
   without `UpdateClass`);
-- near-duplicates (`find-usages` ⊂ `change-impact`, `run-sequence` ⊂ `run-class-or-fm`, `debug` ~
-  `dump-analysis` 0.84) and no task for authorization, data/customizing, quality/ATC, transport preparation;
+- near-duplicates (usage listing ⊂ `change-impact`, `run-sequence` ⊂ code execution, `debug` ~
+  short-dump analysis 0.84) and no task for authorization, data/customizing, quality/ATC, transport preparation;
 - tiny: every profile equals the whole tiny list.
 
 ## Decisions
@@ -27,17 +27,17 @@ review (`…/codex-profiles-coverage-review.md`) found:
 
    | Profile | From | Scope |
    |---|---|---|
-   | `analytics/understand-development` | `explain-report` + `document-development` | explain one object (report, class, FM, CDS, RAP) or document a package or transport |
-   | `analytics/change-impact` | + `find-usages` (a list-only branch) | direct, transitive and dynamic users; consequences, tests, activation, transport collisions |
+   | `analytics/understand-development` | report explanation + development documentation | explain one object (report, class, FM, CDS, RAP) or document a package or transport |
+   | `analytics/change-impact` | + usage listing (a list-only branch) | direct, transitive and dynamic users; consequences, tests, activation, transport collisions |
    | `analytics/data-and-customizing` | new; `field-catalog`, `customizing` as sections | data shape, lineage, values, client-dependent settings |
    | `analytics/authorization-analysis` | new | checks and access controls in code, their scope, the evidence needed to confirm effective access |
    | `analytics/quality-and-readiness` | new | run or read ATC, triage, migration and clean-core readiness |
    | `development/change-activate` | kept, narrowed to its steps | create or change repository objects and tests, check, activate, verify |
    | `development/create-rap` | kept | build, bind (`UpdateClass` for the behavior pool), activate, publish |
-   | `development/run-code` | `run-class-or-fm` + `run-sequence` | run a class, report, FM or a sequence, with a helper where state is shared |
+   | `development/run-code` | code execution + `run-sequence` | run a class, report, FM or a sequence, with a helper where state is shared |
    | `development/prepare-transport` | new; `transport-keys` as a section | assemble and audit requests and tasks, objects and customizing keys |
    | `support/debug` | kept; takes dump reproduction | stop or attach, stack, values |
-   | `support/diagnose-incident` | `dump-analysis` + `logs` | dumps, application and job logs, system messages, Gateway errors |
+   | `support/diagnose-incident` | short-dump analysis + `logs` | dumps, application and job logs, system messages, Gateway errors |
    | `support/trace-profile` | kept | profile a run, hotspots, DB accesses |
 
 3. **Workaround pages stay as guide pages** (the workaround section, its staged scripts) **but are no longer

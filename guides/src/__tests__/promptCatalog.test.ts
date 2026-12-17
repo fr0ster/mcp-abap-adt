@@ -64,15 +64,13 @@ const OPERATIONS = [
 ];
 
 const TOOLS_NAMES = [
-  'analytics-explain-report',
+  'analytics-understand-development',
   'analytics-change-impact',
-  'analytics-find-usages',
-  'analytics-document-development',
   'development-change-activate',
   'development-create-rap',
-  'development-run-class-or-fm',
+  'development-run-code',
   'support-debug',
-  'support-dump-analysis',
+  'support-diagnose-incident',
   'support-trace-profile',
   'workaround-helper-class',
   'workaround-run-sequence',
@@ -87,17 +85,13 @@ const TOOLS_NAMES = [
 
 /** The tools prompts with a subagent route: the analytics use cases, which read a corpus. */
 const READING_TOOLS = [
-  'analytics-explain-report',
+  'analytics-understand-development',
   'analytics-change-impact',
-  'analytics-find-usages',
-  'analytics-document-development',
 ];
 
 const USE_CASE_SCRIPTS = [
-  'analytics-explain-report-script',
+  'analytics-understand-development-script',
   'analytics-change-impact-script',
-  'analytics-find-usages-script',
-  'analytics-document-development-script',
 ];
 
 const PER_SCRIPT = [
@@ -284,7 +278,7 @@ describe('the prompt catalog', () => {
     }
   });
 
-  it('full core onprem with the library lists the 18 tools and 17 scripts prompts; full compact the same; tiny the scripts ones alone', async () => {
+  it('full core onprem with the library lists the 17 tools and 16 scripts prompts; full compact the same; tiny the scripts ones alone', async () => {
     assert.deepEqual(await namesOf(fullToolSet), [
       ...TOOLS_NAMES,
       ...SCRIPTS_NAMES,
@@ -365,7 +359,7 @@ describe('the prompt catalog', () => {
     ] as const) {
       const prompt = promptNamed(
         promptsOf(await viewOf(set)),
-        'analytics-explain-report-script',
+        'analytics-understand-development-script',
       );
       for (const client of ANALYTICS_CLIENTS) {
         const instruction = prompt.instruction({
@@ -380,7 +374,7 @@ describe('the prompt catalog', () => {
             'script_uri',
             {
               from: 'user',
-              value: 'mcp-abap://library/analytics/explain-report.js',
+              value: 'mcp-abap://library/analytics/understand-development.js',
             },
           ],
           [
@@ -395,7 +389,7 @@ describe('the prompt catalog', () => {
         // 7), then lib's read and explain paragraphs.
         assert.deepEqual(instruction.notes, [
           launchParagraph(client, false),
-          'After the run, take the lines that prove each claim with the excerpt script, on the corpus index the run answered: its next names that run with the index filled in. — `mcp-abap://library/analytics/excerpt.js`',
+          'When the run returns a corpus index, take the lines that prove each claim with the excerpt script. The result’s next steps supply the index. — `mcp-abap://library/analytics/excerpt.js`',
           READ_PARAGRAPH,
           EXPLAIN_PARAGRAPH,
         ]);
@@ -463,7 +457,7 @@ describe('the prompt catalog', () => {
           ),
           [],
         );
-        assert.ok(names.includes('analytics-explain-report'));
+        assert.ok(names.includes('analytics-understand-development'));
       }
     }
   });
@@ -508,43 +502,39 @@ describe('the prompt catalog', () => {
     }
   });
 
-  it('a tools prompt refuses what it needs: a required argument, one of package or transport', async () => {
+  it('a tools prompt refuses what it needs: a required client or missing scope', async () => {
     const prompts = promptsOf(await viewOf(fullToolSet));
     assert.throws(
-      () => promptNamed(prompts, 'analytics-explain-report').instruction({}),
-      /analytics-explain-report: client is required\./,
+      () =>
+        promptNamed(prompts, 'analytics-understand-development').instruction(
+          {},
+        ),
+      /analytics-understand-development: client is required\./,
     );
     assert.throws(
       () =>
-        promptNamed(prompts, 'analytics-explain-report').instruction({
+        promptNamed(prompts, 'analytics-understand-development').instruction({
           client: 'gemini',
-          program: 'ZREPORT',
+          object: 'PROG ZREPORT',
         }),
-      /analytics-explain-report: client is one of claude, codex, antigravity, other\./,
+      /analytics-understand-development: client is one of claude, codex, antigravity, other\./,
     );
     assert.throws(
       () =>
-        promptNamed(prompts, 'analytics-explain-report').instruction({
+        promptNamed(prompts, 'analytics-understand-development').instruction({
           client: 'claude',
         }),
-      /analytics-explain-report: program is required\./,
-    );
-    assert.throws(
-      () =>
-        promptNamed(prompts, 'analytics-document-development').instruction({
-          client: 'claude',
-        }),
-      /analytics-document-development: give package or transport\./,
+      /analytics-understand-development: give object or package or transport\./,
     );
     const text = renderInstruction(
-      promptNamed(prompts, 'analytics-document-development').instruction({
+      promptNamed(prompts, 'analytics-understand-development').instruction({
         client: 'claude',
         package: 'ZPACKAGE',
       }),
     );
     assert.ok(
       text.startsWith(
-        'The use case "Document a development", for {"package":"ZPACKAGE"}.\n# Document a development',
+        'The use case "Understand a development", for {"package":"ZPACKAGE"}.\n# Understand a development',
       ),
       text,
     );
@@ -732,7 +722,7 @@ describe('the prompt catalog', () => {
       renderInstruction(
         promptNamed(
           promptsOf(await viewOf(set, served)),
-          'analytics-find-usages-script',
+          'analytics-change-impact-script',
         ).instruction({
           client: 'other',
           targets: '[{"type":"CLAS","name":"ZCL_A"}]',

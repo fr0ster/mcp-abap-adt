@@ -90,8 +90,8 @@ import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
 
 const USER = 'SWITCH_USER';
 const PASSWORD = 'switch-password';
-/** A big profile: the explain-report use case. */
-const BIG = 'analytics/explain-report';
+/** A big profile: the understand-development use case. */
+const BIG = 'analytics/understand-development';
 /** A small profile: the script-generation use case. */
 const SMALL = 'support/script-generation';
 /** A tool of the big profile and not of the small one. */
@@ -504,8 +504,8 @@ describe('UseProfile on stdio (core)', () => {
       await server.client.ping();
       assert.equal(server.promptChanges(), 1);
       assert.deepEqual(await promptNames(server.client), [
-        'analytics-explain-report',
-        'analytics-explain-report-script',
+        'analytics-understand-development',
+        'analytics-understand-development-script',
         CHOOSE_PROFILE,
       ]);
       await useProfile(server.client, BIG);
@@ -617,14 +617,15 @@ describe('UseProfile on stdio (core)', () => {
     };
     try {
       const whole = await handlerGet();
-      assert.ok(whole.includes('CLASS') && whole.includes('PROGRAM'));
+      assert.ok(whole.includes('DOMAIN'));
       await useProfile(server.client, BIG);
       const big = await handlerGet();
       assert.ok(big.includes('PROGRAM'), big.join());
-      assert.equal(big.includes('CLASS'), false, big.join());
+      assert.ok(big.includes('CLASS'), big.join());
+      assert.ok(!big.includes('DOMAIN'), big.join());
       const refused = await server.client.callTool({
         name: 'HandlerGet',
-        arguments: { object_type: 'CLASS', object_name: 'ZCL_ANY' },
+        arguments: { object_type: 'DOMAIN', object_name: 'ZDOMAIN' },
       });
       assert.equal(refused.isError, true);
       assert.ok(
@@ -943,15 +944,15 @@ describe('choose-profile', () => {
     const text = chooseProfileText(
       {
         names: [
-          'analytics/explain-report',
+          'analytics/understand-development',
           'support/debug',
-          'analytics/find-usages',
+          'analytics/change-impact',
           'mine',
         ],
-        initial: 'analytics/explain-report',
+        initial: 'analytics/understand-development',
         purpose: (name) =>
-          name === 'analytics/explain-report'
-            ? 'Explain what a program does: its purpose.'
+          name === 'analytics/understand-development'
+            ? 'Understand a development: explain its purpose.'
             : name === 'mine'
               ? undefined
               : `purpose of ${name}`,
@@ -959,8 +960,8 @@ describe('choose-profile', () => {
       { runTool: 'RunScript', findTool: true, longSession: false },
     );
     assert.deepEqual(listedProfiles(text), [
-      'analytics/explain-report',
-      'analytics/find-usages',
+      'analytics/understand-development',
+      'analytics/change-impact',
       'support/debug',
       'mine',
     ]);
@@ -970,11 +971,13 @@ describe('choose-profile', () => {
     assert.ok(lines.includes("this server's configuration:"));
     assert.ok(
       text.includes(
-        '- `analytics/explain-report` — Explain what a program does: its purpose.',
+        '- `analytics/understand-development` — Understand a development: explain its purpose.',
       ),
     );
     assert.ok(lines.includes('- `mine`'));
-    assert.ok(text.includes('served at the start: `analytics/explain-report`'));
+    assert.ok(
+      text.includes('served at the start: `analytics/understand-development`'),
+    );
     assert.ok(
       text.includes(
         "ask which group fits their work (analytics, support, this server's configuration)",
@@ -1004,7 +1007,7 @@ describe('choose-profile', () => {
       assert.deepEqual(listedProfiles(text).sort(), [...names].sort());
       assert.ok(
         text.includes(
-          `- \`${BIG}\` — Explain what a program does: Explain a program`,
+          `- \`${BIG}\` — Understand a development: Explain a report`,
         ),
         text,
       );

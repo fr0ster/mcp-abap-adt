@@ -33,11 +33,9 @@ describe('the shipped scripts’ headers', () => {
           'corpus',
           'dependency-graph',
           'development',
-          'document-development',
           'excerpt',
-          'explain-report',
-          'find-usages',
           'impact',
+          'understand-development',
         ],
         set,
       );

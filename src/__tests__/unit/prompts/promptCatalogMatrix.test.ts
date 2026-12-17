@@ -108,15 +108,13 @@ const OPERATIONS = [
 ];
 
 const TOOLS_NAMES = [
-  'analytics-explain-report',
+  'analytics-understand-development',
   'analytics-change-impact',
-  'analytics-find-usages',
-  'analytics-document-development',
   'development-change-activate',
   'development-create-rap',
-  'development-run-class-or-fm',
+  'development-run-code',
   'support-debug',
-  'support-dump-analysis',
+  'support-diagnose-incident',
   'support-trace-profile',
   'workaround-helper-class',
   'workaround-run-sequence',
@@ -131,10 +129,8 @@ const TOOLS_NAMES = [
 
 /** The analytics use cases' scripts prompts: each launches a composing script (decision 7). */
 const USE_CASE_SCRIPTS = [
-  'analytics-explain-report-script',
+  'analytics-understand-development-script',
   'analytics-change-impact-script',
-  'analytics-find-usages-script',
-  'analytics-document-development-script',
 ];
 
 /**
@@ -190,12 +186,7 @@ const ON_PREMISE_NAMES = ON_PREMISE_PAGES.flatMap((page) => [
 ]);
 
 /** The composing analytics scripts: each runs scripts by URI (decision 7). */
-const COMPOSING = [
-  'explain-report',
-  'change-impact',
-  'find-usages',
-  'document-development',
-];
+const COMPOSING = ['understand-development', 'change-impact'];
 
 /**
  * What a workaround script calls to run its helper class (decision 5): on
@@ -1179,7 +1170,7 @@ describe('nothing switched off is shown, over every set and switch', () => {
     });
   }
 
-  it('everything on is shown: full core and full compact their 35 rows, tiny its 17, each answered by prompts/get', async () => {
+  it('everything on is shown: full core and full compact their 33 rows, tiny its 16, each answered by prompts/get', async () => {
     for (const [setName, rows] of [
       ['core', CATALOG],
       ['compact', CATALOG],

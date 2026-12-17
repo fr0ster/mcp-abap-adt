@@ -12,7 +12,7 @@ export const SHIPPED_PROFILES: Readonly<
   Record<string, Readonly<Record<string, RecordedProfile>>>
 > = {
   core: {
-    'analytics/explain-report': {
+    'analytics/understand-development': {
       allow: [
         'FindGuide',
         'ReadGuide',
@@ -25,6 +25,8 @@ export const SHIPPED_PROFILES: Readonly<
         'RunScript',
         'GetScriptRun',
         'StopScript',
+        'ReadTransportObjects',
+        'GetPackageContents',
         'ListProgramEvents',
         'ListProgramForms',
         'GetIncludesList',
@@ -42,8 +44,10 @@ export const SHIPPED_PROFILES: Readonly<
         'GetFunctionModule',
         'ListFunctionGroupIncludes',
         'GetFunctionInclude',
-        'SearchObject',
+        'GetClassDefinition',
+        'GetClass',
         'GetWhereUsed',
+        'SearchObject',
         'GetTextElements',
         'GetDdicFields',
       ],
@@ -73,67 +77,6 @@ export const SHIPPED_PROFILES: Readonly<
         'GetObjectOutline',
         'GetSourcePart',
         'ListTransports',
-      ],
-    },
-    'analytics/find-usages': {
-      allow: [
-        'FindGuide',
-        'ReadGuide',
-        'FindTool',
-        'ListResources',
-        'ReadResource',
-        'WriteResource',
-        'WriteScript',
-        'DiscardResource',
-        'RunScript',
-        'GetScriptRun',
-        'StopScript',
-        'GetWhereUsed',
-        'SearchSource',
-        'ListClassMethods',
-        'ListProgramEvents',
-        'ListProgramForms',
-        'GetMethodBody',
-        'GetEventBody',
-        'GetFormBody',
-        'GetFunctionModuleBody',
-        'GetObjectOutline',
-        'GetSourcePart',
-      ],
-    },
-    'analytics/document-development': {
-      allow: [
-        'FindGuide',
-        'ReadGuide',
-        'FindTool',
-        'ListResources',
-        'ReadResource',
-        'WriteResource',
-        'WriteScript',
-        'DiscardResource',
-        'RunScript',
-        'GetScriptRun',
-        'StopScript',
-        'ReadTransportObjects',
-        'GetPackageContents',
-        'GetWhereUsed',
-        'ListClassMethods',
-        'ListProgramEvents',
-        'ListProgramForms',
-        'GetObjectOutline',
-        'GetClassDefinition',
-        'GetMethodBody',
-        'GetEventBody',
-        'GetFormBody',
-        'GetFunctionModuleBody',
-        'GetFunctionModuleSignature',
-        'GetSourcePart',
-        'GetClass',
-        'GetProgram',
-        'GetInclude',
-        'GetFunctionModule',
-        'ListFunctionGroupIncludes',
-        'SearchSource',
       ],
     },
     'development/change-activate': {
@@ -201,7 +144,7 @@ export const SHIPPED_PROFILES: Readonly<
         'UpdateServiceBinding',
       ],
     },
-    'development/run-class-or-fm': {
+    'development/run-code': {
       allow: [
         'FindGuide',
         'ReadGuide',
@@ -238,6 +181,13 @@ export const SHIPPED_PROFILES: Readonly<
         'GetScriptRun',
         'StopScript',
         'DebugSetBreakpoints',
+        'RuntimeRunClass',
+        'RuntimeRunProgram',
+        'CreateClass',
+        'UpdateClass',
+        'GetDdicFields',
+        'ActivateClass',
+        'DeleteClass',
         'ListClassMethods',
         'ListProgramEvents',
         'ListProgramForms',
@@ -253,16 +203,9 @@ export const SHIPPED_PROFILES: Readonly<
         'DebugGetVariables',
         'DebugStep',
         'DebugStop',
-        'RuntimeRunClass',
-        'RuntimeRunProgram',
-        'CreateClass',
-        'UpdateClass',
-        'GetDdicFields',
-        'ActivateClass',
-        'DeleteClass',
       ],
     },
-    'support/dump-analysis': {
+    'support/diagnose-incident': {
       allow: [
         'FindGuide',
         'ReadGuide',
@@ -283,6 +226,12 @@ export const SHIPPED_PROFILES: Readonly<
         'GetFunctionModuleBody',
         'GetSourcePart',
         'GetInclude',
+        'CreateClass',
+        'UpdateClass',
+        'GetDdicFields',
+        'ActivateClass',
+        'RuntimeRunClass',
+        'DeleteClass',
       ],
     },
     'support/trace-profile': {
@@ -323,7 +272,7 @@ export const SHIPPED_PROFILES: Readonly<
     },
   },
   compact: {
-    'analytics/explain-report': {
+    'analytics/understand-development': {
       allow: [
         'FindGuide',
         'ReadGuide',
@@ -336,6 +285,8 @@ export const SHIPPED_PROFILES: Readonly<
         'HandlerScriptRun',
         'HandlerScriptGet',
         'HandlerScriptStop',
+        'HandlerGet.TRANSPORT',
+        'HandlerGet.PACKAGE',
         'HandlerGetPartial.PROGRAM',
         'HandlerGetPartial.CLASS',
         'HandlerGetPartial.INCLUDE',
@@ -345,8 +296,9 @@ export const SHIPPED_PROFILES: Readonly<
         'HandlerGet.PROGRAM',
         'HandlerGet.FUNCTION_MODULE',
         'HandlerGetPartial.FUNCTION_GROUP',
-        'HandlerSystem.search_object',
+        'HandlerGet.CLASS',
         'HandlerSystem.where_used',
+        'HandlerSystem.search_object',
         'HandlerGet.PROGRAM_TEXT_ELEMENTS',
         'HandlerGet.TABLE',
       ],
@@ -372,56 +324,6 @@ export const SHIPPED_PROFILES: Readonly<
         'HandlerGetPartial.FUNCTION_GROUP',
         'HandlerGetPartial.INCLUDE',
         'HandlerSystem.transports',
-      ],
-    },
-    'analytics/find-usages': {
-      allow: [
-        'FindGuide',
-        'ReadGuide',
-        'FindTool',
-        'ListResources',
-        'ReadResource',
-        'WriteResource',
-        'WriteScript',
-        'DiscardResource',
-        'HandlerScriptRun',
-        'HandlerScriptGet',
-        'HandlerScriptStop',
-        'HandlerSystem.where_used',
-        'HandlerSystem.search_source',
-        'HandlerGetPartial.CLASS',
-        'HandlerGetPartial.PROGRAM',
-        'HandlerGetPartial.FUNCTION_MODULE',
-        'HandlerGetPartial.FUNCTION_GROUP',
-        'HandlerGetPartial.INCLUDE',
-      ],
-    },
-    'analytics/document-development': {
-      allow: [
-        'FindGuide',
-        'ReadGuide',
-        'FindTool',
-        'ListResources',
-        'ReadResource',
-        'WriteResource',
-        'WriteScript',
-        'DiscardResource',
-        'HandlerScriptRun',
-        'HandlerScriptGet',
-        'HandlerScriptStop',
-        'HandlerGet.TRANSPORT',
-        'HandlerGet.PACKAGE',
-        'HandlerSystem.where_used',
-        'HandlerGetPartial.CLASS',
-        'HandlerGetPartial.PROGRAM',
-        'HandlerGetPartial.FUNCTION_GROUP',
-        'HandlerGetPartial.FUNCTION_MODULE',
-        'HandlerGetPartial.INCLUDE',
-        'HandlerGet.CLASS',
-        'HandlerGet.PROGRAM',
-        'HandlerGet.INCLUDE',
-        'HandlerGet.FUNCTION_MODULE',
-        'HandlerSystem.search_source',
       ],
     },
     'development/change-activate': {
@@ -474,7 +376,7 @@ export const SHIPPED_PROFILES: Readonly<
         'HandlerUpdate.SERVICE_BINDING',
       ],
     },
-    'development/run-class-or-fm': {
+    'development/run-code': {
       allow: [
         'FindGuide',
         'ReadGuide',
@@ -512,6 +414,14 @@ export const SHIPPED_PROFILES: Readonly<
         'HandlerScriptGet',
         'HandlerScriptStop',
         'HandlerDebugBreakpoints',
+        'HandlerProfileRun.CLASS',
+        'HandlerProfileRun.PROGRAM',
+        'HandlerCreate.CLASS',
+        'HandlerLock.CLASS',
+        'HandlerUpdate.CLASS',
+        'HandlerGet.TABLE',
+        'HandlerActivate.CLASS',
+        'HandlerDelete.CLASS',
         'HandlerGetPartial.CLASS',
         'HandlerGetPartial.PROGRAM',
         'HandlerGetPartial.FUNCTION_MODULE',
@@ -523,17 +433,9 @@ export const SHIPPED_PROFILES: Readonly<
         'HandlerDebugMaintain.getVariables',
         'HandlerDebugStep',
         'HandlerDebugSession.end',
-        'HandlerProfileRun.CLASS',
-        'HandlerProfileRun.PROGRAM',
-        'HandlerCreate.CLASS',
-        'HandlerLock.CLASS',
-        'HandlerUpdate.CLASS',
-        'HandlerGet.TABLE',
-        'HandlerActivate.CLASS',
-        'HandlerDelete.CLASS',
       ],
     },
-    'support/dump-analysis': {
+    'support/diagnose-incident': {
       allow: [
         'FindGuide',
         'ReadGuide',
@@ -553,6 +455,13 @@ export const SHIPPED_PROFILES: Readonly<
         'HandlerGetPartial.FUNCTION_MODULE',
         'HandlerGetPartial.INCLUDE',
         'HandlerGet.INCLUDE',
+        'HandlerCreate.CLASS',
+        'HandlerLock.CLASS',
+        'HandlerUpdate.CLASS',
+        'HandlerGet.TABLE',
+        'HandlerActivate.CLASS',
+        'HandlerProfileRun.CLASS',
+        'HandlerDelete.CLASS',
       ],
     },
     'support/trace-profile': {
@@ -592,7 +501,7 @@ export const SHIPPED_PROFILES: Readonly<
     },
   },
   tiny: {
-    'analytics/explain-report': {
+    'analytics/understand-development': {
       allow: [
         'FindGuide',
         'ReadGuide',
@@ -609,38 +518,6 @@ export const SHIPPED_PROFILES: Readonly<
       ],
     },
     'analytics/change-impact': {
-      allow: [
-        'FindGuide',
-        'ReadGuide',
-        'FindTool',
-        'RunScript',
-        'RunScripts',
-        'StopScript',
-        'GetScriptRun',
-        'ReadResource',
-        'WriteResource',
-        'WriteScript',
-        'ListResources',
-        'DiscardResource',
-      ],
-    },
-    'analytics/find-usages': {
-      allow: [
-        'FindGuide',
-        'ReadGuide',
-        'FindTool',
-        'RunScript',
-        'RunScripts',
-        'StopScript',
-        'GetScriptRun',
-        'ReadResource',
-        'WriteResource',
-        'WriteScript',
-        'ListResources',
-        'DiscardResource',
-      ],
-    },
-    'analytics/document-development': {
       allow: [
         'FindGuide',
         'ReadGuide',
@@ -688,7 +565,7 @@ export const SHIPPED_PROFILES: Readonly<
         'DiscardResource',
       ],
     },
-    'development/run-class-or-fm': {
+    'development/run-code': {
       allow: [
         'FindGuide',
         'ReadGuide',
@@ -720,7 +597,7 @@ export const SHIPPED_PROFILES: Readonly<
         'DiscardResource',
       ],
     },
-    'support/dump-analysis': {
+    'support/diagnose-incident': {
       allow: [
         'FindGuide',
         'ReadGuide',
@@ -770,7 +647,7 @@ export const SHIPPED_PROFILES: Readonly<
     },
   },
   'tiny-http': {
-    'analytics/explain-report': {
+    'analytics/understand-development': {
       allow: [
         'FindGuide',
         'ReadGuide',
@@ -789,42 +666,6 @@ export const SHIPPED_PROFILES: Readonly<
       ],
     },
     'analytics/change-impact': {
-      allow: [
-        'FindGuide',
-        'ReadGuide',
-        'FindTool',
-        'RunScript',
-        'RunScripts',
-        'StopScript',
-        'GetScriptRun',
-        'SessionOpen',
-        'SessionClose',
-        'ReadResource',
-        'WriteResource',
-        'WriteScript',
-        'ListResources',
-        'DiscardResource',
-      ],
-    },
-    'analytics/find-usages': {
-      allow: [
-        'FindGuide',
-        'ReadGuide',
-        'FindTool',
-        'RunScript',
-        'RunScripts',
-        'StopScript',
-        'GetScriptRun',
-        'SessionOpen',
-        'SessionClose',
-        'ReadResource',
-        'WriteResource',
-        'WriteScript',
-        'ListResources',
-        'DiscardResource',
-      ],
-    },
-    'analytics/document-development': {
       allow: [
         'FindGuide',
         'ReadGuide',
@@ -878,7 +719,7 @@ export const SHIPPED_PROFILES: Readonly<
         'DiscardResource',
       ],
     },
-    'development/run-class-or-fm': {
+    'development/run-code': {
       allow: [
         'FindGuide',
         'ReadGuide',
@@ -914,7 +755,7 @@ export const SHIPPED_PROFILES: Readonly<
         'DiscardResource',
       ],
     },
-    'support/dump-analysis': {
+    'support/diagnose-incident': {
       allow: [
         'FindGuide',
         'ReadGuide',

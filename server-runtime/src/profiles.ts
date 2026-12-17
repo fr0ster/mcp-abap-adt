@@ -98,7 +98,7 @@ export function launcherProfile(
   if (!SHIPPED_PROFILE_NAMES.includes(name)) {
     return refused(
       name,
-      'no such profile: a shipped one is named after its guide page (analytics/explain-report, support/debug, …), else one of the config file’s profiles',
+      'no such profile: a shipped one is named after its guide page (analytics/understand-development, support/debug, …), else one of the config file’s profiles',
     );
   }
   const view = setProviderView(toolSet, transport, served, host);

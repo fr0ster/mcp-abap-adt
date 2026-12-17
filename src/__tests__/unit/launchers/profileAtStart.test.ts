@@ -330,7 +330,7 @@ function objectTypes(schema: unknown): string[] {
   return parsed.success ? parsed.data.properties.object_type.enum : [];
 }
 
-const EXPLAIN = 'analytics/explain-report';
+const EXPLAIN = 'analytics/understand-development';
 const SCRIPT_GENERATION = 'support/script-generation';
 const CHANGE = 'development/change-activate';
 
@@ -355,14 +355,14 @@ it('the stdio change-impact profile serves the dynamic search fallback when RunS
         const { text } = z
           .object({ text: z.string() })
           .parse(JSON.parse(content.text));
+        assert.ok(!text.includes('in one script'), text);
         assert.ok(
           text
             .split('\n')
             .some(
               (line) =>
-                line.includes(
-                  '. Search the source for the name where it may be used dynamically',
-                ) && line.includes('`SearchSource`'),
+                line.includes('search the source for the name') &&
+                line.includes('`SearchSource`'),
             ),
           text,
         );
@@ -454,7 +454,8 @@ for (const [label, start] of [
         .sort();
       assert.deepEqual(objectTypes(get.inputSchema).sort(), expected);
       assert.ok(objectTypes(get.inputSchema).includes('PROGRAM'));
-      assert.equal(objectTypes(get.inputSchema).includes('CLASS'), false);
+      assert.ok(objectTypes(get.inputSchema).includes('CLASS'));
+      assert.ok(!objectTypes(get.inputSchema).includes('DOMAIN'));
     });
 
     it('compact: a restrictions deny of one value narrows the profile’s values further', async () => {
@@ -469,7 +470,7 @@ for (const [label, start] of [
       const types = objectTypes(get.inputSchema);
       assert.ok(types.includes('PROGRAM'), types.join());
       assert.equal(types.includes('INCLUDE'), false, types.join());
-      assert.equal(types.includes('CLASS'), false, types.join());
+      assert.ok(types.includes('CLASS'), types.join());
     });
 
     it("lists the profile page's prompts alone, the operation prompts with --tool-prompts=on, each where the profile serves its tools", async () => {
@@ -477,8 +478,8 @@ for (const [label, start] of [
         await start(fullToolSet, [`--profile=${EXPLAIN}`]),
       );
       assert.deepEqual(profiled.prompts, [
-        'analytics-explain-report',
-        'analytics-explain-report-script',
+        'analytics-understand-development',
+        'analytics-understand-development-script',
         'choose-profile',
       ]);
       const withOperations = surface(
@@ -506,7 +507,9 @@ for (const [label, start] of [
       const whole = surface(await start(set, []));
       const profiled = surface(await start(set, [`--profile=${EXPLAIN}`]));
       assert.deepEqual(profiled.tools, whole.tools);
-      assert.ok(profiled.prompts.includes('analytics-explain-report-script'));
+      assert.ok(
+        profiled.prompts.includes('analytics-understand-development-script'),
+      );
       assert.ok(profiled.instructions.includes(`usecase/${EXPLAIN}`));
       assert.ok(
         profiled.lines.some(

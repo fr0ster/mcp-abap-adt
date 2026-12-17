@@ -17,7 +17,7 @@ A client that supports MCP completion (`completion/complete`) completes a prompt
 - `transport` `object_type`: the transport object types, when the action given takes one (or no action is given yet).
 - `where_used` `container`: the values the where-used tool lists, while the `object_type` given so far is `text_elements` or none is given yet.
 - `unit_test` `include_subpackages`: `true`, `false`.
-- `client` (every scripts prompt of the catalog, and its four analytics tools prompts): `claude`, `codex`, `antigravity`, `other`.
+- `client` (every scripts prompt of the catalog, and its analytics tools prompts): `claude`, `codex`, `antigravity`, `other`.
 
 A client without completion reads the same values in the argument's description: each closed argument's description is a short sentence followed by exactly the values its completion offers, from the one list both are built from, e.g. `What to do with transport requests: create, create_task, list, …`. The `transport` `object_type` description names the actions that read it. A prompt's own description states what it does; the tools it asks the model to call are named in its instruction and on the tool pages.
 
@@ -48,8 +48,8 @@ and that `FindTool` follows the switch.
 
 Beside the operation prompts, the guides provider offers a prompt per use case of the guides (`mcp-abap://guide/usecase/<group>/<name>`) and per workaround (`mcp-abap://guide/workaround/<name>`), each a simple way to start that process, in two subgroups. Without the guides (`--guides off`, a plain registration, an embedder without the guides provider) no catalog prompt is listed: the operation prompts alone with `--tool-prompts=on`, else none (and no `prompts` capability is declared).
 
-- **Tools** — `<group>-<page>` (`analytics-change-impact`, `support-dump-analysis`, `workaround-logs`): the page's steps the model takes with the tools it calls itself, every tool named one the model is served (a tool only scripts may call is left out, and so is a step that needs one) and no script at all — a step the page words as work inside a script (`In one script: …`) is left out; listed only where one of its steps can be taken. Listed on core and compact, not on tiny (whose model calls no such tool). Its arguments are the subject the page starts from, in its own words. The four analytics ones (`analytics-explain-report`, `analytics-change-impact`, `analytics-find-usages`, `analytics-document-development`) read a corpus and take `client` first (required, the same four values): for `codex` and `antigravity` their text adds a subagent route — the main agent determines the corpus (which objects), hands the reading of its object groups to subagents (Codex's subagents, Antigravity's `invoke_subagent`) that work in the same session (through the same server connection on stdio; handed the long session's `state_handle` over Streamable HTTP), each returning its findings with the exact evidence lines (object, line, a short excerpt), never a retelling, and composes the report from those, reading more only for a gap; for `claude` and `other` the text is the same without it.
-- **Scripts** — `<group>-<page>-script` (`analytics-change-impact-script`, `workaround-logs-script`): the script route alone: one run of the page's library script, by its URI (`RunScript`, compact `HandlerScriptRun`), what the run does, what follows it (the analytics use cases: the excerpt script on the corpus index the run answered) and the read notes — never the page's own steps, which the script takes. On tiny, whose model calls no ABAP tool, the page's steps that need a tool are kept, worded as calls inside a script of the model's own, where a script may call that tool. The four analytics use cases run their composing script (`explain-report.js`, `change-impact.js`, `find-usages.js`, `document-development.js`) and are listed only where a script may run a script; the workarounds with a script run it. Beside them, the seven per-script prompts `analytics-<script>`, one run of each analytics script. Listed on core, compact and tiny, where the model can run a script by its URI and code runs on the system (not on `legacy`, where nothing runs code through ADT: no scripts prompt and no library script is listed there).
+- **Tools** — `<group>-<page>` (`analytics-change-impact`, `support-diagnose-incident`, `workaround-logs`): the page's steps the model takes with the tools it calls itself, every tool named one the model is served (a tool only scripts may call is left out, and so is a step that needs one) and no script at all — a step the page words as work inside a script (`In one script: …`) is left out; listed only where one of its steps can be taken. Listed on core and compact, not on tiny (whose model calls no such tool). Its arguments are the subject the page starts from, in its own words. The analytics tools prompts (`analytics-understand-development` and `analytics-change-impact`) read a corpus and take `client` first (required, the same four values): for `codex` and `antigravity` their text adds a subagent route — the main agent determines the corpus (which objects), hands the reading of its object groups to subagents (Codex's subagents, Antigravity's `invoke_subagent`) that work in the same session (through the same server connection on stdio; handed the long session's `state_handle` over Streamable HTTP), each returning its findings with the exact evidence lines (object, line, a short excerpt), never a retelling, and composes the report from those, reading more only for a gap; for `claude` and `other` the text is the same without it.
+- **Scripts** — `<group>-<page>-script` (`analytics-change-impact-script`, `workaround-logs-script`): the script route alone: one run of the page's library script, by its URI (`RunScript`, compact `HandlerScriptRun`), what the run does, what follows it (the analytics use cases: the excerpt script on the corpus index the run answered) and the read notes — never the page's own steps, which the script takes. On tiny, whose model calls no ABAP tool, the page's steps that need a tool are kept, worded as calls inside a script of the model's own, where a script may call that tool. The analytics use cases run their composing script (`understand-development.js` or `change-impact.js`) and are listed only where a script may run a script; the workarounds with a script run it. Beside them, the seven per-script prompts `analytics-<script>`, one run of each analytics script. Listed on core, compact and tiny, where the model can run a script by its URI and code runs on the system (not on `legacy`, where nothing runs code through ADT: no scripts prompt and no library script is listed there).
 
 Nothing switched off is shown: a prompt is listed only where what it needs is served — its tools after the [tool policy](ACCESS_RESTRICTIONS.md), its script (`--script-library`), the system kind (the workarounds that call function modules checked on premise only are not listed on `cloud` or with no kind stated). A scripts prompt's arguments are `client` first (so a client passing arguments by position reaches it), then its script's `@input` members, the required ones before the optional ones (an argument whose type is not a string is written as JSON, e.g. `["ZCL_A","ZCL_B"]`; one that is not JSON is refused `<prompt>: <argument> is written as JSON.`). Every text asks the model to say why it takes each step. A long run is launched as the client runs one ([Long script runs](CLIENT_CONFIGURATION.md#long-script-runs)); `client` picks that paragraph, and the four texts of a prompt differ in it alone; after the run, whoever needs what it stored reads it from the run's index with `ListResources` and `ReadResource`, so a scripts prompt is listed only where the model calls both. A subagent calls from the main agent's session: on stdio through the same server connection; over Streamable HTTP it is handed the long session's `state_handle` (or the `x-mcp-state-handle` header), so the run and the resources it stores live in that session. The four `client` values:
 
@@ -62,37 +62,24 @@ Any other value is refused `<prompt>: client is one of claude, codex, antigravit
 
 ### Tools prompts
 
-#### `analytics-explain-report`
+#### `analytics-understand-development`
 
-Explain a program, or a set of objects: its purpose, inputs, flow, data and output. Step by step, with this server's tools.
+Explain a report, class, function module, CDS or RAP object, or document the objects in a package or transport. Step by step, with this server's tools.
 
 - `client` (required): The MCP client that runs the prompt, which decides whether the reading is handed to subagents: claude, codex, antigravity, other.
-- `program` (required): The program (a report) to explain, by its name; or a set of objects, by their types and names.
+- `object`: One report, class, function module, CDS or RAP object to explain, by type and name.
+- `package`: The package whose objects are documented.
+- `transport`: The transport request whose objects are documented.
 
 #### `analytics-change-impact`
 
-What a change to an object would touch: its users, what breaks, what to test and activate together. Step by step, with this server's tools.
+List the users of an object or one of its parts, or assess what a change would affect. Step by step, with this server's tools.
 
 - `client` (required): The MCP client that runs the prompt, which decides whether the reading is handed to subagents: claude, codex, antigravity, other.
-- `object` (required): The object that is to change, by its name.
+- `object` (required): The object whose usages or change impact to assess, by name.
 - `object_type` (required): Its type: class, interface, program, function module, table, data element, CDS view, …
-
-#### `analytics-find-usages`
-
-Where an object, or one part of it, is used, grouped so a long list stays readable. Step by step, with this server's tools.
-
-- `client` (required): The MCP client that runs the prompt, which decides whether the reading is handed to subagents: claude, codex, antigravity, other.
-- `object` (required): The object whose uses are listed, by its name.
-- `object_type` (required): Its type: class, interface, program, function module, table, data element, CDS view, …
-- `part`: One method or routine of the object, where only the units that call it are wanted.
-
-#### `analytics-document-development`
-
-Document a development, a transport or a package: what each object does, how they call and use each other, with the lines that show it. Step by step, with this server's tools.
-
-- `client` (required): The MCP client that runs the prompt, which decides whether the reading is handed to subagents: claude, codex, antigravity, other.
-- `package`: The package whose objects are documented; give this or transport.
-- `transport`: The transport request whose objects are documented; give this or package.
+- `mode`: List usages only, or assess the impact of a proposed change.
+- `part`: One method or routine, when only the units that call it are wanted.
 
 #### `development-change-activate`
 
@@ -106,23 +93,23 @@ Create a RAP business object end to end: table, CDS views, behavior, service def
 
 - `business_object` (required): The business object to create: its name and the data it holds.
 
-#### `development-run-class-or-fm`
+#### `development-run-code`
 
-Run code on the system and read its result: a class, a report, a function module. Step by step, with this server's tools.
+Run a class, report, function module or sequence and read its output. Step by step, with this server's tools.
 
-- `object` (required): The class, report or function module to run, by its name, with the inputs it takes.
+- `object` (required): The class, report or function module to run, with its inputs, or the ordered sequence and its shared state.
 
 #### `support-debug`
 
 Stop in running code and inspect it: breakpoints, listen, run, stack, variables. Step by step, with this server's tools.
 
-- `object` (required): The code to stop in: the object, and the behavior to inspect there.
+- `object` (required): The code to stop in and the behavior to inspect, or the failing unit and inputs from the dump to reproduce.
 
-#### `support-dump-analysis`
+#### `support-diagnose-incident`
 
-Analyse a short dump: the exception, the failing line, the values, the cause and a fix. Step by step, with this server's tools.
+Correlate short dumps, application and job logs, system messages and Gateway errors to identify the failing component. Step by step, with this server's tools.
 
-- `dump` (required): The short dump to analyse: its id, or the user, the time or the program to find it by in the dump list.
+- `incident` (required): The incident to diagnose: its time, user and failing operation, with any known dump IDs, application log or job identifiers, system messages or Gateway errors.
 
 #### `support-trace-profile`
 
@@ -186,35 +173,24 @@ Read the code of a class enhancement (an enhancement implementation of a class),
 
 ### Scripts prompts
 
-#### `analytics-explain-report-script`
+#### `analytics-understand-development-script`
 
-Explain a program, or a set of objects: its purpose, inputs, flow, data and output. One run of the library script explain-report.js.
+Explain a report, class, function module, CDS or RAP object, or document the objects in a package or transport. One run of the library script understand-development.js.
 
 - `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
-- `root` (required): With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.
+- `root`: With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.
+- `packages`: The development's packages, each with its subpackages.
+- `transports`: The development's transport requests; none by default: give them to take in the standard sources the development modifies, which are counted only by a mark of one of its requests.
+- `transport`: One transport request whose objects to document, instead of a root or packages.
 
 #### `analytics-change-impact-script`
 
-What a change to an object would touch: its users, what breaks, what to test and activate together. One run of the library script change-impact.js.
+List the users of an object or one of its parts, or assess what a change would affect. One run of the library script change-impact.js.
 
 - `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
-- `root` (required): With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.
+- `root`: With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.
 - `depth`: At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed).
-
-#### `analytics-find-usages-script`
-
-Where an object, or one part of it, is used, grouped so a long list stays readable. One run of the library script find-usages.js.
-
-- `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
-- `targets` (required): With targets: the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search).
-
-#### `analytics-document-development-script`
-
-Document a development, a transport or a package: what each object does, how they call and use each other, with the lines that show it. One run of the library script document-development.js.
-
-- `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
-- `packages` (required): The development's packages, each with its subpackages.
-- `transports`: The development's transport requests; none by default: give them to take in the standard sources the development modifies, which are counted only by a mark of one of its requests.
+- `targets`: With targets: the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search).
 
 #### `support-script-generation-script`
 
@@ -379,15 +355,13 @@ Reads classes, each structured; stores them in session resources and returns the
 - `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `create`, `create_task`, `list`, `get`, `objects`, `log`, `add_object`, `remove_object`, `move_objects`, `sort_compress`; `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`
-- `analytics-explain-report` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analytics-understand-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-find-usages` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-document-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `development-change-activate` - 
 - `development-create-rap` - 
-- `development-run-class-or-fm` - 
+- `development-run-code`
 - `support-debug` - 
-- `support-dump-analysis` - 
+- `support-diagnose-incident`
 - `support-trace-profile` - 
 - `workaround-helper-class` - 
 - `workaround-run-sequence` - 
@@ -398,10 +372,8 @@ Reads classes, each structured; stores them in session resources and returns the
 - `workaround-transport-keys` - 
 - `workaround-version-history` - 
 - `workaround-class-enhancement` - 
-- `analytics-explain-report-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-find-usages-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-document-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-logs-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-texts-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -423,15 +395,11 @@ Reads classes, each structured; stores them in session resources and returns the
 - `check` - `object_type`: `class`, `program`, `interface`, `function_group`, `function_module`, `table`, `structure`, `table_type`, `ddl`, `domain`, `data_element`, `package`, `behavior_definition`, `metadata_extension`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `list`, `get`, `objects`, `log`
-- `analytics-explain-report` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analytics-understand-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-find-usages` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-document-development` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `support-dump-analysis` - 
-- `analytics-explain-report-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `support-diagnose-incident`
+- `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-find-usages-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-document-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -452,15 +420,13 @@ Reads classes, each structured; stores them in session resources and returns the
 - `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `create`, `list`, `get`, `objects`, `move_objects`, `sort_compress`; `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`
-- `analytics-explain-report` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analytics-understand-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-find-usages` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-document-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `development-change-activate` - 
 - `development-create-rap` - 
-- `development-run-class-or-fm` - 
+- `development-run-code`
 - `support-debug` - 
-- `support-dump-analysis` - 
+- `support-diagnose-incident`
 - `support-trace-profile` - 
 - `workaround-helper-class` - 
 - `workaround-run-sequence` - 
@@ -471,10 +437,8 @@ Reads classes, each structured; stores them in session resources and returns the
 - `workaround-transport-keys` - 
 - `workaround-version-history` - 
 - `workaround-class-enhancement` - 
-- `analytics-explain-report-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-find-usages-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-document-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-logs-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-texts-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -496,15 +460,11 @@ Reads classes, each structured; stores them in session resources and returns the
 - `check` - `object_type`: `class`, `program`, `interface`, `function_group`, `function_module`, `table`, `structure`, `table_type`, `ddl`, `domain`, `data_element`, `package`, `behavior_definition`, `metadata_extension`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `list`, `get`, `objects`
-- `analytics-explain-report` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analytics-understand-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-find-usages` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-document-development` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `support-dump-analysis` - 
-- `analytics-explain-report-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `support-diagnose-incident`
+- `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-find-usages-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-document-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -516,10 +476,8 @@ Reads classes, each structured; stores them in session resources and returns the
 
 ### `mcp-abap-adt-tiny`, `mcp-abap-adt-tiny-http`
 
-- `analytics-explain-report-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-find-usages-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-document-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-logs-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-texts-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -537,10 +495,8 @@ Reads classes, each structured; stores them in session resources and returns the
 
 ### `mcp-abap-adt-tiny-ro`, `mcp-abap-adt-tiny-http-ro`
 
-- `analytics-explain-report-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-find-usages-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-document-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -563,22 +519,18 @@ Reads classes, each structured; stores them in session resources and returns the
 - `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `create`, `create_task`, `list`, `get`, `objects`, `log`, `add_object`, `remove_object`, `move_objects`, `sort_compress`; `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`
-- `analytics-explain-report` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analytics-understand-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-find-usages` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-document-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `development-change-activate` - 
 - `development-create-rap` - 
-- `development-run-class-or-fm` - 
+- `development-run-code`
 - `support-debug` - 
-- `support-dump-analysis` - 
+- `support-diagnose-incident`
 - `support-trace-profile` - 
 - `workaround-helper-class` - 
 - `workaround-run-sequence` - 
-- `analytics-explain-report-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-find-usages-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-document-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -594,15 +546,11 @@ Reads classes, each structured; stores them in session resources and returns the
 - `check` - `object_type`: `class`, `program`, `interface`, `function_group`, `function_module`, `table`, `structure`, `table_type`, `ddl`, `domain`, `data_element`, `package`, `behavior_definition`, `metadata_extension`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `list`, `get`, `objects`, `log`
-- `analytics-explain-report` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analytics-understand-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-find-usages` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-document-development` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `support-dump-analysis` - 
-- `analytics-explain-report-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `support-diagnose-incident`
+- `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-find-usages-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-document-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -623,22 +571,18 @@ Reads classes, each structured; stores them in session resources and returns the
 - `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `create`, `list`, `get`, `objects`, `move_objects`, `sort_compress`; `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`
-- `analytics-explain-report` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analytics-understand-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-find-usages` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-document-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `development-change-activate` - 
 - `development-create-rap` - 
-- `development-run-class-or-fm` - 
+- `development-run-code`
 - `support-debug` - 
-- `support-dump-analysis` - 
+- `support-diagnose-incident`
 - `support-trace-profile` - 
 - `workaround-helper-class` - 
 - `workaround-run-sequence` - 
-- `analytics-explain-report-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-find-usages-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-document-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -654,15 +598,11 @@ Reads classes, each structured; stores them in session resources and returns the
 - `check` - `object_type`: `class`, `program`, `interface`, `function_group`, `function_module`, `table`, `structure`, `table_type`, `ddl`, `domain`, `data_element`, `package`, `behavior_definition`, `metadata_extension`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `list`, `get`, `objects`
-- `analytics-explain-report` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analytics-understand-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-find-usages` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-document-development` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `support-dump-analysis` - 
-- `analytics-explain-report-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `support-diagnose-incident`
+- `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-find-usages-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-document-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -674,10 +614,8 @@ Reads classes, each structured; stores them in session resources and returns the
 
 ### `mcp-abap-adt-tiny`, `mcp-abap-adt-tiny-http`, `mcp-abap-adt-tiny-ro`, `mcp-abap-adt-tiny-http-ro`
 
-- `analytics-explain-report-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-find-usages-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-document-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -700,22 +638,18 @@ Reads classes, each structured; stores them in session resources and returns the
 - `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `create`, `create_task`, `list`, `get`, `objects`, `log`, `add_object`, `remove_object`, `move_objects`, `sort_compress`; `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`
-- `analytics-explain-report` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analytics-understand-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-find-usages` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-document-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `development-change-activate` - 
 - `development-create-rap` - 
-- `development-run-class-or-fm` - 
+- `development-run-code`
 - `support-debug` - 
-- `support-dump-analysis` - 
+- `support-diagnose-incident`
 - `support-trace-profile` - 
 - `workaround-helper-class` - 
 - `workaround-run-sequence` - 
-- `analytics-explain-report-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-find-usages-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-document-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -731,15 +665,11 @@ Reads classes, each structured; stores them in session resources and returns the
 - `check` - `object_type`: `class`, `program`, `interface`, `function_group`, `function_module`, `table`, `structure`, `table_type`, `ddl`, `domain`, `data_element`, `package`, `behavior_definition`, `metadata_extension`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `list`, `get`, `objects`, `log`
-- `analytics-explain-report` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analytics-understand-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-find-usages` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-document-development` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `support-dump-analysis` - 
-- `analytics-explain-report-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `support-diagnose-incident`
+- `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-find-usages-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-document-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -760,22 +690,18 @@ Reads classes, each structured; stores them in session resources and returns the
 - `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `create`, `list`, `get`, `objects`, `move_objects`, `sort_compress`; `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`
-- `analytics-explain-report` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analytics-understand-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-find-usages` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-document-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `development-change-activate` - 
 - `development-create-rap` - 
-- `development-run-class-or-fm` - 
+- `development-run-code`
 - `support-debug` - 
-- `support-dump-analysis` - 
+- `support-diagnose-incident`
 - `support-trace-profile` - 
 - `workaround-helper-class` - 
 - `workaround-run-sequence` - 
-- `analytics-explain-report-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-find-usages-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-document-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -791,15 +717,11 @@ Reads classes, each structured; stores them in session resources and returns the
 - `check` - `object_type`: `class`, `program`, `interface`, `function_group`, `function_module`, `table`, `structure`, `table_type`, `ddl`, `domain`, `data_element`, `package`, `behavior_definition`, `metadata_extension`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `list`, `get`, `objects`
-- `analytics-explain-report` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analytics-understand-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-find-usages` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-document-development` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `support-dump-analysis` - 
-- `analytics-explain-report-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `support-diagnose-incident`
+- `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-find-usages-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-document-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -811,10 +733,8 @@ Reads classes, each structured; stores them in session resources and returns the
 
 ### `mcp-abap-adt-tiny`, `mcp-abap-adt-tiny-http`, `mcp-abap-adt-tiny-ro`, `mcp-abap-adt-tiny-http-ro`
 
-- `analytics-explain-report-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-find-usages-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-document-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`

@@ -126,7 +126,7 @@ describe('a use case or workaround links only to what the server serves', () => 
 
   it('names a library script and its catalog only where the library serves it', async () => {
     const view = await viewOf(fullToolSet);
-    const uri = useCaseUri('analytics/explain-report');
+    const uri = useCaseUri('analytics/understand-development');
     const shown = textOf(withLibrary, view, uri);
     assert.ok(
       shown.includes('`mcp-abap://library/analytics/corpus.js`'),
@@ -138,7 +138,7 @@ describe('a use case or workaround links only to what the server serves', () => 
   });
 
   it('drops a step whose tool is denied, and names no denied tool', async () => {
-    const uri = useCaseUri('development/run-class-or-fm');
+    const uri = useCaseUri('development/run-code');
     const open = textOf(withLibrary, await viewOf(fullToolSet), uri);
     assert.ok(open.includes('`RuntimeRunClass`'), open);
     const text = textOf(
@@ -460,11 +460,19 @@ describe('a page tells the model to call no tool it lacks', () => {
   it('the five analytics follow-ups are such calls on tiny', async () => {
     const view = await viewOf(tinyToolSet);
     for (const [name, tool, start] of [
-      ['change-impact', 'ListTransports', 'Check the open transports'],
-      ['find-usages', 'SearchSource', 'Search the source for the name'],
-      ['find-usages', 'GetWhereUsed', 'List where the object is used'],
-      ['explain-report', 'GetTextElements', 'selection texts'],
-      ['explain-report', 'GetDdicFields', 'field list'],
+      [
+        'change-impact',
+        'ListTransports',
+        'For an impact assessment, check the open transports',
+      ],
+      ['change-impact', 'SearchSource', 'search the source for the name'],
+      [
+        'change-impact',
+        'GetWhereUsed',
+        'For a list-only request, use the where-used list',
+      ],
+      ['understand-development', 'GetTextElements', 'selection texts'],
+      ['understand-development', 'GetDdicFields', 'field list'],
     ] as const) {
       const text = textOf(withLibrary, view, useCaseUri(`analytics/${name}`));
       const line = text.split('\n').find((each) => each.includes(start)) ?? '';
@@ -489,12 +497,21 @@ describe('a page tells the model to call no tool it lacks', () => {
       await viewOf(fullToolSet, { scriptOnly: ['ListTransports'] }),
       uri,
     );
-    assert.ok(only.includes(`${CALL}Check the open transports`), only);
+    assert.ok(
+      only.includes(
+        `${CALL}For an impact assessment, check the open transports`,
+      ),
+      only,
+    );
     const none = textOf(
       withLibrary,
       await viewOf(fullToolSet, { denied: ['ListTransports'] }),
       uri,
     );
-    assert.equal(none.includes('Check the open transports'), false, none);
+    assert.equal(
+      none.includes('For an impact assessment, check the open transports'),
+      false,
+      none,
+    );
   });
 });

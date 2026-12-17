@@ -1,39 +1,116 @@
 /**
- * @script explain-report
- * @description Explains a report or object in one run: runs corpus from its root, then
- * call-graph and dependency-graph on the corpus index; stores the record of its
- * runs in a session resource and returns the URIs each run answered, with counts.
+ * @script understand-development
+ * @description Explains an object or documents packages or a transport in one run.
+ * Reads the corpus and both graphs; stores the record of its runs in a session
+ * resource and returns their URIs with counts.
  * @input {
  *   "type": "object",
- *   "description": "Explains a report or an object: one run that runs corpus from the root — the root whole and what it reaches —, then call-graph and dependency-graph on the index corpus answered. The excerpt step stays the caller's: next names excerpt with the index filled in.",
+ *   "description": "Give one scope: a root for a report, class or function module, packages for development documentation, or a transport for its object inventory. Runs corpus and both graphs. The result names an excerpt run with its index filled in.",
  *   "properties": {
- *     "root": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"], "description": "With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read."}
+ *     "root": {
+ *       "type": "object",
+ *       "properties": {
+ *         "type": {
+ *           "type": "string"
+ *         },
+ *         "name": {
+ *           "type": "string"
+ *         }
+ *       },
+ *       "required": [
+ *         "type",
+ *         "name"
+ *       ],
+ *       "description": "With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read."
+ *     },
+ *     "packages": {
+ *       "type": "array",
+ *       "items": {
+ *         "type": "string"
+ *       },
+ *       "description": "The development's packages, each with its subpackages."
+ *     },
+ *     "transports": {
+ *       "type": "array",
+ *       "items": {
+ *         "type": "string"
+ *       },
+ *       "description": "The development's transport requests; none by default: give them to take in the standard sources the development modifies, which are counted only by a mark of one of its requests."
+ *     },
+ *     "transport": {
+ *       "type": "string",
+ *       "description": "One transport request whose objects to document, instead of a root or packages."
+ *     }
  *   },
- *   "required": ["root"]
+ *   "anyOf": [{"required": ["root"]}, {"required": ["packages"]}, {"required": ["transport"]}]
  * }
  * @output {
  *   "type": "object",
  *   "description": "The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the call graph and its overview (call-graph), the dependency graph (dependency-graph) —, runs (how many it made), counts (each run's counts by script) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the corpus overview and the graphs to read, excerpt with the index filled in.",
  *   "properties": {
- *     "index_uri": {"type": "string"},
- *     "overview_uri": {"type": "string"},
- *     "candidates_uri": {"type": "string"},
- *     "call_graph_uri": {"type": "string"},
- *     "call_overview_uri": {"type": "string"},
- *     "dependency_graph_uri": {"type": "string"},
- *     "runs": {"type": "integer"},
- *     "counts": {"type": "object"},
- *     "runs_uri": {"type": "string"},
- *     "system": {"type": "string"},
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"}
+ *     "index_uri": {
+ *       "type": "string"
+ *     },
+ *     "overview_uri": {
+ *       "type": "string"
+ *     },
+ *     "candidates_uri": {
+ *       "type": "string"
+ *     },
+ *     "call_graph_uri": {
+ *       "type": "string"
+ *     },
+ *     "call_overview_uri": {
+ *       "type": "string"
+ *     },
+ *     "dependency_graph_uri": {
+ *       "type": "string"
+ *     },
+ *     "runs": {
+ *       "type": "integer"
+ *     },
+ *     "counts": {
+ *       "type": "object"
+ *     },
+ *     "runs_uri": {
+ *       "type": "string"
+ *     },
+ *     "system": {
+ *       "type": "string"
+ *     },
+ *     "stored_in": {
+ *       "type": "string"
+ *     },
+ *     "resources": {
+ *       "type": "array"
+ *     },
+ *     "next": {
+ *       "type": "array"
+ *     },
+ *     "development_uri": {
+ *       "type": "string",
+ *       "description": "The development inventory when documenting packages."
+ *     }
  *   },
- *   "required": ["index_uri", "overview_uri", "candidates_uri", "call_graph_uri", "call_overview_uri", "dependency_graph_uri", "runs", "counts", "runs_uri", "stored_in", "resources", "next"]
+ *   "required": [
+ *     "index_uri",
+ *     "overview_uri",
+ *     "candidates_uri",
+ *     "call_graph_uri",
+ *     "call_overview_uri",
+ *     "dependency_graph_uri",
+ *     "runs",
+ *     "counts",
+ *     "runs_uri",
+ *     "stored_in",
+ *     "resources",
+ *     "next"
+ *   ]
  * }
  * @calls RunScript
  * @calls ReadResource
  * @calls WriteResource
+ * @runs analytics/development
  * @runs analytics/corpus
  * @runs analytics/call-graph
  * @runs analytics/dependency-graph
@@ -144,7 +221,7 @@ function countsOf(result) {
 async function answer({ label, first, index, uris }) {
   const written = await mcp.call('WriteResource', {
     kind: 'transfer',
-    text: JSON.stringify({ use_case: 'explain-report', runs: made }),
+    text: JSON.stringify({ use_case: 'understand-development', runs: made }),
     description: label,
     mime_type: 'application/json',
   });
@@ -201,9 +278,33 @@ async function answer({ label, first, index, uris }) {
   };
 }
 
-if (args.root === undefined) throw new Error('root: the object to start from is required');
+const scopes = [args.root, args.packages, args.transport].filter((scope) => scope !== undefined);
+if (scopes.length !== 1) throw new Error('Give one of root, packages or transport.');
+if (args.transports !== undefined && args.packages === undefined) {
+  throw new Error('transports: only applies with packages');
+}
 
-const corpus = await run('corpus', { root: args.root });
+let label;
+let corpusArgs;
+let development;
+if (args.packages !== undefined) {
+  if (!Array.isArray(args.packages) || args.packages.length === 0) {
+    throw new Error('packages: a list of at least one package is required');
+  }
+  development = await run('development', {
+    packages: args.packages,
+    ...(args.transports === undefined ? {} : { transports: args.transports }),
+  });
+  corpusArgs = { development: development.development_uri };
+  label = `DEVC ${args.packages[0]} / development documentation`;
+} else if (args.transport !== undefined) {
+  corpusArgs = { transport: args.transport };
+  label = `TRANSPORT ${args.transport} / development documentation`;
+} else {
+  corpusArgs = { root: args.root };
+  label = `${args.root.type} ${args.root.name} / object explanation`;
+}
+const corpus = await run('corpus', corpusArgs);
 // The two graphs read the corpus alone, not each other: they run side by side.
 const [callGraph, dependencyGraph] = await runTogether([
   ['call-graph', { index: corpus.index_uri }],
@@ -211,10 +312,11 @@ const [callGraph, dependencyGraph] = await runTogether([
 ]);
 
 return await answer({
-  label: `${args.root.type} ${args.root.name} / explain report`,
+  label,
   first: corpus.overview_uri,
   index: corpus.index_uri,
   uris: {
+    ...(development === undefined ? {} : { development_uri: development.development_uri }),
     index_uri: corpus.index_uri,
     overview_uri: corpus.overview_uri,
     candidates_uri: corpus.candidates_uri,

@@ -63,7 +63,7 @@ describe('initialize', () => {
   it('the instructions hold the finding steps, the two use cases and the chain pattern', async () => {
     const { instructions } = await initialized();
     for (const piece of [
-      'mcp-abap://guide/usecase/analytics/explain-report',
+      'mcp-abap://guide/usecase/analytics/understand-development',
       'mcp-abap://guide/usecase/analytics/change-impact',
       'query',
       'the tool hints it links',
@@ -85,7 +85,7 @@ describe('initialize', () => {
     const guidance = lines.findIndex((line) => line.includes('mcp-abap://'));
     assert.equal(entry, guidance, instructions);
     for (const piece of [
-      'mcp-abap://guide/usecase/analytics/explain-report',
+      'mcp-abap://guide/usecase/analytics/understand-development',
       'mcp-abap://guide/usecase/analytics/change-impact',
       'mcp-abap://library/analytics',
     ]) {
@@ -114,7 +114,7 @@ describe('initialize', () => {
     }
     assert.ok(
       instructions.includes(
-        'mcp-abap://guide/usecase/analytics/explain-report',
+        'mcp-abap://guide/usecase/analytics/understand-development',
       ),
       instructions,
     );

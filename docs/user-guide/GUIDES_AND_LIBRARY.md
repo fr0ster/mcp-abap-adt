@@ -45,7 +45,7 @@ hints and workarounds it builds on instead of saying what they say.
 | `mcp-abap://guide/scripts` | How to work here: scripts first, one per step, data through resources. |
 | `mcp-abap://guide/tool-search` | Each allowed tool's search keywords and semantic text. |
 | `mcp-abap://guide/tools/<group>` | A tool hint, one per object class, the same groups on every binary: `class-interface`, `program-include`, `function`, `cds`, `ddic`, `rap`, `package`, `transport`, `search`, `debugger`, `runtime-trace`, `scripts-resources`. |
-| `mcp-abap://guide/usecase/<group>/<name>` | A use case, grouped like the library: `analytics` (`explain-report`, `change-impact`, `find-usages`, `document-development`), `development` (`change-activate`, `create-rap`, `run-class-or-fm`), `support` (`debug`, `dump-analysis`, `trace-profile`, `script-generation`: writing a script of your own where no library script does the work). |
+| `mcp-abap://guide/usecase/<group>/<name>` | A use case, grouped like the library: `analytics` (`understand-development`, `change-impact`), `development` (`change-activate`, `create-rap`, `run-code`), `support` (`debug`, `diagnose-incident`, `trace-profile`, `script-generation`: writing a script of your own where no library script does the work). |
 | `mcp-abap://guide/workaround/<name>` | A workaround for what no tool does but a script can: `helper-class`, `run-sequence`, `customizing`, `logs`, `texts`, `field-catalog`, `transport-keys`, `version-history`, `class-enhancement`. |
 
 - **A tool hint** is a short handwritten text on the method for that object class — how it is
@@ -66,7 +66,7 @@ hints and workarounds it builds on instead of saying what they say.
 - **A use case** is ready advice for a typical task: which library script to start with and how to
   compose scripts, what to read next with which tools, and how to shape the answer. It names a
   library script by its URI, and the catalog that holds its args, only where the library serves it.
-  `explain-report` is written in general terms, for any program. The use cases that read source
+  `understand-development` is written in general terms, for any program. The use cases that read source
   name the granular reads: the lists first to learn the names and lines (`ListClassMethods`,
   `ListProgramEvents`, `ListProgramForms`; compact `HandlerGetPartial` `list`), then one unit by its
   name (`GetMethodBody`, `GetEventBody`, `GetFormBody`, `GetFunctionModuleBody`, …; compact `read`), a
@@ -113,7 +113,7 @@ use case or workaround leaves out whole a step whose tool, value, hint or workar
 and links only to what is, a page whose purpose is not served is not listed, and a guide with
 nothing left is neither listed nor read ([Access restrictions](ACCESS_RESTRICTIONS.md#guides)). The server's
 instructions add the guides' lines, the entry step first: before any other tool call, read the
-task's use case (`explain-report`, `change-impact`, the others in the index) and, where the library
+task's use case (`understand-development`, `change-impact`, the others in the index) and, where the library
 is served, the analytics catalog — then where the index is, with its layers, and that the `scripts`
 guide names the way to work. The library adds the analysis chain where it holds its scripts:
 `corpus.js` from the object as its `root`, then `call-graph.js` and `dependency-graph.js` on the
@@ -123,7 +123,7 @@ instructions name no run, no library catalog and no `scripts` guide, and the lib
 (owner, 2026-12-16: never a route or a tool for something switched off).
 
 **A profile per page.** Every use case and every workaround page is also a shipped tool profile, named
-`<group>/<page>` (`analytics/explain-report`, `workaround/class-enhancement`), on core, compact and
+`<group>/<page>` (`analytics/understand-development`, `workaround/class-enhancement`), on core, compact and
 tiny: `--profile <name>` serves only the tools that page itself names (its tool links and the tools
 of the hints it links, on compact by value; a linked page is not followed), the guide, resource,
 session and store tools and, where the page has a scripts route, the run tools. A profile decides
@@ -257,8 +257,8 @@ every run of a shipped script against its header
 
 Six scripts: `development`, `corpus`, `dependency-graph`, `call-graph`, `excerpt` and `impact`, each in a core and a compact version
 (the compact `corpus` reads through `HandlerGet` and `HandlerGetPartial`), and one composing script per use
-case that runs them in one run — `explain-report`, `change-impact`, `find-usages` and
-`document-development` —, listed only where a script may run a script (a nesting depth of at least 1). The catalog
+case that runs them in one run — `understand-development`, `change-impact`, `change-impact` and
+`understand-development` —, listed only where a script may run a script (a nesting depth of at least 1). The catalog
 `mcp-abap://library/analytics` carries the text below.
 
 Scripts that analyse ABAP code without bringing it into the conversation. Each reads what it needs,
@@ -612,59 +612,40 @@ in_development, boundary }`; an edge is
 `{ target, user, package, include, line, statement }`, one per line a user uses a target on (a use
 not in code has no include, line or statement); a gap is a where-used SAP refused.
 
-#### explain-report
+#### understand-development
 
-Answers: what a report or an object does, in one run — `corpus` from its `root`, then `call-graph`
-and `dependency-graph` on the index it answered, each run one level down inside this one. It
-answers the URIs each run gave (`index_uri`, `overview_uri`, `candidates_uri`, `call_graph_uri`,
-`call_overview_uri`, `dependency_graph_uri`), each run's counts, and `runs_uri`, the record of the
-runs (each script with its args and its answer); no source text. Read the corpus overview first,
-then the graphs' overviews; find the lines a point rests on with `excerpt`, which `next` names with
-the index filled in. A run that fails ends this one with its error, naming that run's script.
+Give one scope. For a report, class or function module, give its `root` to read the
+object and what it reaches. For package documentation, give `packages` and optionally
+`transports` to include modifications recorded in those requests. The script runs
+`development` and passes its inventory to `corpus`. To document one transport, give
+`transport` and the script passes it directly to `corpus`.
+
+The script runs `call-graph` and `dependency-graph` on the corpus index. It returns the
+URIs and counts from each run, including `development_uri` for a package scope, and
+`runs_uri` for the record of inputs and answers. Read the corpus overview and graphs.
+Use the `excerpt` run in `next` to collect evidence lines. A failed run reports the
+script that failed and its error.
 
 #### change-impact
 
-Answers: what a change to an object touches, in one run — `corpus` from its `root`, then
-`impact` on the index it answered (with `depth` where given). It answers the corpus's URIs, the
-reverse graph's (`graph_uri`), each run's counts and `runs_uri`; read the reverse graph first, then
-`excerpt` on the index for the lines the users depend on.
+Give `root` and optionally `depth` to run `corpus` on an object, then run `impact` on
+its index. Read the reverse graph first and use `excerpt` on the index for evidence.
 
-#### find-usages
+For a list of direct users, give `targets`. The script runs `impact` directly with
+`depth: 1`. The graph records each usage with its include, line and statement.
 
-Answers: where objects are used, in one run — `impact` on the `targets` with `depth: 1`, their
-direct users only, each use with its include, line and statement. It answers the reverse graph's URI
-(`graph_uri`), the counts and `runs_uri`. No corpus is read: for the users' users, run `impact`
-yourself with a larger `depth`.
+Both branches return the reverse graph URI (`graph_uri`), counts and `runs_uri`.
+The root branch also returns the corpus URIs.
 
-#### document-development
+#### composition: understand-development, development, corpus, call-graph, dependency-graph
 
-Answers: a development documented, in one run — `development` on its `packages` (with its
-`transports` where given: none are defaulted, in either set — give them to take in the standard
-sources the development modifies, counted only by a mark of one of its requests), `corpus`
-on the development it answered (its own code, its modifications and enhancements), then
-`call-graph` and `dependency-graph` on the corpus index. It answers every URI the runs gave
-(`development_uri` too), each run's counts and `runs_uri`; read the corpus overview first, then
-`excerpt` on the index for the evidence.
-
-#### composition: explain-report, corpus, call-graph, dependency-graph
-
-`explain-report` is the chain `corpus` → `call-graph`, `dependency-graph` in one run: it runs each
-by its URI, passing the corpus's `index_uri` to both graphs.
+The package branch passes the development inventory URI to the corpus. All scopes
+pass the corpus index URI to both graphs.
 
 #### composition: change-impact, corpus, impact
 
-`change-impact` is the chain `corpus` → `impact` in one run: it runs each by its URI, passing the
-corpus's `index_uri` to `impact` as `index`.
-
-#### composition: find-usages, impact
-
-`find-usages` is one run of `impact` with the `targets` and `depth: 1`, by its URI.
-
-#### composition: document-development, development, corpus, call-graph, dependency-graph
-
-`document-development` is the chain `development` → `corpus` → `call-graph`, `dependency-graph` in
-one run: it runs each by its URI, passing the `development_uri` to `corpus` as `development` and
-the corpus's `index_uri` to both graphs.
+The root branch passes the corpus index to the impact script. The list-only branch
+passes the targets directly to the impact script.
 
 #### composition: corpus, dependency-graph
 
@@ -1039,13 +1020,13 @@ operations (lib, every registration)    create, get, update, delete, activate, c
                                         unit_test, where_used, transport
 core | compact
 ├─ tools        <group>-<page>          core and compact; none on tiny
-│  ├─ analytics    explain-report, change-impact, find-usages, document-development
-│  ├─ development  change-activate, create-rap, run-class-or-fm
-│  ├─ support      debug, dump-analysis, trace-profile
+│  ├─ analytics    understand-development, change-impact
+│  ├─ development  change-activate, create-rap, run-code
+│  ├─ support      debug, diagnose-incident, trace-profile
 │  └─ workaround   helper-class, run-sequence, customizing, logs, texts,
 │                  field-catalog, transport-keys, version-history
 └─ scripts      <group>-<page>-script   core, compact and tiny
-   ├─ analytics    explain-report, change-impact, find-usages, document-development
+   ├─ analytics    understand-development, change-impact
    │               (each its composing script), and the seven per-script prompts
    │               analytics-corpus, -impact, -development, -call-graph,
    │               -dependency-graph, -excerpt, -classes (one run of that script)
@@ -1053,11 +1034,10 @@ core | compact
    └─ workaround   logs, texts, field-catalog, transport-keys, version-history
 ```
 
-Full core and full compact, on `onprem` with the library and a nesting depth of 1, list all 35
-(18 tools, 17 scripts); tiny lists the 17 scripts prompts. The names: the group as a prefix, the
+Full core and full compact, on `onprem` with the library and a nesting depth of 1, list 33 catalog prompts
+(17 tools, 16 scripts); tiny lists the 16 scripts prompts. The names: the group as a prefix, the
 guide page's name, `-script` for the scripts subgroup — one name across guides, library and
-prompts, so the use case `find-usages` (`mcp-abap://guide/usecase/analytics/find-usages`,
-`find-usages.js`) does not clash with the `where_used` operation; the seven per-script prompts
+prompts. The usage-list branch of `analytics/change-impact` is separate from the `where_used` operation. The seven per-script prompts
 keep the name of their script. Development and support have no library script, and neither have the
 workarounds `helper-class`, `run-sequence` and `customizing`: they have a tools prompt alone.
 `support-script-generation-script` is a scripts prompt with no library script: the scripts are the
@@ -1081,7 +1061,7 @@ and no library script for something the server does not serve:
   is left out;
 - **the run, `ListResources` or `ReadResource` not the model's**: no scripts prompt — the model
   launches the run and reads what it stored;
-- **a nesting depth of 0**: none of the four analytics use cases' scripts prompts (their composing
+- **a nesting depth of 0**: none of the analytics use cases' scripts prompts (their composing
   script runs scripts by URI); the seven per-script prompts stay;
 - **`cloud`, or no system kind stated**: no `customizing`, `logs`, `texts`, `field-catalog`,
   `transport-keys` or `version-history` prompt (function modules checked on premise only), and no

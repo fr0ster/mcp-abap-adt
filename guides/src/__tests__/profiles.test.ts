@@ -98,7 +98,7 @@ describe('the shipped tool profiles', () => {
 
   it('a hint in a step does not grant tools from its group', async () => {
     const core = shippedProfiles(await viewOf(fullToolSet), library);
-    const dump = core.get('support/dump-analysis');
+    const dump = core.get('support/diagnose-incident');
     assert.ok(dump !== undefined);
     assert.equal(dump.allow.includes('DebugStartListener'), false);
     const compact = shippedProfiles(await viewOf(compactSet), library);
@@ -109,13 +109,13 @@ describe('the shipped tool profiles', () => {
 
   it('a tool link in a step grants the tool or its compact value', async () => {
     const core = shippedProfiles(await viewOf(fullToolSet), library);
-    const explain = core.get('analytics/explain-report');
+    const explain = core.get('analytics/understand-development');
     assert.ok(explain !== undefined);
     assert.ok(explain.allow.includes('GetProgram'));
     assert.ok(explain.allow.includes('GetInclude'));
     assert.equal(explain.allow.includes('GetFunctionGroup'), false);
     const compact = shippedProfiles(await viewOf(compactSet), library);
-    const compactExplain = compact.get('analytics/explain-report');
+    const compactExplain = compact.get('analytics/understand-development');
     assert.ok(compactExplain !== undefined);
     assert.ok(compactExplain.allow.includes('HandlerGet.PROGRAM'));
     assert.ok(compactExplain.allow.includes('HandlerGet.INCLUDE'));
@@ -124,7 +124,7 @@ describe('the shipped tool profiles', () => {
 
   it('a workaround link in a step grants its step tools', async () => {
     const core = shippedProfiles(await viewOf(fullToolSet), library);
-    const run = core.get('development/run-class-or-fm');
+    const run = core.get('development/run-code');
     assert.ok(run !== undefined);
     for (const tool of [
       'CreateClass',
@@ -136,7 +136,7 @@ describe('the shipped tool profiles', () => {
     }
     assert.equal(run.allow.includes('GetClassVersions'), false);
     const compact = shippedProfiles(await viewOf(compactSet), library);
-    const compactRun = compact.get('development/run-class-or-fm');
+    const compactRun = compact.get('development/run-code');
     assert.ok(compactRun !== undefined);
     for (const tool of [
       'HandlerCreate.CLASS',
@@ -178,7 +178,7 @@ describe('the shipped tool profiles', () => {
       const analytics = [...profiles].filter(([name]) =>
         name.startsWith('analytics/'),
       );
-      assert.equal(analytics.length, 4);
+      assert.equal(analytics.length, 2);
       const writes: string[] = [];
       for (const [name, profile] of analytics) {
         assert.ok(profile.allow.includes(run), `${name}: ${run}`);
@@ -391,8 +391,11 @@ describe('the shipped tool profiles', () => {
 
   it("a profile's prompts are its page's, both subgroups", () => {
     assert.deepEqual(
-      [...profilePromptNames('analytics/explain-report')],
-      ['analytics-explain-report', 'analytics-explain-report-script'],
+      [...profilePromptNames('analytics/understand-development')],
+      [
+        'analytics-understand-development',
+        'analytics-understand-development-script',
+      ],
     );
     assert.deepEqual([...profilePromptNames('mine')], []);
   });

@@ -13,7 +13,7 @@
  *   the script ends with its own error about them: a run, not a refusal.
  *   On tiny-http each call goes in a long session (`SessionOpen`), its
  *   handle passed with the parent run.
- * - The guides name a library script (the explain-report use case names
+ * - The guides name a library script (the understand-development use case names
  *   the corpus script) only where the launcher registers the library.
  * - Switched off, the library is not listed, and the same URI answers
  *   `resource_not_available` to `ReadResource`, to the run tool and to a run
@@ -60,7 +60,7 @@ import { launch as launchStdio } from '../stdio/launcher';
 const GUIDE_INDEX = 'mcp-abap://guide/index';
 const CATALOG = 'mcp-abap://library/analytics';
 const CORPUS = 'mcp-abap://library/analytics/corpus.js';
-const EXPLAIN = 'mcp-abap://guide/usecase/analytics/explain-report';
+const EXPLAIN = 'mcp-abap://guide/usecase/analytics/understand-development';
 /**
  * The run tool's refusal when the corpus script is given no args: they
  * are checked against its typed `@input` before anything starts.

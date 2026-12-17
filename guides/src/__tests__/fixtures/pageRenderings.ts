@@ -92,6 +92,8 @@
  * Task 3 (2026-12-17): re-recorded step tools, linked workarounds and the index.
  * Task 3 review round 2: re-recorded the restored workaround facts and
  * the clarified change-activate and create-rap steps.
+ * Round 4 of the fix wave (2026-12-17): SearchObject's type argument says a
+ * logical database's program is filed as LDBA (its tool pages).
  */
 export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'core library mcp-abap://guide/index':
@@ -1267,7 +1269,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny library mcp-abap://guide/tool/MemorySnapshotDelta':
     'dba27dcca8f983e0bb1d8fb756caa04453aeab315bbf819d2aab719979d64305',
   'tiny library mcp-abap://guide/tool/SearchObject':
-    '93fb14dbca12f3bc80aa1cc9a1cc6f4fbbedf8c3dd0487ae8e82375414024f82',
+    '4e2464482bca46ecd9639f476042a490f59ff051e85c08a5a39f7152b975cab1',
   'tiny library mcp-abap://guide/tool/SearchSource':
     '0826dd03b788c3be313258dd56101a9dbc2e022c1dc5d0622a6183dbda38b769',
   'tiny library mcp-abap://guide/tool/GetObjectsList':
@@ -1943,7 +1945,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny alone mcp-abap://guide/tool/MemorySnapshotDelta':
     'dba27dcca8f983e0bb1d8fb756caa04453aeab315bbf819d2aab719979d64305',
   'tiny alone mcp-abap://guide/tool/SearchObject':
-    '93fb14dbca12f3bc80aa1cc9a1cc6f4fbbedf8c3dd0487ae8e82375414024f82',
+    '4e2464482bca46ecd9639f476042a490f59ff051e85c08a5a39f7152b975cab1',
   'tiny alone mcp-abap://guide/tool/SearchSource':
     '0826dd03b788c3be313258dd56101a9dbc2e022c1dc5d0622a6183dbda38b769',
   'tiny alone mcp-abap://guide/tool/GetObjectsList':
@@ -2295,7 +2297,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-ro library mcp-abap://guide/tool/GetSqlQuery':
     '2a7f90ed183c635a522b42314ccb9da811834c20bbf152f1f4c39f8eb534059f',
   'tiny-ro library mcp-abap://guide/tool/SearchObject':
-    '93fb14dbca12f3bc80aa1cc9a1cc6f4fbbedf8c3dd0487ae8e82375414024f82',
+    '4e2464482bca46ecd9639f476042a490f59ff051e85c08a5a39f7152b975cab1',
   'tiny-ro library mcp-abap://guide/tool/SearchSource':
     '0826dd03b788c3be313258dd56101a9dbc2e022c1dc5d0622a6183dbda38b769',
   'tiny-ro library mcp-abap://guide/tool/GetObjectsList':
@@ -2637,7 +2639,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-ro alone mcp-abap://guide/tool/GetSqlQuery':
     '2a7f90ed183c635a522b42314ccb9da811834c20bbf152f1f4c39f8eb534059f',
   'tiny-ro alone mcp-abap://guide/tool/SearchObject':
-    '93fb14dbca12f3bc80aa1cc9a1cc6f4fbbedf8c3dd0487ae8e82375414024f82',
+    '4e2464482bca46ecd9639f476042a490f59ff051e85c08a5a39f7152b975cab1',
   'tiny-ro alone mcp-abap://guide/tool/SearchSource':
     '0826dd03b788c3be313258dd56101a9dbc2e022c1dc5d0622a6183dbda38b769',
   'tiny-ro alone mcp-abap://guide/tool/GetObjectsList':
@@ -3303,7 +3305,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http library mcp-abap://guide/tool/MemorySnapshotDelta':
     'dba27dcca8f983e0bb1d8fb756caa04453aeab315bbf819d2aab719979d64305',
   'tiny-http library mcp-abap://guide/tool/SearchObject':
-    '93fb14dbca12f3bc80aa1cc9a1cc6f4fbbedf8c3dd0487ae8e82375414024f82',
+    '4e2464482bca46ecd9639f476042a490f59ff051e85c08a5a39f7152b975cab1',
   'tiny-http library mcp-abap://guide/tool/SearchSource':
     '0826dd03b788c3be313258dd56101a9dbc2e022c1dc5d0622a6183dbda38b769',
   'tiny-http library mcp-abap://guide/tool/GetObjectsList':
@@ -3979,7 +3981,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http alone mcp-abap://guide/tool/MemorySnapshotDelta':
     'dba27dcca8f983e0bb1d8fb756caa04453aeab315bbf819d2aab719979d64305',
   'tiny-http alone mcp-abap://guide/tool/SearchObject':
-    '93fb14dbca12f3bc80aa1cc9a1cc6f4fbbedf8c3dd0487ae8e82375414024f82',
+    '4e2464482bca46ecd9639f476042a490f59ff051e85c08a5a39f7152b975cab1',
   'tiny-http alone mcp-abap://guide/tool/SearchSource':
     '0826dd03b788c3be313258dd56101a9dbc2e022c1dc5d0622a6183dbda38b769',
   'tiny-http alone mcp-abap://guide/tool/GetObjectsList':
@@ -4331,7 +4333,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http-ro library mcp-abap://guide/tool/GetSqlQuery':
     '2a7f90ed183c635a522b42314ccb9da811834c20bbf152f1f4c39f8eb534059f',
   'tiny-http-ro library mcp-abap://guide/tool/SearchObject':
-    '93fb14dbca12f3bc80aa1cc9a1cc6f4fbbedf8c3dd0487ae8e82375414024f82',
+    '4e2464482bca46ecd9639f476042a490f59ff051e85c08a5a39f7152b975cab1',
   'tiny-http-ro library mcp-abap://guide/tool/SearchSource':
     '0826dd03b788c3be313258dd56101a9dbc2e022c1dc5d0622a6183dbda38b769',
   'tiny-http-ro library mcp-abap://guide/tool/GetObjectsList':
@@ -4673,7 +4675,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http-ro alone mcp-abap://guide/tool/GetSqlQuery':
     '2a7f90ed183c635a522b42314ccb9da811834c20bbf152f1f4c39f8eb534059f',
   'tiny-http-ro alone mcp-abap://guide/tool/SearchObject':
-    '93fb14dbca12f3bc80aa1cc9a1cc6f4fbbedf8c3dd0487ae8e82375414024f82',
+    '4e2464482bca46ecd9639f476042a490f59ff051e85c08a5a39f7152b975cab1',
   'tiny-http-ro alone mcp-abap://guide/tool/SearchSource':
     '0826dd03b788c3be313258dd56101a9dbc2e022c1dc5d0622a6183dbda38b769',
   'tiny-http-ro alone mcp-abap://guide/tool/GetObjectsList':

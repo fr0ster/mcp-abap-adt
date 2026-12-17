@@ -1416,7 +1416,7 @@
       {
         "name": "SearchObject",
         "description": "[read-only] Finds ABAP repository objects by name or name pattern, of any type or of one: classes (CLAS), programs (PROG), tables (TABL), interfaces (INTF) and every other kind. Runs on an ABAP session of its own and answers its result in the call. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "schema": "7282b2b5da4697a2572d8ac16fbae562cb6b3be99dfcaa94d50560e01a74c6ea"
+        "schema": "a3e113f9095fdb69cbfd532a2e680c5880293041802d5b4b375b4c5e7fd2229c"
       },
       {
         "name": "SearchSource",
@@ -1844,7 +1844,7 @@
       {
         "name": "HandlerSystem",
         "description": "[read-only] Searches ABAP source in packages (DEVC) for text whose object, include (PROG) or unit is unknown, finds repository objects by name, finds where a repository object is used, reads a package (DEVC) with its subpackages and their objects, reads a user's transports, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings, reads the ABAP keyword documentation. Runs on an ABAP session of its own and answers its result in the call.",
-        "schema": "83b70f26bef5d851cdb334752df8d0ce3e145bdd4e1d2045601fac97d4008a35"
+        "schema": "e68f4872582baaaad30e726c9ed5eb5e207e2077f3d8c146eac3eb32c85493cc"
       },
       {
         "name": "HandlerValidate",

@@ -98,6 +98,34 @@ function scanCodeOf(type: string): ScanCode | undefined {
   return code !== undefined && isScanCode(code) ? code : undefined;
 }
 
+/**
+ * A logical database's program, as SAP names it: `SAPDB<ldb>`, a namespace
+ * kept in front (`/NS/LDB` → `/NS/SAPDBLDB`).
+ */
+export function logicalDatabaseProgram(ldb: string): string {
+  const name = ldb.toUpperCase();
+  const cut = name.lastIndexOf('/') + 1;
+  return `${name.slice(0, cut)}SAPDB${name.slice(cut)}`;
+}
+
+/**
+ * What a listed item is scanned as: its own code and name, or — a logical
+ * database (`LDBA/L`) — its program (`PROG/P`, `SAPDB<ldb>`). The package
+ * lists the logical database, not its program: the program is filed under
+ * it (TADIR LDBA; measured on premise, 2026-12-17: FREP lists `LDBA/L SDF`
+ * and no `SAPDBSDF`), so a scan of the package's programs reads it through
+ * its logical database.
+ */
+function scannedAs(
+  type: string,
+  name: string,
+): { code: ScanCode; name: string } | undefined {
+  if (type === 'LDBA/L' && name !== '')
+    return { code: 'PROG/P', name: logicalDatabaseProgram(name) };
+  const code = scanCodeOf(type);
+  return code === undefined ? undefined : { code, name };
+}
+
 /** Every family a scan reads: the default of `object_types`. */
 export const SCAN_OBJECT_TYPES = [
   'PROG',
@@ -170,8 +198,9 @@ export async function enumerateScanTargets(
         }
         continue;
       }
-      const code = scanCodeOf(item.type);
-      if (code === undefined) continue;
+      const scanned = scannedAs(item.type, item.name);
+      if (scanned === undefined) continue;
+      const { code, name } = scanned;
       const family = FAMILY_OF[code];
       if (!wantedFamilies.has(family)) continue;
       // A target with no name cannot be read: it is listed, never scanned.
@@ -184,14 +213,14 @@ export async function enumerateScanTargets(
         });
         continue;
       }
-      if (filter && !globMatches(filter, item.name)) continue;
-      const key = `${item.packageName} ${family} ${item.name}`;
+      if (filter && !globMatches(filter, name)) continue;
+      const key = `${item.packageName} ${family} ${name}`;
       if (seen.has(key)) continue;
       seen.add(key);
       out.push({
         devclass: item.packageName,
         object_type: family,
-        object_name: item.name,
+        object_name: name,
         code,
       });
     }

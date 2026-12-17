@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   enumerateScanTargets,
+  logicalDatabaseProgram,
   type PackageContentItem,
   type PackageContentsFetcher,
 } from '../../../lib/search-source/packageEnumerator';
@@ -18,6 +19,39 @@ function item(
 }
 
 describe('enumerateScanTargets', () => {
+  it('a logical database is scanned as its program, SAPDB<ldb>, and object_filter names that program', async () => {
+    const fetch: PackageContentsFetcher = async (name) =>
+      listing(name, [
+        item('XYZ', 'LDBA/L', 'PACKAGE'),
+        item('ZREPORT', 'PROG/P', 'PACKAGE'),
+      ]);
+    const { targets } = await enumerateScanTargets(fetch, {
+      packages: ['PACKAGE'],
+      include_subpackages: false,
+      object_filter: 'SAPDBXYZ',
+      object_types: ['PROG'],
+    });
+    assert.deepStrictEqual(targets, [
+      {
+        devclass: 'PACKAGE',
+        object_type: 'PROG',
+        object_name: 'SAPDBXYZ',
+        code: 'PROG/P',
+      },
+    ]);
+    const noPrograms = await enumerateScanTargets(fetch, {
+      packages: ['PACKAGE'],
+      include_subpackages: false,
+      object_types: ['CLAS'],
+    });
+    assert.deepStrictEqual(noPrograms.targets, []);
+  });
+
+  it("a namespaced logical database's program keeps its namespace in front", () => {
+    assert.equal(logicalDatabaseProgram('/NS/XYZ'), '/NS/SAPDBXYZ');
+    assert.equal(logicalDatabaseProgram('xyz'), 'SAPDBXYZ');
+  });
+
   it('returns only objects of requested families and drops subpackage rows', async () => {
     const fetch: PackageContentsFetcher = async (name) =>
       listing(name, [

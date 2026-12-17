@@ -36,6 +36,13 @@
  *   call and with `background: true` as a run read once with
  *   `HandlerBackgroundRunGet`.
  *
+ * - **A logical database's program, on premise** (`search_source_readonly`
+ *   `ldb_program`, `ldb_package`, `ldb_query`): SAP files it under its
+ *   logical database, so `SearchObject` typed `PROG` names it (asked again
+ *   as `LDBA` after SAP's empty PROG answer), and `SearchSource` over its
+ *   package with `object_filter` naming it scans it and answers a hit.
+ *   Skipped, naming the parameter, when not configured.
+ *
  * Nothing is created, changed or deleted.
  */
 
@@ -66,6 +73,7 @@ import {
   type GuardedConnection,
   guardedTestConnection,
 } from '../helpers/refusalGuard';
+import { skipRunningTest } from '../helpers/runningTest';
 import { finishedRun, startedRun } from './systemRuns';
 
 // ---------------------------------------------------------------------------
@@ -814,3 +822,51 @@ liveSuite(['onprem', 'cloud'], 'SearchSource measurements', () => {
     for (const read of reads) assert.equal(typeof read.status, 'number');
   });
 });
+
+/** A configured value of `search_source_readonly`; empty when not given. */
+function searchParam(key: string): string {
+  const value = member(
+    member(
+      getTestCaseDefinition('search_source_readonly', 'test_search_source'),
+      'params',
+    ),
+    key,
+  );
+  return typeof value === 'string' ? value.trim().toUpperCase() : '';
+}
+
+liveSuite(
+  ['onprem'],
+  "SearchSource and SearchObject: a logical database's program",
+  () => {
+    it('SearchObject typed PROG names it; SearchSource over its package scans it and answers a hit', async () => {
+      const program = searchParam('ldb_program');
+      const pkg = searchParam('ldb_package');
+      const query = searchParam('ldb_query');
+      if (program === '' || pkg === '' || query === '') {
+        skipRunningTest(
+          'search_source_readonly names no ldb_program, ldb_package and ldb_query',
+        );
+        return;
+      }
+      const named = await livePrepare('SearchObject', {
+        object_name: program,
+        object_type: 'PROG',
+      });
+      assert.equal(named.isError, false, named.text);
+      assert.ok(named.text.includes(program), named.text);
+      const answer = await liveCall('SearchSource', {
+        detail: 'full',
+        packages: [pkg],
+        include_subpackages: false,
+        object_types: ['PROG'],
+        object_filter: program,
+        query,
+      });
+      const payload = payloadOf('SearchSource', answer);
+      const results = listOf(payload, 'results');
+      assert.ok(objectsOf(results) >= 1, answer.text.slice(0, 2000));
+      assert.ok(answer.text.includes(program), answer.text.slice(0, 2000));
+    });
+  },
+);

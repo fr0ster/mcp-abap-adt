@@ -1982,6 +1982,12 @@ search_source_readonly:
         # seeded ones — used to verify object_filter narrows the scan. A function
         # module is not a package object: name its group (the shared group).
         narrow_object_filter: "ZMCP_BLD_SHR_FGR*"
+        # A logical database's program (SAPDB<ldb>), its package and a text in
+        # its source: SearchObject typed PROG and SearchSource over the package
+        # must reach it. Empty: the case is skipped.
+        ldb_program: ""
+        ldb_package: ""
+        ldb_query: ""
 
 # WhereUsed Read-Only Handler
 # Read by readOnly/system/WhereUsedHandlers.test.ts. A class and a table to

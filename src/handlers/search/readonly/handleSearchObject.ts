@@ -224,10 +224,25 @@ function searchOn(
       ...(maxResults === undefined ? {} : { maxResults }),
       ...(name === undefined ? {} : { objectType: name }),
     };
-    return () =>
-      served.client
-        .getUtils(results)
-        .search(params, { analyse: analyseException });
+    const utils = served.client.getUtils(results);
+    const ldb = name === 'PROG' ? searchNameOf('onprem', 'LDBA') : undefined;
+    if (ldb === undefined)
+      return () => utils.search(params, { analyse: analyseException });
+    // A logical database's program (SAPDB<ldb>) is filed under its logical
+    // database (TADIR LDBA), so SAP's PROG filter answers nothing for it,
+    // while the LDBA filter answers it as PROG/P (measured on premise,
+    // 2026-12-17: SAPDBSDF, package FREP). A PROG search SAP answers empty is
+    // asked once more as LDBA — one more request, and only then; that answer
+    // may also list a logical database itself (LDBA/L).
+    return async () => {
+      const typed = await utils.search(params, { analyse: analyseException });
+      if (!typed.ok || !answersNothing(typed.getResult().value.raw))
+        return typed;
+      return utils.search(
+        { ...params, objectType: ldb },
+        { analyse: analyseException },
+      );
+    };
   }
   const name =
     objectType === undefined ? undefined : searchNameOf('cloud', objectType);
@@ -243,6 +258,15 @@ function searchOn(
     served.client
       .getUtils(results)
       .search(params, { analyse: analyseException });
+}
+
+/** Whether a search document reads as one with no hit (a document that cannot be read is answered as it is). */
+function answersNothing(document: string): boolean {
+  try {
+    return readSearchHits(document).length === 0;
+  } catch {
+    return false;
+  }
 }
 
 /** SearchObject's arguments, as its schema parses them. */

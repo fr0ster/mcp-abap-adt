@@ -531,5 +531,8 @@ context explicitly. For a program, use `object_type: "PROGRAM"` and
 
 The answer lists implementations and their anchor IDs, names and URIs, along
 with the switch state when SAP supplies it. `source_uri` points into the
-implementation and `position_uri` points into the enhanced object. Use
-`GetEnhancementImpl` on Core when the implementation source itself is needed.
+implementation and `position_uri` points into the enhanced object. This mode
+shares Core's active ADT read for the named program or include. Use Core's
+`GetEnhancements` for class or function-group bindings, nested includes or
+multi-object reads. Core's `GetEnhancementImpl` opens the implementation source
+by name, and `GetEnhancementSpot` reads a spot's metadata.

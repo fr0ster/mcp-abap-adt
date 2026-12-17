@@ -7,6 +7,7 @@ import {
 } from '../../../compact-readonly-entries/src/handlers/handleHandlerGet';
 import { handleGetEnhancementImpl } from '../../handlers/enhancement/readonly/handleGetEnhancementImpl';
 import { handleGetEnhancementSpot } from '../../handlers/enhancement/readonly/handleGetEnhancementSpot';
+import { handleGetEnhancements } from '../../handlers/enhancement/readonly/handleGetEnhancements';
 import { schemaOn } from '../../lib/handlers';
 import { assertMatchObject } from '../helpers/assertions';
 
@@ -464,17 +465,31 @@ const bindingsXml = `<enh:enhancements xmlns:enh="http://www.sap.com/adt/abapsou
 </enh:enhancements>`;
 
 describe('Compact enhancement bindings', () => {
-  it('uses the SAP context and returns each exact anchor without the source', async () => {
-    const connection = connectionAnswering([
-      [/enhancements\/elements/, { status: 200, data: bindingsXml }],
-      [
-        /programs\/includes\/zinc/,
-        {
-          status: 200,
-          data: '<include:abapInclude><include:contextRef adtcore:uri="/sap/bc/adt/programs/programs/zmain"/></include:abapInclude>',
-        },
-      ],
-    ]);
+  it('uses the same ADT requests as Core and returns exact anchors', async () => {
+    const answerInclude = () =>
+      connectionAnswering([
+        [/enhancements\/elements/, { status: 200, data: bindingsXml }],
+        [
+          /programs\/includes\/zinc/,
+          {
+            status: 200,
+            data: '<include:abapInclude><include:contextRef adtcore:uri="/sap/bc/adt/programs/programs/zmain"/></include:abapInclude>',
+          },
+        ],
+      ]);
+    const connection = answerInclude();
+    const coreConnection = answerInclude();
+    const core = await handleGetEnhancements(ctx(coreConnection), {
+      object_type: 'include',
+      object_name: 'ZINC',
+      detail: 'full',
+    });
+    assert.equal(core.isError, false);
+    assertMatchObject(JSON.parse(text(core)), {
+      object_name: 'ZINC',
+      object_type: 'include',
+      enhancements: [{ name: 'ZIMPL', type: 'ENHO/XHH' }],
+    });
     const args = schemaOn(compactGet, 'onprem').parse({
       part: 'enhancements',
       object_type: 'INCLUDE',
@@ -483,6 +498,7 @@ describe('Compact enhancement bindings', () => {
     const result = await handleHandlerGet(ctx(connection), args);
     assert.equal(result.isError, false);
     assert.equal(connection.calls.length, 2);
+    assert.deepEqual(connection.calls, coreConnection.calls);
     const request = new URL(
       connection.calls[1]?.url ?? '',
       'https://example.test',

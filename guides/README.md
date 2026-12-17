@@ -60,7 +60,9 @@ configuration denies. The guides add no check of their own:
   script's; an entry with none of its values left counts as absent; a compact tool shows its values
   and an example, not its description;
 - an example is the first of `COMPACT_EXAMPLES` (verified least arguments per route) whose route
-  the caller's registered schema still offers; with none, no example;
+  the caller's registered schema still offers; with none, no example; beside it, each of
+  `COMPACT_UNIT_EXAMPLES` (`HandlerGetPartial`'s `read` and `list`, verified the same way) whose route
+  and values the schema offers, as a `By name` line;
 - a use case or workaround names a tool, a value, a hint, a workaround or a library script only
   where it is served; a step that needs one that is not is left out whole, and a page whose
   requirements are not served is neither listed nor read; a compact value counts where the
@@ -73,7 +75,7 @@ configuration denies. The guides add no check of their own:
 
 `TOOL_GROUPS` and `TOOL_HINTS` (group → title, summary, core and compact texts),
 `CORE_GROUP_TOOLS` (group → tools; a tool may be in several groups), `COMPACT_GROUP_TOOLS` (group →
-`{ tool }` or `{ tool, field, values }`), `COMPACT_EXAMPLES` (tool → examples, each checked by a test
+`{ tool }` or `{ tool, field, values }`), `COMPACT_EXAMPLES` and `COMPACT_UNIT_EXAMPLES` (tool → examples, each checked by a test
 against the tool's registered schema on every variant offering its route), `USE_CASE_GROUPS`,
 `USE_CASES` and `WORKAROUNDS` (pages of steps and their links) are exported. Tests hold them to lib's
 tool sets: every tool they name is served by a set of its kind, every tool of every set — the
@@ -83,7 +85,9 @@ restricts is in some group, and every link a page names is served where the page
 Beside the links a guide page uses, three serve the prompts: `{ kind: 'onprem' | 'cloud' }`, served
 where the server states that system kind (`view.systemKind`; nowhere where it states none);
 `{ caller: 'model' | 'script', link }`, `link` with its tools checked against that caller's tools
-alone; and a tool link's `compactPart`, served where the compact tool's `part` enum lists that part.
+alone; and a tool link's `compactPart`, served where the compact tool's `part` enum lists that part
+(or the enum of `compactField`, the granular reads' `HandlerGetPartial` `list` and `read`, which
+pages name).
 None is named. A guide page states no caller: a tool counts as served where the model or a script
 may call it (`servedTool(view, names, caller?)`).
 

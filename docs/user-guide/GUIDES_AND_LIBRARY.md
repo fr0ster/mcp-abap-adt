@@ -61,11 +61,18 @@ hints and workarounds it builds on instead of saying what they say.
   fields whole (`HandlerLock`'s `lock` and `unlock`), and an example of the arguments: the least
   arguments of one route, from a table of examples checked against each tool's handler and schema,
   the first whose route the registered schema still offers. A tool or route with none shows no
-  example.
+  example. `HandlerGetPartial` also shows its reads of one unit by name and its lists of names
+  (`- By name:`, its `read` and `list` values), each where the registered schema offers it.
 - **A use case** is ready advice for a typical task: which library script to start with and how to
   compose scripts, what to read next with which tools, and how to shape the answer. It names a
   library script by its URI, and the catalog that holds its args, only where the library serves it.
-  `explain-report` is written in general terms, for any program.
+  `explain-report` is written in general terms, for any program. The use cases that read source
+  name the granular reads: the lists first to learn the names and lines (`ListClassMethods`,
+  `ListProgramEvents`, `ListProgramForms`; compact `HandlerGetPartial` `list`), then one unit by its
+  name (`GetMethodBody`, `GetEventBody`, `GetFormBody`, `GetFunctionModuleBody`, …; compact `read`), a
+  large unit in a range of the include lines its list gives, a unit no list names by its address
+  (`GetSourcePart`), a place no unit names by a search inside the object, and the whole read where a
+  step needs the whole object.
 - **A workaround** covers what ADT offers no tool for: a helper class that calls standard function
   modules — code no tool runs (a function module, a report with selection values), a sequence of
   runs that must share state, customizing values standard logic computes, application log messages

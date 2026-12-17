@@ -137,7 +137,7 @@ export const WORKAROUNDS: readonly Page[] = [
         inScript: true,
       },
       {
-        text: 'Steps that must share state (one logical unit of work, memory, a function module and the commit after it): put the whole sequence in one helper class. Its main method calls the steps in order, commits once at the end if required, and writes each step’s result.',
+        text: 'Steps that must share state (one logical unit of work, memory, a function module and the commit after it): every run is its own session, so put the whole sequence in one helper class. Its main method calls the steps in order, commits once at the end if required, and writes each step’s result.',
         needs: [HELPER_CLASS],
       },
       {
@@ -198,8 +198,9 @@ export const WORKAROUNDS: readonly Page[] = [
         needs: [READ_JOB_LOGS],
       },
       {
-        text: 'When the incident also has a short dump, note its ID and correlate its timestamp with the application or job log.',
+        text: 'Use the runtime feeds for short dumps, system messages and SAP Gateway errors. When the incident includes a short dump, note its ID and correlate its timestamp with the application or job log.',
         needs: [DUMPS],
+        see: [{ hint: 'runtime-trace' }],
       },
     ],
   },

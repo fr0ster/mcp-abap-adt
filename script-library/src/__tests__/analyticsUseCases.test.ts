@@ -335,6 +335,31 @@ for (const set of SETS) {
       assert.equal(answer.development_uri, undefined);
     });
 
+    for (const { name, args, message } of [
+      {
+        name: 'understand-development',
+        args: { root: ROOT, packages: [PACKAGE] },
+        message: 'Give one of root, packages or transport.',
+      },
+      {
+        name: 'change-impact',
+        args: { root: ROOT, targets: TARGETS },
+        message: 'Give one of root or targets.',
+      },
+    ] satisfies readonly {
+      name: string;
+      args: JsonObject;
+      message: string;
+    }[]) {
+      it(`${name}: refuses mixed scopes before calling any tool`, async () => {
+        const server = new RunningServer(set);
+        await assert.rejects(runScript(codeOf(set, name), args, server), {
+          message: `the script failed: ${message}`,
+        });
+        assert.deepEqual(server.calls, []);
+      });
+    }
+
     for (const { name, args, runs } of USE_CASES) {
       it(`${name}: declares in @runs exactly the scripts it runs`, () => {
         const header = parseHeader(codeOf(set, name));

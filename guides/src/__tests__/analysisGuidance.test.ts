@@ -85,6 +85,26 @@ describe('the analytics use cases', () => {
     assert.ok(!incident.includes('To reproduce a short dump'), incident);
   });
 
+  it('diagnose-incident and the logs workaround point to both compact runtime feeds', async () => {
+    const view = await viewOf(compactSet);
+    const provider = guidesProvider();
+    const incident = textOf(
+      provider,
+      view,
+      'usecase/support/diagnose-incident',
+    );
+    const feed = incident
+      .split('\n')
+      .find((line) => line.includes('`feed_type`'));
+    assert.ok(feed !== undefined, incident);
+    assert.ok(feed.includes('`system_messages`'), feed);
+    assert.ok(feed.includes('`gateway_errors`'), feed);
+    assert.ok(feed.includes('`HandlerDumpList`'), feed);
+    const logs = textOf(provider, view, 'workaround/logs');
+    assert.ok(logs.includes('`HandlerDumpList`'), logs);
+    assert.ok(logs.includes(`${GUIDE_PREFIX}tools/runtime-trace`), logs);
+  });
+
   it('start the corpus from a root, not an objects scope', async () => {
     const view = await viewOf(fullToolSet);
     const provider = guidesProvider({ library: scriptLibraryProvider() });
@@ -121,12 +141,27 @@ describe('the analytics use cases', () => {
     const view = await viewOf(fullToolSet);
     const steps = (provider: ResourceProvider) =>
       textOf(provider, view, 'usecase/analytics/change-impact');
-    // The impact script reads the where-used lists, the corpus lists the
-    // dynamic call candidates: no direct where-used step, no source search.
+    const impactSteps = (page: string) =>
+      page
+        .split('\n')
+        .filter((line) => !line.includes('For a list-only request, search'));
+    // The impact script reads the where-used lists and the corpus lists the
+    // dynamic call candidates. Only the list-only route can search directly.
     const full = steps(guidesProvider({ library: FULL }));
     assert.equal(full.includes('List where the object is used.'), false, full);
+    assert.equal(
+      impactSteps(full).some((line) => line.includes('SearchSource')),
+      false,
+      full,
+    );
     assert.ok(
-      full.includes('When you still need dynamic-use candidates'),
+      full
+        .split('\n')
+        .some(
+          (line) =>
+            line.includes('For a list-only request, search') &&
+            line.includes('SearchSource'),
+        ),
       full,
     );
     assert.ok(full.includes('dynamic call candidates the corpus lists'), full);
@@ -137,8 +172,14 @@ describe('the analytics use cases', () => {
       }),
     );
     assert.ok(noImpact.includes('List where the object is used.'), noImpact);
-    assert.ok(
-      noImpact.includes('When you still need dynamic-use candidates'),
+    assert.equal(
+      noImpact.includes('use the where-used list to collect direct users'),
+      false,
+      noImpact,
+    );
+    assert.equal(
+      impactSteps(noImpact).some((line) => line.includes('SearchSource')),
+      false,
       noImpact,
     );
     // Without the library, the source search is scoped to the object's own packages.
@@ -148,6 +189,7 @@ describe('the analytics use cases', () => {
       .find((line) => line.includes('SearchSource'));
     assert.ok(search !== undefined, bare);
     assert.ok(search.includes("the object's own packages only"), search);
+    assert.ok(search.includes('runs for minutes'), search);
   });
 
   it('understand-development reads text elements and field lists only when the question asks for them', async () => {
@@ -181,6 +223,20 @@ describe('the analytics use cases', () => {
     }
     assert.ok(text.includes('transport'), text);
     assert.ok(text.includes('package'), text);
+  });
+
+  it('understand-development keeps the call graph when only that graph is served', async () => {
+    const view = await viewOf(fullToolSet);
+    const provider = guidesProvider({
+      library: stubLibrary(['corpus', 'call-graph']),
+    });
+    const text = textOf(
+      provider,
+      view,
+      'usecase/analytics/understand-development',
+    );
+    assert.ok(text.includes(`\`${LIBRARY}/call-graph.js\``), text);
+    assert.equal(text.includes('dependency graph'), false, text);
   });
 });
 

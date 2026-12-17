@@ -164,8 +164,12 @@ export const USE_CASES: readonly UseCase[] = [
         needs: [CORPUS],
       },
       {
-        text: 'Use the call graph for the flow and the dependency graph for what the objects use and what uses them.',
-        needs: [CORPUS, CALL_GRAPH, DEPENDENCY_GRAPH],
+        text: 'Use the call graph from the corpus index to follow the flow.',
+        needs: [CORPUS, CALL_GRAPH],
+      },
+      {
+        text: 'Use the dependency graph from the corpus index to see what the objects use and what uses them.',
+        needs: [CORPUS, DEPENDENCY_GRAPH],
       },
       {
         text: 'Take the lines that prove each claim with the excerpt script, from the corpus.',
@@ -273,9 +277,9 @@ export const USE_CASES: readonly UseCase[] = [
     requires: [WHERE_USED],
     steps: [
       {
-        text: 'List where the object is used.',
+        text: 'List where the object is used. For a list-only request, group direct users by package and object type.',
         needs: [WHERE_USED],
-        unless: [IMPACT],
+        unless: [CORPUS, IMPACT],
       },
       {
         text: 'For an impact assessment, run the corpus script from the object as its `root`, then the impact script on its index: the reverse dependency graph, every object that reaches the change, each use with its line — the where-used lists it reads are not read again by hand.',
@@ -296,8 +300,9 @@ export const USE_CASES: readonly UseCase[] = [
         needs: [CORPUS],
       },
       {
-        text: "When you still need dynamic-use candidates, search the source for the name in the object's own packages only. Where-used misses names held in variables, and source matches are leads to verify.",
+        text: "For an impact assessment, search the source for the name where it may be used dynamically — where-used does not see a name held in a variable — in the object's own packages only, never a whole application area: a search over a large package runs for minutes.",
         needs: [SEARCH_SOURCE],
+        unless: [CORPUS],
       },
       {
         text: "Read the unit of each user that reaches the change, by its name: a search over the user for the changed name (a program's includes are objects of their own: a mask of the name they share with the program, or each include by its name) gives the include and line of each use, the lists name a class's methods and a program's events and forms with their lines; read that method, event, form or function module alone, a large one in a range of its lines. A unit no list names (a dialog module, a local class's method) is read by its address with the part read, the outline naming it.",
@@ -317,7 +322,7 @@ export const USE_CASES: readonly UseCase[] = [
       },
       {
         text: 'For a list-only request, use the where-used list to collect direct users and group them by package and object type.',
-        needs: [WHERE_USED],
+        needs: [WHERE_USED, { anyOf: [CORPUS] }, { anyOf: [IMPACT] }],
       },
       {
         text: 'For a list of users across many objects, run the lists in one script and write the result to a resource.',
@@ -347,6 +352,10 @@ export const USE_CASES: readonly UseCase[] = [
       {
         text: 'For a dictionary object, follow its users up the chain, each by its where-used list: a domain reaches data elements, they reach structures, tables and views.',
         see: [WHERE_USED, { hint: 'ddic' }],
+      },
+      {
+        text: "For a list-only request, search the object's own packages for the name when you need candidates for dynamic uses. Mark source matches as unconfirmed.",
+        needs: [SEARCH_SOURCE],
       },
       {
         text: "For an impact assessment, check the open transports for the object and its users: someone else's change may meet yours.",
@@ -593,8 +602,7 @@ export const USE_CASES: readonly UseCase[] = [
         needs: [{ kind: 'onprem' }, { workaround: 'logs' }],
       },
       {
-        only: 'core',
-        text: 'For a system message or a Gateway incident, select the `system_messages` or `gateway_errors` feed for the relevant time window.',
+        text: 'For a system message or a Gateway incident, set `feed_type` to `system_messages` or `gateway_errors` for the relevant time window.',
         needs: [DUMPS],
       },
       {

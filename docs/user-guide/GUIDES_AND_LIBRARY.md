@@ -122,11 +122,12 @@ compact `HandlerScriptRun`: denied, outside an allow list or a profile, or no sc
 instructions name no run, no library catalog and no `scripts` guide, and the library adds no line
 (owner, 2026-12-16: never a route or a tool for something switched off).
 
-**A profile per page.** Every use case and every workaround page is also a shipped tool profile, named
-`<group>/<page>` (`analytics/understand-development`, `workaround/class-enhancement`), on core, compact and
-tiny: `--profile <name>` serves only the tools that page itself names (its tool links and the tools
-of the hints it links, on compact by value; a linked page is not followed), the guide, resource,
-session and store tools and, where the page has a scripts route, the run tools. A profile decides
+**Use-case profiles.** Each shipped profile is named `<group>/<page>` after its use case, for example
+`analytics/understand-development` or `support/diagnose-incident`. Workarounds are readable guide pages.
+On core and compact, `--profile <name>` serves the tools linked from the use case's steps and any
+workaround those steps link, the guide, resource, session and store tools, and the run tools where the
+page has a scripts route. Compact grants use individual dispatch values where specified. Tiny keeps its
+existing tool ceiling and uses the profile to select the guide and prompts. A profile decides
 the model's list alone: a script's view is the launch's bound (the restrictions and the binary's
 set), at a start with `--profile` as after `UseProfile`. Under a profile the
 instructions start from that page and the prompt catalog lists only its prompts
@@ -257,8 +258,8 @@ every run of a shipped script against its header
 
 Six scripts: `development`, `corpus`, `dependency-graph`, `call-graph`, `excerpt` and `impact`, each in a core and a compact version
 (the compact `corpus` reads through `HandlerGet` and `HandlerGetPartial`), and one composing script per use
-case that runs them in one run — `understand-development`, `change-impact`, `change-impact` and
-`understand-development` —, listed only where a script may run a script (a nesting depth of at least 1). The catalog
+case that runs them in one run — `understand-development` and `change-impact` —, listed only where a
+script may run a script (a nesting depth of at least 1). The catalog
 `mcp-abap://library/analytics` carries the text below.
 
 Scripts that analyse ABAP code without bringing it into the conversation. Each reads what it needs,

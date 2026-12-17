@@ -2675,7 +2675,9 @@ async function readObject(object, key, follow = false) {
       {
         object_type: object.type,
         object_name: object.name,
-        targets: elements.map((element) => ({ ref: element.ref })),
+        // By address where the outline gave one: a short ref reads the outline
+        // again (one more request, a whole read on RFC).
+        targets: elements.map((element) => (element.address ? { address: element.address } : { ref: element.ref })),
       },
       key,
     );
@@ -9973,7 +9975,9 @@ async function readObject(object, key, follow = false) {
       {
         object_type: PARTIAL_TYPES[object.type],
         object_name: object.name,
-        targets: elements.map((element) => ({ ref: element.ref })),
+        // By address where the outline gave one: a short ref reads the outline
+        // again (one more request, a whole read on RFC).
+        targets: elements.map((element) => (element.address ? { address: element.address } : { ref: element.ref })),
       },
       key,
     );

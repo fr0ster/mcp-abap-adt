@@ -744,7 +744,18 @@ function sourceParts(object: FixtureObject, targets: JsonValue): McpResult {
   if (!Array.isArray(targets)) return refused('targets: an array');
   const parts: JsonValue[] = [];
   targets.forEach((target, index) => {
-    const unit = object.units.find((each) => each.ref === text(target, 'ref'));
+    // A target by ref, or by the address the parts view gave (the corpus
+    // reads by address: a short ref costs an outline read).
+    const address = member(target, 'address');
+    const unit = object.units.find((each) =>
+      address === undefined
+        ? each.ref === text(target, 'ref')
+        : text(address, 'type') === each.type &&
+          text(address, 'name') === each.name &&
+          (text(address, 'side') ?? 'implementation') ===
+            (each.side ?? 'implementation') &&
+          member(address, 'occurrence') === each.occurrence,
+    );
     if (unit === undefined) return;
     if (unit.segments !== undefined) {
       parts.push(expanded(object, unit, unit.segments, index));

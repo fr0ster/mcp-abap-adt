@@ -18,8 +18,13 @@ import {
 } from './schemas';
 import { Version } from './sources';
 
-/** A unit's span in its include, `[first, last]`. */
-const Span = z.tuple([Line, Line]);
+/**
+ * A unit's span in its include, `[first, last]`: an array of two lines, not
+ * a tuple — a tuple publishes `items` as an array (draft-07), which Claude
+ * Code refuses for the whole tool ("items value must be [object, boolean]",
+ * measured 2026-12-17). The answer is the same two numbers.
+ */
+const Span = z.array(Line).length(2);
 
 /** A list's head: the object and the version read. */
 const ListHead = {

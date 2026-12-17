@@ -32,8 +32,10 @@ anything is sent (`not_served_on_legacy`).
    `parent` narrow the parts view.
 3. **Part.** `GetSourcePart` takes `targets`, each an `address` the parts view
    answered or its `ref`, and answers each element's whole lines as SAP holds
-   them, with `first_line`, `last_line`, `line_count` (the element's lines),
-   `shares` and the include's `source_hash` and `etag`. On the active version,
+   them — at the default `detail: terse` under one head line (its include,
+   lines and the include's `source_hash`, see below); at `full` with
+   `first_line`, `last_line`, `line_count` (the element's lines), `shares` and
+   the include's `source_hash` and `etag`. On the active version,
    with no range given, a handler holding an `INCLUDE` is answered as an
    `expanded` entry instead: `address`, `header`, `complete` and `segments`
    (otherwise it stays `crosses_include`, see below). With one target, `start_line` and
@@ -91,7 +93,12 @@ the unit's line count when a range was read), and the include's
 `source_hash`, which a partial update takes with the include (it takes no
 `etag`); `shares` only when the part shares a line or a statement. An
 expanded handler is its head, then each segment's include and lines (`##`);
-a target's refusal is its own `# target <n> refused <code>: …` line.
+a target's refusal is its own `# target <n> refused <code>: …` line. An
+expanded handler's segments carry no `source_hash`: to change one, read its
+include (or the segment at `full`). A read redirected to another object — an
+interface method's declaration — names it in its head
+(`# INTF/IO RUN in INTF/OI ZIF_DEMO …`), the object a partial update
+addresses.
 `full` answers the JSON answer (address, `etag`, `line_count`, version,
 object) with its typed record, which scripts read.
 

@@ -1177,6 +1177,8 @@ const source = await mcp.call('GetSourcePart', {
   ...args.object,
   version: answer.data.version,
   targets: [{ ref: element.ref }],
+  // The typed record: the default (terse) answers the source under a head line.
+  detail: 'full',
 });
 const part = source.structuredContent?.answer;
 if (source.isError || part?.kind !== 'answer') {

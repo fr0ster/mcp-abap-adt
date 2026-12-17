@@ -93,4 +93,36 @@ describe('a function group whose first include is shared', () => {
     assert.ok(String(answer.content?.[0]?.text).includes('422'));
     assert.equal(connection.lines().length, 3);
   });
+
+  it("a 422 on an include outside the group: SAP's 422 is the answer, no TOP read", async () => {
+    const foreign = '/sap/bc/adt/programs/includes/zforeign/objectstructure';
+    const connection = new PartsConnection((request: Traced): Answer => {
+      const url = request.url;
+      if (url.startsWith(`${GROUP}/objectstructure`))
+        // The group's outline naming, first, an include not of its own.
+        return {
+          status: 200,
+          data: sharedFirst().split('"LZFGD01"').join('"ZFOREIGN"'),
+        };
+      if (url.startsWith(foreign))
+        return {
+          status: 422,
+          data: '<?xml version="1.0" encoding="utf-8"?><exc:exception xmlns:exc="http://www.sap.com/abapxml/types/communicationframework"><namespace id="com.sap.adt"/><type id="ExceptionUnprocessableEntity"/><message lang="EN">Include is used in 2 main programs</message></exc:exception>',
+        };
+      throw new Error(`no answer for ${request.method} ${url}`);
+    });
+    declareSystemKind(connection, 'onprem');
+    const entry = servedEntries('onprem').get('GetObjectOutline');
+    assert.ok(entry !== undefined);
+    const answer = await entry.call(
+      { connection },
+      { object_type: 'FUGR/F', object_name: 'zfg', view: 'kinds' },
+    );
+    assert.equal(answer.isError, true);
+    assert.ok(String(answer.content?.[0]?.text).includes('422'));
+    assert.deepEqual(
+      connection.lines().map((line) => line.split('?')[0]),
+      [`GET ${GROUP}/objectstructure`, `GET ${foreign}`],
+    );
+  });
 });

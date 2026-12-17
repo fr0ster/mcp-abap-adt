@@ -104,11 +104,21 @@ function bufferedOn(
   );
 }
 
-/** A function group's TOP include, as SAP names it: `L<group>TOP`, a namespace kept in front. */
-function topIncludeOf(group: string): string {
+/** The prefix of a function group's own includes, as SAP names them: `L<group>`, a namespace kept in front. */
+function groupIncludePrefix(group: string): string {
   const name = group.toUpperCase();
   const cut = name.lastIndexOf('/') + 1;
-  return `${name.slice(0, cut)}L${name.slice(cut)}TOP`;
+  return `${name.slice(0, cut)}L${name.slice(cut)}`;
+}
+
+/**
+ * Whether `include` is one of the group's own includes: its prefix and three
+ * characters more (`TOP`, `D01`, `UXX`, `F01`, …). Plain code; the length
+ * keeps another group whose name starts with this one's out.
+ */
+function isGroupInclude(include: string, prefix: string): boolean {
+  const name = include.toUpperCase();
+  return name.length === prefix.length + 3 && name.startsWith(prefix);
 }
 
 /**
@@ -120,7 +130,8 @@ function topIncludeOf(group: string): string {
  * and `404` under the group's include address). The group's TOP include
  * belongs to the group alone and its outline answers the whole group (the
  * same 65,688 bytes as the group's own outline there), so after a `422`
- * for an include of the group last asked, the TOP include's outline is read
+ * for one of the group's own includes (`L<group>` and three characters) of
+ * the group last asked, the TOP include's outline is read
  * in its place — one more request, and only then. The analyzer should take
  * the TOP include itself (its fix upstream); until then this keeps the
  * outline answering instead of failing whole.
@@ -141,9 +152,11 @@ function withSharedGroupInclude(members: AnalyzerMembers): AnalyzerMembers {
       );
       if (answer.ok || objectType !== 'PROG/I' || group === undefined)
         return answer;
-      const top = topIncludeOf(group);
+      const prefix = groupIncludePrefix(group);
+      const top = `${prefix}TOP`;
       if (
         answer.getError().response?.status !== 422 ||
+        !isGroupInclude(objectName, prefix) ||
         objectName.toUpperCase() === top
       )
         return answer;

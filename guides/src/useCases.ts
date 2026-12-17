@@ -126,6 +126,7 @@ import {
   WHERE_USED,
   WRITE_CLASS_TESTS,
   WRITE_RESOURCE,
+  WRITE_SCRIPT,
 } from './pageTools.js';
 
 /** The use cases' groups: the script library's, but `workaround`, which holds the workaround guides' scripts. */
@@ -1058,6 +1059,15 @@ export const USE_CASES: readonly UseCase[] = [
       {
         text: 'Try the script on a small input first — one object, one narrow package —, then run it on the whole.',
         see: [RUN_SCRIPT],
+      },
+      {
+        text: 'The user starts the task and decides which scripts to keep. Save the code that worked as a script resource when the user chooses to keep it, and give them its URI. Reuse that code on related work, improve it with what you learn and run it again. Save the improved copy if the user chooses to keep it.',
+        needs: [
+          RUN_SCRIPT,
+          READ_RESOURCE,
+          { anyOf: [WRITE_SCRIPT, WRITE_RESOURCE] },
+        ],
+        see: [WRITE_SCRIPT, WRITE_RESOURCE],
       },
     ],
     answer:

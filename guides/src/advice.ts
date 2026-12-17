@@ -248,8 +248,11 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
   ListResources: {
     text: 'Give `query` words to find a resource or a library catalog instead of listing everything.',
   },
+  WriteScript: {
+    text: 'Save the working code the user chooses to keep. Its URI identifies the script to reuse, and saving improved code gives that copy a new URI for the next run.',
+  },
   WriteResource: {
-    text: 'Write a large result here and pass its URI on, instead of returning it to the conversation.',
+    text: 'Pass a large result by its resource URI. Use `kind: "script"` for code the user chooses to keep and improve for later runs.',
   },
 
   // Compact.

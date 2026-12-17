@@ -145,8 +145,10 @@ Set `MCP_SCRIPT_DIR` to a directory managed by the server operator and place a U
 The server reads the file on each access. These files are shared with authenticated
 callers allowed to use `ReadResource`.
 
-A program that may run again is saved once — `WriteScript({ script })`, or `WriteResource` with
-`kind: script` — and run by its URI with other `args` each time, instead of sending its text again.
+When the user chooses to keep a working script, save it with `WriteScript({ script })` or
+`WriteResource` with `kind: script`. Use its URI and new `args` for later runs. Build on that code
+when the user asks for related work, and save an improved copy under a new URI if the user chooses
+to keep it.
 To run saved source, pass either URI to `RunScript({ script_uri: uri })` or
 `HandlerScriptRun({ script_uri: uri })`. Use `{ script: "..." }` for inline source.
 Both forms use the same runner and tool policy, and both take `args`

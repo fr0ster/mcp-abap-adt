@@ -505,5 +505,6 @@ export const RUN_SCRIPT = tool('RunScript', 'HandlerScriptRun');
 export const GET_SCRIPT_RUN = tool('GetScriptRun', 'HandlerScriptGet');
 export const STOP_SCRIPT = tool('StopScript', 'HandlerScriptStop');
 export const WRITE_RESOURCE = tool('WriteResource', 'WriteResource');
+export const WRITE_SCRIPT = tool('WriteScript', 'WriteScript');
 export const LIST_RESOURCES = tool('ListResources', 'ListResources');
 export const READ_RESOURCE = tool('ReadResource', 'ReadResource');

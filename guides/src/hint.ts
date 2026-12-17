@@ -232,6 +232,8 @@ export function scriptsGuide(
     '',
     GOAL,
     '',
+    'The user starts the task and decides which scripts to keep. A working script carries forward what you learned. Reuse it as the starting point for related work, improve it and run it again.',
+    '',
     ...items.map((item, at) => `${at + 1}. ${item}`),
     '',
   ].join('\n');

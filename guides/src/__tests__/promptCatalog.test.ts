@@ -1037,12 +1037,15 @@ describe('the scripts prompt of the model’s own scripts (support/script-genera
           'Look for a library script that does the work first',
           'mcp.parallelCalls',
           'Try the script on a small input first',
+          'decides which scripts to keep',
+          'run it again',
         ]) {
           assert.ok(text.includes(words), `${words}\n${text}`);
         }
         assert.ok(text.includes(`\`${run}\``), text);
         assert.ok(text.includes(`\`${get}\``), text);
         assert.ok(text.includes('`WriteResource`'), text);
+        assert.ok(text.includes('`WriteScript`'), text);
       }
       // The run paragraph: one long run as a task for claude, stages for the others.
       assert.ok(scriptRunParagraph('claude').includes('MCP task'));

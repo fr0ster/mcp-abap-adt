@@ -244,6 +244,17 @@ describe('a tool hint on tiny', () => {
 });
 
 describe('the scripts guide', () => {
+  it('puts reuse and retention under the user’s direction', async () => {
+    const view = await compact();
+    const scriptGuide = textOf(view, 'scripts');
+    assert.ok(scriptGuide.includes('decides which scripts to keep'));
+    assert.ok(scriptGuide.includes('improve it and run it again'));
+    const tools = textOf(view, hintOf('scripts-resources'));
+    for (const name of ['WriteScript', 'WriteResource']) {
+      assert.ok(blockOf(tools, name).includes('the user chooses to keep'));
+    }
+  });
+
   it('names WriteScript only where the model has it', async () => {
     assert.ok(textOf(await core(), 'scripts').includes('WriteScript'));
     const text = textOf(await core({ denied: ['WriteScript'] }), 'scripts');

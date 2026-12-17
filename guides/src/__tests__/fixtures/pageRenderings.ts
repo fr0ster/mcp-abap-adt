@@ -97,7 +97,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'core library mcp-abap://guide/index':
     '87acb3b82299a2c38a8ac30ee802fea8614706b976db2900c07863c88b97167e',
   'core library mcp-abap://guide/scripts':
-    '2450b65bb3bfcf93453fd3b11dce0ea5c8cedc91cd273f8b85c1ce128c87d801',
+    'cb0212df0edf1054b6a76f2eee0fe0ffdb56b2bf0a224751bdfb6586d32f6c89',
   'core library mcp-abap://guide/tool-search':
     'fec35f5a69717a1833c6e881097ba5d9a34e99c4c32d9243f71331c77fae98c5',
   'core library mcp-abap://guide/clients/codex':
@@ -129,7 +129,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'core library mcp-abap://guide/tools/runtime-trace':
     'ec16ca4259565f47d67c785603cab9b09a5f9691101463107ab27592f670626e',
   'core library mcp-abap://guide/tools/scripts-resources':
-    '2e0979b9dd03bea3c590dc7348dfae0ea5aab748e4f3790c0adc3a4df69c7f16',
+    '8f6da08881e4be0f87965e0734542cd1bc04b1c78f368b6757a21d6da58ef9e9',
   'core library mcp-abap://guide/usecase/analytics/understand-development':
     '40fa45cdb147bd781c62d65d41aaf5ac11336eca22dbf6b51a3d54caa270bb53',
   'core library mcp-abap://guide/usecase/analytics/change-impact':
@@ -155,7 +155,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'core library mcp-abap://guide/usecase/support/trace-profile':
     'b755c2f9ea644a42a6167083361fb8db14d2b4dc4a82c8fe18b8bdc58e0a2ba9',
   'core library mcp-abap://guide/usecase/support/script-generation':
-    '73b367a6384b5347a3bbb1bdebe0546717664a575845ea56b01bad91d3936979',
+    'd9fdf0268129d8ac05349d329710ca53289f362be2ff4e631028cbc19eb96a83',
   'core library mcp-abap://guide/workaround/helper-class':
     'e360c3169b022098d1026fe68bd15b7fcc9d0901fdb6ba5edd705ad6d63b2eab',
   'core library mcp-abap://guide/workaround/run-sequence':
@@ -177,7 +177,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'core alone mcp-abap://guide/index':
     '3624e74b393b2bcf76aa860a96959a28907ff700b42a638f10eedc0ac8e50277',
   'core alone mcp-abap://guide/scripts':
-    'c80158afcebb3b75f79b8c199e02a1960c028e5c1ed7a42a106fae8793a403ea',
+    '77141ce12d78fa5ec3490ee96bf82e6922b94e1a216f52bb5fc2f3a29c93a00f',
   'core alone mcp-abap://guide/tool-search':
     'fec35f5a69717a1833c6e881097ba5d9a34e99c4c32d9243f71331c77fae98c5',
   'core alone mcp-abap://guide/clients/codex':
@@ -209,7 +209,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'core alone mcp-abap://guide/tools/runtime-trace':
     'ec16ca4259565f47d67c785603cab9b09a5f9691101463107ab27592f670626e',
   'core alone mcp-abap://guide/tools/scripts-resources':
-    '2e0979b9dd03bea3c590dc7348dfae0ea5aab748e4f3790c0adc3a4df69c7f16',
+    '8f6da08881e4be0f87965e0734542cd1bc04b1c78f368b6757a21d6da58ef9e9',
   'core alone mcp-abap://guide/usecase/analytics/understand-development':
     '081e9a193a8adf20014acd9276f6f61fc088f7da7d6ee229d4bc77ff23cfd5d4',
   'core alone mcp-abap://guide/usecase/analytics/change-impact':
@@ -235,7 +235,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'core alone mcp-abap://guide/usecase/support/trace-profile':
     'b755c2f9ea644a42a6167083361fb8db14d2b4dc4a82c8fe18b8bdc58e0a2ba9',
   'core alone mcp-abap://guide/usecase/support/script-generation':
-    '863523047ab18531364a863aefc638d2fee7a9097c3080453adf93804ce3bc38',
+    'a3d06c21e1afcc847eb1e9b0ed2c5b6cfd4d086e4ff37c0703dc62147f69b1d8',
   'core alone mcp-abap://guide/workaround/helper-class':
     'f2d03c5bbe3bf0eac2037dba62817b411e322e21ef67348b6f4afeb56c7ba354',
   'core alone mcp-abap://guide/workaround/run-sequence':
@@ -257,7 +257,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'core-ro library mcp-abap://guide/index':
     '06738458af0a49eeb15acfe70d46a5d9ad875455fbe07342538a878553f57f50',
   'core-ro library mcp-abap://guide/scripts':
-    '44225828c1bad33d0fb5805d6af1da04cb9d83307fe8693a13c51096af7ed9b7',
+    'b925189f863f0c722ce564224daf93e69270dea127e28b54604c66e344d0c108',
   'core-ro library mcp-abap://guide/tool-search':
     '250be4cac458403685d522d646fc2e07d9c1f254bab26253551a6ab33a880cac',
   'core-ro library mcp-abap://guide/clients/codex':
@@ -289,7 +289,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'core-ro library mcp-abap://guide/tools/runtime-trace':
     '4a6390b4b7867d179686481f1e739f9c7ba5e9761bedb6bfa183c88299a41679',
   'core-ro library mcp-abap://guide/tools/scripts-resources':
-    '1d46a193ba6828d0425737d51b9aed8d1ce3a01b178208c6f8f5b71bba37d4de',
+    '225adaeb09daf502e447179cd84ec06034ff92c65e8fa8970e558cd5799687b3',
   'core-ro library mcp-abap://guide/usecase/analytics/understand-development':
     '40fa45cdb147bd781c62d65d41aaf5ac11336eca22dbf6b51a3d54caa270bb53',
   'core-ro library mcp-abap://guide/usecase/analytics/change-impact':
@@ -305,11 +305,11 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'core-ro library mcp-abap://guide/usecase/support/diagnose-incident':
     '8209b9ac17f116434d57d2ff0d121b20c2411dfc8e019e3d600f3c36ab9254fe',
   'core-ro library mcp-abap://guide/usecase/support/script-generation':
-    '73b367a6384b5347a3bbb1bdebe0546717664a575845ea56b01bad91d3936979',
+    'd9fdf0268129d8ac05349d329710ca53289f362be2ff4e631028cbc19eb96a83',
   'core-ro alone mcp-abap://guide/index':
     'ad8e37abb0248dd2f24672f421c4311ef5f395d1992d5fb8aec04de285b13d89',
   'core-ro alone mcp-abap://guide/scripts':
-    'c6f15e49a2e76aca9b3a19cc9d180da227c9e44ae4d19171ed69500b6ba00517',
+    '1051c8c3af415a69a9f7e1cb5253101012d5dbe4b075172f0aa9698563939680',
   'core-ro alone mcp-abap://guide/tool-search':
     '250be4cac458403685d522d646fc2e07d9c1f254bab26253551a6ab33a880cac',
   'core-ro alone mcp-abap://guide/clients/codex':
@@ -341,7 +341,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'core-ro alone mcp-abap://guide/tools/runtime-trace':
     '4a6390b4b7867d179686481f1e739f9c7ba5e9761bedb6bfa183c88299a41679',
   'core-ro alone mcp-abap://guide/tools/scripts-resources':
-    '1d46a193ba6828d0425737d51b9aed8d1ce3a01b178208c6f8f5b71bba37d4de',
+    '225adaeb09daf502e447179cd84ec06034ff92c65e8fa8970e558cd5799687b3',
   'core-ro alone mcp-abap://guide/usecase/analytics/understand-development':
     '081e9a193a8adf20014acd9276f6f61fc088f7da7d6ee229d4bc77ff23cfd5d4',
   'core-ro alone mcp-abap://guide/usecase/analytics/change-impact':
@@ -357,11 +357,11 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'core-ro alone mcp-abap://guide/usecase/support/diagnose-incident':
     'bb4aaa626a6ccc3b9d00898fc49dabea47a206da83f06d2b142f0b4a656f130f',
   'core-ro alone mcp-abap://guide/usecase/support/script-generation':
-    '863523047ab18531364a863aefc638d2fee7a9097c3080453adf93804ce3bc38',
+    'a3d06c21e1afcc847eb1e9b0ed2c5b6cfd4d086e4ff37c0703dc62147f69b1d8',
   'compact library mcp-abap://guide/index':
     '87acb3b82299a2c38a8ac30ee802fea8614706b976db2900c07863c88b97167e',
   'compact library mcp-abap://guide/scripts':
-    '735682d87330787be2aa9e7bc93bb29e81b26d6e3817675712d1cc17818e2399',
+    '78f700718299623ecf7f1066ea558fd1b82039cdd0b1ef2991bc6ecb7097a853',
   'compact library mcp-abap://guide/tool-search':
     '7550f8f15a4e8d9df37a3ce47d1dc971850bdb9a099f92be3cc8d991b705c973',
   'compact library mcp-abap://guide/clients/codex':
@@ -393,7 +393,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'compact library mcp-abap://guide/tools/runtime-trace':
     '42aea19a3c6acdd2e252bb4c3c0285805f7a6281cec96266a213f72237584841',
   'compact library mcp-abap://guide/tools/scripts-resources':
-    'd84594db10ce58ac769afbe641bfef03616d1f9e6115ae1add05c063f1bf84e8',
+    'd63f191525d5f000326633ceda3c26e162922f37e85b712b640ab18767b0cb45',
   'compact library mcp-abap://guide/usecase/analytics/understand-development':
     'b70828b4de1aadc43c2c05cfd5249a02da8e3c3f307c7d04803aae1b9b78cd90',
   'compact library mcp-abap://guide/usecase/analytics/change-impact':
@@ -419,7 +419,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'compact library mcp-abap://guide/usecase/support/trace-profile':
     '15dc396b3d987b749f4d3369ddffb5413a4b289669fe20cfc6e4174b95a677d2',
   'compact library mcp-abap://guide/usecase/support/script-generation':
-    '6a8bcd90201671e1db82e41298e90b70eb7a696feb7ecc1a614b5cad939ad420',
+    '0600c3dd86c014a541e0a15ceed5e92c1a3cb6d8ce702eb079c7448192a25045',
   'compact library mcp-abap://guide/workaround/helper-class':
     '92c9f24047f6f46f6b0d22d620cbc13556b0bf3030038bd42da3cbc80864949b',
   'compact library mcp-abap://guide/workaround/run-sequence':
@@ -441,7 +441,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'compact alone mcp-abap://guide/index':
     '3624e74b393b2bcf76aa860a96959a28907ff700b42a638f10eedc0ac8e50277',
   'compact alone mcp-abap://guide/scripts':
-    '4f7869d0e6f02b8a3f8a9343d3626bda7615c5d658ec461a121639c3d13bbe81',
+    '3573ba732456a37a2af7f0fe7a4ecdbdaafcb77903102bdfbe452b0136d7402a',
   'compact alone mcp-abap://guide/tool-search':
     '7550f8f15a4e8d9df37a3ce47d1dc971850bdb9a099f92be3cc8d991b705c973',
   'compact alone mcp-abap://guide/clients/codex':
@@ -473,7 +473,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'compact alone mcp-abap://guide/tools/runtime-trace':
     '42aea19a3c6acdd2e252bb4c3c0285805f7a6281cec96266a213f72237584841',
   'compact alone mcp-abap://guide/tools/scripts-resources':
-    'd84594db10ce58ac769afbe641bfef03616d1f9e6115ae1add05c063f1bf84e8',
+    'd63f191525d5f000326633ceda3c26e162922f37e85b712b640ab18767b0cb45',
   'compact alone mcp-abap://guide/usecase/analytics/understand-development':
     '5ae470bf0ce7c88cf5fa59c2d42edbccc652402a92b27e35ed4bf003b4c84d41',
   'compact alone mcp-abap://guide/usecase/analytics/change-impact':
@@ -499,7 +499,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'compact alone mcp-abap://guide/usecase/support/trace-profile':
     '15dc396b3d987b749f4d3369ddffb5413a4b289669fe20cfc6e4174b95a677d2',
   'compact alone mcp-abap://guide/usecase/support/script-generation':
-    'c12166fd70a62ae913c903672c847128723bbaa7d264b526370f7bbdcadbe154',
+    '2a114956f0abe3802708a04122b497a8fd2324a35478a1b3c8253b1a14702659',
   'compact alone mcp-abap://guide/workaround/helper-class':
     '8e2d23721caf49317612d781ea139b03c43a160136f3ed291820801929a8b57a',
   'compact alone mcp-abap://guide/workaround/run-sequence':
@@ -521,7 +521,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'compact-ro library mcp-abap://guide/index':
     '941c300d808c68563f8e39ff37175bb7a8a4678d41bbaca7cc337289b162224d',
   'compact-ro library mcp-abap://guide/scripts':
-    'd7040b56a113be8bf56e4a76cb04864f7e846128397564a070e254201531f6ba',
+    'eb9ca4cc57721b375ea8424ac0c812aad5e68583106fd167ff3df14906923c26',
   'compact-ro library mcp-abap://guide/tool-search':
     '8c6b8faf4d06170c49b738f8ac947c4c9bb9042d763525f12467d29f2f4d5047',
   'compact-ro library mcp-abap://guide/clients/codex':
@@ -551,7 +551,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'compact-ro library mcp-abap://guide/tools/runtime-trace':
     '69eb0605088622331fb3b221b7150524be763fbeb9f9b713c8f0d2e6a87e373b',
   'compact-ro library mcp-abap://guide/tools/scripts-resources':
-    '90d41bd69c1933640a513ba9e803a410ad17b273a42b01200ede8da350ea5085',
+    '19b83f07db6851f3989b4fa251f1aaf3e7e806a0e1ae2bbfc36092b11098cff1',
   'compact-ro library mcp-abap://guide/usecase/analytics/understand-development':
     'b70828b4de1aadc43c2c05cfd5249a02da8e3c3f307c7d04803aae1b9b78cd90',
   'compact-ro library mcp-abap://guide/usecase/analytics/change-impact':
@@ -567,11 +567,11 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'compact-ro library mcp-abap://guide/usecase/support/diagnose-incident':
     'b749ff731072a96a7b3d9249c17d63bcb52067d16e0b1ca815cee084fda358aa',
   'compact-ro library mcp-abap://guide/usecase/support/script-generation':
-    '6a8bcd90201671e1db82e41298e90b70eb7a696feb7ecc1a614b5cad939ad420',
+    '0600c3dd86c014a541e0a15ceed5e92c1a3cb6d8ce702eb079c7448192a25045',
   'compact-ro alone mcp-abap://guide/index':
     'dad748ca6a605115f3acfdcaef6896d0dbe43d9825711c7e6f1a2c9a3b56b4c0',
   'compact-ro alone mcp-abap://guide/scripts':
-    'f8b008567bfc95143afecc50818faf5e21a9a3ea0703096e77a19f0b184a5888',
+    'd95c886b4cc5abc600455e4c46d9637076a2e535f3a22f28f1afa5aeb0094020',
   'compact-ro alone mcp-abap://guide/tool-search':
     '8c6b8faf4d06170c49b738f8ac947c4c9bb9042d763525f12467d29f2f4d5047',
   'compact-ro alone mcp-abap://guide/clients/codex':
@@ -601,7 +601,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'compact-ro alone mcp-abap://guide/tools/runtime-trace':
     '69eb0605088622331fb3b221b7150524be763fbeb9f9b713c8f0d2e6a87e373b',
   'compact-ro alone mcp-abap://guide/tools/scripts-resources':
-    '90d41bd69c1933640a513ba9e803a410ad17b273a42b01200ede8da350ea5085',
+    '19b83f07db6851f3989b4fa251f1aaf3e7e806a0e1ae2bbfc36092b11098cff1',
   'compact-ro alone mcp-abap://guide/usecase/analytics/understand-development':
     '5ae470bf0ce7c88cf5fa59c2d42edbccc652402a92b27e35ed4bf003b4c84d41',
   'compact-ro alone mcp-abap://guide/usecase/analytics/change-impact':
@@ -617,11 +617,11 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'compact-ro alone mcp-abap://guide/usecase/support/diagnose-incident':
     '62f2fa5909fcefb3951903c6a47300ef42fc75cfa33d4d1b4b4cd81508140b3b',
   'compact-ro alone mcp-abap://guide/usecase/support/script-generation':
-    'c12166fd70a62ae913c903672c847128723bbaa7d264b526370f7bbdcadbe154',
+    '2a114956f0abe3802708a04122b497a8fd2324a35478a1b3c8253b1a14702659',
   'tiny library mcp-abap://guide/index':
     '01eec2fb2d3eca1df1d4a3db6d83763ee6d08600d6926565ade132c4442c5455',
   'tiny library mcp-abap://guide/scripts':
-    '2450b65bb3bfcf93453fd3b11dce0ea5c8cedc91cd273f8b85c1ce128c87d801',
+    'cb0212df0edf1054b6a76f2eee0fe0ffdb56b2bf0a224751bdfb6586d32f6c89',
   'tiny library mcp-abap://guide/tool-search':
     'f4063457c97571fd0fc62c04554ffff2a4b664058825230e1a0bc2946d13917e',
   'tiny library mcp-abap://guide/clients/codex':
@@ -653,7 +653,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny library mcp-abap://guide/tools/runtime-trace':
     'a1d6a7edb577ae6968adb8dc0fb1bea8fc790da75cd70f26ec4ae67ddea4902b',
   'tiny library mcp-abap://guide/tools/scripts-resources':
-    '48e2e6ef15e69cb4ecded12f79d06fdfd18ed0133985d65dda0476f2d89a2404',
+    '1bbfae1dc48c5a955a803ae4fbc2012a10965457623b24abf46471972c9a6906',
   'tiny library mcp-abap://guide/usecase/analytics/understand-development':
     'cc7a287b921a4c8f3dbdc294f619ab671458866a22b2232006ff632b55ab4758',
   'tiny library mcp-abap://guide/usecase/analytics/change-impact':
@@ -679,7 +679,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny library mcp-abap://guide/usecase/support/trace-profile':
     '2fd9f8bb1fc9f208823931c1e6951d831489cd0313eb3fdbe344dba192fa8dc6',
   'tiny library mcp-abap://guide/usecase/support/script-generation':
-    '73b367a6384b5347a3bbb1bdebe0546717664a575845ea56b01bad91d3936979',
+    'd9fdf0268129d8ac05349d329710ca53289f362be2ff4e631028cbc19eb96a83',
   'tiny library mcp-abap://guide/workaround/helper-class':
     '07f22b8451555c5b137a60248409e54c0b56cafdbb2b2736f879ea9ff2b4536b',
   'tiny library mcp-abap://guide/workaround/run-sequence':
@@ -1297,7 +1297,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny alone mcp-abap://guide/index':
     '51b01497a171bd6606052b4295940cfd4bea491f893b96a6d64c169263037435',
   'tiny alone mcp-abap://guide/scripts':
-    'c80158afcebb3b75f79b8c199e02a1960c028e5c1ed7a42a106fae8793a403ea',
+    '77141ce12d78fa5ec3490ee96bf82e6922b94e1a216f52bb5fc2f3a29c93a00f',
   'tiny alone mcp-abap://guide/tool-search':
     'f4063457c97571fd0fc62c04554ffff2a4b664058825230e1a0bc2946d13917e',
   'tiny alone mcp-abap://guide/clients/codex':
@@ -1329,7 +1329,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny alone mcp-abap://guide/tools/runtime-trace':
     'a1d6a7edb577ae6968adb8dc0fb1bea8fc790da75cd70f26ec4ae67ddea4902b',
   'tiny alone mcp-abap://guide/tools/scripts-resources':
-    '48e2e6ef15e69cb4ecded12f79d06fdfd18ed0133985d65dda0476f2d89a2404',
+    '1bbfae1dc48c5a955a803ae4fbc2012a10965457623b24abf46471972c9a6906',
   'tiny alone mcp-abap://guide/usecase/analytics/understand-development':
     '42af3f1452b05434d9befa857391c98a2b4bcb9b992c1af947002a7ca9f670a4',
   'tiny alone mcp-abap://guide/usecase/analytics/change-impact':
@@ -1355,7 +1355,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny alone mcp-abap://guide/usecase/support/trace-profile':
     '2fd9f8bb1fc9f208823931c1e6951d831489cd0313eb3fdbe344dba192fa8dc6',
   'tiny alone mcp-abap://guide/usecase/support/script-generation':
-    '863523047ab18531364a863aefc638d2fee7a9097c3080453adf93804ce3bc38',
+    'a3d06c21e1afcc847eb1e9b0ed2c5b6cfd4d086e4ff37c0703dc62147f69b1d8',
   'tiny alone mcp-abap://guide/workaround/helper-class':
     '030af41bb530547e7805057f4a40e289a1a3695a01a4a47c006afb6b6d0ee69c',
   'tiny alone mcp-abap://guide/workaround/run-sequence':
@@ -1973,7 +1973,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-ro library mcp-abap://guide/index':
     '0952aa83c56f515b1e28bd724087e2109b676555a46f89826f37132cfb7f0a66',
   'tiny-ro library mcp-abap://guide/scripts':
-    '44225828c1bad33d0fb5805d6af1da04cb9d83307fe8693a13c51096af7ed9b7',
+    'b925189f863f0c722ce564224daf93e69270dea127e28b54604c66e344d0c108',
   'tiny-ro library mcp-abap://guide/tool-search':
     'e3f84f1e36f09064c32d8ccefef0eb2b6b3cf795ae9b081abbdc624619cf9119',
   'tiny-ro library mcp-abap://guide/clients/codex':
@@ -2005,7 +2005,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-ro library mcp-abap://guide/tools/runtime-trace':
     '110f0c77fc74400c2169899174d090834cbf78a85641f1bb6eed674c7df2a69e',
   'tiny-ro library mcp-abap://guide/tools/scripts-resources':
-    '48e2e6ef15e69cb4ecded12f79d06fdfd18ed0133985d65dda0476f2d89a2404',
+    '1bbfae1dc48c5a955a803ae4fbc2012a10965457623b24abf46471972c9a6906',
   'tiny-ro library mcp-abap://guide/usecase/analytics/understand-development':
     'cc7a287b921a4c8f3dbdc294f619ab671458866a22b2232006ff632b55ab4758',
   'tiny-ro library mcp-abap://guide/usecase/analytics/change-impact':
@@ -2021,7 +2021,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-ro library mcp-abap://guide/usecase/support/diagnose-incident':
     'b0bfedad010384b6e18cc712c5cbcb64b87cc441475bebe3a380c40631868d7e',
   'tiny-ro library mcp-abap://guide/usecase/support/script-generation':
-    '73b367a6384b5347a3bbb1bdebe0546717664a575845ea56b01bad91d3936979',
+    'd9fdf0268129d8ac05349d329710ca53289f362be2ff4e631028cbc19eb96a83',
   'tiny-ro library mcp-abap://guide/tool/GetPackageContents':
     'f66e669e065cd51e9469665b4fc31f0f5414f55b7a45697f55b0b1fe7003510d',
   'tiny-ro library mcp-abap://guide/tool/GetInclude':
@@ -2315,7 +2315,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-ro alone mcp-abap://guide/index':
     '2a78937c4f13fc1ae4b62e37f464cc6f8e87b98f7e4a736bb6086785cbe356e7',
   'tiny-ro alone mcp-abap://guide/scripts':
-    'c6f15e49a2e76aca9b3a19cc9d180da227c9e44ae4d19171ed69500b6ba00517',
+    '1051c8c3af415a69a9f7e1cb5253101012d5dbe4b075172f0aa9698563939680',
   'tiny-ro alone mcp-abap://guide/tool-search':
     'e3f84f1e36f09064c32d8ccefef0eb2b6b3cf795ae9b081abbdc624619cf9119',
   'tiny-ro alone mcp-abap://guide/clients/codex':
@@ -2347,7 +2347,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-ro alone mcp-abap://guide/tools/runtime-trace':
     '110f0c77fc74400c2169899174d090834cbf78a85641f1bb6eed674c7df2a69e',
   'tiny-ro alone mcp-abap://guide/tools/scripts-resources':
-    '48e2e6ef15e69cb4ecded12f79d06fdfd18ed0133985d65dda0476f2d89a2404',
+    '1bbfae1dc48c5a955a803ae4fbc2012a10965457623b24abf46471972c9a6906',
   'tiny-ro alone mcp-abap://guide/usecase/analytics/understand-development':
     '42af3f1452b05434d9befa857391c98a2b4bcb9b992c1af947002a7ca9f670a4',
   'tiny-ro alone mcp-abap://guide/usecase/analytics/change-impact':
@@ -2363,7 +2363,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-ro alone mcp-abap://guide/usecase/support/diagnose-incident':
     '165f9a71f415bece0cb62b87c28ccf0e7a55ad3f78db5917b98527301af1ca05',
   'tiny-ro alone mcp-abap://guide/usecase/support/script-generation':
-    '863523047ab18531364a863aefc638d2fee7a9097c3080453adf93804ce3bc38',
+    'a3d06c21e1afcc847eb1e9b0ed2c5b6cfd4d086e4ff37c0703dc62147f69b1d8',
   'tiny-ro alone mcp-abap://guide/tool/GetPackageContents':
     'f66e669e065cd51e9469665b4fc31f0f5414f55b7a45697f55b0b1fe7003510d',
   'tiny-ro alone mcp-abap://guide/tool/GetInclude':
@@ -2657,7 +2657,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http library mcp-abap://guide/index':
     '01eec2fb2d3eca1df1d4a3db6d83763ee6d08600d6926565ade132c4442c5455',
   'tiny-http library mcp-abap://guide/scripts':
-    '2450b65bb3bfcf93453fd3b11dce0ea5c8cedc91cd273f8b85c1ce128c87d801',
+    'cb0212df0edf1054b6a76f2eee0fe0ffdb56b2bf0a224751bdfb6586d32f6c89',
   'tiny-http library mcp-abap://guide/tool-search':
     'f4063457c97571fd0fc62c04554ffff2a4b664058825230e1a0bc2946d13917e',
   'tiny-http library mcp-abap://guide/clients/codex':
@@ -2689,7 +2689,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http library mcp-abap://guide/tools/runtime-trace':
     'a1d6a7edb577ae6968adb8dc0fb1bea8fc790da75cd70f26ec4ae67ddea4902b',
   'tiny-http library mcp-abap://guide/tools/scripts-resources':
-    '48e2e6ef15e69cb4ecded12f79d06fdfd18ed0133985d65dda0476f2d89a2404',
+    '1bbfae1dc48c5a955a803ae4fbc2012a10965457623b24abf46471972c9a6906',
   'tiny-http library mcp-abap://guide/usecase/analytics/understand-development':
     'cc7a287b921a4c8f3dbdc294f619ab671458866a22b2232006ff632b55ab4758',
   'tiny-http library mcp-abap://guide/usecase/analytics/change-impact':
@@ -2715,7 +2715,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http library mcp-abap://guide/usecase/support/trace-profile':
     '2fd9f8bb1fc9f208823931c1e6951d831489cd0313eb3fdbe344dba192fa8dc6',
   'tiny-http library mcp-abap://guide/usecase/support/script-generation':
-    '73b367a6384b5347a3bbb1bdebe0546717664a575845ea56b01bad91d3936979',
+    'd9fdf0268129d8ac05349d329710ca53289f362be2ff4e631028cbc19eb96a83',
   'tiny-http library mcp-abap://guide/workaround/helper-class':
     '07f22b8451555c5b137a60248409e54c0b56cafdbb2b2736f879ea9ff2b4536b',
   'tiny-http library mcp-abap://guide/workaround/run-sequence':
@@ -3333,7 +3333,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http alone mcp-abap://guide/index':
     '51b01497a171bd6606052b4295940cfd4bea491f893b96a6d64c169263037435',
   'tiny-http alone mcp-abap://guide/scripts':
-    'c80158afcebb3b75f79b8c199e02a1960c028e5c1ed7a42a106fae8793a403ea',
+    '77141ce12d78fa5ec3490ee96bf82e6922b94e1a216f52bb5fc2f3a29c93a00f',
   'tiny-http alone mcp-abap://guide/tool-search':
     'f4063457c97571fd0fc62c04554ffff2a4b664058825230e1a0bc2946d13917e',
   'tiny-http alone mcp-abap://guide/clients/codex':
@@ -3365,7 +3365,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http alone mcp-abap://guide/tools/runtime-trace':
     'a1d6a7edb577ae6968adb8dc0fb1bea8fc790da75cd70f26ec4ae67ddea4902b',
   'tiny-http alone mcp-abap://guide/tools/scripts-resources':
-    '48e2e6ef15e69cb4ecded12f79d06fdfd18ed0133985d65dda0476f2d89a2404',
+    '1bbfae1dc48c5a955a803ae4fbc2012a10965457623b24abf46471972c9a6906',
   'tiny-http alone mcp-abap://guide/usecase/analytics/understand-development':
     '42af3f1452b05434d9befa857391c98a2b4bcb9b992c1af947002a7ca9f670a4',
   'tiny-http alone mcp-abap://guide/usecase/analytics/change-impact':
@@ -3391,7 +3391,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http alone mcp-abap://guide/usecase/support/trace-profile':
     '2fd9f8bb1fc9f208823931c1e6951d831489cd0313eb3fdbe344dba192fa8dc6',
   'tiny-http alone mcp-abap://guide/usecase/support/script-generation':
-    '863523047ab18531364a863aefc638d2fee7a9097c3080453adf93804ce3bc38',
+    'a3d06c21e1afcc847eb1e9b0ed2c5b6cfd4d086e4ff37c0703dc62147f69b1d8',
   'tiny-http alone mcp-abap://guide/workaround/helper-class':
     '030af41bb530547e7805057f4a40e289a1a3695a01a4a47c006afb6b6d0ee69c',
   'tiny-http alone mcp-abap://guide/workaround/run-sequence':
@@ -4009,7 +4009,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http-ro library mcp-abap://guide/index':
     '0952aa83c56f515b1e28bd724087e2109b676555a46f89826f37132cfb7f0a66',
   'tiny-http-ro library mcp-abap://guide/scripts':
-    '44225828c1bad33d0fb5805d6af1da04cb9d83307fe8693a13c51096af7ed9b7',
+    'b925189f863f0c722ce564224daf93e69270dea127e28b54604c66e344d0c108',
   'tiny-http-ro library mcp-abap://guide/tool-search':
     'e3f84f1e36f09064c32d8ccefef0eb2b6b3cf795ae9b081abbdc624619cf9119',
   'tiny-http-ro library mcp-abap://guide/clients/codex':
@@ -4041,7 +4041,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http-ro library mcp-abap://guide/tools/runtime-trace':
     '110f0c77fc74400c2169899174d090834cbf78a85641f1bb6eed674c7df2a69e',
   'tiny-http-ro library mcp-abap://guide/tools/scripts-resources':
-    '48e2e6ef15e69cb4ecded12f79d06fdfd18ed0133985d65dda0476f2d89a2404',
+    '1bbfae1dc48c5a955a803ae4fbc2012a10965457623b24abf46471972c9a6906',
   'tiny-http-ro library mcp-abap://guide/usecase/analytics/understand-development':
     'cc7a287b921a4c8f3dbdc294f619ab671458866a22b2232006ff632b55ab4758',
   'tiny-http-ro library mcp-abap://guide/usecase/analytics/change-impact':
@@ -4057,7 +4057,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http-ro library mcp-abap://guide/usecase/support/diagnose-incident':
     'b0bfedad010384b6e18cc712c5cbcb64b87cc441475bebe3a380c40631868d7e',
   'tiny-http-ro library mcp-abap://guide/usecase/support/script-generation':
-    '73b367a6384b5347a3bbb1bdebe0546717664a575845ea56b01bad91d3936979',
+    'd9fdf0268129d8ac05349d329710ca53289f362be2ff4e631028cbc19eb96a83',
   'tiny-http-ro library mcp-abap://guide/tool/GetPackageContents':
     'f66e669e065cd51e9469665b4fc31f0f5414f55b7a45697f55b0b1fe7003510d',
   'tiny-http-ro library mcp-abap://guide/tool/GetInclude':
@@ -4351,7 +4351,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http-ro alone mcp-abap://guide/index':
     '2a78937c4f13fc1ae4b62e37f464cc6f8e87b98f7e4a736bb6086785cbe356e7',
   'tiny-http-ro alone mcp-abap://guide/scripts':
-    'c6f15e49a2e76aca9b3a19cc9d180da227c9e44ae4d19171ed69500b6ba00517',
+    '1051c8c3af415a69a9f7e1cb5253101012d5dbe4b075172f0aa9698563939680',
   'tiny-http-ro alone mcp-abap://guide/tool-search':
     'e3f84f1e36f09064c32d8ccefef0eb2b6b3cf795ae9b081abbdc624619cf9119',
   'tiny-http-ro alone mcp-abap://guide/clients/codex':
@@ -4383,7 +4383,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http-ro alone mcp-abap://guide/tools/runtime-trace':
     '110f0c77fc74400c2169899174d090834cbf78a85641f1bb6eed674c7df2a69e',
   'tiny-http-ro alone mcp-abap://guide/tools/scripts-resources':
-    '48e2e6ef15e69cb4ecded12f79d06fdfd18ed0133985d65dda0476f2d89a2404',
+    '1bbfae1dc48c5a955a803ae4fbc2012a10965457623b24abf46471972c9a6906',
   'tiny-http-ro alone mcp-abap://guide/usecase/analytics/understand-development':
     '42af3f1452b05434d9befa857391c98a2b4bcb9b992c1af947002a7ca9f670a4',
   'tiny-http-ro alone mcp-abap://guide/usecase/analytics/change-impact':
@@ -4399,7 +4399,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http-ro alone mcp-abap://guide/usecase/support/diagnose-incident':
     '165f9a71f415bece0cb62b87c28ccf0e7a55ad3f78db5917b98527301af1ca05',
   'tiny-http-ro alone mcp-abap://guide/usecase/support/script-generation':
-    '863523047ab18531364a863aefc638d2fee7a9097c3080453adf93804ce3bc38',
+    'a3d06c21e1afcc847eb1e9b0ed2c5b6cfd4d086e4ff37c0703dc62147f69b1d8',
   'tiny-http-ro alone mcp-abap://guide/tool/GetPackageContents':
     'f66e669e065cd51e9469665b4fc31f0f5414f55b7a45697f55b0b1fe7003510d',
   'tiny-http-ro alone mcp-abap://guide/tool/GetInclude':

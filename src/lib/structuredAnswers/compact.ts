@@ -10,13 +10,19 @@ import type { ToolArgs } from '../handlers/interfaces';
 import { isJsonObject } from '../json';
 import type { ToolResultLike } from '../toolResult';
 import {
+  GetProgramMainSchema,
+  ListClassMethodsSchema,
+  ListProgramEventsSchema,
+  ListProgramFormsSchema,
+} from './granular';
+import {
   NodeStructureSchema,
   PackageContentsSchema,
   SearchObjectSchema,
   WhereUsedSchema,
 } from './listings';
 import { GetObjectOutlineSchema } from './outlines';
-import { answerEnvelope } from './schemas';
+import { answerEnvelope, ErrorArm } from './schemas';
 import { GetClassSchema, GetSourcePartSchema, GetTableSchema } from './sources';
 
 /** Each operation is the actual dispatch route, not the returned ADT type. */
@@ -187,6 +193,17 @@ export function compactPartialOutputSchema(codes: readonly AdtTypeCode[]) {
       ]),
     );
   }
+  // A unit by name (`read`) answers as GetSourcePart answers one part, a
+  // program's main source as GetProgramMain; a list as its List tool.
+  const [unit] = GetSourcePartSchema.shape.answer.options;
+  const [main] = GetProgramMainSchema.shape.answer.options;
+  arms.push(...operationArms('read', [unit, main, ErrorArm]));
+  const lists = [
+    ListClassMethodsSchema,
+    ListProgramEventsSchema,
+    ListProgramFormsSchema,
+  ].map((schema) => schema.shape.answer.options[0]);
+  arms.push(...operationArms('list', [...lists, ErrorArm]));
   const outlineCodes = codes.filter((code) => code !== 'FUGR/FF');
   if (outlineCodes.length > 0) {
     const [, , , kinds, parts, index, error] =

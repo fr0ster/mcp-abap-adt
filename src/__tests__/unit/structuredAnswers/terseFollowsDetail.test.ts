@@ -317,6 +317,49 @@ const SIZE_CASES: Readonly<Record<string, readonly SizeCall[]>> = {
       context: worldOf,
     },
   ],
+  // The granular reads: a list's or a unit's text is its structured answer.
+  ListClassMethods: [
+    { args: { class_name: 'ZMCP_D1_276D_CL' }, context: worldOf },
+  ],
+  GetClassDefinition: [
+    { args: { class_name: 'ZMCP_D1_276D_CL' }, context: worldOf },
+  ],
+  GetMethodSignature: [
+    {
+      args: { class_name: 'ZMCP_D1_276D_CL', method_name: 'PUB' },
+      context: worldOf,
+    },
+  ],
+  GetMethodBody: [
+    {
+      args: { class_name: 'ZMCP_D1_276D_CL', method_name: 'PUB' },
+      context: worldOf,
+    },
+  ],
+  GetProgramMain: [{ args: { program_name: 'zprog' }, context: worldOf }],
+  ListProgramEvents: [{ args: { program_name: 'zprog' }, context: worldOf }],
+  ListProgramForms: [{ args: { program_name: 'zprog' }, context: worldOf }],
+  GetEventBody: [
+    {
+      args: { program_name: 'zprog', event_name: 'GET PERNR' },
+      context: worldOf,
+    },
+  ],
+  GetFormBody: [
+    { args: { program_name: 'zprog', form_name: 'CALC' }, context: worldOf },
+  ],
+  GetFunctionModuleSignature: [
+    {
+      args: { function_module_name: 'z_fg_run', function_group_name: 'zfg' },
+      context: worldOf,
+    },
+  ],
+  GetFunctionModuleBody: [
+    {
+      args: { function_module_name: 'z_fg_run', function_group_name: 'zfg' },
+      context: worldOf,
+    },
+  ],
   GetTable: sourceReads({ table_name: 'OBJECT' }),
   GetClass: sourceReads({ class_name: 'OBJECT' }),
   GetObjectsByType: [
@@ -364,6 +407,19 @@ const SIZE_CASES: Readonly<Record<string, readonly SizeCall[]>> = {
       args: { object_type: 'PROGRAM', object_name: 'zprog', view },
       context: worldOf,
     })),
+    {
+      args: {
+        object_type: 'PROGRAM',
+        object_name: 'zprog',
+        read: 'FORM_BODY',
+        name: 'CALC',
+      },
+      context: worldOf,
+    },
+    {
+      args: { object_type: 'PROGRAM', object_name: 'zprog', list: 'EVENTS' },
+      context: worldOf,
+    },
   ],
 };
 

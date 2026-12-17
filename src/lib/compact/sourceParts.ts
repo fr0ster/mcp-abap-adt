@@ -49,6 +49,56 @@ export const COMPACT_SOURCE_PART_CODES: ReadonlyMap<
   ]),
 );
 
+/**
+ * The units `HandlerGetPartial` reads by name (`read`, the granular reads):
+ * the server builds the address. Each is of the types named, with `name`
+ * the unit's (`required`), none (`none`: the object is the unit), or the
+ * module's on a function group (`group`).
+ */
+export const PARTIAL_READS = {
+  CLASS_DEFINITION: { types: ['CLASS'], name: 'none' },
+  METHOD_DEFINITION: { types: ['CLASS'], name: 'required' },
+  METHOD_BODY: { types: ['CLASS'], name: 'required' },
+  MAIN_PROGRAM: { types: ['PROGRAM'], name: 'none' },
+  EVENT_BODY: { types: ['PROGRAM'], name: 'required' },
+  FORM_BODY: { types: ['PROGRAM'], name: 'required' },
+  FUNCTION_MODULE_SIGNATURE: {
+    types: ['FUNCTION_MODULE', 'FUNCTION_GROUP'],
+    name: 'group',
+  },
+  FUNCTION_MODULE_BODY: {
+    types: ['FUNCTION_MODULE', 'FUNCTION_GROUP'],
+    name: 'group',
+  },
+} as const satisfies Record<
+  string,
+  {
+    types: readonly (typeof COMPACT_PARTIAL_TYPES)[number][];
+    name: 'required' | 'none' | 'group';
+  }
+>;
+export type PartialRead = keyof typeof PARTIAL_READS;
+
+/** The units `HandlerGetPartial` lists (`list`): names with their include and lines. */
+export const PARTIAL_LISTS = {
+  METHODS: 'CLASS',
+  EVENTS: 'PROGRAM',
+  FORMS: 'PROGRAM',
+} as const satisfies Record<string, (typeof COMPACT_PARTIAL_TYPES)[number]>;
+export type PartialList = keyof typeof PARTIAL_LISTS;
+
+/** The reads that take no range: a declaration is read whole. */
+const WHOLE_READS: readonly PartialRead[] = [
+  'METHOD_DEFINITION',
+  'FUNCTION_MODULE_SIGNATURE',
+];
+
+function keysOf<K extends string>(record: Readonly<Record<K, unknown>>): K[] {
+  const keys: K[] = [];
+  for (const key in record) keys.push(key);
+  return keys;
+}
+
 /** Each type's reads as action and object pairs (owner): its outline, then its elements. */
 const PARTIAL_PAIRS: {
   readonly [K in (typeof COMPACT_PARTIAL_TYPES)[number]]: readonly string[];
@@ -56,6 +106,7 @@ const PARTIAL_PAIRS: {
   CLASS: [
     'reads the structure of a class: its interfaces, attributes, methods, events, types, macros and local classes',
     'reads chosen methods and other elements of a class',
+    'lists the methods of a class and reads its definition or one method by name',
   ],
   INTERFACE: [
     'reads the structure of an interface: its types, attributes, methods and events',
@@ -64,6 +115,7 @@ const PARTIAL_PAIRS: {
   PROGRAM: [
     'reads the structure of a program: its includes, data, types, forms, events, local classes, macros and screens',
     'reads chosen forms and other elements of a program',
+    'lists the events or forms of a program and reads its main source or one event or form by name',
   ],
   INCLUDE: [
     'reads the structure of the program or function group an include belongs to',
@@ -75,6 +127,7 @@ const PARTIAL_PAIRS: {
   ],
   FUNCTION_MODULE: [
     'reads the source code of a function module or a chosen range of it',
+    'reads the parameter interface of a function module',
   ],
 };
 
@@ -129,6 +182,122 @@ export function partialOutlineViewOf(
   );
 }
 
+/** What a read is of, in words: its types, a function group's module named. */
+function readOf(read: PartialRead, kept: readonly string[]): string {
+  const types = PARTIAL_READS[read].types.filter((type) => kept.includes(type));
+  return types
+    .map((type) =>
+      type === 'FUNCTION_GROUP' ? `${type} with name the module` : type,
+    )
+    .join(' or ');
+}
+
+/**
+ * The granular fields of `HandlerGetPartial` for the types `kept`: a unit by
+ * name (`read`), or a list of unit names (`list`), each offering only the
+ * values of a kept type and naming only kept types (where none is left, its
+ * enum is empty and its words say so).
+ */
+function granularFields(kept: readonly string[]) {
+  const reads = keysOf(PARTIAL_READS).filter(
+    (read) => readOf(read, kept) !== '',
+  );
+  const lists = keysOf(PARTIAL_LISTS).filter((list) =>
+    kept.includes(PARTIAL_LISTS[list]),
+  );
+  const named = reads.filter((read) => PARTIAL_READS[read].name !== 'none');
+  return {
+    read: z
+      .enum(reads)
+      .optional()
+      .describe(
+        reads.length === 0
+          ? 'One unit by name; the types served have none.'
+          : `One unit by name instead of targets: ${reads.map((read) => `${read} of a ${readOf(read, kept)}`).join('; ')}. With it start_line and end_line are include lines, as list gives them.`,
+      ),
+    name: nonBlankText('name must not be blank').describe(
+      named.length === 0
+        ? "With read: the unit's name."
+        : `With read ${named.join(', ')}: the unit's name.`,
+    ),
+    occurrence: z
+      .number()
+      .int()
+      .min(1)
+      .optional()
+      .describe(
+        'With an event read: which block of a repeated event name in its include, from 1, as list gives it.',
+      ),
+    list: z
+      .enum(lists)
+      .optional()
+      .describe(
+        lists.length === 0
+          ? 'Unit names; the types served have none.'
+          : `Unit names with their include and first and last line: ${lists.map((list) => `${list} of a ${PARTIAL_LISTS[list]}`).join('; ')}.`,
+      ),
+  };
+}
+
+/** What a call of `HandlerGetPartial` with `read` or `list` must not combine, in words; nothing when it combines nothing it must not. */
+function granularRefusals(args: {
+  object_type: string;
+  read?: PartialRead | undefined;
+  list?: PartialList | undefined;
+  name?: string | undefined;
+  occurrence?: number | undefined;
+  start_line?: number | undefined;
+  end_line?: number | undefined;
+}): [string, string][] {
+  const refusals: [string, string][] = [];
+  const { read, list } = args;
+  if (read !== undefined && list !== undefined)
+    refusals.push(['read and list cannot be used together', 'read']);
+  if (list !== undefined) {
+    if (args.object_type !== PARTIAL_LISTS[list])
+      refusals.push([
+        `list ${list} is of a ${PARTIAL_LISTS[list]}`,
+        'object_type',
+      ]);
+    if (
+      args.name !== undefined ||
+      args.occurrence !== undefined ||
+      args.start_line !== undefined ||
+      args.end_line !== undefined
+    )
+      refusals.push(['list takes no name, occurrence or line range', 'list']);
+  }
+  if (read !== undefined) {
+    const row = PARTIAL_READS[read];
+    const types: readonly string[] = row.types;
+    if (!types.includes(args.object_type))
+      refusals.push([
+        `read ${read} is of a ${types.join(' or a ')}`,
+        'object_type',
+      ]);
+    const named =
+      row.name === 'required' ||
+      (row.name === 'group' && args.object_type === 'FUNCTION_GROUP');
+    if (named && args.name === undefined)
+      refusals.push([`read ${read} needs name`, 'name']);
+    if (!named && args.name !== undefined)
+      refusals.push([`read ${read} takes no name`, 'name']);
+    if (args.occurrence !== undefined && read !== 'EVENT_BODY')
+      refusals.push(['occurrence applies to read EVENT_BODY', 'occurrence']);
+    if (
+      WHOLE_READS.includes(read) &&
+      (args.start_line !== undefined || args.end_line !== undefined)
+    )
+      refusals.push([`read ${read} takes no line range`, 'start_line']);
+  }
+  if (
+    read === undefined &&
+    (args.name !== undefined || args.occurrence !== undefined)
+  )
+    refusals.push(['name and occurrence apply to read', 'name']);
+  return refusals;
+}
+
 export function handlerGetPartialDefinitionFor(
   values: readonly string[] = COMPACT_PARTIAL_TYPES,
 ) {
@@ -157,10 +326,30 @@ export function handlerGetPartialDefinitionFor(
       start_line: SOURCE_PART_SHAPE.start_line,
       end_line: SOURCE_PART_SHAPE.end_line,
       ...partialOutlineFields,
+      ...granularFields(
+        COMPACT_PARTIAL_TYPES.filter((type) => values.includes(type)),
+      ),
     })
     .superRefine((args, ctx) => {
       const refuse = (message: string, field: string) =>
         ctx.addIssue({ code: 'custom', message, path: [field] });
+      const { read, list } = args;
+      for (const [message, field] of granularRefusals(args))
+        refuse(message, field);
+      if (read !== undefined || list !== undefined) {
+        if (
+          args.targets !== undefined ||
+          args.view !== undefined ||
+          hasFilters(args) ||
+          args.limit !== undefined ||
+          args.offset !== undefined
+        )
+          refuse(
+            'read and list take no targets, view, filters or pagination',
+            read === undefined ? 'list' : 'read',
+          );
+        return;
+      }
       if (args.targets !== undefined) {
         if (
           args.view !== undefined ||

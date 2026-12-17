@@ -84,6 +84,7 @@ function readUnit(
         program_name: args.object_name,
         event_name: nameOf(args),
         occurrence: args.occurrence,
+        include: args.include,
         ...range,
       });
     case 'FORM_BODY':

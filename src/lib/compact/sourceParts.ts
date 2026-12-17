@@ -127,7 +127,7 @@ const PARTIAL_PAIRS: {
   ],
   FUNCTION_MODULE: [
     'reads the source code of a function module or a chosen range of it',
-    'reads the parameter interface of a function module',
+    'reads the parameters of a function module',
   ],
 };
 
@@ -228,6 +228,12 @@ function granularFields(kept: readonly string[]) {
       .describe(
         'With an event read: which block of a repeated event name in its include, from 1, as list gives it.',
       ),
+    include: z
+      .string()
+      .optional()
+      .describe(
+        'With an event read: the include list names the event under, for a name found in several includes.',
+      ),
     list: z
       .enum(lists)
       .optional()
@@ -246,6 +252,7 @@ function granularRefusals(args: {
   list?: PartialList | undefined;
   name?: string | undefined;
   occurrence?: number | undefined;
+  include?: string | undefined;
   start_line?: number | undefined;
   end_line?: number | undefined;
 }): [string, string][] {
@@ -262,10 +269,14 @@ function granularRefusals(args: {
     if (
       args.name !== undefined ||
       args.occurrence !== undefined ||
+      args.include !== undefined ||
       args.start_line !== undefined ||
       args.end_line !== undefined
     )
-      refusals.push(['list takes no name, occurrence or line range', 'list']);
+      refusals.push([
+        'list takes no name, occurrence, include or line range',
+        'list',
+      ]);
   }
   if (read !== undefined) {
     const row = PARTIAL_READS[read];
@@ -284,6 +295,8 @@ function granularRefusals(args: {
       refusals.push([`read ${read} takes no name`, 'name']);
     if (args.occurrence !== undefined && read !== 'EVENT_BODY')
       refusals.push(['occurrence applies to read EVENT_BODY', 'occurrence']);
+    if (args.include !== undefined && read !== 'EVENT_BODY')
+      refusals.push(['include applies to read EVENT_BODY', 'include']);
     if (
       WHOLE_READS.includes(read) &&
       (args.start_line !== undefined || args.end_line !== undefined)
@@ -292,9 +305,11 @@ function granularRefusals(args: {
   }
   if (
     read === undefined &&
-    (args.name !== undefined || args.occurrence !== undefined)
+    (args.name !== undefined ||
+      args.occurrence !== undefined ||
+      args.include !== undefined)
   )
-    refusals.push(['name and occurrence apply to read', 'name']);
+    refusals.push(['name, occurrence and include apply to read', 'name']);
   return refusals;
 }
 
@@ -323,8 +338,12 @@ export function handlerGetPartialDefinitionFor(
         .describe(
           "Element addresses, each the element's type and name (a form PROG/PU, a method CLAS/OM, a function module FUGR/FF, …), or outline refs (copy refs verbatim); omit targets to browse the outline, omit view, filters and pagination with targets, and select one target for a range.",
         ),
-      start_line: SOURCE_PART_SHAPE.start_line,
-      end_line: SOURCE_PART_SHAPE.end_line,
+      start_line: SOURCE_PART_SHAPE.start_line.describe(
+        "First line to read: with targets counted from the element (1 its first line); with read the include line, as list and the answer's first_line give it.",
+      ),
+      end_line: SOURCE_PART_SHAPE.end_line.describe(
+        'Inclusive last line to read, in the numbering start_line uses.',
+      ),
       ...partialOutlineFields,
       ...granularFields(
         COMPACT_PARTIAL_TYPES.filter((type) => values.includes(type)),

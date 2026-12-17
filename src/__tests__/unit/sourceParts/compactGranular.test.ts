@@ -63,6 +63,21 @@ const CASES: readonly [string, ToolArgs, string, ToolArgs][] = [
     { program_name: 'zprog', event_name: 'END-OF-SELECTION', occurrence: 2 },
   ],
   [
+    'read EVENT_BODY in a named include',
+    {
+      ...PROGRAM,
+      read: 'EVENT_BODY',
+      name: 'GET PERNR',
+      include: '/sap/bc/adt/programs/includes/zprog_i01/source/main',
+    },
+    'GetEventBody',
+    {
+      program_name: 'zprog',
+      event_name: 'GET PERNR',
+      include: '/sap/bc/adt/programs/includes/zprog_i01/source/main',
+    },
+  ],
+  [
     'read FORM_BODY',
     { ...PROGRAM, read: 'FORM_BODY', name: 'INC_FORM' },
     'GetFormBody',
@@ -177,6 +192,10 @@ describe('compact HandlerGetPartial read and list: refused by the schema, nothin
       { ...CLASS, read: 'METHOD_DEFINITION', name: 'PUB', start_line: 3 },
     ],
     ['a name without read', { ...PROGRAM, name: 'CALC' }],
+    [
+      'an include outside EVENT_BODY',
+      { ...PROGRAM, read: 'FORM_BODY', name: 'CALC', include: 'X' },
+    ],
   ] as const) {
     it(`${name}`, async () => {
       const entry = servedEntries('onprem').get('HandlerGetPartial');

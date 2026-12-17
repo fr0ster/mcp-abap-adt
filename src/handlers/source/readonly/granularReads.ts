@@ -54,14 +54,16 @@ export const UNIT_RANGE_SHAPE = {
     .min(1)
     .optional()
     .describe(
-      "First include line to read, inside the unit; the list gives the unit's lines.",
+      "First line to read, inside the unit, in the numbering of the answer's first_line and last_line (the include's).",
     ),
   end_line: z
     .number()
     .int()
     .min(1)
     .optional()
-    .describe('Inclusive last include line to read, inside the unit.'),
+    .describe(
+      'Inclusive last line to read, inside the unit, in the same numbering.',
+    ),
 };
 
 /** The range a unit read asks, or `undefined` for the whole unit. */
@@ -220,6 +222,13 @@ async function programUnitsOf(
         ...(part?.kind === 'ok'
           ? { first_line: part.value.firstLine, last_line: part.value.lastLine }
           : {}),
+        // An abbreviated outline name (`AT ... VALUE ... P_A`): the event
+        // statement it stands for, as the scanner matched it.
+        ...(part?.kind === 'ok' &&
+        part.value.header !== undefined &&
+        part.value.header !== element.name.toUpperCase()
+          ? { header: part.value.header }
+          : {}),
       },
     };
   });
@@ -333,7 +342,11 @@ async function programMain(
         identity('PROG/P', name),
       );
     const wire = read.getResult().value;
-    const text = typeof wire.data === 'string' ? wire.data : '';
+    if (typeof wire.data !== 'string')
+      return return_error(
+        new Error("SAP's answer to the program's source read holds no text"),
+      );
+    const text = wire.data;
     const cut = cutSource(text, {
       start: args.start_line,
       end: args.end_line,

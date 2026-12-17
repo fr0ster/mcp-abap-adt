@@ -17,6 +17,7 @@ import type { HandlerEntry, ToolArgs } from '../../../lib/handlers/interfaces';
 import { sourceHash } from '../../../lib/sourceParts/sourceHash';
 import { declareSystemKind } from '../../../lib/systemKind';
 import { servedDefinition } from '../../../lib/variantToolSet';
+import { corpusBody } from '../../helpers/adtCorpus';
 import { servedEntries } from '../../helpers/servedEntries';
 import {
   CLASS_MAIN,
@@ -190,7 +191,12 @@ describe('granular reads: a program with events and forms in an include', () => 
             first_line: 28,
             last_line: 29,
           },
-          { name: 'AT ... VALUE ... P_A', first_line: 30, last_line: 31 },
+          {
+            name: 'AT ... VALUE ... P_A',
+            first_line: 30,
+            last_line: 31,
+            header: 'AT SELECTION-SCREEN ON VALUE-REQUEST FOR P_A',
+          },
         ],
       },
       {
@@ -200,7 +206,7 @@ describe('granular reads: a program with events and forms in an include', () => 
     ]);
     assert.equal(answer.text.includes('"ref"'), false);
     assert.equal(answer.text.includes('"address"'), false);
-    assert.ok(answer.text.length < 600, `${answer.text.length} bytes`);
+    assert.ok(answer.text.length < 700, `${answer.text.length} bytes`);
   });
 
   it('ListProgramForms: names by include and their lines, no interface text', async () => {
@@ -321,6 +327,49 @@ describe('granular reads: a function module', () => {
     assert.equal(part.include, MODULE);
     assert.equal(part.text, lines('z_fg_run.abap.txt', 1, 3));
     assert.deepEqual([part.first_line, part.last_line], [1, 3]);
+  });
+
+  it('GetFunctionModuleSignature: as SAP serves it, the parameters inside the FUNCTION statement, to its period', async () => {
+    // The recorded wire answer of a function module's source read.
+    const recorded = corpusBody(
+      'read-function-module-source-text--01-read-source',
+    );
+    const answer = await call(
+      'GetFunctionModuleSignature',
+      FM,
+      world({ texts: { [MODULE]: recorded } }),
+    );
+    assert.equal(answer.isError, false, answer.text);
+    const part = onePart(answer.payload);
+    // SAP's CRLF line ends; a part answers LF.
+    const statement = recorded
+      .split('\r\n')
+      .join('\n')
+      .split('\n')
+      .slice(0, 5)
+      .join('\n');
+    assert.ok(statement.endsWith('TYPE string.'), statement);
+    assert.equal(part.text, statement);
+    assert.deepEqual([part.first_line, part.last_line], [1, 5]);
+  });
+
+  it('GetFunctionModuleSignature: a period in a string or a comment ends nothing', async () => {
+    const source = [
+      'FUNCTION z_fg_run',
+      '  IMPORTING',
+      "    VALUE(iv) TYPE c DEFAULT '.' \" the input.",
+      '* a comment line. with a period',
+      '    VALUE(iw) TYPE i.',
+      '  WRITE iv.',
+      'ENDFUNCTION.',
+    ].join('\n');
+    const answer = await call(
+      'GetFunctionModuleSignature',
+      FM,
+      world({ texts: { [MODULE]: source } }),
+    );
+    const part = onePart(answer.payload);
+    assert.deepEqual([part.first_line, part.last_line], [1, 5]);
   });
 
   it('GetFunctionModuleBody: FUNCTION to ENDFUNCTION, and a range', async () => {

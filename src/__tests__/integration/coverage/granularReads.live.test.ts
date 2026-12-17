@@ -213,5 +213,20 @@ liveSuite(['onprem', 'cloud'], 'The granular reads', () => {
     assert.ok(
       String(member(body, 'text')).toUpperCase().startsWith('FUNCTION'),
     );
+    // The parameters SAP serves inside the FUNCTION statement are the
+    // signature's: each parameter keyword of the body's first statement is
+    // in the signature.
+    const bodyText = String(member(body, 'text')).toUpperCase();
+    const statement = bodyText.slice(0, bodyText.indexOf('.') + 1);
+    const signatureText = String(member(signature, 'text')).toUpperCase();
+    for (const keyword of [
+      'IMPORTING',
+      'EXPORTING',
+      'CHANGING',
+      'TABLES',
+      'EXCEPTIONS',
+    ])
+      if (statement.includes(keyword))
+        assert.ok(signatureText.includes(keyword), signatureText);
   });
 });

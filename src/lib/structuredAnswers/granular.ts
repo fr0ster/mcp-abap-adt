@@ -40,6 +40,10 @@ export const ListedUnit = z.object({
   occurrence: Count.optional(),
   first_line: Line.optional(),
   last_line: Line.optional(),
+  header: z
+    .string()
+    .optional()
+    .describe('The event statement an abbreviated name stands for.'),
 });
 
 function listSchema<K extends 'methods' | 'events' | 'forms'>(

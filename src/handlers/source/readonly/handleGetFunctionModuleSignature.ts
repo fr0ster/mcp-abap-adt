@@ -1,5 +1,5 @@
 /**
- * `GetFunctionModuleSignature` (granular reads): A function module's parameter interface: its `FUNCTION` statement and the interface comment lines (`*"`) that follow it, cut from the `FUGR/FF` part. One unit by name; an unknown
+ * `GetFunctionModuleSignature` (granular reads): A function module's parameters: its `FUNCTION` statement to its end (the parameters SAP serves inside it) and any interface comment lines (`*"`) after it, cut from the `FUGR/FF` part. One unit by name; an unknown
  * name is `not_found`.
  */
 
@@ -16,7 +16,7 @@ export const TOOL_DEFINITION = {
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',
-    purpose: purpose('Reads the parameter interface of a function module.'),
+    purpose: purpose('Reads the parameters of a function module.'),
   }),
   inputSchema: z.object({
     function_module_name: requiredText(

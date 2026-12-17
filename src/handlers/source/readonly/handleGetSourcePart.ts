@@ -128,9 +128,36 @@ export type PartRange =
   | { kind: 'signature' };
 
 /**
- * The signature's last line, counted from the element: its first line (the
- * `FUNCTION` statement), then every line right after it that opens with
- * `*"`. Plain code.
+ * The line, counted from 1, on which the statement opening `lines` ends:
+ * the first `.` outside a string literal (`'…'`, `` `…` ``, `|…|`), a
+ * comment line (`*` in column 1) and a `"` comment; 1 when none ends it.
+ * Plain code.
+ */
+function statementEnd(lines: readonly string[]): number {
+  for (const [at, line] of lines.entries()) {
+    if (line.startsWith('*')) continue;
+    let quote: string | undefined;
+    for (const character of line) {
+      if (quote !== undefined) {
+        if (character === quote) quote = undefined;
+        continue;
+      }
+      if (character === '"') break;
+      if (character === "'" || character === '`' || character === '|') {
+        quote = character;
+        continue;
+      }
+      if (character === '.') return at + 1;
+    }
+  }
+  return 1;
+}
+
+/**
+ * A function module's signature, its last line counted from the element:
+ * the `FUNCTION` statement to its end — the parameters SAP serves inside it
+ * (`FUNCTION … IMPORTING … EXPORTING … .`) — then every line right after it
+ * that opens with `*"` (the interface comment of the older form).
  */
 function signatureEnd(part: LocatedPart): number {
   const cut = cutSource(part.text, {
@@ -138,7 +165,7 @@ function signatureEnd(part: LocatedPart): number {
     end: part.lastLine,
   });
   const lines = cut instanceof Error ? [] : cut.text.split('\n');
-  let end = 1;
+  let end = statementEnd(lines);
   while (end < lines.length && (lines[end] ?? '').trimStart().startsWith('*"'))
     end += 1;
   return end;
@@ -497,7 +524,17 @@ async function locatedParts(
   return {
     kind: 'ok',
     targets: used,
-    parts: parts.map((part, index) => part ?? staleRef(`target ${index + 1}`)),
+    parts: used.map(
+      (target, index): Located<LocatedPart> =>
+        parts[index] ?? {
+          kind: 'refusal',
+          refusal: {
+            code: 'not_found',
+            message: 'the analyzer answered no part for this target',
+            target,
+          },
+        },
+    ),
   };
 }
 

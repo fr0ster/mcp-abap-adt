@@ -149,7 +149,7 @@ export const USE_CASES: readonly UseCase[] = [
         ],
       },
       {
-        text: 'Follow the flow from the events (START-OF-SELECTION first) down the calls, by the names the code calls: read each form, module or method it calls by its name — the part answers that unit alone, its own size. To find a place the code names by no unit (a message, a table it writes), search the object for its text: the hits give include and line; read around those lines.',
+        text: 'Follow the flow from the events (START-OF-SELECTION first) down the calls, by the names the code calls: read each form, module or method it calls by its name — the part answers that unit alone, its own size. To find a place the code names by no unit (a message, a table it writes), search the program and its includes for its text — the includes are objects of their own: a mask of the name they share with the program, or each include by its name; the hits give the include and line; read around those lines.',
         see: [...SOURCE_PARTS, SEARCH_SOURCE, READ_INCLUDE, READ_PROGRAM],
       },
       {
@@ -327,7 +327,7 @@ export const USE_CASES: readonly UseCase[] = [
         unless: [CORPUS],
       },
       {
-        text: "Know each object's structure before you read it — the outline lists its methods, forms and modules by name, and in a large object its counts by type and include orient you —, then read by their names the units that carry what it does; find a place no unit names with a search in the object, then read around its lines.",
+        text: "Know each object's structure before you read it — the outline lists its methods, forms and modules by name, and in a large object its counts by type and include orient you —, then read by their names the units that carry what it does; find a place no unit names with a search over the object — a program with its includes, which are objects of their own —, then read around its lines.",
         unless: [CORPUS],
         see: [
           CLASS_OUTLINE,

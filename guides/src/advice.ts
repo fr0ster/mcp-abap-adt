@@ -75,7 +75,11 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
     property: 'start_line',
   },
   GetFunctionModule: {
-    text: 'Answers the whole module with its signature, as large as its source; the group’s global data is in the group’s includes; `start_line` and `end_line` answer those lines alone.',
+    text: 'Answers the whole module with its signature, as large as its source; the group’s global data is in the group’s includes; `start_line` and `end_line` answer those lines alone, part `size` its size alone.',
+    property: 'start_line',
+  },
+  GetFunctionInclude: {
+    text: 'Answers the whole function include source: as large as it; `start_line` and `end_line` answer those lines alone, part `size` its size alone.',
     property: 'start_line',
   },
   GetObjectOutline: {
@@ -128,7 +132,7 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
     names: ['SearchSource'],
   },
   SearchSource: {
-    text: 'Goes into subpackages unless told not to; narrow it by packages and an object filter to keep the answer small. Narrowed to one object — its package, and its name as `object_filter` — it searches inside that object: each hit its include and line number, a snippet the matched line alone; small, a line per hit.',
+    text: 'Goes into subpackages unless told not to; narrow it by packages and an object filter to keep the answer small. `object_filter` is a glob over the objects’ names in the packages given: a class is searched in its source and its local includes; a function group in its modules and includes, each hit naming the module or include and the line in it; a program in its main source alone — its includes are objects of their own, reached by a mask of the name they share with it (`ZREPORT*`) or each by its name, and their hits name the include. A snippet is the matched line alone; small, a line per hit.',
   },
   GetWhereUsed: {
     text: 'Static uses only: a name a program holds in a variable is not found; search the source for it (`SearchSource`). A function module is named by its name alone or as `GROUP|MODULE`. A widely used object has hundreds of users and SAP pages nothing: the terse answer opens with the counts by type — narrow with `enable_only_types` or `disable_types` (SAP’s own scope) before a medium or full read.',
@@ -227,7 +231,7 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
     text: 'Records many small calls to send together: fewer round trips than one call each.',
   },
   'search:HandlerSystem': {
-    text: '`search_source` narrowed to one object — its package, and its name as `object_filter` — searches inside that object: each hit its include and line number, a snippet the matched line alone; small, a line per hit. `where_used` lists static uses only: a name a program holds in a variable is found by `search_source`. A function module is named by its name alone or as `GROUP|MODULE`. A widely used object has hundreds of users and SAP pages nothing: the terse answer opens with the counts by type — narrow with `enable_only_types` or `disable_types` (SAP’s own scope) before a medium or full read.',
+    text: '`search_source`’s `object_filter` is a glob over the objects’ names in the packages given: a class is searched in its source and its local includes; a function group in its modules and includes, each hit naming the module or include and the line in it; a program in its main source alone — its includes are objects of their own, reached by a mask of the name they share with it (`ZREPORT*`) or each by its name. A snippet is the matched line alone; small, a line per hit. `where_used` lists static uses only: a name a program holds in a variable is found by `search_source`. A function module is named by its name alone or as `GROUP|MODULE`. A widely used object has hundreds of users and SAP pages nothing: the terse answer opens with the counts by type — narrow with `enable_only_types` or `disable_types` (SAP’s own scope) before a medium or full read.',
     values: ['where_used', 'search_source'],
     property: 'enable_only_types',
   },

@@ -107,6 +107,21 @@ describe('the tool hints’ content', () => {
     assert.equal(words.includes('first read'), false);
   });
 
+  it('says what a search narrowed by object_filter covers, per kind: a program’s main source alone, its includes objects of their own (review, 2026-12-17)', async () => {
+    const line =
+      (hintOf(await viewOf(fullToolSet), 'search') ?? '')
+        .split('\n')
+        .find((each) => each.startsWith('- **SearchSource**')) ?? '';
+    for (const words of [
+      'a class is searched in its source and its local includes',
+      'a function group in its modules and includes',
+      'a program in its main source alone',
+      'its includes are objects of their own',
+    ]) {
+      assert.ok(line.includes(words), `${words}\n${line}`);
+    }
+  });
+
   it('names the partial read beside the whole one only where it serves the group (compact)', async () => {
     const view = await viewOf(compactSet);
     for (const group of TOOL_GROUPS) {

@@ -6,7 +6,8 @@ A program is often split into includes, and an include can belong to several pro
 program's structure before you read it: which includes it has and which of them hold its events and
 routines. Read whole what you must understand; read a single unit where the question is about that
 unit. When you know the name of a form, module or event, read it by name; when you look for a place
-in the code, find its lines with a search in the object, then read around them.
+in the code, find its lines with a search over the program and its includes — each include is an
+object of its own —, then read around them.
 
 An include is locked, written and activated as \`INCLUDE\`; activate it together with its program, in one
 activation. An include is checked in the context of a main program: the same include can be fine in

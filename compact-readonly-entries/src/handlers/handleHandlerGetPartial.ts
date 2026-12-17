@@ -66,6 +66,7 @@ function readUnit(
       return handleGetMethodSignature(context, {
         class_name: args.object_name,
         method_name: nameOf(args),
+        local_class: args.local_class,
         version,
         detail,
       });
@@ -73,6 +74,7 @@ function readUnit(
       return handleGetMethodBody(context, {
         class_name: args.object_name,
         method_name: nameOf(args),
+        local_class: args.local_class,
         ...range,
       });
     case 'MAIN_PROGRAM':

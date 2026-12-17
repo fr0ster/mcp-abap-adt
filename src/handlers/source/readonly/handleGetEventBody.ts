@@ -9,6 +9,7 @@ import { requiredText } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { READ_VERSION_FIELD } from '../../../lib/handlers/readVersion';
 import { PART_DETAIL_SHAPE } from '../../../lib/sourceParts/schema';
+import { detailOf } from '../../../lib/strategies/detail';
 import { GetSourcePartSchema } from '../../../lib/structuredAnswers';
 import { includeRange, readUnit, UNIT_RANGE_SHAPE } from './granularReads';
 
@@ -55,7 +56,7 @@ export async function handleGetEventBody(context: HandlerContext, args: Args) {
     objectType: 'PROG/P',
     objectName: args.program_name.toUpperCase(),
     version: args.version,
-    detail: args.detail,
+    detail: detailOf(args),
     address: {
       type: 'PROG/PE',
       name: args.event_name,

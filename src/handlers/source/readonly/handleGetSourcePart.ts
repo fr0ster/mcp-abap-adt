@@ -56,6 +56,7 @@ import type {
   SourcePartRefusal,
   Target,
 } from '../../../lib/sourceParts/types';
+import { type AnswerDetail, detailOf } from '../../../lib/strategies/detail';
 import { moduleGroupOf } from '../../../lib/strategies/functionModuleGroup';
 import {
   type ExpandedSourcePart,
@@ -347,12 +348,12 @@ export interface PartsReadOptions {
   /** How each located part is cut; `undefined`: whole. */
   readonly range?: PartRange | undefined;
   /**
-   * What a success answers (`detail`): `terse` the source with a head line
-   * per part (`terseParts`), `medium` the JSON text as its structured
-   * content, `full` the typed record beside it. A refusal is the same at
-   * every level. `undefined`: full.
+   * What a success answers (`detail`, as `detailOf` reads it): `terse` the
+   * source with a head line per part (`terseParts`), `full` the JSON text
+   * with the typed record (`raw`, which no part read offers, as full). A
+   * refusal is the same at every level. `undefined`: full.
    */
-  readonly detail?: 'terse' | 'medium' | 'full' | undefined;
+  readonly detail?: AnswerDetail | undefined;
   /**
    * One unit read by name (the granular reads): a refusal of the one target
    * (`not_found` above all) is the call's error answer, not an entry.
@@ -366,7 +367,7 @@ export interface PartsReadOptions {
  * (of how many, for a range), and the include's `source_hash`, which a
  * partial update (`UpdateSourcePart`) takes beside the include; `shares` only
  * when the part shares a line or a statement. No address, `etag`, version or
- * object identity: those are medium's and full's.
+ * object identity: those are full's.
  */
 function terseHead(part: z.infer<typeof LocatedSourcePart>): string {
   const occurrence =
@@ -511,14 +512,6 @@ function partsAnswer(
       content: [{ type: 'text', text }],
     };
   }
-  if (detail === 'medium')
-    return {
-      structuredContent: listingStructure({
-        answer: { kind: 'answer', detail: 'medium', data: payload },
-      }),
-      isError: false,
-      content: [{ type: 'text', text: JSON.stringify(payload) }],
-    };
   return {
     structuredContent: listingStructure({
       answer: {
@@ -751,6 +744,6 @@ export async function handleGetSourcePart(
   return readSourceParts(context, given, {
     tool: 'GetSourcePart',
     range: elementRange(given),
-    detail: given.detail ?? 'terse',
+    detail: detailOf(given),
   });
 }

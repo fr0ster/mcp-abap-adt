@@ -1,5 +1,5 @@
 /**
- * `ListClassMethods` (granular reads): the methods of a class (`CLAS/OM`), grouped by include, each with its definition's and implementation's first and last line from the class's outline — names and lines only, no ref,
+ * `ListClassMethods` (granular reads): the methods of a class by the class that holds them — the class itself (`CLAS/OM`), each local and test class (`CLAS/OLD`) — each class with its includes, each method with its definition's and implementation's first and last line, from the class's outline alone — names and lines only, no ref,
  * no address, no interface text.
  */
 
@@ -17,7 +17,7 @@ export const TOOL_DEFINITION = {
   description: toolDescription({
     tag: 'read-only',
     purpose: purpose(
-      'Lists the methods of a class and where each is declared and implemented.',
+      'Lists the methods of a class and of its local and test classes, and where each is declared and implemented.',
     ),
   }),
   inputSchema: z.object({

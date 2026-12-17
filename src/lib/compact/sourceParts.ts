@@ -238,6 +238,12 @@ function granularFields(kept: readonly string[]) {
       .describe(
         'With an event read: the include list names the event under, for a name found in several includes.',
       ),
+    local_class: z
+      .string()
+      .optional()
+      .describe(
+        "With a method read: the local or test class the method belongs to, as list names it; omit for the class's own methods.",
+      ),
     list: z
       .enum(lists)
       .optional()
@@ -257,6 +263,7 @@ function granularRefusals(args: {
   name?: string | undefined;
   occurrence?: number | undefined;
   include?: string | undefined;
+  local_class?: string | undefined;
   start_line?: number | undefined;
   end_line?: number | undefined;
 }): [string, string][] {
@@ -274,11 +281,12 @@ function granularRefusals(args: {
       args.name !== undefined ||
       args.occurrence !== undefined ||
       args.include !== undefined ||
+      args.local_class !== undefined ||
       args.start_line !== undefined ||
       args.end_line !== undefined
     )
       refusals.push([
-        'list takes no name, occurrence, include or line range',
+        'list takes no name, occurrence, include, local_class or line range',
         'list',
       ]);
   }
@@ -302,6 +310,15 @@ function granularRefusals(args: {
     if (args.include !== undefined && read !== 'EVENT_BODY')
       refusals.push(['include applies to read EVENT_BODY', 'include']);
     if (
+      args.local_class !== undefined &&
+      read !== 'METHOD_DEFINITION' &&
+      read !== 'METHOD_BODY'
+    )
+      refusals.push([
+        'local_class applies to read METHOD_DEFINITION and METHOD_BODY',
+        'local_class',
+      ]);
+    if (
       WHOLE_READS.includes(read) &&
       (args.start_line !== undefined || args.end_line !== undefined)
     )
@@ -311,9 +328,13 @@ function granularRefusals(args: {
     read === undefined &&
     (args.name !== undefined ||
       args.occurrence !== undefined ||
-      args.include !== undefined)
+      args.include !== undefined ||
+      args.local_class !== undefined)
   )
-    refusals.push(['name, occurrence and include apply to read', 'name']);
+    refusals.push([
+      'name, occurrence, include and local_class apply to read',
+      'name',
+    ]);
   return refusals;
 }
 
@@ -348,9 +369,7 @@ export function handlerGetPartialDefinitionFor(
       end_line: SOURCE_PART_SHAPE.end_line.describe(
         'Inclusive last line to read, in the numbering start_line uses.',
       ),
-      detail: PART_DETAIL_SHAPE.detail.describe(
-        'With targets or read: "terse" (default) the source under a head line per part (the unit, its include and lines, the include\'s source_hash); "medium" the JSON answer; "full" the whole answer. A view or list answers the same at every level.',
-      ),
+      detail: PART_DETAIL_SHAPE.detail,
       ...partialOutlineFields,
       ...granularFields(
         COMPACT_PARTIAL_TYPES.filter((type) => values.includes(type)),

@@ -37,6 +37,7 @@ import type {
   SourceOutline,
   Target,
 } from '../../../lib/sourceParts/types';
+import type { AnswerDetail } from '../../../lib/strategies/detail';
 import {
   identity,
   listingStructure,
@@ -79,25 +80,26 @@ export function includeRange(args: {
 /** One unit read by name. */
 export interface UnitRead {
   readonly tool: string;
-  readonly objectType: 'CLAS/OC' | 'PROG/P' | 'FUGR/FF';
+  readonly objectType: 'CLAS/OC' | 'INTF/OI' | 'PROG/P' | 'FUGR/FF';
   readonly objectName: string;
   readonly functionGroup?: string | undefined;
   readonly version: AdtReadVersion | undefined;
   readonly address: {
     readonly type: string;
     readonly name: string;
+    readonly scope?: readonly string[] | undefined;
     readonly side?: Side | undefined;
     readonly occurrence?: number | undefined;
     readonly include?: string | undefined;
   };
   readonly range: PartRange | undefined;
   /** `detail`: terse (default) the source under its head line (`PartsReadOptions`). */
-  readonly detail?: 'terse' | 'medium' | 'full' | undefined;
+  readonly detail?: AnswerDetail | undefined;
 }
 
 /** One unit, as `GetSourcePart` answers one part; its refusal the call's error answer. */
 export function readUnit(context: HandlerContext, read: UnitRead) {
-  const { type, name, side, occurrence, include } = read.address;
+  const { type, name, scope, side, occurrence, include } = read.address;
   return readSourceParts(
     context,
     {
@@ -112,6 +114,7 @@ export function readUnit(context: HandlerContext, read: UnitRead) {
           address: {
             type,
             name,
+            ...(scope === undefined ? {} : { scope: [...scope] }),
             ...(side === undefined ? {} : { side }),
             ...(occurrence === undefined ? {} : { occurrence }),
             ...(include === undefined ? {} : { include }),
@@ -142,40 +145,122 @@ function grouped(key: string, listed: readonly Listed[]): AnswerObject[] {
   return includes.map(({ include, units }) => ({ include, [key]: units }));
 }
 
-/** A class's methods: each name once, its definition's and implementation's spans from the outline. */
-function methodsOf(elements: readonly OutlineElement[]): Listed[] {
-  const byName = new Map<
-    string,
-    { include: string; spans: Partial<Record<Side, [number, number]>> }
-  >();
+/** The `local_class` argument of the method reads. */
+export const LOCAL_CLASS_SHAPE = {
+  local_class: z
+    .string()
+    .optional()
+    .describe(
+      "The local or test class the method belongs to, as the method list names it; omit for the class's own methods.",
+    ),
+};
+
+/**
+ * One method's read: of the class itself (`CLAS/OM`), or of a local or test
+ * class (`CLAS/OLD`, scoped by it). The declaration of an interface method
+ * (`IF~M`) is the interface's, not the class's: it is read from the
+ * interface (`INTF/OI`, its `INTF/IO` method), whose part the answer is.
+ */
+export function readMethod(
+  context: HandlerContext,
+  args: {
+    tool: 'GetMethodSignature' | 'GetMethodBody';
+    class_name: string;
+    method_name: string;
+    local_class?: string | undefined;
+    version: AdtReadVersion | undefined;
+    detail: AnswerDetail | undefined;
+    range: PartRange | undefined;
+  },
+) {
+  const side =
+    args.tool === 'GetMethodSignature' ? 'definition' : 'implementation';
+  const owner = args.class_name.toUpperCase();
+  const name = args.method_name.toUpperCase();
+  const tilde = name.indexOf('~');
+  if (side === 'definition' && tilde > 0)
+    return readUnit(context, {
+      tool: args.tool,
+      objectType: 'INTF/OI',
+      objectName: name.slice(0, tilde),
+      version: args.version,
+      detail: args.detail,
+      address: { type: 'INTF/IO', name: name.slice(tilde + 1), side },
+      range: undefined,
+    });
+  const local = args.local_class?.trim().toUpperCase();
+  return readUnit(context, {
+    tool: args.tool,
+    objectType: 'CLAS/OC',
+    objectName: owner,
+    version: args.version,
+    detail: args.detail,
+    address:
+      local === undefined || local === '' || local === owner
+        ? { type: 'CLAS/OM', name, side }
+        : { type: 'CLAS/OLD', name, scope: [local], side },
+    range: args.range,
+  });
+}
+
+/** What the list holds of one class's methods while it is built. */
+interface MethodClass {
+  definitionInclude?: string;
+  implementationInclude?: string;
+  methods: Map<string, Partial<Record<Side, [number, number]>>>;
+}
+
+/**
+ * A class's methods, by the class that holds them — the class itself
+ * (`CLAS/OM`), each local and test class (`CLAS/OLD`, the innermost scope
+ * naming it) — from the outline alone: each class's definition include,
+ * its implementation include where that is another, and each method once
+ * with its definition's and implementation's spans.
+ */
+function methodClassesOf(
+  object: SourceObject,
+  elements: readonly OutlineElement[],
+): AnswerObject[] {
+  const classes = new Map<string, MethodClass>();
   for (const element of elements) {
     const address = element.address;
     if (
-      element.type !== 'CLAS/OM' ||
+      (element.type !== 'CLAS/OM' && element.type !== 'CLAS/OLD') ||
       !element.readable ||
       address === undefined ||
       element.lines === undefined
     )
       continue;
-    const held = byName.get(element.name) ?? {
-      include: element.include,
-      spans: {},
-    };
-    held.spans[address.side] = [element.lines.first, element.lines.last];
-    byName.set(element.name, held);
+    const owner = address.scope.at(-1) ?? object.name;
+    const held: MethodClass = classes.get(owner) ?? { methods: new Map() };
+    if (address.side === 'definition')
+      held.definitionInclude ??= address.include;
+    else held.implementationInclude ??= address.include;
+    const spans = held.methods.get(element.name) ?? {};
+    spans[address.side] = [element.lines.first, element.lines.last];
+    held.methods.set(element.name, spans);
+    classes.set(owner, held);
   }
-  return [...byName].map(([name, { include, spans }]) => ({
-    include,
-    unit: {
-      name,
-      ...(spans.definition === undefined
+  return [...classes].map(([owner, held]) => {
+    const include = held.definitionInclude ?? held.implementationInclude ?? '';
+    return {
+      class: owner,
+      include,
+      ...(held.implementationInclude === undefined ||
+      held.implementationInclude === include
         ? {}
-        : { definition: [...spans.definition] }),
-      ...(spans.implementation === undefined
-        ? {}
-        : { implementation: [...spans.implementation] }),
-    },
-  }));
+        : { implementation_include: held.implementationInclude }),
+      methods: [...held.methods].map(([name, spans]) => ({
+        name,
+        ...(spans.definition === undefined
+          ? {}
+          : { definition: [...spans.definition] }),
+        ...(spans.implementation === undefined
+          ? {}
+          : { implementation: [...spans.implementation] }),
+      })),
+    };
+  });
 }
 
 /**
@@ -264,23 +349,28 @@ async function listed(
         outline,
         identity(object.type, object.name),
       );
-    const units =
-      kind === 'methods'
-        ? methodsOf(outline.value.elements)
-        : await programUnitsOf(
-            context,
-            object,
-            outline.value,
-            kind === 'events' ? 'PROG/PE' : 'PROG/PU',
-            version,
-          );
-    if (!Array.isArray(units)) return units;
-    const data: AnswerObject = {
+    const head = {
       object_type: object.type,
       object_name: object.name,
       version,
-      includes: grouped(kind, units),
     };
+    let data: AnswerObject;
+    if (kind === 'methods')
+      data = {
+        ...head,
+        classes: methodClassesOf(object, outline.value.elements),
+      };
+    else {
+      const units = await programUnitsOf(
+        context,
+        object,
+        outline.value,
+        kind === 'events' ? 'PROG/PE' : 'PROG/PU',
+        version,
+      );
+      if (!Array.isArray(units)) return units;
+      data = { ...head, includes: grouped(kind, units) };
+    }
     return {
       structuredContent: listingStructure({ answer: { kind: 'answer', data } }),
       isError: false,
@@ -326,7 +416,7 @@ async function programMain(
     version?: AdtReadVersion | undefined;
     start_line?: number | undefined;
     end_line?: number | undefined;
-    detail?: 'terse' | 'medium' | 'full' | undefined;
+    detail?: AnswerDetail | undefined;
   },
 ): Promise<McpResult> {
   const legacy = legacyRefusal(context);
@@ -390,12 +480,7 @@ async function programMain(
       };
     }
     return {
-      structuredContent: listingStructure({
-        answer:
-          detail === 'medium'
-            ? { kind: 'answer', detail: 'medium', data }
-            : { kind: 'answer', data },
-      }),
+      structuredContent: listingStructure({ answer: { kind: 'answer', data } }),
       isError: false,
       content: [{ type: 'text', text: JSON.stringify(data) }],
     };

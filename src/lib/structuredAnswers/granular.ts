@@ -13,7 +13,6 @@ import {
   Count,
   ErrorArm,
   Line,
-  MediumTextArm,
   Sha256,
   TerseTextArm,
 } from './schemas';
@@ -48,10 +47,7 @@ export const ListedUnit = z.object({
     .describe('The event statement an abbreviated name stands for.'),
 });
 
-function listSchema<K extends 'methods' | 'events' | 'forms'>(
-  key: K,
-  unit: z.ZodObject,
-) {
+function listSchema<K extends 'events' | 'forms'>(key: K, unit: z.ZodObject) {
   return answerEnvelope(
     z.discriminatedUnion('kind', [
       answerArm(
@@ -67,7 +63,25 @@ function listSchema<K extends 'methods' | 'events' | 'forms'>(
   );
 }
 
-export const ListClassMethodsSchema = listSchema('methods', ListedMethod);
+/** A class's methods by the class that holds them: the class itself, each local and test class. */
+export const ListClassMethodsSchema = answerEnvelope(
+  z.discriminatedUnion('kind', [
+    answerArm(
+      z.object({
+        ...ListHead,
+        classes: z.array(
+          z.object({
+            class: z.string(),
+            include: z.string(),
+            implementation_include: z.string().optional(),
+            methods: z.array(ListedMethod),
+          }),
+        ),
+      }),
+    ),
+    ErrorArm,
+  ]),
+);
 export const ListProgramEventsSchema = listSchema('events', ListedUnit);
 export const ListProgramFormsSchema = listSchema('forms', ListedUnit);
 
@@ -89,6 +103,5 @@ export const GetProgramMainSchema = answerEnvelope(
     ),
     ErrorArm,
     TerseTextArm,
-    MediumTextArm,
   ]),
 );

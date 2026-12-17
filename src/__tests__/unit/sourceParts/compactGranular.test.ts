@@ -51,6 +51,16 @@ const CASES: readonly [string, ToolArgs, string, ToolArgs][] = [
     { class_name: 'zmcp_d1_276d_cl', method_name: 'PUB', start_line: 11 },
   ],
   [
+    'read METHOD_BODY of a local class',
+    { ...CLASS, read: 'METHOD_BODY', name: 'HELP', local_class: 'LCL_HELPER' },
+    'GetMethodBody',
+    {
+      class_name: 'zmcp_d1_276d_cl',
+      method_name: 'HELP',
+      local_class: 'LCL_HELPER',
+    },
+  ],
+  [
     'read MAIN_PROGRAM',
     { ...PROGRAM, read: 'MAIN_PROGRAM', end_line: 3 },
     'GetProgramMain',
@@ -192,6 +202,10 @@ describe('compact HandlerGetPartial read and list: refused by the schema, nothin
       { ...CLASS, read: 'METHOD_DEFINITION', name: 'PUB', start_line: 3 },
     ],
     ['a name without read', { ...PROGRAM, name: 'CALC' }],
+    [
+      'a local_class outside a method read',
+      { ...PROGRAM, read: 'FORM_BODY', name: 'CALC', local_class: 'X' },
+    ],
     [
       'an include outside EVENT_BODY',
       { ...PROGRAM, read: 'FORM_BODY', name: 'CALC', include: 'X' },

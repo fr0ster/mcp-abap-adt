@@ -2351,7 +2351,7 @@
       "method lines",
       "class structure"
     ],
-    "semantic": "Show the names of the methods of an ABAP class with where each one is declared and implemented, to pick one to read."
+    "semantic": "Show the names of the methods of an ABAP class and of its local and test classes, with where each one is declared and implemented, to pick one to read."
   },
   "GetMethodSignature": {
     "keywords": [

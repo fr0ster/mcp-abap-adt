@@ -15,11 +15,14 @@ import { describe, it } from 'node:test';
 import type * as z from 'zod';
 import type { HandlerEntry, ToolArgs } from '../../../lib/handlers/interfaces';
 import { sourceHash } from '../../../lib/sourceParts/sourceHash';
+import type { CodeAnalyzer } from '../../../lib/sourceParts/types';
 import { declareSystemKind } from '../../../lib/systemKind';
 import { servedDefinition } from '../../../lib/variantToolSet';
 import { corpusBody } from '../../helpers/adtCorpus';
 import { servedEntries } from '../../helpers/servedEntries';
 import {
+  CLASS_DEFINITIONS,
+  CLASS_IMPLEMENTATIONS,
   CLASS_MAIN,
   fixture,
   INCLUDE,
@@ -83,26 +86,98 @@ const PROG = { program_name: 'zprog' };
 const FM = { function_module_name: 'z_fg_run', function_group_name: 'zfg' };
 
 describe('granular reads: a class', () => {
-  it('ListClassMethods: each method once, its definition and implementation spans, nothing else', async () => {
+  it('ListClassMethods: by class — the class itself, then each local class with its includes — each method once with its spans', async () => {
     const answer = await call('ListClassMethods', CLASS);
     assert.equal(answer.isError, false, answer.text);
     assert.deepEqual(answer.payload, {
       object_type: 'CLAS/OC',
       object_name: 'ZMCP_D1_276D_CL',
       version: 'active',
-      includes: [
+      classes: [
         {
+          class: 'ZMCP_D1_276D_CL',
           include: CLASS_MAIN,
           methods: [
             { name: 'PUB', definition: [3, 3], implementation: [10, 13] },
             { name: 'PRIV', definition: [6, 6], implementation: [14, 15] },
           ],
         },
+        {
+          class: 'LCL_HELPER',
+          include: CLASS_DEFINITIONS,
+          implementation_include: CLASS_IMPLEMENTATIONS,
+          methods: [
+            { name: 'HELP', definition: [5, 5], implementation: [3, 5] },
+          ],
+        },
       ],
     });
-    assert.ok(answer.text.length < 300, `${answer.text.length} bytes`);
+    assert.ok(answer.text.length < 600, `${answer.text.length} bytes`);
     // The outline alone: no source read.
     assert.equal(answer.requests.length, 1, answer.requests.join('\n'));
+  });
+
+  it('a local class method by local_class: its implementation and its declaration, each in its include', async () => {
+    const body = await call('GetMethodBody', {
+      ...CLASS,
+      method_name: 'help',
+      local_class: 'lcl_helper',
+    });
+    assert.equal(body.isError, false, body.text);
+    const part = onePart(body.payload);
+    assert.equal(part.include, CLASS_IMPLEMENTATIONS);
+    assert.equal(part.text, lines('zcl_implementations.abap.txt', 3, 5));
+    const signature = await call('GetMethodSignature', {
+      ...CLASS,
+      method_name: 'HELP',
+      local_class: 'LCL_HELPER',
+    });
+    const declared = onePart(signature.payload);
+    assert.equal(declared.include, CLASS_DEFINITIONS);
+    assert.equal(declared.text, lines('zcl_definitions.abap.txt', 5, 5));
+    // Without local_class, the class's own methods alone.
+    const own = await call('GetMethodBody', { ...CLASS, method_name: 'HELP' });
+    assert.equal(own.isError, true);
+    assert.equal(own.payload.code, 'not_found');
+  });
+
+  it("an interface method's signature is read from the interface that declares it", async () => {
+    const asked: { object: unknown; targets: unknown }[] = [];
+    const analyzer: CodeAnalyzer = {
+      outline: async () => ({ kind: 'sap', error: refusedRead() }),
+      resolve: async () => ({ kind: 'sap', error: refusedRead() }),
+      interfaces: async () => ({ kind: 'sap', error: refusedRead() }),
+      part: async (object, targets) => {
+        asked.push({ object, targets });
+        return {
+          kind: 'ok',
+          value: [
+            {
+              kind: 'refusal',
+              refusal: {
+                code: 'not_found',
+                message: 'no such method',
+                target: targets[0] ?? { ref: '' },
+              },
+            },
+          ],
+        };
+      },
+    };
+    const served = entry('GetMethodSignature');
+    const connection = world();
+    await served.call(
+      { connection, codeAnalyzer: () => analyzer },
+      { ...CLASS, method_name: 'zif_demo~run' },
+    );
+    assert.deepEqual(asked, [
+      {
+        object: { type: 'INTF/OI', name: 'ZIF_DEMO' },
+        targets: [
+          { address: { type: 'INTF/IO', name: 'RUN', side: 'definition' } },
+        ],
+      },
+    ]);
   });
 
   it('GetClassDefinition: CLASS … DEFINITION to ENDCLASS', async () => {
@@ -484,3 +559,8 @@ describe('granular reads: detail terse, the default', () => {
     assert.ok(heads[1]?.startsWith('# target 1 refused not_found:'), text);
   });
 });
+
+/** A refused read, as a member answers it: never reached by the interface case. */
+function refusedRead() {
+  return { message: 'not read here', origin: 'connection' as const };
+}

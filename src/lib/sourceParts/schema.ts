@@ -109,13 +109,14 @@ export function editField() {
 /**
  * `detail` of a part read (`GetSourcePart`, the granular unit reads):
  * terse (default) the source with a head line per part — the unit, its
- * include and lines, the include's `source_hash`; medium the JSON answer;
- * full that answer with its typed record. No raw: the parts are assembled.
+ * include and lines, the include's `source_hash`; full the JSON answer with
+ * its typed record. No medium (`detailOf` reads it as full) and no raw: the
+ * parts are assembled.
  */
 export const PART_DETAIL_SHAPE = {
   detail: z
-    .enum(['terse', 'medium', 'full'])
+    .enum(['terse', 'full'])
     .default('terse')
     .optional()
-    .describe(levelWords(['terse', 'medium', 'full'])),
+    .describe(levelWords(['terse', 'full'])),
 };

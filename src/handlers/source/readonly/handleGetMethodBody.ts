@@ -1,5 +1,5 @@
 /**
- * `GetMethodBody` (granular reads): One method's implementation (`METHOD … ENDMETHOD`): the `CLAS/OM` part on its implementation side; optionally a range of it in the include's numbering. One unit by name; an unknown
+ * `GetMethodBody` (granular reads): One method's implementation (`METHOD … ENDMETHOD`): of the class itself (`CLAS/OM`) or, with `local_class`, of a local or test class (`CLAS/OLD`); optionally a range of it in the include's numbering. One unit by name; an unknown
  * name is `not_found`.
  */
 
@@ -9,8 +9,14 @@ import { requiredText } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { READ_VERSION_FIELD } from '../../../lib/handlers/readVersion';
 import { PART_DETAIL_SHAPE } from '../../../lib/sourceParts/schema';
+import { detailOf } from '../../../lib/strategies/detail';
 import { GetSourcePartSchema } from '../../../lib/structuredAnswers';
-import { includeRange, readUnit, UNIT_RANGE_SHAPE } from './granularReads';
+import {
+  includeRange,
+  LOCAL_CLASS_SHAPE,
+  readMethod,
+  UNIT_RANGE_SHAPE,
+} from './granularReads';
 
 export const TOOL_DEFINITION = {
   name: 'GetMethodBody',
@@ -24,6 +30,7 @@ export const TOOL_DEFINITION = {
     method_name: requiredText('method_name is required').describe(
       'Method name, as the method list gives it.',
     ),
+    ...LOCAL_CLASS_SHAPE,
     version: READ_VERSION_FIELD,
     ...PART_DETAIL_SHAPE,
     ...UNIT_RANGE_SHAPE,
@@ -34,17 +41,13 @@ export const TOOL_DEFINITION = {
 type Args = z.output<typeof TOOL_DEFINITION.inputSchema>;
 
 export async function handleGetMethodBody(context: HandlerContext, args: Args) {
-  return readUnit(context, {
+  return readMethod(context, {
     tool: 'GetMethodBody',
-    objectType: 'CLAS/OC',
-    objectName: args.class_name.toUpperCase(),
+    class_name: args.class_name,
+    method_name: args.method_name,
+    local_class: args.local_class,
     version: args.version,
-    detail: args.detail,
-    address: {
-      type: 'CLAS/OM',
-      name: args.method_name.toUpperCase(),
-      side: 'implementation',
-    },
+    detail: detailOf(args),
     range: includeRange(args),
   });
 }

@@ -29,7 +29,6 @@ import {
   ErrorArm,
   ItemError,
   Line,
-  MediumTextArm,
   ObjectRecord,
   SourcePart,
   TerseTextArm,
@@ -230,6 +229,5 @@ export const GetSourcePartSchema = answerEnvelope(
     ),
     ErrorArm,
     TerseTextArm,
-    MediumTextArm,
   ]),
 );

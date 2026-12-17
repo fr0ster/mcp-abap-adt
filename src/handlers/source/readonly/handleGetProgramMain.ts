@@ -11,6 +11,7 @@ import { requiredText } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { READ_VERSION_FIELD } from '../../../lib/handlers/readVersion';
 import { PART_DETAIL_SHAPE } from '../../../lib/sourceParts/schema';
+import { detailOf } from '../../../lib/strategies/detail';
 import { GetProgramMainSchema } from '../../../lib/structuredAnswers';
 import { readProgramMain, UNIT_RANGE_SHAPE } from './granularReads';
 
@@ -40,5 +41,11 @@ export async function handleGetProgramMain(
   context: HandlerContext,
   args: Args,
 ) {
-  return readProgramMain(context, args);
+  return readProgramMain(context, {
+    program_name: args.program_name,
+    version: args.version,
+    start_line: args.start_line,
+    end_line: args.end_line,
+    detail: detailOf(args),
+  });
 }

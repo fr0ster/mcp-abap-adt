@@ -1571,7 +1571,7 @@
       {
         "name": "FindTool",
         "description": "[read-only] Finds the tools this server serves by action, object, use case or a few words, with each tool's purpose and tool hint, and a script-only tool's call.",
-        "schema": "67e5e2e97f0dfcd14bb5fe4e2ae5edba08f8285746ec3cce53d7cadca96ac83e"
+        "schema": "9537e671df2a85d544d17b636c7fea7ac58d7196c3d1f46eca9f331089a44a4d"
       }
     ],
     "resources": [
@@ -2036,7 +2036,7 @@
       {
         "name": "FindTool",
         "description": "[read-only] Finds the tools this server serves by action, object, use case or a few words, with each tool's purpose and tool hint, and a script-only tool's call.",
-        "schema": "a1185967c2251c78f13a9a6de697559d5354d30a4b877353005fef03403fa65c"
+        "schema": "6ea3852d54d302c288d96e31e2831c38c9356f8fa7596f00583357cda3e40d41"
       }
     ],
     "resources": [

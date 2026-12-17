@@ -28,6 +28,13 @@ import {
   readNavigationTarget,
   readObjectOutline,
 } from '@mcp-abap-adt/adt-strategies';
+import type {
+  AdtOutlineCode,
+  IAdtAnalyseOptions,
+  IAdtObjectOutlineOptions,
+  IAdtObjectOutlineReadable,
+  IAdtResponse,
+} from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import type { HandlerContext } from '../../handlers/interfaces';
@@ -57,14 +64,18 @@ export function analyzerMembersOn(
 ): AnalyzerMembersFactory {
   if (buffer === undefined)
     return (connection) =>
-      variant === 'onprem'
-        ? onPremMembers(new AdtClientOnPrem(connection, logger, {}))
-        : cloudMembers(new AdtClientCloud(connection, logger, {}));
+      withSharedGroupInclude(
+        variant === 'onprem'
+          ? onPremMembers(new AdtClientOnPrem(connection, logger, {}))
+          : cloudMembers(new AdtClientCloud(connection, logger, {})),
+      );
   const built = new WeakMap<IAbapConnection, AnalyzerMembers>();
   return (connection) => {
     const held = built.get(connection);
     if (held !== undefined) return held;
-    const members = bufferedOn(variant, connection, buffer, logger);
+    const members = withSharedGroupInclude(
+      bufferedOn(variant, connection, buffer, logger),
+    );
     built.set(connection, members);
     return members;
   };
@@ -91,6 +102,55 @@ function bufferedOn(
     buffer,
     client.getClass({ ...classDocuments, metadata: wireItself }),
   );
+}
+
+/** A function group's TOP include, as SAP names it: `L<group>TOP`, a namespace kept in front. */
+function topIncludeOf(group: string): string {
+  const name = group.toUpperCase();
+  const cut = name.lastIndexOf('/') + 1;
+  return `${name.slice(0, cut)}L${name.slice(cut)}TOP`;
+}
+
+/**
+ * The members with a function group's outline read when its first include
+ * is shared. The analyzer reads a group's whole outline from its first
+ * include's (`PROG/I`); SAP answers `422` for an include used in several
+ * main programs (measured on premise, 2026-12-17: SALV's LSALVD01, "Include
+ * LSALVD01 is used in 2 main programs", with or without a `context` query,
+ * and `404` under the group's include address). The group's TOP include
+ * belongs to the group alone and its outline answers the whole group (the
+ * same 65,688 bytes as the group's own outline there), so after a `422`
+ * for an include of the group last asked, the TOP include's outline is read
+ * in its place — one more request, and only then. The analyzer should take
+ * the TOP include itself (its fix upstream); until then this keeps the
+ * outline answering instead of failing whole.
+ */
+function withSharedGroupInclude(members: AnalyzerMembers): AnalyzerMembers {
+  let group: string | undefined;
+  const outline: IAdtObjectOutlineReadable<string> = {
+    async getObjectOutline(
+      objectType: AdtOutlineCode,
+      objectName: string,
+      options?: IAdtObjectOutlineOptions & IAdtAnalyseOptions,
+    ): Promise<IAdtResponse<string>> {
+      if (objectType === 'FUGR/F') group = objectName;
+      const answer = await members.outline.getObjectOutline(
+        objectType,
+        objectName,
+        options,
+      );
+      if (answer.ok || objectType !== 'PROG/I' || group === undefined)
+        return answer;
+      const top = topIncludeOf(group);
+      if (
+        answer.getError().response?.status !== 422 ||
+        objectName.toUpperCase() === top
+      )
+        return answer;
+      return members.outline.getObjectOutline('PROG/I', top, options);
+    },
+  };
+  return { ...members, outline };
 }
 
 /** The members over an on-premise client. */

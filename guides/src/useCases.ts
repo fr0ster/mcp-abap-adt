@@ -291,6 +291,11 @@ export const USE_CASES: readonly UseCase[] = [
         needs: [SEARCH_SOURCE],
       },
       {
+        text: 'Cite the available source and flag details that still need verification.',
+        needs: [{ anyOf: [READ_DDL, READ_BDEF, READ_SRVD, READ_SRVB] }],
+        output: true,
+      },
+      {
         text: 'For package or transport documentation, record the purpose, public entry points, dependencies and consumers per object. Use the function-group outline for the modules and shared includes, and the same unit reads for the classes and programs in the inventory.',
         needs: [{ anyOf: [FUNCTION_GROUP_OUTLINE, ...UNIT_LISTS, WHERE_USED] }],
         see: [FUNCTION_GROUP_OUTLINE, ...UNIT_LISTS, ...UNIT_READS, WHERE_USED],
@@ -421,7 +426,7 @@ export const USE_CASES: readonly UseCase[] = [
         needs: [VERSIONS, VERSION_SOURCE],
       },
       {
-        text: 'For an impact assessment, check the open transports for the object and its users. List the relevant users’ open requests.',
+        text: "For an impact assessment, check the open transports for the object and its users: someone else's change may meet yours. List the relevant users’ open requests.",
         needs: [TRANSPORTS],
       },
       {
@@ -587,9 +592,9 @@ export const USE_CASES: readonly UseCase[] = [
       },
       {
         text: {
-          core: 'Publish the service by updating the binding with publication state `published`.',
+          core: 'Activation does not publish the service: publish it by updating the binding with the publication state `published`.',
           compact:
-            'Lock the binding, update it with publication state `published`, then unlock it.',
+            'Activation does not publish the service. Lock the binding, update it with publication state `published`, then unlock it.',
         },
         needs: [PUBLISH_SRVB],
         see: [LOCK_SRVB],

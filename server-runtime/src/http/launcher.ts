@@ -220,7 +220,7 @@ export async function launch(
     profile === undefined ? undefined : { profile },
   );
   deps.stderr(restricted.startLine);
-  if (profile !== undefined) deps.stderr(`[MCP] Tool profile: ${profile.name}`);
+  if (selected !== undefined) deps.stderr(selected.startLine);
   // UseProfile: the profiles a long session's model may switch to, bounded
   // by this start's set, restrictions and profile.
   const profileSwitch = launcherProfileSwitch(

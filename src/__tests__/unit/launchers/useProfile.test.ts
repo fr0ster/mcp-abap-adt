@@ -92,8 +92,8 @@ const USER = 'SWITCH_USER';
 const PASSWORD = 'switch-password';
 /** A big profile: the explain-report use case. */
 const BIG = 'analytics/explain-report';
-/** A small profile: the class-enhancement workaround. */
-const SMALL = 'workaround/class-enhancement';
+/** A small profile: the script-generation use case. */
+const SMALL = 'support/script-generation';
 /** A tool of the big profile and not of the small one. */
 const ONLY_BIG = 'GetProgram';
 const SUBSCRIPTION_ID = 'io.modelcontextprotocol/subscriptionId';
@@ -505,7 +505,6 @@ describe('UseProfile on stdio (core)', () => {
       assert.equal(server.promptChanges(), 1);
       assert.deepEqual(await promptNames(server.client), [
         'analytics-explain-report',
-        'analytics-explain-report-script',
         CHOOSE_PROFILE,
       ]);
       await useProfile(server.client, BIG);
@@ -1336,8 +1335,6 @@ describe('UseProfile on every Streamable HTTP set: the long session’s', () => 
         const other =
           opener === 'SessionOpen' ? 'HandlerSession' : 'SessionOpen';
         assert.equal(textOf(outside).includes(other), false);
-        // The read-only sets have no class-enhancement workaround: their
-        // last profile instead.
         const names = offered(atStart);
         const target = names.includes(SMALL) ? SMALL : names.at(-1);
         assert.ok(target !== undefined);

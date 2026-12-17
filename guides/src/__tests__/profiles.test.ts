@@ -1,15 +1,4 @@
-/**
- * The shipped tool profiles (named tool profiles design, 2026-12-16): one
- * per use-case and workaround page on core, compact and tiny, derived from
- * the page's links in the set's view — its tool links (on compact the
- * link's value as `Tool.value`), its tool hints' tools, its workarounds'
- * tools —, the guide and resource tools, and, where the page has a
- * scripts route, the script-run tools and its library scripts' calls as
- * script-only; on tiny the page's tools script-only. Each profile names
- * only what its set serves, in the restriction lists' grammar.
- *
- * Runs in the unit suite: nothing leaves the process.
- */
+/** Profiles v2 derivation and the recorded grants for each tool set. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -29,19 +18,16 @@ import {
 import { scriptLibraryProvider } from '../../../script-library/src/provider';
 import { repositoryRoot } from '../../../src/__tests__/helpers/repoRoot';
 import { parseAllowedEntry } from '../../../src/lib/access/deniedActions';
-import { SCRIPT_MODEL_CEILING } from '../../../src/lib/access/toolAccess';
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
-import { COMPACT_GROUP_TOOLS } from '../compactGroups';
-import { CORE_GROUP_TOOLS } from '../coreGroups';
 import {
-  type Link,
-  type Page,
+  profilePageUri,
   profilePromptNames,
   SHIPPED_PROFILE_NAMES,
   shippedProfiles,
   USE_CASES,
   WORKAROUNDS,
 } from '../index';
+import { profileOf } from '../profiles';
 import { SHIPPED_PROFILES } from './fixtures/shippedProfiles';
 import { compactSet, viewOf } from './views';
 
@@ -70,41 +56,19 @@ function servedGrant(view: ProviderView, grant: string): boolean {
   return dot === -1 || offersValue(tool, grant.slice(dot + 1));
 }
 
-/** Every page with its profile name. */
-const PAGES: ReadonlyArray<readonly [string, Page]> = [
-  ...USE_CASES.map((page) => [`${page.group}/${page.name}`, page] as const),
-  ...WORKAROUNDS.map((page) => [`workaround/${page.name}`, page] as const),
-];
-
-/** Every link of `page`, its steps' on `family`, an `anyOf`'s, an `on`'s and a `caller`'s included. */
-function linksOf(page: Page, family: 'core' | 'compact'): Link[] {
-  const links: Link[] = [];
-  const visit = (link: Link) => {
-    links.push(link);
-    if ('anyOf' in link) link.anyOf.forEach(visit);
-    if ('on' in link && link.on === family) visit(link.link);
-    if ('caller' in link) visit(link.link);
-  };
-  page.requires.forEach(visit);
-  for (const step of page.steps) {
-    if (step.only !== undefined && step.only !== family) continue;
-    [
-      ...(step.needs ?? []),
-      ...(step.unless ?? []),
-      ...(step.see ?? []),
-    ].forEach(visit);
-  }
-  return links;
-}
-
 describe('the shipped tool profiles', () => {
-  it('a profile per page, named <group>/<page>', () => {
+  it('ships profiles for the use-case pages only', async () => {
     assert.deepEqual(
       [...SHIPPED_PROFILE_NAMES],
-      PAGES.map(([name]) => name),
+      USE_CASES.map((page) => `${page.group}/${page.name}`),
     );
-    assert.ok(SHIPPED_PROFILE_NAMES.includes('analytics/explain-report'));
-    assert.ok(SHIPPED_PROFILE_NAMES.includes('workaround/class-enhancement'));
+    const profiles = shippedProfiles(await viewOf(fullToolSet), library);
+    for (const page of WORKAROUNDS) {
+      const name = `workaround/${page.name}`;
+      assert.equal(profiles.has(name), false, name);
+      assert.equal(profilePageUri(name), undefined, name);
+      assert.deepEqual(profilePromptNames(name), [], name);
+    }
   });
 
   for (const [kind, set] of SETS) {
@@ -121,248 +85,165 @@ describe('the shipped tool profiles', () => {
         }
       });
 
-      it('every profile grants the guide and resource tools, and on tiny no page tool to the model', async () => {
+      it('every profile grants the guide and resource reads', async () => {
         const view = await viewOf(set);
         for (const [name, profile] of shippedProfiles(view, library)) {
           for (const tool of ['ReadGuide', 'ListResources', 'ReadResource']) {
             assert.ok(profile.allow.includes(tool), `${name}: ${tool}`);
           }
-          if (kind === 'tiny') {
-            for (const grant of profile.allow) {
-              assert.ok(SCRIPT_MODEL_CEILING.has(grant), `${name}: ${grant}`);
-            }
-            assert.ok(profile.allow.includes('RunScript'), name);
-          }
-        }
-      });
-
-      it("a page's own served tool links and hints are in its profile, with the link's value on compact; an analytics page's hints, their reads alone", async (t) => {
-        // On tiny the model holds the ceiling alone and a script's view is
-        // the launch's, never the profile (owner, 2026-12-16): a page's tools
-        // are no grant there.
-        if (kind === 'tiny') {
-          t.skip(
-            'tiny: the profile is the ceiling; the page tools are the launch’s scripts’',
-          );
-          return;
-        }
-        const view = await viewOf(set);
-        const profiles = shippedProfiles(view, library);
-        const family = kind === 'compact' ? 'compact' : 'core';
-        const pageGrants = (name: string): readonly string[] => {
-          const profile = profiles.get(name);
-          assert.ok(profile !== undefined, name);
-          return profile.allow;
-        };
-        for (const [name, page] of PAGES) {
-          const readsOnly = name.startsWith('analytics/');
-          // The page's own links alone: a linked page is not followed.
-          for (const each of [page]) {
-            for (const link of linksOf(each, family)) {
-              if ('tool' in link) {
-                const tool =
-                  family === 'compact' ? link.tool.compact : link.tool.core;
-                if (tool === undefined) continue;
-                const value =
-                  family === 'compact' ? link.tool.compactValue : undefined;
-                const grant = value === undefined ? tool : `${tool}.${value}`;
-                if (!servedGrant(view, grant)) continue;
-                const grants = pageGrants(name);
-                // A tool every profile, or a profile with a scripts route,
-                // grants the model already stays the model's on tiny.
-                const allow = profiles.get(name)?.allow ?? [];
-                assert.ok(
-                  grants.includes(grant) ||
-                    grants.includes(tool) ||
-                    allow.includes(tool),
-                  `${kind} ${name}: ${grant}`,
-                );
-              }
-              if ('hint' in link) {
-                const grants = pageGrants(name);
-                const expected =
-                  family === 'compact'
-                    ? COMPACT_GROUP_TOOLS[link.hint].flatMap((entry) =>
-                        'field' in entry
-                          ? entry.values.map(
-                              (value) => `${entry.tool}.${value}`,
-                            )
-                          : [entry.tool],
-                      )
-                    : CORE_GROUP_TOOLS[link.hint];
-                for (const grant of expected) {
-                  if (!servedGrant(view, grant)) continue;
-                  const dot = grant.indexOf('.');
-                  const named = dot === -1 ? grant : grant.slice(0, dot);
-                  const tool =
-                    view.modelTools.get(named) ?? view.scriptTools.get(named);
-                  if (readsOnly && tool !== undefined && !isReadTool(tool)) {
-                    continue;
-                  }
-                  assert.ok(
-                    grants.includes(grant) ||
-                      (dot !== -1 && grants.includes(grant.slice(0, dot))),
-                    `${kind} ${name} (${link.hint}): ${grant}`,
-                  );
-                }
-              }
-            }
-          }
-        }
-      });
-
-      it('the script-run tools only where the page has a scripts route (always on tiny); its scripts’ calls are the launch’s, never the profile’s', async () => {
-        const view = await viewOf(set);
-        const run = kind === 'compact' ? 'HandlerScriptRun' : 'RunScript';
-        const profiles = shippedProfiles(view, library);
-        const explain = profiles.get('analytics/explain-report');
-        assert.ok(explain !== undefined);
-        assert.ok(explain.allow.includes(run));
-        if (kind !== 'tiny') {
-          // No library script, no scripts guide, no scripts prompt.
-          const change = profiles.get('development/change-activate');
-          assert.ok(change !== undefined);
-          assert.equal(change.allow.includes(run), false, change.allow.join());
         }
       });
     });
   }
 
-  it('an analytics profile grants no write but the script run', async () => {
-    // The script run is a write on a full set (`[read-only]` only on -ro).
-    const runs = ['RunScript', 'HandlerScriptRun'];
-    for (const [kind, set] of SETS) {
-      const view = await viewOf(set);
-      const profiles = shippedProfiles(view, library);
-      const writes: string[] = [];
-      let checked = 0;
-      for (const [name] of PAGES) {
-        if (!name.startsWith('analytics/')) continue;
-        const profile = profiles.get(name);
-        if (profile === undefined) continue;
-        checked += 1;
-        for (const grant of profile.allow) {
-          const dot = grant.indexOf('.');
-          const tool = dot === -1 ? grant : grant.slice(0, dot);
-          const served =
-            view.modelTools.get(tool) ?? view.scriptTools.get(tool);
-          if (served === undefined || isReadTool(served)) continue;
-          if (runs.includes(tool)) continue;
-          writes.push(`${name}: ${grant}`);
-        }
-      }
-      assert.ok(checked >= 4, kind);
-      assert.deepEqual(writes, [], kind);
-    }
-  });
-
-  it('a support page keeps its hints whole: the debugger drives on dump-analysis, the schedule on compact trace-profile', async () => {
+  it('a hint in a step does not grant tools from its group', async () => {
     const core = shippedProfiles(await viewOf(fullToolSet), library);
     const dump = core.get('support/dump-analysis');
     assert.ok(dump !== undefined);
-    for (const tool of ['DebugSetBreakpoints', 'DebugStartListener']) {
-      assert.ok(dump.allow.includes(tool), tool);
-    }
+    assert.equal(dump.allow.includes('DebugStartListener'), false);
     const compact = shippedProfiles(await viewOf(compactSet), library);
     const trace = compact.get('support/trace-profile');
     assert.ok(trace !== undefined);
-    assert.ok(
-      trace.allow.includes('HandlerProfileSchedule'),
-      trace.allow.join(),
-    );
+    assert.equal(trace.allow.includes('HandlerDumpView'), false);
   });
 
-  it('a development page keeps its hints whole, writes included (change-activate)', async () => {
-    const profile = shippedProfiles(await viewOf(fullToolSet), library).get(
-      'development/change-activate',
-    );
-    assert.ok(profile !== undefined);
-    for (const tool of ['CreateProgram', 'DeleteInclude', 'CreateClass']) {
-      assert.ok(profile.allow.includes(tool), tool);
+  it('a tool link in a step grants the tool or its compact value', async () => {
+    const core = shippedProfiles(await viewOf(fullToolSet), library);
+    const explain = core.get('analytics/explain-report');
+    assert.ok(explain !== undefined);
+    assert.ok(explain.allow.includes('GetProgram'));
+    assert.ok(explain.allow.includes('GetInclude'));
+    assert.equal(explain.allow.includes('GetFunctionGroup'), false);
+    const compact = shippedProfiles(await viewOf(compactSet), library);
+    const compactExplain = compact.get('analytics/explain-report');
+    assert.ok(compactExplain !== undefined);
+    assert.ok(compactExplain.allow.includes('HandlerGet.PROGRAM'));
+    assert.ok(compactExplain.allow.includes('HandlerGet.INCLUDE'));
+    assert.equal(compactExplain.allow.includes('HandlerGet'), false);
+  });
+
+  it('a workaround link in a step grants its step tools', async () => {
+    const core = shippedProfiles(await viewOf(fullToolSet), library);
+    const run = core.get('development/run-class-or-fm');
+    assert.ok(run !== undefined);
+    for (const tool of [
+      'CreateClass',
+      'UpdateClass',
+      'DeleteClass',
+      'RunScript',
+    ]) {
+      assert.ok(run.allow.includes(tool), tool);
     }
+    assert.equal(run.allow.includes('GetClassVersions'), false);
+    const compact = shippedProfiles(await viewOf(compactSet), library);
+    const compactRun = compact.get('development/run-class-or-fm');
+    assert.ok(compactRun !== undefined);
+    for (const tool of [
+      'HandlerCreate.CLASS',
+      'HandlerLock.CLASS',
+      'HandlerUpdate.CLASS',
+    ]) {
+      assert.ok(compactRun.allow.includes(tool), tool);
+    }
+    assert.equal(compactRun.allow.includes('HandlerCreate'), false);
   });
 
-  it('explain-report grants what its steps read: function modules, where-used, the searches', async () => {
-    const expected: ReadonlyArray<readonly [ToolSet, readonly string[]]> = [
-      [
-        fullToolSet,
-        [
-          'GetFunctionModule',
-          'GetFunctionInclude',
-          'GetFunctionGroup',
-          'ListFunctionModules',
-          'ListFunctionGroupIncludes',
-          'GetWhereUsed',
-          'SearchSource',
-          'SearchObject',
-        ],
-      ],
+  it('an inScript step grants the script-run tools without a library', async () => {
+    for (const [set, tools] of [
+      [fullToolSet, ['RunScript', 'GetScriptRun', 'StopScript']],
       [
         compactSet,
-        [
-          'HandlerGet.FUNCTION_MODULE',
-          'HandlerGet.FUNCTION_GROUP',
-          'HandlerGetPartial.FUNCTION_MODULE',
-          'HandlerSystem.where_used',
-          'HandlerSystem.search_source',
-          'HandlerSystem.search_object',
-        ],
+        ['HandlerScriptRun', 'HandlerScriptGet', 'HandlerScriptStop'],
       ],
-    ];
-    for (const [set, grants] of expected) {
-      const profile = shippedProfiles(await viewOf(set), library).get(
-        'analytics/explain-report',
-      );
-      assert.ok(profile !== undefined);
-      for (const grant of grants) {
-        assert.ok(profile.allow.includes(grant), grant);
+    ] as const) {
+      const profiles = shippedProfiles(await viewOf(set));
+      const change = profiles.get('development/change-activate');
+      assert.ok(change !== undefined);
+      const trace = profiles.get('support/trace-profile');
+      assert.ok(trace !== undefined);
+      for (const tool of tools) {
+        assert.ok(change.allow.includes(tool), tool);
+        assert.equal(trace.allow.includes(tool), false, tool);
       }
     }
   });
 
-  it('compact grants HandlerGet by its values, never whole, on explain-report', async () => {
-    const profile = shippedProfiles(await viewOf(compactSet), library).get(
-      'analytics/explain-report',
-    );
-    assert.ok(profile !== undefined);
-    assert.ok(
-      profile.allow.includes('HandlerGet.PROGRAM'),
-      profile.allow.join(),
-    );
-    assert.ok(
-      profile.allow.includes('HandlerGet.INCLUDE'),
-      profile.allow.join(),
-    );
-    assert.equal(profile.allow.includes('HandlerGet'), false);
-    assert.equal(profile.allow.includes('HandlerCreate'), false);
-  });
-
-  it('class-enhancement: its own script alone — the run tools, nothing of the helper-class page; its script’s calls are the launch’s', async () => {
-    for (const [kind, set] of SETS) {
-      const profile = shippedProfiles(await viewOf(set), library).get(
-        'workaround/class-enhancement',
+  it('analytics grants only tools tagged read-only on core and compact', async () => {
+    for (const set of [fullToolSet, compactSet]) {
+      const view = await viewOf(set);
+      const profiles = shippedProfiles(view, library);
+      const analytics = [...profiles].filter(([name]) =>
+        name.startsWith('analytics/'),
       );
-      assert.ok(profile !== undefined, kind);
-      const run = kind === 'compact' ? 'HandlerScriptRun' : 'RunScript';
-      const create = kind === 'compact' ? 'HandlerCreate.CLASS' : 'CreateClass';
-      assert.ok(profile.allow.includes(run), kind);
-      assert.equal(profile.allow.includes(create), false, kind);
-      assert.deepEqual(Object.keys(profile), ['allow'], kind);
+      assert.equal(analytics.length, 4);
+      const writes: string[] = [];
+      for (const [name, profile] of analytics) {
+        for (const grant of profile.allow) {
+          const [tool] = grant.split('.');
+          if (tool === undefined || GUIDE_TOOLS.includes(tool)) continue;
+          const served = view.modelTools.get(tool);
+          if (served === undefined || !isReadTool(served))
+            writes.push(`${name}: ${grant}`);
+        }
+      }
+      assert.deepEqual(writes, []);
     }
   });
 
-  it('a page linking a workaround does not carry its tools (run-class-or-fm: no class hint)', async () => {
-    const profile = shippedProfiles(await viewOf(fullToolSet), library).get(
-      'development/run-class-or-fm',
-    );
+  it('analytics drops writes from direct steps and from a linked workaround', async () => {
+    const view = await viewOf(fullToolSet);
+    const profile = profileOf(view, {
+      group: 'analytics',
+      name: 'workaround-read',
+      title: 'Read with a fallback',
+      summary: 'A read with a linked workaround.',
+      requires: [{ tool: { core: 'GetClass' } }],
+      steps: [
+        {
+          text: 'Read a program, with a workaround.',
+          unless: [{ tool: { core: 'GetInclude' } }],
+          see: [
+            { tool: { core: 'GetProgram' } },
+            { tool: { core: 'CreateProgram' } },
+            { workaround: 'run-sequence' },
+          ],
+        },
+      ],
+    });
     assert.ok(profile !== undefined);
-    assert.equal(profile.allow.includes('CreateClass'), false);
+    assert.ok(profile.allow.includes('GetProgram'));
+    assert.ok(profile.allow.includes('GetDdicFields'));
+    for (const tool of [
+      'CreateProgram',
+      'CreateClass',
+      'RunScript',
+      'GetClass',
+      'GetInclude',
+    ]) {
+      assert.equal(profile.allow.includes(tool), false, tool);
+    }
   });
 
-  it('every profile keeps the set’s session and store tools (tiny-http ceiling, core-http sessions)', async () => {
+  it('every use-case profile grants the whole tiny model list', async () => {
+    for (const [set, transport] of [
+      [tinyToolSet, 'stdio'],
+      [tinyHttpToolSet, 'http'],
+    ] as const) {
+      const view = await viewOf(set, { transport });
+      const profiles = shippedProfiles(view, library);
+      assert.equal(profiles.size, USE_CASES.length);
+      const whole = new Set([...GUIDE_TOOLS, ...view.modelTools.keys()]);
+      for (const [name, profile] of profiles) {
+        assert.deepEqual(new Set(profile.allow), whole, name);
+      }
+    }
+  });
+
+  it('development profiles keep the set’s session and store tools', async () => {
     for (const set of [tinyHttpToolSet, fullToolSet]) {
       const view = await viewOf(set, { transport: 'http' });
       for (const [name, profile] of shippedProfiles(view, library)) {
+        if (!name.startsWith('development/')) continue;
         for (const tool of [
           'SessionOpen',
           'SessionClose',
@@ -376,7 +257,7 @@ describe('the shipped tool profiles', () => {
     }
   });
 
-  it('each profile is exactly the recorded one, per set and page (allow and script-only)', async () => {
+  it('each profile grants exactly the recorded tools for its set', async () => {
     for (const [kind, set, transport] of [
       ['core', fullToolSet, 'stdio'],
       ['compact', compactSet, 'stdio'],
@@ -414,9 +295,11 @@ describe('the shipped tool profiles', () => {
       'SessionClose',
       'HandlerSession',
       'RunScript',
+      'RunScripts',
       'GetScriptRun',
       'StopScript',
       'HandlerScriptRun',
+      'HandlerScriptRuns',
       'HandlerScriptGet',
       'HandlerScriptStop',
     ]);
@@ -478,10 +361,6 @@ describe('the shipped tool profiles', () => {
     assert.deepEqual(
       [...profilePromptNames('analytics/explain-report')],
       ['analytics-explain-report', 'analytics-explain-report-script'],
-    );
-    assert.deepEqual(
-      [...profilePromptNames('workaround/class-enhancement')],
-      ['workaround-class-enhancement', 'workaround-class-enhancement-script'],
     );
     assert.deepEqual([...profilePromptNames('mine')], []);
   });

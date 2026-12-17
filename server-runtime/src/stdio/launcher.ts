@@ -1087,7 +1087,7 @@ async function launchStdio(
 
   // The start line, once the start's checks passed.
   deps.stderr(restricted.startLine);
-  if (profile !== undefined) deps.stderr(`[MCP] Tool profile: ${profile.name}`);
+  if (selected !== undefined) deps.stderr(selected.startLine);
   const server = new StdioServer(
     handlersRegistry,
     destination ? factory : undefined,

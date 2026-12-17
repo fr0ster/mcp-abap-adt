@@ -1,26 +1,23 @@
 /**
  * Each launcher serves one named tool profile (`--profile`, named tool
  * profiles design 2026-12-16): stdio and Streamable HTTP, each started
- * in-process against the ADT stand-in, list exactly the tools the profile
+ * in-process, list exactly the tools the profile
  * leaves of the set — on compact `HandlerGet` with the page's values
  * alone —, a `restrictions` deny still closes one of them (the
  * intersection, never the union), and the prompts are the profile page's
  * (with the operation prompts beside them under `--tool-prompts=on`, each
  * where the profile serves its tools: no write prompt under an analytics
- * profile, which serves its hints' reads alone). An
+ * profile, which grants reads alone). An
  * unknown profile, a custom one named like a shipped one, and one that
  * leaves the set no tool stop the start, naming the profile. The
  * instructions name no run and no library where the model is served no
  * run tool, and under a profile they start from its page.
  *
- * Runs in the unit suite: the ADT stand-in and the HTTP server listen on
- * loopback, nothing leaves the machine.
+ * The stdio launcher runs in inspection mode over an in-memory transport.
+ * The HTTP launcher and the ADT stand-in listen on loopback.
  */
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import * as fs from 'node:fs';
-import * as os from 'node:os';
-import * as path from 'node:path';
 import {
   after,
   afterEach,
@@ -71,17 +68,7 @@ const compactSet: ToolSet = compactToolSetOf({
 });
 
 let standIn: AdtStandIn;
-let root: string;
-let envFile: string;
 const savedEnv = { ...process.env };
-
-before(async () => {
-  standIn = await adtStandIn();
-});
-
-after(async () => {
-  await standIn.close();
-});
 
 beforeEach(() => {
   resetProcessLatchForTests();
@@ -90,24 +77,9 @@ beforeEach(() => {
       delete process.env[name];
     }
   }
-  root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'profile-')));
-  envFile = path.join(root, 'stand.env');
-  fs.writeFileSync(
-    envFile,
-    [
-      `SAP_URL=${standIn.url}`,
-      'SAP_CLIENT=100',
-      'SAP_AUTH_TYPE=basic',
-      'SAP_CONNECTION_TYPE=http',
-      `SAP_USERNAME=${USER}`,
-      `SAP_PASSWORD=${PASSWORD}`,
-      '',
-    ].join('\n'),
-  );
 });
 
 afterEach(() => {
-  fs.rmSync(root, { recursive: true, force: true });
   process.env = { ...savedEnv };
   mock.restoreAll();
 });
@@ -117,6 +89,7 @@ const processLike = () =>
 
 /** What a started server answers: its tools (with their schemas' JSON size), prompts and instructions. */
 interface Surface {
+  readonly lines: readonly string[];
   readonly tools: ReadonlyArray<{
     readonly name: string;
     readonly inputSchema: unknown;
@@ -142,13 +115,7 @@ async function stdioStart(
   // One start per process latch: several starts in one test.
   resetProcessLatchForTests();
   const config = readCoreConfig(
-    [
-      `--env-path=${envFile}`,
-      // A broker directory per start: no start finds another's session.
-      `--auth-broker-path=${fs.mkdtempSync(path.join(root, 'broker-'))}`,
-      '--system-type=onprem',
-      ...argv,
-    ],
+    ['--system-type=onprem', ...argv],
     process.env,
     yaml,
     set,
@@ -184,6 +151,7 @@ async function stdioStart(
     const listed = await client.listTools();
     return {
       tools: listed.tools,
+      lines,
       bytes: Buffer.byteLength(JSON.stringify(listed)),
       // No prompt at all: no prompts capability, prompts/list unknown.
       prompts:
@@ -284,6 +252,7 @@ async function httpStart(
       .parse(await httpCall(port, 'initialize'));
     return {
       tools: listed.tools,
+      lines,
       bytes: Buffer.byteLength(JSON.stringify(listed)),
       // No prompt at all: prompts/list answers an error, no result.
       prompts: await httpCall(port, 'prompts/list').then((result) =>
@@ -359,8 +328,7 @@ function objectTypes(schema: unknown): string[] {
 }
 
 const EXPLAIN = 'analytics/explain-report';
-const ENHANCEMENT = 'workaround/class-enhancement';
-/** A development page: its hints whole, writes included. */
+const SCRIPT_GENERATION = 'support/script-generation';
 const CHANGE = 'development/change-activate';
 
 for (const [label, start] of [
@@ -368,6 +336,15 @@ for (const [label, start] of [
   ['Streamable HTTP', httpStart],
 ] as const) {
   describe(`the ${label} launcher with --profile`, () => {
+    if (label === 'Streamable HTTP') {
+      before(async () => {
+        standIn = await adtStandIn();
+      });
+      after(async () => {
+        await standIn?.close();
+      });
+    }
+
     it('core: lists exactly the tools the profile leaves, far fewer', async () => {
       const whole = surface(await start(fullToolSet, []));
       const profiled = surface(
@@ -377,16 +354,15 @@ for (const [label, start] of [
         shipped(fullToolSet, EXPLAIN, label === 'stdio' ? 'stdio' : 'http')
           .allow,
       );
-      // RunScripts takes RunScript's verdict; UseProfile is served beside
-      // every profile.
-      allowed.add('RunScripts');
+      // UseProfile is served beside every profile.
       allowed.add('UseProfile');
       const names = profiled.tools.map((tool) => tool.name);
       for (const name of names) assert.ok(allowed.has(name), name);
-      for (const name of ['GetProgram', 'GetInclude', 'RunScript']) {
+      for (const name of ['GetProgram', 'GetInclude']) {
         assert.ok(names.includes(name), name);
       }
       assert.equal(names.includes('CreateServiceBinding'), false);
+      assert.equal(names.includes('RunScript'), false);
       assert.ok(
         names.length * 2 < whole.tools.length,
         `${names.length} of ${whole.tools.length}`,
@@ -456,14 +432,11 @@ for (const [label, start] of [
       );
       assert.deepEqual(profiled.prompts, [
         'analytics-explain-report',
-        'analytics-explain-report-script',
         'choose-profile',
       ]);
       const withOperations = surface(
         await start(fullToolSet, [`--profile=${EXPLAIN}`, '--tool-prompts=on']),
       );
-      // An analytics profile serves its hints' reads alone: no write tool,
-      // so no write prompt.
       assert.deepEqual(
         withOperations.prompts.filter((name) => OPERATIONS.includes(name)),
         ['get'],
@@ -477,31 +450,38 @@ for (const [label, start] of [
       );
       assert.deepEqual(
         writing.prompts.filter((name) => OPERATIONS.includes(name)),
-        OPERATIONS,
+        ['get', 'update'],
       );
     });
 
-    it('tiny: the model ceiling is whole under a profile (session and store tools kept)', async () => {
+    it('tiny: the profile keeps the whole list, selects its page and logs that it narrows nothing', async () => {
       const set = label === 'stdio' ? tinyToolSet : tinyHttpToolSet;
       const whole = surface(await start(set, []));
       const profiled = surface(await start(set, [`--profile=${EXPLAIN}`]));
-      assert.deepEqual(
-        profiled.tools.map((tool) => tool.name).sort(),
-        whole.tools.map((tool) => tool.name).sort(),
+      assert.deepEqual(profiled.tools, whole.tools);
+      assert.ok(profiled.prompts.includes('analytics-explain-report-script'));
+      assert.ok(profiled.instructions.includes(`usecase/${EXPLAIN}`));
+      assert.ok(
+        profiled.lines.some(
+          (line) => line.includes(EXPLAIN) && line.includes('narrows nothing'),
+        ),
+        profiled.lines.join('\n'),
       );
-      const names = profiled.tools.map((tool) => tool.name);
-      for (const name of ['RunScript', 'WriteScript', 'WriteResource']) {
-        assert.ok(names.includes(name), name);
-      }
-      if (label !== 'stdio') {
-        assert.ok(names.includes('SessionOpen'));
-        assert.ok(names.includes('SessionClose'));
-      }
     });
 
-    it('core: the session and store tools stay under a profile', async () => {
+    it('tiny: a use case without a library prompt also starts and keeps the whole list', async () => {
+      const set = label === 'stdio' ? tinyToolSet : tinyHttpToolSet;
+      const whole = surface(await start(set, ['--script-library=off']));
       const profiled = surface(
-        await start(fullToolSet, [`--profile=${EXPLAIN}`]),
+        await start(set, [`--profile=${CHANGE}`, '--script-library=off']),
+      );
+      assert.deepEqual(profiled.tools, whole.tools);
+      assert.ok(profiled.instructions.includes(`usecase/${CHANGE}`));
+    });
+
+    it('core: development profiles keep the session and store tools', async () => {
+      const profiled = surface(
+        await start(fullToolSet, [`--profile=${CHANGE}`]),
       );
       const names = profiled.tools.map((tool) => tool.name);
       for (const name of ['WriteScript', 'WriteResource', 'DiscardResource']) {
@@ -511,6 +491,16 @@ for (const [label, start] of [
         assert.ok(names.includes('SessionOpen'));
         assert.ok(names.includes('SessionClose'));
       }
+    });
+
+    it('refuses a workaround page as a profile', async () => {
+      const name = 'workaround/class-enhancement';
+      const refused = stopped(await start(fullToolSet, [`--profile=${name}`]));
+      assert.ok(
+        refused.lines.some((line) =>
+          line.includes(`Tool profile "${name}": no such profile`),
+        ),
+      );
     });
 
     it('refuses an unknown profile, naming it', async () => {
@@ -599,7 +589,7 @@ for (const [label, start] of [
         ['compact', compactSet],
       ] as const) {
         const sizes: string[] = [];
-        for (const profile of [undefined, EXPLAIN, ENHANCEMENT]) {
+        for (const profile of [undefined, EXPLAIN, SCRIPT_GENERATION]) {
           const each = surface(
             await start(
               set,

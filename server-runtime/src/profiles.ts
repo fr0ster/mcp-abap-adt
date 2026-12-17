@@ -40,6 +40,8 @@ export interface LauncherProfileSettings {
 export type LauncherProfile =
   | {
       readonly profile: ToolProfile;
+      /** The start log names the profile and describes tiny's fixed list. */
+      readonly startLine: string;
       /** The provider prompts listed: the profile page's (none for a custom profile). */
       readonly prompts: ReadonlySet<string>;
       /** The guide page the instructions start from: the shipped profile's; none for a custom one. */
@@ -86,12 +88,17 @@ export function launcherProfile(
       own,
     ) === 0
       ? refused(name, 'it leaves this tool set no tool')
-      : { profile: own, prompts: new Set(), startPage: undefined };
+      : {
+          profile: own,
+          startLine: `[MCP] Tool profile: ${name}`,
+          prompts: new Set(),
+          startPage: undefined,
+        };
   }
   if (!SHIPPED_PROFILE_NAMES.includes(name)) {
     return refused(
       name,
-      'no such profile: a shipped one is named after its guide page (analytics/explain-report, workaround/class-enhancement, …), else one of the config file’s profiles',
+      'no such profile: a shipped one is named after its guide page (analytics/explain-report, support/debug, …), else one of the config file’s profiles',
     );
   }
   const view = setProviderView(toolSet, transport, served, host);
@@ -103,6 +110,7 @@ export function launcherProfile(
   }
   return {
     profile: toolProfileOf(name, grants, () => `tool profile ${name}`),
+    startLine: `[MCP] Tool profile: ${name}${view.ceiling ? ' (narrows nothing on tiny)' : ''}`,
     prompts: new Set(profilePromptNames(name)),
     startPage: profilePageUri(name),
   };

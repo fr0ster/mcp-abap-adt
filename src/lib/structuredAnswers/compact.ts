@@ -24,19 +24,44 @@ function operationArms(operation: string, arms: readonly z.ZodObject[]) {
   return arms.map((arm) => arm.extend({ operation: z.literal(operation) }));
 }
 
-function unstructured(operation: string) {
-  return z.strictObject({
-    operation: z.literal(operation),
-    kind: z.literal('unstructured'),
-  });
-}
+/**
+ * A route with no structured form. Its answer is its text alone: it sends no
+ * `structuredContent`, so a client reads the text (a client that shows
+ * `structuredContent` in place of the text, as Claude Code does, would show
+ * a stub instead of the source). A tool with an output schema must send
+ * structured content on every success (MCP), so a compact tool that serves
+ * such a route declares no output schema (`compactSchema`).
+ */
+const UNSTRUCTURED = null;
+type Arm = z.ZodObject | typeof UNSTRUCTURED;
 
 const compactSchemas = new WeakSet<z.ZodObject>();
 
-function compactSchema(arms: z.ZodObject[]) {
-  const schema = answerEnvelope(arms.length === 0 ? z.never() : z.union(arms));
+/**
+ * The compact contract of `arms`: undefined when one served route has no
+ * structured form, since then not every success can carry structured content.
+ */
+function compactSchema(arms: readonly Arm[]) {
+  const structured: z.ZodObject[] = [];
+  for (const arm of arms) {
+    if (arm === UNSTRUCTURED) return undefined;
+    structured.push(arm);
+  }
+  const schema = answerEnvelope(
+    structured.length === 0 ? z.never() : z.union(structured),
+  );
   compactSchemas.add(schema);
   return schema;
+}
+
+/**
+ * A definition's `outputSchema` field for a compact contract: absent when the
+ * tool serves a route with no structured form (`compactSchema`).
+ */
+export function outputSchemaField(schema: z.ZodObject | undefined): {
+  readonly outputSchema?: z.ZodObject;
+} {
+  return schema === undefined ? {} : { outputSchema: schema };
 }
 
 /** Only the contracts built for compact routes may be rebuilt by narrowing. */
@@ -51,7 +76,7 @@ export function compactSystemOutputSchema(actions: readonly string[]) {
         return operationArms(action, SearchObjectSchema.shape.answer.options);
       if (action === 'where_used')
         return operationArms(action, WhereUsedSchema.shape.answer.options);
-      return [unstructured(action)];
+      return [UNSTRUCTURED];
     }),
   );
 }
@@ -90,7 +115,7 @@ export function compactGetOutputSchema(
   codes: readonly string[],
   unnamed: boolean,
 ) {
-  const arms: z.ZodObject[] = [];
+  const arms: Arm[] = [];
   for (const member of members) {
     if (member === 'TABLE' || member === 'CLASS') {
       const schema = member === 'TABLE' ? GetTableSchema : GetClassSchema;
@@ -104,12 +129,11 @@ export function compactGetOutputSchema(
           ...operationArms(getOperation(member, part), [byPart[part], error]),
         );
     } else {
-      if (!isSourceless(member))
-        arms.push(unstructured(getOperation(member, 'source')));
+      if (!isSourceless(member)) arms.push(UNSTRUCTURED);
       if (COMPACT_METADATA_MEMBERS.some((type) => type === member))
-        arms.push(unstructured(getOperation(member, 'metadata')));
+        arms.push(UNSTRUCTURED);
       if (COMPACT_SIZE_MEMBERS.some((type) => type === member))
-        arms.push(unstructured(getOperation(member, 'size')));
+        arms.push(UNSTRUCTURED);
     }
     if (member === 'PACKAGE')
       arms.push(
@@ -118,14 +142,10 @@ export function compactGetOutputSchema(
           PackageContentsSchema.shape.answer.options,
         ),
       );
-    if (member === 'SERVICE_BINDING')
-      arms.push(unstructured(getOperation(member, 'urls')));
-    if (member === 'TABLE' || member === 'STRUCTURE')
-      arms.push(unstructured(getOperation(member, 'fields')));
-    if (mainPrograms.includes(member))
-      arms.push(unstructured(getOperation(member, 'main_programs')));
-    if (draftTypes.includes(member))
-      arms.push(unstructured(getOperation(member, 'draft')));
+    if (member === 'SERVICE_BINDING') arms.push(UNSTRUCTURED);
+    if (member === 'TABLE' || member === 'STRUCTURE') arms.push(UNSTRUCTURED);
+    if (mainPrograms.includes(member)) arms.push(UNSTRUCTURED);
+    if (draftTypes.includes(member)) arms.push(UNSTRUCTURED);
   }
   if (codes.length > 0) {
     const [listing, raw, error, terse] =
@@ -143,16 +163,10 @@ export function compactGetOutputSchema(
         terse,
       ]),
     );
-    arms.push(unstructured('object_structure'));
+    arms.push(UNSTRUCTURED);
   }
-  if (unnamed) {
-    for (const part of [
-      'virtual_folders',
-      'activation_status',
-      'activation_results',
-    ])
-      arms.push(unstructured(part));
-  }
+  // virtual_folders, activation_status, activation_results
+  if (unnamed) arms.push(UNSTRUCTURED);
   return compactSchema(arms);
 }
 
@@ -194,7 +208,11 @@ export function compactPartialOutputSchema(codes: readonly AdtTypeCode[]) {
   }
   return compactSchema(arms);
 }
-/** Tag the underlying answer at dispatch; out-of-stage successes have no data. */
+/**
+ * Tag the underlying answer at dispatch. A route with no structured form
+ * answers its text alone — no `structuredContent`, never a stub in its
+ * place — so a client reads the text; a failure keeps its own.
+ */
 export function compactAnswer(
   result: ToolResultLike,
   operation: string,
@@ -202,10 +220,8 @@ export function compactAnswer(
 ): ToolResultLike {
   if (!structured) {
     if (result.isError) return result;
-    return {
-      ...result,
-      structuredContent: { answer: { kind: 'unstructured', operation } },
-    };
+    const { structuredContent: _none, ...text } = result;
+    return text;
   }
   const answer = result.structuredContent?.answer;
   if (answer === undefined || !isJsonObject(answer)) {

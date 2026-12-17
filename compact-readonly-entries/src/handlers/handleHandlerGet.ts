@@ -27,6 +27,7 @@ import {
   getOperation,
   type HandlerContext,
   moduleGroupOf,
+  outputSchemaField,
   schemaOn as schemaOnVariant,
   structuredGetRoute,
   type ToolDefinition,
@@ -118,12 +119,14 @@ export const TOOL_DEFINITION = {
   ...byVariant((variant) => ({
     description: toolDescription(compactGetParts(variant)),
     inputSchema: schemaOn(variant),
-    outputSchema: compactGetOutputSchema(
-      COMPACT_READ[variant],
-      COMPACT_MAIN_PROGRAMS[variant],
-      HANDLER_GET_DRAFT_TYPES[variant],
-      TABLE_CODES[variant],
-      true,
+    ...outputSchemaField(
+      compactGetOutputSchema(
+        COMPACT_READ[variant],
+        COMPACT_MAIN_PROGRAMS[variant],
+        HANDLER_GET_DRAFT_TYPES[variant],
+        TABLE_CODES[variant],
+        true,
+      ),
     ),
     members: COMPACT_READ[variant],
   })),

@@ -34,7 +34,12 @@ import type {
   ToolArgs,
 } from '../../../lib/handlers/interfaces';
 import { noConnectionContext } from '../../../lib/handlers/registry/expositionRegistry';
-import { isJsonObject, jsonAt, parseJson } from '../../../lib/json';
+import {
+  isJsonObject,
+  jsonAt,
+  jsonValueOf,
+  parseJson,
+} from '../../../lib/json';
 import { registerFreshConnectionFactory } from '../../../lib/packageSessions';
 import { declareSystemKind } from '../../../lib/systemKind';
 import type { ToolResultLike } from '../../../lib/toolResult';
@@ -84,14 +89,21 @@ function entry(variant: Variant, name: string) {
   assert.ok(result, name);
   return result;
 }
+function servedSchema(variant: Variant, name: string) {
+  return servedDefinition(entry(variant, name).toolDefinition, variant)
+    ?.outputSchema;
+}
 function schema(variant: Variant, name: string) {
-  const result = servedDefinition(
-    entry(variant, name).toolDefinition,
-    variant,
-  )?.outputSchema;
+  const result = servedSchema(variant, name);
   assert.ok(result, name);
   return result;
 }
+/**
+ * HandlerGet and HandlerSystem serve routes with no structured form, whose
+ * answers carry no structured content: so they declare no output schema
+ * (MCP: a tool with one must send structured content on every success).
+ */
+const MIXED = ['HandlerGet', 'HandlerSystem'];
 
 function legacy(result: ToolResultLike) {
   return { content: result.content, isError: result.isError };
@@ -114,7 +126,9 @@ async function parity(
   assert.deepEqual(legacy(actual), legacy(expected));
   assert.notEqual(actual.isError, true, JSON.stringify(actual));
   await checkedAnswer(schema(variant, full), expected);
-  await checkedAnswer(schema(variant, compact), actual);
+  if (MIXED.includes(compact))
+    assert.equal(servedSchema(variant, compact), undefined, compact);
+  else await checkedAnswer(schema(variant, compact), actual);
   const expectedAnswer = expected.structuredContent?.answer;
   assert.ok(expectedAnswer !== undefined && isJsonObject(expectedAnswer));
   assert.deepEqual(actual.structuredContent, {
@@ -202,12 +216,6 @@ for (const variant of variants) {
         assert.deepEqual(a.connection.requests, b.connection.requests);
         const value = actual.structuredContent?.answer;
         assert.ok(value && isJsonObject(value));
-        await rejectsAnswer(schema(variant, 'HandlerGet'), {
-          answer: {
-            ...value,
-            operation: test.member + (part === 'source' ? '.size' : '.source'),
-          },
-        });
       }
     }
   });
@@ -310,7 +318,7 @@ for (const variant of variants) {
         node_id: '29',
         detail,
       });
-      await checkedAnswer(schema(variant, 'HandlerGet'), compact);
+      assert.equal(servedSchema(variant, 'HandlerGet'), undefined);
       assert.equal(a.connection.requests.length, 1);
       const b = context(variant, '', packageMetadata);
       const low = await entry(variant, 'GetNodeStructureLow').call(b, {
@@ -437,7 +445,7 @@ for (const variant of variants) {
     assert.ok(old !== undefined);
   });
 
-  it(`${variant}: mixed unstructured successes explicitly identify the dispatched route`, async () => {
+  it(`${variant}: a route with no structured form answers its text alone, no stub`, async () => {
     const args = { program_name: 'OBJECT' };
     const a = context(variant, source);
     const b = context(variant, source);
@@ -448,29 +456,22 @@ for (const variant of variants) {
     });
     assert.notEqual(compact.isError, true);
     assert.deepEqual(legacy(compact), legacy(full));
-    await checkedAnswer(schema(variant, 'HandlerGet'), compact);
-    assert.deepEqual(compact.structuredContent, {
-      answer: { kind: 'unstructured', operation: 'PROGRAM.source' },
-    });
-    await rejectsAnswer(schema(variant, 'HandlerGet'), {
-      answer: { kind: 'unstructured', operation: 'TABLE.source' },
-    });
+    // No structured content: a client reads the source in the text, never
+    // a `{ kind: 'unstructured' }` stub in its place.
+    assert.equal(Object.hasOwn(compact, 'structuredContent'), false);
+    assert.ok((compact.content?.[0]?.text ?? '').includes('second.'));
     const trans = await entry(variant, 'HandlerSystem').call(
       context(variant, ''),
       { action: 'transports', user: 'USER' },
     );
     assert.notEqual(trans.isError, true, JSON.stringify(trans));
-    await checkedAnswer(schema(variant, 'HandlerSystem'), trans);
-    assert.deepEqual(trans.structuredContent, {
-      answer: { kind: 'unstructured', operation: 'transports' },
-    });
-    await rejectsAnswer(schema(variant, 'HandlerSystem'), {
-      answer: { kind: 'unstructured', operation: 'search_object' },
-    });
+    assert.equal(Object.hasOwn(trans, 'structuredContent'), false);
+    for (const name of MIXED)
+      assert.equal(servedSchema(variant, name), undefined, name);
   });
 }
 
-it('deny-list narrowing removes the output operations and partial root types it removes from input', async () => {
+it('deny-list narrowing removes the partial root types it removes from input; the mixed tools stay without a schema', async () => {
   const groups = compactToolSet.groups(noConnectionContext(), 'stdio', {
     dataTools: false,
   });
@@ -483,34 +484,31 @@ it('deny-list narrowing removes the output operations and partial root types it 
     group.getHandlers(),
   );
   for (const variant of variants) {
-    for (const name of ['HandlerGet', 'HandlerSystem', 'HandlerGetPartial']) {
+    for (const name of MIXED) {
       const found = narrowed.find((each) => each.toolDefinition.name === name);
       assert.ok(found);
-      const reduced = servedDefinition(
-        found.toolDefinition,
-        variant,
-      )?.outputSchema;
-      assert.ok(reduced);
-      const ctx = context(
-        variant,
-        name === 'HandlerSystem' ? searchDocument : source,
+      assert.equal(
+        servedDefinition(found.toolDefinition, variant)?.outputSchema,
+        undefined,
+        name,
       );
-      const original =
-        name === 'HandlerGetPartial'
-          ? await entry(variant, name).call(
-              { connection: world({}, variant) },
-              { object_type: 'PROGRAM', object_name: 'zprog', view: 'kinds' },
-            )
-          : await entry(variant, name).call(
-              ctx,
-              name === 'HandlerGet'
-                ? { object_type: 'TABLE', table_name: 'OBJECT' }
-                : { action: 'search_object', object_name: 'OBJECT*' },
-            );
-      assert.notEqual(original.isError, true, JSON.stringify(original));
-      assert.ok(original.structuredContent);
-      await rejectsAnswer(reduced, original.structuredContent);
     }
+    const found = narrowed.find(
+      (each) => each.toolDefinition.name === 'HandlerGetPartial',
+    );
+    assert.ok(found);
+    const reduced = servedDefinition(
+      found.toolDefinition,
+      variant,
+    )?.outputSchema;
+    assert.ok(reduced);
+    const original = await entry(variant, 'HandlerGetPartial').call(
+      { connection: world({}, variant) },
+      { object_type: 'PROGRAM', object_name: 'zprog', view: 'kinds' },
+    );
+    assert.notEqual(original.isError, true, JSON.stringify(original));
+    assert.ok(original.structuredContent);
+    await rejectsAnswer(reduced, original.structuredContent);
   }
 });
 
@@ -543,9 +541,7 @@ it('real SDK lists and delivers compact schemas only when opted in', async () =>
             .filter((tool) => tool.outputSchema !== undefined)
             .map((tool) => tool.name)
             .sort(),
-          structuredContent
-            ? ['HandlerGet', 'HandlerGetPartial', 'HandlerSystem']
-            : [],
+          structuredContent ? ['HandlerGetPartial'] : [],
         );
         const calls = [
           {
@@ -579,10 +575,19 @@ it('real SDK lists and delivers compact schemas only when opted in', async () =>
             legacyAnswer.push(result.content);
           } else {
             assert.deepEqual(result.content, legacyAnswer[index]);
-            assert.ok(
-              schema(variant, call.name).safeParse(result.structuredContent)
-                .success,
-            );
+            if (call.name === 'HandlerGetPartial')
+              assert.ok(
+                schema(variant, call.name).safeParse(result.structuredContent)
+                  .success,
+              );
+            // A route with no structured form: its text alone.
+            else if (call.arguments.object_type === 'PROGRAM')
+              assert.equal(Object.hasOwn(result, 'structuredContent'), false);
+            else
+              assert.equal(
+                jsonAt(jsonValueOf(result.structuredContent), 'answer', 'kind'),
+                'answer',
+              );
           }
         }
       } finally {
@@ -593,7 +598,7 @@ it('real SDK lists and delivers compact schemas only when opted in', async () =>
   }
 });
 
-it('compact background and batch acknowledgments validate and retrieval retains the operation', async () => {
+it('HandlerGet and HandlerSystem acknowledgments are their text alone; retrieval retains the operation', async () => {
   for (const structuredContent of [false, true]) {
     const backgroundRuns = new InMemoryBackgroundRuns();
     const s = await batchStand({
@@ -636,12 +641,9 @@ it('compact background and batch acknowledgments validate and retrieval retains 
       const data = parseJson(started.content?.[0]?.text ?? '');
       const handle = jsonAt(data, 'run_handle');
       assert.ok(typeof handle === 'string');
-      assert.deepEqual(
-        started.structuredContent,
-        structuredContent
-          ? { answer: { kind: 'background_started', data } }
-          : undefined,
-      );
+      // HandlerSystem declares no output schema (it serves routes with no
+      // structured form), so its acknowledgment is its text alone.
+      assert.equal(started.structuredContent, undefined);
       const key = s.server.sessionKey;
       assert.ok(key);
       while (backgroundRuns.get(key, handle)?.state === 'running') {
@@ -656,7 +658,6 @@ it('compact background and batch acknowledgments validate and retrieval retains 
           jsonAt(reading.structuredContent, 'answer', 'operation'),
           'search_object',
         );
-        await checkedAnswer(schema('onprem', 'HandlerSystem'), reading);
       } else assert.equal(reading.structuredContent, undefined);
 
       s.begin();
@@ -668,12 +669,9 @@ it('compact background and batch acknowledgments validate and retrieval retains 
       });
       assert.notEqual(recorded.isError, true, JSON.stringify(recorded));
       assert.deepEqual(recorded.content, []);
-      assert.deepEqual(
-        recorded.structuredContent,
-        structuredContent
-          ? { answer: { kind: 'batch_recorded', data: {} } }
-          : undefined,
-      );
+      // HandlerGet declares no output schema either: the acknowledgment is
+      // its text alone.
+      assert.equal(recorded.structuredContent, undefined);
       await s.end();
       const result = await s.call('HandlerBatch', {
         action: 'answers',
@@ -685,99 +683,11 @@ it('compact background and batch acknowledgments validate and retrieval retains 
           jsonAt(result.structuredContent, 'answer', 'operation'),
           'TABLE.source',
         );
-        await checkedAnswer(schema('onprem', 'HandlerGet'), result);
       } else assert.equal(result.structuredContent, undefined);
     } finally {
       await s.close();
       mock.restoreAll();
       resetProcessLatchForTests();
     }
-  }
-});
-
-it('denying an ADT code narrows the structured node parent without narrowing child codes', async () => {
-  const group = new CompactReadOnlyHandlersGroup(noConnectionContext());
-  const entryOf = (groups: readonly IHandlerGroup[]) => {
-    const found = groups
-      .flatMap((each) => each.getHandlers())
-      .find((each) => each.toolDefinition.name === 'HandlerGet');
-    assert.ok(found);
-    return found;
-  };
-  const restricted = entryOf(
-    withoutDenied([group], [parseDeniedEntry('HandlerGet.CLAS/OC', 'test')]),
-  );
-  for (const variant of variants) {
-    const reduced = servedDefinition(
-      restricted.toolDefinition,
-      variant,
-    )?.outputSchema;
-    assert.ok(reduced);
-    const result = await entry(variant, 'HandlerGet').call(
-      context(variant, nodeDocument),
-      {
-        part: 'node_structure',
-        object_adt_type: 'CLAS/OC',
-        object_name: 'OBJECT',
-        // The typed listing names its parent; the terse text arm names none.
-        detail: 'medium',
-      },
-    );
-    assert.notEqual(result.isError, true);
-    assert.ok(result.structuredContent);
-    await rejectsAnswer(reduced, result.structuredContent);
-    const allowed = await restricted.call(context(variant, nodeDocument), {
-      part: 'node_structure',
-      object_adt_type: 'DEVC/K',
-      object_name: 'OBJECT',
-      detail: 'medium',
-    });
-    await checkedAnswer(reduced, allowed);
-    // CLAS/OC is still a returned child type, not the denied parent address.
-    const items = jsonAt(allowed.structuredContent, 'answer', 'data', 'items');
-    assert.ok(
-      Array.isArray(items) &&
-        items.some((item) => jsonAt(item, 'object_type') === 'CLAS/OC'),
-    );
-  }
-});
-
-it('acknowledgments follow the remaining routes rather than a tool name alone', async () => {
-  const allowed = ['HandlerSystem.transports', 'HandlerGet.UNIT_TEST'].map(
-    (name) => parseAllowedEntry(name, 'test'),
-  );
-  const groups = withoutDenied(
-    [new CompactReadOnlyHandlersGroup(noConnectionContext())],
-    [],
-    {
-      defaultAction: 'deny',
-      allowedActions: allowed,
-    },
-  );
-  const s = await batchStand({
-    tools: [],
-    groups: [
-      ...groups,
-      new CompactBackgroundRunHandlersGroup(noConnectionContext()),
-    ],
-    backgroundRuns: new InMemoryBackgroundRuns(),
-    part: () => ({ status: 200, body: '' }),
-    structuredContent: true,
-  });
-  try {
-    const tools = (await s.list()).tools;
-    const get = tools.find((tool) => tool.name === 'HandlerGet');
-    const system = tools.find((tool) => tool.name === 'HandlerSystem');
-    assert.ok(get?.outputSchema && system?.outputSchema);
-    const getSchema = JSON.stringify(get.outputSchema);
-    const systemSchema = JSON.stringify(system.outputSchema);
-    assert.ok(getSchema.includes('batch_recorded'));
-    assert.ok(!getSchema.includes('background_started'));
-    assert.ok(systemSchema.includes('background_started'));
-    assert.ok(!systemSchema.includes('batch_recorded'));
-  } finally {
-    await s.close();
-    mock.restoreAll();
-    resetProcessLatchForTests();
   }
 });

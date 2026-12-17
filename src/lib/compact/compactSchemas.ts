@@ -58,7 +58,10 @@ import { SCAN_OBJECT_TYPES } from '../search-source/packageEnumerator';
 import { SEARCH_TYPE_DESCRIPTION } from '../searchTypes';
 import { DETAIL_SHAPE } from '../strategies/detail';
 import { FEED_PAGE_MAX } from '../strategies/feedPages';
-import { compactSystemOutputSchema } from '../structuredAnswers/compact';
+import {
+  compactSystemOutputSchema,
+  outputSchemaField,
+} from '../structuredAnswers/compact';
 import { byVariant } from '../variantDefinition';
 import { exampleCodes, type Left, leftOf, listed, when } from './memberTexts';
 import { isSourcelessName, SOURCELESS } from './sourceless';
@@ -2881,7 +2884,7 @@ export function handlerSystemDefinitionFor(
 ) {
   return {
     description: handlerSystemDescription(actions),
-    outputSchema: compactSystemOutputSchema(actions),
+    ...outputSchemaField(compactSystemOutputSchema(actions)),
     inputSchema: compactSystemSchemaFor(variant, actions, variant),
     members: actions,
   };

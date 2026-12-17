@@ -11,7 +11,10 @@ import { nonBlankText, requiredText } from '../handlers/argumentRules';
 import { OUTLINE_VIEW_SHAPE } from '../sourceParts/outlineViews';
 import { editField, SOURCE_PART_SHAPE } from '../sourceParts/schema';
 import type { WritableRow } from '../sourceParts/writableIncludes';
-import { compactPartialOutputSchema } from '../structuredAnswers/compact';
+import {
+  compactPartialOutputSchema,
+  outputSchemaField,
+} from '../structuredAnswers/compact';
 import type { CompactObjectType } from './compactObjectTypes';
 
 export const COMPACT_PARTIAL_TYPES = [
@@ -208,9 +211,11 @@ export function handlerGetPartialDefinitionFor(
       ),
     }),
     inputSchema,
-    outputSchema: compactPartialOutputSchema(
-      COMPACT_PARTIAL_TYPES.filter((type) => values.includes(type)).map(
-        (type) => COMPACT_SOURCE_PART_ADT_TYPES[type],
+    ...outputSchemaField(
+      compactPartialOutputSchema(
+        COMPACT_PARTIAL_TYPES.filter((type) => values.includes(type)).map(
+          (type) => COMPACT_SOURCE_PART_ADT_TYPES[type],
+        ),
       ),
     ),
   };

@@ -308,8 +308,12 @@ For plain registration pass `{ structuredContent: true }` to the registry or gro
 The compact read contracts add an `operation` literal to the inner answer. It
 is the action for `HandlerSystem`, the dispatched member and part (such as
 `TABLE.source`) or address/run part for `HandlerGet`, and `targets`, `kinds`,
-`parts` or `index` for `HandlerGetPartial`. Successful routes outside the
-structured migration carry only `kind: 'unstructured'` and their operation;
-their text is still the substantive answer. The listed union is narrowed with
-the served routes. A background or recording acknowledgment retains its own
+`parts` or `index` for `HandlerGetPartial`. A route outside the structured
+migration answers its text alone, with no `structuredContent` — never a stub
+in place of the text, since a client that shows `structuredContent` instead
+of the text (Claude Code does) would show the stub. A tool that declares an
+output schema must send structured content on every success, so a compact
+tool serving such a route declares none (`compactSchema` answers undefined:
+today `HandlerGet` and `HandlerSystem`); `HandlerGetPartial`'s union is
+narrowed with the served routes. A background or recording acknowledgment retains its own
 kind and payload; the completed read carries the operation.

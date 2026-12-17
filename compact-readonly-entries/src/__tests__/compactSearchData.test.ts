@@ -187,8 +187,11 @@ describe('HandlerGet PACKAGE part contents', () => {
       assert.deepEqual(actual.structuredContent, {
         answer: { ...answer, operation: 'PACKAGE.contents' },
       });
-      assert.ok(compact.toolDefinition.outputSchema);
-      await checkedAnswer(compact.toolDefinition.outputSchema, actual);
+      // HandlerGet serves routes with no structured form, so it declares no
+      // output schema; the direct read's schema holds the answer.
+      assert.equal(compact.toolDefinition.outputSchema, undefined);
+      assert.ok(full.toolDefinition.outputSchema);
+      await checkedAnswer(full.toolDefinition.outputSchema, expected);
     });
   }
 

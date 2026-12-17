@@ -2,6 +2,7 @@ import * as z from 'zod';
 import { cutSource } from '../handlers/sourceRange';
 import type { AnswerObject } from '../json';
 import { SOURCE_PART_TYPES } from '../sourceParts/schema';
+import { shortRefsOf } from '../sourceParts/shortRefs';
 import { sourceHash } from '../sourceParts/sourceHash';
 import type {
   InterfaceAnswer,
@@ -170,6 +171,7 @@ export function outlineElements(
     interfaces?.elements.map((each) => [each.index, each]),
   );
   const errors: ItemError[] = [];
+  const refOf = shortRefsOf(outline);
   // Scope names alone may not uniquely resolve an enclosing element.
   const typesByScope = new Map<string, Set<string>>();
   for (const element of outline.elements) {
@@ -209,7 +211,7 @@ export function outlineElements(
                 element.address === undefined
                   ? undefined
                   : { ...element.address },
-              ref: element.ref,
+              ref: refOf(element),
             },
           ),
         );
@@ -232,7 +234,7 @@ export function outlineElements(
           address === undefined
             ? undefined
             : { ...address, scope: [...address.scope] },
-        ref: resolved?.kind === 'ok' ? resolved.value.ref : element.ref,
+        ref: refOf(element),
         interface: entry?.entry,
       };
     },

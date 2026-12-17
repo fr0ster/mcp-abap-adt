@@ -17,6 +17,7 @@
  * of the call (the outline, the envelope) is the call's answer.
  */
 
+import type { AdtReadVersion } from '@mcp-abap-adt/interfaces-adt';
 import * as z from 'zod';
 import {
   answerFailure,
@@ -39,6 +40,7 @@ import {
 import { codeAnalyzerOf } from '../../../lib/sourceParts/codeAnalyzer';
 import { legacyRefusal } from '../../../lib/sourceParts/legacy';
 import { SOURCE_PART_SHAPE } from '../../../lib/sourceParts/schema';
+import { isShortRef, shortRefTarget } from '../../../lib/sourceParts/shortRefs';
 import { sourceHash } from '../../../lib/sourceParts/sourceHash';
 import type {
   CodeAnalyzer,
@@ -47,6 +49,8 @@ import type {
   LocatedPart,
   SapAnswer,
   SourceObject,
+  SourceOutline,
+  SourcePartRefusal,
   Target,
 } from '../../../lib/sourceParts/types';
 import { moduleGroupOf } from '../../../lib/strategies/functionModuleGroup';
@@ -111,20 +115,91 @@ function targetOf(target: GetSourcePartArgs['targets'][number]): Target {
   };
 }
 
-/** The lines of an element, or of a range relative to it. */
+/**
+ * How a call cuts the element it located: `element` — `GetSourcePart`'s
+ * range, counted from the element's first line; `include` — a range in the
+ * include's numbering, as a unit list gives an element's lines (the granular
+ * reads); `signature` — a function module's `FUNCTION` statement and the
+ * interface comment lines (`*"`) right after it.
+ */
+export type PartRange =
+  | { kind: 'element'; start: number | undefined; end: number | undefined }
+  | { kind: 'include'; start: number | undefined; end: number | undefined }
+  | { kind: 'signature' };
+
+/**
+ * The signature's last line, counted from the element: its first line (the
+ * `FUNCTION` statement), then every line right after it that opens with
+ * `*"`. Plain code.
+ */
+function signatureEnd(part: LocatedPart): number {
+  const cut = cutSource(part.text, {
+    start: part.firstLine,
+    end: part.lastLine,
+  });
+  const lines = cut instanceof Error ? [] : cut.text.split('\n');
+  let end = 1;
+  while (end < lines.length && (lines[end] ?? '').trimStart().startsWith('*"'))
+    end += 1;
+  return end;
+}
+
+/**
+ * The element-relative lines `range` asks of `part`, and whether the answer
+ * states them (`start_line` / `end_line` count from the element for
+ * `GetSourcePart`'s own range only), or the words of `range_outside`.
+ */
+function relativeRange(
+  part: LocatedPart,
+  range: PartRange,
+): { start: number; end: number; stated: boolean } | { outside: string } {
+  const count = part.lastLine - part.firstLine + 1;
+  if (range.kind === 'signature')
+    return { start: 1, end: signatureEnd(part), stated: false };
+  if (range.kind === 'element') {
+    const start = range.start ?? 1;
+    const end = range.end ?? count;
+    if (start > count || end > count)
+      return {
+        outside: `the range lies outside the element: it has ${count} lines`,
+      };
+    return { start, end, stated: true };
+  }
+  const start = range.start ?? part.firstLine;
+  const end = range.end ?? part.lastLine;
+  if (start < part.firstLine || end > part.lastLine || start > part.lastLine)
+    return {
+      outside: `the range lies outside the element: it holds lines ${part.firstLine} to ${part.lastLine} of its include`,
+    };
+  return {
+    start: start - part.firstLine + 1,
+    end: end - part.firstLine + 1,
+    stated: false,
+  };
+}
+
+/** The lines of an element, or of a range of it. */
 function partEntry(
   part: LocatedPart,
-  range: { start: number | undefined; end: number | undefined } | undefined,
-): Omit<z.infer<typeof LocatedSourcePart>, 'target_index'> | 'outside' {
+  range: PartRange | undefined,
+):
+  | Omit<z.infer<typeof LocatedSourcePart>, 'target_index'>
+  | { outside: string } {
   const count = part.lastLine - part.firstLine + 1;
-  const start = range?.start ?? 1;
-  const end = range?.end ?? count;
-  if (start > count || end > count) return 'outside';
+  const asked =
+    range === undefined
+      ? { start: 1, end: count, stated: false }
+      : relativeRange(part, range);
+  if ('outside' in asked) return asked;
+  const { start, end, stated } = asked;
   const cut = cutSource(part.text, {
     start: part.firstLine + start - 1,
     end: part.firstLine + end - 1,
   });
-  if (cut instanceof Error) return 'outside';
+  if (cut instanceof Error)
+    return {
+      outside: `the range lies outside the element: it has ${count} lines`,
+    };
   return {
     kind: 'part',
     address: { ...part.address, scope: [...part.address.scope] },
@@ -134,7 +209,7 @@ function partEntry(
     first_line: cut.start_line,
     last_line: cut.end_line,
     line_count: count,
-    ...(range === undefined ? {} : { start_line: start, end_line: end }),
+    ...(stated ? { start_line: start, end_line: end } : {}),
     shares: part.shares,
     source_hash: sourceHash(part.text),
     ...(part.etag === undefined ? {} : { etag: part.etag }),
@@ -197,19 +272,19 @@ type TargetRead =
 async function withExpansions(
   analyzer: CodeAnalyzer,
   object: SourceObject,
-  args: GetSourcePartArgs,
+  read: { version: AdtReadVersion; range: PartRange | undefined },
+  targets: readonly Target[],
   parts: readonly Located<LocatedPart>[],
 ): Promise<readonly TargetRead[]> {
   if (
-    (args.version ?? 'active') !== 'active' ||
-    args.start_line !== undefined ||
-    args.end_line !== undefined ||
+    read.version !== 'active' ||
+    read.range !== undefined ||
     analyzer.expand === undefined
   )
     return parts;
-  const crossing: [number, GetSourcePartArgs['targets'][number]][] = [];
+  const crossing: [number, Target][] = [];
   for (const [index, located] of parts.entries()) {
-    const target = args.targets[index];
+    const target = targets[index];
     if (
       target !== undefined &&
       located.kind === 'refusal' &&
@@ -220,7 +295,7 @@ async function withExpansions(
   if (crossing.length === 0) return parts;
   const expanded = await analyzer.expand(
     object,
-    crossing.map(([, target]) => targetOf(target)),
+    crossing.map(([, target]) => target),
     {},
   );
   const reads: TargetRead[] = [...parts];
@@ -235,16 +310,26 @@ async function withExpansions(
   return reads;
 }
 
+/** What a read of parts answers beside its parts, and how it cuts them. */
+export interface PartsReadOptions {
+  /** The tool whose call this is: a thrown failure names it. */
+  readonly tool: string;
+  /** How each located part is cut; `undefined`: whole. */
+  readonly range?: PartRange | undefined;
+  /**
+   * One unit read by name (the granular reads): a refusal of the one target
+   * (`not_found` above all) is the call's error answer, not an entry.
+   */
+  readonly single?: boolean | undefined;
+}
+
 /** The answer of a call whose targets the analyzer located. */
 function partsAnswer(
   args: GetSourcePartArgs,
   object: SourceObject,
   parts: readonly TargetRead[],
+  options: PartsReadOptions,
 ): McpResult {
-  const range =
-    args.start_line === undefined && args.end_line === undefined
-      ? undefined
-      : { start: args.start_line, end: args.end_line };
   const entries: AnswerObject[] = [];
   const successes: (
     | z.infer<typeof LocatedSourcePart>
@@ -274,6 +359,12 @@ function partsAnswer(
       continue;
     }
     if (located.kind !== 'ok') {
+      if (options.single === true)
+        return structuredLocatedFailure(located, {
+          object_type: identity.object_type,
+          object_name: identity.object_name,
+          ...(identity.parent === null ? {} : { parent: identity.parent }),
+        });
       entries.push(failedEntry(located));
       const target = args.targets[target_index];
       errors.push(
@@ -285,11 +376,11 @@ function partsAnswer(
       );
       continue;
     }
-    const entry = partEntry(located.value, range);
-    if (entry === 'outside') {
+    const entry = partEntry(located.value, options.range);
+    if ('outside' in entry) {
       return refusalAnswer({
         code: 'range_outside',
-        message: `the range lies outside the element: it has ${located.value.lastLine - located.value.firstLine + 1} lines`,
+        message: entry.outside,
         address: located.value.address,
         line_count: located.value.lastLine - located.value.firstLine + 1,
       });
@@ -331,11 +422,91 @@ function partsAnswer(
   };
 }
 
+/** `not_found` for a short ref that names no element of the outline read now. */
+function staleRef(ref: string): Located<LocatedPart> {
+  const refusal: SourcePartRefusal = {
+    code: 'not_found',
+    message:
+      'the ref names no element of the outline at this version: read the outline again',
+    target: { ref },
+  };
+  return { kind: 'refusal', refusal };
+}
+
+/**
+ * The parts of `given`, each short ref (`shortRefs.ts`) read against the
+ * outline at `version`: one outline read when any target is a short ref,
+ * handed to `part` so it reads none again; a short ref that names no element
+ * is its own `not_found`. Any other target goes to the analyzer as given.
+ */
+async function locatedParts(
+  analyzer: CodeAnalyzer,
+  object: SourceObject,
+  given: readonly Target[],
+  version: AdtReadVersion,
+): Promise<
+  | {
+      kind: 'ok';
+      targets: readonly Target[];
+      parts: readonly Located<LocatedPart>[];
+    }
+  | Exclude<Located<SourceOutline>, { kind: 'ok' }>
+> {
+  if (!given.some((target) => 'ref' in target && isShortRef(target.ref))) {
+    const located = await analyzer.part(object, given, { version });
+    return located.kind === 'ok'
+      ? { kind: 'ok', targets: given, parts: located.value }
+      : located;
+  }
+  const outline = await analyzer.outline(object, { version });
+  if (outline.kind !== 'ok') return outline;
+  const targets: Target[] = [];
+  const asked: number[] = [];
+  const parts: (Located<LocatedPart> | undefined)[] = given.map(
+    () => undefined,
+  );
+  for (const [index, target] of given.entries()) {
+    if (!('ref' in target) || !isShortRef(target.ref)) {
+      targets.push(target);
+      asked.push(index);
+      continue;
+    }
+    const named = shortRefTarget(outline.value, target.ref);
+    if (named === undefined) {
+      parts[index] = staleRef(target.ref);
+      continue;
+    }
+    targets.push(named);
+    asked.push(index);
+  }
+  if (targets.length > 0) {
+    const located = await analyzer.part(object, targets, {
+      version,
+      outline: outline.value,
+    });
+    if (located.kind !== 'ok') return located;
+    for (const [position, index] of asked.entries())
+      parts[index] = located.value[position];
+  }
+  // One entry per target given, in its place: the analyzer answers one per
+  // target asked; the fallback is for noUncheckedIndexedAccess.
+  const used = given.map((target, index) => {
+    const at = asked.indexOf(index);
+    return at < 0 ? target : (targets[at] ?? target);
+  });
+  return {
+    kind: 'ok',
+    targets: used,
+    parts: parts.map((part, index) => part ?? staleRef(`target ${index + 1}`)),
+  };
+}
+
 async function readSourcePart(
   context: HandlerContext,
   args: GetSourcePartArgs,
+  options: PartsReadOptions,
 ) {
-  const ctx = { tool: 'GetSourcePart', detail: 'terse' } as const;
+  const ctx = { tool: options.tool, detail: 'terse' } as const;
   const legacy = legacyRefusal(context);
   if (legacy !== undefined) return legacy;
   if (args.targets.length === 0) {
@@ -354,10 +525,13 @@ async function readSourcePart(
       targets: args.targets.length,
     });
   }
+  const range = options.range;
   if (
-    args.start_line !== undefined &&
-    args.end_line !== undefined &&
-    args.end_line < args.start_line
+    range !== undefined &&
+    range.kind !== 'signature' &&
+    range.start !== undefined &&
+    range.end !== undefined &&
+    range.end < range.start
   ) {
     return return_error(new Error('end_line must not be before start_line'));
   }
@@ -365,9 +539,13 @@ async function readSourcePart(
   if (object instanceof Error) return return_error(object);
   try {
     const analyzer = codeAnalyzerOf(context);
-    const located = await analyzer.part(object, args.targets.map(targetOf), {
-      version: args.version ?? 'active',
-    });
+    const version = args.version ?? 'active';
+    const located = await locatedParts(
+      analyzer,
+      object,
+      args.targets.map(targetOf),
+      version,
+    );
     if (located.kind !== 'ok')
       return structuredLocatedFailure(located, {
         object_type: object.type,
@@ -379,19 +557,38 @@ async function readSourcePart(
     return partsAnswer(
       args,
       object,
-      await withExpansions(analyzer, object, args, located.value),
+      await withExpansions(
+        analyzer,
+        object,
+        { version, range },
+        located.targets,
+        located.parts,
+      ),
+      options,
     );
   } catch (thrown) {
     return answerThrown(thrown, ctx);
   }
 }
 
-export async function handleGetSourcePart(
+/** `GetSourcePart`'s own range: element-relative, when the call gave one. */
+function elementRange(args: GetSourcePartArgs): PartRange | undefined {
+  return args.start_line === undefined && args.end_line === undefined
+    ? undefined
+    : { kind: 'element', start: args.start_line, end: args.end_line };
+}
+
+/**
+ * A read of parts as `GetSourcePart` reads them, cut and answered as
+ * `options` says: the granular reads call it with one target, their range
+ * and their tool's name. A function module without its group is read at the
+ * group SAP's repository search names (one search).
+ */
+export async function readSourceParts(
   context: HandlerContext,
   given: GetSourcePartArgs,
+  options: PartsReadOptions,
 ) {
-  // A function module without its group: at the group SAP's repository
-  // search names (one search).
   let args = given;
   if (given.object_type === 'FUGR/FF' && !given.function_group?.trim()) {
     const found = await moduleGroupOf(context, given.object_name, undefined);
@@ -411,11 +608,21 @@ export async function handleGetSourcePart(
           object_name: args.object_name.toUpperCase() || null,
         }
       : sourceObjectRecord(object);
-  return withStructuredFailure(await readSourcePart(context, args), {
+  return withStructuredFailure(await readSourcePart(context, args, options), {
     object_type: target.object_type,
     object_name: target.object_name,
     ...('parent' in target && target.parent !== null
       ? { parent: target.parent }
       : {}),
+  });
+}
+
+export async function handleGetSourcePart(
+  context: HandlerContext,
+  given: GetSourcePartArgs,
+) {
+  return readSourceParts(context, given, {
+    tool: 'GetSourcePart',
+    range: elementRange(given),
   });
 }

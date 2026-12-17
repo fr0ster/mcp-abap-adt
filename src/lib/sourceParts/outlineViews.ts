@@ -25,6 +25,7 @@ import {
   structuredLocatedFailure,
 } from '../structuredAnswers';
 import { addressFields, failedEntry, refusalAnswer } from './answers';
+import { shortRefsOf } from './shortRefs';
 import type {
   CodeAnalyzer,
   ElementInterface,
@@ -167,8 +168,12 @@ function interfaceFields(value: ElementInterface): AnswerObject {
   };
 }
 
-/** An element of the `parts` view, before its interface's answer. */
-function elementFields(element: OutlineElement): AnswerObject {
+/** An element of the `parts` view, before its interface's answer: its short ref (`shortRefs.ts`). */
+function elementFields(
+  element: OutlineElement,
+  refOf: (element: OutlineElement) => string | undefined,
+): AnswerObject {
+  const ref = refOf(element);
   return {
     type: element.type,
     name: element.name,
@@ -184,7 +189,7 @@ function elementFields(element: OutlineElement): AnswerObject {
     ...(element.address === undefined
       ? {}
       : { address: addressFields(element.address) }),
-    ...(element.ref === undefined ? {} : { ref: element.ref }),
+    ...(ref === undefined ? {} : { ref }),
   };
 }
 
@@ -207,7 +212,9 @@ function indexElementFields(
   element: OutlineElement,
   includeAt: (include: string) => number,
   unique: (element: OutlineElement) => boolean,
+  refOf: (element: OutlineElement) => string | undefined,
 ): AnswerObject {
+  const ref = refOf(element);
   return {
     type: element.type,
     name: element.name,
@@ -222,8 +229,8 @@ function indexElementFields(
       : { informational: element.informational.reason }),
     ...(!element.readable || unique(element)
       ? {}
-      : element.ref !== undefined
-        ? { ref: element.ref }
+      : ref !== undefined
+        ? { ref }
         : element.address === undefined
           ? {}
           : { address: addressFields(element.address) }),
@@ -281,6 +288,7 @@ export function outlineIndexAnswer(
   const window = kept.slice(offset, end);
   const { errors, totals } = outlineElements(object, outline, window);
   const unique = uniqueShortAddress(outline.elements);
+  const refOf = shortRefsOf(outline);
   const includes: string[] = [];
   const includeAt = (include: string): number => {
     const at = includes.indexOf(include);
@@ -289,7 +297,7 @@ export function outlineIndexAnswer(
     return includes.length - 1;
   };
   const listed = window.map((element) =>
-    indexElementFields(element, includeAt, unique),
+    indexElementFields(element, includeAt, unique, refOf),
   );
   const page = {
     offset,
@@ -314,17 +322,24 @@ export function outlineIndexAnswer(
   );
 }
 
-/** The `parts` view of the kept elements, with the interfaces answered for them. */
+/**
+ * The `parts` view of the kept elements, with the interfaces answered for
+ * them; each readable element's ref is its short ref in `outline`
+ * (`shortRefs.ts`), never the analyzer's, which repeats the address and,
+ * for an event, the include's handler list.
+ */
 export function partsView(
+  outline: SourceOutline,
   kept: readonly OutlineElement[],
   answered: InterfaceAnswer | undefined,
 ): AnswerObject {
+  const refOf = shortRefsOf(outline);
   const byIndex = new Map(
     (answered?.elements ?? []).map((each) => [each.index, each]),
   );
   return {
     elements: kept.map((element, index) => {
-      const fields = elementFields(element);
+      const fields = elementFields(element, refOf);
       const entry = byIndex.get(index);
       if (entry === undefined) return fields;
       const address = entry.address;
@@ -332,10 +347,7 @@ export function partsView(
         address === undefined
           ? {}
           : address.kind === 'ok'
-            ? {
-                address: addressFields(address.value.address),
-                ref: address.value.ref,
-              }
+            ? { address: addressFields(address.value.address) }
             : { address_refusal: failedEntry(address) };
       return { ...fields, ...addressed, interface: entry.entry };
     }),
@@ -397,7 +409,7 @@ export async function outlineViewAnswer(
     {
       ...head,
       view: 'parts',
-      ...partsView(kept, interfaces.value),
+      ...partsView(outline, kept, interfaces.value),
     },
     structured,
   );

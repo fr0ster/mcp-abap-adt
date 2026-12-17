@@ -61,6 +61,7 @@ import { HTTP_PACKAGE, HTTP_VERSION } from '../../../http/src/httpVersion';
 import * as httpRo from '../../../http-ro/src/launcher';
 import { CORE_PACKAGE, CORE_VERSION } from '../../../server/src/coreVersion';
 import { main as httpMain } from '../../../server-runtime/src/http/launcher';
+import { launcherProfileSwitch } from '../../../server-runtime/src/profiles';
 import { main as coreMain } from '../../../server-runtime/src/stdio/launcher';
 import * as tiny from '../../../tiny/src/launcher';
 import * as tinyHttp from '../../../tiny-http/src/launcher';
@@ -637,14 +638,46 @@ async function serveHttp(launcher: Launcher, set: SetName) {
   };
 }
 
+/**
+ * The tools a launcher serves beside its registry's, derived as the
+ * launchers derive them (`launcherProfileSwitch`, as `stdio/launcher.ts` and
+ * `http/launcher.ts` call it: the set, its transport, no restriction, no
+ * start profile): `UseProfile` where the switch offers any profile.
+ */
+function launcherAdditions(
+  launcher: Launcher,
+  transportName: TransportName,
+): string[] {
+  const profiles = launcherProfileSwitch(
+    {},
+    launcher.toolSet,
+    transportName,
+    { dataTools: false },
+    {
+      resourceTools: true,
+      scriptRuns: true,
+      sessionKeys: 16,
+      nestingDepth: 1,
+      systemType: 'onprem',
+    },
+    { deniedActions: [], lists: {} },
+    undefined,
+  );
+  return profiles.names.length > 0 ? ['UseProfile'] : [];
+}
+
 async function observe(transportName: TransportName, set: SetName) {
   const launcher = LAUNCHERS[transportName][set];
   const served =
     transportName === 'stdio'
       ? await serveStdio(launcher, set)
       : await serveHttp(launcher, set);
+  // The registry's tools: the tools the launcher adds beside them are
+  // checked, then left out, so the counts below are the registry's.
+  const added = launcherAdditions(launcher, transportName);
+  for (const name of added) assert.ok(served.tools.includes(name), name);
   return {
-    tools: served.tools,
+    tools: served.tools.filter((name) => !added.includes(name)),
     observed: {
       help: await helpOf(launcher, transportName),
       template: await templateOf(launcher),

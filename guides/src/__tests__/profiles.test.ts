@@ -223,7 +223,7 @@ describe('the shipped tool profiles', () => {
     }
   });
 
-  it('a hidden step grants neither its tools nor a scripts route', async () => {
+  it('grants tools for an unless fallback and skips unmet needs', async () => {
     const view = await viewOf(fullToolSet, { denied: ['GetClass'] });
     const profile = profileOf(view, {
       group: 'development',
@@ -251,7 +251,8 @@ describe('the shipped tool profiles', () => {
     });
     assert.ok(profile !== undefined);
     assert.ok(profile.allow.includes('GetProgram'));
-    for (const tool of ['GetInclude', 'ListClassMethods', 'RunScript']) {
+    assert.ok(profile.allow.includes('GetInclude'));
+    for (const tool of ['ListClassMethods', 'RunScript']) {
       assert.equal(profile.allow.includes(tool), false, tool);
     }
   });

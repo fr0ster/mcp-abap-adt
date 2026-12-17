@@ -10,11 +10,11 @@ import {
   type ResourceProvider,
 } from '@mcp-abap-adt/lib/embeddable';
 import {
+  allServed,
   type Link,
   type Links,
   type Page,
   servedTool,
-  stepLine,
   type ToolNames,
 } from './pages.js';
 import { PROMPT_ROWS, type PromptRow, promptName } from './prompts.js';
@@ -106,10 +106,11 @@ function walkLink(links: Links, link: Link, found: StepGrants): void {
   }
 }
 
-/** Only steps shown in the set's view contribute grants. */
+/** Include fallbacks that restrictions can make visible. */
 function walkSteps(links: Links, page: Page, found: StepGrants): void {
   for (const step of page.steps) {
-    if (stepLine(links, step) === undefined) continue;
+    if (step.only !== undefined && step.only !== links.view.setKind) continue;
+    if (!allServed(links, step.needs ?? [])) continue;
     found.scriptRoute ||= step.inScript === true;
     for (const link of [...(step.needs ?? []), ...(step.see ?? [])]) {
       walkLink(links, link, found);

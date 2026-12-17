@@ -35,6 +35,7 @@ import {
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import {
+  CallToolResultSchema,
   ListPromptsResultSchema,
   ListToolsResultSchema,
 } from '@modelcontextprotocol/sdk/types.js';
@@ -111,6 +112,7 @@ async function stdioStart(
   set: ToolSet,
   argv: readonly string[],
   yaml: YamlConfig | null = null,
+  inspect?: (client: Client) => Promise<void>,
 ): Promise<Surface | Stopped> {
   // One start per process latch: several starts in one test.
   resetProcessLatchForTests();
@@ -149,6 +151,7 @@ async function stdioStart(
   await client.connect(clientSide);
   try {
     const listed = await client.listTools();
+    await inspect?.(client);
     return {
       tools: listed.tools,
       lines,
@@ -330,6 +333,46 @@ function objectTypes(schema: unknown): string[] {
 const EXPLAIN = 'analytics/explain-report';
 const SCRIPT_GENERATION = 'support/script-generation';
 const CHANGE = 'development/change-activate';
+
+it('the stdio change-impact profile serves the dynamic search fallback when RunScript is denied', async () => {
+  const profiled = surface(
+    await stdioStart(
+      fullToolSet,
+      ['--profile=analytics/change-impact', '--deny-actions=RunScript'],
+      null,
+      async (client) => {
+        const page = CallToolResultSchema.parse(
+          await client.callTool({
+            name: 'ReadGuide',
+            arguments: {
+              uri: 'mcp-abap://guide/usecase/analytics/change-impact',
+            },
+          }),
+        );
+        assert.equal(page.isError === true, false, JSON.stringify(page));
+        const content = page.content.find((part) => part.type === 'text');
+        assert.ok(content !== undefined);
+        const { text } = z
+          .object({ text: z.string() })
+          .parse(JSON.parse(content.text));
+        assert.ok(
+          text
+            .split('\n')
+            .some(
+              (line) =>
+                line.includes(
+                  '. Search the source for the name where it may be used dynamically',
+                ) && line.includes('`SearchSource`'),
+            ),
+          text,
+        );
+      },
+    ),
+  );
+  const names = profiled.tools.map((tool) => tool.name);
+  assert.ok(names.includes('SearchSource'), names.join(', '));
+  assert.equal(names.includes('RunScript'), false);
+});
 
 for (const [label, start] of [
   ['stdio', stdioStart],

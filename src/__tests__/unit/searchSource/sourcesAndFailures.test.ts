@@ -86,6 +86,7 @@ import {
 } from '../../helpers/searchSourceStand';
 import {
   exactPackages,
+  fakeKeyOf,
   listing,
   sourcesFrom,
 } from '../../helpers/sourceReaderFake';
@@ -4244,6 +4245,136 @@ describe('D23b: a program include is one object, however many groups list it (DO
       objects: 1,
       sources: 1,
       objects_with_hits: 1,
+    });
+  });
+});
+
+describe('parallel SearchSource hit limits', () => {
+  const names = ['ZCL', 'ZA', 'ZB', 'ZC'];
+  const items = names.map(
+    (name): PackageContentItem => ({
+      name,
+      type: name === 'ZCL' ? 'CLAS/OC' : 'PROG/P',
+      packageName: 'ZSCAN',
+      isPackage: false,
+    }),
+  );
+  const sources = {
+    'CLAS:ZCL': 'marker main',
+    'CLASINC:ZCL/definitions': 'marker definitions\nmarker capped',
+    'CLASINC:ZCL/implementations': '',
+    'CLASINC:ZCL/macros': '',
+    'CLASINC:ZCL/testclasses': '',
+    'PROG:ZA': 'marker A1\nmarker A2',
+    'PROG:ZB': 'marker B',
+    'PROG:ZC': 'marker C',
+  };
+
+  async function scan(concurrency: number, max_hits?: number) {
+    const started: string[] = [];
+    const finished: string[] = [];
+    let announceFirst = () => {};
+    const firstStarted = new Promise<void>((resolve) => {
+      announceFirst = resolve;
+    });
+    let releaseClass = () => {};
+    const classCanFinish = new Promise<void>((resolve) => {
+      releaseClass = resolve;
+    });
+    const reader = sourcesFrom(sources);
+    const result = runSearchSource(
+      {
+        lineMatch: {
+          match(lines, input) {
+            const answer = substringLineMatch.match(lines, input);
+            if (lines[0] === sources['PROG:ZB']) releaseClass();
+            return answer;
+          },
+        },
+        sapAnswers: skipSapAnswers,
+        fetchPackageContents: async (name) => listing(name, items),
+        sourceReader: {
+          ...reader,
+          async readSource(read) {
+            const key = fakeKeyOf(read);
+            started.push(key);
+            if (key === 'CLAS:ZCL') {
+              announceFirst();
+              if (concurrency > 1) await classCanFinish;
+            }
+            const answer = await reader.readSource(read);
+            finished.push(key);
+            return answer;
+          },
+        },
+        resolvePackages: exactPackages,
+      },
+      {
+        query: 'marker',
+        packages: ['ZSCAN'],
+        concurrency,
+        max_hits,
+        max_hits_per_object: 2,
+      },
+    );
+    if (concurrency > 1) {
+      await firstStarted;
+      // The first read is still pending when the other two start.
+      if (started.length < concurrency) releaseClass();
+      assert.deepStrictEqual(started, ['CLAS:ZCL', 'PROG:ZA', 'PROG:ZB']);
+    }
+    return { result: await result, started, finished };
+  }
+
+  it('selects the sequential hits when later targets fill the limit first', async () => {
+    const sequential = await scan(1, 3);
+    const parallel = await scan(3, 3);
+    assert.deepStrictEqual(parallel.finished.slice(0, 3), [
+      'PROG:ZA',
+      'PROG:ZB',
+      'CLAS:ZCL',
+    ]);
+    assert.deepStrictEqual(parallel.result.results, sequential.result.results);
+    assert.deepStrictEqual(parallel.result.results.map(hitLabel), [
+      'ZA/ZA',
+      'ZCL/ZCL',
+      'ZCL/definitions',
+    ]);
+    assert.deepStrictEqual(parallel.result.truncated, {
+      by_object_cap: true,
+      by_max_hits: true,
+    });
+    assert.equal(
+      parallel.result.truncated.by_max_hits,
+      sequential.result.truncated.by_max_hits,
+    );
+  });
+
+  it('stops starting targets when their shared hits fill the limit and finishes in-flight targets', async () => {
+    const { started, finished, result } = await scan(3, 3);
+    assert.equal(started.includes('PROG:ZC'), false);
+    assert.deepStrictEqual([...finished].sort(), [...started].sort());
+    assert.ok(finished.includes('CLASINC:ZCL/testclasses'));
+    assert.deepStrictEqual(result.scanned, {
+      objects: 3,
+      sources: 7,
+      objects_with_hits: 3,
+    });
+  });
+
+  it('reads all targets without a total limit or when the limit is exactly the total', async () => {
+    const sequential = await scan(1);
+    const unlimited = await scan(3);
+    assert.deepStrictEqual(unlimited.result, sequential.result);
+    assert.deepStrictEqual(
+      [...unlimited.finished].sort(),
+      [...Object.keys(sources)].sort(),
+    );
+
+    const exact = await scan(3, 6);
+    assert.deepStrictEqual(exact.result, {
+      ...sequential.result,
+      truncated: { by_object_cap: true, by_max_hits: false },
     });
   });
 });

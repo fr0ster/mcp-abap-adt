@@ -74,7 +74,7 @@ export interface OrchestratorInput {
   exclude_comments?: boolean | undefined;
   /** The most hits answered per object; absent, an object's hits are not limited. */
   max_hits_per_object?: number | undefined;
-  /** The most hits of the whole answer; reached, the scan stops. Absent, no limit. */
+  /** The most hits of the whole answer; reached, no new target starts. Absent, no limit. */
   max_hits?: number | undefined;
   /** What each hit is answered as (`snippets` when absent). */
   answer?: AnswerLevel | undefined;
@@ -301,17 +301,15 @@ export async function runSearchSource(
 
   // Absent, an object's hits are not limited.
   const maxHits = input.max_hits_per_object;
-  // Absent, the answer's hits are not limited. Given, the hits count in the
-  // scan's order, so the targets are read one after another.
   const maxTotal = input.max_hits;
   // The reads in flight: the caller's, as given (the handler hands the
   // consumer's `--requests-in-flight`); none given, one — no number and no
   // cap of the server's (#391).
-  const concurrency = maxTotal !== undefined ? 1 : (input.concurrency ?? 1);
-  // The hits answered so far, and whether the scan stopped at `max_hits`.
-  let answered = 0;
-  let stopped = false;
-  let stoppedWithMore = false;
+  const concurrency = input.concurrency ?? 1;
+  // The shared count stops new targets. Every target already started scans
+  // its own hits so the answer can be selected in walk order.
+  let matched = 0;
+  let targetsStarted = 0;
   const version = input.version ?? DEFAULTS.version;
 
   const resolution = await deps.resolvePackages(input.packages);
@@ -327,7 +325,6 @@ export async function runSearchSource(
     resolvedPackages.length === 0
       ? { targets: [] }
       : await enumerateScanTargets(deps.fetchPackageContents, enumerateInput);
-  // One run reads every target.
   const targets = enumerated.targets;
 
   // Every source read, once however many objects name it (DO17: the
@@ -350,9 +347,9 @@ export async function runSearchSource(
     targets.map((_, index) => index),
     concurrency,
     async (index) => {
-      if (stopped) return;
       const target = targets[index];
       if (target === undefined) return;
+      targetsStarted++;
       // Each object of the target its own bookkeeping (DO18, DO27): the
       // target itself, and every module and include read under it.
       const objects = new Map<string, ObjectAnswer>();
@@ -426,9 +423,13 @@ export async function runSearchSource(
         // A program include an earlier target answers: nothing here — no
         // hit, no count, no room of `max_hits` (the read was the call's one).
         const programInclude = programIncludeOf(target, unit);
+        let firstOccurrence = true;
         if (programInclude !== undefined) {
           const owner = includeOwners.get(programInclude);
           if (owner !== undefined && owner < index) continue;
+          // If an earlier target takes ownership, this same source's hits
+          // have already counted toward the shared limit.
+          firstOccurrence = owner === undefined;
           includeOwners.set(programInclude, index);
         }
         const object = objectOf(unit, programInclude);
@@ -451,47 +452,21 @@ export async function runSearchSource(
           if (probe.hits.length > 0) object.capped = true;
           continue;
         }
-        const ownRoom =
-          maxHits === undefined ? undefined : maxHits - object.total;
-        const answerRoom =
-          maxTotal === undefined ? undefined : maxTotal - answered;
-        const room =
-          ownRoom === undefined
-            ? answerRoom
-            : answerRoom === undefined
-              ? ownRoom
-              : Math.min(ownRoom, answerRoom);
         const scan = deps.lineMatch.match(unit.lines, {
           ...terms,
-          max_hits: room,
+          max_hits: maxHits === undefined ? undefined : maxHits - object.total,
         });
         for (const h of scan.hits) {
           object.hits.push(hitOf(unit, h.line, h.snippet));
         }
         object.total += scan.hits.length;
-        answered += scan.hits.length;
-        // A capped match is the object's cap, unless the answer's
-        // `max_hits` was the tighter room (then `by_max_hits` tells it).
-        if (
-          scan.capped &&
-          (answerRoom === undefined ||
-            (ownRoom !== undefined && ownRoom <= answerRoom))
-        ) {
-          object.capped = true;
-        }
-        // The answer holds `max_hits`: the scan stops, with anything left —
-        // a further hit of this source, a source or a target not read.
-        if (maxTotal !== undefined && answered >= maxTotal) {
-          stopped = true;
-          stoppedWithMore =
-            scan.capped || !unit.last || index < targets.length - 1;
-          break;
-        }
+        if (firstOccurrence) matched += scan.hits.length;
+        if (scan.capped) object.capped = true;
       }
 
       answers[index] = [...objects.values()];
     },
-    () => stopped,
+    () => maxTotal !== undefined && matched >= maxTotal,
   );
 
   const allHits: SearchHit[] = [];
@@ -514,7 +489,11 @@ export async function runSearchSource(
     }
   }
 
-  allHits.sort((a, b) => {
+  const stoppedWithMore =
+    maxTotal !== undefined &&
+    (allHits.length > maxTotal || targetsStarted < targets.length);
+  const hits = maxTotal === undefined ? allHits : allHits.slice(0, maxTotal);
+  hits.sort((a, b) => {
     if (a.devclass !== b.devclass) return a.devclass < b.devclass ? -1 : 1;
     if (a.object_name !== b.object_name)
       return a.object_name < b.object_name ? -1 : 1;
@@ -525,7 +504,7 @@ export async function runSearchSource(
   });
 
   const result: OrchestratorResult = {
-    results: answeredAs(input.answer ?? 'snippets', allHits),
+    results: answeredAs(input.answer ?? 'snippets', hits),
     scanned: {
       objects: objectsRead,
       sources: sourcesRead.size,
@@ -682,13 +661,13 @@ async function runSearchSourceInPhases(
   const sources = noAnsweredReads();
   // The scan over the answers read so far: `runSearchSource` over the
   // phases' answers, the sequential version's own.
-  const scanAnswered = (asked: OrchestratorInput) =>
+  const scanAnswered = (asked: OrchestratorInput, unread: Read[] = []) =>
     runSearchSource(
       {
         lineMatch,
         sapAnswers,
         fetchPackageContents,
-        sourceReader: answeredReaderDeps(sources, []),
+        sourceReader: answeredReaderDeps(sources, unread),
         resolvePackages: async () => resolution,
       },
       { ...asked, concurrency: 1 },
@@ -753,19 +732,27 @@ async function runSearchSourceInPhases(
   // The scan, over the phases' answers: the sequential version's own. With
   // `max_hits`, `scanned.sources` counts the sources read — those of the
   // chunk the scan stopped in included, read but not scanned.
-  const scanned = await scanAnswered(input);
+  const unread: Read[] = [];
+  const scanned = await scanAnswered(input, unread);
   if (input.max_hits === undefined) return scanned;
   const read = [...sources.sources.values()].filter(
     (answer) => answer.ok && answer.value.ok,
   ).length;
-  return { ...scanned, scanned: { ...scanned.scanned, sources: read } };
+  return {
+    ...scanned,
+    scanned: { ...scanned.scanned, sources: read },
+    truncated: {
+      ...scanned.truncated,
+      by_max_hits: scanned.truncated.by_max_hits === true || unread.length > 0,
+    },
+  };
 }
 
 /**
  * `SearchSource` on the call's connection: the batched version
  * (`runSearchSourceInPhases`), or — where the destination has no
- * communication batch — the sequential version, the reads one object after
- * another, each source read once per call (`readingOnce`).
+ * communication batch — single requests with the caller's concurrency,
+ * each source read once per call (`readingOnce`).
  */
 export function runSearchSourceWithContext(
   ctx: HandlerContext,

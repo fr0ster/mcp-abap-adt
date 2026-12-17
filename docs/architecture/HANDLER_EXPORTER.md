@@ -481,8 +481,8 @@ it is the answer. It applies as the strategies above do: the exporter's on
 `requestsInFlight` (a positive whole number, else the constructor throws) is
 the consumer's bound on the requests a call keeps in flight at once where a
 tool reads several objects one request each (`SearchSource` without an ADT
-batch, the package walks with descriptions). Absent: one at a time; over RFC
-always one. It applies as `partsPerEnvelope` does (`BaseMcpServer`'s
+batch, including with `max_hits`, and the package walks with descriptions). Absent: one at a time.
+Over RFC it is always one. It applies as `partsPerEnvelope` does (`BaseMcpServer`'s
 `requestsInFlight` on `createRegistry()`).
 
 ## SQL line break

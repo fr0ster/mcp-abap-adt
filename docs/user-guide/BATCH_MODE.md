@@ -461,7 +461,10 @@ choice, not a rule: an envelope of one part would be as correct.
   `GetObjectInfo`'s structure, whatever its options, and `SearchSource` without a communication
   batch — it keeps one request in flight unless the consumer sets more with
   `--requests-in-flight=<requests>` (`MCP_REQUESTS_IN_FLIGHT`, YAML `requests.inFlight`); 24.2.2
-  and earlier kept 8. An RFC connection gets one at a time whatever is set
+  and earlier kept 8. On the single-request path, `SearchSource` uses that concurrency with
+  `max_hits` too. Once the shared limit is reached, targets already in flight finish and
+  no new target starts. The answer keeps the first hits in walk order. An RFC connection
+  gets one at a time whatever is set
   (`readsInFlight`, `src/lib/connectionKind.ts`), a batch connection or another view over it
   included: an RFC connection is one ABAP session, and reads sent to it in parallel were lost
   without an error (measured on premise, 2026-09-26, `SearchSource`). The others over RFC are

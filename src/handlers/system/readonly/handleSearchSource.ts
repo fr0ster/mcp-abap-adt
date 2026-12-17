@@ -239,7 +239,7 @@ export const TOOL_DEFINITION = {
       .min(1)
       .optional()
       .describe(
-        'The most hits of the whole answer, counted in the scan order after max_hits_per_object; reached, the scan stops reading the next objects and truncated.by_max_hits is true when anything was left. Absent, no limit: every object is read and every hit answered.',
+        'The most hits of the whole answer in scan order, after max_hits_per_object. At the limit no new targets start. With single requests, in-flight targets finish. truncated.by_max_hits marks omitted hits or unread targets. Absent, every object is read and every hit answered.',
       ),
     answer: z
       .enum(ANSWER_LEVELS)
@@ -257,7 +257,7 @@ export const TOOL_DEFINITION = {
 
 type SearchSourceArgs = z.output<typeof TOOL_DEFINITION.inputSchema>;
 
-// The sequential version (a destination with no communication batch) keeps
+// A destination with no communication batch keeps
 // as many fetches in flight as the consumer set (`--requests-in-flight`;
 // absent, one — no number of the server's, #391), and one over RFC
 // (`readsInFlight`, where the measurement is told).

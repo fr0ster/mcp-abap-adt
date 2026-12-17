@@ -2470,7 +2470,7 @@ function systemProperties(
       .describe(
         said(actions, {
           search_source:
-            'the most hits of the whole answer; reached, the scan stops reading the next objects. Absent, no limit: every object is read and every hit answered.',
+            'the most hits of the whole answer in scan order, after max_hits_per_object. At the limit no new targets start. With single requests, in-flight targets finish. Absent, every object is read and every hit answered.',
         }),
       ),
     answer: z

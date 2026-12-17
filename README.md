@@ -432,7 +432,9 @@ those tools; `--batch-parts-per-envelope=300` gives about that size.
 Where such a tool reads one request at a time instead (`SearchSource` on a destination without an
 ADT batch, the package walks with descriptions), the server keeps one request in flight unless the
 consumer sets more: `--requests-in-flight=<requests>` (`MCP_REQUESTS_IN_FLIGHT`, YAML
-`requests.inFlight`). Over RFC it is always one. 24.2.2 and earlier kept 8.
+`requests.inFlight`). On this path `SearchSource` honors that setting with `max_hits` too.
+At the limit it stops starting targets and finishes those already in flight. Over RFC it is
+always one. 24.2.2 and earlier kept 8.
 
 A model that reads a large object in parts (`GetSourcePart`, `GetObjectOutline`, compact
 `HandlerGetPartial`) reads the same includes again and again. The read buffer keeps what those

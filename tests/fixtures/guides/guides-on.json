@@ -1421,7 +1421,7 @@
       {
         "name": "SearchSource",
         "description": "[read-only] Searches the ABAP source code of one or more packages (DEVC) for a text: programs (PROG), includes (PROG), function groups (FUGR), classes (CLAS), interfaces (INTF) and CDS sources. Runs on an ABAP session of its own and answers its result in the call.",
-        "schema": "b7b85d8e205e078b79372f2397ce227618a5b737cba925f68df27f1df16b3066"
+        "schema": "f2abcd282ebf4dd466735ee90b4ed61f132845d0d10b11ac6c5691d5f41d1799"
       },
       {
         "name": "GetObjectsList",
@@ -1800,7 +1800,7 @@
       {
         "name": "HandlerSystem",
         "description": "[read-only] Searches the source code of packages (DEVC) for text, finds repository objects by name, finds where a repository object is used, reads a package (DEVC) with its subpackages and their objects, reads a user's transports, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings, reads the ABAP keyword documentation. Runs on an ABAP session of its own and answers its result in the call.",
-        "schema": "81e04c0c37999793c399a085effe0b743f2f26c152876a118a09b191e1b846b2"
+        "schema": "66534077a19c6013959340102c4f3b4d67396bf1675ae58cd88160947cf004fc"
       },
       {
         "name": "HandlerValidate",

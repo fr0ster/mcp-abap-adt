@@ -176,7 +176,7 @@ per request.
 - `object_types` — search_source: object types to scan, by main type: PROG (programs and program includes), FUGR, CLAS, INTF, DDLS, BDEF, DDLX, SRVD (default all of them).
 - `exclude_comments` — search_source: skip col-1 '*' and full-line '"' comment lines (default false).
 - `max_hits_per_object` — search_source: the most hits answered per object; absent, every hit.
-- `max_hits` — search_source: the most hits of the whole answer; reached, the scan stops reading the next objects. Absent, no limit: every object is read and every hit answered.
+- `max_hits` — search_source: the most hits of the whole answer in scan order, after max_hits_per_object. At the limit no new targets start. With single requests, in-flight targets finish. Absent, every object is read and every hit answered.
 - `answer` — search_source: what each hit is answered as: lines (the default at detail terse), snippets (the default at medium and full) or objects.
 - `version` — search_source: the version every source is read at (default active).
 - `object_name` — search_object: object name or mask (e.g. 'MARA*'). where_used: name of the object (with object_type), a function module as 'GROUP|FM_NAME' or its name alone.

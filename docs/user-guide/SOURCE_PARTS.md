@@ -50,7 +50,7 @@ few hundred bytes for a large report:
 - `ListClassMethods` — each method once, the lines of its declaration and of
   its implementation (from the class's outline alone);
 - `ListProgramEvents` — each event block, a repeated name with its
-  `occurrence`; `ListProgramForms` — each form.
+  `occurrence`, an abbreviated name with the `header` it stands for; `ListProgramForms` — each form.
 
 Each unit read answers as `GetSourcePart` answers one part (its include,
 lines, `source_hash` and `etag`, so `UpdateSourcePart` can follow), and an
@@ -58,8 +58,8 @@ unknown name answers `not_found`: `GetClassDefinition`,
 `GetMethodSignature`, `GetMethodBody`; `GetProgramMain` (the main source as
 SAP holds it, its `INCLUDE` statements unexpanded); `GetEventBody` (with
 `occurrence`, and `include` for a name in several includes), `GetFormBody`;
-`GetFunctionModuleSignature` (the `FUNCTION` statement and its interface
-comment), `GetFunctionModuleBody`. A unit read takes `start_line` and
+`GetFunctionModuleSignature` (the `FUNCTION` statement with its parameters,
+and any interface comment after it), `GetFunctionModuleBody`. A unit read takes `start_line` and
 `end_line` in the include's numbering — the lines the list gave — inside the
 unit, so a long event block is read in pieces; a range outside it answers
 `range_outside`.
@@ -67,8 +67,10 @@ unit, so a long event block is read in pieces; a range outside it answers
 On compact, `HandlerGetPartial` serves the same: `read` (`CLASS_DEFINITION`,
 `METHOD_DEFINITION`, `METHOD_BODY`, `MAIN_PROGRAM`, `EVENT_BODY`,
 `FORM_BODY`, `FUNCTION_MODULE_SIGNATURE`, `FUNCTION_MODULE_BODY`) with
-`name`, and `list` (`METHODS`, `EVENTS`, `FORMS`), each answering what its
-core tool answers.
+`name` (an event also with `occurrence` and `include`), and `list`
+(`METHODS`, `EVENTS`, `FORMS`), each answering what its core tool answers.
+With `read`, `start_line` and `end_line` are include lines; with `targets`
+they count from the element.
 
 ## Compact tools
 
@@ -249,10 +251,11 @@ UpdateSourcePart { "object_type": "CLAS/OC", "object_name": "ZCL_REPORT",
 - A `ref` from `GetObjectOutline` is short — the element's place in the
   outline and a check of what stands there — and belongs to the version it was
   read at: `GetSourcePart` reads the outline at that version to find the
-  element. After a change that added or removed elements, or moved lines, read
-  the outline again (or activate first) before reading a part by an older
-  `ref`; one whose element changed answers `not_found`, one whose element moved
-  `start_mismatch`.
+  element, so an element that only moved is read at its new place. After a
+  change that added or removed elements, read the outline again (or activate
+  first): an older `ref` whose place now holds another element answers
+  `not_found`. (An analyzer `ref` from an earlier release still reads by its
+  link; one whose element moved answers `start_mismatch`.)
 
 ### What SAP keeps
 

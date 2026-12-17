@@ -125,7 +125,7 @@ per request.
 
 **Half:** `@mcp-abap-adt/compact-readonly-entries`
 
-**Description:** [read-only] Reads the structure of a class (CLAS): its interfaces (INTF), attributes, methods, events, types, macros and local classes, reads chosen methods and other elements of a class (CLAS), lists the methods of a class (CLAS) and reads its definition or one method by name, reads the structure of an interface (INTF): its types, attributes, methods and events, reads chosen elements of an interface (INTF), reads the structure of a program (PROG): its includes (PROG), data, types, forms, events, local classes, macros and screens, reads chosen forms and other elements of a program (PROG), lists the events or forms of a program (PROG) and reads its main source or one event or form by name, reads the structure of the program (PROG) or function group (FUGR) an include (PROG) belongs to, reads chosen elements of an include (PROG), reads the structure of a function group (FUGR): its function modules (FUGR), includes (PROG), data, forms, dialog modules and screens, reads chosen elements of a function group (FUGR), reads the source code of a function module (FUGR) or a chosen range of it, reads the parameter interface (INTF) of a function module (FUGR).
+**Description:** [read-only] Reads the structure of a class (CLAS): its interfaces (INTF), attributes, methods, events, types, macros and local classes, reads chosen methods and other elements of a class (CLAS), lists the methods of a class (CLAS) and reads its definition or one method by name, reads the structure of an interface (INTF): its types, attributes, methods and events, reads chosen elements of an interface (INTF), reads the structure of a program (PROG): its includes (PROG), data, types, forms, events, local classes, macros and screens, reads chosen forms and other elements of a program (PROG), lists the events or forms of a program (PROG) and reads its main source or one event or form by name, reads the structure of the program (PROG) or function group (FUGR) an include (PROG) belongs to, reads chosen elements of an include (PROG), reads the structure of a function group (FUGR): its function modules (FUGR), includes (PROG), data, forms, dialog modules and screens, reads chosen elements of a function group (FUGR), reads the source code of a function module (FUGR) or a chosen range of it, reads the parameters of a function module (FUGR).
 
 **Available in:** cloud, onprem
 
@@ -136,8 +136,8 @@ per request.
 - `function_group_name` — Enclosing function group of a function module; without it, the group the repository search names.
 - `version` — "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
 - `targets` — Element addresses, each the element's type and name (a form PROG/PU, a method CLAS/OM, a function module FUGR/FF, …), or outline refs (copy refs verbatim); omit targets to browse the outline, omit view, filters and pagination with targets, and select one target for a range.
-- `start_line` — First element-relative line.
-- `end_line` — Inclusive last element-relative line.
+- `start_line` — First line to read: with targets counted from the element (1 its first line); with read the include line, as list and the answer's first_line give it.
+- `end_line` — Inclusive last line to read, in the numbering start_line uses.
 - `element_types` — Index or parts view: keep these ADT element types.
 - `element_name` — Index or parts view: exact element name or a * mask, case ignored.
 - `parent` — Index or parts view: keep children of this enclosing element name, case ignored.
@@ -147,6 +147,7 @@ per request.
 - `read` — One unit by name instead of targets: CLASS_DEFINITION of a CLASS; METHOD_DEFINITION of a CLASS; METHOD_BODY of a CLASS; MAIN_PROGRAM of a PROGRAM; EVENT_BODY of a PROGRAM; FORM_BODY of a PROGRAM; FUNCTION_MODULE_SIGNATURE of a FUNCTION_MODULE or FUNCTION_GROUP with name the module; FUNCTION_MODULE_BODY of a FUNCTION_MODULE or FUNCTION_GROUP with name the module. With it start_line and end_line are include lines, as list gives them.
 - `name` — With read METHOD_DEFINITION, METHOD_BODY, EVENT_BODY, FORM_BODY, FUNCTION_MODULE_SIGNATURE, FUNCTION_MODULE_BODY: the unit's name.
 - `occurrence` — With an event read: which block of a repeated event name in its include, from 1, as list gives it.
+- `include` — With an event read: the include list names the event under, for a name found in several includes.
 - `list` — Unit names with their include and first and last line: METHODS of a CLASS; EVENTS of a PROGRAM; FORMS of a PROGRAM.
 
 ### HandlerSystem

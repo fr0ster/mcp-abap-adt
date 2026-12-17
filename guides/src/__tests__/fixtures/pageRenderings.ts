@@ -61,6 +61,8 @@
  * core and tiny set re-recorded, and the tiny sets' tool pages of the
  * eleven granular reads recorded, when those tools joined (granular reads,
  * 2026-12-17): the hints list them, the tool-search page counts them.
+ * The granular reads' tiny tool pages re-recorded for review round 2
+ * (2026-12-17): the words of the unit reads' line range.
  */
 export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'core library mcp-abap://guide/index':
@@ -670,27 +672,27 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny library mcp-abap://guide/tool/GetSourcePart':
     '1abf3c6d02acc23a26542f2a0ecce322bdefb3dc57a9474eefcde75198e84959',
   'tiny library mcp-abap://guide/tool/GetClassDefinition':
-    '333d3ee7477263fdca8871008a9c63cd3b1d6cc1d5014b6e7f62fa74b1c84d07',
+    '3a3acd55893268e74c8bcf48e4f866c220c517a7a8a1fda1ae7a589767619a81',
   'tiny library mcp-abap://guide/tool/ListClassMethods':
     'b9274635da61f3fe3f776271c0cbc338cff9e3e1747a36dd1788ab2979ab945d',
   'tiny library mcp-abap://guide/tool/GetMethodSignature':
     '1af1b1d226a1d34410b4dedb0f6a54939642f3b599d802cf82b2427902d2b8fd',
   'tiny library mcp-abap://guide/tool/GetMethodBody':
-    'cd445ef46f241fff6e4c669ed2680cebb78b1a7064d254363af6494cecbd208b',
+    'f94a23a6161facd7841bb020e920015fca658d8e816dcdc0ed92234677196ef7',
   'tiny library mcp-abap://guide/tool/GetProgramMain':
-    '93b46e336723672f33e273594c22d4da42692b97d1d0e4c29728853e85cd8461',
+    '06fb07b5ed976e6b8dd5c19d4aa20e5ed33aea275c2d7b810f93a6368a0fc1cd',
   'tiny library mcp-abap://guide/tool/ListProgramEvents':
     'aeb38bca76843e2f4a5afdda86b4e98d6c48ef0b3cf7fae1341684398010ac2b',
   'tiny library mcp-abap://guide/tool/ListProgramForms':
     'a9c8f3ee8dcdc241becbbcd59403e098e80e8d6bf675726d8c49322cd97cdd8b',
   'tiny library mcp-abap://guide/tool/GetEventBody':
-    '91db463a4d11bd1a2f8bc820466a86330bf16a9525b3ec51634251126a8a9290',
+    'b0e8f712e04de0cbebeaaf94b56af3184be22cd234753fb2d2b51ffa8acf476a',
   'tiny library mcp-abap://guide/tool/GetFormBody':
-    '113d69cef5d2a782c67ca2439c20b9ba0eccb0a49dd906dfdd74c07a035a2aa1',
+    '513ae18e19d177b9fe544ce92431d34c8044a515f6c35d461a39223135717df7',
   'tiny library mcp-abap://guide/tool/GetFunctionModuleSignature':
     'bba23e3ac163d192678db1ec5a0e7b62d6116b1e6303fe62af0cc186115623cd',
   'tiny library mcp-abap://guide/tool/GetFunctionModuleBody':
-    'e7222bfcfd4f7c20469d7c53b47d2d2d5da48df99a17aa0777ea0bc5be80c224',
+    'fde19afc2a8ad9b2e7e558441dfef01474e6eb53aac29df71d8ab53ce0d3276d',
   'tiny library mcp-abap://guide/tool/GetObjectNodeFromCache':
     'd25cdc3ed7c9d55d948260b1f7f62a365b4d1603f3f03a0fb92cfa4e2f594a81',
   'tiny library mcp-abap://guide/tool/DescribeByList':
@@ -1336,27 +1338,27 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny alone mcp-abap://guide/tool/GetSourcePart':
     '1abf3c6d02acc23a26542f2a0ecce322bdefb3dc57a9474eefcde75198e84959',
   'tiny alone mcp-abap://guide/tool/GetClassDefinition':
-    '333d3ee7477263fdca8871008a9c63cd3b1d6cc1d5014b6e7f62fa74b1c84d07',
+    '3a3acd55893268e74c8bcf48e4f866c220c517a7a8a1fda1ae7a589767619a81',
   'tiny alone mcp-abap://guide/tool/ListClassMethods':
     'b9274635da61f3fe3f776271c0cbc338cff9e3e1747a36dd1788ab2979ab945d',
   'tiny alone mcp-abap://guide/tool/GetMethodSignature':
     '1af1b1d226a1d34410b4dedb0f6a54939642f3b599d802cf82b2427902d2b8fd',
   'tiny alone mcp-abap://guide/tool/GetMethodBody':
-    'cd445ef46f241fff6e4c669ed2680cebb78b1a7064d254363af6494cecbd208b',
+    'f94a23a6161facd7841bb020e920015fca658d8e816dcdc0ed92234677196ef7',
   'tiny alone mcp-abap://guide/tool/GetProgramMain':
-    '93b46e336723672f33e273594c22d4da42692b97d1d0e4c29728853e85cd8461',
+    '06fb07b5ed976e6b8dd5c19d4aa20e5ed33aea275c2d7b810f93a6368a0fc1cd',
   'tiny alone mcp-abap://guide/tool/ListProgramEvents':
     'aeb38bca76843e2f4a5afdda86b4e98d6c48ef0b3cf7fae1341684398010ac2b',
   'tiny alone mcp-abap://guide/tool/ListProgramForms':
     'a9c8f3ee8dcdc241becbbcd59403e098e80e8d6bf675726d8c49322cd97cdd8b',
   'tiny alone mcp-abap://guide/tool/GetEventBody':
-    '91db463a4d11bd1a2f8bc820466a86330bf16a9525b3ec51634251126a8a9290',
+    'b0e8f712e04de0cbebeaaf94b56af3184be22cd234753fb2d2b51ffa8acf476a',
   'tiny alone mcp-abap://guide/tool/GetFormBody':
-    '113d69cef5d2a782c67ca2439c20b9ba0eccb0a49dd906dfdd74c07a035a2aa1',
+    '513ae18e19d177b9fe544ce92431d34c8044a515f6c35d461a39223135717df7',
   'tiny alone mcp-abap://guide/tool/GetFunctionModuleSignature':
     'bba23e3ac163d192678db1ec5a0e7b62d6116b1e6303fe62af0cc186115623cd',
   'tiny alone mcp-abap://guide/tool/GetFunctionModuleBody':
-    'e7222bfcfd4f7c20469d7c53b47d2d2d5da48df99a17aa0777ea0bc5be80c224',
+    'fde19afc2a8ad9b2e7e558441dfef01474e6eb53aac29df71d8ab53ce0d3276d',
   'tiny alone mcp-abap://guide/tool/GetObjectNodeFromCache':
     'd25cdc3ed7c9d55d948260b1f7f62a365b4d1603f3f03a0fb92cfa4e2f594a81',
   'tiny alone mcp-abap://guide/tool/DescribeByList':
@@ -2122,27 +2124,27 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-ro library mcp-abap://guide/tool/GetSourcePart':
     '1abf3c6d02acc23a26542f2a0ecce322bdefb3dc57a9474eefcde75198e84959',
   'tiny-ro library mcp-abap://guide/tool/GetClassDefinition':
-    '333d3ee7477263fdca8871008a9c63cd3b1d6cc1d5014b6e7f62fa74b1c84d07',
+    '3a3acd55893268e74c8bcf48e4f866c220c517a7a8a1fda1ae7a589767619a81',
   'tiny-ro library mcp-abap://guide/tool/ListClassMethods':
     'b9274635da61f3fe3f776271c0cbc338cff9e3e1747a36dd1788ab2979ab945d',
   'tiny-ro library mcp-abap://guide/tool/GetMethodSignature':
     '1af1b1d226a1d34410b4dedb0f6a54939642f3b599d802cf82b2427902d2b8fd',
   'tiny-ro library mcp-abap://guide/tool/GetMethodBody':
-    'cd445ef46f241fff6e4c669ed2680cebb78b1a7064d254363af6494cecbd208b',
+    'f94a23a6161facd7841bb020e920015fca658d8e816dcdc0ed92234677196ef7',
   'tiny-ro library mcp-abap://guide/tool/GetProgramMain':
-    '93b46e336723672f33e273594c22d4da42692b97d1d0e4c29728853e85cd8461',
+    '06fb07b5ed976e6b8dd5c19d4aa20e5ed33aea275c2d7b810f93a6368a0fc1cd',
   'tiny-ro library mcp-abap://guide/tool/ListProgramEvents':
     'aeb38bca76843e2f4a5afdda86b4e98d6c48ef0b3cf7fae1341684398010ac2b',
   'tiny-ro library mcp-abap://guide/tool/ListProgramForms':
     'a9c8f3ee8dcdc241becbbcd59403e098e80e8d6bf675726d8c49322cd97cdd8b',
   'tiny-ro library mcp-abap://guide/tool/GetEventBody':
-    '91db463a4d11bd1a2f8bc820466a86330bf16a9525b3ec51634251126a8a9290',
+    'b0e8f712e04de0cbebeaaf94b56af3184be22cd234753fb2d2b51ffa8acf476a',
   'tiny-ro library mcp-abap://guide/tool/GetFormBody':
-    '113d69cef5d2a782c67ca2439c20b9ba0eccb0a49dd906dfdd74c07a035a2aa1',
+    '513ae18e19d177b9fe544ce92431d34c8044a515f6c35d461a39223135717df7',
   'tiny-ro library mcp-abap://guide/tool/GetFunctionModuleSignature':
     'bba23e3ac163d192678db1ec5a0e7b62d6116b1e6303fe62af0cc186115623cd',
   'tiny-ro library mcp-abap://guide/tool/GetFunctionModuleBody':
-    'e7222bfcfd4f7c20469d7c53b47d2d2d5da48df99a17aa0777ea0bc5be80c224',
+    'fde19afc2a8ad9b2e7e558441dfef01474e6eb53aac29df71d8ab53ce0d3276d',
   'tiny-ro library mcp-abap://guide/tool/GetObjectNodeFromCache':
     'd25cdc3ed7c9d55d948260b1f7f62a365b4d1603f3f03a0fb92cfa4e2f594a81',
   'tiny-ro library mcp-abap://guide/tool/DescribeByList':
@@ -2454,27 +2456,27 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-ro alone mcp-abap://guide/tool/GetSourcePart':
     '1abf3c6d02acc23a26542f2a0ecce322bdefb3dc57a9474eefcde75198e84959',
   'tiny-ro alone mcp-abap://guide/tool/GetClassDefinition':
-    '333d3ee7477263fdca8871008a9c63cd3b1d6cc1d5014b6e7f62fa74b1c84d07',
+    '3a3acd55893268e74c8bcf48e4f866c220c517a7a8a1fda1ae7a589767619a81',
   'tiny-ro alone mcp-abap://guide/tool/ListClassMethods':
     'b9274635da61f3fe3f776271c0cbc338cff9e3e1747a36dd1788ab2979ab945d',
   'tiny-ro alone mcp-abap://guide/tool/GetMethodSignature':
     '1af1b1d226a1d34410b4dedb0f6a54939642f3b599d802cf82b2427902d2b8fd',
   'tiny-ro alone mcp-abap://guide/tool/GetMethodBody':
-    'cd445ef46f241fff6e4c669ed2680cebb78b1a7064d254363af6494cecbd208b',
+    'f94a23a6161facd7841bb020e920015fca658d8e816dcdc0ed92234677196ef7',
   'tiny-ro alone mcp-abap://guide/tool/GetProgramMain':
-    '93b46e336723672f33e273594c22d4da42692b97d1d0e4c29728853e85cd8461',
+    '06fb07b5ed976e6b8dd5c19d4aa20e5ed33aea275c2d7b810f93a6368a0fc1cd',
   'tiny-ro alone mcp-abap://guide/tool/ListProgramEvents':
     'aeb38bca76843e2f4a5afdda86b4e98d6c48ef0b3cf7fae1341684398010ac2b',
   'tiny-ro alone mcp-abap://guide/tool/ListProgramForms':
     'a9c8f3ee8dcdc241becbbcd59403e098e80e8d6bf675726d8c49322cd97cdd8b',
   'tiny-ro alone mcp-abap://guide/tool/GetEventBody':
-    '91db463a4d11bd1a2f8bc820466a86330bf16a9525b3ec51634251126a8a9290',
+    'b0e8f712e04de0cbebeaaf94b56af3184be22cd234753fb2d2b51ffa8acf476a',
   'tiny-ro alone mcp-abap://guide/tool/GetFormBody':
-    '113d69cef5d2a782c67ca2439c20b9ba0eccb0a49dd906dfdd74c07a035a2aa1',
+    '513ae18e19d177b9fe544ce92431d34c8044a515f6c35d461a39223135717df7',
   'tiny-ro alone mcp-abap://guide/tool/GetFunctionModuleSignature':
     'bba23e3ac163d192678db1ec5a0e7b62d6116b1e6303fe62af0cc186115623cd',
   'tiny-ro alone mcp-abap://guide/tool/GetFunctionModuleBody':
-    'e7222bfcfd4f7c20469d7c53b47d2d2d5da48df99a17aa0777ea0bc5be80c224',
+    'fde19afc2a8ad9b2e7e558441dfef01474e6eb53aac29df71d8ab53ce0d3276d',
   'tiny-ro alone mcp-abap://guide/tool/GetObjectNodeFromCache':
     'd25cdc3ed7c9d55d948260b1f7f62a365b4d1603f3f03a0fb92cfa4e2f594a81',
   'tiny-ro alone mcp-abap://guide/tool/DescribeByList':
@@ -2666,27 +2668,27 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http library mcp-abap://guide/tool/GetSourcePart':
     '1abf3c6d02acc23a26542f2a0ecce322bdefb3dc57a9474eefcde75198e84959',
   'tiny-http library mcp-abap://guide/tool/GetClassDefinition':
-    '333d3ee7477263fdca8871008a9c63cd3b1d6cc1d5014b6e7f62fa74b1c84d07',
+    '3a3acd55893268e74c8bcf48e4f866c220c517a7a8a1fda1ae7a589767619a81',
   'tiny-http library mcp-abap://guide/tool/ListClassMethods':
     'b9274635da61f3fe3f776271c0cbc338cff9e3e1747a36dd1788ab2979ab945d',
   'tiny-http library mcp-abap://guide/tool/GetMethodSignature':
     '1af1b1d226a1d34410b4dedb0f6a54939642f3b599d802cf82b2427902d2b8fd',
   'tiny-http library mcp-abap://guide/tool/GetMethodBody':
-    'cd445ef46f241fff6e4c669ed2680cebb78b1a7064d254363af6494cecbd208b',
+    'f94a23a6161facd7841bb020e920015fca658d8e816dcdc0ed92234677196ef7',
   'tiny-http library mcp-abap://guide/tool/GetProgramMain':
-    '93b46e336723672f33e273594c22d4da42692b97d1d0e4c29728853e85cd8461',
+    '06fb07b5ed976e6b8dd5c19d4aa20e5ed33aea275c2d7b810f93a6368a0fc1cd',
   'tiny-http library mcp-abap://guide/tool/ListProgramEvents':
     'aeb38bca76843e2f4a5afdda86b4e98d6c48ef0b3cf7fae1341684398010ac2b',
   'tiny-http library mcp-abap://guide/tool/ListProgramForms':
     'a9c8f3ee8dcdc241becbbcd59403e098e80e8d6bf675726d8c49322cd97cdd8b',
   'tiny-http library mcp-abap://guide/tool/GetEventBody':
-    '91db463a4d11bd1a2f8bc820466a86330bf16a9525b3ec51634251126a8a9290',
+    'b0e8f712e04de0cbebeaaf94b56af3184be22cd234753fb2d2b51ffa8acf476a',
   'tiny-http library mcp-abap://guide/tool/GetFormBody':
-    '113d69cef5d2a782c67ca2439c20b9ba0eccb0a49dd906dfdd74c07a035a2aa1',
+    '513ae18e19d177b9fe544ce92431d34c8044a515f6c35d461a39223135717df7',
   'tiny-http library mcp-abap://guide/tool/GetFunctionModuleSignature':
     'bba23e3ac163d192678db1ec5a0e7b62d6116b1e6303fe62af0cc186115623cd',
   'tiny-http library mcp-abap://guide/tool/GetFunctionModuleBody':
-    'e7222bfcfd4f7c20469d7c53b47d2d2d5da48df99a17aa0777ea0bc5be80c224',
+    'fde19afc2a8ad9b2e7e558441dfef01474e6eb53aac29df71d8ab53ce0d3276d',
   'tiny-http library mcp-abap://guide/tool/GetObjectNodeFromCache':
     'd25cdc3ed7c9d55d948260b1f7f62a365b4d1603f3f03a0fb92cfa4e2f594a81',
   'tiny-http library mcp-abap://guide/tool/DescribeByList':
@@ -3332,27 +3334,27 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http alone mcp-abap://guide/tool/GetSourcePart':
     '1abf3c6d02acc23a26542f2a0ecce322bdefb3dc57a9474eefcde75198e84959',
   'tiny-http alone mcp-abap://guide/tool/GetClassDefinition':
-    '333d3ee7477263fdca8871008a9c63cd3b1d6cc1d5014b6e7f62fa74b1c84d07',
+    '3a3acd55893268e74c8bcf48e4f866c220c517a7a8a1fda1ae7a589767619a81',
   'tiny-http alone mcp-abap://guide/tool/ListClassMethods':
     'b9274635da61f3fe3f776271c0cbc338cff9e3e1747a36dd1788ab2979ab945d',
   'tiny-http alone mcp-abap://guide/tool/GetMethodSignature':
     '1af1b1d226a1d34410b4dedb0f6a54939642f3b599d802cf82b2427902d2b8fd',
   'tiny-http alone mcp-abap://guide/tool/GetMethodBody':
-    'cd445ef46f241fff6e4c669ed2680cebb78b1a7064d254363af6494cecbd208b',
+    'f94a23a6161facd7841bb020e920015fca658d8e816dcdc0ed92234677196ef7',
   'tiny-http alone mcp-abap://guide/tool/GetProgramMain':
-    '93b46e336723672f33e273594c22d4da42692b97d1d0e4c29728853e85cd8461',
+    '06fb07b5ed976e6b8dd5c19d4aa20e5ed33aea275c2d7b810f93a6368a0fc1cd',
   'tiny-http alone mcp-abap://guide/tool/ListProgramEvents':
     'aeb38bca76843e2f4a5afdda86b4e98d6c48ef0b3cf7fae1341684398010ac2b',
   'tiny-http alone mcp-abap://guide/tool/ListProgramForms':
     'a9c8f3ee8dcdc241becbbcd59403e098e80e8d6bf675726d8c49322cd97cdd8b',
   'tiny-http alone mcp-abap://guide/tool/GetEventBody':
-    '91db463a4d11bd1a2f8bc820466a86330bf16a9525b3ec51634251126a8a9290',
+    'b0e8f712e04de0cbebeaaf94b56af3184be22cd234753fb2d2b51ffa8acf476a',
   'tiny-http alone mcp-abap://guide/tool/GetFormBody':
-    '113d69cef5d2a782c67ca2439c20b9ba0eccb0a49dd906dfdd74c07a035a2aa1',
+    '513ae18e19d177b9fe544ce92431d34c8044a515f6c35d461a39223135717df7',
   'tiny-http alone mcp-abap://guide/tool/GetFunctionModuleSignature':
     'bba23e3ac163d192678db1ec5a0e7b62d6116b1e6303fe62af0cc186115623cd',
   'tiny-http alone mcp-abap://guide/tool/GetFunctionModuleBody':
-    'e7222bfcfd4f7c20469d7c53b47d2d2d5da48df99a17aa0777ea0bc5be80c224',
+    'fde19afc2a8ad9b2e7e558441dfef01474e6eb53aac29df71d8ab53ce0d3276d',
   'tiny-http alone mcp-abap://guide/tool/GetObjectNodeFromCache':
     'd25cdc3ed7c9d55d948260b1f7f62a365b4d1603f3f03a0fb92cfa4e2f594a81',
   'tiny-http alone mcp-abap://guide/tool/DescribeByList':
@@ -4118,27 +4120,27 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http-ro library mcp-abap://guide/tool/GetSourcePart':
     '1abf3c6d02acc23a26542f2a0ecce322bdefb3dc57a9474eefcde75198e84959',
   'tiny-http-ro library mcp-abap://guide/tool/GetClassDefinition':
-    '333d3ee7477263fdca8871008a9c63cd3b1d6cc1d5014b6e7f62fa74b1c84d07',
+    '3a3acd55893268e74c8bcf48e4f866c220c517a7a8a1fda1ae7a589767619a81',
   'tiny-http-ro library mcp-abap://guide/tool/ListClassMethods':
     'b9274635da61f3fe3f776271c0cbc338cff9e3e1747a36dd1788ab2979ab945d',
   'tiny-http-ro library mcp-abap://guide/tool/GetMethodSignature':
     '1af1b1d226a1d34410b4dedb0f6a54939642f3b599d802cf82b2427902d2b8fd',
   'tiny-http-ro library mcp-abap://guide/tool/GetMethodBody':
-    'cd445ef46f241fff6e4c669ed2680cebb78b1a7064d254363af6494cecbd208b',
+    'f94a23a6161facd7841bb020e920015fca658d8e816dcdc0ed92234677196ef7',
   'tiny-http-ro library mcp-abap://guide/tool/GetProgramMain':
-    '93b46e336723672f33e273594c22d4da42692b97d1d0e4c29728853e85cd8461',
+    '06fb07b5ed976e6b8dd5c19d4aa20e5ed33aea275c2d7b810f93a6368a0fc1cd',
   'tiny-http-ro library mcp-abap://guide/tool/ListProgramEvents':
     'aeb38bca76843e2f4a5afdda86b4e98d6c48ef0b3cf7fae1341684398010ac2b',
   'tiny-http-ro library mcp-abap://guide/tool/ListProgramForms':
     'a9c8f3ee8dcdc241becbbcd59403e098e80e8d6bf675726d8c49322cd97cdd8b',
   'tiny-http-ro library mcp-abap://guide/tool/GetEventBody':
-    '91db463a4d11bd1a2f8bc820466a86330bf16a9525b3ec51634251126a8a9290',
+    'b0e8f712e04de0cbebeaaf94b56af3184be22cd234753fb2d2b51ffa8acf476a',
   'tiny-http-ro library mcp-abap://guide/tool/GetFormBody':
-    '113d69cef5d2a782c67ca2439c20b9ba0eccb0a49dd906dfdd74c07a035a2aa1',
+    '513ae18e19d177b9fe544ce92431d34c8044a515f6c35d461a39223135717df7',
   'tiny-http-ro library mcp-abap://guide/tool/GetFunctionModuleSignature':
     'bba23e3ac163d192678db1ec5a0e7b62d6116b1e6303fe62af0cc186115623cd',
   'tiny-http-ro library mcp-abap://guide/tool/GetFunctionModuleBody':
-    'e7222bfcfd4f7c20469d7c53b47d2d2d5da48df99a17aa0777ea0bc5be80c224',
+    'fde19afc2a8ad9b2e7e558441dfef01474e6eb53aac29df71d8ab53ce0d3276d',
   'tiny-http-ro library mcp-abap://guide/tool/GetObjectNodeFromCache':
     'd25cdc3ed7c9d55d948260b1f7f62a365b4d1603f3f03a0fb92cfa4e2f594a81',
   'tiny-http-ro library mcp-abap://guide/tool/DescribeByList':
@@ -4450,27 +4452,27 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http-ro alone mcp-abap://guide/tool/GetSourcePart':
     '1abf3c6d02acc23a26542f2a0ecce322bdefb3dc57a9474eefcde75198e84959',
   'tiny-http-ro alone mcp-abap://guide/tool/GetClassDefinition':
-    '333d3ee7477263fdca8871008a9c63cd3b1d6cc1d5014b6e7f62fa74b1c84d07',
+    '3a3acd55893268e74c8bcf48e4f866c220c517a7a8a1fda1ae7a589767619a81',
   'tiny-http-ro alone mcp-abap://guide/tool/ListClassMethods':
     'b9274635da61f3fe3f776271c0cbc338cff9e3e1747a36dd1788ab2979ab945d',
   'tiny-http-ro alone mcp-abap://guide/tool/GetMethodSignature':
     '1af1b1d226a1d34410b4dedb0f6a54939642f3b599d802cf82b2427902d2b8fd',
   'tiny-http-ro alone mcp-abap://guide/tool/GetMethodBody':
-    'cd445ef46f241fff6e4c669ed2680cebb78b1a7064d254363af6494cecbd208b',
+    'f94a23a6161facd7841bb020e920015fca658d8e816dcdc0ed92234677196ef7',
   'tiny-http-ro alone mcp-abap://guide/tool/GetProgramMain':
-    '93b46e336723672f33e273594c22d4da42692b97d1d0e4c29728853e85cd8461',
+    '06fb07b5ed976e6b8dd5c19d4aa20e5ed33aea275c2d7b810f93a6368a0fc1cd',
   'tiny-http-ro alone mcp-abap://guide/tool/ListProgramEvents':
     'aeb38bca76843e2f4a5afdda86b4e98d6c48ef0b3cf7fae1341684398010ac2b',
   'tiny-http-ro alone mcp-abap://guide/tool/ListProgramForms':
     'a9c8f3ee8dcdc241becbbcd59403e098e80e8d6bf675726d8c49322cd97cdd8b',
   'tiny-http-ro alone mcp-abap://guide/tool/GetEventBody':
-    '91db463a4d11bd1a2f8bc820466a86330bf16a9525b3ec51634251126a8a9290',
+    'b0e8f712e04de0cbebeaaf94b56af3184be22cd234753fb2d2b51ffa8acf476a',
   'tiny-http-ro alone mcp-abap://guide/tool/GetFormBody':
-    '113d69cef5d2a782c67ca2439c20b9ba0eccb0a49dd906dfdd74c07a035a2aa1',
+    '513ae18e19d177b9fe544ce92431d34c8044a515f6c35d461a39223135717df7',
   'tiny-http-ro alone mcp-abap://guide/tool/GetFunctionModuleSignature':
     'bba23e3ac163d192678db1ec5a0e7b62d6116b1e6303fe62af0cc186115623cd',
   'tiny-http-ro alone mcp-abap://guide/tool/GetFunctionModuleBody':
-    'e7222bfcfd4f7c20469d7c53b47d2d2d5da48df99a17aa0777ea0bc5be80c224',
+    'fde19afc2a8ad9b2e7e558441dfef01474e6eb53aac29df71d8ab53ce0d3276d',
   'tiny-http-ro alone mcp-abap://guide/tool/GetObjectNodeFromCache':
     'd25cdc3ed7c9d55d948260b1f7f62a365b4d1603f3f03a0fb92cfa4e2f594a81',
   'tiny-http-ro alone mcp-abap://guide/tool/DescribeByList':

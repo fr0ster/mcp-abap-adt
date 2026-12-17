@@ -1849,8 +1849,8 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 **Parameters:**
 - `class_name` (string, required) - Class name.
-- `end_line` (integer, optional) - Inclusive last include line to read, inside the unit.
-- `start_line` (integer, optional) - First include line to read, inside the unit; the list gives the unit's lines.
+- `end_line` (integer, optional) - Inclusive last line to read, inside the unit, in the same numbering.
+- `start_line` (integer, optional) - First line to read, inside the unit, in the numbering of the answer's first_line and last_line (the include's).
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
 
 ---
@@ -1888,9 +1888,9 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 **Parameters:**
 - `class_name` (string, required) - Class name.
-- `end_line` (integer, optional) - Inclusive last include line to read, inside the unit.
+- `end_line` (integer, optional) - Inclusive last line to read, inside the unit, in the same numbering.
 - `method_name` (string, required) - Method name, as the method list gives it.
-- `start_line` (integer, optional) - First include line to read, inside the unit; the list gives the unit's lines.
+- `start_line` (integer, optional) - First line to read, inside the unit, in the numbering of the answer's first_line and last_line (the include's).
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
 
 ---
@@ -1902,9 +1902,9 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Source:** `src/handlers/source/readonly/handleGetProgramMain.ts`
 
 **Parameters:**
-- `end_line` (integer, optional) - Inclusive last include line to read, inside the unit.
+- `end_line` (integer, optional) - Inclusive last line to read, inside the unit, in the same numbering.
 - `program_name` (string, required) - Program name.
-- `start_line` (integer, optional) - First include line to read, inside the unit; the list gives the unit's lines.
+- `start_line` (integer, optional) - First line to read, inside the unit, in the numbering of the answer's first_line and last_line (the include's).
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
 
 ---
@@ -1940,12 +1940,12 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Source:** `src/handlers/source/readonly/handleGetEventBody.ts`
 
 **Parameters:**
-- `end_line` (integer, optional) - Inclusive last include line to read, inside the unit.
+- `end_line` (integer, optional) - Inclusive last line to read, inside the unit, in the same numbering.
 - `event_name` (string, required) - Event name as the event list gives it.
 - `include` (string, optional) - The include the event list names, for an event name found in several includes.
 - `occurrence` (integer, optional) - Which block of a repeated event name in its include, from 1, as the event list gives it.
 - `program_name` (string, required) - Program name.
-- `start_line` (integer, optional) - First include line to read, inside the unit; the list gives the unit's lines.
+- `start_line` (integer, optional) - First line to read, inside the unit, in the numbering of the answer's first_line and last_line (the include's).
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
 
 ---
@@ -1957,17 +1957,17 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Source:** `src/handlers/source/readonly/handleGetFormBody.ts`
 
 **Parameters:**
-- `end_line` (integer, optional) - Inclusive last include line to read, inside the unit.
+- `end_line` (integer, optional) - Inclusive last line to read, inside the unit, in the same numbering.
 - `form_name` (string, required) - Form name.
 - `program_name` (string, required) - Program name.
-- `start_line` (integer, optional) - First include line to read, inside the unit; the list gives the unit's lines.
+- `start_line` (integer, optional) - First line to read, inside the unit, in the numbering of the answer's first_line and last_line (the include's).
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
 
 ---
 
 <a id="getfunctionmodulesignature-read-only-source"></a>
 #### GetFunctionModuleSignature (Read-Only / Source)
-**Description:** [read-only] Reads the parameter interface (INTF) of a function module (FUGR).
+**Description:** [read-only] Reads the parameters of a function module (FUGR).
 
 **Source:** `src/handlers/source/readonly/handleGetFunctionModuleSignature.ts`
 
@@ -1985,10 +1985,10 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Source:** `src/handlers/source/readonly/handleGetFunctionModuleBody.ts`
 
 **Parameters:**
-- `end_line` (integer, optional) - Inclusive last include line to read, inside the unit.
+- `end_line` (integer, optional) - Inclusive last line to read, inside the unit, in the same numbering.
 - `function_group_name` (string, optional) - Its function group; without it, the group the repository search names.
 - `function_module_name` (string, required) - Function module name.
-- `start_line` (integer, optional) - First include line to read, inside the unit; the list gives the unit's lines.
+- `start_line` (integer, optional) - First line to read, inside the unit, in the numbering of the answer's first_line and last_line (the include's).
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
 
 ---

@@ -22,12 +22,14 @@ import * as path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import { scriptRunsSupported } from '../../../../../script-runs/src/launch';
+import { launcherProfileSwitch } from '../../../../../server-runtime/src/profiles';
 import {
   type AdtStandIn,
   adtStandIn,
   basicOf,
 } from '../../../helpers/adtStandIn';
 import {
+  SERVED_BINARIES,
   type ServedTool,
   type SystemKind,
   servedTools,
@@ -120,6 +122,35 @@ function projection(command: string, kind: SystemKind): Map<string, unknown> {
   );
 }
 
+/**
+ * The tools a launcher serves beside its registry's, derived as the
+ * launchers derive them (`launcherProfileSwitch`, as `stdio/launcher.ts`
+ * and `http/launcher.ts` call it: the set, its transport, no restriction,
+ * no start profile): `UseProfile` where the switch offers any profile. The
+ * in-process listings (`servedTools()`) start no launcher, so they hold
+ * none of these.
+ */
+function launcherAdditions(command: string, kind: SystemKind): Set<string> {
+  const binary = SERVED_BINARIES.find((each) => each.bin === command);
+  assert.ok(binary !== undefined, command);
+  const profiles = launcherProfileSwitch(
+    {},
+    binary.toolSet,
+    binary.transport,
+    { dataTools: false },
+    {
+      resourceTools: true,
+      scriptRuns: true,
+      sessionKeys: 16,
+      nestingDepth: 1,
+      systemType: kind,
+    },
+    { deniedActions: [], lists: {} },
+    undefined,
+  );
+  return new Set(profiles.names.length > 0 ? ['UseProfile'] : []);
+}
+
 let stand: AdtStandIn;
 let base: string;
 let envFile: string;
@@ -180,7 +211,12 @@ async function check(
     );
     const expected = projection(command, kind);
     assert.ok(expected.size > 0);
-    assertEquals([...served.keys()].sort(), [...expected.keys()].sort());
+    // The registry's tools, as the in-process listing serves them, and the
+    // tools the launcher adds beside them.
+    assertEquals(
+      [...served.keys()].sort(),
+      [...expected.keys(), ...launcherAdditions(command, kind)].sort(),
+    );
     for (const [name, schema] of expected) {
       assertEquals({ name, schema: served.get(name) }, { name, schema });
     }

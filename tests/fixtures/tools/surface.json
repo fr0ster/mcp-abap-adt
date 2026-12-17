@@ -1531,6 +1531,72 @@
   },
   {
     "group": "system",
+    "name": "GetClassDefinition",
+    "inputs": "class_name*, version, start_line, end_line",
+    "available_in": "cloud, onprem"
+  },
+  {
+    "group": "system",
+    "name": "ListClassMethods",
+    "inputs": "class_name*, version",
+    "available_in": "cloud, onprem"
+  },
+  {
+    "group": "system",
+    "name": "GetMethodSignature",
+    "inputs": "class_name*, method_name*, version",
+    "available_in": "cloud, onprem"
+  },
+  {
+    "group": "system",
+    "name": "GetMethodBody",
+    "inputs": "class_name*, method_name*, version, start_line, end_line",
+    "available_in": "cloud, onprem"
+  },
+  {
+    "group": "system",
+    "name": "GetProgramMain",
+    "inputs": "program_name*, version, start_line, end_line",
+    "available_in": "cloud, onprem"
+  },
+  {
+    "group": "system",
+    "name": "ListProgramEvents",
+    "inputs": "program_name*, version",
+    "available_in": "cloud, onprem"
+  },
+  {
+    "group": "system",
+    "name": "ListProgramForms",
+    "inputs": "program_name*, version",
+    "available_in": "cloud, onprem"
+  },
+  {
+    "group": "system",
+    "name": "GetEventBody",
+    "inputs": "program_name*, event_name*, occurrence, include, version, start_line, end_line",
+    "available_in": "cloud, onprem"
+  },
+  {
+    "group": "system",
+    "name": "GetFormBody",
+    "inputs": "program_name*, form_name*, version, start_line, end_line",
+    "available_in": "cloud, onprem"
+  },
+  {
+    "group": "system",
+    "name": "GetFunctionModuleSignature",
+    "inputs": "function_module_name*, function_group_name, version",
+    "available_in": "cloud, onprem"
+  },
+  {
+    "group": "system",
+    "name": "GetFunctionModuleBody",
+    "inputs": "function_module_name*, function_group_name, version, start_line, end_line",
+    "available_in": "cloud, onprem"
+  },
+  {
+    "group": "system",
     "name": "GetObjectNodeFromCache",
     "inputs": "object_type*, object_name*, tech_name*",
     "available_in": "cloud, onprem"

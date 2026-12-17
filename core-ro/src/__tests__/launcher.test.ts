@@ -64,9 +64,9 @@ describe('mcp-abap-adt-ro', () => {
     assert.ok(!stderr.join('\n').includes('--exposition=<'));
   });
 
-  it('serves the read-only set without the data tools: 146 tools (the field lists and the keyword documentation among them; the seven abapGit reads among them; the four type group reads among them; the four read-envelope tools among them; no batch tool: the compact binaries serve batch mode), the background-run tools, the script-run tools, none of a run or a leftover-session logoff', () => {
+  it('serves the read-only set without the data tools: 157 tools (the eleven granular reads, the field lists and the keyword documentation among them; the seven abapGit reads among them; the four type group reads among them; the four read-envelope tools among them; no batch tool: the compact binaries serve batch mode), the background-run tools, the script-run tools, none of a run or a leftover-session logoff', () => {
     assert.deepStrictEqual(shape(readOnlyToolSet), shape(fullReadOnlyToolSet));
-    assert.equal(shape(readOnlyToolSet).flatMap((g) => g.tools).length, 146);
+    assert.equal(shape(readOnlyToolSet).flatMap((g) => g.tools).length, 157);
     assert.ok(
       shape(readOnlyToolSet)
         .flatMap((g) => g.tools)

@@ -251,3 +251,20 @@ function callMembersOn(
       ? buffered(connection)
       : whole(connection);
 }
+
+/**
+ * The members one call reads through over its own connection — the read
+ * buffer's over HTTP, whole over RFC or without a buffer — as the shipped
+ * analyzer reads them: what `GetProgramMain` reads a program's main source
+ * with, so its text, `etag` and buffer are the part reads'.
+ */
+export function callMembersOf(
+  context: Pick<HandlerContext, 'connection' | 'logger' | 'readBuffer'>,
+): AnalyzerMembers {
+  return callMembersOn(
+    variantOf(context.connection),
+    context.connection,
+    context.logger,
+    context.readBuffer,
+  )(context.connection);
+}

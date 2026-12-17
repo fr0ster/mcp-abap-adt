@@ -2331,6 +2331,130 @@
     ],
     "semantic": "Read only the parts of a large class, interface, program, include or function group that are needed — one method, form, module, event handler or local class, or some lines of it — by the addresses the outline's parts view gives."
   },
+  "GetClassDefinition": {
+    "keywords": [
+      "class definition",
+      "public section",
+      "private section",
+      "declarations",
+      "class attributes",
+      "method declarations"
+    ],
+    "semantic": "Show the definition part of an ABAP class, its sections with attributes, types and method declarations, without the method implementations."
+  },
+  "ListClassMethods": {
+    "keywords": [
+      "list methods",
+      "class methods",
+      "method names",
+      "where is method",
+      "method lines",
+      "class structure"
+    ],
+    "semantic": "Show the names of the methods of an ABAP class with where each one is declared and implemented, to pick one to read."
+  },
+  "GetMethodSignature": {
+    "keywords": [
+      "method signature",
+      "method parameters",
+      "importing",
+      "exporting",
+      "returning",
+      "raising",
+      "method declaration"
+    ],
+    "semantic": "Show the declaration of one method of an ABAP class: its parameters, return value and exceptions."
+  },
+  "GetMethodBody": {
+    "keywords": [
+      "method body",
+      "method implementation",
+      "one method",
+      "read method",
+      "method code",
+      "method source"
+    ],
+    "semantic": "Show the code of one method of an ABAP class by its name, or some lines of it, without reading the whole class."
+  },
+  "GetProgramMain": {
+    "keywords": [
+      "main program",
+      "report source",
+      "program source",
+      "include statements",
+      "report main",
+      "top level code"
+    ],
+    "semantic": "Show the main source of an ABAP program or report as it is stored, with its INCLUDE statements not expanded, or some lines of it."
+  },
+  "ListProgramEvents": {
+    "keywords": [
+      "list events",
+      "report events",
+      "start-of-selection",
+      "end-of-selection",
+      "at selection-screen",
+      "event blocks",
+      "event names"
+    ],
+    "semantic": "Show the event blocks of an ABAP report, START-OF-SELECTION, AT SELECTION-SCREEN and others, with the include and lines of each, to pick one to read."
+  },
+  "ListProgramForms": {
+    "keywords": [
+      "list forms",
+      "subroutines",
+      "form routines",
+      "perform",
+      "form names",
+      "subroutine list"
+    ],
+    "semantic": "Show the forms (subroutines) of an ABAP program with the include and lines of each, to pick one to read."
+  },
+  "GetEventBody": {
+    "keywords": [
+      "event block",
+      "event code",
+      "start-of-selection",
+      "end-of-selection",
+      "at selection-screen",
+      "read event",
+      "report event"
+    ],
+    "semantic": "Show the code of one event block of an ABAP report by its name, or some lines of it, without reading the whole program."
+  },
+  "GetFormBody": {
+    "keywords": [
+      "form routine",
+      "subroutine code",
+      "read form",
+      "form code",
+      "perform",
+      "one form"
+    ],
+    "semantic": "Show the code of one form (subroutine) of an ABAP program by its name, or some lines of it, without reading the whole program."
+  },
+  "GetFunctionModuleSignature": {
+    "keywords": [
+      "function module signature",
+      "function module interface",
+      "function module parameters",
+      "importing",
+      "exporting",
+      "tables parameters",
+      "exceptions"
+    ],
+    "semantic": "Show the parameter interface of an ABAP function module: its importing, exporting, changing and tables parameters and exceptions."
+  },
+  "GetFunctionModuleBody": {
+    "keywords": [
+      "function module code",
+      "function module source",
+      "read function module",
+      "function body",
+      "FUNC"
+    ],
+    "semantic": "Show the code of an ABAP function module from FUNCTION to ENDFUNCTION, or some lines of it."
+  },
   "GetObjectStructure": {
     "keywords": ["object structure", "ADT structure", "tree", "components"],
     "semantic": "Show the structure of a repository object as a tree of its parts."

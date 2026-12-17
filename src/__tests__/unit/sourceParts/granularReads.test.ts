@@ -1,0 +1,350 @@
+/**
+ * The granular reads (spec 2026-12-17, Task 1): the served entries, their
+ * schemas parsed and their answers checked against their output schemas,
+ * over the recorded worlds with the shipped analyzer — a class, a program
+ * with events and forms in its main source and in an include, a function
+ * module. Each unit read answers one unit; an unknown name is `not_found`
+ * (the call's error answer); a range is read in the include's numbering,
+ * one outside the unit is `range_outside`; a method's side is the tool's. A
+ * list answers names and lines only — no ref, no address, no interface
+ * text — in a few hundred bytes.
+ */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import type * as z from 'zod';
+import type { HandlerEntry, ToolArgs } from '../../../lib/handlers/interfaces';
+import { sourceHash } from '../../../lib/sourceParts/sourceHash';
+import { declareSystemKind } from '../../../lib/systemKind';
+import { servedDefinition } from '../../../lib/variantToolSet';
+import { servedEntries } from '../../helpers/servedEntries';
+import {
+  CLASS_MAIN,
+  fixture,
+  INCLUDE,
+  MODULE,
+  PartsConnection,
+  PROGRAM,
+  world,
+} from '../../helpers/sourcePartsWorld';
+import { checkedAnswer } from '../structuredAnswers/checkAnswer';
+
+function entry(tool: string): HandlerEntry {
+  const found = servedEntries('onprem').get(tool);
+  assert.ok(found !== undefined, `${tool} is served`);
+  return found;
+}
+
+async function call(
+  tool: string,
+  args: ToolArgs,
+  connection: PartsConnection = world(),
+) {
+  const served = entry(tool);
+  const answer = await served.call({ connection }, args);
+  const schema: z.ZodObject | undefined = servedDefinition(
+    served.toolDefinition,
+    'onprem',
+  )?.outputSchema;
+  assert.ok(schema !== undefined, `${tool} publishes an output schema`);
+  await checkedAnswer(schema, answer);
+  const text = answer.content?.[0]?.text ?? 'null';
+  return {
+    isError: answer.isError === true,
+    text,
+    payload: text.startsWith('{') ? JSON.parse(text) : { message: text },
+    requests: connection.lines(),
+  };
+}
+
+/** The lines `first`..`last` of a fixture, LF-joined. */
+function lines(name: string, first: number, last: number): string {
+  return fixture(name)
+    .split('\n')
+    .slice(first - 1, last)
+    .join('\n');
+}
+
+/** The one part a unit read answered. */
+function onePart(payload: { parts?: Record<string, unknown>[] }) {
+  assert.equal(payload.parts?.length, 1, JSON.stringify(payload));
+  const [part] = payload.parts ?? [];
+  assert.ok(part !== undefined);
+  return part;
+}
+
+const CLASS = { class_name: 'zmcp_d1_276d_cl' };
+const PROG = { program_name: 'zprog' };
+const FM = { function_module_name: 'z_fg_run', function_group_name: 'zfg' };
+
+describe('granular reads: a class', () => {
+  it('ListClassMethods: each method once, its definition and implementation spans, nothing else', async () => {
+    const answer = await call('ListClassMethods', CLASS);
+    assert.equal(answer.isError, false, answer.text);
+    assert.deepEqual(answer.payload, {
+      object_type: 'CLAS/OC',
+      object_name: 'ZMCP_D1_276D_CL',
+      version: 'active',
+      includes: [
+        {
+          include: CLASS_MAIN,
+          methods: [
+            { name: 'PUB', definition: [3, 3], implementation: [10, 13] },
+            { name: 'PRIV', definition: [6, 6], implementation: [14, 15] },
+          ],
+        },
+      ],
+    });
+    assert.ok(answer.text.length < 300, `${answer.text.length} bytes`);
+    // The outline alone: no source read.
+    assert.equal(answer.requests.length, 1, answer.requests.join('\n'));
+  });
+
+  it('GetClassDefinition: CLASS … DEFINITION to ENDCLASS', async () => {
+    const answer = await call('GetClassDefinition', CLASS);
+    assert.equal(answer.isError, false, answer.text);
+    const part = onePart(answer.payload);
+    assert.equal(part.text, lines('zcl_main.abap.txt', 1, 7));
+    assert.deepEqual([part.first_line, part.last_line], [1, 7]);
+    assert.equal(
+      part.source_hash,
+      sourceHash(fixture('zcl_main.abap.txt')),
+      'the hash of the include, for a partial update',
+    );
+  });
+
+  it('GetMethodSignature: the declaration, on the definition side whatever is asked', async () => {
+    const answer = await call('GetMethodSignature', {
+      ...CLASS,
+      method_name: 'pub',
+    });
+    assert.equal(answer.isError, false, answer.text);
+    const part = onePart(answer.payload);
+    assert.equal(part.text, lines('zcl_main.abap.txt', 3, 3));
+    assert.deepEqual(part.address, {
+      include: CLASS_MAIN,
+      type: 'CLAS/OM',
+      name: 'PUB',
+      scope: ['ZMCP_D1_276D_CL'],
+      side: 'definition',
+    });
+  });
+
+  it('GetMethodBody: METHOD … ENDMETHOD, and a range of it in the include numbering', async () => {
+    const whole = await call('GetMethodBody', { ...CLASS, method_name: 'PUB' });
+    assert.equal(whole.isError, false, whole.text);
+    const part = onePart(whole.payload);
+    assert.equal(part.text, lines('zcl_main.abap.txt', 10, 13));
+    assert.equal((part.address as { side?: string }).side, 'implementation');
+    const ranged = await call('GetMethodBody', {
+      ...CLASS,
+      method_name: 'PUB',
+      start_line: 11,
+      end_line: 12,
+    });
+    const cut = onePart(ranged.payload);
+    assert.equal(cut.text, lines('zcl_main.abap.txt', 11, 12));
+    assert.deepEqual([cut.first_line, cut.last_line], [11, 12]);
+    assert.equal(cut.line_count, 4);
+  });
+
+  it('a range outside the method: range_outside naming its lines', async () => {
+    const answer = await call('GetMethodBody', {
+      ...CLASS,
+      method_name: 'PUB',
+      start_line: 2,
+      end_line: 11,
+    });
+    assert.equal(answer.isError, true);
+    assert.equal(answer.payload.code, 'range_outside');
+    assert.ok(String(answer.payload.message).includes('10 to 13'));
+  });
+
+  for (const tool of ['GetMethodBody', 'GetMethodSignature']) {
+    it(`${tool}: an unknown method is not_found, the call's error`, async () => {
+      const answer = await call(tool, { ...CLASS, method_name: 'NONE' });
+      assert.equal(answer.isError, true);
+      assert.equal(answer.payload.code, 'not_found');
+    });
+  }
+});
+
+describe('granular reads: a program with events and forms in an include', () => {
+  it('ListProgramEvents: names by include, their lines, the repeated one with its occurrence', async () => {
+    const answer = await call('ListProgramEvents', PROG);
+    assert.equal(answer.isError, false, answer.text);
+    assert.deepEqual(answer.payload.includes, [
+      {
+        include: PROGRAM,
+        events: [
+          { name: 'START-OF-SELECTION', first_line: 19, last_line: 20 },
+          {
+            name: 'END-OF-SELECTION',
+            occurrence: 1,
+            first_line: 21,
+            last_line: 22,
+          },
+          {
+            name: 'END-OF-SELECTION',
+            occurrence: 2,
+            first_line: 28,
+            last_line: 29,
+          },
+          { name: 'AT ... VALUE ... P_A', first_line: 30, last_line: 31 },
+        ],
+      },
+      {
+        include: INCLUDE,
+        events: [{ name: 'GET PERNR', first_line: 3, last_line: 4 }],
+      },
+    ]);
+    assert.equal(answer.text.includes('"ref"'), false);
+    assert.equal(answer.text.includes('"address"'), false);
+    assert.ok(answer.text.length < 600, `${answer.text.length} bytes`);
+  });
+
+  it('ListProgramForms: names by include and their lines, no interface text', async () => {
+    const answer = await call('ListProgramForms', PROG);
+    assert.equal(answer.isError, false, answer.text);
+    assert.deepEqual(answer.payload.includes, [
+      {
+        include: PROGRAM,
+        forms: [{ name: 'CALC', first_line: 23, last_line: 27 }],
+      },
+      {
+        include: INCLUDE,
+        forms: [{ name: 'INC_FORM', first_line: 1, last_line: 2 }],
+      },
+    ]);
+    assert.equal(answer.text.includes('USING'), false, 'no interface text');
+    assert.ok(answer.text.length < 400, `${answer.text.length} bytes`);
+  });
+
+  it('GetEventBody: the second END-OF-SELECTION by occurrence; one in an include by name', async () => {
+    const second = await call('GetEventBody', {
+      ...PROG,
+      event_name: 'END-OF-SELECTION',
+      occurrence: 2,
+    });
+    assert.equal(second.isError, false, second.text);
+    assert.equal(onePart(second.payload).text, lines('zprog.abap.txt', 28, 29));
+    const included = await call('GetEventBody', {
+      ...PROG,
+      event_name: 'GET PERNR',
+    });
+    const part = onePart(included.payload);
+    assert.equal(part.include, INCLUDE);
+    assert.equal(part.text, lines('zprog_i01.abap.txt', 3, 4));
+  });
+
+  it('GetEventBody: a repeated name without its occurrence is ambiguous; an unknown one not_found', async () => {
+    const repeated = await call('GetEventBody', {
+      ...PROG,
+      event_name: 'END-OF-SELECTION',
+    });
+    assert.equal(repeated.isError, true);
+    assert.equal(repeated.payload.code, 'ambiguous');
+    const unknown = await call('GetEventBody', {
+      ...PROG,
+      event_name: 'TOP-OF-PAGE',
+    });
+    assert.equal(unknown.isError, true);
+    assert.equal(unknown.payload.code, 'not_found');
+  });
+
+  it('GetEventBody: a range from the list lines', async () => {
+    const answer = await call('GetEventBody', {
+      ...PROG,
+      event_name: 'END-OF-SELECTION',
+      occurrence: 1,
+      start_line: 22,
+      end_line: 22,
+    });
+    const part = onePart(answer.payload);
+    assert.equal(part.text, "  WRITE 'one'.");
+    assert.deepEqual([part.first_line, part.last_line], [22, 22]);
+  });
+
+  it('GetFormBody: a form in the main source, one in an include, a range, an unknown one', async () => {
+    const calc = await call('GetFormBody', { ...PROG, form_name: 'calc' });
+    assert.equal(onePart(calc.payload).text, lines('zprog.abap.txt', 23, 27));
+    const included = await call('GetFormBody', {
+      ...PROG,
+      form_name: 'INC_FORM',
+    });
+    assert.equal(
+      onePart(included.payload).text,
+      lines('zprog_i01.abap.txt', 1, 2),
+    );
+    const ranged = await call('GetFormBody', {
+      ...PROG,
+      form_name: 'CALC',
+      start_line: 24,
+      end_line: 25,
+    });
+    assert.equal(onePart(ranged.payload).text, lines('zprog.abap.txt', 24, 25));
+    const unknown = await call('GetFormBody', { ...PROG, form_name: 'NONE' });
+    assert.equal(unknown.isError, true);
+    assert.equal(unknown.payload.code, 'not_found');
+  });
+
+  it('GetProgramMain: the main source as SAP holds it, its includes not expanded; a range of it', async () => {
+    const whole = await call('GetProgramMain', PROG);
+    assert.equal(whole.isError, false, whole.text);
+    const source = fixture('zprog.abap.txt');
+    assert.equal(whole.payload.include, PROGRAM);
+    assert.equal(whole.payload.source_hash, sourceHash(source));
+    assert.equal(whole.payload.first_line, 1);
+    assert.equal(whole.payload.text.startsWith('REPORT zprog.'), true);
+    assert.equal(whole.payload.text.includes('FORM inc_form.'), false);
+    assert.deepEqual(whole.requests, [
+      'GET /sap/bc/adt/programs/programs/zprog/source/main?version=active',
+    ]);
+    const ranged = await call('GetProgramMain', {
+      ...PROG,
+      start_line: 2,
+      end_line: 4,
+    });
+    assert.equal(ranged.payload.text, lines('zprog.abap.txt', 2, 4));
+    assert.deepEqual(
+      [ranged.payload.first_line, ranged.payload.last_line],
+      [2, 4],
+    );
+  });
+});
+
+describe('granular reads: a function module', () => {
+  it('GetFunctionModuleSignature: the FUNCTION statement and its interface comment', async () => {
+    const answer = await call('GetFunctionModuleSignature', FM);
+    assert.equal(answer.isError, false, answer.text);
+    const part = onePart(answer.payload);
+    assert.equal(part.include, MODULE);
+    assert.equal(part.text, lines('z_fg_run.abap.txt', 1, 3));
+    assert.deepEqual([part.first_line, part.last_line], [1, 3]);
+  });
+
+  it('GetFunctionModuleBody: FUNCTION to ENDFUNCTION, and a range', async () => {
+    const whole = await call('GetFunctionModuleBody', FM);
+    assert.equal(onePart(whole.payload).text, lines('z_fg_run.abap.txt', 1, 4));
+    const ranged = await call('GetFunctionModuleBody', {
+      ...FM,
+      start_line: 4,
+      end_line: 4,
+    });
+    assert.equal(onePart(ranged.payload).text, 'ENDFUNCTION.');
+  });
+
+  it("an unknown function module: SAP's not-found, the call's error", async () => {
+    const absent = new PartsConnection(() => ({
+      status: 404,
+      data: '<?xml version="1.0" encoding="utf-8"?><exc:exception xmlns:exc="http://www.sap.com/abapxml/types/communicationframework"><namespace id="com.sap.adt"/><type id="ExceptionResourceNotFound"/><message lang="EN">not found</message></exc:exception>',
+    }));
+    declareSystemKind(absent, 'onprem');
+    const answer = await call(
+      'GetFunctionModuleBody',
+      { ...FM, function_module_name: 'Z_FG_NONE' },
+      absent,
+    );
+    assert.equal(answer.isError, true);
+  });
+});

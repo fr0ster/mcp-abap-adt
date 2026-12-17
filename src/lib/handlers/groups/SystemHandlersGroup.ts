@@ -19,9 +19,53 @@ import {
   TOOL_DEFINITION as RunATC_Tool,
 } from '../../../handlers/atc/high/handleRunATC';
 import {
+  TOOL_DEFINITION as GetClassDefinition_Tool,
+  handleGetClassDefinition,
+} from '../../../handlers/source/readonly/handleGetClassDefinition';
+import {
+  TOOL_DEFINITION as GetEventBody_Tool,
+  handleGetEventBody,
+} from '../../../handlers/source/readonly/handleGetEventBody';
+import {
+  TOOL_DEFINITION as GetFormBody_Tool,
+  handleGetFormBody,
+} from '../../../handlers/source/readonly/handleGetFormBody';
+import {
+  TOOL_DEFINITION as GetFunctionModuleBody_Tool,
+  handleGetFunctionModuleBody,
+} from '../../../handlers/source/readonly/handleGetFunctionModuleBody';
+import {
+  TOOL_DEFINITION as GetFunctionModuleSignature_Tool,
+  handleGetFunctionModuleSignature,
+} from '../../../handlers/source/readonly/handleGetFunctionModuleSignature';
+import {
+  TOOL_DEFINITION as GetMethodBody_Tool,
+  handleGetMethodBody,
+} from '../../../handlers/source/readonly/handleGetMethodBody';
+import {
+  TOOL_DEFINITION as GetMethodSignature_Tool,
+  handleGetMethodSignature,
+} from '../../../handlers/source/readonly/handleGetMethodSignature';
+import {
+  TOOL_DEFINITION as GetProgramMain_Tool,
+  handleGetProgramMain,
+} from '../../../handlers/source/readonly/handleGetProgramMain';
+import {
   TOOL_DEFINITION as GetSourcePart_Tool,
   handleGetSourcePart,
 } from '../../../handlers/source/readonly/handleGetSourcePart';
+import {
+  handleListClassMethods,
+  TOOL_DEFINITION as ListClassMethods_Tool,
+} from '../../../handlers/source/readonly/handleListClassMethods';
+import {
+  handleListProgramEvents,
+  TOOL_DEFINITION as ListProgramEvents_Tool,
+} from '../../../handlers/source/readonly/handleListProgramEvents';
+import {
+  handleListProgramForms,
+  TOOL_DEFINITION as ListProgramForms_Tool,
+} from '../../../handlers/source/readonly/handleListProgramForms';
 import {
   TOOL_DEFINITION as GetPackageTree_Tool,
   handleGetPackageTree,
@@ -173,6 +217,20 @@ export class SystemHandlersGroup extends BaseHandlerGroup {
       defineTool(GetObjectStructure_Tool, handleGetObjectStructure),
       defineTool(GetObjectOutline_Tool, handleGetObjectOutline),
       defineTool(GetSourcePart_Tool, handleGetSourcePart),
+      defineTool(GetClassDefinition_Tool, handleGetClassDefinition),
+      defineTool(ListClassMethods_Tool, handleListClassMethods),
+      defineTool(GetMethodSignature_Tool, handleGetMethodSignature),
+      defineTool(GetMethodBody_Tool, handleGetMethodBody),
+      defineTool(GetProgramMain_Tool, handleGetProgramMain),
+      defineTool(ListProgramEvents_Tool, handleListProgramEvents),
+      defineTool(ListProgramForms_Tool, handleListProgramForms),
+      defineTool(GetEventBody_Tool, handleGetEventBody),
+      defineTool(GetFormBody_Tool, handleGetFormBody),
+      defineTool(
+        GetFunctionModuleSignature_Tool,
+        handleGetFunctionModuleSignature,
+      ),
+      defineTool(GetFunctionModuleBody_Tool, handleGetFunctionModuleBody),
       defineTool(GetObjectNodeFromCache_Tool, handleGetObjectNodeFromCache),
       defineTool(DescribeByList_Tool, handleDescribeByList),
       // High-level handler for package tree

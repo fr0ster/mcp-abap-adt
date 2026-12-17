@@ -64,7 +64,18 @@ export {
   SERVICE_DEFINITION_NAME_REQUIRED,
 } from '../../handlers/service_binding/high/handleValidateServiceBinding.js';
 export { handleGetServiceDefinition } from '../../handlers/service_definition/high/handleGetServiceDefinition.js';
+export { handleGetClassDefinition } from '../../handlers/source/readonly/handleGetClassDefinition.js';
+export { handleGetEventBody } from '../../handlers/source/readonly/handleGetEventBody.js';
+export { handleGetFormBody } from '../../handlers/source/readonly/handleGetFormBody.js';
+export { handleGetFunctionModuleBody } from '../../handlers/source/readonly/handleGetFunctionModuleBody.js';
+export { handleGetFunctionModuleSignature } from '../../handlers/source/readonly/handleGetFunctionModuleSignature.js';
+export { handleGetMethodBody } from '../../handlers/source/readonly/handleGetMethodBody.js';
+export { handleGetMethodSignature } from '../../handlers/source/readonly/handleGetMethodSignature.js';
+export { handleGetProgramMain } from '../../handlers/source/readonly/handleGetProgramMain.js';
 export { handleGetSourcePart } from '../../handlers/source/readonly/handleGetSourcePart.js';
+export { handleListClassMethods } from '../../handlers/source/readonly/handleListClassMethods.js';
+export { handleListProgramEvents } from '../../handlers/source/readonly/handleListProgramEvents.js';
+export { handleListProgramForms } from '../../handlers/source/readonly/handleListProgramForms.js';
 export { handleGetStructure } from '../../handlers/structure/high/handleGetStructure.js';
 export { handleGetDdicFields } from '../../handlers/structure/readonly/handleGetDdicFields.js';
 export { handleGetPackageTree } from '../../handlers/system/high/handleGetPackageTree.js';

@@ -400,6 +400,13 @@
       "cloud": "src/__tests__/integration/readOnly/structuredAnswers.test.ts"
     }
   },
+  "GetClassDefinition": {
+    "unit": "src/__tests__/unit/pins/granularReads.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/granularReads.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/granularReads.live.test.ts"
+    }
+  },
   "GetClassVersionDiff": {
     "unit": "src/__tests__/unit/pins/versions.pins.test.ts",
     "live": {
@@ -470,6 +477,20 @@
       "cloud": "src/__tests__/integration/coverage/enhancements.live.test.ts"
     }
   },
+  "GetEventBody": {
+    "unit": "src/__tests__/unit/pins/granularReads.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/granularReads.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/granularReads.live.test.ts"
+    }
+  },
+  "GetFormBody": {
+    "unit": "src/__tests__/unit/pins/granularReads.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/granularReads.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/granularReads.live.test.ts"
+    }
+  },
   "GetFunctionGroup#metadata": {
     "unit": "src/__tests__/unit/pins/reads.pins.test.ts",
     "live": {
@@ -510,6 +531,20 @@
     "live": {
       "onprem": "src/__tests__/integration/coverage/searchSource.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/searchSource.live.test.ts"
+    }
+  },
+  "GetFunctionModuleBody": {
+    "unit": "src/__tests__/unit/pins/granularReads.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/granularReads.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/granularReads.live.test.ts"
+    }
+  },
+  "GetFunctionModuleSignature": {
+    "unit": "src/__tests__/unit/pins/granularReads.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/granularReads.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/granularReads.live.test.ts"
     }
   },
   "GetFunctionModuleVersionDiff": {
@@ -671,6 +706,20 @@
     "live": {
       "onprem": "src/__tests__/integration/coverage/versions.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/versions.live.test.ts"
+    }
+  },
+  "GetMethodBody": {
+    "unit": "src/__tests__/unit/pins/granularReads.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/granularReads.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/granularReads.live.test.ts"
+    }
+  },
+  "GetMethodSignature": {
+    "unit": "src/__tests__/unit/pins/granularReads.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/granularReads.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/granularReads.live.test.ts"
     }
   },
   "GetObjectDraft#BEHAVIOR_DEFINITION": {
@@ -1053,6 +1102,13 @@
     "live": {
       "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "GetProgramMain": {
+    "unit": "src/__tests__/unit/pins/granularReads.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/granularReads.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/granularReads.live.test.ts"
     }
   },
   "GetProgramVersionDiff": {
@@ -2217,11 +2273,32 @@
       "cloud": "src/__tests__/integration/coverage/backgroundRuns.live.test.ts"
     }
   },
+  "ListClassMethods": {
+    "unit": "src/__tests__/unit/pins/granularReads.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/granularReads.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/granularReads.live.test.ts"
+    }
+  },
   "ListLeftoverSessions": {
     "unit": "src/__tests__/unit/pins/leftoverSessions.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/leftoverSessions.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/leftoverSessions.live.test.ts"
+    }
+  },
+  "ListProgramEvents": {
+    "unit": "src/__tests__/unit/pins/granularReads.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/granularReads.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/granularReads.live.test.ts"
+    }
+  },
+  "ListProgramForms": {
+    "unit": "src/__tests__/unit/pins/granularReads.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/granularReads.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/granularReads.live.test.ts"
     }
   },
   "ListReadEnvelopes": {

@@ -122,7 +122,8 @@ describe('the coverage ledger guard', () => {
     // GetDdicFields (26.6.0): one more.
     // FindGuide, ReadGuide and FindTool (26.6.0), the launcher's guide
     // tools, every binary lists them: three more.
-    assert.equal(new Set(served.map((tool) => tool.name)).size, 363);
+    // The eleven granular reads (26.6.0): eleven more.
+    assert.equal(new Set(served.map((tool) => tool.name)).size, 374);
     assertEquals(of(findings, 'served-mismatch'), []);
   });
 

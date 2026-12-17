@@ -1,6 +1,7 @@
 export { typedFailurePayload } from '../auth/answerFailure';
 export * from './compact';
 export * from './failure';
+export * from './granular';
 export * from './listings';
 export * from './outlines';
 export * from './projection';

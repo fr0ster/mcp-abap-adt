@@ -223,3 +223,21 @@ describe('compact HandlerGetPartial read and list: refused by the schema, nothin
     });
   }
 });
+
+describe('compact HandlerGetPartial targets at terse, the default', () => {
+  it('answers its terse text as its structured content, tagged targets', async () => {
+    const { answer, text } = await run('HandlerGetPartial', {
+      ...PROGRAM,
+      targets: [{ address: { type: 'PROG/PU', name: 'CALC' } }],
+    });
+    assert.ok(text.startsWith('# PROG/PU CALC '), text);
+    assert.deepEqual(answer.structuredContent, {
+      answer: {
+        kind: 'answer',
+        detail: 'terse',
+        data: { text },
+        operation: 'targets',
+      },
+    });
+  });
+});

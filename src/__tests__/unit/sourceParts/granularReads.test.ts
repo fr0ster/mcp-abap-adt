@@ -564,3 +564,46 @@ describe('granular reads: detail terse, the default', () => {
 function refusedRead() {
   return { message: 'not read here', origin: 'connection' as const };
 }
+
+describe('granular reads: a redirected read names its object', () => {
+  it("an interface method's declaration at terse: the head names INTF/OI and the interface", async () => {
+    const include = '/sap/bc/adt/oo/interfaces/zif_demo/source/main';
+    const text = 'INTERFACE zif_demo PUBLIC.\n  METHODS run.\nENDINTERFACE.';
+    const analyzer: CodeAnalyzer = {
+      outline: async () => ({ kind: 'sap', error: refusedRead() }),
+      resolve: async () => ({ kind: 'sap', error: refusedRead() }),
+      interfaces: async () => ({ kind: 'sap', error: refusedRead() }),
+      part: async () => ({
+        kind: 'ok',
+        value: [
+          {
+            kind: 'ok',
+            value: {
+              address: {
+                include,
+                type: 'INTF/IO',
+                name: 'RUN',
+                scope: ['ZIF_DEMO'],
+                side: 'definition',
+              },
+              include,
+              text,
+              firstLine: 2,
+              lastLine: 2,
+              shares: 'none',
+            },
+          },
+        ],
+      }),
+    };
+    const answer = await entry('GetMethodSignature').call(
+      { connection: world(), codeAnalyzer: () => analyzer },
+      { ...CLASS, method_name: 'ZIF_DEMO~RUN' },
+    );
+    const [head] = (answer.content?.[0]?.text ?? '').split('\n');
+    assert.ok(
+      head?.startsWith(`# INTF/IO RUN in INTF/OI ZIF_DEMO ${include} 2-2 `),
+      head,
+    );
+  });
+});

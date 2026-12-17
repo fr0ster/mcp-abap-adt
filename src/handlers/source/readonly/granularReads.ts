@@ -95,6 +95,8 @@ export interface UnitRead {
   readonly range: PartRange | undefined;
   /** `detail`: terse (default) the source under its head line (`PartsReadOptions`). */
   readonly detail?: AnswerDetail | undefined;
+  /** The terse head names the object read (a redirected read). */
+  readonly nameObject?: boolean | undefined;
 }
 
 /** One unit, as `GetSourcePart` answers one part; its refusal the call's error answer. */
@@ -127,6 +129,7 @@ export function readUnit(context: HandlerContext, read: UnitRead) {
       range: read.range,
       single: true,
       detail: read.detail ?? 'terse',
+      nameObject: read.nameObject,
     },
   );
 }
@@ -185,6 +188,7 @@ export function readMethod(
       objectName: name.slice(0, tilde),
       version: args.version,
       detail: args.detail,
+      nameObject: true,
       address: { type: 'INTF/IO', name: name.slice(tilde + 1), side },
       range: undefined,
     });
@@ -241,7 +245,12 @@ function methodClassesOf(
     held.methods.set(element.name, spans);
     classes.set(owner, held);
   }
-  return [...classes].map(([owner, held]) => {
+  // The class's own methods first, then its local and test classes in the
+  // outline's order.
+  const ordered = [...classes].sort(
+    ([a], [b]) => Number(b === object.name) - Number(a === object.name),
+  );
+  return ordered.map(([owner, held]) => {
     const include = held.definitionInclude ?? held.implementationInclude ?? '';
     return {
       class: owner,

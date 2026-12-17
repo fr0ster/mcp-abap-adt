@@ -355,6 +355,11 @@ export interface PartsReadOptions {
    */
   readonly detail?: AnswerDetail | undefined;
   /**
+   * The read was redirected to another object than the one the call named
+   * (an interface method's declaration): the terse head names the object.
+   */
+  readonly nameObject?: boolean | undefined;
+  /**
    * One unit read by name (the granular reads): a refusal of the one target
    * (`not_found` above all) is the call's error answer, not an entry.
    */
@@ -369,7 +374,10 @@ export interface PartsReadOptions {
  * when the part shares a line or a statement. No address, `etag`, version or
  * object identity: those are full's.
  */
-function terseHead(part: z.infer<typeof LocatedSourcePart>): string {
+function terseHead(
+  part: z.infer<typeof LocatedSourcePart>,
+  object: string | undefined,
+): string {
   const occurrence =
     part.address.occurrence === undefined
       ? ''
@@ -381,6 +389,9 @@ function terseHead(part: z.infer<typeof LocatedSourcePart>): string {
     part.last_line - part.first_line + 1 === part.line_count;
   return [
     `# ${part.address.type} ${part.address.name}${occurrence}`,
+    // A read redirected to another object (an interface method's
+    // declaration) names it: a partial update addresses that object.
+    ...(object === undefined ? [] : [`in ${object}`]),
     part.include,
     whole ? lines : `${lines} of ${part.line_count}`,
     `source_hash ${part.source_hash ?? ''}`,
@@ -400,11 +411,12 @@ function terseParts(
     | z.infer<typeof ExpandedSourcePart>
   )[],
   errors: readonly ItemError[],
+  object: string | undefined,
 ): string {
   const blocks: string[] = [];
   for (const part of parts) {
     if (part.kind === 'part') {
-      blocks.push(`${terseHead(part)}\n${part.text}`);
+      blocks.push(`${terseHead(part, object)}\n${part.text}`);
       continue;
     }
     blocks.push(
@@ -503,7 +515,11 @@ function partsAnswer(
   };
   const detail = options.detail ?? 'full';
   if (detail === 'terse') {
-    const text = terseParts(successes, errors);
+    const text = terseParts(
+      successes,
+      errors,
+      options.nameObject === true ? `${object.type} ${object.name}` : undefined,
+    );
     return {
       structuredContent: listingStructure({
         answer: { kind: 'answer', detail: 'terse', data: { text } },

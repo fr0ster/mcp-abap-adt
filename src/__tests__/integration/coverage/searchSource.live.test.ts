@@ -37,10 +37,11 @@
  *   `HandlerBackgroundRunGet`.
  *
  * - **A logical database's program, on premise** (`search_source_readonly`
- *   `ldb_program`, `ldb_package`, `ldb_query`): SAP files it under its
- *   logical database, so `SearchObject` typed `PROG` names it (asked again
- *   as `LDBA` after SAP's empty PROG answer), and `SearchSource` over its
- *   package with `object_filter` naming it scans it and answers a hit.
+ *   `ldb_program`, `ldb_package`, `ldb_query`): SAP files it as `LDBA`, so
+ *   `SearchObject` typed `LDBA` or untyped names it and typed `PROG` answers
+ *   SAP's empty answer (one request); `SearchSource` over its package with
+ *   `object_filter` naming it scans it (the package lists its logical
+ *   database) and answers a hit.
  *   Skipped, naming the parameter, when not configured.
  *
  * Nothing is created, changed or deleted.
@@ -839,7 +840,7 @@ liveSuite(
   ['onprem'],
   "SearchSource and SearchObject: a logical database's program",
   () => {
-    it('SearchObject typed PROG names it; SearchSource over its package scans it and answers a hit', async () => {
+    it("SearchObject typed LDBA or untyped names it, typed PROG answers SAP's empty answer; SearchSource over its package scans it", async () => {
       const program = searchParam('ldb_program');
       const pkg = searchParam('ldb_package');
       const query = searchParam('ldb_query');
@@ -849,12 +850,22 @@ liveSuite(
         );
         return;
       }
-      const named = await livePrepare('SearchObject', {
+      // SAP files the program as LDBA: typed LDBA or untyped finds it; typed
+      // PROG answers SAP's empty answer, one request (no second search).
+      for (const objectType of ['LDBA', undefined]) {
+        const found = await livePrepare('SearchObject', {
+          object_name: program,
+          ...(objectType === undefined ? {} : { object_type: objectType }),
+        });
+        assert.equal(found.isError, false, found.text);
+        assert.ok(found.text.includes(program), found.text);
+      }
+      const typedProg = await livePrepare('SearchObject', {
         object_name: program,
         object_type: 'PROG',
       });
-      assert.equal(named.isError, false, named.text);
-      assert.ok(named.text.includes(program), named.text);
+      assert.equal(typedProg.isError, false, typedProg.text);
+      assert.ok(typedProg.text.startsWith('# objects 0'), typedProg.text);
       const answer = await liveCall('SearchSource', {
         detail: 'full',
         packages: [pkg],

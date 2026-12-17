@@ -36,29 +36,14 @@ function oneByOne() {
   return notServed;
 }
 
-/**
- * The `objectType` of the first search on the wire; `null` for none. A PROG
- * search SAP answers empty is asked once more as LDBA (`searchObjectLogicalDatabase.test.ts`): that second request is
- * the one allowed beside it.
- */
+/** The `objectType` of the one search on the wire; `null` for none. */
 function sentObjectType(requests: readonly RecordedRequest[]): string | null {
-  const [request, again] = requests;
+  assert.equal(requests.length, 1);
+  const [request] = requests;
   if (request === undefined) throw new Error('no request was sent');
-  const type = new URL(request.url, 'https://system.invalid').searchParams.get(
+  return new URL(request.url, 'https://system.invalid').searchParams.get(
     'objectType',
   );
-  assert.ok(
-    requests.length === 1 || (type === 'PROG' && requests.length === 2),
-    `${requests.length} requests`,
-  );
-  if (again !== undefined)
-    assert.equal(
-      new URL(again.url, 'https://system.invalid').searchParams.get(
-        'objectType',
-      ),
-      'LDBA',
-    );
-  return type;
 }
 
 /** The text of a tool's answer. */

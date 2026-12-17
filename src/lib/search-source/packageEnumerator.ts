@@ -114,7 +114,9 @@ export function logicalDatabaseProgram(ldb: string): string {
  * lists the logical database, not its program: the program is filed under
  * it (TADIR LDBA; measured on premise, 2026-12-17: FREP lists `LDBA/L SDF`
  * and no `SAPDBSDF`), so a scan of the package's programs reads it through
- * its logical database.
+ * its logical database. The program's own includes are ordinary includes
+ * (`PROG/I`), listed and scanned in their packages (SAPDBSDF's six: five in
+ * FREP, one in FBAS, measured the same day).
  */
 function scannedAs(
   type: string,

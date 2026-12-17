@@ -246,7 +246,7 @@ export const USE_CASES: readonly UseCase[] = [
         unless: [CORPUS],
       },
       {
-        text: "Read the unit of each user that reaches the change, by its name: a search over the user for the changed name gives the include and line of each use, the lists name a class's methods and a program's events and forms with their lines; read that method, event, form or function module alone, a large one in a range of its lines. A unit no list names (a dialog module, a local class's method) is read by its address with the part read, the outline naming it.",
+        text: "Read the unit of each user that reaches the change, by its name: a search over the user for the changed name (a program's includes are objects of their own: a mask of the name they share with the program, or each include by its name) gives the include and line of each use, the lists name a class's methods and a program's events and forms with their lines; read that method, event, form or function module alone, a large one in a range of its lines. A unit no list names (a dialog module, a local class's method) is read by its address with the part read, the outline naming it.",
         unless: [CORPUS],
         see: [
           SEARCH_SOURCE,
@@ -295,7 +295,7 @@ export const USE_CASES: readonly UseCase[] = [
         needs: [CORPUS, CALL_GRAPH],
       },
       {
-        text: "For one method or one routine: find the units of each user that may call it — a search over the user for its name gives the include and line of each call, the lists name the user's methods, events and forms with their lines —, read those units by their names, and keep the ones that call that part. A unit no list names is read by its address with the part read, the outline naming it.",
+        text: "For one method or one routine: find the units of each user that may call it — a search over the user for its name (a program's includes are objects of their own: a mask of the name they share with the program, or each include by its name) gives the include and line of each call, the lists name the user's methods, events and forms with their lines —, read those units by their names, and keep the ones that call that part. A unit no list names is read by its address with the part read, the outline naming it.",
         unless: [CORPUS, CALL_GRAPH],
         see: [
           SEARCH_SOURCE,

@@ -104,7 +104,7 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
     property: 'start_line',
   },
   GetObjectOutline: {
-    text: 'Answers an object’s structure, by view: `kinds` the counts of its elements by type and include, small whatever the object’s size; the default outline the elements it defines, growing with their number; `parts` the chosen elements with their interfaces, short refs and the addresses `GetSourcePart` reads — for a large program, even narrowed by element type, a large share of its source. A class’s own methods and a program’s events and forms are also listed by name with their lines alone, small. A view answers terse at every `detail`; `medium` on the default outline answers it whole.',
+    text: 'Answers an object’s structure, by view: `kinds` the counts of its elements by type and include, small whatever the object’s size; the default outline the elements it defines, growing with their number; `parts` the chosen elements with their interfaces, short refs and the addresses `GetSourcePart` reads — for a large program, even narrowed by element type, a large share of its source. A class’s own methods and a program’s events and forms are also listed by name with their lines alone, a line each, no source. A view answers terse at every `detail`; `medium` on the default outline answers it whole.',
     names: ['GetSourcePart'],
     property: 'view',
   },
@@ -113,7 +113,7 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
   },
   // Core: the granular reads.
   ListClassMethods: {
-    text: 'Answers the class’s own methods by name with the lines of their declaration and implementation, no source: small. Its local classes’ methods are not listed: the outline names them, `GetSourcePart` reads them by address.',
+    text: 'Answers the class’s own methods by name with the lines of their declaration and implementation, no source: a line per method. An interface’s method the class implements (`IF~M`) has its implementation line alone: its declaration is in the interface. Its local classes’ methods are not listed: the outline names them, `GetSourcePart` reads them by address.',
     names: ['GetObjectOutline', 'GetSourcePart'],
   },
   GetClassDefinition: {
@@ -121,7 +121,7 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
     property: 'start_line',
   },
   GetMethodSignature: {
-    text: 'Answers one method’s declaration alone, from the class itself: a few lines.',
+    text: 'Answers one method’s declaration alone, from the class itself: a few lines. An interface’s method the class implements (`IF~M`) is declared in the interface: read the interface.',
   },
   GetMethodBody: {
     text: 'Answers one method of the class itself, METHOD to ENDMETHOD: as large as it; `start_line` and `end_line`, in the include’s lines as the method list gives them, answer those lines alone.',
@@ -260,7 +260,7 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
   'function:HandlerGet': WHOLE_BESIDE_PARTIAL,
   HandlerGetPartial: PARTIAL,
   'class-interface:HandlerGetPartial': {
-    text: `${PARTIAL.text} \`list\` \`METHODS\` answers the class’s own methods by name with the lines of their definition and implementation, no source: small. \`read\` answers one unit alone, as large as it: \`CLASS_DEFINITION\` the definition part; with \`name\`, \`METHOD_DEFINITION\` a method’s declaration, \`METHOD_BODY\` its implementation, a range of it in the include’s lines the list gives. A local class’s methods are not listed: the index view names them, and a part read takes their address, their class as \`scope\`.`,
+    text: `${PARTIAL.text} \`list\` \`METHODS\` answers the class’s own methods by name with the lines of their definition and implementation, no source: a line per method; an interface’s method the class implements (\`IF~M\`) has its implementation line alone, its declaration being in the interface. \`read\` answers one unit alone, as large as it: \`CLASS_DEFINITION\` the definition part; with \`name\`, \`METHOD_DEFINITION\` a method’s declaration, \`METHOD_BODY\` its implementation, a range of it in the include’s lines the list gives. A local class’s methods are not listed: the index view names them, and a part read takes their address, their class as \`scope\`.`,
     property: 'view',
     fieldValues: [
       { field: 'list', values: ['METHODS'] },

@@ -367,6 +367,28 @@ describe('the granular reads (owner, 2026-12-17)', () => {
     }
   });
 
+  it('a search over a program user reaches its includes as objects of their own (review, 2026-12-17)', async () => {
+    const view = await viewOf(fullToolSet);
+    for (const [name, words] of [
+      [
+        'usecase/analytics/change-impact',
+        'a search over the user for the changed name',
+      ],
+      ['usecase/analytics/find-usages', 'a search over the user for its name'],
+    ] as const) {
+      const line =
+        textOf(alone, view, name)
+          .split('\n')
+          .find((each) => each.includes(words)) ?? '';
+      assert.ok(
+        line.includes(
+          "(a program's includes are objects of their own: a mask of the name they share with the program, or each include by its name)",
+        ),
+        `${name}\n${line}`,
+      );
+    }
+  });
+
   it('whole reads stay named where a step needs the whole object', async () => {
     const view = await viewOf(fullToolSet);
     const explain = textOf(alone, view, 'usecase/analytics/explain-report');
@@ -390,7 +412,14 @@ describe('the granular reads (owner, 2026-12-17)', () => {
       '';
     const classHint = textOf(alone, view, 'tools/class-interface');
     const methods = lineOf(classHint, 'ListClassMethods');
-    assert.ok(methods.includes('no source: small'), methods);
+    // A line per method, not "small": CL_GUI_ALV_GRID's list is 17.5 KB
+    // (bench, 2026-12-17); an implemented interface method has its
+    // implementation line alone, its declaration in the interface.
+    assert.ok(methods.includes('no source: a line per method'), methods);
+    assert.ok(methods.includes('`IF~M`'), methods);
+    assert.ok(
+      lineOf(classHint, 'GetMethodSignature').includes('read the interface'),
+    );
     assert.ok(methods.includes('local classes’ methods'), methods);
     assert.ok(lineOf(classHint, 'GetMethodBody').includes('as large as it'));
     const program = textOf(alone, view, 'tools/program-include');

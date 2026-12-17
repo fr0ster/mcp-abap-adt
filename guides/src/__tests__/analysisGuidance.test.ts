@@ -144,10 +144,7 @@ describe('the analytics use cases', () => {
     const impactSteps = (page: string) =>
       page
         .split('\n')
-        .filter(
-          (line) =>
-            !line.includes('For a list-only request, read candidate units'),
-        );
+        .filter((line) => !line.includes('For a list-only request, search'));
     // The impact script reads the where-used lists and the corpus lists the
     // dynamic call candidates. Only the list-only route can search directly.
     const full = steps(guidesProvider({ library: FULL }));
@@ -162,7 +159,8 @@ describe('the analytics use cases', () => {
         .split('\n')
         .some(
           (line) =>
-            line.includes('For a list-only request, read candidate units') &&
+            line.includes('For a list-only request, search') &&
+            line.includes('dynamic uses of the name') &&
             line.includes('SearchSource'),
         ),
       full,
@@ -191,10 +189,12 @@ describe('the analytics use cases', () => {
       .split('\n')
       .find((line) => line.includes('SearchSource'));
     assert.ok(search !== undefined, bare);
-    assert.ok(search.includes("the object's own packages only"), search);
-    assert.ok(search.includes('Read the units you can identify'), search);
     assert.ok(
-      search.includes('If you still do not know where the text appears'),
+      search.includes("Search the object's own packages only for the name"),
+      search,
+    );
+    assert.ok(
+      search.includes('where-used misses a name held in a variable'),
       search,
     );
   });

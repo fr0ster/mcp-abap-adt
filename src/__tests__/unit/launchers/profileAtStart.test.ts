@@ -361,8 +361,9 @@ it('the stdio change-impact profile serves the dynamic search fallback when RunS
             .split('\n')
             .some(
               (line) =>
-                line.includes('search the source for the name') &&
-                line.includes('`SearchSource`'),
+                line.includes(
+                  "Search the object's own packages only for the name",
+                ) && line.includes('`SearchSource`'),
             ),
           text,
         );

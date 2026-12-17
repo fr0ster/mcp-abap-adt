@@ -469,7 +469,8 @@ export async function runSearchSource(
     () => maxTotal !== undefined && matched >= maxTotal,
   );
 
-  const allHits: SearchHit[] = [];
+  const hits: SearchHit[] = [];
+  let omittedHits = false;
   let objectsRead = 0;
   let objectsWithHits = 0;
   let truncatedByObjectCap = false;
@@ -484,15 +485,22 @@ export async function runSearchSource(
       }
       if (object.sources > 0) objectsRead++;
       if (object.hits.length > 0) objectsWithHits++;
-      if (object.capped) truncatedByObjectCap = true;
-      appendAll(allHits, object.hits);
+      const selected =
+        maxTotal === undefined
+          ? object.hits
+          : object.hits.slice(0, maxTotal - hits.length);
+      if (selected.length < object.hits.length) {
+        omittedHits = true;
+      } else if (object.capped) {
+        // The object's full allowance fit in the answer before sorting.
+        truncatedByObjectCap = true;
+      }
+      appendAll(hits, selected);
     }
   }
 
   const stoppedWithMore =
-    maxTotal !== undefined &&
-    (allHits.length > maxTotal || targetsStarted < targets.length);
-  const hits = maxTotal === undefined ? allHits : allHits.slice(0, maxTotal);
+    maxTotal !== undefined && (omittedHits || targetsStarted < targets.length);
   hits.sort((a, b) => {
     if (a.devclass !== b.devclass) return a.devclass < b.devclass ? -1 : 1;
     if (a.object_name !== b.object_name)

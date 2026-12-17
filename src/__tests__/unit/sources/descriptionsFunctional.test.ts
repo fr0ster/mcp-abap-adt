@@ -417,14 +417,18 @@ describe('tool descriptions are purely functional', () => {
         if (!list.includes(finding)) list.push(finding);
       };
       for (const tool of tools) {
-        // This clause in SearchSource describes what the caller knows.
-        const functionalText =
-          tool.name === 'SearchSource'
-            ? tool.description.replace(
-                'for when it is not known in which object, include (PROG) or unit the text is.',
-                '',
-              )
-            : tool.description;
+        const first = firstSentence(tool.description);
+        // Ignore the glossary's type tags when matching the SearchSource
+        // purpose sentence, which describes what the caller knows.
+        const searchSourcePurpose =
+          tool.name === 'SearchSource' &&
+          wordsOf(first)
+            .filter((word) => word !== 'devc' && word !== 'prog')
+            .join(' ') ===
+            'read only searches the abap source of packages for a text for when it is not known in which object include or unit the text is';
+        const functionalText = searchSourcePurpose
+          ? tool.description.slice(first.length)
+          : tool.description;
         for (const word of new Set(wordsOf(functionalText))) {
           if (isNegation(word)) add(negations, `${tool.name}: "${word}"`);
         }
@@ -439,7 +443,6 @@ describe('tool descriptions are purely functional', () => {
         ) {
           add(unmarked, tool.name);
         }
-        const first = firstSentence(tool.description);
         const lower = ` ${first.toLowerCase()}`;
         for (const subject of VAGUE_SUBJECTS) {
           if (

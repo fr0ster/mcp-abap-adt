@@ -4242,9 +4242,191 @@ describe('D23b: a program include is one object, however many groups list it (DO
       objects_with_hits: 1,
     });
   });
+
+  it('counts a shared include once toward max_hits when the earlier target takes it over', async () => {
+    const events: string[] = [];
+    async function scan(concurrency: number) {
+      let releaseEarlierGroup = () => {};
+      const laterMatched = new Promise<void>((resolve) => {
+        releaseEarlierGroup = resolve;
+      });
+      let releaseLaterTail = () => {};
+      const earlierTookOver = new Promise<void>((resolve) => {
+        releaseLaterTail = resolve;
+      });
+      const fake = sourcesFrom({
+        'INC:LZSHARED': 'marker shared 1\nmarker shared 2',
+        'INC:LZTAILA': '',
+        'INC:LZTAILB': '',
+        'PROG:ZREPORT': 'marker report',
+      });
+      // The later target finds the shared hits first, then waits on its tail
+      // so it cannot schedule the program until the earlier target takes over.
+      const reader = readingOnce({
+        async readSource(read) {
+          if (read.name === 'LZTAILA') releaseLaterTail();
+          if (concurrency > 1 && read.name === 'LZTAILB') await earlierTookOver;
+          return fake.readSource(read);
+        },
+        async readStructure(group) {
+          if (concurrency > 1 && group === 'ZGA') await laterMatched;
+          if (concurrency > 1) events.push(group);
+          const tail = group === 'ZGA' ? 'LZTAILA' : 'LZTAILB';
+          return {
+            ok: true,
+            value: [
+              {
+                objecttype: 'FUGR/I',
+                objectname: 'LZSHARED',
+                objecturi: INC_URI,
+              },
+              {
+                objecttype: 'FUGR/I',
+                objectname: tail,
+                objecturi: `/sap/bc/adt/programs/includes/${tail.toLowerCase()}`,
+              },
+            ],
+          };
+        },
+      });
+      return runSearchSource(
+        {
+          lineMatch: {
+            match(lines, input) {
+              const answer = substringLineMatch.match(lines, input);
+              if (lines[0] === 'marker shared 1') releaseEarlierGroup();
+              return answer;
+            },
+          },
+          sapAnswers: skipSapAnswers,
+          fetchPackageContents: async (packageName) => {
+            const name = packageName === 'ZPA' ? 'ZGA' : 'ZGB';
+            const group: PackageContentItem = {
+              name,
+              type: 'FUGR/F',
+              packageName,
+              isPackage: false,
+            };
+            return packageName === 'ZPA'
+              ? [group]
+              : [group, { ...group, name: 'ZREPORT', type: 'PROG/P' }];
+          },
+          sourceReader: reader,
+          resolvePackages: exactPackages,
+        },
+        { query: 'marker', packages: ['ZPA', 'ZPB'], concurrency, max_hits: 3 },
+      );
+    }
+
+    const sequential = await scan(1);
+    const parallel = await scan(2);
+    assert.deepStrictEqual(events, ['ZGB', 'ZGA']);
+    assert.deepStrictEqual(parallel, sequential);
+    assert.deepStrictEqual(
+      parallel.results.map((hit) => [hit.devclass, hit.object_name]),
+      [
+        ['ZPA', 'LZSHARED'],
+        ['ZPA', 'LZSHARED'],
+        ['ZPB', 'ZREPORT'],
+      ],
+    );
+    assert.deepStrictEqual(parallel.truncated, {
+      by_object_cap: false,
+      by_max_hits: false,
+    });
+    assert.deepStrictEqual(parallel.scanned, {
+      objects: 4,
+      sources: 4,
+      objects_with_hits: 2,
+    });
+  });
 });
 
 describe('parallel SearchSource hit limits', () => {
+  async function scanPrograms(
+    concurrency: number,
+    programs: Readonly<Record<string, string>>,
+  ) {
+    const reads: string[] = [];
+    const sourceReader = sourcesFrom(
+      Object.fromEntries(
+        Object.entries(programs).map(([name, source]) => [
+          `PROG:${name}`,
+          source,
+        ]),
+      ),
+      (read) => reads.push(read.name),
+    );
+    const result = await runSearchSource(
+      {
+        lineMatch: substringLineMatch,
+        sapAnswers: skipSapAnswers,
+        fetchPackageContents: async (packageName) =>
+          Object.keys(programs).map((name) => ({
+            name,
+            type: 'PROG/P',
+            packageName,
+            isPackage: false,
+          })),
+        sourceReader,
+        resolvePackages: exactPackages,
+      },
+      {
+        query: 'marker',
+        packages: ['ZSCAN'],
+        concurrency,
+        max_hits: 1,
+        max_hits_per_object: 2,
+      },
+    );
+    return { result, reads };
+  }
+
+  it('ignores an object cap in a later target read in flight beyond max_hits', async () => {
+    const programs = { ZA: 'marker', ZB: 'marker\n'.repeat(4) };
+    const sequential = await scanPrograms(1, programs);
+    const parallel = await scanPrograms(2, programs);
+    assert.deepStrictEqual(sequential.reads, ['ZA']);
+    assert.deepStrictEqual(parallel.reads, ['ZA', 'ZB']);
+    assert.deepStrictEqual(parallel.result.results, sequential.result.results);
+    assert.deepStrictEqual(parallel.result.results.map(hitLabel), ['ZA/ZA']);
+    assert.deepStrictEqual(
+      parallel.result.truncated,
+      sequential.result.truncated,
+    );
+    assert.deepStrictEqual(parallel.result.truncated, {
+      by_object_cap: false,
+      by_max_hits: true,
+    });
+  });
+
+  it('reports only the total cap when it cuts an object before its own cap', async () => {
+    const { result } = await scanPrograms(1, { ZA: 'marker\n'.repeat(5) });
+    assert.deepStrictEqual(result.results.map(hitLabel), ['ZA/ZA']);
+    assert.deepStrictEqual(result.truncated, {
+      by_object_cap: false,
+      by_max_hits: true,
+    });
+  });
+
+  it('reports unread targets at an exact cap even when they hold no more hits', async () => {
+    const programs = { ZA: 'marker', ZB: 'unrelated source' };
+    const sequential = await scanPrograms(1, programs);
+    const parallel = await scanPrograms(2, programs);
+    assert.deepStrictEqual(sequential.reads, ['ZA']);
+    assert.deepStrictEqual(parallel.reads, ['ZA', 'ZB']);
+    assert.deepStrictEqual(parallel.result.results, sequential.result.results);
+    assert.deepStrictEqual(parallel.result.results.map(hitLabel), ['ZA/ZA']);
+    assert.deepStrictEqual(sequential.result.truncated, {
+      by_object_cap: false,
+      by_max_hits: true,
+    });
+    assert.deepStrictEqual(parallel.result.truncated, {
+      by_object_cap: false,
+      by_max_hits: false,
+    });
+  });
+
   const names = ['ZCL', 'ZA', 'ZB', 'ZC'];
   const items = names.map(
     (name): PackageContentItem => ({

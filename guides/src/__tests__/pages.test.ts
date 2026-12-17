@@ -465,11 +465,7 @@ describe('a page tells the model to call no tool it lacks', () => {
         'ListTransports',
         'For an impact assessment, check the open transports',
       ],
-      [
-        'change-impact',
-        'SearchSource',
-        'For a list-only request, read candidate units',
-      ],
+      ['change-impact', 'SearchSource', 'For a list-only request, search'],
       [
         'change-impact',
         'GetWhereUsed',

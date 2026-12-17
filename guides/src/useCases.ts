@@ -300,7 +300,7 @@ export const USE_CASES: readonly UseCase[] = [
         needs: [CORPUS],
       },
       {
-        text: "For an impact assessment, where-used misses a name held in a variable. Read the units you can identify from the lists and outline by name. If you still do not know where the text appears, search the object's own packages only for the name.",
+        text: "For an impact assessment, where-used misses a name held in a variable. Search the object's own packages only for the name.",
         needs: [SEARCH_SOURCE],
         unless: [CORPUS],
       },
@@ -354,7 +354,7 @@ export const USE_CASES: readonly UseCase[] = [
         see: [WHERE_USED, { hint: 'ddic' }],
       },
       {
-        text: "For a list-only request, read candidate units by name when the lists and outline identify them. If you still do not know where the name appears, search the object's own packages for it. Mark source matches as unconfirmed.",
+        text: "For a list-only request, search the object's own packages for dynamic uses of the name. Mark source matches as unconfirmed.",
         needs: [SEARCH_SOURCE],
       },
       {

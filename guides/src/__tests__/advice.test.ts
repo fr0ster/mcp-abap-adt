@@ -117,6 +117,7 @@ describe('the tool hints’ content', () => {
       'read the unit you need by name',
       'when you do not know which object, include or unit holds the text',
       'includes subpackages by default',
+      'never a whole application area',
       'A class is searched in its source and its local includes',
       'a function group in its modules and includes',
       'a program in its main source alone',

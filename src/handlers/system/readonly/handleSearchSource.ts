@@ -257,10 +257,9 @@ export const TOOL_DEFINITION = {
 
 type SearchSourceArgs = z.output<typeof TOOL_DEFINITION.inputSchema>;
 
-// A destination with no communication batch keeps
-// as many fetches in flight as the consumer set (`--requests-in-flight`;
-// absent, one — no number of the server's, #391), and one over RFC
-// (`readsInFlight`, where the measurement is told).
+// A destination with no communication batch keeps as many fetches in flight
+// as the consumer set (`--requests-in-flight`; absent, one — no number of the
+// server's, #391), and one over RFC (`readsInFlight`, where the measurement is told).
 
 /**
  * What each hit is read as, selected before the scan: the `answer` given, or

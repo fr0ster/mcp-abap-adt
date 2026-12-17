@@ -1484,6 +1484,11 @@ source_parts_read:
         class_name: ""
         # A program with forms, modules, local classes and a local interface.
         program_name: ""
+        # A program with FORMs (the granular reads' form list and reads).
+        forms_program_name: ""
+        # A function group whose first include is used in several main
+        # programs (its outline read from the group's TOP include).
+        shared_include_function_group_name: ""
         # A program with one event's handler twice, and that event's name.
         events_program_name: ""
         repeated_event: ""

@@ -354,15 +354,15 @@ for (const [label, start] of [
         shipped(fullToolSet, EXPLAIN, label === 'stdio' ? 'stdio' : 'http')
           .allow,
       );
-      // UseProfile is served beside every profile.
+      // RunScripts takes RunScript's verdict. UseProfile is served beside every profile.
+      allowed.add('RunScripts');
       allowed.add('UseProfile');
       const names = profiled.tools.map((tool) => tool.name);
       for (const name of names) assert.ok(allowed.has(name), name);
-      for (const name of ['GetProgram', 'GetInclude']) {
+      for (const name of ['GetProgram', 'GetInclude', 'RunScript']) {
         assert.ok(names.includes(name), name);
       }
       assert.equal(names.includes('CreateServiceBinding'), false);
-      assert.equal(names.includes('RunScript'), false);
       assert.ok(
         names.length * 2 < whole.tools.length,
         `${names.length} of ${whole.tools.length}`,
@@ -402,6 +402,9 @@ for (const [label, start] of [
       );
       const get = profiled.tools.find((tool) => tool.name === 'HandlerGet');
       assert.ok(get !== undefined);
+      assert.ok(
+        profiled.tools.some((tool) => tool.name === 'HandlerScriptRun'),
+      );
       const expected = shipped(compactSet, EXPLAIN)
         .allow.filter((grant) => grant.startsWith('HandlerGet.'))
         .map((grant) => grant.slice('HandlerGet.'.length))
@@ -432,6 +435,7 @@ for (const [label, start] of [
       );
       assert.deepEqual(profiled.prompts, [
         'analytics-explain-report',
+        'analytics-explain-report-script',
         'choose-profile',
       ]);
       const withOperations = surface(

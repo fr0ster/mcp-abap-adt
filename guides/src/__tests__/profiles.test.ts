@@ -168,8 +168,11 @@ describe('the shipped tool profiles', () => {
     }
   });
 
-  it('analytics grants only tools tagged read-only on core and compact', async () => {
-    for (const set of [fullToolSet, compactSet]) {
+  it('an analytics profile grants no write but the script run', async () => {
+    for (const [set, run] of [
+      [fullToolSet, 'RunScript'],
+      [compactSet, 'HandlerScriptRun'],
+    ] as const) {
       const view = await viewOf(set);
       const profiles = shippedProfiles(view, library);
       const analytics = [...profiles].filter(([name]) =>
@@ -178,9 +181,11 @@ describe('the shipped tool profiles', () => {
       assert.equal(analytics.length, 4);
       const writes: string[] = [];
       for (const [name, profile] of analytics) {
+        assert.ok(profile.allow.includes(run), `${name}: ${run}`);
         for (const grant of profile.allow) {
           const [tool] = grant.split('.');
-          if (tool === undefined || GUIDE_TOOLS.includes(tool)) continue;
+          if (tool === undefined || tool === run || GUIDE_TOOLS.includes(tool))
+            continue;
           const served = view.modelTools.get(tool);
           if (served === undefined || !isReadTool(served))
             writes.push(`${name}: ${grant}`);
@@ -201,7 +206,6 @@ describe('the shipped tool profiles', () => {
       steps: [
         {
           text: 'Read a program, with a workaround.',
-          unless: [{ tool: { core: 'GetInclude' } }],
           see: [
             { tool: { core: 'GetProgram' } },
             { tool: { core: 'CreateProgram' } },
@@ -213,13 +217,41 @@ describe('the shipped tool profiles', () => {
     assert.ok(profile !== undefined);
     assert.ok(profile.allow.includes('GetProgram'));
     assert.ok(profile.allow.includes('GetDdicFields'));
-    for (const tool of [
-      'CreateProgram',
-      'CreateClass',
-      'RunScript',
-      'GetClass',
-      'GetInclude',
-    ]) {
+    assert.ok(profile.allow.includes('RunScript'));
+    for (const tool of ['CreateProgram', 'CreateClass', 'GetClass']) {
+      assert.equal(profile.allow.includes(tool), false, tool);
+    }
+  });
+
+  it('a hidden step grants neither its tools nor a scripts route', async () => {
+    const view = await viewOf(fullToolSet, { denied: ['GetClass'] });
+    const profile = profileOf(view, {
+      group: 'development',
+      name: 'hidden-steps',
+      title: 'Steps with guards',
+      summary: 'Read a program with conditional steps.',
+      requires: [],
+      steps: [
+        {
+          text: 'Read the program.',
+          needs: [{ tool: { core: 'GetProgram' } }],
+        },
+        {
+          text: 'Read its include if the program cannot be read.',
+          unless: [{ tool: { core: 'GetProgram' } }],
+          see: [{ tool: { core: 'GetInclude' } }],
+        },
+        {
+          text: 'Read the class and its methods in one script.',
+          needs: [{ tool: { core: 'GetClass' } }],
+          see: [{ tool: { core: 'ListClassMethods' } }],
+          inScript: true,
+        },
+      ],
+    });
+    assert.ok(profile !== undefined);
+    assert.ok(profile.allow.includes('GetProgram'));
+    for (const tool of ['GetInclude', 'ListClassMethods', 'RunScript']) {
       assert.equal(profile.allow.includes(tool), false, tool);
     }
   });
@@ -239,11 +271,10 @@ describe('the shipped tool profiles', () => {
     }
   });
 
-  it('development profiles keep the set’s session and store tools', async () => {
+  it('every profile keeps the set’s session and store tools (tiny-http ceiling, core-http sessions)', async () => {
     for (const set of [tinyHttpToolSet, fullToolSet]) {
       const view = await viewOf(set, { transport: 'http' });
       for (const [name, profile] of shippedProfiles(view, library)) {
-        if (!name.startsWith('development/')) continue;
         for (const tool of [
           'SessionOpen',
           'SessionClose',

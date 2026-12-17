@@ -193,7 +193,7 @@ function toolSearchGuide(view: ProviderView): string | undefined {
 }
 
 /** Where the pages of `view` look up what they link to. */
-function linksOf(
+export function linksOf(
   view: ProviderView,
   library: ResourceProvider | undefined,
 ): Links {

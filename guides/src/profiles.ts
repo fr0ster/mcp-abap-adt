@@ -1,17 +1,24 @@
 /**
  * Shipped profiles derive from use-case steps in the set's view. A step
  * can name a tool, link a workaround's steps or open a scripts route.
- * Guide and resource tools support those routes. Analytics grants only
- * tools tagged [read-only]. Tiny keeps its complete model ceiling.
+ * Guide and resource tools support those routes. Analytics filters page
+ * and house tools to [read-only]. Tiny keeps its complete model ceiling.
  */
 import {
   isReadTool,
   type ProviderView,
   type ResourceProvider,
 } from '@mcp-abap-adt/lib/embeddable';
-import { type Link, type Page, servedTool, type ToolNames } from './pages.js';
+import {
+  type Link,
+  type Links,
+  type Page,
+  servedTool,
+  stepLine,
+  type ToolNames,
+} from './pages.js';
 import { PROMPT_ROWS, type PromptRow, promptName } from './prompts.js';
-import { GUIDE_PREFIX } from './provider.js';
+import { GUIDE_PREFIX, linksOf } from './provider.js';
 import { USE_CASES, type UseCase } from './useCases.js';
 import { WORKAROUNDS } from './workarounds.js';
 
@@ -76,12 +83,8 @@ function scriptServed(
 }
 
 /** Walk step links on the current set, following each workaround once. */
-function walkLink(
-  view: ProviderView,
-  library: ResourceProvider | undefined,
-  link: Link,
-  found: StepGrants,
-): void {
+function walkLink(links: Links, link: Link, found: StepGrants): void {
+  const { view, library } = links;
   if ('tool' in link) {
     const grant = toolGrant(view, link.tool);
     if (grant !== undefined) found.tools.add(grant);
@@ -89,32 +92,27 @@ function walkLink(
     if (found.workarounds.has(link.workaround)) return;
     found.workarounds.add(link.workaround);
     const page = WORKAROUNDS.find((each) => each.name === link.workaround);
-    if (page !== undefined) walkSteps(view, library, page, found);
+    if (page !== undefined) walkSteps(links, page, found);
   } else if ('script' in link) {
     found.scriptRoute ||= scriptServed(view, library, link.script);
   } else if ('scriptsGuide' in link) {
     found.scriptRoute = true;
   } else if ('anyOf' in link) {
-    for (const each of link.anyOf) walkLink(view, library, each, found);
+    for (const each of link.anyOf) walkLink(links, each, found);
   } else if ('on' in link) {
-    if (link.on === view.setKind) walkLink(view, library, link.link, found);
+    if (link.on === view.setKind) walkLink(links, link.link, found);
   } else if ('caller' in link) {
-    walkLink(view, library, link.link, found);
+    walkLink(links, link.link, found);
   }
 }
 
-/** Page requirements and fallback guards decide rendering. Grants come from steps. */
-function walkSteps(
-  view: ProviderView,
-  library: ResourceProvider | undefined,
-  page: Page,
-  found: StepGrants,
-): void {
+/** Only steps shown in the set's view contribute grants. */
+function walkSteps(links: Links, page: Page, found: StepGrants): void {
   for (const step of page.steps) {
-    if (step.only !== undefined && step.only !== view.setKind) continue;
+    if (stepLine(links, step) === undefined) continue;
     found.scriptRoute ||= step.inScript === true;
     for (const link of [...(step.needs ?? []), ...(step.see ?? [])]) {
-      walkLink(view, library, link, found);
+      walkLink(links, link, found);
     }
   }
 }
@@ -145,7 +143,7 @@ export function profileOf(
     workarounds: new Set(),
     scriptRoute: false,
   };
-  walkSteps(view, library, page, found);
+  walkSteps(linksOf(view, library), page, found);
   const family = view.setKind === 'compact' ? 'compact' : 'core';
   const scriptRoute =
     found.scriptRoute ||
@@ -162,7 +160,10 @@ export function profileOf(
     );
   };
   const pageTools = [...found.tools].filter(grantable);
-  const runTools = scriptRoute ? SCRIPT_TOOLS[family].filter(grantable) : [];
+  // Scripts run with the launch's access restrictions.
+  const runTools = scriptRoute
+    ? SCRIPT_TOOLS[family].filter((name) => view.modelTools.has(name))
+    : [];
   if (
     pageTools.every(
       (grant) => RESOURCE_READS.includes(grant) || GUIDE_TOOLS.includes(grant),

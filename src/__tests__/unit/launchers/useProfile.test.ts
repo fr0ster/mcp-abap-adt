@@ -505,6 +505,7 @@ describe('UseProfile on stdio (core)', () => {
       assert.equal(server.promptChanges(), 1);
       assert.deepEqual(await promptNames(server.client), [
         'analytics-explain-report',
+        'analytics-explain-report-script',
         CHOOSE_PROFILE,
       ]);
       await useProfile(server.client, BIG);

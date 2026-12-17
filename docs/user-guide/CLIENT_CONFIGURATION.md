@@ -527,6 +527,16 @@ A `.env` is read once per process: a change to it takes effect on restart.
 
 Nothing is stored, shared or cached across requests.
 
+## Client hints
+
+Read the page for your client from the server's guide index. The hints cover Codex command
+wait time, MCP tool timeout and profile switches, and how to keep individual reads small in
+Claude Code and Antigravity.
+
+- Codex — `mcp-abap://guide/clients/codex`
+- Claude Code — `mcp-abap://guide/clients/claude-code`
+- Antigravity — `mcp-abap://guide/clients/antigravity`
+
 ## Long script runs
 
 A client that asks for background tasks (MCP 2026-07-28, the tasks extension) runs a `RunScript` call (compact `HandlerScriptRun`) as a task, below. A client without tasks makes one synchronous call that waits and answers when the run ended: the client's per-tool time limit bounds that wait, and a call cut by it is cancelled and stops its run. For such a client, raise the limit when a run needs longer, and split work larger than any limit into runs (by root, package or objects) that each fit.

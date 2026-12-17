@@ -44,8 +44,9 @@ hints and workarounds it builds on instead of saying what they say.
 | `mcp-abap://guide/index` | Every layer's served guides, one line each, under its layer; the use cases under their group; and the script library's catalogs. |
 | `mcp-abap://guide/scripts` | How to work here: scripts first, one per step, data through resources. |
 | `mcp-abap://guide/tool-search` | Each allowed tool's search keywords and semantic text. |
+| `mcp-abap://guide/clients/<name>` | Client hints for `codex`, `claude-code` and `antigravity`. Each page is served to every client. |
 | `mcp-abap://guide/tools/<group>` | A tool hint, one per object class, the same groups on every binary: `class-interface`, `program-include`, `function`, `cds`, `ddic`, `rap`, `package`, `transport`, `search`, `debugger`, `runtime-trace`, `scripts-resources`. |
-| `mcp-abap://guide/usecase/<group>/<name>` | A use case, grouped like the library: `analytics` (`understand-development`, `change-impact`), `development` (`change-activate`, `create-rap`, `run-code`), `support` (`debug`, `diagnose-incident`, `trace-profile`, `script-generation`: writing a script of your own where no library script does the work). |
+| `mcp-abap://guide/usecase/<group>/<name>` | A use case, grouped like the library: `analytics` (`understand-development`, `change-impact`, `data-and-customizing`, `authorization-analysis`, `quality-and-readiness`), `development` (`change-activate`, `create-rap`, `run-code`, `prepare-transport`), `support` (`debug`, `diagnose-incident`, `trace-profile`, `script-generation`: writing a script of your own where no library script does the work). |
 | `mcp-abap://guide/workaround/<name>` | A workaround for what no tool does but a script can: `helper-class`, `run-sequence`, `customizing`, `logs`, `texts`, `field-catalog`, `transport-keys`, `version-history`, `class-enhancement`. |
 
 - **A tool hint** is a short handwritten text on the method for that object class — how it is

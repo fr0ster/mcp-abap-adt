@@ -25,8 +25,8 @@ provider serves it. Without it, no library is named.
 
 The model reads a guide as it reads any resource (`ReadResource`, or the protocol's
 `resources/read`), and finds them through `ListResources` or `mcp-abap://guide/index`. The
-server's instructions carry two lines of this provider (`instructionLines`): where the index is, with
-its layers, and that the `scripts` guide names the way to work.
+server's instructions link the guide index, the script hint where served, and the client hints.
+Read the hint for your own client.
 
 ## What it serves
 
@@ -35,8 +35,9 @@ its layers, and that the `scripts` guide names the way to work.
 | `mcp-abap://guide/index` | Every layer's served guides, one line each, under its layer (the use cases under their group), and the library's catalogs. |
 | `mcp-abap://guide/scripts` | The script hint: scripts first, one per step, data through resources. |
 | `mcp-abap://guide/tool-search` | Each allowed tool's search keywords and semantic text. |
+| `mcp-abap://guide/clients/<name>` | Client hints for `codex`, `claude-code` and `antigravity`. Each page is served to every client. |
 | `mcp-abap://guide/tools/<group>` | A tool hint, one per object class, the same groups on every server kind: `class-interface`, `program-include`, `function`, `cds`, `ddic`, `rap`, `package`, `transport`, `search`, `debugger`, `runtime-trace`, `scripts-resources`. |
-| `mcp-abap://guide/usecase/<group>/<name>` | A use case, grouped like the library: `analytics` (`understand-development`, `change-impact`), `development` (`change-activate`, `create-rap`, `run-code`), `support` (`debug`, `diagnose-incident`, `trace-profile`, `script-generation`: writing a script of your own where no library script does the work). |
+| `mcp-abap://guide/usecase/<group>/<name>` | A use case, grouped like the library: `analytics` (`understand-development`, `change-impact`, `data-and-customizing`, `authorization-analysis`, `quality-and-readiness`), `development` (`change-activate`, `create-rap`, `run-code`, `prepare-transport`), `support` (`debug`, `diagnose-incident`, `trace-profile`, `script-generation`: writing a script of your own where no library script does the work). |
 | `mcp-abap://guide/workaround/<name>` | What no tool does but a script can: `helper-class`, `run-sequence`, `customizing`, `logs`, `texts`, `field-catalog`, `transport-keys`, `version-history`, `class-enhancement`. |
 
 No layer repeats another. A **tool hint** is a short handwritten text (one for the core names, one

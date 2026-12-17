@@ -11,7 +11,11 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 import type { ProviderView } from '@mcp-abap-adt/lib/embeddable';
-import { fullReadOnlyToolSet, fullToolSet } from '@mcp-abap-adt/lib/tool-set';
+import {
+  fullReadOnlyToolSet,
+  fullToolSet,
+  tinyToolSet,
+} from '@mcp-abap-adt/lib/tool-set';
 import { scriptLibraryProvider } from '../../../script-library/src/provider';
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
 import { guidesProvider } from '../index';
@@ -77,10 +81,17 @@ const WORKAROUNDS = [
   'workaround/class-enhancement',
 ];
 
+const CLIENT_PAGES = [
+  'clients/codex',
+  'clients/claude-code',
+  'clients/antigravity',
+];
+
 const EVERYTHING = [
   'index',
   'scripts',
   'tool-search',
+  ...CLIENT_PAGES,
   ...TOOL_HINTS,
   ...USE_CASES,
   ...WORKAROUNDS,
@@ -131,6 +142,17 @@ describe('the inventory of spec §7', () => {
     }
     assert.ok(index.includes('- `mcp-abap://library/analytics`'), index);
   });
+
+  it('all client hints are served even when a view offers only resource reads', async () => {
+    for (const set of [fullToolSet, compactSet, tinyToolSet]) {
+      const view = await viewOf(set, { allowed: ['ReadResource'] });
+      const index = textOf(view, 'index');
+      for (const name of CLIENT_PAGES) {
+        assert.ok(index.includes(`\`${PREFIX}${name}\``), name);
+        assert.ok(textOf(view, name).startsWith('# '), name);
+      }
+    }
+  });
 });
 
 describe('a read-only server', () => {
@@ -139,6 +161,7 @@ describe('a read-only server', () => {
       'index',
       'scripts',
       'tool-search',
+      ...CLIENT_PAGES,
       ...TOOL_HINTS,
       ...READ_ONLY_PAGES,
     ]);
@@ -149,6 +172,7 @@ describe('a read-only server', () => {
       'index',
       'scripts',
       'tool-search',
+      ...CLIENT_PAGES,
       ...TOOL_HINTS.filter((name) => name !== 'tools/debugger'),
       ...READ_ONLY_PAGES,
     ]);
@@ -171,6 +195,7 @@ describe('an allow list', () => {
       'index',
       'scripts',
       'tool-search',
+      ...CLIENT_PAGES,
       'tools/search',
       'tools/scripts-resources',
       'usecase/analytics/understand-development',

@@ -2,7 +2,7 @@
  * The guides' provider (spec §7). Everything is grouped, in layers:
  *
  * - `mcp-abap://guide/index`, which lists every layer's served entries;
- *   `scripts` (the script hint) and `tool-search`;
+ *   `scripts` (the script hint), `tool-search` and `clients/<name>`;
  * - the tool hints, `tools/<group>`, by object class, the same groups on
  *   every server kind;
  * - the use cases, `usecase/<group>/<name>`, grouped like the script
@@ -80,6 +80,37 @@ interface Guide {
   readonly description: string;
   readonly render: (view: ProviderView) => string | undefined;
 }
+
+/** Client hints are available to every view. The reader chooses its own page. */
+const CLIENT_HINTS = [
+  {
+    name: 'codex',
+    title: 'Codex',
+    description: 'Command wait time, MCP tool timeout and profile switches.',
+    paragraphs: [
+      'For long commands and tool calls, use `yield_time_ms: 60000` where the tool offers that parameter.',
+      'For slow MCP calls, set `tool_timeout_sec` in the server’s `[mcp_servers.<name>]` table in `config.toml`. The value is in seconds.',
+      'In the stdio test with Codex 0.177.4, `features.mcp_tool_list_changed = true` in `config.toml` and `--protocol legacy` on the server let Codex refresh its tool list after a profile switch. On Streamable HTTP, start the server with `--profile <name>` to set the tool list Codex sees.',
+    ],
+  },
+  {
+    name: 'claude-code',
+    title: 'Claude Code',
+    description: 'Structured content and keeping answers in context.',
+    paragraphs: [
+      'Claude Code uses `structuredContent` when the server sends it. In the benchmark, large answers were dropped from the model’s context and replaced by file references the model could not open in that setup.',
+      'Keep foreground text results under about 51 KB for ASCII. Claude Code documents a 50,000-character threshold for saving these results to a file. Prefer `detail: "terse"` where supported and read one source unit or a small line range at a time.',
+    ],
+  },
+  {
+    name: 'antigravity',
+    title: 'Antigravity',
+    description: 'Large results and bounded source reads.',
+    paragraphs: [
+      'In the benchmark, Antigravity spilled large tool answers to files and read them back in pages. Prefer `detail: "terse"` where supported and read one source unit or a small line range at a time.',
+    ],
+  },
+];
 
 /** The closing line of a hint: the tools with nothing to say, by name. */
 function alsoLine(names: readonly string[]): string[] {
@@ -251,6 +282,15 @@ function contentGuides(library: ResourceProvider | undefined): Guide[] {
         'Guide: tool search, the keywords and semantic text of every tool this server allows.',
       render: toolSearchGuide,
     },
+    ...CLIENT_HINTS.map(
+      ({ name, title, description, paragraphs }): Guide => ({
+        name: `clients/${name}`,
+        layer: 'start',
+        title,
+        description: `Client hint for ${title}. ${description}`,
+        render: () => [`# ${title}`, ...paragraphs, ''].join('\n\n'),
+      }),
+    ),
     ...TOOL_GROUPS.map(
       (group): Guide => ({
         name: `tools/${group}`,
@@ -722,6 +762,7 @@ export function guidesProvider(options: GuidesOptions = {}): ResourceProvider {
               `Read ${GUIDE_PREFIX}scripts next: it names the way to work here, scripts (${run}) before direct tool calls.`,
             ]
           : []),
+        `Read the hint for your MCP client. ${CLIENT_HINTS.map(({ name }) => `${GUIDE_PREFIX}clients/${name}`).join(', ')}.`,
         `To find guidance: start from the use case nearest the task (FindGuide finds it from words of the task, where served; else ListResources with query); it names the tools of its steps, and the tool hints it links say how each object class is built, read and changed; find a tool by action, object or use case with FindTool, where served, or with ${GUIDE_PREFIX}tool-search${
           scripts
             ? '; the ready scripts are in the library catalogs, mcp-abap://library/<group>'

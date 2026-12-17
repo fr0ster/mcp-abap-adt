@@ -1,6 +1,6 @@
 {
   "core": {
-    "instructions": "Resources: ListResources lists them (its query keeps those whose URI or description holds every word), ReadResource reads one; RunScript runs a script by its URI (script_uri) without its code being read, and its answer names the SAP system the run reached (system: its id).\nStart here, before any other tool call: read the use case of the task with ReadResource — mcp-abap://guide/usecase/analytics/understand-development (understanding an object or documenting a package or transport), mcp-abap://guide/usecase/analytics/change-impact (the impact of a change), the others in mcp-abap://guide/index —, even where you can call every tool yourself, and for an analysis the catalog of ready scripts, mcp-abap://library/analytics; then follow the use case's steps, which name the tools each one takes. Know an object's structure before you read it; read whole what you must understand, a single unit where the question is about that unit.\nGuides: mcp-abap://guide/index lists them by layer — use cases for typical tasks, tool hints by object class, workarounds for what no tool does.\nRead mcp-abap://guide/scripts next: it names the way to work here, scripts (RunScript) before direct tool calls.\nTo find guidance: start from the use case nearest the task (FindGuide finds it from words of the task, where served; else ListResources with query); it names the tools of its steps, and the tool hints it links say how each object class is built, read and changed; find a tool by action, object or use case with FindTool, where served, or with mcp-abap://guide/tool-search; the ready scripts are in the library catalogs, mcp-abap://library/<group>.\nRun a chain of library scripts as one script of your own, where scripts may run scripts: it runs them in order by their URI, passes each URI on, and returns only a short summary and the URIs.\nThe ready scripts of the library and their interfaces — what each does and returns, its args with their types and modes — are listed in RunScript's description: run one by its script_uri with those args. `ListResources` with query `library` lists them too, with each group's catalog.\nAn analysis starts with the analytics scripts, which read the code once into resources: mcp-abap://library/analytics/corpus.js from the object as its `root`, then call-graph.js and dependency-graph.js on the corpus index, then excerpt.js for the lines that prove each claim; their arguments are in RunScript's description. Read what their answers name instead of reading the same code again.",
+    "instructions": "Resources: ListResources lists them (its query keeps those whose URI or description holds every word), ReadResource reads one; RunScript runs a script by its URI (script_uri) without its code being read, and its answer names the SAP system the run reached (system: its id).\nStart here, before any other tool call: read the use case of the task with ReadResource — mcp-abap://guide/usecase/analytics/understand-development (understanding an object or documenting a package or transport), mcp-abap://guide/usecase/analytics/change-impact (the impact of a change), the others in mcp-abap://guide/index —, even where you can call every tool yourself, and for an analysis the catalog of ready scripts, mcp-abap://library/analytics; then follow the use case's steps, which name the tools each one takes. Know an object's structure before you read it; read whole what you must understand, a single unit where the question is about that unit.\nGuides: mcp-abap://guide/index lists them by layer — use cases for typical tasks, tool hints by object class, workarounds for what no tool does.\nRead mcp-abap://guide/scripts next: it names the way to work here, scripts (RunScript) before direct tool calls.\nRead the hint for your MCP client. mcp-abap://guide/clients/codex, mcp-abap://guide/clients/claude-code, mcp-abap://guide/clients/antigravity.\nTo find guidance: start from the use case nearest the task (FindGuide finds it from words of the task, where served; else ListResources with query); it names the tools of its steps, and the tool hints it links say how each object class is built, read and changed; find a tool by action, object or use case with FindTool, where served, or with mcp-abap://guide/tool-search; the ready scripts are in the library catalogs, mcp-abap://library/<group>.\nRun a chain of library scripts as one script of your own, where scripts may run scripts: it runs them in order by their URI, passes each URI on, and returns only a short summary and the URIs.\nThe ready scripts of the library and their interfaces — what each does and returns, its args with their types and modes — are listed in RunScript's description: run one by its script_uri with those args. `ListResources` with query `library` lists them too, with each group's catalog.\nAn analysis starts with the analytics scripts, which read the code once into resources: mcp-abap://library/analytics/corpus.js from the object as its `root`, then call-graph.js and dependency-graph.js on the corpus index, then excerpt.js for the lines that prove each claim; their arguments are in RunScript's description. Read what their answers name instead of reading the same code again.",
     "description": "MCP server for SAP ABAP systems through ADT: it reads, searches and analyses ABAP objects and, where served, changes, tests and debugs them. Its guidance starts at mcp-abap://guide/index; its instructions say how to find what you need.",
     "tools": [
       {
@@ -1566,7 +1566,7 @@
       {
         "name": "ReadGuide",
         "description": "[read-only] Reads one guide page this server offers: a use case, a tool hint, a workaround, a library catalog or a script-only tool's schema.",
-        "schema": "47e40020d00655ca9f61bd33cb4f1fe4a65f834259610b5a588594cfa992f759"
+        "schema": "3472d929019a22093937c34dc1bf5d70c7e5e6e29a512210d5681ec9a1fa4d1a"
       },
       {
         "name": "FindTool",
@@ -1586,6 +1586,18 @@
       {
         "uri": "mcp-abap://guide/tool-search",
         "description": "Guide: tool search, the keywords and semantic text of every tool this server allows."
+      },
+      {
+        "uri": "mcp-abap://guide/clients/codex",
+        "description": "Client hint for Codex. Command wait time, MCP tool timeout and profile switches."
+      },
+      {
+        "uri": "mcp-abap://guide/clients/claude-code",
+        "description": "Client hint for Claude Code. Structured content and keeping answers in context."
+      },
+      {
+        "uri": "mcp-abap://guide/clients/antigravity",
+        "description": "Client hint for Antigravity. Large results and bounded source reads."
       },
       {
         "uri": "mcp-abap://guide/tools/class-interface",
@@ -1816,7 +1828,7 @@
     ]
   },
   "compact": {
-    "instructions": "Resources: ListResources lists them (its query keeps those whose URI or description holds every word), ReadResource reads one; HandlerScriptRun runs a script by its URI (script_uri) without its code being read, and its answer names the SAP system the run reached (system: its id).\nStart here, before any other tool call: read the use case of the task with ReadResource — mcp-abap://guide/usecase/analytics/understand-development (understanding an object or documenting a package or transport), mcp-abap://guide/usecase/analytics/change-impact (the impact of a change), the others in mcp-abap://guide/index —, even where you can call every tool yourself, and for an analysis the catalog of ready scripts, mcp-abap://library/analytics; then follow the use case's steps, which name the tools each one takes. Know an object's structure before you read it; read whole what you must understand, a single unit where the question is about that unit.\nGuides: mcp-abap://guide/index lists them by layer — use cases for typical tasks, tool hints by object class, workarounds for what no tool does.\nRead mcp-abap://guide/scripts next: it names the way to work here, scripts (HandlerScriptRun) before direct tool calls.\nTo find guidance: start from the use case nearest the task (FindGuide finds it from words of the task, where served; else ListResources with query); it names the tools of its steps, and the tool hints it links say how each object class is built, read and changed; find a tool by action, object or use case with FindTool, where served, or with mcp-abap://guide/tool-search; the ready scripts are in the library catalogs, mcp-abap://library/<group>.\nRun a chain of library scripts as one script of your own, where scripts may run scripts: it runs them in order by their URI, passes each URI on, and returns only a short summary and the URIs.\nThe ready scripts of the library and their interfaces — what each does and returns, its args with their types and modes — are listed in HandlerScriptRun's description: run one by its script_uri with those args. `ListResources` with query `library` lists them too, with each group's catalog.\nAn analysis starts with the analytics scripts, which read the code once into resources: mcp-abap://library/analytics/corpus.js from the object as its `root`, then call-graph.js and dependency-graph.js on the corpus index, then excerpt.js for the lines that prove each claim; their arguments are in HandlerScriptRun's description. Read what their answers name instead of reading the same code again.",
+    "instructions": "Resources: ListResources lists them (its query keeps those whose URI or description holds every word), ReadResource reads one; HandlerScriptRun runs a script by its URI (script_uri) without its code being read, and its answer names the SAP system the run reached (system: its id).\nStart here, before any other tool call: read the use case of the task with ReadResource — mcp-abap://guide/usecase/analytics/understand-development (understanding an object or documenting a package or transport), mcp-abap://guide/usecase/analytics/change-impact (the impact of a change), the others in mcp-abap://guide/index —, even where you can call every tool yourself, and for an analysis the catalog of ready scripts, mcp-abap://library/analytics; then follow the use case's steps, which name the tools each one takes. Know an object's structure before you read it; read whole what you must understand, a single unit where the question is about that unit.\nGuides: mcp-abap://guide/index lists them by layer — use cases for typical tasks, tool hints by object class, workarounds for what no tool does.\nRead mcp-abap://guide/scripts next: it names the way to work here, scripts (HandlerScriptRun) before direct tool calls.\nRead the hint for your MCP client. mcp-abap://guide/clients/codex, mcp-abap://guide/clients/claude-code, mcp-abap://guide/clients/antigravity.\nTo find guidance: start from the use case nearest the task (FindGuide finds it from words of the task, where served; else ListResources with query); it names the tools of its steps, and the tool hints it links say how each object class is built, read and changed; find a tool by action, object or use case with FindTool, where served, or with mcp-abap://guide/tool-search; the ready scripts are in the library catalogs, mcp-abap://library/<group>.\nRun a chain of library scripts as one script of your own, where scripts may run scripts: it runs them in order by their URI, passes each URI on, and returns only a short summary and the URIs.\nThe ready scripts of the library and their interfaces — what each does and returns, its args with their types and modes — are listed in HandlerScriptRun's description: run one by its script_uri with those args. `ListResources` with query `library` lists them too, with each group's catalog.\nAn analysis starts with the analytics scripts, which read the code once into resources: mcp-abap://library/analytics/corpus.js from the object as its `root`, then call-graph.js and dependency-graph.js on the corpus index, then excerpt.js for the lines that prove each claim; their arguments are in HandlerScriptRun's description. Read what their answers name instead of reading the same code again.",
     "description": "MCP server for SAP ABAP systems through ADT: it reads, searches and analyses ABAP objects and, where served, changes, tests and debugs them. Its guidance starts at mcp-abap://guide/index; its instructions say how to find what you need.",
     "tools": [
       {
@@ -2047,7 +2059,7 @@
       {
         "name": "ReadGuide",
         "description": "[read-only] Reads one guide page this server offers: a use case, a tool hint, a workaround, a library catalog or a script-only tool's schema.",
-        "schema": "47e40020d00655ca9f61bd33cb4f1fe4a65f834259610b5a588594cfa992f759"
+        "schema": "3472d929019a22093937c34dc1bf5d70c7e5e6e29a512210d5681ec9a1fa4d1a"
       },
       {
         "name": "FindTool",
@@ -2067,6 +2079,18 @@
       {
         "uri": "mcp-abap://guide/tool-search",
         "description": "Guide: tool search, the keywords and semantic text of every tool this server allows."
+      },
+      {
+        "uri": "mcp-abap://guide/clients/codex",
+        "description": "Client hint for Codex. Command wait time, MCP tool timeout and profile switches."
+      },
+      {
+        "uri": "mcp-abap://guide/clients/claude-code",
+        "description": "Client hint for Claude Code. Structured content and keeping answers in context."
+      },
+      {
+        "uri": "mcp-abap://guide/clients/antigravity",
+        "description": "Client hint for Antigravity. Large results and bounded source reads."
       },
       {
         "uri": "mcp-abap://guide/tools/class-interface",

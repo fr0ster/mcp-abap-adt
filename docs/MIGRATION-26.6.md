@@ -107,9 +107,11 @@ until you turn them back on.
 
 ## Tool profiles (new)
 
-Nothing to migrate: a server started without `--profile` serves its whole set, as before. `--profile <name>`
-(`MCP_PROFILE`, YAML `profile`) serves only what one use case needs — a shipped profile per use-case guide page (`analytics/understand-development`, `support/debug`, …) on core, compact and tiny, or one of the config
-file's own (YAML `profiles`). It only narrows: `restrictions` apply on top. See
+Tool profiles first ship in 26.6.0. Existing installations have nothing to migrate. To select a task's
+tools and guidance, set `--profile <name>` (`MCP_PROFILE`, YAML `profile`), for example
+`--profile analytics/understand-development`. Choose from twelve shipped task profiles or define your
+own with YAML `profiles`. The binary's set and launch restrictions still apply. On tiny, a shipped
+profile selects the guide and prompts and keeps the fixed model tool list. See
 [Tool profiles](user-guide/ACCESS_RESTRICTIONS.md#tool-profiles).
 
 - **The instructions name no run where none is served**: a server whose model is not served the run tool (`RunScript`,
@@ -134,6 +136,13 @@ and [which clients follow a switch](user-guide/CLIENT_CONFIGURATION.md#which-cli
 - **Exact tool lists grow by one**: a test or a consumer that pins the list of a start gets `UseProfile` beside it,
   and the prompt list `choose-profile`.
 - **Embedders** on `BaseMcpServer` get it only by passing `profileSwitch`; without it nothing changes.
+
+## Source parts answer terse by default
+
+`GetSourcePart` and compact `HandlerGetPartial` with `targets` now default to `detail: "terse"`.
+Each part answers with a header and its source lines. If a script or client reads the previous JSON
+fields or `structuredContent.answer.data.parts`, pass `detail: "full"` to keep that shape.
+See [What a part read answers](user-guide/SOURCE_PARTS.md#what-a-part-read-answers-detail).
 
 ## Structured answers follow `detail` (changed)
 

@@ -1,5 +1,10 @@
 # Guides and the script library
 
+A task can start with you asking the agent to write a script for the work. Review the code and
+its result, then decide whether to keep the script. The agent can save the scripts you choose,
+reuse them for later tasks, and improve them as the work changes. You can review the changes
+and ask the agent to run the script again. The scripts you keep carry what worked into the next task.
+
 A server can serve read-only resources beside the ones a session writes: guides on what to call and
 how (`mcp-abap://guide/…`) and a library of ready scripts (`mcp-abap://library/…`). Each comes from a
 *resource provider* registered on the server (lib's `resourceProviders`). The model reads them the
@@ -44,9 +49,9 @@ hints and workarounds it builds on instead of saying what they say.
 | `mcp-abap://guide/index` | Every layer's served guides, one line each, under its layer; the use cases under their group; and the script library's catalogs. |
 | `mcp-abap://guide/scripts` | How to work here: scripts first, one per step, data through resources. |
 | `mcp-abap://guide/tool-search` | Each allowed tool's search keywords and semantic text. |
-| `mcp-abap://guide/clients/<name>` | Client hints for `codex`, `claude-code` and `antigravity`. Each page is served to every client. |
+| `mcp-abap://guide/clients/<name>` | Client hints for `codex`, `claude-code` and `antigravity`. Every client can read each page. See [Client hints](CLIENT_CONFIGURATION.md#client-hints). |
 | `mcp-abap://guide/tools/<group>` | A tool hint, one per object class, the same groups on every binary: `class-interface`, `program-include`, `function`, `cds`, `ddic`, `rap`, `package`, `transport`, `search`, `debugger`, `runtime-trace`, `scripts-resources`. |
-| `mcp-abap://guide/usecase/<group>/<name>` | A use case, grouped like the library: `analytics` (`understand-development`, `change-impact`, `data-and-customizing`, `authorization-analysis`, `quality-and-readiness`), `development` (`change-activate`, `create-rap`, `run-code`, `prepare-transport`), `support` (`debug`, `diagnose-incident`, `trace-profile`, `script-generation`: writing a script of your own where no library script does the work). |
+| `mcp-abap://guide/usecase/<group>/<name>` | The twelve task pages listed below and the `support/script-generation` guide for writing a script of your own. |
 | `mcp-abap://guide/workaround/<name>` | A workaround for what no tool does but a script can: `helper-class`, `run-sequence`, `customizing`, `logs`, `texts`, `field-catalog`, `transport-keys`, `version-history`, `class-enhancement`. |
 
 - **A tool hint** is a short handwritten text on the method for that object class — how it is
@@ -123,16 +128,22 @@ compact `HandlerScriptRun`: denied, outside an allow list or a profile, or no sc
 instructions name no run, no library catalog and no `scripts` guide, and the library adds no line
 (owner, 2026-12-16: never a route or a tool for something switched off).
 
-**Use-case profiles.** Each shipped profile is named `<group>/<page>` after its use case, for example
-`analytics/understand-development` or `support/diagnose-incident`. Workarounds are readable guide pages.
-On core and compact, `--profile <name>` serves the tools linked from the use case's steps and any
-workaround those steps link, the guide, resource, session and store tools, and the run tools where the
-page has a scripts route. Compact grants use individual dispatch values where specified. Tiny keeps its
-existing tool ceiling and uses the profile to select the guide and prompts. A profile decides
-the model's list alone: a script's view is the launch's bound (the restrictions and the binary's
-set), at a start with `--profile` as after `UseProfile`. Under a profile the
-instructions start from that page and the prompt catalog lists only its prompts
-([Tool profiles](ACCESS_RESTRICTIONS.md#tool-profiles)).
+**Use-case profiles.** Use the part of a task URI after `mcp-abap://guide/usecase/` as its profile name.
+For example, start with `--profile analytics/understand-development`. The server starts its instructions
+from that page and offers its available task prompts. On core and compact, the profile serves the
+tools its steps name, including steps of linked workarounds, plus the available guide and resource tools.
+Tool hints grant nothing. Analytics grants only read-only SAP tools directly, and a scripts route adds
+the run tools where available. The launch's tool set and restrictions govern what a script can call.
+Tiny uses the profile to select guidance and keeps its fixed model tool list. The full availability
+table and custom profile settings are in [Tool profiles](ACCESS_RESTRICTIONS.md#tool-profiles).
+
+| Group | Task pages |
+|---|---|
+| `analytics` | `understand-development`, `change-impact`, `data-and-customizing`, `authorization-analysis`, `quality-and-readiness` |
+| `development` | `change-activate`, `create-rap`, `run-code`, `prepare-transport` |
+| `support` | `debug`, `diagnose-incident`, `trace-profile` |
+
+Workarounds and `support/script-generation` are available as guides outside the twelve task profiles.
 
 ## The guide tools: FindGuide, ReadGuide, FindTool
 

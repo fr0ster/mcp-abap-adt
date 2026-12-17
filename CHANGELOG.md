@@ -130,6 +130,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Shipped tool profiles follow task steps** (2026-12-17). The twelve task profiles serve the tools named in their guide steps and in linked workaround steps. Tool hints grant nothing. Analytics profiles grant read-only SAP tools directly and include script-run tools where the guide has a scripts route. Shipped profiles on tiny select the task guidance and keep its fixed tool list. These rules supersede the December 16 profile derivation. See [Tool profiles](docs/user-guide/ACCESS_RESTRICTIONS.md#tool-profiles).
+
 - **Script authoring guides encourage reuse** (2026-12-17). The script hint, the script-generation guide and prompt, and the resource tool advice explain how to keep a working script, improve it and run it again. The user starts the work and chooses which code to retain.
 
 - **Parallel `SearchSource` with `max_hits`** (2026-12-17): on destinations without ADT batch, the caller’s `--requests-in-flight` applies with a hit limit. One shared count stops new targets, in-flight targets finish, and the first hits in walk order are returned after the per-object cap. `truncated.by_object_cap` reports a per-object cap only when that object's capped hit list fits in the answer. `truncated.by_max_hits` reports omitted hits or unread targets. When one object's capped hits exactly fill `max_hits` and the per-object cap alone omitted the rest, `truncated.by_max_hits` is false. At an exact hit limit, a sequential scan can report `true` because it left trailing targets unread. A parallel scan can return the same hits with `false` if it already read every trailing target and found no further hits.

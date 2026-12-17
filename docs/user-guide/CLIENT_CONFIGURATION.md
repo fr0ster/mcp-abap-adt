@@ -529,13 +529,42 @@ Nothing is stored, shared or cached across requests.
 
 ## Client hints
 
-Read the page for your client from the server's guide index. The hints cover Codex command
-wait time, MCP tool timeout and profile switches, and how to keep individual reads small in
-Claude Code and Antigravity.
+The server's guide index links to a page for each client.
 
-- Codex — `mcp-abap://guide/clients/codex`
-- Claude Code — `mcp-abap://guide/clients/claude-code`
-- Antigravity — `mcp-abap://guide/clients/antigravity`
+### Codex
+
+For a long MCP call, set `tool_timeout_sec` in the server's `[mcp_servers.<name>]` table in
+`config.toml`. The value is in seconds. For a long shell command, ask Codex to pass
+`yield_time_ms: 60000` when its command tool has that parameter. See the [Codex configuration reference](https://developers.openai.com/codex/config-reference).
+
+In the stdio test with Codex 0.177.4, seeing the new tool list after a profile switch required
+`features.mcp_tool_list_changed = true` in `config.toml` and `--protocol legacy` in the server's
+arguments. The flag is under development and off by default in that version. Over Streamable HTTP,
+set the client-visible tool list with `--profile <name>` at server start. See
+[Which clients follow a profile switch](#which-clients-follow-a-profile-switch) and the
+[Codex 0.177.4 feature registry](https://raw.githubusercontent.com/openai/codex/rust-v0.177.4/codex-rs/features/src/lib.rs).
+
+Guide page: `mcp-abap://guide/clients/codex`.
+
+### Claude Code
+
+Claude Code reads `structuredContent` when the server sends it. See
+[Structured answer delivery](#structured-answer-delivery).
+
+By default, when a successful foreground text answer exceeds 50,000 characters, Claude Code
+saves it to a file and puts a file reference in the conversation. To keep reads small, ask for
+`detail: "terse"` where supported and read one source unit or a small line range at a time. See
+[Claude Code MCP output limits](https://code.claude.com/docs/en/mcp#mcp-output-limits-and-warnings).
+
+Guide page: `mcp-abap://guide/clients/claude-code`.
+
+### Antigravity
+
+In the benchmark, Antigravity saved large tool answers to files and read them back in pages.
+To keep reads small, ask for `detail: "terse"` where supported and read one source unit or a small
+line range at a time.
+
+Guide page: `mcp-abap://guide/clients/antigravity`.
 
 ## Long script runs
 

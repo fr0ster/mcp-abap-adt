@@ -704,23 +704,25 @@ tool except the `Delete*` tools other than `DeleteClass`. See
 
 ## Tool profiles
 
-A tool profile serves only the tools one use case needs: `tools/list` carries a fraction of the set. One profile at a time: chosen at start, and switched by the model at run time within what the
-restrictions allow ([Switching the profile at run time](#switching-the-profile-at-run-time-useprofile)):
+A tool profile selects the model's tools for a task. Choose one at start or ask the model to
+switch within what the launch allows. The startup selection uses CLI, then environment, then YAML.
+See [Switching the profile at run time](#switching-the-profile-at-run-time-useprofile).
 
 | Setting | CLI | Environment | YAML (`--conf`) |
 |---|---|---|---|
 | The profile served | `--profile` | `MCP_PROFILE` | `profile` |
 | The config file's own profiles | — | — | `profiles` |
 
-**It decides the model's list alone** (owner, 2026-12-16), at a start with `--profile` and after `UseProfile` alike.
-A script's view follows the launch's `restrictions` and the binary's set. This is the read-only
-set on a `-ro` binary and the core set behind the model ceiling on tiny.
+**A profile applies to the model's list**, at a start with `--profile` and after `UseProfile` alike.
+A script's view follows the launch's `restrictions` and the binary's set, including the read-only
+set on a `-ro` binary.
 
 **It only narrows.** The model's list is (set ∩ profile) under the ordinary restrictions: a tool, a value or a row is
 the model's where the binary's set, the profile and `restrictions` all serve it. A tool `deny-actions` names stays denied, an
 `allow-actions` list beside a profile serves what both allow (never the union), and the package, request and table
-lists still apply. The model ceiling of a tiny binary still holds, and stays whole: every profile keeps the session and
-store tools (below).
+lists still apply. On tiny, a shipped profile keeps the fixed model tool list, selects its page for
+the startup instructions and prompt catalog, and logs “narrows nothing on tiny”. A custom profile
+can narrow the tiny model list within that ceiling.
 
 A profile is a name and two lists in the grammar of their `restrictions` lists — `allow-actions` (exact tools and
 `Tool.value` actions) and `deny-actions`; nothing named is denied. A `script-only-actions` key in a profile is refused:
@@ -733,34 +735,38 @@ profiles:
 profile: my-reads
 ```
 
-**The shipped profiles** take their names from use-case pages (`<group>/<page>`). Their
-tool list comes from the page's step links and the steps of linked workarounds.
-Tool hints provide background. Analytics step grants use the catalog's `[read-only]` tag.
-Compact links with action or object type values grant those specific values, such as
-`HandlerGet.PROGRAM`.
+**The twelve shipped profiles** take their names from use-case pages (`<group>/<page>`). A profile
+serves the tools named in its page's steps, including the steps of any workaround those steps link,
+along with the available guide, resource and session tools. A scripts route, including a step that
+says to work in one script, adds the set's script-run tools. A background run route keeps the result
+tools where served. Tool hints grant nothing. Analytics profiles grant only `[read-only]` SAP tools
+directly, plus the infrastructure for their available routes. The tools a script can call follow the
+launch's restrictions. A compact step that names an action or object type grants that specific value,
+such as `HandlerGet.PROGRAM`.
 
-Profiles also keep the available guide, resource and session tools. A page with a script
-route keeps the set's script-run tools. The launch's restrictions govern the tools
-the scripts call. On tiny, a profile selects the page and its prompts and keeps the
-tiny set's model tool list.
+| Profile | Scope | core | compact | tiny / tiny-ro | core-ro / compact-ro |
+|---|---|---|---|---|---|
+| `analytics/understand-development` | Explain a report, class, function module, CDS or RAP object, or document a package or transport. | yes | yes | yes | yes |
+| `analytics/change-impact` | Find direct, transitive and dynamic users, assess consequences and tests, and check activation and transport collisions. | yes | yes | yes | yes |
+| `analytics/data-and-customizing` | Investigate data shape, lineage, values and client-dependent settings. | yes | yes | yes | yes |
+| `analytics/authorization-analysis` | Find ABAP checks and CDS access controls, and identify the evidence needed to confirm effective access. | yes | yes | yes | yes |
+| `analytics/quality-and-readiness` | Run ATC where served or read stored results, triage findings and assess migration and clean-core readiness. | yes | yes | yes | yes |
+| `development/change-activate` | Create or change repository objects and tests, then check, activate and verify. | yes | yes | yes | yes |
+| `development/create-rap` | Build a RAP business object and its service, bind the behavior pool, activate and publish. | yes | yes | yes | yes |
+| `development/run-code` | Run a class, report, function module or sequence, with a helper where runs share state. | yes | yes | yes | yes |
+| `development/prepare-transport` | Assemble and audit requests, tasks, objects and customizing keys. | yes | yes | yes | yes |
+| `support/debug` | Reproduce a dump, stop or attach, and inspect the stack and values. | yes | yes | yes | — |
+| `support/diagnose-incident` | Read dumps, application and job logs, system messages and Gateway errors. | yes | yes | yes | yes |
+| `support/trace-profile` | Profile a run and examine hotspots and database accesses. | yes | yes | yes | yes |
 
-| Profile | Page | core | compact | tiny |
-|---|---|---|---|---|
-| `analytics/understand-development` | Understand a development | yes | yes | yes |
-| `analytics/change-impact` | Find usages and assess change impact | yes | yes | yes |
-| `analytics/data-and-customizing` | Investigate data and customizing | yes | yes | yes |
-| `analytics/authorization-analysis` | Analyze authorization in ABAP and CDS | yes | yes | yes |
-| `analytics/quality-and-readiness` | Assess quality and migration readiness | yes | yes | yes |
-| `development/change-activate` | Change an object and activate it | yes | yes | yes |
-| `development/create-rap` | Create a RAP business object and its service | yes | yes | yes |
-| `development/run-code` | Run code | yes | yes | yes |
-| `development/prepare-transport` | Prepare a transport for handoff | yes | yes | yes |
-| `support/debug` | Debug running code | yes | yes | yes |
-| `support/diagnose-incident` | Diagnose an incident | yes | yes | yes |
-| `support/trace-profile` | Find where a run spends its time | yes | yes | yes |
+The table covers stdio and Streamable HTTP. The steps available on a launch depend on the SAP
+system type, tool set and access restrictions. Every `-ro` binary lacks debugger tools, including
+for scripts. `support/debug` is refused on core-ro and compact-ro. Tiny-ro accepts the name to
+select guidance and retains the tiny-ro tool list.
 
-The `support/script-generation` guide and `support-script-generation-script` prompt are available
-through the guides and prompt catalog. The table lists the twelve task profiles.
+Workaround pages are guides. `support/script-generation` is also a guide and has the
+`support-script-generation-script` prompt. Startup profile selection accepts the task names in the
+table and custom profiles.
 
 **Under a profile** the guides' prompt catalog lists only the profile page's prompts (its tools and scripts prompts, as
 the set serves them; none for a config-file profile); the operation prompts still follow `--tool-prompts`. The

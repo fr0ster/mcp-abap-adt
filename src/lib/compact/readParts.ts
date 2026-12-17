@@ -22,6 +22,7 @@ export const COMPACT_METADATA_MEMBERS = [
   'BEHAVIOR_IMPLEMENTATION',
   'METADATA_EXTENSION',
   'TRANSPORT',
+  'ENHANCEMENT_SPOT',
 ] as const satisfies readonly CompactObjectType[];
 export const COMPACT_SIZE_MEMBERS = [
   'CLASS',
@@ -46,6 +47,8 @@ export const COMPACT_SIZE_MEMBERS = [
 export const COMPACT_ENHANCEMENT_HOSTS = [
   'PROGRAM',
   'INCLUDE',
+  'CLASS',
+  'FUNCTION_GROUP',
 ] as const satisfies readonly CompactObjectType[];
 
 export function isEnhancementHost(

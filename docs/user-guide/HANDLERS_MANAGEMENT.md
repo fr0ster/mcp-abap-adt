@@ -520,19 +520,23 @@ class RoleAwareDedup implements IReadOnlyDedupStrategy {
 
 The launcher passes no strategy: one tool per operation comes from the same-name rule alone.
 
-### Enhancement bindings in Compact
+### Enhancements in Compact
 
-To find where an active source-code plug-in is attached to an include, call
-`HandlerGet` with `part: "enhancements"`, `object_type: "INCLUDE"`, and its
-`include_name` (or `object_name`). SAP's include metadata supplies the main
-program. Supply `program` when it is missing or to select a known program
-context explicitly. For a program, use `object_type: "PROGRAM"` and
-`program_name` (or `object_name`).
+Use `HandlerGet` with `part: "enhancements"` for one active program, include,
+class or function group. Give the object type and its name, or give `objects`
+with the type and name of each host. Use `include_nested: true` to read the
+enhancements of a program's or function group's includes, and `max_includes`
+to limit the walk. An include uses SAP's main-program context unless `program`
+supplies an explicit override.
 
-The answer lists implementations and their anchor IDs, names and URIs, along
-with the switch state when SAP supplies it. `source_uri` points into the
-implementation and `position_uri` points into the enhanced object. This mode
-shares Core's active ADT read for the named program or include. Use Core's
-`GetEnhancements` for class or function-group bindings, nested includes or
-multi-object reads. Core's `GetEnhancementImpl` opens the implementation source
-by name, and `GetEnhancementSpot` reads a spot's metadata.
+A single host at the default detail returns the implementation names, anchor
+IDs, switch states and URIs supplied by SAP. `source_uri` points into the
+implementation and `position_uri` points into the enhanced object. Use
+`detail: "full"` for the Core result including the implementation source, or
+`detail: "raw"` for the underlying ADT replies. Nested and multi-object calls
+also use the Core read and formatting path.
+
+Use `object_type: "ENHANCEMENT_IMPLEMENTATION"`, `enhancement_name` and
+`part: "source"` to read a source-code plug-in by name. Use
+`object_type: "ENHANCEMENT_SPOT"`, `enhancement_spot` and `part: "metadata"`
+to read an enhancement spot and its BAdI definitions, when SAP exposes them.

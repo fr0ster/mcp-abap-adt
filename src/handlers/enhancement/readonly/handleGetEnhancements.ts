@@ -790,7 +790,7 @@ function bindingsOf(document: string) {
 export async function handleGetEnhancementBindings(
   context: HandlerContext,
   args: {
-    object_type: 'PROGRAM' | 'INCLUDE';
+    object_type: 'PROGRAM' | 'INCLUDE' | 'CLASS' | 'FUNCTION_GROUP';
     object_name: string;
     program?: string | undefined;
   },
@@ -2463,6 +2463,7 @@ function jsonList({ objects, results }: ListOf): Written<TextResult> {
 export async function handleGetEnhancements(
   context: HandlerContext,
   args: GetEnhancementsArgs,
+  structuredRaw = false,
 ) {
   if (levelOf(args) === 'raw') {
     return wireAnswer(
@@ -2470,6 +2471,7 @@ export async function handleGetEnhancements(
         connection: context.connection,
         tool: 'GetEnhancements',
         shape: 'assembled',
+        ...(structuredRaw ? { structuredErrors: () => [] } : {}),
       },
       () => answeredGetEnhancements(context, { ...args, detail: 'full' }),
     );

@@ -4,7 +4,7 @@ import { answerArm } from './schemas';
 export const EnhancementBindingsArm = answerArm(
   z.object({
     object_name: z.string(),
-    object_type: z.enum(['program', 'include', 'function_group']),
+    object_type: z.enum(['program', 'include', 'function_group', 'class']),
     context: z.string().optional(),
     implementations: z.array(
       z.object({

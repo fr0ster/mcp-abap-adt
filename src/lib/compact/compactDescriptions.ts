@@ -71,6 +71,8 @@ const TYPE_WORDS: { readonly [K in CompactObjectType]: string } = {
   FUNCTION_GROUP_TEXT_ELEMENTS: 'the text elements of a function group',
   CLASS_TEXT_ELEMENTS: 'the text elements of a class',
   TABLE_SETTINGS: 'the technical settings of a table',
+  ENHANCEMENT_IMPLEMENTATION: 'enhancement implementation',
+  ENHANCEMENT_SPOT: 'enhancement spot',
 };
 
 /** One pair per object type: `verb` and the type in words, with its article. */
@@ -190,6 +192,8 @@ const READ_TOKENS: Tokens<ReadMember> = {
   FUNCTION_GROUP_TEXT_ELEMENTS:
     'FUNCTION_GROUP_TEXT_ELEMENTS(function_group_name*)',
   CLASS_TEXT_ELEMENTS: 'CLASS_TEXT_ELEMENTS(class_name*)',
+  ENHANCEMENT_IMPLEMENTATION: 'ENHANCEMENT_IMPLEMENTATION(enhancement_name*)',
+  ENHANCEMENT_SPOT: 'ENHANCEMENT_SPOT(enhancement_spot*)',
 };
 
 /** A HandlerGet member with the arguments it takes, as the description names it. */
@@ -233,6 +237,10 @@ function readPairs(member: ReadMember): string[] {
       return ["reads an ABAP Unit run's result"];
     case 'CDS_UNIT_TEST':
       return ["reads a CDS unit test run's result"];
+    case 'ENHANCEMENT_IMPLEMENTATION':
+      return [of('source code')];
+    case 'ENHANCEMENT_SPOT':
+      return [of('metadata')];
     case 'PROGRAM_TEXT_ELEMENTS':
       return ['reads the text elements of a program in its original language'];
     default:

@@ -530,6 +530,14 @@ const GET_PROPERTIES = {
       'Main program for INCLUDE enhancement bindings; omit to use the context SAP provides.',
     ),
   include_name: z.string().optional().describe('Include name.'),
+  enhancement_name: z
+    .string()
+    .optional()
+    .describe('Name of the source-code plug-in implementation.'),
+  enhancement_spot: z
+    .string()
+    .optional()
+    .describe('Name of the enhancement spot.'),
   type_group_name: z
     .string()
     .optional()
@@ -696,7 +704,7 @@ function readPartFor(
   const words = [
     ...(enhancements
       ? [
-          'enhancements (PROGRAM, INCLUDE): the active source-code plug-in bindings, anchors and switch states.',
+          'enhancements (PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP): active plug-in bindings; supports multiple hosts and nested includes.',
         ]
       : []),
     ...(mainPrograms.length > 0
@@ -786,6 +794,8 @@ export const COMPACT_READ_TAKES = takesOf<
     PROGRAM_TEXT_ELEMENTS: ['program_name', 'version'],
     FUNCTION_GROUP_TEXT_ELEMENTS: ['function_group_name', 'version'],
     CLASS_TEXT_ELEMENTS: ['class_name', 'version'],
+    ENHANCEMENT_IMPLEMENTATION: ['enhancement_name'],
+    ENHANCEMENT_SPOT: ['enhancement_spot'],
   },
 });
 
@@ -831,6 +841,41 @@ function getParts<const M extends readonly ReadMember[]>(
   };
 }
 
+/** The shared enhancement reads, with the batch hosts limited by the same
+ * access decision as the single object_type. */
+function enhancementFieldsOf(members: readonly ReadMember[]) {
+  const hosts = members.filter(isEnhancementHost);
+  return {
+    objects: z
+      .array(
+        z.object({
+          object_name: z.string().trim().min(1),
+          object_type: z.enum(hosts),
+        }),
+      )
+      .min(1)
+      .optional()
+      .describe(
+        'Enhancement hosts (part enhancements), used instead of a single object.',
+      ),
+    include_nested: z
+      .boolean()
+      .optional()
+      .describe(
+        'With part enhancements, also read nested program or function group includes.',
+      ),
+    max_includes: z
+      .number()
+      .int()
+      .optional()
+      .describe('Limit the nested enhancement includes to read.'),
+    detailed: z
+      .boolean()
+      .optional()
+      .describe('Include the full Core enhancement fields, including source.'),
+  };
+}
+
 /**
  * HandlerGet's schema when the deny list leaves it names (`members`): it
  * takes `object_type`. The definition's own schema is this one.
@@ -854,6 +899,7 @@ export function compactGetSchemaWithNamesFor<
     ...offeredProperties,
     background: properties.background,
     object_type: properties.object_type,
+    ...enhancementFieldsOf(members),
     part: readPartFor(
       mainPrograms,
       draftTypes,

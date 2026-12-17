@@ -8,6 +8,7 @@ import {
 import { handleGetEnhancementImpl } from '../../handlers/enhancement/readonly/handleGetEnhancementImpl';
 import { handleGetEnhancementSpot } from '../../handlers/enhancement/readonly/handleGetEnhancementSpot';
 import { handleGetEnhancements } from '../../handlers/enhancement/readonly/handleGetEnhancements';
+import { compactGetSchemaFor } from '../../lib/compact/compactSchemas';
 import { schemaOn } from '../../lib/handlers';
 import { assertMatchObject } from '../helpers/assertions';
 
@@ -561,7 +562,7 @@ describe('Compact enhancement bindings', () => {
     assert.equal(result.isError, false);
     assert.equal(connection.calls.length, 3);
     assert.equal(
-      schema.safeParse({ ...input, object_type: 'CLASS' }).success,
+      schema.safeParse({ ...input, object_type: 'TABLE' }).success,
       false,
     );
   });
@@ -583,5 +584,85 @@ describe('Compact enhancement bindings', () => {
     assert.equal(result.isError, true);
     assert.equal(connection.calls.length, 1);
     assert.equal(JSON.parse(text(result)).status, 403);
+  });
+
+  it('reads bindings for class and function group hosts', async () => {
+    const schema = schemaOn(compactGet, 'onprem');
+    for (const object_type of ['CLASS', 'FUNCTION_GROUP'] as const) {
+      const connection = connectionAnswering([
+        [/enhancements\/elements/, { status: 200, data: bindingsXml }],
+      ]);
+      const result = await handleHandlerGet(
+        ctx(connection),
+        schema.parse({
+          part: 'enhancements',
+          object_type,
+          object_name: 'ZHOST',
+        }),
+      );
+      assert.equal(result.isError, false, text(result));
+      assert.equal(connection.calls.length, 1);
+      assertMatchObject(result.structuredContent, {
+        answer: { operation: `${object_type}.enhancements`, kind: 'answer' },
+      });
+    }
+  });
+
+  it('lists hosts through the Core read and limits typed lists under access narrowing', async () => {
+    const schema = schemaOn(compactGet, 'onprem');
+    const args = {
+      part: 'enhancements',
+      objects: [{ object_type: 'CLASS', object_name: 'ZHOST' }],
+      detail: 'full',
+    };
+    const connection = connectionAnswering([
+      [/enhancements\/elements/, { status: 200, data: bindingsXml }],
+    ]);
+    const result = await handleHandlerGet(ctx(connection), schema.parse(args));
+    assert.equal(result.isError, false, text(result));
+    assert.match(text(result), /ZIMPL/);
+    assertMatchObject(result.structuredContent, {
+      answer: { operation: 'enhancements' },
+    });
+    const classOnly = compactGetSchemaFor(['CLASS']);
+    assert.equal(classOnly.safeParse(args).success, true);
+    assert.equal(
+      classOnly.safeParse({
+        ...args,
+        objects: [{ object_type: 'PROGRAM', object_name: 'ZPROG' }],
+      }).success,
+      false,
+    );
+  });
+
+  it('reads named source and spot metadata through the Core endpoints', async () => {
+    const schema = schemaOn(compactGet, 'onprem');
+    const connection = connectionAnswering([
+      [
+        /enhancements\/enhoxhh\/zimpl\/source\/main/,
+        { status: 200, data: 'ENHANCEMENT 1 ZIMPL.' },
+      ],
+      [/enhancements\/enhsxsb\//, { status: 200, data: BADI_SPOT_XML }],
+    ]);
+    const impl = await handleHandlerGet(
+      ctx(connection),
+      schema.parse({
+        object_type: 'ENHANCEMENT_IMPLEMENTATION',
+        enhancement_name: 'ZIMPL',
+      }),
+    );
+    assert.equal(impl.isError, false);
+    assert.equal(json(impl).source_code, 'ENHANCEMENT 1 ZIMPL.');
+    const spot = await handleHandlerGet(
+      ctx(connection),
+      schema.parse({
+        object_type: 'ENHANCEMENT_SPOT',
+        part: 'metadata',
+        enhancement_spot: 'SADT_REST_RFC_APPLICATION',
+      }),
+    );
+    assert.equal(spot.isError, false);
+    assert.equal(json(spot).metadata.type, 'ENHS/XSB');
+    assert.equal(connection.calls.length, 2);
   });
 });

@@ -21,6 +21,8 @@ import { TOOL_DEFINITION as GetObjectDraft } from '../../handlers/common/readonl
 import { TOOL_DEFINITION as GetDataElement } from '../../handlers/data_element/high/handleGetDataElement.js';
 import { TOOL_DEFINITION as GetDdl } from '../../handlers/ddl/high/handleGetDdl.js';
 import { TOOL_DEFINITION as GetDomain } from '../../handlers/domain/high/handleGetDomain.js';
+import { TOOL_DEFINITION as GetEnhancementImpl } from '../../handlers/enhancement/readonly/handleGetEnhancementImpl.js';
+import { TOOL_DEFINITION as GetEnhancementSpot } from '../../handlers/enhancement/readonly/handleGetEnhancementSpot.js';
 import { TOOL_DEFINITION as GetFunctionGroup } from '../../handlers/function_group/high/handleGetFunctionGroup.js';
 import { TOOL_DEFINITION as GetFunctionModule } from '../../handlers/function_module/high/handleGetFunctionModule.js';
 import { TOOL_DEFINITION as GetInclude } from '../../handlers/include/readonly/handleGetInclude.js';
@@ -78,6 +80,8 @@ export const READ_DEFINITIONS = {
   GetDataElement,
   GetDdl,
   GetDomain,
+  GetEnhancementImpl,
+  GetEnhancementSpot,
   GetFunctionGroup,
   GetFunctionModule,
   GetInclude,

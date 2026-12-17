@@ -18,7 +18,7 @@ import {
   WhereUsedSchema,
 } from './listings';
 import { GetObjectOutlineSchema } from './outlines';
-import { answerEnvelope } from './schemas';
+import { answerEnvelope, ErrorArm, RawResponsesArm } from './schemas';
 import { GetClassSchema, GetSourcePartSchema, GetTableSchema } from './sources';
 
 /** Each operation is the actual dispatch route, not the returned ADT type. */
@@ -122,10 +122,14 @@ export function compactGetOutputSchema(
         ),
       );
     if (isEnhancementHost(member)) {
+      const operation = getOperation(member, 'enhancements');
       arms.push(
-        ...operationArms(getOperation(member, 'enhancements'), [
+        ...operationArms(operation, [
           EnhancementBindingsArm,
+          RawResponsesArm.extend({ detail: z.literal('raw') }),
+          ErrorArm,
         ]),
+        unstructured(operation),
       );
     }
     if (member === 'SERVICE_BINDING')
@@ -134,6 +138,15 @@ export function compactGetOutputSchema(
       arms.push(unstructured(getOperation(member, 'main_programs')));
     if (draftTypes.includes(member))
       arms.push(unstructured(getOperation(member, 'draft')));
+  }
+  if (members.some(isEnhancementHost)) {
+    arms.push(
+      ...operationArms('enhancements', [
+        RawResponsesArm.extend({ detail: z.literal('raw') }),
+        ErrorArm,
+      ]),
+      unstructured('enhancements'),
+    );
   }
   if (codes.length > 0) {
     const [listing, raw, error] = NodeStructureSchema.shape.answer.options;

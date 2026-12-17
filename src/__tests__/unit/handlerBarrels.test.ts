@@ -102,7 +102,8 @@ describe("lib's read and write handler barrels", () => {
     // `HandlerSystem` `keyword_documentation` (77). 26.5.12: a feed's
     // listing, for `HandlerDumpList` (78). The compact enhancement binding
     // read adds one read-only handler (79).
-    assert.equal(read.length, 79);
+    // The Core expansion, implementation source and enhancement spot (82).
+    assert.equal(read.length, 82);
     // The write barrel includes TYPE_TO_FAMILY, the activation family map. 15.0.0
     // added the eight unit-test tools per carrier (report, function group,
     // module, CDS run) and the compact facade's run start. 19.0.0 deleted the

@@ -571,6 +571,8 @@ export const COMPACT_ROWS = {
       BEHAVIOR_DEFINITION: 'behavior_definition_name',
       BEHAVIOR_IMPLEMENTATION: 'behavior_implementation_name',
       METADATA_EXTENSION: 'metadata_extension_name',
+      ENHANCEMENT_IMPLEMENTATION: 'enhancement_name',
+      ENHANCEMENT_SPOT: 'enhancement_spot',
     },
     token: readToken,
   }),

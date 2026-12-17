@@ -354,10 +354,10 @@ function hasArgument(tool: ViewTool, property: string): boolean {
   );
 }
 
-/** Whether `tool`'s schema lists `part` in its `part` enum. */
-function offersPart(tool: ViewTool, part: string): boolean {
+/** Whether `tool`'s schema lists `part` in the enum of `field` (`part`, or a link's `compactField`). */
+function offersPart(tool: ViewTool, part: string, field = 'part'): boolean {
   const values = memberOf(
-    memberOf(memberOf(tool.inputSchema, 'properties'), 'part'),
+    memberOf(memberOf(tool.inputSchema, 'properties'), field),
     'enum',
   );
   return Array.isArray(values) && values.includes(part);
@@ -423,11 +423,12 @@ function served(
     const tool = toolsOf(view, caller).get(name);
     if (tool === undefined) return false;
     if (!compact) return true;
-    const { compactValue, compactProperty, compactPart } = link.tool;
+    const { compactValue, compactProperty, compactPart, compactField } =
+      link.tool;
     return (
       (compactValue === undefined || offersValue(tool, compactValue)) &&
       (compactProperty === undefined || hasArgument(tool, compactProperty)) &&
-      (compactPart === undefined || offersPart(tool, compactPart))
+      (compactPart === undefined || offersPart(tool, compactPart, compactField))
     );
   }
   if ('kind' in link) return view.systemKind === link.kind;

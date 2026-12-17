@@ -311,19 +311,31 @@ describe('a step whose tool is gone is removed whole', () => {
     );
     assert.equal(text.includes('index'), false, text);
     assert.equal(text.includes('corpus'), false, text);
-    assert.ok(text.includes("Know the program's structure"), text);
+    assert.ok(text.includes("Know the program's units by name"), text);
     assert.ok(text.includes('`GetIncludesList`'), text);
     // Units read by name, places found by a search in the object (owner,
-    // 2026-12-16): the flow step names the part read and the in-object search.
+    // 2026-12-16); the lists first to learn the names, then the unit reads
+    // by name, the whole reads kept (granular reads, owner 2026-12-17).
     const lines = text.split('\n');
     const structure =
-      lines.find((line) => line.includes("Know the program's structure")) ?? '';
-    assert.ok(structure.includes('by their names'), structure);
-    assert.ok(structure.includes('`GetSourcePart`'), structure);
+      lines.find((line) => line.includes("Know the program's units")) ?? '';
+    for (const name of ['`ListProgramEvents`', '`ListProgramForms`']) {
+      assert.ok(structure.includes(name), structure);
+    }
     const flow = lines.find((line) => line.includes('Follow the flow')) ?? '';
     assert.ok(flow.includes('by its name'), flow);
-    assert.ok(flow.includes('`GetSourcePart`'), flow);
-    assert.ok(flow.includes('`SearchSource`'), flow);
+    for (const name of [
+      '`GetEventBody`',
+      '`GetFormBody`',
+      '`ListClassMethods`',
+      '`GetMethodBody`',
+      '`GetSourcePart`',
+      '`SearchSource`',
+      '`GetProgram`',
+      '`GetInclude`',
+    ]) {
+      assert.ok(flow.includes(name), `${name}\n${flow}`);
+    }
   });
 });
 

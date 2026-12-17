@@ -21,7 +21,7 @@ import { scriptLibraryProvider } from '../../../script-library/src/provider';
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
 import { guidesProvider } from '../index';
 import { type Link, type Links, renderPage } from '../pages';
-import { TRANSPORTS } from '../pageTools';
+import { LIST_EVENTS, LIST_FORMS, TRANSPORTS } from '../pageTools';
 import { PAGE_RENDERINGS } from './fixtures/pageRenderings';
 import { compactSet, TOOL_SETS, viewOf } from './views';
 
@@ -56,17 +56,27 @@ function served(view: ProviderView, link: Link): boolean {
 
 /** A view's tools, `HandlerGet`'s `part` enum without `contents`. */
 function withoutContents(view: ProviderView): ProviderView {
+  return withoutValue(view, 'HandlerGet', 'part', 'contents');
+}
+
+/** A view's tools, `name`'s `field` enum without `value`. */
+function withoutValue(
+  view: ProviderView,
+  name: string,
+  field: string,
+  value: string,
+): ProviderView {
   const cut = (tool: ViewTool): ViewTool => {
-    if (tool.name !== 'HandlerGet') return tool;
+    if (tool.name !== name) return tool;
     const schema = structuredClone(tool.inputSchema);
-    const part = Reflect.get(Reflect.get(Object(schema), 'properties'), 'part');
+    const part = Reflect.get(Reflect.get(Object(schema), 'properties'), field);
     const values = Reflect.get(Object(part), 'enum');
-    assert.ok(Array.isArray(values), 'HandlerGet lists its parts');
-    assert.ok(values.includes('contents'));
+    assert.ok(Array.isArray(values), `${name} lists its ${field} values`);
+    assert.ok(values.includes(value));
     Reflect.set(
       Object(part),
       'enum',
-      values.filter((value) => value !== 'contents'),
+      values.filter((each) => each !== value),
     );
     return {
       name: tool.name,
@@ -125,6 +135,37 @@ describe('the prompt links', () => {
       }),
       true,
     );
+  });
+
+  it('compactField: a granular read is served where that field’s enum lists its value, named with the field (granular reads, 2026-12-17)', async () => {
+    const compact = await viewOf(compactSet);
+    assert.equal(served(compact, LIST_EVENTS), true);
+    const step = renderPage(linksOf(compact), {
+      name: 'probe',
+      title: 'Probe',
+      summary: 'A page naming one link.',
+      requires: [],
+      steps: [{ text: 'A step.', see: [LIST_EVENTS] }],
+    });
+    assert.ok(
+      step?.includes('`HandlerGetPartial` `PROGRAM` list `EVENTS`'),
+      step,
+    );
+    // Its value cut from the list enum, the program type still offered: the
+    // link is gone; the program's other list stays.
+    const cut = withoutValue(compact, 'HandlerGetPartial', 'list', 'EVENTS');
+    assert.equal(served(cut, LIST_EVENTS), false);
+    assert.equal(served(cut, LIST_FORMS), true);
+    // Without the program type the list is not offered: neither is the link.
+    const noProgram = await viewOf(compactSet, {
+      denied: ['HandlerGetPartial.PROGRAM'],
+    });
+    assert.equal(served(noProgram, LIST_EVENTS), false);
+    // Core names its own tool.
+    const core = await viewOf(fullToolSet);
+    assert.equal(served(core, LIST_EVENTS), true);
+    const denied = await viewOf(fullToolSet, { denied: ['ListProgramEvents'] });
+    assert.equal(served(denied, LIST_EVENTS), false);
   });
 
   it('{ caller, link }: the model’s tools for the model, a script’s for a script', async () => {

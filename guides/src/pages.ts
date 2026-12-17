@@ -33,7 +33,8 @@ export type SetText =
  * `compactProperty`, only where its schema has that argument
  * (`HandlerGetData`'s `sql_query`, gone where `sql` is denied); with
  * `compactPart`, only where its schema's `part` enum lists that part
- * (`HandlerGet` `PACKAGE` with `contents`).
+ * (`HandlerGet` `PACKAGE` with `contents`) — or, with `compactField`, that
+ * field's enum (`HandlerGetPartial` `PROGRAM` with `list` `EVENTS`).
  */
 export interface ToolNames {
   readonly core?: string;
@@ -41,6 +42,8 @@ export interface ToolNames {
   readonly compactValue?: string;
   readonly compactProperty?: string;
   readonly compactPart?: string;
+  /** The field whose enum lists `compactPart`; absent, `part`. */
+  readonly compactField?: string;
 }
 
 /** What a page links to. */
@@ -140,8 +143,8 @@ function scriptGroup(path: string): string {
  * with its value on compact (`HandlerSystem` `where_used`) —, where served:
  * in `caller`'s tools (the model's or a script's; absent, either), its
  * registered schema offering the value, the argument and the part asked
- * for; a part is named after the value (`HandlerGet` `PACKAGE` part
- * `contents`).
+ * for; a part is named after the value with its field (`HandlerGet`
+ * `PACKAGE` part `contents`, `HandlerGetPartial` `PROGRAM` list `EVENTS`).
  */
 export function servedTool(
   view: ProviderView,
@@ -154,6 +157,7 @@ export function servedTool(
   const value = compact ? names.compactValue : undefined;
   const property = compact ? names.compactProperty : undefined;
   const part = compact ? names.compactPart : undefined;
+  const field = names.compactField ?? 'part';
   const tools = [
     caller === 'script' ? undefined : view.modelTools.get(name),
     caller === 'model' ? undefined : view.scriptTools.get(name),
@@ -163,12 +167,12 @@ export function servedTool(
       tool !== undefined &&
       (value === undefined || offersValue(tool, value)) &&
       (property === undefined || hasProperty(tool.inputSchema, property)) &&
-      (part === undefined || enumOf(tool.inputSchema, 'part').includes(part)),
+      (part === undefined || enumOf(tool.inputSchema, field).includes(part)),
   );
   if (!offered) return undefined;
   const named =
     value === undefined ? `\`${name}\`` : `\`${name}\` \`${value}\``;
-  return part === undefined ? named : `${named} part \`${part}\``;
+  return part === undefined ? named : `${named} ${field} \`${part}\``;
 }
 
 /** How `link` is named on this server; `undefined` where it is not served. */

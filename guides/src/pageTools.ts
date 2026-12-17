@@ -184,6 +184,103 @@ export const SOURCE_PARTS: readonly Link[] = [
   INCLUDE_PART,
   FUNCTION_MODULE_PART,
 ];
+/**
+ * A granular read: on core its own tool, on compact `HandlerGetPartial` on
+ * `type` with `list` or `read` set to `value`, named as
+ * `` `HandlerGetPartial` `PROGRAM` list `EVENTS` ``.
+ */
+function unit(
+  core: string,
+  type: string,
+  field: 'list' | 'read',
+  value: string,
+): { readonly tool: ToolNames } {
+  return {
+    tool: {
+      core,
+      compact: 'HandlerGetPartial',
+      compactValue: type,
+      compactPart: value,
+      compactField: field,
+    },
+  };
+}
+
+/** A class's own methods by name, with the lines of their definition and implementation. */
+export const LIST_CLASS_METHODS = unit(
+  'ListClassMethods',
+  'CLASS',
+  'list',
+  'METHODS',
+);
+/** A class's definition alone. */
+export const CLASS_DEFINITION = unit(
+  'GetClassDefinition',
+  'CLASS',
+  'read',
+  'CLASS_DEFINITION',
+);
+/** One method's declaration. */
+export const METHOD_SIGNATURE = unit(
+  'GetMethodSignature',
+  'CLASS',
+  'read',
+  'METHOD_DEFINITION',
+);
+/** One method's implementation. */
+export const METHOD_BODY = unit(
+  'GetMethodBody',
+  'CLASS',
+  'read',
+  'METHOD_BODY',
+);
+/** A program's event blocks by name, with their include and lines. */
+export const LIST_EVENTS = unit(
+  'ListProgramEvents',
+  'PROGRAM',
+  'list',
+  'EVENTS',
+);
+/** A program's forms by name, with their include and lines. */
+export const LIST_FORMS = unit('ListProgramForms', 'PROGRAM', 'list', 'FORMS');
+/** A program's main source, its includes unexpanded. */
+export const PROGRAM_MAIN = unit(
+  'GetProgramMain',
+  'PROGRAM',
+  'read',
+  'MAIN_PROGRAM',
+);
+/** One event block. */
+export const EVENT_BODY = unit('GetEventBody', 'PROGRAM', 'read', 'EVENT_BODY');
+/** One form. */
+export const FORM_BODY = unit('GetFormBody', 'PROGRAM', 'read', 'FORM_BODY');
+/** A function module's parameters. */
+export const FUNCTION_MODULE_SIGNATURE = unit(
+  'GetFunctionModuleSignature',
+  'FUNCTION_MODULE',
+  'read',
+  'FUNCTION_MODULE_SIGNATURE',
+);
+/** A function module's source. */
+export const FUNCTION_MODULE_BODY = unit(
+  'GetFunctionModuleBody',
+  'FUNCTION_MODULE',
+  'read',
+  'FUNCTION_MODULE_BODY',
+);
+/** The lists that name a class's methods and a program's events and forms. */
+export const UNIT_LISTS: readonly Link[] = [
+  LIST_CLASS_METHODS,
+  LIST_EVENTS,
+  LIST_FORMS,
+];
+/** The reads of one method, event, form or function module by its name. */
+export const UNIT_READS: readonly Link[] = [
+  METHOD_BODY,
+  EVENT_BODY,
+  FORM_BODY,
+  FUNCTION_MODULE_BODY,
+];
 export const READ_PROGRAM = tool('GetProgram', 'HandlerGet', 'PROGRAM');
 export const READ_INCLUDE = tool('GetInclude', 'HandlerGet', 'INCLUDE');
 export const READ_CLASS = tool('GetClass', 'HandlerGet', 'CLASS');

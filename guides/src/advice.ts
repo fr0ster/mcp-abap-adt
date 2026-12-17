@@ -20,12 +20,18 @@
  * - `RuntimeListFeeds` and `HandlerDumpList` serve dumps, system messages
  *   and SAP Gateway errors; the compact activation takes a list.
  *
+ * - the granular reads list a class's own methods (`CLAS/OM`) and a
+ *   program's events and forms by name with their include and lines, no
+ *   source, and read one unit by name, its range in the include's
+ *   numbering; a local class's methods (`CLAS/OLD`) are neither listed nor
+ *   read by them.
+ *
  * A line names other tools only through `names`: it is shown only where
  * every one of them is served (and, with `property`, where the tool's
  * schema has that argument); a library script only through `scripts`: it
  * is shown only where the library beside the guides serves each. A key
  * `<group>:<tool>` holds advice for one group only and wins over the
- * tool's own.
+ * tool's own where it is shown; where it is not, the tool's own is.
  */
 
 /** One advice line. */
@@ -39,6 +45,15 @@ export interface Advice {
   readonly values?: readonly string[];
   /** Library scripts the line names, `<group>/<name>`: shown only where the library serves each. */
   readonly scripts?: readonly string[];
+  /**
+   * Values of other fields than the dispatch fields the line names
+   * (`HandlerGetPartial`'s `read` and `list`): shown only where the
+   * schema's enum of each field lists each of its values.
+   */
+  readonly fieldValues?: readonly {
+    readonly field: string;
+    readonly values: readonly string[];
+  }[];
 }
 
 const WHOLE_UPDATE: Advice = {
@@ -49,6 +64,12 @@ const WHOLE_UPDATE: Advice = {
 const WHOLE_BESIDE_PARTIAL: Advice = {
   text: 'Answers an object’s whole source, or its document where it has no source, as large as it; `start_line` and `end_line` answer those lines of a source alone, part `size` its size alone; `HandlerGetPartial` answers a source’s structure or chosen parts.',
   names: ['HandlerGetPartial'],
+};
+
+/** The partial read: its views and its part reads, on every group that lists it. */
+const PARTIAL: Advice = {
+  text: 'Answers an object’s structure or chosen parts, several in one call: view `kinds` the counts of its elements by type and include, small whatever the object’s size; view `index` the elements’ names and addresses, growing with their number; view `parts` the elements with their interfaces and short refs — for a large program, even narrowed by element type, a large share of its source; a part read each part as large as its own source, by its address — its type and name, a form `PROG/PU` — with no structure read first. A function module takes no view: its source or a range of it.',
+  property: 'view',
 };
 
 const ASYNC_TEST_RUN: Advice = {
@@ -83,12 +104,53 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
     property: 'start_line',
   },
   GetObjectOutline: {
-    text: 'Answers an object’s structure, by view: `kinds` the counts of its elements by type and include, small whatever the object’s size; the default outline the elements it defines, growing with their number; `parts` the chosen elements with their interfaces, refs and the addresses `GetSourcePart` reads — for a large program, even narrowed by element type, a large share of its source. A view answers terse at every `detail`; `medium` on the default outline answers it whole.',
+    text: 'Answers an object’s structure, by view: `kinds` the counts of its elements by type and include, small whatever the object’s size; the default outline the elements it defines, growing with their number; `parts` the chosen elements with their interfaces, short refs and the addresses `GetSourcePart` reads — for a large program, even narrowed by element type, a large share of its source. A class’s own methods and a program’s events and forms are also listed by name with their lines alone, small. A view answers terse at every `detail`; `medium` on the default outline answers it whole.',
     names: ['GetSourcePart'],
     property: 'view',
   },
   GetSourcePart: {
-    text: 'Answers the named parts alone, each as large as its own source. A form, method or module is read by its name — the address is its type and name — with no structure read first; name every part a step needs in one call.',
+    text: 'Answers the named parts alone, each as large as its own source. A form, method or module is read by its name — the address is its type and name — with no structure read first; name every part a step needs in one call. A local class’s method is addressed with its class as `scope`.',
+  },
+  // Core: the granular reads.
+  ListClassMethods: {
+    text: 'Answers the class’s own methods by name with the lines of their declaration and implementation, no source: small. Its local classes’ methods are not listed: the outline names them, `GetSourcePart` reads them by address.',
+    names: ['GetObjectOutline', 'GetSourcePart'],
+  },
+  GetClassDefinition: {
+    text: 'Answers the definition part alone, no method implementation: as large as that part; `start_line` and `end_line` answer those lines alone.',
+    property: 'start_line',
+  },
+  GetMethodSignature: {
+    text: 'Answers one method’s declaration alone, from the class itself: a few lines.',
+  },
+  GetMethodBody: {
+    text: 'Answers one method of the class itself, METHOD to ENDMETHOD: as large as it; `start_line` and `end_line`, in the include’s lines as the method list gives them, answer those lines alone.',
+    property: 'start_line',
+  },
+  GetProgramMain: {
+    text: 'Answers the main source alone, its includes read on their own: as large as it; `start_line` and `end_line` answer those lines alone.',
+    property: 'start_line',
+  },
+  ListProgramEvents: {
+    text: 'Answers the event blocks by name with their include and first and last line, no source: small, a line per block; a name repeated in one include carries its occurrence.',
+  },
+  ListProgramForms: {
+    text: 'Answers the forms by name with their include and first and last line, no source: small, a line per form.',
+  },
+  GetEventBody: {
+    text: 'Answers one event block alone: as large as it; a name the list shows in several includes is read with its include, a repeated one with its occurrence; `start_line` and `end_line`, in the include’s lines, answer those lines alone.',
+    property: 'start_line',
+  },
+  GetFormBody: {
+    text: 'Answers one form alone: as large as it; `start_line` and `end_line`, in the include’s lines, answer those lines alone.',
+    property: 'start_line',
+  },
+  GetFunctionModuleSignature: {
+    text: 'Answers the module’s FUNCTION statement with its parameters alone, no body: small.',
+  },
+  GetFunctionModuleBody: {
+    text: 'Answers one module’s source, its signature included: as large as it; `start_line` and `end_line`, in the include’s lines, answer those lines alone.',
+    property: 'start_line',
   },
   GetIncludesList: {
     text: 'Answers the include names alone, no source: small.',
@@ -196,9 +258,35 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
   'class-interface:HandlerGet': WHOLE_BESIDE_PARTIAL,
   'program-include:HandlerGet': WHOLE_BESIDE_PARTIAL,
   'function:HandlerGet': WHOLE_BESIDE_PARTIAL,
-  HandlerGetPartial: {
-    text: 'Answers an object’s structure or chosen parts, several in one call: view `kinds` the counts of its elements by type and include, small whatever the object’s size; view `index` the elements’ names and addresses, growing with their number; view `parts` the elements with their interfaces — for a large program, even narrowed by element type, a large share of its source; a part read each part as large as its own source, by its address — its type and name, a form `PROG/PU` — with no structure read first. A function module takes no view: its source or a range of it.',
+  HandlerGetPartial: PARTIAL,
+  'class-interface:HandlerGetPartial': {
+    text: `${PARTIAL.text} \`list\` \`METHODS\` answers the class’s own methods by name with the lines of their definition and implementation, no source: small. \`read\` answers one unit alone, as large as it: \`CLASS_DEFINITION\` the definition part; with \`name\`, \`METHOD_DEFINITION\` a method’s declaration, \`METHOD_BODY\` its implementation, a range of it in the include’s lines the list gives. A local class’s methods are not listed: the index view names them, and a part read takes their address, their class as \`scope\`.`,
     property: 'view',
+    fieldValues: [
+      { field: 'list', values: ['METHODS'] },
+      {
+        field: 'read',
+        values: ['CLASS_DEFINITION', 'METHOD_DEFINITION', 'METHOD_BODY'],
+      },
+    ],
+  },
+  'program-include:HandlerGetPartial': {
+    text: `${PARTIAL.text} \`list\` \`EVENTS\` or \`FORMS\` answers a program’s event blocks or forms by name with their include and first and last line, no source: small. \`read\` answers one unit alone, as large as it: \`MAIN_PROGRAM\` the main source, its includes read on their own; with \`name\`, \`EVENT_BODY\` an event block — with \`include\` for a name the list shows in several includes, \`occurrence\` for one repeated in an include —, \`FORM_BODY\` a form; a range of it in the include’s lines the list gives.`,
+    property: 'view',
+    fieldValues: [
+      { field: 'list', values: ['EVENTS', 'FORMS'] },
+      { field: 'read', values: ['MAIN_PROGRAM', 'EVENT_BODY', 'FORM_BODY'] },
+    ],
+  },
+  'function:HandlerGetPartial': {
+    text: `${PARTIAL.text} \`read\` \`FUNCTION_MODULE_SIGNATURE\` answers a module’s FUNCTION statement with its parameters alone, no body: small; \`FUNCTION_MODULE_BODY\` its source, its signature included, as large as it, a range of it in the include’s lines; on a \`FUNCTION_GROUP\` the module is named by \`name\`.`,
+    property: 'view',
+    fieldValues: [
+      {
+        field: 'read',
+        values: ['FUNCTION_MODULE_SIGNATURE', 'FUNCTION_MODULE_BODY'],
+      },
+    ],
   },
   HandlerUpdate: {
     text: 'Replaces the whole source: for a change to one method or range, `HandlerUpdatePartial` sends less.',

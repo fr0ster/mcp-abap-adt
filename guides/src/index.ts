@@ -11,6 +11,7 @@
  */
 export {
   COMPACT_EXAMPLES,
+  COMPACT_UNIT_EXAMPLES,
   type Example,
   type ExampleValue,
 } from './compactExamples.js';

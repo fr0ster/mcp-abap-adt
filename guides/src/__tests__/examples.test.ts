@@ -20,7 +20,7 @@ import {
 } from '../../../src/lib/handlers/interfaces';
 import { noConnectionContext } from '../../../src/lib/handlers/registry/expositionRegistry';
 import { ResourceHandlersGroup } from '../../../src/lib/resources/group';
-import { COMPACT_EXAMPLES } from '../compactExamples';
+import { COMPACT_EXAMPLES, COMPACT_UNIT_EXAMPLES } from '../compactExamples';
 import { GUIDE_PREFIX, guidesProvider } from '../index';
 import { DISPATCH_FIELDS, enumOf } from '../render';
 import { compactSet, viewOf } from './views';
@@ -53,7 +53,10 @@ const VARIANTS = ['onprem', 'cloud'] as const;
 describe('the compact examples', () => {
   it('pass the registered schema of their tool, on each variant offering their route', () => {
     const tools = definitions();
-    for (const [tool, examples] of Object.entries(COMPACT_EXAMPLES)) {
+    for (const [tool, examples] of [
+      ...Object.entries(COMPACT_EXAMPLES),
+      ...Object.entries(COMPACT_UNIT_EXAMPLES),
+    ]) {
       const definition = tools.get(tool);
       assert.ok(definition !== undefined, `${tool} is a compact tool`);
       for (const example of examples) {

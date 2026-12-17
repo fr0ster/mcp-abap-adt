@@ -14,9 +14,10 @@ import {
   uriRunnable,
   type ViewTool,
 } from '@mcp-abap-adt/lib/embeddable';
-import { TOOL_ADVICE } from './advice.js';
+import { type Advice, TOOL_ADVICE } from './advice.js';
 import {
   COMPACT_EXAMPLES,
+  COMPACT_UNIT_EXAMPLES,
   type Example,
   type ExampleValue,
 } from './compactExamples.js';
@@ -147,9 +148,10 @@ export function scriptServed(
 
 /**
  * The advice line of `tool` in `group` (`TOOL_ADVICE`): the group's own
- * where there is one; `undefined` where there is none, where a tool it
- * names is not served, where `library` does not serve a script it names,
- * or where the tool's schema lacks the argument it speaks of.
+ * where it is shown, else the tool's own; `undefined` where neither is.
+ * A line is not shown where a tool it names is not served, where `library`
+ * does not serve a script it names, where the tool's schema lacks the
+ * argument it speaks of, or where it does not offer a value it names.
  */
 export function adviceOf(
   view: ProviderView,
@@ -157,42 +159,57 @@ export function adviceOf(
   tool: string,
   library: ResourceProvider | undefined,
 ): string | undefined {
-  const advice = TOOL_ADVICE[`${group}:${tool}`] ?? TOOL_ADVICE[tool];
-  if (advice === undefined) return undefined;
+  for (const advice of [TOOL_ADVICE[`${group}:${tool}`], TOOL_ADVICE[tool]]) {
+    if (advice !== undefined && shown(view, tool, advice, library)) {
+      return advice.text;
+    }
+  }
+  return undefined;
+}
+
+/** Whether `advice` of `tool` is shown in `view`: everything it names is served. */
+function shown(
+  view: ProviderView,
+  tool: string,
+  advice: Advice,
+  library: ResourceProvider | undefined,
+): boolean {
   if (!(advice.names ?? []).every((name) => served(view, name))) {
-    return undefined;
+    return false;
   }
   if (
     !(advice.scripts ?? []).every((path) => scriptServed(view, library, path))
   ) {
-    return undefined;
+    return false;
   }
-  const { property, values } = advice;
   const schemas = [view.modelTools.get(tool), view.scriptTools.get(tool)];
+  const offers = (field: string, value: string) =>
+    schemas.some(
+      (each) =>
+        each !== undefined && enumOf(each.inputSchema, field).includes(value),
+    );
+  const { property, values } = advice;
   if (
     values !== undefined &&
     !values.every((value) =>
-      schemas.some(
-        (each) =>
-          each !== undefined &&
-          DISPATCH_FIELDS.some((field) =>
-            enumOf(each.inputSchema, field).includes(value),
-          ),
-      ),
+      DISPATCH_FIELDS.some((field) => offers(field, value)),
     )
   ) {
-    return undefined;
+    return false;
   }
-  if (property !== undefined) {
-    if (
-      !schemas.some(
-        (each) => each !== undefined && hasProperty(each.inputSchema, property),
-      )
-    ) {
-      return undefined;
-    }
+  if (
+    !(advice.fieldValues ?? []).every(({ field, values: listed }) =>
+      listed.every((value) => offers(field, value)),
+    )
+  ) {
+    return false;
   }
-  return advice.text;
+  return (
+    property === undefined ||
+    schemas.some(
+      (each) => each !== undefined && hasProperty(each.inputSchema, property),
+    )
+  );
 }
 
 /** How a core hint lists one tool: an advice or call line, or its name alone. */
@@ -330,6 +347,21 @@ function exampleOf(
   values: ReadonlyMap<string, readonly string[]>,
   byUri: boolean,
 ): string | undefined {
+  return examplesOf(COMPACT_EXAMPLES[name] ?? [], tool, values, byUri)[0];
+}
+
+/**
+ * The examples of `table` for one caller, as a call writes their
+ * arguments: each whose route is among `values`, whose arguments the
+ * registered schema has, and that runs a script by URI only where the
+ * caller may.
+ */
+function examplesOf(
+  table: readonly Example[],
+  tool: ViewTool,
+  values: ReadonlyMap<string, readonly string[]>,
+  byUri: boolean,
+): string[] {
   const routed = (example: Example) =>
     DISPATCH_FIELDS.every((field) => {
       if (enumOf(tool.inputSchema, field).length === 0) return true;
@@ -341,15 +373,26 @@ function exampleOf(
     });
   // Every argument must be one the registered schema has: a schema that
   // lost a route's arguments (the SQL read alone) takes none of its examples.
+  // And a value of a field with an enum must be one it lists (a narrowed
+  // `HandlerGetPartial` lists no `read` of a type it no longer serves).
   const fits = (example: Example) =>
-    Object.keys(example).every((key) => hasProperty(tool.inputSchema, key));
-  const example = (COMPACT_EXAMPLES[name] ?? []).find(
-    (each) => routed(each) && fits(each) && (byUri || !runsByUri(each)),
-  );
-  if (example === undefined) return undefined;
-  return argumentList(
-    Object.entries(example).map(([key, value]) => `${key}: ${written(value)}`),
-  );
+    Object.entries(example).every(([key, value]) => {
+      if (!hasProperty(tool.inputSchema, key)) return false;
+      const listed = enumOf(tool.inputSchema, key);
+      return (
+        listed.length === 0 ||
+        (typeof value === 'string' && listed.includes(value))
+      );
+    });
+  return table
+    .filter((each) => routed(each) && fits(each) && (byUri || !runsByUri(each)))
+    .map((example) =>
+      argumentList(
+        Object.entries(example).map(
+          ([key, value]) => `${key}: ${written(value)}`,
+        ),
+      ),
+    );
 }
 
 /**
@@ -408,6 +451,14 @@ export function compactEntry(
     );
     if (example !== undefined) {
       lines.push(`- Example: \`${name}(${example})\``);
+    }
+    for (const unit of examplesOf(
+      COMPACT_UNIT_EXAMPLES[name] ?? [],
+      left.model,
+      left.modelValues,
+      uriRunnable(view, 'model'),
+    )) {
+      lines.push(`- By name: \`${name}(${unit})\``);
     }
   } else if (left.script !== undefined) {
     const scriptValues = [...left.scriptValues].map(([field, values]) =>

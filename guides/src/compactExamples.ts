@@ -121,3 +121,52 @@ export const COMPACT_EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
   HandlerLeftoverSessionList: [{}],
   HandlerLeftoverSessionLogoff: [{ handle: '<handle>' }],
 };
+
+/**
+ * The reads of one unit by name and the lists of names (`read`, `list`),
+ * shown in a compact hint beside its tool's example, each whose route the
+ * caller's registered schema offers (`examples.test.ts` runs each through
+ * the schema as the table above). A range is in the include's lines, as
+ * the list gives them.
+ */
+export const COMPACT_UNIT_EXAMPLES: Readonly<
+  Record<string, readonly Example[]>
+> = {
+  HandlerGetPartial: [
+    { object_type: 'CLASS', object_name: 'ZCL_DEMO', list: 'METHODS' },
+    {
+      object_type: 'CLASS',
+      object_name: 'ZCL_DEMO',
+      read: 'METHOD_BODY',
+      name: 'RUN',
+    },
+    { object_type: 'PROGRAM', object_name: 'ZDEMO', list: 'EVENTS' },
+    {
+      object_type: 'PROGRAM',
+      object_name: 'ZDEMO',
+      read: 'EVENT_BODY',
+      name: 'START-OF-SELECTION',
+      include: '<the include the list names it under>',
+    },
+    {
+      object_type: 'PROGRAM',
+      object_name: 'ZDEMO',
+      read: 'FORM_BODY',
+      name: 'CALC',
+      start_line: 120,
+      end_line: 160,
+    },
+    {
+      object_type: 'FUNCTION_MODULE',
+      object_name: 'Z_DEMO',
+      function_group_name: 'ZDEMO',
+      read: 'FUNCTION_MODULE_SIGNATURE',
+    },
+    {
+      object_type: 'FUNCTION_GROUP',
+      object_name: 'ZDEMO',
+      read: 'FUNCTION_MODULE_BODY',
+      name: 'Z_DEMO',
+    },
+  ],
+};

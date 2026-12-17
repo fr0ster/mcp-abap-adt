@@ -299,3 +299,142 @@ describe('a chain of library scripts in one script', () => {
     assert.ok(open.includes(`\`${GUIDE_PREFIX}scripts\``), open);
   });
 });
+
+describe('the granular reads (owner, 2026-12-17)', () => {
+  const alone = guidesProvider();
+  /** The use cases that read source, by URI under the guide prefix. */
+  const READING = [
+    'usecase/analytics/explain-report',
+    'usecase/analytics/change-impact',
+    'usecase/analytics/find-usages',
+    'usecase/analytics/document-development',
+    'usecase/development/change-activate',
+    'usecase/support/debug',
+    'usecase/support/dump-analysis',
+    'usecase/support/trace-profile',
+  ];
+  /** Those whose steps learn names from the lists first. */
+  const LISTING = READING.filter(
+    (name) =>
+      !name.endsWith('dump-analysis') && !name.endsWith('trace-profile'),
+  );
+
+  it('the use cases name the unit reads by name, and the lists where a step learns names — core', async () => {
+    const view = await viewOf(fullToolSet);
+    for (const name of READING) {
+      const text = textOf(alone, view, name);
+      for (const tool of [
+        '`GetMethodBody`',
+        '`GetFormBody`',
+        '`GetEventBody`',
+      ]) {
+        assert.ok(text.includes(tool), `${name}: ${tool}\n${text}`);
+      }
+      // A unit no list names stays read by its address.
+      assert.ok(text.includes('`GetSourcePart`'), `${name}\n${text}`);
+      if (LISTING.includes(name)) {
+        for (const list of [
+          '`ListClassMethods`',
+          '`ListProgramEvents`',
+          '`ListProgramForms`',
+        ]) {
+          if (name.endsWith('explain-report') && list === '`ListClassMethods`')
+            continue;
+          assert.ok(text.includes(list), `${name}: ${list}\n${text}`);
+        }
+      }
+    }
+  });
+
+  it('the use cases name HandlerGetPartial with its read and list values — compact', async () => {
+    const view = await viewOf(compactSet);
+    for (const name of READING) {
+      const text = textOf(alone, view, name);
+      assert.ok(
+        text.includes('`HandlerGetPartial` `PROGRAM` read `EVENT_BODY`'),
+        `${name}\n${text}`,
+      );
+      assert.ok(
+        text.includes('`HandlerGetPartial` `CLASS` read `METHOD_BODY`'),
+        `${name}\n${text}`,
+      );
+      if (LISTING.includes(name)) {
+        assert.ok(
+          text.includes('`HandlerGetPartial` `PROGRAM` list `EVENTS`'),
+          `${name}\n${text}`,
+        );
+      }
+    }
+  });
+
+  it('whole reads stay named where a step needs the whole object', async () => {
+    const view = await viewOf(fullToolSet);
+    const explain = textOf(alone, view, 'usecase/analytics/explain-report');
+    for (const tool of [
+      '`GetProgram`',
+      '`GetInclude`',
+      '`GetFunctionModule`',
+    ]) {
+      assert.ok(explain.includes(tool), `${tool}\n${explain}`);
+    }
+    const change = textOf(alone, view, 'usecase/development/change-activate');
+    for (const tool of ['`GetClass`', '`GetProgram`', '`GetFunctionModule`']) {
+      assert.ok(change.includes(tool), `${tool}\n${change}`);
+    }
+  });
+
+  it('the hints say what each granular read answers and how large, and where a local class’s methods are read', async () => {
+    const view = await viewOf(fullToolSet);
+    const lineOf = (text: string, tool: string) =>
+      text.split('\n').find((line) => line.startsWith(`- **${tool}** — `)) ??
+      '';
+    const classHint = textOf(alone, view, 'tools/class-interface');
+    const methods = lineOf(classHint, 'ListClassMethods');
+    assert.ok(methods.includes('no source: small'), methods);
+    assert.ok(methods.includes('local classes’ methods'), methods);
+    assert.ok(lineOf(classHint, 'GetMethodBody').includes('as large as it'));
+    const program = textOf(alone, view, 'tools/program-include');
+    for (const tool of ['ListProgramEvents', 'ListProgramForms']) {
+      assert.ok(lineOf(program, tool).includes('no source: small'), tool);
+    }
+    for (const tool of ['GetEventBody', 'GetFormBody', 'GetProgramMain']) {
+      assert.ok(lineOf(program, tool).includes('as large as it'), tool);
+    }
+    const outline = lineOf(program, 'GetObjectOutline');
+    assert.ok(outline.includes('short refs'), outline);
+    assert.ok(outline.includes('listed by name'), outline);
+    const fn = textOf(alone, view, 'tools/function');
+    assert.ok(
+      lineOf(fn, 'GetFunctionModuleSignature').includes('small'),
+      'signature',
+    );
+  });
+
+  it('compact hints show the read and list values with examples; a group’s advice falls back to the tool’s own where its values are cut', async () => {
+    const view = await viewOf(compactSet);
+    const classHint = textOf(alone, view, 'tools/class-interface');
+    assert.ok(classHint.includes('`list` `METHODS`'), classHint);
+    assert.ok(classHint.includes('their class as `scope`'), classHint);
+    assert.ok(
+      classHint.includes(
+        "- By name: `HandlerGetPartial({ object_type: 'CLASS', object_name: 'ZCL_DEMO', list: 'METHODS' })`",
+      ),
+      classHint,
+    );
+    const program = textOf(alone, view, 'tools/program-include');
+    assert.ok(
+      program.includes("include: '<the include the list names it under>'"),
+    );
+    assert.ok(program.includes('start_line: 120, end_line: 160'), program);
+    // The class type denied: the class's reads are gone, the interface's
+    // partial read keeps the tool's own advice and no class example.
+    const noClass = await viewOf(compactSet, {
+      denied: ['HandlerGetPartial.CLASS'],
+    });
+    const narrowed = textOf(alone, noClass, 'tools/class-interface');
+    assert.ok(narrowed.includes('### HandlerGetPartial'), narrowed);
+    assert.ok(narrowed.includes('view `kinds`'), narrowed);
+    assert.equal(narrowed.includes('`METHOD_BODY`'), false, narrowed);
+    assert.equal(narrowed.includes("list: 'METHODS'"), false, narrowed);
+  });
+});

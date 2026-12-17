@@ -515,7 +515,7 @@ export const USE_CASES: readonly UseCase[] = [
         see: [UPDATE_CLASS_TESTS, LOCK_CLASS, ACTIVATE_GROUP],
       },
       {
-        text: 'Run the class, program or function module tests relevant to the change. If the run returns a test run ID, read its result by that ID.',
+        text: 'Run the unit tests of what you changed and of its users, using the runner for each class, program or function module. If the run returns a test run ID, read its result by that ID.',
         needs: [UNIT_TEST, UNIT_TEST_RESULT],
         see: [PROGRAM_UNIT_TEST, FUNCTION_MODULE_UNIT_TEST, UNIT_TEST_STATUS],
       },
@@ -553,7 +553,7 @@ export const USE_CASES: readonly UseCase[] = [
       },
       {
         text: {
-          core: 'Create the behavior definition for the root CDS entity and write its source with `activate: false` on both calls. Create the behavior implementation class, then write its main source with `FOR BEHAVIOR OF` to bind it to the definition.',
+          core: 'Create the behavior definition for the root CDS entity, then update the definition to write its source. Set `activate: false` when creating and when updating the behavior definition. Create the behavior implementation class, then write its main source with `FOR BEHAVIOR OF` to bind it to the definition.',
           compact:
             'Validate and create the behavior definition for the root CDS entity. Lock it, write its source and unlock it. Validate and create the behavior implementation class. Lock the pool as a class, write its main source as a class with `FOR BEHAVIOR OF` to bind it to the definition, then unlock it.',
         },

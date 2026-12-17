@@ -105,7 +105,7 @@ export const WORKAROUNDS: readonly Page[] = [
         needs: [TABLE_FIELDS],
       },
       {
-        text: 'Activate it, run it and read its console output. The class runs as your user, with that user’s authority to change and commit data.',
+        text: 'Activate it, run it and read its console output.',
         needs: [ACTIVATE_CLASS, RUN_CLASS],
       },
       {
@@ -122,6 +122,10 @@ export const WORKAROUNDS: readonly Page[] = [
         needs: [RUN_SCRIPT],
         unless: [DELETE_CLASS],
         inScript: true,
+      },
+      {
+        text: 'Mind what it does: the class runs as your user and its database changes and commits are real.',
+        facts: true,
       },
     ],
   },
@@ -156,7 +160,7 @@ export const WORKAROUNDS: readonly Page[] = [
     requires: [HELPER_CLASS],
     steps: [
       {
-        text: 'Use a helper class to call the function module that computes the customizing value. On a cloud system, use the business configuration apps for settings managed there.',
+        text: 'This guide is for customizing values standard logic computes: call the function module from a helper class instead of rebuilding its logic from the customizing tables.',
         needs: [HELPER_CLASS],
         see: [{ hint: 'ddic' }],
       },
@@ -171,6 +175,10 @@ export const WORKAROUNDS: readonly Page[] = [
       {
         text: "Amounts in another currency at the system's exchange rates, with CONVERT_TO_LOCAL_CURRENCY.",
         needs: [HELPER_CLASS],
+      },
+      {
+        text: 'A cloud system has no SPRO: its configuration is in business configuration apps, not here.',
+        facts: true,
       },
     ],
   },
@@ -273,7 +281,11 @@ export const WORKAROUNDS: readonly Page[] = [
     requires: [HELPER_CLASS],
     steps: [
       {
-        text: "The version tools read the history ADT serves. On premise they list a data element's and a domain's versions; SAP refuses those versions' content, and a package's too. A view, a message class and text elements have no version list there. A class enhancement has no history of its own there: on premise the version tools answer, for object_type enhancement, the version lists of its two program includes (…E the declarations and hooks, …EIMP the method bodies), and read each version with object_type include. SAP keeps only the active form of those includes, so the enhancement's own older versions, and an enhancement of another subtype, are read here.",
+        text: "On premise ADT lists a data element's and a domain's versions; SAP refuses those versions' content, and a package's too. A view, a message class and text elements have no version list there. A class enhancement has no history of its own there. Its two program includes hold the declarations and hooks (…E) and the method bodies (…EIMP). SAP keeps only the active form of those includes, so the enhancement's own older versions, and an enhancement of another subtype, are read here.",
+        facts: true,
+      },
+      {
+        text: 'Use the version tools for the history ADT serves. For `object_type: enhancement`, they list the versions of the two includes on premise. Read a listed version with `object_type: include`.',
         needs: [VERSIONS, VERSION_SOURCE, { kind: 'onprem' }],
       },
       {
@@ -303,8 +315,7 @@ export const WORKAROUNDS: readonly Page[] = [
     requires: [HELPER_CLASS],
     steps: [
       {
-        text: 'Locate the enhancement object (ENHO, subtype XH) using the package inventory, where-used or object search. Its source is in program includes named after it, padded with = to 30 characters: …E (declarations and hooks), …EIMP (method bodies) and one …EMnnn per method it adds.',
-        needs: [{ anyOf: [PACKAGE_CONTENTS, WHERE_USED, SEARCH_OBJECT] }],
+        text: "ADT does not read a class enhancement's code. Its object (ENHO, subtype XH) is listed by the package, the where-used list and the object search, and its object properties answer; a read of the object itself fails (500, or 406 for every content type), it serves no source, and the enhancement list of the class answers none (measured on premise, 2026-12-16). Its code is in program includes named after it, padded with = to 30 characters: …E (its declarations and hooks), …EIMP (its method bodies) and one …EMnnn per method it adds.",
         see: [PACKAGE_CONTENTS, WHERE_USED, SEARCH_OBJECT],
       },
       {

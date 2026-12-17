@@ -77,6 +77,8 @@ export interface Step {
   readonly text: SetText;
   /** A step that organizes evidence already collected for the answer. */
   readonly output?: true;
+  /** A step that states facts and needs no tool call. */
+  readonly facts?: true;
   /** Shown on this set only. */
   readonly only?: ProviderSetKind;
   /** Each must be served, else the step is left out; each is named after the text. */

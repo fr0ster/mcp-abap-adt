@@ -191,6 +191,7 @@ export function profileOf(
   ]);
   // Both long reads and code runs advertise the parameter that returns a
   // background run_handle. An instance without a store serves no result tools.
+  // Compact dispatch values of each tool with `background` all accept it today.
   const resultTools = BACKGROUND_RESULT_TOOLS[family].filter(grantable);
   if (
     resultTools.length > 0 &&

@@ -90,10 +90,10 @@ const DIRECT_SETS = [
 ];
 
 describe('use-case routes under their shipped profiles', () => {
-  it('every use-case and workaround step has a link or is marked as output', () => {
+  it('every use-case and workaround step has a link or is marked as output or facts', () => {
     for (const page of [...USE_CASES, ...WORKAROUNDS]) {
       for (const step of page.steps) {
-        if (step.output === true) continue;
+        if (step.output === true || step.facts === true) continue;
         assert.ok(
           (step.needs?.length ?? 0) + (step.see?.length ?? 0) > 0,
           `${page.name}: ${JSON.stringify(step.text)}`,
@@ -194,6 +194,75 @@ describe('use-case routes under their shipped profiles', () => {
     }
   });
 
+  it('grants the named tool routes that close the profile gaps on core and compact', async () => {
+    const gaps = {
+      'development/create-rap': {
+        core: ['UpdateClass'],
+        compact: ['HandlerLock.CLASS', 'HandlerUpdate.CLASS'],
+      },
+      'analytics/understand-development': {
+        core: [
+          'GetClass',
+          'GetInterface',
+          'GetDdl',
+          'GetBehaviorDefinition',
+          'ListClassMethods',
+          'GetMethodBody',
+          'GetServiceBinding',
+          'GetServiceDefinition',
+        ],
+        compact: [
+          'HandlerGet.CLASS',
+          'HandlerGet.INTERFACE',
+          'HandlerGet.DDL',
+          'HandlerGet.BEHAVIOR_DEFINITION',
+          'HandlerGetPartial.CLASS',
+          'HandlerGet.SERVICE_BINDING',
+          'HandlerGet.SERVICE_DEFINITION',
+        ],
+      },
+      'analytics/change-impact': {
+        core: [
+          'GetTransport',
+          'ReadTransportObjects',
+          'SearchObject',
+          'GetPackageContents',
+          'GetObjectVersions',
+          'GetObjectVersionSource',
+        ],
+        // Transport metadata and objects share a value. Compact has no version tools.
+        compact: [
+          'HandlerGet.TRANSPORT',
+          'HandlerSystem.search_object',
+          'HandlerGet.PACKAGE',
+        ],
+      },
+      'development/run-code': {
+        core: ['RuntimeGetDumpById'],
+        compact: ['HandlerDumpView'],
+      },
+      'support/trace-profile': {
+        core: ['RuntimeGetProfilerTraceData'],
+        compact: ['HandlerProfileView'],
+      },
+    };
+    for (const { set } of DIRECT_SETS) {
+      const view = await viewOf(set);
+      const profiles = shippedProfiles(view);
+      const family = view.setKind === 'compact' ? 'compact' : 'core';
+      for (const [name, routes] of Object.entries(gaps)) {
+        const profile = profiles.get(name);
+        assert.ok(profile, `${family}: ${name}`);
+        for (const grant of routes[family]) {
+          assert.ok(
+            profile.allow.includes(grant),
+            `${family} ${name}: ${grant}`,
+          );
+        }
+      }
+    }
+  });
+
   it('every profile that can start a background run exposes its result tools', async () => {
     for (const { set, results } of DIRECT_SETS) {
       const view = setProviderView(
@@ -208,6 +277,7 @@ describe('use-case routes under their shipped profiles', () => {
           systemType: 'onprem',
         },
       );
+      // The known run-only page and no-store views below also check the result without relying on this predicate.
       const startsRun = (grant: string): boolean => {
         const [name] = grant.split('.');
         const tool = name === undefined ? undefined : view.modelTools.get(name);

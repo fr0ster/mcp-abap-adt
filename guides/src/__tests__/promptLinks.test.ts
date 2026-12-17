@@ -204,6 +204,30 @@ describe('the prompt links', () => {
     assert.equal(served(view, { caller: 'script', link }), false);
   });
 
+  it('version-history keeps the ADT limits visible when its direct tool route is unavailable', async () => {
+    const provider = guidesProvider();
+    const uri = 'mcp-abap://guide/workaround/version-history';
+    for (const [set, systemType, direct] of [
+      [fullToolSet, 'onprem', true],
+      [fullToolSet, 'cloud', false],
+      [compactSet, 'onprem', false],
+      [compactSet, 'cloud', false],
+      [tinyToolSet, 'onprem', true],
+      [tinyToolSet, 'cloud', false],
+    ] as const) {
+      const view = await viewOf(set, { systemType });
+      const label = `${view.setKind} ${systemType}`;
+      const text = provider.read(uri, view)?.text;
+      assert.ok(text, label);
+      assert.ok(text.includes("SAP refuses those versions' content"), label);
+      assert.ok(
+        text.includes('SAP keeps only the active form of those includes'),
+        label,
+      );
+      assert.equal(text.includes('`GetObjectVersionSource`'), direct, label);
+    }
+  });
+
   it('a guide page states no caller: every page of every set renders as before', async () => {
     const library = scriptLibraryProvider();
     const seen: Record<string, string> = {};

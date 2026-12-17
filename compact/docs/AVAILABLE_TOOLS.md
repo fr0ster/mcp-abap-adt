@@ -125,7 +125,7 @@ per request.
 
 **Half:** `@mcp-abap-adt/compact-readonly-entries`
 
-**Description:** [read-only] Reads the structure of a class (CLAS): its interfaces (INTF), attributes, methods, events, types, macros and local classes, reads chosen methods and other elements of a class (CLAS), reads the structure of an interface (INTF): its types, attributes, methods and events, reads chosen elements of an interface (INTF), reads the structure of a program (PROG): its includes (PROG), data, types, forms, events, local classes, macros and screens, reads chosen forms and other elements of a program (PROG), reads the structure of the program (PROG) or function group (FUGR) an include (PROG) belongs to, reads chosen elements of an include (PROG), reads the structure of a function group (FUGR): its function modules (FUGR), includes (PROG), data, forms, dialog modules and screens, reads chosen elements of a function group (FUGR), reads the source code of a function module (FUGR) or a chosen range of it.
+**Description:** [read-only] Reads the structure of a class (CLAS): its interfaces (INTF), attributes, methods, events, types, macros and local classes, reads chosen methods and other elements of a class (CLAS), lists the methods of a class (CLAS) and reads its definition or one method by name, reads the structure of an interface (INTF): its types, attributes, methods and events, reads chosen elements of an interface (INTF), reads the structure of a program (PROG): its includes (PROG), data, types, forms, events, local classes, macros and screens, reads chosen forms and other elements of a program (PROG), lists the events or forms of a program (PROG) and reads its main source or one event or form by name, reads the structure of the program (PROG) or function group (FUGR) an include (PROG) belongs to, reads chosen elements of an include (PROG), reads the structure of a function group (FUGR): its function modules (FUGR), includes (PROG), data, forms, dialog modules and screens, reads chosen elements of a function group (FUGR), reads the source code of a function module (FUGR) or a chosen range of it, reads the parameter interface (INTF) of a function module (FUGR).
 
 **Available in:** cloud, onprem
 
@@ -144,6 +144,10 @@ per request.
 - `view` — Outline view. Without a filter or page size, defaults to kinds (counts by type and include). With a filter or page size, defaults to index (element names and source addresses or refs where available). Parts includes element interfaces.
 - `limit` — Maximum number of elements in an index page.
 - `offset` — Zero-based index offset. Requires limit. Use next_offset from the previous page with the same filters.
+- `read` — One unit by name instead of targets: CLASS_DEFINITION of a CLASS; METHOD_DEFINITION of a CLASS; METHOD_BODY of a CLASS; MAIN_PROGRAM of a PROGRAM; EVENT_BODY of a PROGRAM; FORM_BODY of a PROGRAM; FUNCTION_MODULE_SIGNATURE of a FUNCTION_MODULE or FUNCTION_GROUP with name the module; FUNCTION_MODULE_BODY of a FUNCTION_MODULE or FUNCTION_GROUP with name the module. With it start_line and end_line are include lines, as list gives them.
+- `name` — With read METHOD_DEFINITION, METHOD_BODY, EVENT_BODY, FORM_BODY, FUNCTION_MODULE_SIGNATURE, FUNCTION_MODULE_BODY: the unit's name.
+- `occurrence` — With an event read: which block of a repeated event name in its include, from 1, as list gives it.
+- `list` — Unit names with their include and first and last line: METHODS of a CLASS; EVENTS of a PROGRAM; FORMS of a PROGRAM.
 
 ### HandlerSystem
 

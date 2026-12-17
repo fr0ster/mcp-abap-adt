@@ -40,6 +40,36 @@ anything is sent (`not_served_on_legacy`).
    `end_line` (counted from the element's first line) answer a range inside
    it.
 
+## By name: the granular reads
+
+When the unit is known by name, a list of names and then one unit is the
+smallest route (26.6.0). Each list answers names grouped by include, each
+with its first and last line — no `ref`, no address, no interface text, a
+few hundred bytes for a large report:
+
+- `ListClassMethods` — each method once, the lines of its declaration and of
+  its implementation (from the class's outline alone);
+- `ListProgramEvents` — each event block, a repeated name with its
+  `occurrence`; `ListProgramForms` — each form.
+
+Each unit read answers as `GetSourcePart` answers one part (its include,
+lines, `source_hash` and `etag`, so `UpdateSourcePart` can follow), and an
+unknown name answers `not_found`: `GetClassDefinition`,
+`GetMethodSignature`, `GetMethodBody`; `GetProgramMain` (the main source as
+SAP holds it, its `INCLUDE` statements unexpanded); `GetEventBody` (with
+`occurrence`, and `include` for a name in several includes), `GetFormBody`;
+`GetFunctionModuleSignature` (the `FUNCTION` statement and its interface
+comment), `GetFunctionModuleBody`. A unit read takes `start_line` and
+`end_line` in the include's numbering — the lines the list gave — inside the
+unit, so a long event block is read in pieces; a range outside it answers
+`range_outside`.
+
+On compact, `HandlerGetPartial` serves the same: `read` (`CLASS_DEFINITION`,
+`METHOD_DEFINITION`, `METHOD_BODY`, `MAIN_PROGRAM`, `EVENT_BODY`,
+`FORM_BODY`, `FUNCTION_MODULE_SIGNATURE`, `FUNCTION_MODULE_BODY`) with
+`name`, and `list` (`METHODS`, `EVENTS`, `FORMS`), each answering what its
+core tool answers.
+
 ## Compact tools
 
 Use `HandlerGet` for the whole source or its size. Use `HandlerGetPartial`
@@ -216,9 +246,12 @@ UpdateSourcePart { "object_type": "CLAS/OC", "object_name": "ZCL_REPORT",
 - **`version: "inactive"`** changes one's own unactivated change. The answer's
   `source_hash` is of the inactive text read back after the write, so a second
   change chains on it with `version: "inactive"` and no read between.
-- A `ref` from `GetObjectOutline` belongs to the version it was read at: after
-  a change that moved lines, read the outline again at that version (or
-  activate first) before reading a part by an older `ref`; an older one answers
+- A `ref` from `GetObjectOutline` is short — the element's place in the
+  outline and a check of what stands there — and belongs to the version it was
+  read at: `GetSourcePart` reads the outline at that version to find the
+  element. After a change that added or removed elements, or moved lines, read
+  the outline again (or activate first) before reading a part by an older
+  `ref`; one whose element changed answers `not_found`, one whose element moved
   `start_mismatch`.
 
 ### What SAP keeps

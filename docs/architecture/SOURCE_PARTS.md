@@ -442,7 +442,8 @@ The limitations of `expand`, and its note on cycles beside them, are in the anal
 "Limitations of `expand`", and hold here unchanged.
 
 **Cost.** A crossing target costs `part`'s requests and then `expand`'s, since `expand` repeats the
-outline and source reads for an address target. A `ref` target reads no outline.
+outline and source reads for an address target. An analyzer `ref` target reads no outline; a
+short ref reads the outline (§ the server's short ref).
 
 **A partial update** (`UpdateSourcePart`, compact `HandlerUpdatePartial`) calls no analyzer: its
 requests are the lock, the base read(s), the write, the read back and the unlock of §7.3.
@@ -509,8 +510,20 @@ address, all of them are marked informational with `duplicate_address`, listed w
 address, and refused as parts naming the address; the short form never resolves to them. Their
 lines are still reachable as a line range of the include, read by the include's own tool.
 
-**The outline's link (`ref`).** In the `parts` view each readable element also carries `ref`: an
-opaque string that holds its address and the SAP link it was located by (the block position of a
+**The server's short ref (26.6.0).** What the `parts` and index views answer as an element's
+`ref` is the server's, not the analyzer's: `<index>.<check>` — the element's place in the
+outline the server read and the first 8 hex digits of a SHA-256 of its identity (type, name,
+scope, include, side, occurrence; `src/lib/sourceParts/shortRefs.ts`). It repeats neither the
+address the answer states beside it nor an event's handler list, which made up 55 % of a large
+report's parts view (measured 2026-12-17). `GetSourcePart` reads a short ref against the outline
+at the call's version — one outline read, handed to `part`, kept by the read buffer — and hands
+the analyzer the element's full address (a local method before its resolution: its type, name,
+scope and side); an element whose identity changed, or an index past the outline, is `not_found`.
+Any other `ref` is the analyzer's (an earlier answer's) and goes to the analyzer as described
+next.
+
+**The outline's link (the analyzer's `ref`).** The analyzer's outline gives each readable element
+a `ref`: an opaque string that holds its address and the SAP link it was located by (the block position of a
 class or an interface, the navigation fragment of a program element). `GetSourcePart` takes
 `ref` in place of an address, and then read no outline for a part read:
 the analyzer navigates the link (programs) or takes the position (classes), and reads the

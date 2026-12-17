@@ -5,7 +5,7 @@ Generated from the tool definitions the server builds (not from docs).
 Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there — taken from `fullReadOnlyToolSet`, the set the read-only binaries use. `mcp-abap-adt-http-ro` serves them without `ListLeftoverSessions`, which is stdio's only, with what its [Streamable HTTP section](#streamable-http-binaries) adds. Nothing here changes the system: no high, run, debugger, leftover-session logoff or resume tool; the background-run tools serve the long reads called with `background: true`; without it a long read answers its result in the call. The read envelopes are served here (`CreateReadEnvelope`, `ExecuteReadEnvelope`, `DiscardReadEnvelope`, `ListReadEnvelopes`, [BATCH_MODE.md](BATCH_MODE.md#envelopes-in-the-core-binaries)); compact batch mode (`HandlerBatch`) is the compact binaries'. `mcp-abap-adt` serves these and more: [all tools](AVAILABLE_TOOLS.md).
 
 - Level: Read-Only
-- Total tools: 148
+- Total tools: 159
 
 ## Structured answers
 
@@ -163,6 +163,17 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
     - [GetServiceDefinition](#getservicedefinition-read-only-service-definition)
   - [Source](#read-only-source)
     - [GetSourcePart](#getsourcepart-read-only-source)
+    - [GetClassDefinition](#getclassdefinition-read-only-source)
+    - [ListClassMethods](#listclassmethods-read-only-source)
+    - [GetMethodSignature](#getmethodsignature-read-only-source)
+    - [GetMethodBody](#getmethodbody-read-only-source)
+    - [GetProgramMain](#getprogrammain-read-only-source)
+    - [ListProgramEvents](#listprogramevents-read-only-source)
+    - [ListProgramForms](#listprogramforms-read-only-source)
+    - [GetEventBody](#geteventbody-read-only-source)
+    - [GetFormBody](#getformbody-read-only-source)
+    - [GetFunctionModuleSignature](#getfunctionmodulesignature-read-only-source)
+    - [GetFunctionModuleBody](#getfunctionmodulebody-read-only-source)
   - [Structure](#read-only-structure)
     - [GetStructuresList](#getstructureslist-read-only-structure)
     - [GetDdicFields](#getddicfields-read-only-structure)
@@ -1830,6 +1841,158 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 ---
 
+<a id="getclassdefinition-read-only-source"></a>
+#### GetClassDefinition (Read-Only / Source)
+**Description:** [read-only] Reads the definition of a class (CLAS): its sections and declarations.
+
+**Source:** `src/handlers/source/readonly/handleGetClassDefinition.ts`
+
+**Parameters:**
+- `class_name` (string, required) - Class name.
+- `end_line` (integer, optional) - Inclusive last include line to read, inside the unit.
+- `start_line` (integer, optional) - First include line to read, inside the unit; the list gives the unit's lines.
+- `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
+
+---
+
+<a id="listclassmethods-read-only-source"></a>
+#### ListClassMethods (Read-Only / Source)
+**Description:** [read-only] Lists the methods of a class (CLAS) and where each is declared and implemented.
+
+**Source:** `src/handlers/source/readonly/handleListClassMethods.ts`
+
+**Parameters:**
+- `class_name` (string, required) - Class name.
+- `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
+
+---
+
+<a id="getmethodsignature-read-only-source"></a>
+#### GetMethodSignature (Read-Only / Source)
+**Description:** [read-only] Reads the declaration of one method of a class (CLAS): its parameters and exceptions.
+
+**Source:** `src/handlers/source/readonly/handleGetMethodSignature.ts`
+
+**Parameters:**
+- `class_name` (string, required) - Class name.
+- `method_name` (string, required) - Method name, as the method list gives it.
+- `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
+
+---
+
+<a id="getmethodbody-read-only-source"></a>
+#### GetMethodBody (Read-Only / Source)
+**Description:** [read-only] Reads the implementation of one method of a class (CLAS).
+
+**Source:** `src/handlers/source/readonly/handleGetMethodBody.ts`
+
+**Parameters:**
+- `class_name` (string, required) - Class name.
+- `end_line` (integer, optional) - Inclusive last include line to read, inside the unit.
+- `method_name` (string, required) - Method name, as the method list gives it.
+- `start_line` (integer, optional) - First include line to read, inside the unit; the list gives the unit's lines.
+- `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
+
+---
+
+<a id="getprogrammain-read-only-source"></a>
+#### GetProgramMain (Read-Only / Source)
+**Description:** [read-only] Reads the main source of a program (PROG) as stored, its INCLUDE statements unexpanded.
+
+**Source:** `src/handlers/source/readonly/handleGetProgramMain.ts`
+
+**Parameters:**
+- `end_line` (integer, optional) - Inclusive last include line to read, inside the unit.
+- `program_name` (string, required) - Program name.
+- `start_line` (integer, optional) - First include line to read, inside the unit; the list gives the unit's lines.
+- `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
+
+---
+
+<a id="listprogramevents-read-only-source"></a>
+#### ListProgramEvents (Read-Only / Source)
+**Description:** [read-only] Lists the event blocks of a program (PROG) and the includes (PROG) that hold them.
+
+**Source:** `src/handlers/source/readonly/handleListProgramEvents.ts`
+
+**Parameters:**
+- `program_name` (string, required) - Program name.
+- `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
+
+---
+
+<a id="listprogramforms-read-only-source"></a>
+#### ListProgramForms (Read-Only / Source)
+**Description:** [read-only] Lists the forms of a program (PROG) and the includes (PROG) that hold them.
+
+**Source:** `src/handlers/source/readonly/handleListProgramForms.ts`
+
+**Parameters:**
+- `program_name` (string, required) - Program name.
+- `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
+
+---
+
+<a id="geteventbody-read-only-source"></a>
+#### GetEventBody (Read-Only / Source)
+**Description:** [read-only] Reads one event block of a program (PROG).
+
+**Source:** `src/handlers/source/readonly/handleGetEventBody.ts`
+
+**Parameters:**
+- `end_line` (integer, optional) - Inclusive last include line to read, inside the unit.
+- `event_name` (string, required) - Event name as the event list gives it.
+- `include` (string, optional) - The include the event list names, for an event name found in several includes.
+- `occurrence` (integer, optional) - Which block of a repeated event name in its include, from 1, as the event list gives it.
+- `program_name` (string, required) - Program name.
+- `start_line` (integer, optional) - First include line to read, inside the unit; the list gives the unit's lines.
+- `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
+
+---
+
+<a id="getformbody-read-only-source"></a>
+#### GetFormBody (Read-Only / Source)
+**Description:** [read-only] Reads one form of a program (PROG).
+
+**Source:** `src/handlers/source/readonly/handleGetFormBody.ts`
+
+**Parameters:**
+- `end_line` (integer, optional) - Inclusive last include line to read, inside the unit.
+- `form_name` (string, required) - Form name.
+- `program_name` (string, required) - Program name.
+- `start_line` (integer, optional) - First include line to read, inside the unit; the list gives the unit's lines.
+- `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
+
+---
+
+<a id="getfunctionmodulesignature-read-only-source"></a>
+#### GetFunctionModuleSignature (Read-Only / Source)
+**Description:** [read-only] Reads the parameter interface (INTF) of a function module (FUGR).
+
+**Source:** `src/handlers/source/readonly/handleGetFunctionModuleSignature.ts`
+
+**Parameters:**
+- `function_group_name` (string, optional) - Its function group; without it, the group the repository search names.
+- `function_module_name` (string, required) - Function module name.
+- `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
+
+---
+
+<a id="getfunctionmodulebody-read-only-source"></a>
+#### GetFunctionModuleBody (Read-Only / Source)
+**Description:** [read-only] Reads the source of one function module (FUGR).
+
+**Source:** `src/handlers/source/readonly/handleGetFunctionModuleBody.ts`
+
+**Parameters:**
+- `end_line` (integer, optional) - Inclusive last include line to read, inside the unit.
+- `function_group_name` (string, optional) - Its function group; without it, the group the repository search names.
+- `function_module_name` (string, required) - Function module name.
+- `start_line` (integer, optional) - First include line to read, inside the unit; the list gives the unit's lines.
+- `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
+
+---
+
 <a id="read-only-structure"></a>
 ### Read-Only / Structure
 
@@ -2520,4 +2683,4 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 ---
 
-*Last updated: 2026-12-16*
+*Last updated: 2026-12-17*

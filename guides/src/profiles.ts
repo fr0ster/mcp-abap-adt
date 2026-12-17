@@ -19,6 +19,7 @@ import {
 } from './pages.js';
 import { PROMPT_ROWS, type PromptRow, promptName } from './prompts.js';
 import { GUIDE_PREFIX, linksOf } from './provider.js';
+import { hasProperty } from './render.js';
 import { USE_CASES, type UseCase } from './useCases.js';
 import { WORKAROUNDS } from './workarounds.js';
 
@@ -52,6 +53,15 @@ const HOUSE_TOOLS: readonly string[] = [
 const SCRIPT_TOOLS: Readonly<Record<'core' | 'compact', readonly string[]>> = {
   core: ['RunScript', 'GetScriptRun', 'StopScript'],
   compact: ['HandlerScriptRun', 'HandlerScriptGet', 'HandlerScriptStop'],
+};
+
+const BACKGROUND_RESULT_TOOLS = {
+  core: ['GetBackgroundRun', 'ListBackgroundRuns', 'DiscardBackgroundRun'],
+  compact: [
+    'HandlerBackgroundRunGet',
+    'HandlerBackgroundRunList',
+    'HandlerBackgroundRunDiscard',
+  ],
 };
 
 const LIBRARY_PREFIX = 'mcp-abap://library/';
@@ -179,6 +189,18 @@ export function profileOf(
     ...runTools,
     ...pageTools,
   ]);
+  // Both long reads and code runs advertise the parameter that returns a
+  // background run_handle. An instance without a store serves no result tools.
+  const resultTools = BACKGROUND_RESULT_TOOLS[family].filter(grantable);
+  if (
+    resultTools.length > 0 &&
+    [...allow].some((grant) => {
+      const tool = view.modelTools.get(toolName(grant));
+      return tool !== undefined && hasProperty(tool.inputSchema, 'background');
+    })
+  ) {
+    for (const name of resultTools) allow.add(name);
+  }
   // A whole tool grant already includes its values.
   return {
     allow: [...allow].filter((grant) => {

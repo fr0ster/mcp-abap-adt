@@ -387,15 +387,24 @@ describe('prerequisites', () => {
   it('RAP: activation and publication are separate steps', async () => {
     for (const view of [await core(), await compact()]) {
       const text = textOf(view, 'usecase/development/create-rap');
-      assert.ok(text.includes('Activation does not publish'), text);
-      assert.ok(
-        text.includes(
+      const lines = text.split('\n');
+      const activate = lines.findIndex((line) =>
+        line.includes(
           view.setKind === 'compact'
-            ? '`HandlerUpdate` `SERVICE_BINDING`'
-            : '`UpdateServiceBinding`',
+            ? '`HandlerActivate` `SERVICE_BINDING`'
+            : '`ActivateServiceBinding`',
         ),
-        text,
       );
+      const publish = lines.findIndex(
+        (line) =>
+          line.includes('`published`') &&
+          line.includes(
+            view.setKind === 'compact'
+              ? '`HandlerUpdate` `SERVICE_BINDING`'
+              : '`UpdateServiceBinding`',
+          ),
+      );
+      assert.ok(activate >= 0 && publish > activate, text);
     }
   });
 });

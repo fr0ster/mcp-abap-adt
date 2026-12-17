@@ -14,6 +14,7 @@ import {
   type ToolSet,
   tinyHttpToolSet,
   tinyToolSet,
+  toolProfileOf,
 } from '@mcp-abap-adt/lib/tool-set';
 import { scriptLibraryProvider } from '../../../script-library/src/provider';
 import { repositoryRoot } from '../../../src/__tests__/helpers/repoRoot';
@@ -27,7 +28,11 @@ import {
   USE_CASES,
   WORKAROUNDS,
 } from '../index';
+import { type Link, servedTool, setText, stepLine } from '../pages';
+import { RUN_CLASS } from '../pageTools';
 import { profileOf } from '../profiles';
+import { linksOf } from '../provider';
+import { hasProperty } from '../render';
 import { SHIPPED_PROFILES } from './fixtures/shippedProfiles';
 import { compactSet, viewOf } from './views';
 
@@ -45,6 +50,253 @@ const SETS: ReadonlyArray<readonly [string, ToolSet]> = [
 
 /** The guide tools: the server registers them beside the set where guide providers are. */
 const GUIDE_TOOLS = ['ReadGuide', 'FindGuide', 'FindTool'];
+
+/** Tool identifiers in the prose itself, including inside code examples. */
+function identifiers(text: string): readonly string[] {
+  const words: string[] = [];
+  let word = '';
+  for (const char of text) {
+    if (
+      (char >= 'A' && char <= 'Z') ||
+      (char >= 'a' && char <= 'z') ||
+      (char >= '0' && char <= '9') ||
+      char === '_'
+    ) {
+      word += char;
+    } else if (word !== '') {
+      words.push(word);
+      word = '';
+    }
+  }
+  if (word !== '') words.push(word);
+  return words;
+}
+
+const DIRECT_SETS = [
+  {
+    set: fullToolSet,
+    run: 'RunScript',
+    results: ['GetBackgroundRun', 'ListBackgroundRuns', 'DiscardBackgroundRun'],
+  },
+  {
+    set: compactSet,
+    run: 'HandlerScriptRun',
+    results: [
+      'HandlerBackgroundRunGet',
+      'HandlerBackgroundRunList',
+      'HandlerBackgroundRunDiscard',
+    ],
+  },
+];
+
+describe('use-case routes under their shipped profiles', () => {
+  it('every use-case and workaround step has a link or is marked as output', () => {
+    for (const page of [...USE_CASES, ...WORKAROUNDS]) {
+      for (const step of page.steps) {
+        if (step.output === true) continue;
+        assert.ok(
+          (step.needs?.length ?? 0) + (step.see?.length ?? 0) > 0,
+          `${page.name}: ${JSON.stringify(step.text)}`,
+        );
+      }
+    }
+  });
+
+  it('each visible step uses tools and compact values the profile grants', async () => {
+    const catalogs = await Promise.all(
+      DIRECT_SETS.map(async ({ set }) => viewOf(set, { backgroundRuns: true })),
+    );
+    const names = new Set([
+      ...GUIDE_TOOLS,
+      ...catalogs.flatMap((view) => [...view.modelTools.keys()]),
+    ]);
+    for (const [index, { set, run }] of DIRECT_SETS.entries()) {
+      const view = catalogs[index];
+      assert.ok(view);
+      for (const scripts of [library, undefined]) {
+        const links = linksOf(view, scripts);
+        const profiles = shippedProfiles(view, scripts);
+        for (const page of USE_CASES) {
+          const id = `${page.group}/${page.name}`;
+          const profile = profiles.get(id);
+          assert.ok(profile, id);
+          const restricted = await viewOf(set, {
+            backgroundRuns: true,
+            profile: toolProfileOf(id, profile, () => id),
+          });
+          const granted = (name: string, value?: string): boolean =>
+            profile.allow.includes(name) ||
+            (value !== undefined && profile.allow.includes(`${name}.${value}`));
+          const visited = new Set<string>();
+          const walk = (
+            route: typeof page | (typeof WORKAROUNDS)[number],
+          ): void => {
+            if (visited.has(route.name)) return;
+            visited.add(route.name);
+            for (const step of route.steps) {
+              // A narrowed launch can expose fallbacks that the full set hides.
+              const rendered = stepLine(links, { ...step, unless: [] });
+              if (rendered === undefined) continue;
+              const label = `${view.setKind} ${id} via ${route.name}: ${rendered}`;
+              const check = (link: Link): void => {
+                if ('tool' in link) {
+                  const named = servedTool(view, link.tool, 'model');
+                  if (named === undefined || !rendered.includes(named)) return;
+                  const compact = view.setKind === 'compact';
+                  const name = compact ? link.tool.compact : link.tool.core;
+                  assert.ok(name);
+                  if (!GUIDE_TOOLS.includes(name)) {
+                    assert.ok(
+                      servedTool(restricted, link.tool, 'model'),
+                      label,
+                    );
+                  }
+                  assert.ok(
+                    granted(name, compact ? link.tool.compactValue : undefined),
+                    label,
+                  );
+                } else if ('workaround' in link) {
+                  if (!links.workaround(link.workaround)) return;
+                  const target = WORKAROUNDS.find(
+                    ({ name }) => name === link.workaround,
+                  );
+                  assert.ok(target, label);
+                  walk(target);
+                } else if ('script' in link || 'scriptsGuide' in link) {
+                  if (
+                    rendered.includes('`mcp-abap://library/') ||
+                    rendered.includes('`mcp-abap://guide/scripts`')
+                  ) {
+                    assert.ok(granted(run), label);
+                  }
+                }
+              };
+              for (const link of [...(step.needs ?? []), ...(step.see ?? [])])
+                check(link);
+              if (step.inScript === true) assert.ok(granted(run), label);
+              for (const name of identifiers(
+                setText(step.text, view.setKind),
+              )) {
+                if (names.has(name)) {
+                  assert.ok(
+                    profile.allow.some(
+                      (grant) => grant === name || grant.startsWith(`${name}.`),
+                    ),
+                    `${label}: ${name}`,
+                  );
+                }
+              }
+            }
+          };
+          walk(page);
+        }
+      }
+    }
+  });
+
+  it('every profile that can start a background run exposes its result tools', async () => {
+    for (const { set, results } of DIRECT_SETS) {
+      const view = setProviderView(
+        set,
+        'stdio',
+        { dataTools: true },
+        {
+          resourceTools: true,
+          scriptRuns: true,
+          sessionKeys: 16,
+          nestingDepth: 1,
+          systemType: 'onprem',
+        },
+      );
+      const startsRun = (grant: string): boolean => {
+        const [name] = grant.split('.');
+        const tool = name === undefined ? undefined : view.modelTools.get(name);
+        return (
+          tool !== undefined && hasProperty(tool.inputSchema, 'background')
+        );
+      };
+      for (const [name, profile] of shippedProfiles(view, library)) {
+        const expected = profile.allow.some(startsRun) ? results : [];
+        assert.deepEqual(
+          results.filter((tool) => profile.allow.includes(tool)),
+          expected,
+          name,
+        );
+      }
+      const codeOnly = profileOf(view, {
+        name: 'class-run',
+        group: 'development',
+        title: 'Run a class',
+        summary: 'Run a class.',
+        requires: [],
+        steps: [{ text: 'Run the class.', needs: [RUN_CLASS] }],
+      });
+      assert.ok(codeOnly);
+      assert.deepEqual(
+        results.filter((tool) => codeOnly.allow.includes(tool)),
+        results,
+      );
+      for (const [name, profile] of shippedProfiles(
+        await viewOf(set),
+        library,
+      )) {
+        assert.deepEqual(
+          results.filter((tool) => profile.allow.includes(tool)),
+          [],
+          name,
+        );
+      }
+    }
+  });
+
+  it('change-activate can create and check the object types it covers', async () => {
+    const name = 'development/change-activate';
+    for (const { set } of DIRECT_SETS) {
+      const view = await viewOf(set);
+      const profile = shippedProfiles(view).get(name);
+      assert.ok(profile);
+      const compact = view.setKind === 'compact';
+      for (const [coreType, compactType] of [
+        ['Class', 'CLASS'],
+        ['Interface', 'INTERFACE'],
+        ['Program', 'PROGRAM'],
+        ['FunctionModule', 'FUNCTION_MODULE'],
+        ['Table', 'TABLE'],
+        ['Structure', 'STRUCTURE'],
+        ['DataElement', 'DATA_ELEMENT'],
+        ['Domain', 'DOMAIN'],
+        ['Ddl', 'DDL'],
+        ['BehaviorDefinition', 'BEHAVIOR_DEFINITION'],
+      ]) {
+        const create = compact
+          ? `HandlerCreate.${compactType}`
+          : `Create${coreType}`;
+        const check = compact
+          ? `HandlerCheckRun.${compactType}`
+          : `Check${coreType}`;
+        assert.ok(profile.allow.includes(create), create);
+        assert.ok(profile.allow.includes(check), check);
+      }
+      for (const grant of compact
+        ? [
+            'HandlerCreate.INCLUDE',
+            'HandlerCheckRun.FUNCTION_GROUP',
+            'HandlerUpdate.UNIT_TEST',
+          ]
+        : ['CreateInclude', 'CheckFunctionGroup', 'CreateUnitTest']) {
+        assert.ok(profile.allow.includes(grant), grant);
+      }
+      for (const grant of [
+        'HandlerCreate',
+        'HandlerCheckRun',
+        'HandlerUpdate',
+        'HandlerLock',
+      ]) {
+        assert.equal(profile.allow.includes(grant), false, grant);
+      }
+    }
+  });
+});
 
 /** Whether `view`'s set serves `grant` (`Tool` or `Tool.value`), the guide tools as the server adds them. */
 function servedGrant(view: ProviderView, grant: string): boolean {
@@ -297,7 +549,7 @@ describe('the shipped tool profiles', () => {
       ['tiny-http', tinyHttpToolSet, 'http'],
     ] as const) {
       const derived = shippedProfiles(
-        await viewOf(set, { transport }),
+        await viewOf(set, { transport, backgroundRuns: true }),
         library,
       );
       assert.deepEqual(
@@ -357,7 +609,8 @@ describe('the shipped tool profiles', () => {
 
   it("a launcher's set view derives what a server's view of the whole set derives", async () => {
     for (const [kind, set] of SETS) {
-      const server = shippedProfiles(await viewOf(set), library);
+      const view = await viewOf(set, { backgroundRuns: true });
+      const server = shippedProfiles(view, library);
       const launcher = shippedProfiles(
         setProviderView(
           set,
@@ -375,7 +628,6 @@ describe('the shipped tool profiles', () => {
       );
       // The same profiles; the launcher's may grant a tool the server
       // registers only where admitted (abapGit), which serves nothing more.
-      const view = await viewOf(set);
       assert.deepEqual([...launcher.keys()], [...server.keys()], kind);
       for (const [name, profile] of launcher) {
         const theirs = server.get(name);

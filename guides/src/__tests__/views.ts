@@ -18,12 +18,14 @@ import {
   fullReadOnlyToolSet,
   fullToolSet,
   registryOf,
+  type ToolProfile,
   type ToolSet,
   tinyHttpReadOnlyToolSet,
   tinyHttpToolSet,
   tinyReadOnlyToolSet,
   tinyToolSet,
 } from '@mcp-abap-adt/lib/tool-set';
+import { InMemoryBackgroundRuns } from '../../../background-runs-memory/src/InMemoryBackgroundRuns';
 import { InMemoryScriptRuns } from '../../../script-runs/src/InMemoryScriptRuns';
 import { MemoryResourceStore } from '../../../server-runtime/src/resourceStore';
 import { ProviderServer } from '../../../src/__tests__/unit/resources/providerStand';
@@ -59,6 +61,8 @@ export const TOOL_SETS: Readonly<Record<string, ToolSet>> = {
 };
 
 export interface Served {
+  readonly backgroundRuns?: boolean;
+  readonly profile?: ToolProfile;
   readonly denied?: readonly string[];
   /** An allow list: only these, the rest denied by default. */
   readonly allowed?: readonly string[];
@@ -109,6 +113,7 @@ export async function viewOf(
                 ),
               }),
         },
+    served.profile === undefined ? undefined : { profile: served.profile },
   );
   // An owner with a resource store: the instance serves the four resource
   // tools and WriteScript, as a launcher's does.
@@ -122,6 +127,10 @@ export async function viewOf(
   const server = new ViewServer({
     registry,
     owner,
+    backgroundRuns:
+      served.backgroundRuns === true && set.backgroundRuns
+        ? new InMemoryBackgroundRuns()
+        : undefined,
     systemType: served.systemType,
   });
   try {

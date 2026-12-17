@@ -7,6 +7,7 @@
  */
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
+import type { IBackgroundRuns } from '../../../lib/backgroundRuns/contract';
 import { noopLogger } from '../../../lib/handlerLogger';
 import type { IHandlersRegistry } from '../../../lib/handlers/interfaces';
 import {
@@ -87,6 +88,7 @@ export class ProviderServer extends BaseMcpServer {
   constructor(options: {
     readonly registry: IHandlersRegistry;
     readonly owner?: ScriptRunOwner | undefined;
+    readonly backgroundRuns?: IBackgroundRuns | undefined;
     readonly providers?: readonly ResourceProvider[] | undefined;
     readonly connection?: IAbapConnection | undefined;
     /** The script-run tools the host adds beside a registry carrying none. */
@@ -110,6 +112,9 @@ export class ProviderServer extends BaseMcpServer {
         ? { systemTypeFromEnvironment: false }
         : { systemType }),
       ...(options.owner !== undefined ? { scriptRunOwner: options.owner } : {}),
+      ...(options.backgroundRuns !== undefined
+        ? { backgroundRuns: options.backgroundRuns }
+        : {}),
       ...(options.providers !== undefined
         ? { resourceProviders: options.providers }
         : {}),

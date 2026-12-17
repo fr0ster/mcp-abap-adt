@@ -83,7 +83,7 @@ List the users of an object or one of its parts, or assess what a change would a
 
 #### `development-change-activate`
 
-Change an object safely: read what changes, write it, check, activate, test. Step by step, with this server's tools.
+Create or change code and data definitions, check and activate them, and maintain class tests. Step by step, with this server's tools.
 
 - `object` (required): The object to change, by its type and name, and the change to make.
 

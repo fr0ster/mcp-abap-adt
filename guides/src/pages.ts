@@ -75,6 +75,8 @@ export type Link =
 /** One step of a page. */
 export interface Step {
   readonly text: SetText;
+  /** A step that organizes evidence already collected for the answer. */
+  readonly output?: true;
   /** Shown on this set only. */
   readonly only?: ProviderSetKind;
   /** Each must be served, else the step is left out; each is named after the text. */
@@ -273,12 +275,12 @@ function asScriptCall(links: Links, step: Step): boolean {
   const needs = step.needs ?? [];
   if (needs.some(runsScript)) return false;
   const tools = [...needs, ...(step.see ?? [])].filter(onlyTools);
-  if (tools.length === 0) return false;
   const served = (caller: Caller, link: Link): boolean =>
     named({ ...links, caller }, link) !== undefined;
+  // Optional links for an unavailable route do not name a tool.
   return (
-    tools.every((link) => !served('model', link)) &&
-    tools.every((link) => served('script', link))
+    tools.some((link) => served('script', link)) &&
+    !tools.some((link) => served('model', link))
   );
 }
 

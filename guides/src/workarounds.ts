@@ -34,13 +34,17 @@ import {
   DELETE_CLASS,
   DUMPS,
   LOCK_CLASS,
+  PACKAGE_CONTENTS,
   RUN_ANY,
   RUN_CLASS,
   RUN_PROGRAM,
   RUN_SCRIPT,
+  SEARCH_OBJECT,
   TABLE_FIELDS,
   UPDATE_CLASS,
+  VERSION_SOURCE,
   VERSIONS,
+  WHERE_USED,
 } from './pageTools.js';
 
 const HELPER_CLASS = { workaround: 'helper-class' } as const;
@@ -101,12 +105,12 @@ export const WORKAROUNDS: readonly Page[] = [
         needs: [TABLE_FIELDS],
       },
       {
-        text: 'Activate it, run it and read its console output.',
+        text: 'Activate it, run it and read its console output. The class runs as your user, with that user’s authority to change and commit data.',
         needs: [ACTIVATE_CLASS, RUN_CLASS],
       },
       {
         text: 'Do it all in one script and delete the class at the end, also when a step failed. Write the result as one line per value, or as JSON, so the script can parse it.',
-        needs: [DELETE_CLASS],
+        needs: [RUN_SCRIPT, DELETE_CLASS],
         inScript: true,
       },
       {
@@ -115,11 +119,9 @@ export const WORKAROUNDS: readonly Page[] = [
       },
       {
         text: 'Do it all in one script. Write the result as one line per value, or as JSON, so the script can parse it. The class stays on the system: name it in the answer.',
+        needs: [RUN_SCRIPT],
         unless: [DELETE_CLASS],
         inScript: true,
-      },
-      {
-        text: 'Mind what it does: the class runs as your user and its database changes and commits are real.',
       },
     ],
   },
@@ -154,7 +156,8 @@ export const WORKAROUNDS: readonly Page[] = [
     requires: [HELPER_CLASS],
     steps: [
       {
-        text: 'This guide is for customizing values standard logic computes: call the function module from a helper class instead of rebuilding its logic from the customizing tables.',
+        text: 'Use a helper class to call the function module that computes the customizing value. On a cloud system, use the business configuration apps for settings managed there.',
+        needs: [HELPER_CLASS],
         see: [{ hint: 'ddic' }],
       },
       {
@@ -168,9 +171,6 @@ export const WORKAROUNDS: readonly Page[] = [
       {
         text: "Amounts in another currency at the system's exchange rates, with CONVERT_TO_LOCAL_CURRENCY.",
         needs: [HELPER_CLASS],
-      },
-      {
-        text: 'A cloud system has no SPRO: its configuration is in business configuration apps, not here.',
       },
     ],
   },
@@ -274,7 +274,7 @@ export const WORKAROUNDS: readonly Page[] = [
     steps: [
       {
         text: "The version tools read the history ADT serves. On premise they list a data element's and a domain's versions; SAP refuses those versions' content, and a package's too. A view, a message class and text elements have no version list there. A class enhancement has no history of its own there: on premise the version tools answer, for object_type enhancement, the version lists of its two program includes (…E the declarations and hooks, …EIMP the method bodies), and read each version with object_type include. SAP keeps only the active form of those includes, so the enhancement's own older versions, and an enhancement of another subtype, are read here.",
-        see: [VERSIONS],
+        needs: [VERSIONS, VERSION_SOURCE, { kind: 'onprem' }],
       },
       {
         text: 'No tool runs a function module: call the version function modules inside a temporary helper class, run it and delete it. SVRS_GET_VERSION_DIRECTORY_46 (objname, objtype; tables lversno_list of type VRSN, then version_list of type VRSD) lists the versions, 00000 the active one; SVRS_GET_REPS_FROM_OBJECT (object_name, object_type REPS, versno, 0 the active) or SVRS_GET_VERSION_REPS_40 reads one version of a program include into its table repos_tab.',
@@ -303,7 +303,9 @@ export const WORKAROUNDS: readonly Page[] = [
     requires: [HELPER_CLASS],
     steps: [
       {
-        text: "ADT does not read a class enhancement's code. Its object (ENHO, subtype XH) is listed by the package, the where-used list and the object search, and its object properties answer; a read of the object itself fails (500, or 406 for every content type), it serves no source, and the enhancement list of the class answers none (measured on premise, 2026-12-16). Its code is in program includes named after it, padded with = to 30 characters: …E (its declarations and hooks), …EIMP (its method bodies) and one …EMnnn per method it adds.",
+        text: 'Locate the enhancement object (ENHO, subtype XH) using the package inventory, where-used or object search. Its source is in program includes named after it, padded with = to 30 characters: …E (declarations and hooks), …EIMP (method bodies) and one …EMnnn per method it adds.',
+        needs: [{ anyOf: [PACKAGE_CONTENTS, WHERE_USED, SEARCH_OBJECT] }],
+        see: [PACKAGE_CONTENTS, WHERE_USED, SEARCH_OBJECT],
       },
       {
         text: 'A helper class finds the includes in TRDIR (the …E include and every one whose name continues it) and reads each with READ REPORT, writing every line out. To start from the class, its active class enhancements are rows of ENHOBJ (the class as the enhanced object) with ENHHEADER, tool CLASENH.',

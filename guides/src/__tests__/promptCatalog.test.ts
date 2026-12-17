@@ -891,11 +891,10 @@ describe('the prompt catalog', () => {
       assert.ok(core.debug.includes(tool), `${tool}\n${core.debug}`);
     }
     assert.ok(core.change.includes('`ActivateObjects`'), core.change);
-    // The write: any update tool of the type (the hints name them).
-    assert.ok(
-      core.change.includes('Call by call: write the change'),
-      core.change,
-    );
+    assert.ok(core.change.includes('Call by call:'), core.change);
+    for (const tool of ['`CreateClass`', '`UpdateClass`', '`CheckClass`']) {
+      assert.ok(core.change.includes(tool), `${tool}\n${core.change}`);
+    }
     const compact = {
       debug: await textOf(compactSet, 'support-debug'),
       change: await textOf(compactSet, 'development-change-activate'),
@@ -910,8 +909,10 @@ describe('the prompt catalog', () => {
       assert.ok(compact.debug.includes(tool), `${tool}\n${compact.debug}`);
     }
     for (const tool of [
-      '`HandlerLock`',
-      '`HandlerUpdate`',
+      '`HandlerCreate` `CLASS`',
+      '`HandlerLock` `CLASS`',
+      '`HandlerUpdate` `CLASS`',
+      '`HandlerCheckRun` `CLASS`',
       '`HandlerActivate`',
     ]) {
       assert.ok(compact.change.includes(tool), `${tool}\n${compact.change}`);

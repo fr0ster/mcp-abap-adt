@@ -1571,7 +1571,7 @@
       {
         "name": "FindTool",
         "description": "[read-only] Finds the tools this server serves by action, object, use case or a few words, with each tool's purpose and tool hint, and a script-only tool's call.",
-        "schema": "56b168eb82fb13e4ce4b0d6af604363231446ce9f0e4d7a108e16b81017514fb"
+        "schema": "d16248c3c11ba83326198c6381e547fce7b1cd1c1e988fec4ea12ee9dd33faa4"
       }
     ],
     "resources": [
@@ -1645,7 +1645,7 @@
       },
       {
         "uri": "mcp-abap://guide/usecase/development/change-activate",
-        "description": "Use case (development): Change an object safely: read what changes, write it, check, activate, test."
+        "description": "Use case (development): Create or change code and data definitions, check and activate them, and maintain class tests."
       },
       {
         "uri": "mcp-abap://guide/usecase/development/create-rap",
@@ -1719,7 +1719,7 @@
       },
       {
         "name": "development-change-activate",
-        "description": "Change an object safely: read what changes, write it, check, activate, test. Step by step, with this server's tools."
+        "description": "Create or change code and data definitions, check and activate them, and maintain class tests. Step by step, with this server's tools."
       },
       {
         "name": "development-create-rap",
@@ -2020,7 +2020,7 @@
       {
         "name": "FindTool",
         "description": "[read-only] Finds the tools this server serves by action, object, use case or a few words, with each tool's purpose and tool hint, and a script-only tool's call.",
-        "schema": "9177dd2a7739bd930a09308abaa10550bd7d30199eb2b87af23f55cd61b4492f"
+        "schema": "9c37f2736bb5e31787f23232e1b69e21a584de5e36a80995b264c729bed0189f"
       }
     ],
     "resources": [
@@ -2094,7 +2094,7 @@
       },
       {
         "uri": "mcp-abap://guide/usecase/development/change-activate",
-        "description": "Use case (development): Change an object safely: read what changes, write it, check, activate, test."
+        "description": "Use case (development): Create or change code and data definitions, check and activate them, and maintain class tests."
       },
       {
         "uri": "mcp-abap://guide/usecase/development/create-rap",
@@ -2168,7 +2168,7 @@
       },
       {
         "name": "development-change-activate",
-        "description": "Change an object safely: read what changes, write it, check, activate, test. Step by step, with this server's tools."
+        "description": "Create or change code and data definitions, check and activate them, and maintain class tests. Step by step, with this server's tools."
       },
       {
         "name": "development-create-rap",

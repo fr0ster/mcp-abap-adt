@@ -60,7 +60,7 @@ import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
 
 const USER = 'PROFILE_USER';
 const PASSWORD = 'profile-password';
-const OPERATIONS = ['create', 'get', 'update', 'delete', 'activate'];
+const OPERATIONS = ['create', 'get', 'update', 'delete', 'activate', 'check'];
 
 const compactSet: ToolSet = compactToolSetOf({
   readOnly: compactReadOnlyEntries,
@@ -499,7 +499,7 @@ for (const [label, start] of [
       );
       assert.deepEqual(
         writing.prompts.filter((name) => OPERATIONS.includes(name)),
-        ['get', 'update'],
+        ['create', 'get', 'update', 'check'],
       );
     });
 

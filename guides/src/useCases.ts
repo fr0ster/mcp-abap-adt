@@ -10,18 +10,27 @@
  */
 import type { Page, Step } from './pages.js';
 import {
+  ABAP_WRITES,
   ACTIVATE_GROUP,
+  ACTIVATE_SRVB,
   ATTACH,
   BINDING_TYPES,
+  BINDING_URLS,
   BREAKPOINTS,
+  CDS_AND_BEHAVIOR_WRITES,
+  CHECK_FUNCTION_GROUP,
   CLASS_DEFINITION,
   CLASS_OUTLINE,
   CREATE_BDEF,
+  CREATE_BEHAVIOR_POOL,
+  CREATE_DDL,
   CREATE_SRVB,
   CREATE_SRVD,
+  CREATE_TABLE,
   DEBUG_END,
   DEBUG_STEP,
   DEBUG_WAIT,
+  DICTIONARY_WRITES,
   DUMP,
   DUMPS,
   EVENT_BODY,
@@ -30,6 +39,7 @@ import {
   FUNCTION_GROUP_OUTLINE,
   FUNCTION_MODULE_BODY,
   FUNCTION_MODULE_SIGNATURE,
+  FUNCTION_MODULE_UNIT_TEST,
   GET_SCRIPT_RUN,
   LIST_CLASS_METHODS,
   LIST_EVENTS,
@@ -37,21 +47,34 @@ import {
   LIST_RESOURCES,
   LISTEN,
   LOCK,
+  LOCK_BDEF,
+  LOCK_CLASS,
+  LOCK_DDL,
+  LOCK_SRVB,
+  LOCK_SRVD,
+  LOCK_TABLE,
+  MAIN_PROGRAMS,
   METHOD_BODY,
   METHOD_SIGNATURE,
   PACKAGE_CONTENTS,
-  PROFILE_RUN,
   PROFILE_SCHEDULE,
   PROGRAM_INCLUDES,
   PROGRAM_OUTLINE,
   PROGRAM_TEXTS,
+  PROGRAM_UNIT_TEST,
   PUBLISH_SRVB,
+  READ_BDEF,
   READ_CLASS,
+  READ_DDL,
+  READ_DICTIONARY,
   READ_FUNCTION_INCLUDE,
   READ_FUNCTION_MODULE,
   READ_INCLUDE,
+  READ_INTERFACE,
   READ_PROGRAM,
   READ_RESOURCE,
+  READ_SRVB,
+  READ_SRVD,
   RUN_ANY,
   RUN_CLASS,
   RUN_PROGRAM,
@@ -62,18 +85,34 @@ import {
   STACK,
   STOP_SCRIPT,
   TABLE_FIELDS,
+  TRACE_DATA,
   TRACE_VIEW,
   TRACES,
   TRANSPORT_CREATE,
+  TRANSPORT_HEADER,
   TRANSPORT_OBJECTS,
   TRANSPORTS,
   UNIT_LISTS,
   UNIT_READS,
   UNIT_TEST,
-  UPDATE,
+  UNIT_TEST_RESULT,
+  UNIT_TEST_STATUS,
+  UPDATE_BDEF,
+  UPDATE_CLASS,
+  UPDATE_CLASS_TESTS,
+  UPDATE_DDL,
+  UPDATE_SRVD,
+  UPDATE_TABLE,
+  VALIDATE_BDEF,
+  VALIDATE_BEHAVIOR_POOL,
+  VALIDATE_DDL,
+  VALIDATE_SRVB,
+  VALIDATE_TABLE,
   VARIABLES,
+  VERSION_SOURCE,
+  VERSIONS,
   WHERE_USED,
-  WRITE_ANY,
+  WRITE_CLASS_TESTS,
   WRITE_RESOURCE,
 } from './pageTools.js';
 
@@ -115,7 +154,7 @@ const CHAIN: readonly Step[] = [
         "Run the chain as one script of your own: it runs the library scripts in order, passes each one’s URI to the next, and returns only a short summary and the URIs. Inside it a tool answers `{ content: [{ text }] }`, its data the JSON in that text; a resource read answers `{ uri, mime_type, text, … }`, a JSON resource’s content the JSON in `text`; a run answers the run, the script’s value in `result`. So: `const data = (a) => JSON.parse(a.content[0].text);`, a resource `JSON.parse(data(await mcp.call('ReadResource', { uri })).text)`, a library script `data(await mcp.call('HandlerScriptRun', { script_uri, args })).result`.",
     },
     needs: [CORPUS, NESTED],
-    see: [{ scriptsGuide: true }],
+    see: [READ_RESOURCE, RUN_SCRIPT, { scriptsGuide: true }],
   },
   {
     text: 'Run the library scripts one by one, each with the URI the previous one answered.',
@@ -137,6 +176,10 @@ export const USE_CASES: readonly UseCase[] = [
           READ_PROGRAM,
           READ_CLASS,
           READ_FUNCTION_MODULE,
+          READ_DDL,
+          READ_BDEF,
+          READ_SRVD,
+          READ_SRVB,
           WHERE_USED,
           PACKAGE_CONTENTS,
           TRANSPORT_OBJECTS,
@@ -217,11 +260,12 @@ export const USE_CASES: readonly UseCase[] = [
         ],
       },
       {
-        text: 'For a class, read the definition for the public contract and the class source when the whole implementation matters. Use the method list and bodies to follow the entry points and their collaborators.',
+        text: 'For a class, read the definition and the interfaces it implements for the public contract. Read the class source when the whole implementation matters. Use the method list and bodies to follow the entry points and their collaborators.',
         needs: [{ anyOf: [CLASS_DEFINITION, READ_CLASS, METHOD_BODY] }],
         see: [
           CLASS_DEFINITION,
           READ_CLASS,
+          READ_INTERFACE,
           LIST_CLASS_METHODS,
           METHOD_BODY,
           CLASS_OUTLINE,
@@ -229,11 +273,21 @@ export const USE_CASES: readonly UseCase[] = [
         ],
       },
       {
-        text: 'For a CDS or RAP object, use where-used to identify its consumers. Trace CDS inputs, associations and exposed fields, or RAP entities, behavior, implementation and service exposure. Cite the available source and flag details that still need verification.',
-        needs: [WHERE_USED],
+        text: 'For CDS, read the definition to trace its inputs, associations and exposed fields.',
+        needs: [READ_DDL],
       },
       {
-        text: 'For unresolved CDS or RAP references, inspect the known object’s structure and read any relevant unit you can identify by name. If you still do not know where the entity or implementation name appears, search its package and inspect the matching statements.',
+        text: 'For RAP behavior, read the behavior definition and its CDS entity. Follow the implementation class named in the definition and read the methods that implement the behavior you are explaining.',
+        needs: [READ_BDEF],
+        see: [READ_DDL, READ_CLASS, LIST_CLASS_METHODS, METHOD_BODY],
+      },
+      {
+        text: 'For RAP exposure, read the service binding and its service definition. Match the exposed entities and aliases back to the CDS views.',
+        needs: [READ_SRVB, READ_SRVD],
+        see: [READ_DDL],
+      },
+      {
+        text: 'For unresolved CDS or RAP references, search the package for matching statements that name the entity or implementation.',
         needs: [SEARCH_SOURCE],
       },
       {
@@ -358,8 +412,21 @@ export const USE_CASES: readonly UseCase[] = [
         needs: [SEARCH_SOURCE],
       },
       {
-        text: "For an impact assessment, check the open transports for the object and its users: someone else's change may meet yours.",
+        text: 'Resolve candidate object names with repository search. Read the owning package contents to confirm which candidates are in scope.',
+        needs: [SEARCH_OBJECT],
+        see: [PACKAGE_CONTENTS],
+      },
+      {
+        text: 'When the impact depends on what changed, list the object versions and read the baseline source from its version content URI.',
+        needs: [VERSIONS, VERSION_SOURCE],
+      },
+      {
+        text: 'For an impact assessment, check the open transports for the object and its users. List the relevant users’ open requests.',
         needs: [TRANSPORTS],
+      },
+      {
+        text: 'Read each candidate request or task and its object list. Match the entries to the changed object and its users to identify transport collisions.',
+        needs: [TRANSPORT_HEADER, TRANSPORT_OBJECTS],
       },
     ],
     answer:
@@ -370,8 +437,18 @@ export const USE_CASES: readonly UseCase[] = [
     name: 'change-activate',
     title: 'Change an object and activate it',
     summary:
-      'Change an object safely: read what changes, write it, check, activate, test.',
-    requires: [WRITE_ANY, ACTIVATE_GROUP, { on: 'compact', link: LOCK }],
+      'Create or change code and data definitions, check and activate them, and maintain class tests.',
+    requires: [
+      {
+        anyOf: [
+          ...ABAP_WRITES,
+          ...DICTIONARY_WRITES,
+          ...CDS_AND_BEHAVIOR_WRITES,
+        ],
+      },
+      ACTIVATE_GROUP,
+      { on: 'compact', link: LOCK },
+    ],
     steps: [
       {
         text: "Read what changes by its name — a method's declaration or implementation, an event, a form, a function module's parameters or source, each alone (the lists name them with their lines; a large unit in a range of those lines) —, another part by its address with the part read, or the whole object where the change spans it; its group's tool hint says what is activated together.",
@@ -382,9 +459,13 @@ export const USE_CASES: readonly UseCase[] = [
           FUNCTION_MODULE_SIGNATURE,
           ...SOURCE_PARTS,
           READ_CLASS,
+          READ_INTERFACE,
           READ_PROGRAM,
           READ_INCLUDE,
           READ_FUNCTION_MODULE,
+          READ_DDL,
+          READ_BDEF,
+          ...READ_DICTIONARY,
           { hint: 'class-interface' },
           { hint: 'program-include' },
           { hint: 'function' },
@@ -397,30 +478,46 @@ export const USE_CASES: readonly UseCase[] = [
         see: [TRANSPORTS, TRANSPORT_CREATE, { hint: 'transport' }],
       },
       {
-        only: 'core',
-        text: 'In one script: write the change, check it, then activate it together with its related objects. Stop at the first failed step: no activation after a failed write.',
+        text: 'For a class, interface, program, include or function module, choose the create, update and check tools for its type. Check an include through its containing program or function group.',
+        needs: [{ anyOf: ABAP_WRITES }],
+        see: [...ABAP_WRITES, MAIN_PROGRAMS, CHECK_FUNCTION_GROUP],
+      },
+      {
+        text: 'For a table, structure, data element or domain, choose the create, update and check tools for its type.',
+        needs: [{ anyOf: DICTIONARY_WRITES }],
+        see: DICTIONARY_WRITES,
+      },
+      {
+        text: 'For a CDS view or behavior definition, choose the create, update and check tools for its type.',
+        needs: [{ anyOf: CDS_AND_BEHAVIOR_WRITES }],
+        see: CDS_AND_BEHAVIOR_WRITES,
+      },
+      {
+        text: {
+          core: 'Call by call: create the object if new, save the change with activation disabled where the tool offers it, check the inactive version and activate related objects together. Stop before activation if the write or check fails.',
+          compact:
+            'Call by call: create the object if new, lock it, save with the lock handle, check the inactive version, and activate related objects together. Stop before activation if the write or check fails. Release the lock after success or failure.',
+        },
         needs: [ACTIVATE_GROUP],
+      },
+      {
+        text: 'For the same create, write, check and activation sequence in one script, use the tools linked above and stop at the first failed operation.',
+        needs: [RUN_SCRIPT, ACTIVATE_GROUP],
         inScript: true,
       },
       {
-        only: 'compact',
-        text: 'In one script: lock, write the change with the lock handle, check, activate it together with its related objects, unlock. Stop at the first failed step, with no activation after a failed write, and unlock also after a failure.',
-        needs: [LOCK, UPDATE, ACTIVATE_GROUP],
-        inScript: true,
+        text: {
+          core: 'Add or update local ABAP Unit tests of a class from their source.',
+          compact:
+            'Add or update local ABAP Unit tests of a class from their source. Lock the class, write the test source with that handle, release the lock and activate the class.',
+        },
+        needs: [WRITE_CLASS_TESTS],
+        see: [UPDATE_CLASS_TESTS, LOCK_CLASS, ACTIVATE_GROUP],
       },
       {
-        only: 'core',
-        text: 'Call by call: write the change with the update tool of its type, check it, then activate it together with its related objects in one activation. Stop at the first failed call: no activation after a failed write.',
-        needs: [WRITE_ANY, ACTIVATE_GROUP],
-      },
-      {
-        only: 'compact',
-        text: 'Call by call: lock the object, write the change with the lock handle, check it, activate it together with its related objects, and unlock it — also after a failed call. Stop at the first failed call: no activation after a failed write.',
-        needs: [LOCK, UPDATE, ACTIVATE_GROUP],
-      },
-      {
-        text: 'Run the unit tests of what you changed and of its users.',
-        needs: [UNIT_TEST],
+        text: 'Run the class, program or function module tests relevant to the change. If the run returns a test run ID, read its result by that ID.',
+        needs: [UNIT_TEST, UNIT_TEST_RESULT],
+        see: [PROGRAM_UNIT_TEST, FUNCTION_MODULE_UNIT_TEST, UNIT_TEST_STATUS],
       },
     ],
     answer:
@@ -435,24 +532,75 @@ export const USE_CASES: readonly UseCase[] = [
     requires: [CREATE_BDEF, CREATE_SRVD, CREATE_SRVB, ACTIVATE_GROUP],
     steps: [
       {
-        text: 'Create in this order: the table, the CDS views over it, the behavior definition and its implementation class, the service definition, the service binding. Validate each name before you create it, and use one transport request for all.',
-        needs: [CREATE_BDEF, CREATE_SRVD],
-        see: [{ hint: 'ddic' }, { hint: 'cds' }, { hint: 'rap' }],
+        text: 'Find an open workbench request or create one. Use the same request for each transportable object.',
+        needs: [{ anyOf: [TRANSPORTS, TRANSPORT_CREATE] }],
+        see: [TRANSPORTS, TRANSPORT_CREATE],
       },
       {
-        text: 'Activate the views, the behavior definition and its class together, in one activation; then the service definition.',
+        text: {
+          core: 'Create the table and write its DDL, then activate the table. Create the CDS views over it and save their source with `activate: false`.',
+          compact:
+            'Validate the names of the table and CDS views. Create the table, then lock it, write its DDL, unlock it and activate it. Create the views over it, then lock each, write its source and unlock it.',
+        },
+        needs: [
+          CREATE_TABLE,
+          UPDATE_TABLE,
+          CREATE_DDL,
+          UPDATE_DDL,
+          ACTIVATE_GROUP,
+        ],
+        see: [VALIDATE_TABLE, VALIDATE_DDL, LOCK_TABLE, LOCK_DDL],
+      },
+      {
+        text: {
+          core: 'Create the behavior definition for the root CDS entity and write its source with `activate: false` on both calls. Create the behavior implementation class, then write its main source with `FOR BEHAVIOR OF` to bind it to the definition.',
+          compact:
+            'Validate and create the behavior definition for the root CDS entity. Lock it, write its source and unlock it. Validate and create the behavior implementation class. Lock the pool as a class, write its main source as a class with `FOR BEHAVIOR OF` to bind it to the definition, then unlock it.',
+        },
+        needs: [CREATE_BDEF, UPDATE_BDEF, CREATE_BEHAVIOR_POOL, UPDATE_CLASS],
+        see: [
+          VALIDATE_BDEF,
+          VALIDATE_BEHAVIOR_POOL,
+          LOCK_BDEF,
+          LOCK_CLASS,
+          { hint: 'ddic' },
+          { hint: 'cds' },
+          { hint: 'rap' },
+        ],
+      },
+      {
+        text: 'Activate the CDS views, the behavior definition and its class together in one activation.',
         needs: [ACTIVATE_GROUP],
       },
       {
-        text: 'Before the binding: list the binding types and validate the binding; then create it and activate it.',
-        needs: [BINDING_TYPES, CREATE_SRVB],
+        text: {
+          core: 'Create the service definition with the source that exposes the views, and activate it.',
+          compact:
+            'Create the service definition, then lock it, write the source that exposes the views, unlock it and activate it.',
+        },
+        needs: [CREATE_SRVD, ACTIVATE_GROUP],
+        see: [LOCK_SRVD, UPDATE_SRVD],
       },
       {
-        text: 'Activation does not publish the service: publish it by updating the binding with the publication state `published`.',
+        text: 'List the binding types and validate the binding. Create the binding for the service definition, then activate it.',
+        needs: [BINDING_TYPES, VALIDATE_SRVB, CREATE_SRVB, ACTIVATE_SRVB],
+      },
+      {
+        text: {
+          core: 'Publish the service by updating the binding with publication state `published`.',
+          compact:
+            'Lock the binding, update it with publication state `published`, then unlock it.',
+        },
         needs: [PUBLISH_SRVB],
+        see: [LOCK_SRVB],
       },
       {
-        text: 'Write each object in one script per stage, stopping at the first failure; read the activation messages when an activation fails.',
+        text: 'Read the service binding URL after publication.',
+        needs: [BINDING_URLS],
+      },
+      {
+        text: 'Use one script per stage for the sequence above. Stop at the first failure and report the messages returned by the failed operation.',
+        needs: [RUN_SCRIPT, ACTIVATE_GROUP],
         inScript: true,
       },
     ],
@@ -484,8 +632,12 @@ export const USE_CASES: readonly UseCase[] = [
         needs: [{ workaround: 'run-sequence' }],
       },
       {
-        text: 'When the run fails with a short dump, list the matching dumps and capture the ID for diagnosis.',
+        text: 'When a run fails with a short dump, list the matching dumps and capture the ID.',
         needs: [DUMPS],
+      },
+      {
+        text: 'Read the matching dump by its ID to identify the exception and failing line.',
+        needs: [DUMP],
       },
     ],
     answer:
@@ -508,6 +660,7 @@ export const USE_CASES: readonly UseCase[] = [
       {
         text: 'To reproduce a short dump in an environment where you can rerun the code, start with the failing unit, call stack and input values from the dump. Set a breakpoint before the failure and inspect the values as execution reaches it.',
         needs: [
+          DUMP,
           BREAKPOINTS,
           { anyOf: [RUN_ANY, { workaround: 'helper-class' }] },
         ],
@@ -528,7 +681,15 @@ export const USE_CASES: readonly UseCase[] = [
         only: 'core',
         text: 'In one script: start listening and wait on one session, and start the code on another, without awaiting it first; when it stops, read the stack and the variables that matter, step, then stop the debugger.',
         needs: [LISTEN, DEBUG_WAIT, TWO_KEYS],
-        see: [{ scriptsGuide: true }],
+        see: [
+          RUN_CLASS,
+          RUN_PROGRAM,
+          STACK,
+          VARIABLES,
+          DEBUG_STEP,
+          DEBUG_END,
+          { scriptsGuide: true },
+        ],
         inScript: true,
       },
       {
@@ -536,13 +697,30 @@ export const USE_CASES: readonly UseCase[] = [
         text: 'Start listening and wait in one call or script, and start the code by a separate call or run, without awaiting it from the waiting one: a script with one session key cannot run it beside the wait. When it stops, read the stack and the variables that matter, step, then stop the debugger.',
         needs: [LISTEN, DEBUG_WAIT],
         unless: [TWO_KEYS],
+        see: [
+          RUN_CLASS,
+          RUN_PROGRAM,
+          STACK,
+          VARIABLES,
+          DEBUG_STEP,
+          DEBUG_END,
+          { scriptsGuide: true },
+        ],
         inScript: true,
       },
       {
         only: 'compact',
         text: 'In one script: listen on one session and start the code on another, without awaiting it first. The listen answers a `debuggee_id`: attach to it, then read the stack and the variables that matter and step; end the debug state at the end.',
         needs: [LISTEN, ATTACH, TWO_KEYS],
-        see: [{ scriptsGuide: true }],
+        see: [
+          RUN_CLASS,
+          RUN_PROGRAM,
+          STACK,
+          VARIABLES,
+          DEBUG_STEP,
+          DEBUG_END,
+          { scriptsGuide: true },
+        ],
         inScript: true,
       },
       {
@@ -550,19 +728,28 @@ export const USE_CASES: readonly UseCase[] = [
         text: 'Listen in one call or script, and start the code by a separate call or run, without awaiting it from the listening one: a script with one session key cannot run it beside the listen. The listen answers a `debuggee_id`: attach to it, then read the stack and the variables that matter and step; end the debug state at the end.',
         needs: [LISTEN, ATTACH],
         unless: [TWO_KEYS],
+        see: [
+          RUN_CLASS,
+          RUN_PROGRAM,
+          STACK,
+          VARIABLES,
+          DEBUG_STEP,
+          DEBUG_END,
+          { scriptsGuide: true },
+        ],
         inScript: true,
       },
       {
         only: 'core',
         text: 'Call by call: start listening; then make two calls at once — wait for the debuggee, and start the code by a separate call without awaiting it first. When it stops, read the stack and the variables that matter, step, then stop the debugger.',
         needs: [LISTEN, DEBUG_WAIT],
-        see: [STACK, VARIABLES, DEBUG_STEP, DEBUG_END],
+        see: [RUN_CLASS, RUN_PROGRAM, STACK, VARIABLES, DEBUG_STEP, DEBUG_END],
       },
       {
         only: 'compact',
         text: 'Call by call: listen, and start the code by a separate call without awaiting the listen first. The listen answers a `debuggee_id`: attach to it, then read the stack and the variables that matter and step; end the debug state at the end.',
         needs: [LISTEN, ATTACH],
-        see: [STACK, VARIABLES, DEBUG_STEP, DEBUG_END],
+        see: [RUN_CLASS, RUN_PROGRAM, STACK, VARIABLES, DEBUG_STEP, DEBUG_END],
       },
       {
         text: 'Start the code with the run tools, or with a helper class when there is no tool to start it.',
@@ -607,6 +794,7 @@ export const USE_CASES: readonly UseCase[] = [
       },
       {
         text: 'Correlate the available dump and log evidence with any system messages or Gateway errors. Match times, user, operation and component before drawing a causal link.',
+        output: true,
       },
     ],
     answer:
@@ -634,8 +822,16 @@ export const USE_CASES: readonly UseCase[] = [
       {
         only: 'compact',
         text: 'Schedule the trace parameters: the schedule answers a profiler id. Run the class or the report with that id; list the traces and take the newest of the object and your user; read its hit list first, then the statements and the database accesses of the top entries.',
-        needs: [PROFILE_SCHEDULE, PROFILE_RUN, TRACES, TRACE_VIEW],
-        see: [{ hint: 'runtime-trace' }],
+        needs: [PROFILE_SCHEDULE, RUN_ANY, TRACES, TRACE_VIEW],
+        see: [RUN_CLASS, RUN_PROGRAM, { hint: 'runtime-trace' }],
+      },
+      {
+        text: {
+          core: 'If the ranked analysis leaves a hot spot unexplained, read the underlying statements or database accesses for that trace.',
+          compact:
+            'If the ranked analysis leaves a hot spot unexplained, read the statements or database accesses for that trace with `mode: raw`.',
+        },
+        needs: [TRACE_DATA],
       },
       {
         text: 'Read the top units by their names to see why they are slow — a method, an event, a form, a function module, each alone —, another unit by its address with the part read.',
@@ -656,10 +852,11 @@ export const USE_CASES: readonly UseCase[] = [
       {
         text: 'Look for a library script that does the work first: the library catalogs list each with its args and what it returns. Run one that fits by its URI, and write a script of your own only for what none does.',
         needs: [LIBRARY],
-        see: [LIST_RESOURCES, READ_RESOURCE],
+        see: [LIST_RESOURCES, READ_RESOURCE, RUN_SCRIPT],
       },
       {
         text: "Find the tools your script needs by action, object or use case, with the guides' tool search: it shows each tool with its call from a script. A script reaches every tool this server was started with, whatever your tool profile.",
+        see: [{ scriptsGuide: true }],
       },
       {
         text: "Compose library scripts in your script instead of writing their work again: run each by its URI with the run tool (a script runs scripts a level below itself), and name each in your script's header with `@runs`.",
@@ -668,6 +865,7 @@ export const USE_CASES: readonly UseCase[] = [
       },
       {
         text: 'Make independent reads together inside the script: start them with `Promise.all`, as many at a time as `mcp.parallelCalls` allows; keep dependent calls in order.',
+        see: [{ scriptsGuide: true }],
       },
       {
         text: 'Store each result in a named resource and return the list of their URIs, each with a one-line description, instead of the data itself; the model reads only what it needs.',

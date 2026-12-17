@@ -2163,7 +2163,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getobjectoutline-read-only-system"></a>
 #### GetObjectOutline (Read-Only / System)
-**Description:** [read-only] Reads ABAP object components and their source locations. Start with view "kinds" (counts by type and include) or the default outline; then read only the types you need with view "parts" and element_types, element_name or parent, which narrow the parts view. A view always answers terse, so detail applies to the default outline alone, where "medium" answers the full outline. When view is absent and element_types is absent and element_name is absent and parent is absent, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+**Description:** [read-only] Reads ABAP object components and their source locations. View "kinds" counts the elements by type and include, the smallest view; view "parts" gives the elements of the types chosen with their interfaces and addresses, narrowed by element_types, element_name and parent. Detail shapes the default outline alone. When view is absent and element_types is absent and element_name is absent and parent is absent, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.
 
 **Source:** `src/handlers/system/readonly/handleGetObjectOutline.ts`
 

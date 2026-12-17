@@ -72,7 +72,7 @@ export const classLocalIncludes: Note = new Note(
  */
 export const outlineViews: Note = new Note(
   minted,
-  'Start with view "kinds" (counts by type and include) or the default outline; then read only the types you need with view "parts" and element_types, element_name or parent, which narrow the parts view. A view always answers terse, so detail applies to the default outline alone, where "medium" answers the full outline.',
+  'View "kinds" counts the elements by type and include, the smallest view; view "parts" gives the elements of the types chosen with their interfaces and addresses, narrowed by element_types, element_name and parent. Detail shapes the default outline alone.',
 );
 
 /** GetSourcePart: where to obtain its targets. */

@@ -61,7 +61,7 @@ it('a real QuickJS script hands an outline ref to GetSourcePart with either MCP 
       script: [
         'const outline = await mcp.call("GetObjectOutline", { ...args.object, view: "parts", element_types: args.types });',
         'const element = outline.structuredContent.answer.data.elements.find(e => e.address?.include === args.include && e.address.side === "implementation");',
-        'const part = await mcp.call("GetSourcePart", { ...args.object, targets: [{ ref: element.ref }] });',
+        'const part = await mcp.call("GetSourcePart", { ...args.object, targets: [{ ref: element.ref }], detail: "full" });',
         'return { address: element.address, part: part.structuredContent.answer.data.parts[0] };',
       ].join('\n'),
       args: { object: classObject, types: ['CLAS/OM'], include: CLASS_MAIN },

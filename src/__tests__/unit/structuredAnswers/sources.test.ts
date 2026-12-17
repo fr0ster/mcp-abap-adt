@@ -83,6 +83,19 @@ const legacy = parseJson(
     'utf8',
   ),
 );
+/** Whether a part read answered its typed record (detail full). */
+function typedParts<A extends { kind: string; data?: unknown }>(
+  answer: A,
+): answer is Extract<A, { kind: 'answer'; data: { parts: unknown } }> {
+  return (
+    answer.kind === 'answer' &&
+    !('detail' in answer) &&
+    typeof answer.data === 'object' &&
+    answer.data !== null &&
+    'parts' in answer.data
+  );
+}
+
 function expectLegacy(key: string, result: McpResult) {
   const expected = jsonAt(legacy, key);
   assert.ok(expected);
@@ -358,10 +371,14 @@ it('parts outline hands exact ref and address to GetSourcePart; main hash matche
   for (const target of [{ ref: rawRef }, { address: rawAddress }]) {
     const result = await handleGetSourcePart(
       { connection: fresh() },
-      Part.inputSchema.parse({ ...classObject, targets: [target] }),
+      Part.inputSchema.parse({
+        ...classObject,
+        targets: [target],
+        detail: 'full',
+      }),
     );
     const { answer } = await checkedAnswer(Part.outputSchema, result);
-    assert.equal(answer.kind, 'answer');
+    assert.ok(typedParts(answer));
     assert.deepEqual(answer.data.errors, []);
     assert.equal(answer.data.parts.length, 1);
     const part = answer.data.parts[0];
@@ -521,7 +538,7 @@ it('source part range, mixed failures and call refusal retain indices and hash',
   const call = async (args: object, connection = world()) => {
     const result = await handleGetSourcePart(
       { connection },
-      Part.inputSchema.parse({ ...program, ...args }),
+      Part.inputSchema.parse({ ...program, detail: 'full', ...args }),
     );
     return {
       result,
@@ -533,8 +550,8 @@ it('source part range, mixed failures and call refusal retain indices and hash',
   const sliced = await call({ targets: [target], start_line: 2, end_line: 3 });
   expectLegacy('whole-part', whole.result);
   expectLegacy('range-part', sliced.result);
-  assert.equal(whole.answer.kind, 'answer');
-  assert.equal(sliced.answer.kind, 'answer');
+  assert.ok(typedParts(whole.answer));
+  assert.ok(typedParts(sliced.answer));
   const full = whole.answer.data.parts[0];
   const cut = sliced.answer.data.parts[0];
   assert.ok(full?.kind === 'part' && cut?.kind === 'part');
@@ -555,7 +572,7 @@ it('source part range, mixed failures and call refusal retain indices and hash',
     world({ navigation: ['USER_COMMAND'] }),
   );
   expectLegacy('mixed-targets', multi.result);
-  assert.equal(multi.answer.kind, 'answer');
+  assert.ok(typedParts(multi.answer));
   assert.equal(multi.result.isError, false);
   assert.deepEqual(
     multi.answer.data.errors.map((each) => each.target_index),
@@ -636,10 +653,11 @@ it('shared-line part retains the containing function group, absolute lines and w
       object_name: 'member',
       function_group: 'group',
       targets: [{ address: located.address }],
+      detail: 'full',
     }),
   );
   const { answer } = await checkedAnswer(Part.outputSchema, result);
-  assert.equal(answer.kind, 'answer');
+  assert.ok(typedParts(answer));
   assert.deepEqual(answer.data.object.parent, {
     object_type: 'FUGR/F',
     object_name: 'GROUP',
@@ -728,6 +746,7 @@ it('real SDK lists and delivers the four schemas only when opted in, without cha
         targets: [
           { address: { type: 'CLAS/OM', name: 'PUB', side: 'implementation' } },
         ],
+        detail: 'full',
       },
       context: () => ({ connection: world(), systemType: 'onprem' }),
     },

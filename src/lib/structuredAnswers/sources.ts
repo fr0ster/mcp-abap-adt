@@ -29,8 +29,10 @@ import {
   ErrorArm,
   ItemError,
   Line,
+  MediumTextArm,
   ObjectRecord,
   SourcePart,
+  TerseTextArm,
 } from './schemas';
 
 const CLASS_TYPE = 'CLAS/OC' satisfies AdtTypeCode;
@@ -214,7 +216,7 @@ export const ExpandedSourcePart = z.object({
   segments: z.array(ExpandedSegment),
 });
 export const GetSourcePartSchema = answerEnvelope(
-  z.discriminatedUnion('kind', [
+  z.union([
     answerArm(
       z.object({
         object: ObjectRecord.extend({ object_type: z.enum(SOURCE_PART_TYPES) }),
@@ -227,5 +229,7 @@ export const GetSourcePartSchema = answerEnvelope(
       }),
     ),
     ErrorArm,
+    TerseTextArm,
+    MediumTextArm,
   ]),
 );

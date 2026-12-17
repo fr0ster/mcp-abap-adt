@@ -44,8 +44,8 @@ function readUnit(
   args: PartialRead,
   read: NonNullable<PartialRead['read']>,
 ) {
-  const { version, start_line, end_line } = args;
-  const range = { version, start_line, end_line };
+  const { version, start_line, end_line, detail } = args;
+  const range = { version, start_line, end_line, detail };
   const module =
     args.object_type === 'FUNCTION_GROUP'
       ? {
@@ -67,6 +67,7 @@ function readUnit(
         class_name: args.object_name,
         method_name: nameOf(args),
         version,
+        detail,
       });
     case 'METHOD_BODY':
       return handleGetMethodBody(context, {
@@ -94,7 +95,11 @@ function readUnit(
         ...range,
       });
     case 'FUNCTION_MODULE_SIGNATURE':
-      return handleGetFunctionModuleSignature(context, { ...module, version });
+      return handleGetFunctionModuleSignature(context, {
+        ...module,
+        version,
+        detail,
+      });
     case 'FUNCTION_MODULE_BODY':
       return handleGetFunctionModuleBody(context, { ...module, ...range });
   }
@@ -153,6 +158,7 @@ export async function handleHandlerGetPartial(
         targets: args.targets,
         start_line: args.start_line,
         end_line: args.end_line,
+        detail: args.detail,
       }),
       'targets',
       true,

@@ -91,6 +91,8 @@ export interface UnitRead {
     readonly include?: string | undefined;
   };
   readonly range: PartRange | undefined;
+  /** `detail`: terse (default) the source under its head line (`PartsReadOptions`). */
+  readonly detail?: 'terse' | 'medium' | 'full' | undefined;
 }
 
 /** One unit, as `GetSourcePart` answers one part; its refusal the call's error answer. */
@@ -117,7 +119,12 @@ export function readUnit(context: HandlerContext, read: UnitRead) {
         },
       ],
     },
-    { tool: read.tool, range: read.range, single: true },
+    {
+      tool: read.tool,
+      range: read.range,
+      single: true,
+      detail: read.detail ?? 'terse',
+    },
   );
 }
 
@@ -319,6 +326,7 @@ async function programMain(
     version?: AdtReadVersion | undefined;
     start_line?: number | undefined;
     end_line?: number | undefined;
+    detail?: 'terse' | 'medium' | 'full' | undefined;
   },
 ): Promise<McpResult> {
   const legacy = legacyRefusal(context);
@@ -366,8 +374,28 @@ async function programMain(
       source_hash: sourceHash(text),
       ...(etag === undefined ? {} : { etag }),
     };
+    const detail = args.detail ?? 'terse';
+    if (detail === 'terse') {
+      // The head line: the program, its include, the lines (of how many,
+      // for a range) and the source_hash a partial update takes.
+      const lines = `${cut.start_line}-${cut.end_line}`;
+      const whole = cut.start_line === 1 && cut.end_line === cut.line_count;
+      const terse = `# PROG/P ${name} ${programInclude(name)} ${whole ? lines : `${lines} of ${cut.line_count}`} source_hash ${sourceHash(text)}\n${withLfLineEnds(cut.text)}`;
+      return {
+        structuredContent: listingStructure({
+          answer: { kind: 'answer', detail: 'terse', data: { text: terse } },
+        }),
+        isError: false,
+        content: [{ type: 'text', text: terse }],
+      };
+    }
     return {
-      structuredContent: listingStructure({ answer: { kind: 'answer', data } }),
+      structuredContent: listingStructure({
+        answer:
+          detail === 'medium'
+            ? { kind: 'answer', detail: 'medium', data }
+            : { kind: 'answer', data },
+      }),
       isError: false,
       content: [{ type: 'text', text: JSON.stringify(data) }],
     };

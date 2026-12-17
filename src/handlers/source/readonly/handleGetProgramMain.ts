@@ -10,6 +10,7 @@ import { purpose, toolDescription } from '../../../lib/description';
 import { requiredText } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { READ_VERSION_FIELD } from '../../../lib/handlers/readVersion';
+import { PART_DETAIL_SHAPE } from '../../../lib/sourceParts/schema';
 import { GetProgramMainSchema } from '../../../lib/structuredAnswers';
 import { readProgramMain, UNIT_RANGE_SHAPE } from './granularReads';
 
@@ -27,6 +28,7 @@ export const TOOL_DEFINITION = {
       'Program name.',
     ),
     version: READ_VERSION_FIELD,
+    ...PART_DETAIL_SHAPE,
     ...UNIT_RANGE_SHAPE,
   }),
   outputSchema: GetProgramMainSchema,

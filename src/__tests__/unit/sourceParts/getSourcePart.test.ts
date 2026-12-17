@@ -56,9 +56,10 @@ async function call(
   args: ToolArgs,
   systemType?: string,
 ) {
+  // The JSON answer: these cases read the parts' fields (detail full).
   const answer = await entry().call(
     { connection, ...(systemType === undefined ? {} : { systemType }) },
-    args,
+    { detail: 'full', ...args },
   );
   await checkedAnswer(GetSourcePartSchema, answer);
   const text = answer.content?.[0]?.text ?? 'null';
@@ -527,7 +528,7 @@ async function callWith(
   declareSystemKind(connection, 'onprem');
   const answer = await served.call(
     { connection, codeAnalyzer: () => analyzer },
-    args,
+    { detail: 'full', ...args },
   );
   const structured =
     tool === 'GetSourcePart'
@@ -548,8 +549,12 @@ function structuredData(
   structured: z.output<typeof GetSourcePartSchema> | undefined,
 ) {
   assert.ok(structured !== undefined);
-  assert.equal(structured.answer.kind, 'answer');
-  return structured.answer.data;
+  const answer = structured.answer;
+  // The typed record: the call reads at detail full.
+  assert.ok(
+    answer.kind === 'answer' && !('detail' in answer) && 'parts' in answer.data,
+  );
+  return answer.data;
 }
 
 describe('GetSourcePart: report event handlers', () => {

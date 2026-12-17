@@ -8,6 +8,7 @@ import { purpose, toolDescription } from '../../../lib/description';
 import { requiredText } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { READ_VERSION_FIELD } from '../../../lib/handlers/readVersion';
+import { PART_DETAIL_SHAPE } from '../../../lib/sourceParts/schema';
 import { GetSourcePartSchema } from '../../../lib/structuredAnswers';
 import { readUnit } from './granularReads';
 
@@ -29,6 +30,7 @@ export const TOOL_DEFINITION = {
         'Its function group; without it, the group the repository search names.',
       ),
     version: READ_VERSION_FIELD,
+    ...PART_DETAIL_SHAPE,
   }),
   outputSchema: GetSourcePartSchema,
 } as const;
@@ -45,6 +47,7 @@ export async function handleGetFunctionModuleSignature(
     objectName: args.function_module_name.toUpperCase(),
     functionGroup: args.function_group_name?.toUpperCase(),
     version: args.version,
+    detail: args.detail,
     address: {
       type: 'FUGR/FF',
       name: args.function_module_name.toUpperCase(),

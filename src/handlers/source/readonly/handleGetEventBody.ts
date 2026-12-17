@@ -8,6 +8,7 @@ import { purpose, toolDescription } from '../../../lib/description';
 import { requiredText } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { READ_VERSION_FIELD } from '../../../lib/handlers/readVersion';
+import { PART_DETAIL_SHAPE } from '../../../lib/sourceParts/schema';
 import { GetSourcePartSchema } from '../../../lib/structuredAnswers';
 import { includeRange, readUnit, UNIT_RANGE_SHAPE } from './granularReads';
 
@@ -40,6 +41,7 @@ export const TOOL_DEFINITION = {
         'The include the event list names, for an event name found in several includes.',
       ),
     version: READ_VERSION_FIELD,
+    ...PART_DETAIL_SHAPE,
     ...UNIT_RANGE_SHAPE,
   }),
   outputSchema: GetSourcePartSchema,
@@ -53,6 +55,7 @@ export async function handleGetEventBody(context: HandlerContext, args: Args) {
     objectType: 'PROG/P',
     objectName: args.program_name.toUpperCase(),
     version: args.version,
+    detail: args.detail,
     address: {
       type: 'PROG/PE',
       name: args.event_name,

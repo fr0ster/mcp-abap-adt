@@ -8,6 +8,7 @@
 import type { AdtTypeCode } from '@mcp-abap-adt/interfaces-adt';
 import * as z from 'zod';
 import { READ_VERSION_FIELD } from '../handlers/readVersion';
+import { levelWords } from '../strategies/detail';
 
 /** The object kinds read in parts (the analyzer's `SourceObject`). */
 export const SOURCE_PART_TYPES = [
@@ -104,3 +105,17 @@ export function editField() {
     }),
   ]);
 }
+
+/**
+ * `detail` of a part read (`GetSourcePart`, the granular unit reads):
+ * terse (default) the source with a head line per part — the unit, its
+ * include and lines, the include's `source_hash`; medium the JSON answer;
+ * full that answer with its typed record. No raw: the parts are assembled.
+ */
+export const PART_DETAIL_SHAPE = {
+  detail: z
+    .enum(['terse', 'medium', 'full'])
+    .default('terse')
+    .optional()
+    .describe(levelWords(['terse', 'medium', 'full'])),
+};

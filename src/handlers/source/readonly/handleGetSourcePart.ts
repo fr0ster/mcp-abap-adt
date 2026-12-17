@@ -39,7 +39,10 @@ import {
 } from '../../../lib/sourceParts/answers';
 import { codeAnalyzerOf } from '../../../lib/sourceParts/codeAnalyzer';
 import { legacyRefusal } from '../../../lib/sourceParts/legacy';
-import { SOURCE_PART_SHAPE } from '../../../lib/sourceParts/schema';
+import {
+  PART_DETAIL_SHAPE,
+  SOURCE_PART_SHAPE,
+} from '../../../lib/sourceParts/schema';
 import { isShortRef, shortRefTarget } from '../../../lib/sourceParts/shortRefs';
 import { sourceHash } from '../../../lib/sourceParts/sourceHash';
 import type {
@@ -75,7 +78,7 @@ export const TOOL_DEFINITION = {
     purpose: purpose('Reads selected ABAP source elements or ranges.'),
     notes: [sourcePartTargets],
   }),
-  inputSchema: z.object(SOURCE_PART_SHAPE),
+  inputSchema: z.object({ ...SOURCE_PART_SHAPE, ...PART_DETAIL_SHAPE }),
   outputSchema: GetSourcePartSchema,
 } as const;
 
@@ -344,10 +347,84 @@ export interface PartsReadOptions {
   /** How each located part is cut; `undefined`: whole. */
   readonly range?: PartRange | undefined;
   /**
+   * What a success answers (`detail`): `terse` the source with a head line
+   * per part (`terseParts`), `medium` the JSON text as its structured
+   * content, `full` the typed record beside it. A refusal is the same at
+   * every level. `undefined`: full.
+   */
+  readonly detail?: 'terse' | 'medium' | 'full' | undefined;
+  /**
    * One unit read by name (the granular reads): a refusal of the one target
    * (`not_found` above all) is the call's error answer, not an entry.
    */
   readonly single?: boolean | undefined;
+}
+
+/**
+ * A part's head line at `detail: terse`: what the model needs to act next —
+ * the unit (its type and name, an event's occurrence), its include, its lines
+ * (of how many, for a range), and the include's `source_hash`, which a
+ * partial update (`UpdateSourcePart`) takes beside the include; `shares` only
+ * when the part shares a line or a statement. No address, `etag`, version or
+ * object identity: those are medium's and full's.
+ */
+function terseHead(part: z.infer<typeof LocatedSourcePart>): string {
+  const occurrence =
+    part.address.occurrence === undefined
+      ? ''
+      : ` occurrence ${part.address.occurrence}`;
+  const lines = `${part.first_line ?? ''}-${part.last_line ?? ''}`;
+  const whole =
+    part.first_line !== null &&
+    part.last_line !== null &&
+    part.last_line - part.first_line + 1 === part.line_count;
+  return [
+    `# ${part.address.type} ${part.address.name}${occurrence}`,
+    part.include,
+    whole ? lines : `${lines} of ${part.line_count}`,
+    `source_hash ${part.source_hash ?? ''}`,
+    ...(part.shares === 'none' ? [] : [`shares ${part.shares}`]),
+  ].join(' ');
+}
+
+/**
+ * The parts at `detail: terse`: each part's head line, then its lines as SAP
+ * holds them (LF line ends); an expanded handler's head, then each segment's
+ * include and lines and its text, a gap as its `INCLUDE` and why; a target's
+ * refusal as its index, code and words.
+ */
+function terseParts(
+  parts: readonly (
+    | z.infer<typeof LocatedSourcePart>
+    | z.infer<typeof ExpandedSourcePart>
+  )[],
+  errors: readonly ItemError[],
+): string {
+  const blocks: string[] = [];
+  for (const part of parts) {
+    if (part.kind === 'part') {
+      blocks.push(`${terseHead(part)}\n${part.text}`);
+      continue;
+    }
+    blocks.push(
+      `# ${part.address.type} ${part.address.name} ${part.header} ${part.complete ? 'expanded' : 'expanded, incomplete'}`,
+    );
+    for (const segment of part.segments) {
+      if (segment.kind === 'source')
+        blocks.push(
+          `## ${segment.include} ${segment.first_line}-${segment.last_line}\n${segment.text}`,
+        );
+      else
+        blocks.push(
+          `## gap ${segment.include} ${segment.line} INCLUDE ${segment.name}: ${segment.reason}`,
+        );
+    }
+  }
+  for (const error of errors)
+    blocks.push(
+      `# target ${error.target_index ?? ''} refused ${error.code}: ${error.message}`,
+    );
+  return blocks.join('\n');
 }
 
 /** The answer of a call whose targets the analyzer located. */
@@ -415,6 +492,33 @@ function partsAnswer(
     successes.push({ ...entry, target_index });
     entries.push({ ...entry, address: addressFields(located.value.address) });
   }
+  const payload: AnswerObject = {
+    success: true,
+    object_type: object.type,
+    object_name: object.name,
+    ...(object.type === 'FUGR/FF' ? { function_group: object.group } : {}),
+    version: args.version ?? 'active',
+    parts: entries,
+  };
+  const detail = options.detail ?? 'full';
+  if (detail === 'terse') {
+    const text = terseParts(successes, errors);
+    return {
+      structuredContent: listingStructure({
+        answer: { kind: 'answer', detail: 'terse', data: { text } },
+      }),
+      isError: false,
+      content: [{ type: 'text', text }],
+    };
+  }
+  if (detail === 'medium')
+    return {
+      structuredContent: listingStructure({
+        answer: { kind: 'answer', detail: 'medium', data: payload },
+      }),
+      isError: false,
+      content: [{ type: 'text', text: JSON.stringify(payload) }],
+    };
   return {
     structuredContent: listingStructure({
       answer: {
@@ -431,21 +535,7 @@ function partsAnswer(
       },
     }),
     isError: false,
-    content: [
-      {
-        type: 'text',
-        text: JSON.stringify({
-          success: true,
-          object_type: object.type,
-          object_name: object.name,
-          ...(object.type === 'FUGR/FF'
-            ? { function_group: object.group }
-            : {}),
-          version: args.version ?? 'active',
-          parts: entries,
-        }),
-      },
-    ],
+    content: [{ type: 'text', text: JSON.stringify(payload) }],
   };
 }
 
@@ -661,5 +751,6 @@ export async function handleGetSourcePart(
   return readSourceParts(context, given, {
     tool: 'GetSourcePart',
     range: elementRange(given),
+    detail: given.detail ?? 'terse',
   });
 }

@@ -764,6 +764,8 @@ async function readObject(object, key, follow = false) {
         // By address where the outline gave one: a short ref reads the outline
         // again (one more request, a whole read on RFC).
         targets: elements.map((element) => (element.address ? { address: element.address } : { ref: element.ref })),
+        // The typed record of each part (its include, lines and segments).
+        detail: 'full',
       },
       key,
     );

@@ -13,7 +13,9 @@ import {
   Count,
   ErrorArm,
   Line,
+  MediumTextArm,
   Sha256,
+  TerseTextArm,
 } from './schemas';
 import { Version } from './sources';
 
@@ -70,7 +72,7 @@ export const ListProgramEventsSchema = listSchema('events', ListedUnit);
 export const ListProgramFormsSchema = listSchema('forms', ListedUnit);
 
 export const GetProgramMainSchema = answerEnvelope(
-  z.discriminatedUnion('kind', [
+  z.union([
     answerArm(
       z.object({
         object_type: z.literal('PROG/P'),
@@ -86,5 +88,7 @@ export const GetProgramMainSchema = answerEnvelope(
       }),
     ),
     ErrorArm,
+    TerseTextArm,
+    MediumTextArm,
   ]),
 );

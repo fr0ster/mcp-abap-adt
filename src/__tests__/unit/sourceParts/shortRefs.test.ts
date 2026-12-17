@@ -37,7 +37,10 @@ async function call(
 ) {
   const entry = servedEntries('onprem').get(tool);
   assert.ok(entry !== undefined, `${tool} is served`);
-  const answer = await entry.call({ connection }, args);
+  const answer = await entry.call(
+    { connection },
+    tool === 'GetSourcePart' ? { detail: 'full', ...args } : args,
+  );
   await checkedAnswer(
     tool === 'GetObjectOutline' ? GetObjectOutlineSchema : GetSourcePartSchema,
     answer,

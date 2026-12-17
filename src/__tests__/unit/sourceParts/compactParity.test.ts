@@ -284,7 +284,8 @@ describe('compact HandlerGetPartial', () => {
       compact,
     );
     assert.equal(fullResult.isError, false);
-    assert.equal(JSON.parse(fullResult.text).parts[0].kind, 'part');
+    // terse (default): the part under its head line.
+    assert.ok(fullResult.text.startsWith('# PROG/PU '), fullResult.text);
     assert.deepStrictEqual(compactResult, fullResult);
     assert.deepStrictEqual(compact.lines(), full.lines());
   });

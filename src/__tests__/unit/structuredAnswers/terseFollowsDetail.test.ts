@@ -67,7 +67,21 @@ function answering(variant: Variant, bodies: readonly string[]) {
 interface TerseCase {
   readonly args: ToolArgs;
   readonly context: (variant: Variant) => HandlerContext;
+  /** A compact tool's route, tagged in its structured answer. */
+  readonly operation?: string;
 }
+
+/** A part read over the source-parts world. */
+const partRead = (args: ToolArgs, operation?: string): TerseCase => ({
+  args,
+  context: (variant: Variant) => ({ connection: world({}, variant) }),
+  ...(operation === undefined ? {} : { operation }),
+});
+const partClass = { class_name: 'ZMCP_D1_276D_CL' };
+const partModule = {
+  function_module_name: 'z_fg_run',
+  function_group_name: 'zfg',
+};
 
 const whereUsed = {
   args: { object_type: 'TABL/DS', object_name: 'OBJECT' },
@@ -91,6 +105,29 @@ const nodes = {
  * by `tool` or `tool operation`: the walk below refuses one left out.
  */
 const CASES: Readonly<Record<string, TerseCase>> = {
+  // The part reads: the source under a head line per part.
+  GetSourcePart: partRead({
+    object_type: 'PROG/P',
+    object_name: 'zprog',
+    targets: [{ address: { type: 'PROG/PU', name: 'CALC' } }],
+  }),
+  GetClassDefinition: partRead(partClass),
+  GetMethodSignature: partRead({ ...partClass, method_name: 'PUB' }),
+  GetMethodBody: partRead({ ...partClass, method_name: 'PUB' }),
+  GetProgramMain: partRead({ program_name: 'zprog' }),
+  GetEventBody: partRead({ program_name: 'zprog', event_name: 'GET PERNR' }),
+  GetFormBody: partRead({ program_name: 'zprog', form_name: 'CALC' }),
+  GetFunctionModuleSignature: partRead(partModule),
+  GetFunctionModuleBody: partRead(partModule),
+  HandlerGetPartial: partRead(
+    {
+      object_type: 'PROGRAM',
+      object_name: 'zprog',
+      read: 'FORM_BODY',
+      name: 'CALC',
+    },
+    'read',
+  ),
   GetWhereUsed: whereUsed,
   SearchObject: search,
   GetPackageContents: contents,
@@ -221,9 +258,12 @@ describe('at terse, structuredContent is the terse text and nothing more', () =>
         const text = textOf(result);
         assert.ok(text.length > 0, `${key}: a terse text`);
         await checkedAnswer(schema, result);
-        const operation = key.includes(' ')
-          ? { operation: key.slice(key.indexOf(' ') + 1) }
-          : {};
+        const operation =
+          terse.operation !== undefined
+            ? { operation: terse.operation }
+            : key.includes(' ')
+              ? { operation: key.slice(key.indexOf(' ') + 1) }
+              : {};
         assert.deepEqual(result.structuredContent, {
           answer: {
             kind: 'answer',

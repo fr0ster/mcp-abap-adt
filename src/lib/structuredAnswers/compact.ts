@@ -179,7 +179,8 @@ export function compactGetOutputSchema(
 
 export function compactPartialOutputSchema(codes: readonly AdtTypeCode[]) {
   const arms: z.ZodObject[] = [];
-  const [targets, targetError] = GetSourcePartSchema.shape.answer.options;
+  const [targets, targetError, terse, medium] =
+    GetSourcePartSchema.shape.answer.options;
   if (codes.length > 0) {
     const data = targets.shape.data;
     arms.push(
@@ -190,14 +191,19 @@ export function compactPartialOutputSchema(codes: readonly AdtTypeCode[]) {
           }),
         }),
         targetError,
+        terse,
+        medium,
       ]),
     );
   }
   // A unit by name (`read`) answers as GetSourcePart answers one part, a
   // program's main source as GetProgramMain; a list as its List tool.
-  const [unit] = GetSourcePartSchema.shape.answer.options;
+  const [unit, , unitTerse, unitMedium] =
+    GetSourcePartSchema.shape.answer.options;
   const [main] = GetProgramMainSchema.shape.answer.options;
-  arms.push(...operationArms('read', [unit, main, ErrorArm]));
+  arms.push(
+    ...operationArms('read', [unit, main, unitTerse, unitMedium, ErrorArm]),
+  );
   const lists = [
     ListClassMethodsSchema,
     ListProgramEventsSchema,

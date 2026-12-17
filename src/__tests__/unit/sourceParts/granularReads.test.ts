@@ -42,7 +42,11 @@ async function call(
   connection: PartsConnection = world(),
 ) {
   const served = entry(tool);
-  const answer = await served.call({ connection }, args);
+  // A unit read's JSON answer (detail full); a list takes no detail.
+  const answer = await served.call(
+    { connection },
+    tool.startsWith('List') ? args : { detail: 'full', ...args },
+  );
   const schema: z.ZodObject | undefined = servedDefinition(
     served.toolDefinition,
     'onprem',
@@ -395,5 +399,88 @@ describe('granular reads: a function module', () => {
       absent,
     );
     assert.equal(answer.isError, true);
+  });
+});
+
+describe('granular reads: detail terse, the default', () => {
+  /** A call at the default detail: its text and structured content. */
+  async function terse(tool: string, args: ToolArgs) {
+    const served = entry(tool);
+    const answer = await served.call({ connection: world() }, args);
+    const text = answer.content?.[0]?.text ?? '';
+    return { answer, text };
+  }
+
+  it('a method body: its head line — unit, include, lines, source_hash — then its lines; nothing else', async () => {
+    const { answer, text } = await terse('GetMethodBody', {
+      ...CLASS,
+      method_name: 'PUB',
+    });
+    assert.equal(answer.isError, false, text);
+    const hash = sourceHash(fixture('zcl_main.abap.txt'));
+    assert.equal(
+      text,
+      `# CLAS/OM PUB ${CLASS_MAIN} 10-13 source_hash ${hash}\n${lines('zcl_main.abap.txt', 10, 13)}`,
+    );
+    assert.deepEqual(answer.structuredContent, {
+      answer: { kind: 'answer', detail: 'terse', data: { text } },
+    });
+    // The overhead beside the source, against the JSON answer (detail full).
+    const full = await call('GetMethodBody', { ...CLASS, method_name: 'PUB' });
+    const source = lines('zcl_main.abap.txt', 10, 13);
+    const terseOverhead = Buffer.byteLength(text) - Buffer.byteLength(source);
+    const fullOverhead =
+      Buffer.byteLength(full.text) - Buffer.byteLength(source);
+    assert.ok(terseOverhead <= 180, `terse overhead ${terseOverhead} B`);
+    assert.ok(
+      terseOverhead * 3 <= fullOverhead,
+      `terse ${terseOverhead} B, full ${fullOverhead} B`,
+    );
+  });
+
+  it('a range: its lines of the unit, so the next range can be asked', async () => {
+    const { text } = await terse('GetFormBody', {
+      ...PROG,
+      form_name: 'CALC',
+      start_line: 24,
+      end_line: 25,
+    });
+    const [head] = text.split('\n');
+    assert.ok(head?.includes(`${PROGRAM} 24-25 of 5 source_hash `), head);
+  });
+
+  it('an event by occurrence names it; the main program its include', async () => {
+    const event = await terse('GetEventBody', {
+      ...PROG,
+      event_name: 'END-OF-SELECTION',
+      occurrence: 2,
+    });
+    assert.ok(
+      event.text.startsWith(
+        `# PROG/PE END-OF-SELECTION occurrence 2 ${PROGRAM} 28-29 source_hash `,
+      ),
+      event.text,
+    );
+    const main = await terse('GetProgramMain', { ...PROG, end_line: 2 });
+    assert.ok(
+      main.text.startsWith(`# PROG/P ZPROG ${PROGRAM} 1-2 of `),
+      main.text,
+    );
+  });
+
+  it("GetSourcePart: a part per head line, a target's refusal on its own line", async () => {
+    const { answer, text } = await terse('GetSourcePart', {
+      object_type: 'PROG/P',
+      object_name: 'zprog',
+      targets: [
+        { address: { type: 'PROG/PU', name: 'CALC' } },
+        { address: { type: 'PROG/PU', name: 'NOWHERE' } },
+      ],
+    });
+    assert.equal(answer.isError, false);
+    const heads = text.split('\n').filter((line) => line.startsWith('# '));
+    assert.equal(heads.length, 2, text);
+    assert.ok(heads[0]?.startsWith('# PROG/PU CALC '), text);
+    assert.ok(heads[1]?.startsWith('# target 1 refused not_found:'), text);
   });
 });

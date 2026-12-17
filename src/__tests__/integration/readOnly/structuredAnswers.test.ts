@@ -521,12 +521,16 @@ liveSuite(
         object_type: 'CLAS/OC',
         object_name: class_name,
         targets: [{ ref: member.ref }],
+        detail: 'full',
       });
       const { answer } = await checkRead(GetSourcePart, result, {
         ...object,
         targets: [{ ref: member.ref }],
+        detail: 'full',
       });
-      assert.equal(answer.kind, 'answer');
+      assert.ok(
+        answer.kind === 'answer' && typedArm(answer) && 'parts' in answer.data,
+      );
       assert.equal(answer.data.errors.length, 0);
       assert.equal(answer.data.parts.length, 1);
       const located = answer.data.parts[0];

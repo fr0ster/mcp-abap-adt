@@ -8,6 +8,7 @@ import { purpose, toolDescription } from '../../../lib/description';
 import { requiredText } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { READ_VERSION_FIELD } from '../../../lib/handlers/readVersion';
+import { PART_DETAIL_SHAPE } from '../../../lib/sourceParts/schema';
 import { GetSourcePartSchema } from '../../../lib/structuredAnswers';
 import { includeRange, readUnit, UNIT_RANGE_SHAPE } from './granularReads';
 
@@ -23,6 +24,7 @@ export const TOOL_DEFINITION = {
   inputSchema: z.object({
     class_name: requiredText('class_name is required').describe('Class name.'),
     version: READ_VERSION_FIELD,
+    ...PART_DETAIL_SHAPE,
     ...UNIT_RANGE_SHAPE,
   }),
   outputSchema: GetSourcePartSchema,
@@ -39,6 +41,7 @@ export async function handleGetClassDefinition(
     objectType: 'CLAS/OC',
     objectName: args.class_name.toUpperCase(),
     version: args.version,
+    detail: args.detail,
     address: {
       type: 'CLAS/OC',
       name: args.class_name.toUpperCase(),

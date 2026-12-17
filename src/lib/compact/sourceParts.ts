@@ -9,7 +9,11 @@ import {
 } from '../description';
 import { nonBlankText, requiredText } from '../handlers/argumentRules';
 import { OUTLINE_VIEW_SHAPE } from '../sourceParts/outlineViews';
-import { editField, SOURCE_PART_SHAPE } from '../sourceParts/schema';
+import {
+  editField,
+  PART_DETAIL_SHAPE,
+  SOURCE_PART_SHAPE,
+} from '../sourceParts/schema';
 import type { WritableRow } from '../sourceParts/writableIncludes';
 import {
   compactPartialOutputSchema,
@@ -343,6 +347,9 @@ export function handlerGetPartialDefinitionFor(
       ),
       end_line: SOURCE_PART_SHAPE.end_line.describe(
         'Inclusive last line to read, in the numbering start_line uses.',
+      ),
+      detail: PART_DETAIL_SHAPE.detail.describe(
+        'With targets or read: "terse" (default) the source under a head line per part (the unit, its include and lines, the include\'s source_hash); "medium" the JSON answer; "full" the whole answer. A view or list answers the same at every level.',
       ),
       ...partialOutlineFields,
       ...granularFields(

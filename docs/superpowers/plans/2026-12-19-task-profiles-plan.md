@@ -18,6 +18,7 @@
 - Use cases are never shown to the model as something to choose.
 - A call marked as a script's is not in the profile; scripts reach it themselves.
 - A profile's tools and a guide's steps are listed nowhere by hand.
+- A hint says only what the tools' descriptions do not; no hint, no guide. The report of tasks 2 to 4 gives for each guide the reason it is needed.
 - A profile holds a cluster whole or not at all, core and compact, `ro` and `rw`.
 - `analysis` grants only `[read-only]` tools. Scripts are never limited by a profile.
 - Kinds: `transfer`, `script`, `checkpoint`, `guide`, `profile`. No new tool.
@@ -70,7 +71,7 @@ interface ToolCluster { name: string; members: readonly string[]; writes?: reado
 ```
 - [ ] The renaming alone, its own commit.
 - [ ] Every tool of both families is in one cluster or named as standing alone; a test fails for a new tool in neither, and for one in two clusters.
-- [ ] Failing tests: a call brings its cluster whole, compact by tool and value; the build fails for a profile with a part of a cluster, naming profile, cluster and the missing members; members no use case calls are listed; a script's call grants nothing; `ro` drops writing tools; `pieces:generate` fails naming use case and tool for an unknown tool; a guide is made from the calls and hints and shows only what is served.
+- [ ] Failing tests: a call brings its cluster whole, compact by tool and value; the build fails for a profile with a part of a cluster, naming profile, cluster and the missing members; members no use case calls are listed; a script's call grants nothing; `ro` drops writing tools; `pieces:generate` fails naming use case and tool for an unknown tool; a guide is made from the calls and hints and shows only what is served; a use case without a hint has no guide, and none is listed, found or linked for it.
 - [ ] Implement, with the 14 of `analysis` and their hints from the five `analytics` pages; its profiles equal the appendix. Differences go to the report with the reason; the controller decides. Commit.
 
 ### Task 3: The 19 of `development`

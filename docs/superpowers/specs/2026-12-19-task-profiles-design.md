@@ -83,15 +83,17 @@ its state, read its findings. Core and compact have their own, as data beside th
 
 - the profiles: the calls of the group's use cases with their clusters, the script's calls left out. Under `ro` the writing
   ones drop out. The appendix is what the union must give; a difference is reviewed, never silently accepted;
-- the guides: one page per use case, its goal, its calls in order with their hints, each only where it is served;
+- the guides, only where one is really needed (owner): a use case with hints gets a page, its goal and its calls in order with
+  the hints, each only where it is served; a use case without hints gets none;
 - `FindTool`'s search by task, from the use cases' words;
 - the offline check of every walk, and the calls of the live one (see Proof).
 
 A call to a tool its family does not have fails the build.
 
 **What the model gets** is the profile's tools, and the guides as hints it may look up, not a step it must pass. The words
-of the twelve pages become the goals and hints of the use cases they cover; a use case without anything to explain has a
-short page of its calls. The group's index lists its guides; the start instructions and the answer of `UseProfile` name
+of the twelve pages become the goals and hints of the use cases they cover; a hint is written only for
+what the tools' own descriptions do not say: an order that matters, a trap, a limit of section 3, what follows. Where
+the tools speak for themselves there is no hint, and so no guide. The group's index lists its guides; the start instructions and the answer of `UseProfile` name
 it. `FindGuide` answers the guides of the profile in use first, the others apart; a guide read under a profile that
 lacks its tools opens with one line: the profile that has them, and `UseProfile` where it is served. A prompt of today
 moves to the use case it starts. The tool hints by object class, the workarounds and the scripts guide stay written as

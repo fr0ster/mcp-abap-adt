@@ -57,11 +57,6 @@ import {
 import { ServerRefusal } from '../../../lib/auth/serverRefusal';
 import type { ServerAdtClient } from '../../../lib/clients';
 import { withLfLineEnds } from '../../../lib/handlers/sourceRange';
-import {
-  isAsciiDigit,
-  isAsciiDigits,
-  isAsciiLetter,
-} from '../../../lib/plainText';
 import { inCheckedGroupOn } from '../../../lib/strategies/functionModuleGroup';
 import {
   resultsFor,
@@ -303,19 +298,11 @@ const VERSION_ADDRESS_TABLES = {
 
 function repositoryName(segment: string | undefined): boolean {
   if (!segment) return false;
-  const name = decodeURIComponent(segment);
-  const parts = name.split('/');
-  const namePart = (part: string) =>
-    part.length > 0 &&
-    [...part].every(
-      (character) =>
-        isAsciiLetter(character) ||
-        isAsciiDigit(character) ||
-        '_=$-~'.includes(character),
-    );
-  return name.startsWith('/')
-    ? parts.length === 3 && parts.slice(1).every(namePart)
-    : parts.length === 1 && namePart(name);
+  const parts = segment.split('/');
+  return (
+    parts.length === 1 ||
+    (parts.length === 3 && parts[0] === '' && Boolean(parts[1] && parts[2]))
+  );
 }
 
 /** The content address below the repository collection of the selected kind. */
@@ -332,12 +319,15 @@ export function checkVersionContentKind(
   if (
     !collection ||
     !address.pathname.startsWith(`${collection}/`) ||
-    address.search ||
-    address.hash
+    address.href.includes('?') ||
+    address.href.includes('#')
   ) {
     throw new Error(message);
   }
-  const relative = address.pathname.slice(collection.length + 1).split('/');
+  const relative = address.pathname
+    .slice(collection.length + 1)
+    .split('/')
+    .map(decodeURIComponent);
   if (kind === 'enhancement' && relative.shift() !== PLUGIN_SUBTYPE) {
     throw new Error(message);
   }
@@ -348,20 +338,16 @@ export function checkVersionContentKind(
   ) {
     throw new Error(message);
   }
+  const versions = relative.indexOf('versions');
   if (
-    kind !== 'access_control' &&
-    kind !== 'service_binding' &&
-    (relative.shift() !== 'source' || relative.shift() !== 'main')
-  ) {
-    throw new Error(message);
-  }
-  const [versions, revisionTime, revisionId, content] = relative;
-  if (
-    relative.length !== 4 ||
-    versions !== 'versions' ||
-    !isAsciiDigits(revisionTime ?? '') ||
-    !isAsciiDigits(revisionId ?? '') ||
-    content !== 'content'
+    versions === -1 ||
+    !relative.slice(versions + 1).some((segment) => segment.length > 0) ||
+    (kind === 'function_group' &&
+      relative
+        .slice(0, versions)
+        .some((segment) =>
+          segment.toLowerCase().split('/').includes('fmodules'),
+        ))
   ) {
     throw new Error(message);
   }

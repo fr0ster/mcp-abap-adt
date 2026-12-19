@@ -17,9 +17,11 @@ export function connectedSystemPath(uri: string, argument: string): URL {
   const base = 'https://connected-system.invalid';
   try {
     const parsed = new URL(uri, base);
+    const decodedPath = decodeURIComponent(parsed.pathname);
     if (
       !hasNonPathCharacters(uri) &&
       !hasNonPathCharacters(decodeURIComponent(uri)) &&
+      !decodedPath.split('/').some((part) => part === '.' || part === '..') &&
       parsed.origin === base &&
       parsed.pathname === uri.split('?')[0]?.split('#')[0]
     ) {

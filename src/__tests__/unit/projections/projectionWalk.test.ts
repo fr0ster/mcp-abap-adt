@@ -391,10 +391,16 @@ const versionContent = (kind: string, variant: ProjectionVariant) => {
       : kind === 'enhancement'
         ? '/enhoxhh'
         : '';
-  const source = ['access_control', 'service_binding'].includes(kind)
-    ? ''
-    : '/source/main';
-  return `${collection}${parent}/zobj_a${source}/versions/20260101000000/00001/content`;
+  const source = {
+    class: '/includes/main',
+    ddl: '',
+    access_control: '',
+    service_binding: '',
+  };
+  const suffix =
+    Object.entries(source).find(([name]) => kind === name)?.[1] ??
+    '/source/main';
+  return `${collection}${parent}/zobj_a${suffix}/versions/20260101000000/00001/content`;
 };
 
 const codeRoutes = (codes: readonly string[]) =>

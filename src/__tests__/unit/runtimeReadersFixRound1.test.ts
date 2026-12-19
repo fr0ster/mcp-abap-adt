@@ -645,6 +645,32 @@ describe('RuntimeGetGatewayErrorLog', () => {
       '/sap/bc/adt/gw/errorlog/Backend%20Error/ABC123',
     ]);
   });
+
+  it('refuses dot path segments in the gateway detail address', async () => {
+    const asked: string[] = [];
+    const ask = async (uri: string) => {
+      asked.push(uri);
+      return readThrough('gatewayErrorDetail', HTML);
+    };
+    feeds = { gatewayErrorDetail: ask, gatewayErrors: ask };
+    for (const args of [
+      { opid: '.', detail_kind: 'Backend Error' },
+      { opid: '..', detail_kind: 'Backend Error' },
+      { opid: 'ABC123', detail_kind: '.' },
+      { opid: 'ABC123', detail_kind: '..' },
+      { detail_kind: '.' },
+      { detail_kind: '..' },
+      { error_url: '/sap/bc/adt/gw/errorlog/Backend%20Error/%2e' },
+      { error_url: '/sap/bc/adt/gw/errorlog/Backend%20Error%2F.%2FABC123' },
+      {
+        error_url: '/sap/bc/adt/gw/errorlog/Backend%20Error%2F%2e%2e%2FABC123',
+      },
+    ]) {
+      const result = await handleRuntimeGetGatewayErrorLog(context, args);
+      assert.equal(result.isError, true, JSON.stringify(args));
+      assert.deepEqual(asked, []);
+    }
+  });
 });
 
 // ---------------------------------------------------------------------------

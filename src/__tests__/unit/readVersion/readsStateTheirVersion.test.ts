@@ -385,7 +385,7 @@ const SAMPLES: Readonly<Record<string, Sample>> = {
       action: 'source',
       object_type: 'class',
       content_uri:
-        '/sap/bc/adt/oo/classes/zcl_mcp_pin_ver/source/main/versions/20260101000000/00001/content',
+        '/sap/bc/adt/oo/classes/zcl_mcp_pin_ver/includes/main/versions/20260101000000/00001/content',
     },
   },
   // A method by the outline's ref: no outline, its include's source read.

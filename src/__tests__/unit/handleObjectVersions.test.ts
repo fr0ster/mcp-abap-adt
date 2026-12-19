@@ -212,7 +212,7 @@ describe('GetObjectVersions / GetObjectVersionSource (#30)', () => {
     const result = await handleGetObjectVersionSource(ctx, {
       object_type: 'class',
       content_uri:
-        '/sap/bc/adt/oo/classes/zcl_x/source/main/versions/20260101000000/00001/content',
+        '/sap/bc/adt/oo/classes/zcl_x/includes/main/versions/20260101000000/00001/content',
     });
 
     assert.equal(result.isError, false);
@@ -222,7 +222,7 @@ describe('GetObjectVersions / GetObjectVersionSource (#30)', () => {
           a.length === 2 &&
           isDeepStrictEqual(
             a[0],
-            '/sap/bc/adt/oo/classes/zcl_x/source/main/versions/20260101000000/00001/content',
+            '/sap/bc/adt/oo/classes/zcl_x/includes/main/versions/20260101000000/00001/content',
           ) &&
           typeof a[1]?.analyse === 'function',
       ),
@@ -239,7 +239,7 @@ describe('GetObjectVersions / GetObjectVersionSource (#30)', () => {
     const result = await handleGetObjectVersionSource(ctx, {
       object_type: 'class',
       content_uri:
-        '/sap/bc/adt/oo/classes/zcl_x/source/main/versions/20260101000000/00001/content',
+        '/sap/bc/adt/oo/classes/zcl_x/includes/main/versions/20260101000000/00001/content',
     });
     assert.equal(result.isError, false);
     assert.equal(

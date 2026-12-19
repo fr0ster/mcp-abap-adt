@@ -71,7 +71,7 @@ describe('version diff tools (#30)', () => {
     });
     const diff = await tool('GetClassVersionDiff').handler(ctx, {
       content_uri_from:
-        '/sap/bc/adt/oo/classes/zcl_x/source/main/versions/20260101000000/00001/content',
+        '/sap/bc/adt/oo/classes/zcl_x/includes/main/versions/20260101000000/00001/content',
       content_uri_to: 'https://example.invalid/version',
     });
     assert.equal(source.isError, true);
@@ -94,9 +94,9 @@ describe('version diff tools (#30)', () => {
     const result = await handleGetObjectVersionDiff(ctx, {
       object_type: 'class',
       content_uri_from:
-        '/sap/bc/adt/oo/classes/zcl_x/source/main/versions/20260101000000/00001/content',
+        '/sap/bc/adt/oo/classes/zcl_x/includes/main/versions/20260101000000/00001/content',
       content_uri_to:
-        '/sap/bc/adt/oo/classes/zcl_x/source/main/versions/20260102000000/00002/content',
+        '/sap/bc/adt/oo/classes/zcl_x/includes/main/versions/20260102000000/00002/content',
     });
 
     assert.equal(result.isError, false);
@@ -107,7 +107,7 @@ describe('version diff tools (#30)', () => {
       assert.equal(called.length, 2);
       assert.deepStrictEqual(
         called[0],
-        '/sap/bc/adt/oo/classes/zcl_x/source/main/versions/20260101000000/00001/content',
+        '/sap/bc/adt/oo/classes/zcl_x/includes/main/versions/20260101000000/00001/content',
       );
       assert.ok(typeof called[1]?.analyse === 'function');
     }
@@ -117,7 +117,7 @@ describe('version diff tools (#30)', () => {
       assert.equal(called.length, 2);
       assert.deepStrictEqual(
         called[0],
-        '/sap/bc/adt/oo/classes/zcl_x/source/main/versions/20260102000000/00002/content',
+        '/sap/bc/adt/oo/classes/zcl_x/includes/main/versions/20260102000000/00002/content',
       );
       assert.ok(typeof called[1]?.analyse === 'function');
     }
@@ -138,9 +138,9 @@ describe('version diff tools (#30)', () => {
     const result = await handleGetObjectVersionDiff(ctx, {
       object_type: 'class',
       content_uri_from:
-        '/sap/bc/adt/oo/classes/zcl_x/source/main/versions/20260101000000/00001/content',
+        '/sap/bc/adt/oo/classes/zcl_x/includes/main/versions/20260101000000/00001/content',
       content_uri_to:
-        '/sap/bc/adt/oo/classes/zcl_x/source/main/versions/20260102000000/00002/content',
+        '/sap/bc/adt/oo/classes/zcl_x/includes/main/versions/20260102000000/00002/content',
     });
 
     assert.equal(result.isError, false);
@@ -155,9 +155,9 @@ describe('version diff tools (#30)', () => {
         {
           object_type: 'nonsense',
           content_uri_from:
-            '/sap/bc/adt/oo/classes/zcl_x/source/main/versions/20260101000000/00001/content',
+            '/sap/bc/adt/oo/classes/zcl_x/includes/main/versions/20260101000000/00001/content',
           content_uri_to:
-            '/sap/bc/adt/oo/classes/zcl_x/source/main/versions/20260102000000/00002/content',
+            '/sap/bc/adt/oo/classes/zcl_x/includes/main/versions/20260102000000/00002/content',
         },
       ),
       'Invalid arguments for tool GetObjectVersionDiff: ',
@@ -180,9 +180,9 @@ describe('version diff tools (#30)', () => {
 
     const result = await tool('GetClassVersionDiff').handler(ctx, {
       content_uri_from:
-        '/sap/bc/adt/oo/classes/zcl_x/source/main/versions/20260101000000/00001/content',
+        '/sap/bc/adt/oo/classes/zcl_x/includes/main/versions/20260101000000/00001/content',
       content_uri_to:
-        '/sap/bc/adt/oo/classes/zcl_x/source/main/versions/20260102000000/00002/content',
+        '/sap/bc/adt/oo/classes/zcl_x/includes/main/versions/20260102000000/00002/content',
     });
 
     assert.equal(result.isError, false);
@@ -192,7 +192,7 @@ describe('version diff tools (#30)', () => {
       assert.equal(called.length, 2);
       assert.deepStrictEqual(
         called[0],
-        '/sap/bc/adt/oo/classes/zcl_x/source/main/versions/20260101000000/00001/content',
+        '/sap/bc/adt/oo/classes/zcl_x/includes/main/versions/20260101000000/00001/content',
       );
       assert.ok(typeof called[1]?.analyse === 'function');
     }
@@ -202,7 +202,7 @@ describe('version diff tools (#30)', () => {
       assert.equal(called.length, 2);
       assert.deepStrictEqual(
         called[0],
-        '/sap/bc/adt/oo/classes/zcl_x/source/main/versions/20260102000000/00002/content',
+        '/sap/bc/adt/oo/classes/zcl_x/includes/main/versions/20260102000000/00002/content',
       );
       assert.ok(typeof called[1]?.analyse === 'function');
     }
@@ -214,7 +214,7 @@ describe('version diff tools (#30)', () => {
   it('GetClassVersionDiff errors without both content_uris', async () => {
     const result = await tool('GetClassVersionDiff').handler(ctx, {
       content_uri_from:
-        '/sap/bc/adt/oo/classes/zcl_x/source/main/versions/20260101000000/00001/content',
+        '/sap/bc/adt/oo/classes/zcl_x/includes/main/versions/20260101000000/00001/content',
     });
     assert.equal(result.isError, true);
     assert.equal(mockClassGetVersionSource.mock.callCount(), 0);
@@ -240,9 +240,9 @@ describe('version diff tools (#30)', () => {
     const result = await handleGetObjectVersionDiff(ctx, {
       object_type: 'class',
       content_uri_from:
-        '/sap/bc/adt/oo/classes/zcl_x/source/main/versions/20260101000000/00001/content',
+        '/sap/bc/adt/oo/classes/zcl_x/includes/main/versions/20260101000000/00001/content',
       content_uri_to:
-        '/sap/bc/adt/oo/classes/zcl_x/source/main/versions/20260102000000/00002/content',
+        '/sap/bc/adt/oo/classes/zcl_x/includes/main/versions/20260102000000/00002/content',
     });
 
     assert.equal(result.isError, true);
@@ -267,9 +267,9 @@ describe('version diff tools (#30)', () => {
 
     const result = await tool('GetClassVersionDiff').handler(ctx, {
       content_uri_from:
-        '/sap/bc/adt/oo/classes/zcl_x/source/main/versions/20260101000000/00001/content',
+        '/sap/bc/adt/oo/classes/zcl_x/includes/main/versions/20260101000000/00001/content',
       content_uri_to:
-        '/sap/bc/adt/oo/classes/zcl_x/source/main/versions/20260102000000/00002/content',
+        '/sap/bc/adt/oo/classes/zcl_x/includes/main/versions/20260102000000/00002/content',
     });
 
     assert.equal(result.isError, true);

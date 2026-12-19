@@ -25,9 +25,8 @@ import { setSystemContext } from '../../helpers/processSystemContext';
 process.env.SAP_SYSTEM_TYPE = 'onprem';
 
 const VERSION_FROM =
-  '/sap/bc/adt/oo/classes/zcl_a/source/main/versions/20260101000000/00001/content';
-const VERSION_TO =
-  '/sap/bc/adt/oo/classes/zcl_a/source/main/versions/20260102000000/00002/content';
+  '/sap/bc/adt/oo/classes/zcl_a/includes/main/versions/00001';
+const VERSION_TO = '/sap/bc/adt/oo/classes/zcl_a/includes/main/versions/00002';
 
 const TOGETHER: BatchEntryCase[] = [
   {

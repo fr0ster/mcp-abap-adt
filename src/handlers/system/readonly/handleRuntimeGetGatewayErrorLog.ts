@@ -177,8 +177,16 @@ export async function handleRuntimeGetGatewayErrorLog(
       new Error('detail_kind is required with opid: the list answers both'),
     );
   }
-  if (errorUrl !== undefined) {
-    try {
+  try {
+    for (const [argument, value] of [
+      ['detail_kind', args.detail_kind],
+      ['opid', args.opid],
+    ] as const) {
+      if (value !== undefined) {
+        connectedSystemPath(`/${encodeURIComponent(value)}`, argument);
+      }
+    }
+    if (errorUrl !== undefined) {
       const { pathname } = connectedSystemPath(errorUrl, 'error_url');
       if (!pathname.startsWith(GATEWAY_ERROR_LOG)) {
         return return_error(
@@ -187,9 +195,9 @@ export async function handleRuntimeGetGatewayErrorLog(
           ),
         );
       }
-    } catch (error) {
-      return return_error(error);
     }
+  } catch (error) {
+    return return_error(error);
   }
   if (detailUri !== undefined) {
     return answer(

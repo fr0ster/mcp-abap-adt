@@ -43,18 +43,18 @@ const CORPUS_MODULE = {
 };
 const TRANSPORT = 'XXXK900001';
 const VERSION_PATHS = {
-  Class: 'oo/classes/zcl_a',
-  Program: 'programs/programs/prog_a',
-  Interface: 'oo/interfaces/intf_a',
-  FunctionModule: 'functions/groups/z_mcp_fgrp/fmodules/z_mcp_fm',
-  Table: 'ddic/tables/tab_a',
-  Structure: 'ddic/structures/stru_a',
+  Class: 'oo/classes/zcl_a/includes/main',
+  Program: 'programs/programs/prog_a/source/main',
+  Interface: 'oo/interfaces/intf_a/source/main',
+  FunctionModule: 'functions/groups/z_mcp_fgrp/fmodules/z_mcp_fm/source/main',
+  Table: 'ddic/tables/tab_a/source/main',
+  Structure: 'ddic/structures/stru_a/source/main',
   Ddl: 'ddic/ddl/sources/ddl_a',
-  BehaviorDefinition: 'bo/behaviordefinitions/bdef_a',
-  MetadataExtension: 'ddic/ddlx/sources/ddlx_a',
+  BehaviorDefinition: 'bo/behaviordefinitions/bdef_a/source/main',
+  MetadataExtension: 'ddic/ddlx/sources/ddlx_a/source/main',
 };
-const versionUri = (object: string, revision = '1') =>
-  `/sap/bc/adt/${object}/source/main/versions/2026010${revision}000000/0000${revision}/content`;
+const versionUri = (resource: string, revision = '1') =>
+  `/sap/bc/adt/${resource}/versions/0000${revision}`;
 const VERSION_URI = versionUri(VERSION_PATHS.Class);
 
 const INACTIVE_OBJECTS =
@@ -525,7 +525,7 @@ const COMPACT: BatchEntryCase[] = [
     args: {
       action: 'source',
       object_type: 'enhancement',
-      content_uri: versionUri('enhancements/enhoxhh/zexample'),
+      content_uri: versionUri('enhancements/enhoxhh/zexample/source/main'),
     },
   },
   {

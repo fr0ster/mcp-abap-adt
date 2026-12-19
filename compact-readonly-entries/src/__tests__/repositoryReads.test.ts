@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
-import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
 import * as z from 'zod';
 import { corpusBody } from '../../../src/__tests__/helpers/adtCorpus';
 import { jsonAt, listedJson } from '../../../src/__tests__/helpers/listedJson';
 import { setSystemContext } from '../../../src/__tests__/helpers/processSystemContext';
-import { recordingConnection } from '../../../src/__tests__/helpers/recordingConnection';
+import {
+  type RecordingAnswer,
+  recordingConnection,
+} from '../../../src/__tests__/helpers/recordingConnection';
+import { VERSIONED_TYPES } from '../../../src/handlers/common/high/objectVersionTools';
 import {
   parseAllowedEntry,
   parseDeniedEntry,
@@ -13,12 +16,14 @@ import {
 import { withoutDenied } from '../../../src/lib/access/withoutDenied';
 import {
   VERSION_SOURCE_KINDS,
+  VERSIONED_KINDS,
   type VersionSourceKind,
 } from '../../../src/lib/adtProjections';
 import {
   createBatchAvailability,
   NO_BATCH_ENDPOINT_STATUS,
 } from '../../../src/lib/batch/availability';
+import { HighLevelHandlersGroup } from '../../../src/lib/handlers/groups/HighLevelHandlersGroup';
 import { ReadOnlyHandlersGroup } from '../../../src/lib/handlers/groups/ReadOnlyHandlersGroup';
 import { SearchHandlersGroup } from '../../../src/lib/handlers/groups/SearchHandlersGroup';
 import { SystemHandlersGroup } from '../../../src/lib/handlers/groups/SystemHandlersGroup';
@@ -46,38 +51,28 @@ const versionFeed = (older: string, newer: string) =>
   '"/></entry></feed>';
 const feed = versionFeed(from, to);
 
-/** Content paths from the core versions, versionKinds and typeGroup pins. */
-const PINNED_VERSION_PATHS = {
-  class: 'oo/classes/zcl_mcp_pin_ver/source/main',
-  program: 'programs/programs/zmcp_pin_ver/source/main',
-  interface: 'oo/interfaces/zif_mcp_pin_ver/source/main',
-  function_module:
-    'functions/groups/zmcp_shr_fgrp/fmodules/z_mcp_shr_fm/source/main',
-  table: 'ddic/tables/zmcp_pin_ver/source/main',
-  structure: 'ddic/structures/zmcp_pin_ver/source/main',
-  ddl: 'ddic/ddl/sources/zmcp_pin_ver/source/main',
-  behavior_definition: 'bo/behaviordefinitions/zmcp_pin_ver/source/main',
-  metadata_extension: 'ddic/ddlx/sources/zmcp_pin_ver/source/main',
-  type_group: 'ddic/typegroups/zpin/source/main',
-  transformation: 'xslt/transformations/zpin/source/main',
-  access_control: 'acm/dcl/sources/zpin',
-  service_definition: 'ddic/srvd/sources/zpin/source/main',
-  enhancement: 'enhancements/enhoxhh/zpin/source/main',
-  include: 'programs/includes/zpin/source/main',
-  function_group: 'functions/groups/zpin/source/main',
-  service_binding: 'businessservices/bindings/zpin',
-} satisfies Record<VersionSourceKind, string>;
+const VERSION_NAMES: Partial<Record<VersionSourceKind, string>> = {
+  class: '/NS/ZCLASS',
+  ddl: 'Z#OLD',
+  include: '<ICON>',
+  type_group: '%_CICON',
+  structure: 'Z&A',
+  program: 'SAPMZ.1',
+  function_module: 'Z_MCP_SHR_FM',
+};
 
 const versionList = z.object({
   object_type: z.string(),
   versions: z.array(z.object({ contentUri: z.string() })),
 });
 
-const historicalContent = (base: string) =>
-  [
-    `/sap/bc/adt/${base}/versions/20260101000000/00001/content`,
-    `/sap/bc/adt/${base}/versions/20260102000000/00002/content`,
-  ] as const;
+const historicalContent = (feedUrl: string) =>
+  [`${feedUrl}/revision-a/source`, `${feedUrl}/revision-b`] as const;
+
+const requestedFeed: RecordingAnswer = ({ url }) => {
+  assert.ok(url.endsWith('/versions'), url);
+  return { data: versionFeed(...historicalContent(url)) };
+};
 
 const REPOSITORY_CASES = [
   ['inactive_objects', 'GetInactiveObjects', {}],
@@ -120,7 +115,7 @@ const REPOSITORY_CASES = [
 
 function contextOf(
   variant: (typeof VARIANTS)[number],
-  bodies: readonly (string | Partial<IAdtWireResponse>)[] = [],
+  bodies: readonly (string | RecordingAnswer)[] = [],
 ) {
   const connection = recordingConnection(
     bodies.map((body) => (typeof body === 'string' ? { data: body } : body)),
@@ -134,6 +129,7 @@ function contextOf(
 function entryOf(context: HandlerContext, name: string) {
   const groups = [
     new CompactReadOnlyHandlersGroup(context),
+    new HighLevelHandlersGroup(context),
     new ReadOnlyHandlersGroup(context),
     new SearchHandlersGroup(context),
     new SystemHandlersGroup(context),
@@ -143,6 +139,42 @@ function entryOf(context: HandlerContext, name: string) {
     .find((entry) => entry.toolDefinition.name === name);
   assert.ok(found, name);
   return found;
+}
+
+async function readListedVersions(
+  variant: (typeof VARIANTS)[number],
+  sourceTool: string,
+  diffTool: string,
+  args: ToolArgs,
+  [older, newer]: readonly [string, string],
+) {
+  const source = contextOf(variant, ['BEFORE']);
+  const read = await entryOf(source, sourceTool).call(source, {
+    ...args,
+    ...(sourceTool === 'HandlerVersionHistory' ? { action: 'source' } : {}),
+    content_uri: older,
+  });
+  assert.equal(read.isError, false, read.content?.[0]?.text);
+  assert.match(read.content?.[0]?.text ?? '', /BEFORE/);
+  assert.deepEqual(
+    source.connection.requests.map(({ url }) => url),
+    [older],
+  );
+
+  const diff = contextOf(variant, ['BEFORE', 'AFTER']);
+  const compared = await entryOf(diff, diffTool).call(diff, {
+    ...args,
+    ...(diffTool === 'HandlerVersionHistory' ? { action: 'diff' } : {}),
+    content_uri_from: older,
+    content_uri_to: newer,
+  });
+  assert.equal(compared.isError, false, compared.content?.[0]?.text);
+  assert.match(compared.content?.[0]?.text ?? '', /-BEFORE/);
+  assert.match(compared.content?.[0]?.text ?? '', /\+AFTER/);
+  assert.deepEqual(
+    diff.connection.requests.map(({ url }) => url),
+    [older, newer],
+  );
 }
 
 beforeEach(() => {
@@ -310,14 +342,52 @@ describe('Compact repository and version reads', () => {
     }
   });
 
+  it('checks the version address within the selected repository collection', async () => {
+    const context = contextOf('onprem');
+    const history = entryOf(context, 'HandlerVersionHistory');
+    const cases = [
+      [
+        'function_group',
+        '/sap/bc/adt/functions/groups/zpin/fmodules/zmod/source/main/versions/one',
+      ],
+      [
+        'function_group',
+        '/sap/bc/adt/functions/groups/zpin/fmodules%2Fzmod/versions/one',
+      ],
+      [
+        'program',
+        '/sap/bc/adt/programs/programs/zpin/units%2F.%2Fmain/versions/one',
+      ],
+      [
+        'program',
+        '/sap/bc/adt/programs/programs/%2F..%2FZPIN/source/main/versions/one',
+      ],
+      ['program', '/sap/bc/adt/programs/programs/zpin/versions/'],
+      ['program', '/sap/bc/adt/programs/programs/zpin/versions/one?'],
+      ['program', '/sap/bc/adt/programs/programs/zpin/versions/one#'],
+      ['program', '/sap/bc/adt/programs/programs/zpin/versions/one?field=true'],
+      ['program', '/sap/bc/adt/programs/programs/zpin/versions/one#source'],
+      ['program', '/sap/bc/adt/programs/programs/%2FZPIN/versions/one'],
+    ] as const;
+    for (const [object_type, content_uri] of cases) {
+      const result = await history.call(context, {
+        action: 'source',
+        object_type,
+        content_uri,
+      });
+      assert.equal(result.isError, true, content_uri);
+      assert.match(result.content?.[0]?.text ?? '', /content_uri/);
+      assert.deepEqual(context.connection.requests, []);
+    }
+  });
+
   for (const variant of VARIANTS) {
     for (const object_type of VERSION_SOURCE_KINDS[variant]) {
       it(`${variant} ${object_type} version links read and compare`, async () => {
-        const [older, newer] = historicalContent(
-          PINNED_VERSION_PATHS[object_type],
-        );
+        const object_name = VERSION_NAMES[object_type] ?? 'ZPIN';
         const module = object_type === 'function_module';
-        const listing = contextOf(variant, [
+        const group = module ? { function_group_name: 'ZMCP_SHR_FGRP' } : {};
+        const bodies = [
           ...(module
             ? [
                 corpusBody(
@@ -325,54 +395,114 @@ describe('Compact repository and version reads', () => {
                 ),
               ]
             : []),
-          versionFeed(older, newer),
-        ]);
-        const listed = await entryOf(listing, 'GetObjectVersions').call(
-          listing,
-          {
-            object_type,
-            object_name: module ? 'ZMCP_SHR_FGRP|Z_MCP_SHR_FM' : 'ZPIN',
-            detail: 'full',
-          },
+          requestedFeed,
+        ];
+        const named = VERSIONED_TYPES.find(
+          (entry) => entry.object_type === object_type,
         );
-        assert.equal(listed.isError, false, listed.content?.[0]?.text);
-        const { versions } = versionList.parse(
-          JSON.parse(listed.content?.[0]?.text ?? ''),
-        );
-        assert.deepEqual(
-          versions.map(({ contentUri }) => contentUri),
-          [older, newer],
-        );
-        const source = contextOf(variant, ['SOURCE']);
-        const diff = contextOf(variant, ['BEFORE', 'AFTER']);
-        const [first, second] = versions;
-        assert.ok(first && second);
-        const read = await entryOf(source, 'HandlerVersionHistory').call(
-          source,
-          {
-            action: 'source',
-            object_type,
-            content_uri: first.contentUri,
-          },
-        );
-        const compared = await entryOf(diff, 'GetObjectVersionDiff').call(
-          diff,
-          {
-            object_type,
-            content_uri_from: first.contentUri,
-            content_uri_to: second.contentUri,
-          },
-        );
-        assert.equal(read.isError, false, read.content?.[0]?.text);
-        assert.equal(compared.isError, false, compared.content?.[0]?.text);
-        assert.deepEqual(
-          source.connection.requests.map(({ url }) => url),
-          [older],
-        );
-        assert.deepEqual(
-          diff.connection.requests.map(({ url }) => url),
-          [older, newer],
-        );
+        const paths: ReadonlyArray<
+          readonly [string, ToolArgs, string, string, ToolArgs]
+        > = [
+          [
+            'GetObjectVersions',
+            { object_type, object_name, detail: 'full', ...group },
+            'GetObjectVersionSource',
+            'GetObjectVersionDiff',
+            { object_type },
+          ],
+          [
+            'HandlerVersionHistory',
+            {
+              action: 'list',
+              object_type,
+              object_name,
+              detail: 'full',
+              ...group,
+            },
+            'HandlerVersionHistory',
+            'HandlerVersionHistory',
+            { object_type },
+          ],
+          ...(named === undefined
+            ? []
+            : ([
+                [
+                  `Get${named.display}Versions`,
+                  { [named.nameParam]: object_name, ...group },
+                  `Get${named.display}VersionSource`,
+                  `Get${named.display}VersionDiff`,
+                  {},
+                ],
+              ] as const)),
+        ];
+        for (const [
+          listTool,
+          listArgs,
+          sourceTool,
+          diffTool,
+          readArgs,
+        ] of paths) {
+          const listing = contextOf(variant, bodies);
+          const listed = await entryOf(listing, listTool).call(
+            listing,
+            listArgs,
+          );
+          assert.equal(listed.isError, false, listed.content?.[0]?.text);
+          const feedRequest = listing.connection.requests.at(-1);
+          assert.ok(feedRequest);
+          if (object_type === 'class')
+            assert.ok(feedRequest.url.endsWith('/includes/main/versions'));
+          if (object_type === 'ddl')
+            assert.ok(feedRequest.url.endsWith('/z%23old/versions'));
+          if (object_type === 'include')
+            assert.ok(feedRequest.url.includes('/%3Cicon%3E/'));
+          const expected = historicalContent(feedRequest.url);
+          const { versions } = versionList.parse(
+            JSON.parse(listed.content?.[0]?.text ?? ''),
+          );
+          const [older, newer] = versions.map(({ contentUri }) => contentUri);
+          assert.deepEqual([older, newer], expected);
+          assert.ok(older && newer);
+          await readListedVersions(variant, sourceTool, diffTool, readArgs, [
+            older,
+            newer,
+          ]);
+        }
+      });
+    }
+    for (const object_type of VERSIONED_KINDS[variant].filter(
+      (kind) =>
+        !VERSION_SOURCE_KINDS[variant].some((source) => source === kind),
+    )) {
+      it(`${variant} ${object_type} answers history without reading content`, async () => {
+        for (const tool of [
+          'GetObjectVersions',
+          'HandlerVersionHistory',
+          ...(object_type === 'table_type' ? ['GetTableTypeVersions'] : []),
+        ]) {
+          const listing = contextOf(variant, [requestedFeed]);
+          const listArgs =
+            tool === 'GetTableTypeVersions'
+              ? { table_type_name: 'ZPIN' }
+              : {
+                  object_type,
+                  object_name: 'ZPIN',
+                  detail: 'full',
+                  ...(tool === 'HandlerVersionHistory'
+                    ? { action: 'list' }
+                    : {}),
+                };
+          const listed = await entryOf(listing, tool).call(listing, listArgs);
+          assert.equal(listed.isError, false, listed.content?.[0]?.text);
+          const request = listing.connection.requests.at(-1);
+          assert.ok(request);
+          assert.deepEqual(
+            versionList
+              .parse(JSON.parse(listed.content?.[0]?.text ?? ''))
+              .versions.map(({ contentUri }) => contentUri),
+            historicalContent(request.url),
+          );
+        }
       });
     }
     for (const [action, name, args] of REPOSITORY_CASES) {
@@ -540,17 +670,11 @@ describe('Compact repository and version reads', () => {
     const search =
       '<adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core"><adtcore:objectReference adtcore:name="ZDEMO" adtcore:type="ENHO/XH" adtcore:uri="/sap/bc/adt/enhancements/enhoxh/zdemo"/></adtcore:objectReferences>';
     const args = { object_type: 'enhancement', object_name: 'ZDEMO' };
-    const declarations = historicalContent(
-      `programs/includes/zdemo${'%3D'.repeat(25)}e/source/main`,
-    );
-    const implementations = historicalContent(
-      `programs/includes/zdemo${'%3D'.repeat(25)}eimp/source/main`,
-    );
     const answers = [
       { data: '', status: 404 },
       search,
-      versionFeed(...declarations),
-      versionFeed(...implementations),
+      requestedFeed,
+      requestedFeed,
     ];
     for (const variant of VARIANTS) {
       for (const detail of ['terse', 'medium', 'full', 'raw']) {
@@ -586,25 +710,28 @@ describe('Compact repository and version reads', () => {
               lists.map(({ versions }) =>
                 versions.map(({ contentUri }) => contentUri),
               ),
-              [[...declarations], [...implementations]],
+              compact.connection.requests
+                .slice(2)
+                .map(({ url }) => historicalContent(url)),
             );
             for (const { object_type, versions } of lists) {
-              const [first, second] = versions;
-              assert.ok(first && second);
-              const read = contextOf(variant, ['BEFORE', 'AFTER']);
-              const result = await entryOf(read, 'HandlerVersionHistory').call(
-                read,
-                {
-                  action: 'diff',
-                  object_type,
-                  content_uri_from: first.contentUri,
-                  content_uri_to: second.contentUri,
-                },
+              const [older, newer] = versions.map(
+                ({ contentUri }) => contentUri,
               );
-              assert.equal(result.isError, false, result.content?.[0]?.text);
-              assert.deepEqual(
-                read.connection.requests.map(({ url }) => url),
-                versions.map(({ contentUri }) => contentUri),
+              assert.ok(older && newer);
+              await readListedVersions(
+                variant,
+                'GetObjectVersionSource',
+                'GetObjectVersionDiff',
+                { object_type },
+                [older, newer],
+              );
+              await readListedVersions(
+                variant,
+                'HandlerVersionHistory',
+                'HandlerVersionHistory',
+                { object_type },
+                [older, newer],
               );
             }
           }

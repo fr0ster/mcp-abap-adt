@@ -60,10 +60,11 @@ a use case nor a guide is something to choose.
   of a package; which authorizations the code checks; check data against an assumption.
   A use case is a goal; a single check on the way to one is not (owner: reading a transport's contents or comparing versions belongs to the review; debugging and
   tracing are means, and one means serves several goals).
-- **development (19):** create a report; change a report; ALV report; create a class or interface; change a class;
-  function module; dictionary objects; CDS view; RAP application, with AMDP when needed; OData UI service; OData Web
-  API; change the class of an existing BAdI implementation; write and run tests; fix ATC findings; prepare a transport;
-  restore an earlier version; fix activation errors; delete objects (script); abapGit (script).
+- **development (9)** (owner: a use case is a class of tasks, so kinds of object, and creating and changing, are variants of one):
+  write or change code: a report, ALV included, a class or interface, a function module, the class of an existing BAdI
+  implementation; build or change a data model: dictionary objects, CDS views; build or change a RAP application or an OData
+  service, UI or Web API, with AMDP when needed; write and run tests; correct what a check reports: ATC findings, activation
+  errors; prepare a transport; restore an earlier version; delete objects (script); abapGit (script).
 - **support (5):** analyse a dump, with the debugger where the dump does not show the cause; analyse an execution (owner: these
   are two cases): a wrong result, how a value came to be, slowness, growing memory, an AMDP method, by debugging, or by tracing
   where a debugger cannot be used or time is the question (memory and AMDP by script); failing OData or RAP request; where an

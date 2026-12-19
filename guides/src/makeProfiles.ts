@@ -13,11 +13,13 @@
  * of system and set. Whatever breaks these rules fails the build, with the
  * name of what to correct.
  */
+import { argMember, isArgList } from '@mcp-abap-adt/lib/compact-shared';
 import {
   isReadTool,
   type ProviderView,
   toolFields,
 } from '@mcp-abap-adt/lib/embeddable';
+import { profileOffers } from '@mcp-abap-adt/lib/tool-set';
 import type { FamilyClusters, ToolCluster } from './clusters/types.js';
 import { toolName } from './profileGrants.js';
 import type { ProfileTools } from './profiles.js';
@@ -318,6 +320,50 @@ export function grantOf(
   return `${call.tool}.${value}`;
 }
 
+/** The ADT codes `call` names its objects by, alone or in a list. */
+function codesOf({ args }: UseCaseCall): readonly string[] {
+  const listed = isArgList(args.objects) ? args.objects : [];
+  return [
+    args.object_adt_type,
+    ...listed.map((each) => argMember(each, 'type')),
+  ].filter((code) => typeof code === 'string');
+}
+
+/**
+ * What is wrong with a call that names no value of its tool under a profile
+ * of `grants`: the profile holds no value of the tool, or a system the call
+ * is for does not open an ADT code it names. The access rule itself is
+ * asked (`profileOffers`), with the grants served there.
+ */
+function unnamedFaults(
+  family: ToolFamily,
+  profile: UseCaseProfile,
+  grants: ReadonlySet<string>,
+  call: UseCaseCall,
+  says: string,
+): readonly string[] {
+  if (!holds(grants, call.tool)) {
+    return [`${says} with no value, and ${profile} holds no value of it`];
+  }
+  const launches = family.launches.filter(
+    ({ set, systemType }) =>
+      set === 'rw' &&
+      systemType !== 'legacy' &&
+      (call.system === undefined || call.system === systemType),
+  );
+  return codesOf(call).flatMap((code) => {
+    const without = launches.filter(({ members }) => {
+      const allow = [...grants].filter((grant) => members.has(grant));
+      return !profileOffers({ allow }, call.tool, code);
+    });
+    return without.length === 0
+      ? []
+      : [
+          `${says} for ${code}, which ${profile} does not open on ${launchWords(family, without)}`,
+        ];
+  });
+}
+
 /** Whether `members` hold `grant`, any value of a bare tool. */
 function holds(members: ReadonlySet<string>, grant: string): boolean {
   return (
@@ -424,7 +470,7 @@ export function makeProfile(
   const own = useCases.filter((useCase) => useCase.group === profile);
   if (own.length === 0) return undefined;
   const grants = new Set<string>();
-  const unnamed = new Map<string, string>();
+  const unnamed: { readonly call: UseCaseCall; readonly says: string }[] = [];
   for (const useCase of own) {
     for (const call of useCase[family.name]) {
       const called = grantOf(family, useCase, call);
@@ -438,7 +484,7 @@ export function makeProfile(
         continue;
       }
       if (family.tools.get(called)?.field !== undefined) {
-        unnamed.set(called, says);
+        unnamed.push({ call, says });
         continue;
       }
       const refused = refusalOf(family, clusters, profile, called);
@@ -461,13 +507,11 @@ export function makeProfile(
       }
     }
   }
-  for (const [tool, says] of unnamed) {
-    if (!holds(grants, tool)) {
-      throw new Error(
-        `${says} with no value, and ${profile} holds no value of it`,
-      );
-    }
-  }
+  refuseFaults(
+    unnamed.flatMap(({ call, says }) =>
+      unnamedFaults(family, profile, grants, call, says),
+    ),
+  );
   for (const { starts, readBy } of clusters.runs) {
     if (holds(grants, starts) && !holds(grants, readBy)) {
       throw new Error(

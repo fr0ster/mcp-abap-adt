@@ -9,7 +9,7 @@
  * parses a profile's list; `toolAccess` applies one (`profile` option).
  */
 import { parseAllowedEntry } from './deniedActions.js';
-import type { ToolProfile } from './toolAccess.js';
+import { type ToolProfile, toolAccess } from './toolAccess.js';
 
 /** A profile's list as written: the entries of `allow-actions`. */
 export interface ProfileGrants {
@@ -30,4 +30,21 @@ export function toolProfileOf(
     name,
     allowed: grants.allow.map((entry) => parseAllowedEntry(entry, form)),
   };
+}
+
+/**
+ * Whether a profile of `grants` offers the model `value` of `tool` (a value
+ * of its dispatching argument or an ADT code), with no other restriction:
+ * the decision a server makes (`toolAccess`).
+ */
+export function profileOffers(
+  grants: ProfileGrants,
+  tool: string,
+  value: string,
+): boolean {
+  return toolAccess([], {}, { profile: toolProfileOf('', grants, '') }).may(
+    'model',
+    tool,
+    value,
+  );
 }

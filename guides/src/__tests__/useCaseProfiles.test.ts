@@ -510,6 +510,49 @@ describe('a compact call that names no value of its tool', () => {
     );
   });
 
+  it('is refused where it names an ADT code the profile does not open, with the code', () => {
+    const list = (type: string, system?: 'onprem'): UseCaseCall => ({
+      tool: 'HandlerActivate',
+      args: {
+        objects: [
+          { name: 'ZDEMO_TAB', type: 'TABL/DT' },
+          { name: 'ZDEMO', type },
+        ],
+      },
+      ...(system === undefined ? {} : { system }),
+    });
+    const single: UseCaseCall = {
+      tool: 'HandlerActivate',
+      args: { object_name: 'ZCL_DEMO', object_adt_type: 'CLAS/OC' },
+    };
+    const everywhere =
+      'onprem stdio rw, cloud stdio rw, onprem http rw, cloud http rw';
+    for (const call of [list('CLAS/OC'), single]) {
+      assert.equal(
+        failureOf(() =>
+          madeOf(COMPACT, 'development', [UPDATE, READ_TABLE, call]),
+        ),
+        `the use case a-test-goal calls HandlerActivate for CLAS/OC, which development does not open on ${everywhere}`,
+      );
+    }
+    // A program is activated on premise only, and the call has to say so.
+    const program: UseCaseCall = {
+      tool: 'HandlerUpdate',
+      args: { object_type: 'PROGRAM', program_name: 'ZDEMO' },
+      system: 'onprem',
+    };
+    const calls = [UPDATE, READ_TABLE, program];
+    assert.equal(
+      failureOf(() =>
+        madeOf(COMPACT, 'development', [...calls, list('PROG/P')]),
+      ),
+      'the use case a-test-goal calls HandlerActivate for PROG/P, which development does not open on cloud stdio rw, cloud http rw',
+    );
+    assert.ok(
+      madeOf(COMPACT, 'development', [...calls, list('PROG/P', 'onprem')]),
+    );
+  });
+
   it('an activation without the tool that reads its result is refused', () => {
     assert.equal(
       failureOf(() => madeOf(COMPACT, 'development', [UPDATE])),

@@ -167,6 +167,7 @@ import { statedCodeRuns, statedSystemKind } from './systemKind';
 export type { AccessRestrictions } from './access/accessLists';
 export type { ToolProfileSwitch } from './access/profileSwitch';
 export { USE_PROFILE } from './access/profileSwitch';
+export { profileOffers } from './access/toolProfile';
 export {
   BINARIES,
   type Binary,

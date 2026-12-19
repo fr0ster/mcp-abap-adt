@@ -86,7 +86,7 @@ fails when it differs. A server picks from them what its set serves. The generat
 correct, where a use case calls a tool its family has not, or that a kind of system does not serve and the call
 does not say so; where a tool is in no cluster and not listed as standing alone; where a transport, a kind of
 system or a set leaves a profile a part of a cluster; where a compact profile activates and holds no
-`HandlerGet`, which reads the result; and where `development` would change a debug variable or end the debugged
+`HandlerGet`, which reads the result, or an example names an ADT code its profile does not open; and where `development` would change a debug variable or end the debugged
 program, itself or by a script, which `support` alone does. It lists the members no use case calls. With the variable `CI`
 set it writes nothing and ends with the name of a file that is not current.
 `analysis` is made so; `development` and `support` have no use case yet and take their tools from their

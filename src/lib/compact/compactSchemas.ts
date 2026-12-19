@@ -468,8 +468,41 @@ const READ_PARTS = [
   'size',
 ] as const;
 
-const READ_PART_WORDS =
-  'The part to read: source (the source alone), metadata (the ADT metadata document alone), urls (the service and preview URLs), contents (the objects a package holds), fields (the full field list of a table or structure, includes and appends resolved, one call); each object type answers the parts it has, and a part outside them is answered with the list of its parts. Three parts read the repository by ADT address: object_structure (the repository tree of an object, such as a CDS view: its nodes and theirs; object_adt_type*, object_name*), node_structure (object_adt_type*, object_name*, node_id, with_short_descriptions) and virtual_folders (object_search_pattern, preselection, facet_order, with_versions, ignore_short_descriptions). Two parts read an activation run by run_id*: activation_status (its status) and activation_results (the messages it produced). Size returns the source address, bytes, lines, source_hash and etag without its text.';
+/** The parts that read an object by its ADT type code and name. */
+const CODED_PART_WORDS =
+  'object_structure (the repository tree of an object, such as a CDS view: its nodes and theirs; object_adt_type*, object_name*), node_structure (object_adt_type*, object_name*, node_id, with_short_descriptions)';
+
+/** The part that reads the repository by a search of its own. */
+const FOLDER_PART_WORDS =
+  'virtual_folders (object_search_pattern, preselection, facet_order, with_versions, ignore_short_descriptions).';
+
+/** What a narrowed HandlerGet can still read a part of. */
+interface PartsLeft {
+  /** An object named by `object_type`. */
+  readonly names: boolean;
+  /** An object named by its ADT code. */
+  readonly codes: boolean;
+}
+
+/** The parts `part` lists, in words, where what `left` says can be read. */
+function readPartWords(left: PartsLeft): string {
+  return [
+    ...(left.names
+      ? [
+          'The part to read: source (the source alone), metadata (the ADT metadata document alone), urls (the service and preview URLs), contents (the objects a package holds), fields (the full field list of a table or structure, includes and appends resolved, one call); each object type answers the parts it has, and a part outside them is answered with the list of its parts.',
+        ]
+      : ['The part to read.']),
+    left.codes
+      ? `Three parts read the repository by ADT address: ${CODED_PART_WORDS} and ${FOLDER_PART_WORDS}`
+      : `One part reads the repository by ADT address: ${FOLDER_PART_WORDS}`,
+    'Two parts read an activation run by run_id*: activation_status (its status) and activation_results (the messages it produced).',
+    ...(left.names
+      ? [
+          'Size returns the source address, bytes, lines, source_hash and etag without its text.',
+        ]
+      : []),
+  ].join(' ');
+}
 
 /** What an absent part reads, naming the types with no source that are offered. */
 function absentPartWords(types: readonly string[]): string {
@@ -484,7 +517,9 @@ function absentPartWords(types: readonly string[]): string {
 const readPartSchema = z
   .enum(READ_PARTS)
   .optional()
-  .describe(`${READ_PART_WORDS} ${absentPartWords([...SOURCELESS])}`);
+  .describe(
+    `${readPartWords({ names: true, codes: true })} ${absentPartWords([...SOURCELESS])}`,
+  );
 
 /** The read types a background read applies to, as its description lists them. */
 const BACKGROUND_READS = [
@@ -719,7 +754,8 @@ function readPartFor(
   draftTypes: readonly ReadMember[],
   enhancementHosts: readonly ReadMember[],
   actionLog: readonly ReadMember[],
-  scoped?: { readonly names: boolean; readonly codes: boolean },
+  left: PartsLeft,
+  allowUnnamed: boolean,
 ) {
   const extra = [
     ...(enhancementHosts.length > 0 ? (['enhancements'] as const) : []),
@@ -728,23 +764,22 @@ function readPartFor(
     ...(draftTypes.length > 0 ? (['draft'] as const) : []),
   ];
   const choices = [...READ_PARTS, ...extra];
-  if (scoped !== undefined) {
-    const parts = z.enum(
-      choices.filter((part) => {
-        switch (part) {
-          case 'object_structure':
-          case 'node_structure':
-            return scoped.codes;
-          case 'virtual_folders':
-          case 'activation_status':
-          case 'activation_results':
-            return false;
-          default:
-            return scoped.names;
-        }
-      }),
-    );
-    return parts
+  const served = choices.filter((part) => {
+    switch (part) {
+      case 'object_structure':
+      case 'node_structure':
+        return left.codes;
+      case 'virtual_folders':
+      case 'activation_status':
+      case 'activation_results':
+        return allowUnnamed;
+      default:
+        return left.names;
+    }
+  });
+  if (!allowUnnamed) {
+    return z
+      .enum(served)
       .optional()
       .describe(
         'The part served for an explicitly allowed object type or ADT code.',
@@ -773,9 +808,15 @@ function readPartFor(
       : []),
   ];
   return z
-    .enum(choices)
+    .enum(served)
     .optional()
-    .describe([READ_PART_WORDS, absentPartWords(members), ...words].join(' '));
+    .describe(
+      [
+        readPartWords(left),
+        ...(left.names ? [absentPartWords(members)] : []),
+        ...words,
+      ].join(' '),
+    );
 }
 
 /** Arguments for an enhancement host read, whichever host it reads. */
@@ -982,9 +1023,8 @@ export function compactGetSchemaWithNamesFor<
       draftTypes,
       members.filter(isEnhancementHost),
       members.filter((member) => member === 'TRANSPORT'),
-      allowUnnamed
-        ? undefined
-        : { names: members.length > 0, codes: codes?.length !== 0 },
+      { names: members.length > 0, codes: codes?.length !== 0 },
+      allowUnnamed,
     ),
     ...codeArgument,
   });
@@ -1016,7 +1056,8 @@ export function compactGetSchemaWithoutNamesFor(
       draftTypes,
       [],
       [],
-      allowUnnamed ? undefined : { names: false, codes: codes?.length !== 0 },
+      { names: false, codes: codes?.length !== 0 },
+      allowUnnamed,
     ),
     ...codeArgument,
   });

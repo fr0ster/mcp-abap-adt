@@ -27,6 +27,7 @@ import { toolProfileOf } from '../../../lib/access/toolProfile';
 import {
   COMPACT_ACTIVATE,
   COMPACT_ACTIVATE_ROUTES,
+  COMPACT_READ,
   type ProjectionVariant,
 } from '../../../lib/adtProjections';
 import { CompactScriptRunHandlersGroup } from '../../../lib/compact/scriptRuns/group';
@@ -341,6 +342,113 @@ describe('a compact call that names no value, under a profile', () => {
         await sent(lists, 'HandlerActivate', listed('CLAS/OC')),
         'refused',
       );
+    }
+  });
+});
+
+describe('a profile that holds less than the restrictions allow', () => {
+  const activates = (profile: readonly string[], value: string) =>
+    accessOf({
+      allow: ['HandlerActivate.CLASS', 'HandlerActivate.TABL/DT'],
+      profile,
+    }).may('model', 'HandlerActivate', value);
+
+  it('keeps the codes it does not hold closed', async () => {
+    const profile = ['HandlerActivate.CLASS'];
+    assert.equal(activates(profile, 'TABL/DT'), false);
+    assert.equal(
+      activates([...profile, 'HandlerActivate.TABL/DT'], 'TABL/DT'),
+      true,
+    );
+    const entry = entryOf(
+      accessOf({
+        allow: ['HandlerActivate.CLASS', 'HandlerActivate.TABL/DT'],
+        profile,
+      }).forModel(compactGroups()),
+      'HandlerActivate',
+    );
+    const connection = recordingConnection();
+    declareSystemKind(connection, 'onprem');
+    await assert.rejects(() =>
+      entry.call(
+        { connection, logger: silentLogger },
+        { objects: [{ name: 'ZDEMO_TAB', type: 'TABL/DT' }] },
+      ),
+    );
+    assert.equal(connection.requests.length, 0);
+  });
+
+  it('keeps the parts that name no object closed where it holds a code alone', async () => {
+    const entry = entryOf(
+      accessOf({
+        deny: ['HandlerGet.TABLE'],
+        profile: ['HandlerGet.DDLS/DF'],
+      }).forModel(compactGroups()),
+      'HandlerGet',
+    );
+    const connection = recordingConnection();
+    declareSystemKind(connection, 'onprem');
+    await assert.rejects(() =>
+      entry.call(
+        { connection, logger: silentLogger },
+        { part: 'activation_results', run_id: 'RUN0001' },
+      ),
+    );
+    assert.equal(connection.requests.length, 0);
+  });
+});
+
+describe('the parts a narrowed HandlerGet lists', () => {
+  const ADDRESSED = ['object_structure', 'node_structure'];
+  const RUNS = ['virtual_folders', 'activation_status', 'activation_results'];
+  const OBJECTS = ['source', 'metadata', 'size'];
+
+  function partOf(lists: Lists) {
+    const entry = entryOf(
+      accessOf(lists).forModel(compactGroups()),
+      'HandlerGet',
+    );
+    return z
+      .object({
+        properties: z.object({
+          part: z.object({
+            enum: z.array(z.string()),
+            description: z.string(),
+          }),
+        }),
+      })
+      .parse(
+        z.toJSONSchema(schemaOn(entry.toolDefinition, 'onprem'), {
+          io: 'input',
+        }),
+      ).properties.part;
+  }
+
+  it('are the ones it can serve, in its words too', () => {
+    for (const [lists, served, closed] of [
+      [{ profile: ['HandlerGet.CLASS'] }, [...OBJECTS, ...RUNS], ADDRESSED],
+      [
+        { profile: ['HandlerGet.CLASS', 'HandlerGet.CLAS/OC'] },
+        [...OBJECTS, ...RUNS, ...ADDRESSED],
+        [],
+      ],
+      [{ deny: ['HandlerGet.TABLE'] }, [...OBJECTS, ...RUNS, ...ADDRESSED], []],
+      [
+        { deny: COMPACT_READ.onprem.map((value) => `HandlerGet.${value}`) },
+        [...RUNS, ...ADDRESSED],
+        OBJECTS,
+      ],
+    ] as const) {
+      const part = partOf(lists);
+      for (const each of served) assert.ok(part.enum.includes(each), each);
+      for (const each of closed) assert.ok(!part.enum.includes(each), each);
+      for (const each of ADDRESSED) {
+        assert.equal(
+          part.description.includes(each),
+          part.enum.includes(each),
+          each,
+        );
+      }
     }
   });
 });

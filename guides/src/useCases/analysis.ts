@@ -22,7 +22,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
     name: 'explain-development',
     title: 'Explain a development',
     group: 'analysis',
-    task: 'Explain a development, whatever it is: a report, a transaction, a class, a function module, a BAdI with its implementations, an enhancement (a source code plug-in or a class enhancement), a CDS view, a RAP application or an OData service. Say who uses it, what it reads and writes, its flow and what it calls; of a service, its entities, the views and the behavior behind them, the code that implements it and its URL. A transaction leads to its program on premise where table data may be read; elsewhere name the program. Which BAdI implementation is active is not read. The source of a plug-in and of a class enhancement is read on premise only.',
+    task: 'Explain a development, whatever it is: a report, a transaction, a class, a function module, a BAdI with its implementations, an enhancement (a source code plug-in or a class enhancement), a CDS view, a RAP application or an OData service. Say who uses it, what it reads and writes, its flow and what it calls; of a service, its entities, the views and the behavior behind them, the code that implements it and its URL. A transaction leads to its program on premise where table data may be read; elsewhere name the program. Of a BAdI, the classes that implement its interface are found; whether one is registered for the BAdI, or active, is not read. Enhancement source is read on premise only: of a plug-in; of a class enhancement its declarations, its hooks and the bodies of its methods there, while a method it adds to the class may stand in an include of its own, which no tool lists and which is read by its name.',
     arguments: [
       {
         name: 'object',
@@ -497,7 +497,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
     name: 'examine-change',
     title: 'Examine a change',
     group: 'analysis',
-    task: "Examine a change that is made, saved or only planned: of one object, of one object between two versions or since a date, or of a whole transport. Say why it was made, as far as the transport's text, its author and the versions tell; what it differs in; whether it is free of syntax errors; and what it has affected or will affect: the users of the object and the users of those, the lines that use it, the enhancements inside it, a change of it nobody has activated yet, an open transport of a developer you name. It covers a class, an interface, a program, an include, a function module, a CDS view, a behavior definition, a table or a structure; a program's saved change and the history of an include are read on premise only. A planned change is checked as a source that is not stored: of a class, a CDS view or a structure, and on the core tools of a table too; of the other kinds only the stored source is checked. A stored ATC result is named with its date: it may be older than the change and may not name the object it covered. No test is run.",
+    task: "Examine a change that is made, saved or only planned: of one object, of one object between two versions or since a date, or of a whole transport. Say why it was made, as far as the transport's text, its author and the versions tell; what it differs in; whether it is free of syntax errors; and what it has affected or will affect: the users of the object and the users of those, the lines that use it, the enhancements inside it, a change of it nobody has activated yet, an open transport of a developer you name. It covers a class, an interface, a program, an include, a function module, a CDS view, a behavior definition, a table or a structure; a program's saved change and the history of an include are read on premise only. A planned change is checked as a source that is not stored: of a class, a CDS view or a structure, and on the core tools of a table too; of the other kinds only the stored source is checked, and of an include alone nothing is. A stored ATC result is named with its date: it may be older than the change and may not name the object it covered. No test is run.",
     arguments: [
       {
         name: 'object',
@@ -773,6 +773,26 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           object_name: 'ZDEMO_TAB',
         },
       },
+      {
+        tool: 'GetInclude',
+        args: { include_name: 'ZDEMO_F01', version: 'inactive' },
+      },
+      {
+        tool: 'GetLocalDefinitions',
+        args: { class_name: 'ZCL_DEMO', version: 'inactive' },
+      },
+      {
+        tool: 'GetLocalTypes',
+        args: { class_name: 'ZCL_DEMO', version: 'inactive' },
+      },
+      {
+        tool: 'GetLocalMacros',
+        args: { class_name: 'ZCL_DEMO', version: 'inactive' },
+      },
+      {
+        tool: 'GetLocalTestClass',
+        args: { class_name: 'ZCL_DEMO', version: 'inactive' },
+      },
     ],
     compact: [
       {
@@ -1046,6 +1066,46 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         args: {
           object_type: 'DATA_ELEMENT',
           data_element_name: 'ZDEMO_DTEL',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'INCLUDE',
+          include_name: 'ZDEMO_F01',
+          version: 'inactive',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'LOCAL_DEFINITIONS',
+          class_name: 'ZCL_DEMO',
+          version: 'inactive',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'LOCAL_TYPES',
+          class_name: 'ZCL_DEMO',
+          version: 'inactive',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'LOCAL_MACROS',
+          class_name: 'ZCL_DEMO',
+          version: 'inactive',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'LOCAL_TEST_CLASS',
+          class_name: 'ZCL_DEMO',
+          version: 'inactive',
         },
       },
     ],
@@ -1555,7 +1615,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
     name: 'find-enhancements',
     title: 'Find the enhancements and BAdIs of a process',
     group: 'analysis',
-    task: 'List the customer code inside a standard process, starting at its transaction or program: the source code plug-ins, the enhancements of the classes it uses, the BAdIs it calls and the classes that implement their interfaces. A transaction leads to its program on premise where table data may be read; elsewhere name the program. Which BAdI implementation is active is not read. The source of a plug-in and of a class enhancement is read on premise only.',
+    task: 'List the customer code inside a standard process, starting at its transaction or program: the source code plug-ins, the enhancements of the classes it uses, the BAdIs it calls and the classes that implement their interfaces. A transaction leads to its program on premise where table data may be read; elsewhere name the program. Of a BAdI, the classes that implement its interface are found; whether one is registered for the BAdI, or active, is not read. Enhancement source is read on premise only: of a plug-in; of a class enhancement its declarations, its hooks and the bodies of its methods there, while a method it adds to the class may stand in an include of its own, which no tool lists and which is read by its name.',
     arguments: [
       {
         name: 'process',
@@ -1676,6 +1736,10 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         args: {
           class_name: 'ZCL_IM_DEMO',
         },
+      },
+      {
+        tool: 'GetInclude',
+        args: { include_name: 'ZDEMO_F01' },
       },
     ],
     compact: [
@@ -1800,6 +1864,10 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           object_type: 'CLASS',
           class_name: 'ZCL_IM_DEMO',
         },
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'INCLUDE', include_name: 'ZDEMO_F01' },
       },
     ],
   },
@@ -2314,7 +2382,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
     name: 'find-authorization-checks',
     title: 'Which authorizations the code checks',
     group: 'analysis',
-    task: 'List the authorization objects and values a transaction, a report, a class, a function module or a CDS view checks, with the line of each check and what happens when it fails. A transaction leads to its program on premise where table data may be read; elsewhere name the program. The access control of a CDS view is found among the users of the view or in its package.',
+    task: 'List the authorization objects and values a transaction, a report, a class, a function module or a CDS view checks, with the line of each check and what happens when it fails. A transaction leads to its program on premise where table data may be read; elsewhere name the program. The access control of a CDS view is found among the users of the view or in its package. It is read as a version from its history, which may be older than the active one.',
     arguments: [
       {
         name: 'scope',

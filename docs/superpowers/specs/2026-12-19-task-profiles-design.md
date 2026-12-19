@@ -44,9 +44,9 @@ corrected. Changing a variable and ending the debugged program stay in `support`
 
 ## 2. The use cases
 
-A use case describes a task (owner). It is the source we develop from, never shown to the model as something to choose:
-the profile has narrowed the work already, and a second choice is a second place to go wrong. What depends on it is
-generated at build.
+The owner's model: **a use case describes a goal or a class of goals; a profile is the set of tools; a guide is hints;
+the profile and the guide are generated from the use case.** The use case itself is our source. The model is never asked
+to choose one: the user's profile has narrowed the work already, and a second choice is a second place to go wrong.
 
 - **analysis (14):** explain unfamiliar code; assess the impact of a change; write a specification; review a change
   before activation; find a business rule; find the enhancements and BAdIs of a process; trace a field; find a reusable
@@ -62,8 +62,10 @@ generated at build.
 - **workaround:** what ADT does not offer, done by a script or a driver class; releasing a lock is one. Its own design
   comes later; the present workaround page and its library scripts stay.
 
-**One description each, as data:** its name, its group, the task in a user's words, and the calls that complete it on core and
-on compact, each with example arguments; a call made by a script is marked so. Nothing else lists a profile's tools.
+**One description each, as data:** its name, its group, the goal in a user's words with the variants it covers (create and
+change, one object or a package), and the calls that reach it on core and on compact, each with example arguments and,
+where it needs one, a hint: what to look at, what goes wrong, what usually follows. A call made by a script is marked
+so. Nothing else lists a profile's tools or a guide's steps.
 
 **Clusters** (owner) help to form the profiles and to check them. A cluster is a small set of tools that are of no use apart:
 lock, write, unlock, check and activate one kind of object; set, list and delete a watchpoint; start an ATC run, ask for
@@ -81,18 +83,19 @@ its state, read its findings. Core and compact have their own, as data beside th
 
 - the profiles: the calls of the group's use cases with their clusters, the script's calls left out. Under `ro` the writing
   ones drop out. The appendix is what the union must give; a difference is reviewed, never silently accepted;
+- the guides: one page per use case, its goal, its calls in order with their hints, each only where it is served;
 - `FindTool`'s search by task, from the use cases' words;
 - the offline check of every walk, and the calls of the live one (see Proof).
 
 A call to a tool its family does not have fails the build.
 
-**What the model gets** is the profile's tools and the guides. The twelve pages become guides of their group, for work that needs
-explaining (RAP, the debugger, a dump, a transport), with the tool hints by object class and the workarounds. Their
-words stay, but for names and for what section 3 says. They no longer decide a profile. The group's index lists them;
-the start instructions and the answer of `UseProfile` name it. `FindGuide` finds the guides of every group; a guide read
-under a profile that lacks its tools opens with one line: the profile that has them, and `UseProfile` where it is served.
-A prompt of today stays with its guide. Where the checks show a model lost without a guide, one is written for that
-task.
+**What the model gets** is the profile's tools, and the guides as hints it may look up, not a step it must pass. The words
+of the twelve pages become the goals and hints of the use cases they cover; a use case without anything to explain has a
+short page of its calls. The group's index lists its guides; the start instructions and the answer of `UseProfile` name
+it. `FindGuide` answers the guides of the profile in use first, the others apart; a guide read under a profile that
+lacks its tools opens with one line: the profile that has them, and `UseProfile` where it is served. A prompt of today
+moves to the use case it starts. The tool hints by object class, the workarounds and the scripts guide stay written as
+they are.
 
 ## 3. What the tools cannot do
 
@@ -161,7 +164,8 @@ Discarding a guide that a stored profile names is refused, and the answer names 
 - **Profile files named in the YAML** (a path per guide): a second storage beside the one scripts have. Rejected by the
   owner.
 - **A tool of its own for saving a profile:** one more description in every list, for what `WriteResource` does.
-- **A page per use case for the model:** 43 pages to choose from, no measured gain, and a wrong choice costs a detour.
+- **Guides written apart from the use cases:** two sources for one goal, which drift; the twelve pages did.
+- **Use cases the model must choose from:** no measured gain, and a wrong choice costs a detour.
 - **Many small profiles (one per use case):** the smallest lists, but a switch at every turn of real work.
 
 ## Proof

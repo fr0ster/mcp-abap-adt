@@ -4,7 +4,7 @@
 
 **Goal:** `analysis`, `development` and `support` replace the twelve task profiles, each generated from its use cases; users keep their own profiles and guides in the resource store.
 
-**Architecture:** `guides/src/useCases/` holds each use case as data: the task and its calls on core and compact. Clusters (`guides/src/clusters/`) are the tools of no use apart; a call brings its cluster whole. The build generates the profiles, the task words of `FindTool` and the offline walks from it. The twelve pages stay as guides and decide no profile. The resource store gains the kinds `guide` and `profile`; one library module parses and judges an own profile, whoever calls it: the write, the start, the switch. `UseProfile` and the guide tools read the store at the call.
+**Architecture:** `guides/src/useCases/` holds each use case as data: the task and its calls on core and compact. Clusters (`guides/src/clusters/`) are the tools of no use apart; a call brings its cluster whole. The build generates the profiles, the guides, the task words of `FindTool` and the offline walks from it. The words of the twelve pages become goals and hints of the use cases. The resource store gains the kinds `guide` and `profile`; one library module parses and judges an own profile, whoever calls it: the write, the start, the switch. `UseProfile` and the guide tools read the store at the call.
 
 **Tech Stack:** TypeScript, node:test, zod, the repository's `yaml` dependency.
 
@@ -17,7 +17,7 @@
 - Profile names exactly `analysis`, `development`, `support`, `tiny` (default), `full`. Script group `analytics` becomes `analysis`.
 - Use cases are never shown to the model as something to choose.
 - A call marked as a script's is not in the profile; scripts reach it themselves.
-- A profile's tools are listed nowhere by hand.
+- A profile's tools and a guide's steps are listed nowhere by hand.
 - A profile holds a cluster whole or not at all, core and compact, `ro` and `rw`.
 - `analysis` grants only `[read-only]` tools. Scripts are never limited by a profile.
 - Kinds: `transfer`, `script`, `checkpoint`, `guide`, `profile`. No new tool.
@@ -58,27 +58,28 @@ Task 0 first. Tasks 1 to 5 (use cases, guides) and tasks 6 to 9 (store) touch di
 - [ ] Tests pass; commit.
 
 ### Task 2: Use cases as data, profiles from them
-**Files:** create `guides/src/useCases/{types,analysis,development,support}.ts`, `guides/src/clusters/{types,core,compact}.ts`; the present `useCases.ts` becomes `guides/src/taskGuides.ts`; `guides/src/profiles.ts`, `makePieces.ts`, tests, fixture `shippedProfiles.ts`.
+**Files:** create `guides/src/useCases/{types,analysis,development,support}.ts`, `guides/src/clusters/{types,core,compact}.ts`; the present `useCases.ts` is kept as `formerPages.ts` until task 4 has emptied it; `guides/src/profiles.ts`, `makePieces.ts`, tests, fixture `shippedProfiles.ts`.
 
 **Produces:**
 ```ts
-interface UseCaseCall { tool: string; args: JsonObject; inScript?: true }
-interface UseCase { name: string; group: 'analysis' | 'development' | 'support'; task: string; core: readonly UseCaseCall[]; compact: readonly UseCaseCall[] }
+interface UseCaseCall { tool: string; args: JsonObject; inScript?: true; hint?: string; when?: string }
+// `when`: the variant of the goal a call belongs to
+interface UseCase { name: string; title: string; group: 'analysis' | 'development' | 'support'; task: string; core: readonly UseCaseCall[]; compact: readonly UseCaseCall[] }
 // a compact member is `Tool.value`; `writes`: the part `ro` leaves out
 interface ToolCluster { name: string; members: readonly string[]; writes?: readonly string[] }
 ```
 - [ ] The renaming alone, its own commit.
 - [ ] Every tool of both families is in one cluster or named as standing alone; a test fails for a new tool in neither, and for one in two clusters.
-- [ ] Failing tests: a call brings its cluster whole, compact by tool and value; the build fails for a profile with a part of a cluster, naming profile, cluster and the missing members; members no use case calls are listed; a script's call grants nothing; `ro` drops writing tools; `pieces:generate` fails naming use case and tool for an unknown tool; a guide page changes no profile.
-- [ ] Implement, with the 14 of `analysis`; its profiles equal the appendix. Differences go to the report with the reason; the controller decides. Commit.
+- [ ] Failing tests: a call brings its cluster whole, compact by tool and value; the build fails for a profile with a part of a cluster, naming profile, cluster and the missing members; members no use case calls are listed; a script's call grants nothing; `ro` drops writing tools; `pieces:generate` fails naming use case and tool for an unknown tool; a guide is made from the calls and hints and shows only what is served.
+- [ ] Implement, with the 14 of `analysis` and their hints from the five `analytics` pages; its profiles equal the appendix. Differences go to the report with the reason; the controller decides. Commit.
 
 ### Task 3: The 19 of `development`
 **Files:** `guides/src/useCases/development.ts`, tests, fixtures.
 - [ ] As the last step of task 2, against the appendix. The debugger's calls stand in the use cases that run what was written. Commit.
 
 ### Task 4: The 10 of `support`; the guides
-**Files:** `guides/src/useCases/support.ts`, `taskGuides.ts`, `provider.ts`, `toolFacets.ts`, tests, fixtures.
-- [ ] As task 3, for support.
+**Files:** `guides/src/useCases/support.ts`, `formerPages.ts`, `provider.ts`, `toolFacets.ts`, tests, fixtures.
+- [ ] As task 3, for support. `formerPages.ts` is empty and goes; every sentence of the twelve pages is in a use case or listed in the report as dropped, with the reason.
 - [ ] Failing tests: a guide read under a profile without its tools opens with the line naming the profile that has them, none under its own, none of `UseProfile` where it is not served; `FindTool` finds tools by a use case's words; the limits of spec section 3 stand in the guides that meet them.
 - [ ] Implement; workaround pages and scripts unchanged. Commit.
 

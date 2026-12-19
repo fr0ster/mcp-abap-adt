@@ -65,6 +65,12 @@ The texts of the twelve pages are reused. A page says what usually follows and w
 to debugging, a slow program to a trace and back, a RAP application to an AMDP. A prompt of today moves to its use case;
 no new prompts. Texts stay generated at build time and selected at run time.
 
+**How the model meets them.** Started with a profile, the instructions name its index page. After a switch the answer of
+`UseProfile` lists the profile's use cases, title and URI, so the model goes on without a search. `FindGuide` finds the
+use cases of every group and names each one's profiles. A use case read under a profile it does not belong to opens with
+one line: the profile it is done under, and `UseProfile` where it is served. Today such a page only words its steps as
+script calls and names no profile.
+
 **A profile is the union of the tools its pages' steps name.** A step marked for a script names its tools without
 granting them. The appendix is what that union must give; a difference is reviewed, never silently accepted.
 

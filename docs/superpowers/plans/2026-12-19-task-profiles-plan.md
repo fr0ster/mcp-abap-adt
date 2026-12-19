@@ -118,8 +118,9 @@ function storedOwn(store: IResourceStore, key: SessionKey | undefined, rules: Pr
 - [ ] Failing tests at the switch, stdio and HTTP: a profile saved in the session is usable at once; another session's is unknown; an unknown name is answered with the names there are; a broken one is refused and the tools stay; the same name with changed text is applied; the answer names the guide; `choose-profile` on HTTP lists the global ones; a stored use case changes no tool list.
 - [ ] Implement; commit.
 
-### Task 9: Own guides in the guide tools
-**Files:** `src/lib/resources/guideTools.ts`, `BaseMcpServer.ts`, tests.
+### Task 9: Use cases and own guides in the guide tools
+**Files:** `guides/src/provider.ts`, `render.ts`, `src/lib/access/profileSwitch.ts`, `src/lib/resources/guideTools.ts`, `BaseMcpServer.ts`, tests.
+- [ ] Failing tests: `UseProfile`'s answer lists the profile's use cases, own ones included; a `FindGuide` match of a use case names its profiles; a use case read under another profile opens with the line naming its own, and without `UseProfile` where none is served; under its own profile there is no such line.
 - [ ] Failing tests: an own use case stands in the index of each profile it names, marked as the user's own; `FindGuide` finds a stored guide by its description, marked as the user's own; `ReadGuide` reads it; another session's is not available; with guides off `ReadResource` reads it; on HTTP outside a long session the global ones only.
 - [ ] Implement; commit.
 

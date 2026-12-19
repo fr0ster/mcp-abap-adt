@@ -59,9 +59,11 @@ import {
   launcherProfileRules,
   launcherSet,
   launcherStart,
+  startFaultsWords,
+  storedAtStart,
 } from '../profiles.js';
 import { launcherResourceProviders } from '../resourceProviders.js';
-import { launcherScriptRuns } from '../scriptRuns.js';
+import { launcherProfileFile, launcherScriptRuns } from '../scriptRuns.js';
 import { secondCopyLine } from '../secondCopy.js';
 import {
   AuthBrokerFactory,
@@ -354,13 +356,17 @@ export async function main(
 
   // core's own table: an option of another binary, --transport, or the
   // removed --exposition stops here.
+  const faults: string[] = [];
   const config = readStartupConfig(
     coreParameters(options.toolSet, options.program),
     argv,
     process.env,
     { stderr, exit },
-    (args, env, yaml) => readCoreConfig(args, env, yaml, options.toolSet),
-    // readCoreConfig tells the action lists' faults of every form together.
+    (args, env, yaml) =>
+      readCoreConfig(args, env, yaml, options.toolSet, (told) =>
+        faults.push(...told),
+      ),
+    // The action lists' faults of every form are told with the profiles'.
     { actionListsAtStart: true },
   );
   if (config === undefined) return;
@@ -369,6 +375,7 @@ export async function main(
     stderr,
     exit,
     processLike: edges.processLike,
+    faults,
     ...(edges.transport !== undefined && { transport: edges.transport }),
   });
 }
@@ -377,6 +384,8 @@ export async function main(
 export interface LauncherDeps {
   /** auth-providers' `browserCallbackStrategy` in the program (Ruling 1). */
   browserStrategy: IAuthBrokerFactoryConfig['browserStrategy'];
+  /** The faults of the action lists and the config file's profiles, not told yet: any stops the start. */
+  faults?: readonly string[] | undefined;
   /** One line to stderr; nothing the launcher says goes to stdout (H3). */
   stderr: (line: string) => void;
   exit: (code: number) => void;
@@ -832,6 +841,9 @@ export async function launch(
   // The resource directory cannot be used: said on stderr, the start stops
   // before any transport opens.
   if (scriptRuns === 'stopped') {
+    if (deps.faults !== undefined && deps.faults.length > 0) {
+      deps.stderr(`[MCP] ${startFaultsWords(deps.faults)}`);
+    }
     deps.exit(1);
     return;
   }
@@ -871,6 +883,20 @@ async function launchStdio(
   deps: LauncherDeps,
   scriptRuns: ScriptRunOwner | undefined,
 ): Promise<void> {
+  // Every user's profile, selected or not, judged before anything is
+  // served, with the faults of the configuration in one message.
+  const profileRules = launcherProfileRules(options.toolSet, config.profiles);
+  const atStart = await storedAtStart(
+    scriptRuns?.resources,
+    profileRules,
+    deps.faults ?? [],
+    launcherProfileFile,
+  );
+  if ('refusal' in atStart) {
+    deps.stderr(`[MCP] ${atStart.refusal}`);
+    deps.exit(1);
+    return;
+  }
   // The destination's own file states SAP_CONNECTION_TYPE and
   // SAP_SYSTEM_TYPE below the process environment (as in 15.x): the --env
   // file, or for --mcp=<name> the destination's <sessions>/<name>.env the
@@ -932,6 +958,7 @@ async function launchStdio(
       systemType: config.systemType,
     },
     config.accessRestrictions,
+    atStart.stored,
   );
   if ('refusal' in start) {
     deps.stderr(`[MCP] ${start.refusal}`);
@@ -1107,7 +1134,7 @@ async function launchStdio(
       // The operation prompts only with --tool-prompts=on.
       toolPrompts: config.toolPrompts === true,
       // UseProfile and choose-profile, within the launch's bound.
-      profileRules: launcherProfileRules(options.toolSet, config.profiles),
+      profileRules,
       ...(start.profileSwitch !== undefined && {
         profileSwitch: start.profileSwitch,
       }),

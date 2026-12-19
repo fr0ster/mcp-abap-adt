@@ -7,10 +7,12 @@
  * ```yaml
  * profiles:
  *   my-reads:
+ *     purpose: Reading programs
  *     allow-actions: [GetProgram, GetInclude]
  * ```
  *
- * The list is in the grammar of `restrictions.allow-actions`. A profile only narrows the model's
+ * or one kept as a resource no session owns (`storedOwn`). `purpose` is
+ * optional: one line for whoever chooses. The list is in the grammar of `restrictions.allow-actions`. A profile only narrows the model's
  * list: the model is served what its set, the profile and the
  * restrictions all serve; a script what its set and the restrictions
  * serve, whatever the profile (owner, 2026-12-16). So a profile holds no
@@ -24,6 +26,7 @@ import {
 } from '../access/deniedActions.js';
 import type { ToolProfile } from '../access/toolAccess.js';
 import { isJsonObject, type JsonValue } from '../json.js';
+import { isPrintableResourceText } from '../resources/index.js';
 import { type ReadEntries, readEntries } from './accessRestrictions.js';
 import {
   type Parameter,
@@ -38,8 +41,10 @@ export const PROFILE_ENV = 'MCP_PROFILE';
 export const PROFILE_YAML = 'profile';
 export const PROFILES_YAML = 'profiles';
 
-/** The key of a profile's list, the one key a profile in the config file holds: what it shows. */
+/** The key of a profile's list: what it shows. */
 export const PROFILE_LIST = 'allow-actions';
+/** The key of what a profile is for, in one line; optional. */
+export const PROFILE_PURPOSE = 'purpose';
 
 /**
  * The profile `tiny`: the model works with the script runs, the guides, the
@@ -56,8 +61,8 @@ export const DEFAULT_PROFILE = TINY_PROFILE;
 /**
  * `--profile` / `MCP_PROFILE` / YAML `profile`: what the model sees within
  * the set (`--set`) — `tiny`, `full`, a task by its guide page
- * (`analytics/understand-development`, `support/debug`) or one of YAML
- * `profiles`. Not given: `tiny`. An unknown name, a task the set cannot
+ * (`analytics/understand-development`, `support/debug`), one of YAML
+ * `profiles` or one kept as a global resource. Not given: `tiny`. An unknown name, a task the set cannot
  * carry out, or a profile that leaves the set no tool stops the start (the
  * launcher's `launcherStart`).
  */
@@ -69,7 +74,7 @@ export const PROFILE_ROW: Parameter = {
   kind: 'string',
   valueHint: '=<name>',
   section: 'OPTIONS',
-  help: 'What the model is shown within the set (--set) and the restrictions; scripts reach the whole set under any profile. tiny: scripts, guides, resources and UseProfile, which switches the profile. full: every tool of the set and no switching; a long tool list makes it harder for a model to choose, so prefer tiny or a task. A task: the tools its guide page needs (analytics/understand-development, support/debug, …). Or one of the config file’s profiles. Not given: tiny. An unknown name, a task the set cannot carry out, or a profile that leaves the model no tool stops the start.',
+  help: 'What the model is shown within the set (--set) and the restrictions; scripts reach the whole set under any profile. tiny: scripts, guides, resources and UseProfile, which switches the profile. full: every tool of the set and no switching; a long tool list makes it harder for a model to choose, so prefer tiny or a task. A task: the tools its guide page needs (analytics/understand-development, support/debug, …). Or a profile of your own: the config file’s, or one kept as a global resource. Not given: tiny. An unknown name, a task the set cannot carry out, or a profile that leaves the model no tool stops the start.',
 };
 
 /** The form the list of the custom profile `name` is read from. */
@@ -144,6 +149,19 @@ export function isProfileName(name: string): boolean {
   return name !== '' && name === name.trim();
 }
 
+/** What a profile is for, as stated: its line, the white space around it dropped; or its fault. */
+export function readProfilePurpose(stated: JsonValue | undefined): {
+  readonly purpose?: string | undefined;
+  readonly faults: readonly string[];
+} {
+  // A key without a value is one not given.
+  if (stated === undefined || stated === null) return { faults: [] };
+  const purpose = typeof stated === 'string' ? stated.trim() : '';
+  return isPrintableResourceText(purpose)
+    ? { purpose, faults: [] }
+    : { faults: [`${PROFILE_PURPOSE} is not one line of text`] };
+}
+
 /** A custom profile as the config file states it, and what is wrong with it. */
 export interface ReadProfile {
   readonly profile: ToolProfile;
@@ -202,8 +220,23 @@ export function readCustomProfiles(
   const { profiles, faults } = readProfiles(yaml);
   const words = [...faults, ...profiles.flatMap((each) => each.faults)];
   if (words.length > 0) throw new ParameterRefusal(words.join('; '));
-  return new Map(profiles.map(({ profile }) => [profile.name, profile]));
+  return byName(profiles);
 }
+
+/**
+ * The custom profiles of a config file a start tells the faults of
+ * ({@link readProfiles}): by name, each with what it states rightly.
+ */
+export function statedCustomProfiles(
+  yaml: YamlConfig | null | undefined,
+): ReadonlyMap<string, ToolProfile> {
+  return byName(readProfiles(yaml).profiles);
+}
+
+const byName = (
+  profiles: readonly ReadProfile[],
+): ReadonlyMap<string, ToolProfile> =>
+  new Map(profiles.map(({ profile }) => [profile.name, profile]));
 
 /** The custom profile `name` of its YAML `stated`. */
 function profileOf(name: string, stated: JsonValue): ReadProfile {
@@ -221,15 +254,27 @@ function profileOf(name: string, stated: JsonValue): ReadProfile {
     };
   }
   const unknown = Object.keys(stated)
-    .filter((key) => key !== PROFILE_LIST)
+    .filter((key) => key !== PROFILE_LIST && key !== PROFILE_PURPOSE)
     .map(
       (key) =>
-        `Invalid ${PROFILES_YAML}.${name} (config file): "${key}" is no key of a profile, which holds ${PROFILE_LIST}`,
+        `Invalid ${PROFILES_YAML}.${name} (config file): "${key}" is no key of a profile, which holds ${PROFILE_LIST} and ${PROFILE_PURPOSE}`,
     );
   const allowed = readProfileList(stated[PROFILE_LIST], profileListForm(name));
+  const { purpose, faults } = readProfilePurpose(stated[PROFILE_PURPOSE]);
   return {
-    profile: { name, allowed: allowed.entries },
-    faults: [...named, ...unknown, ...allowed.faults],
+    profile: {
+      name,
+      ...(purpose === undefined ? {} : { purpose }),
+      allowed: allowed.entries,
+    },
+    faults: [
+      ...named,
+      ...unknown,
+      ...faults.map(
+        (fault) => `Invalid ${PROFILES_YAML}.${name} (config file): ${fault}`,
+      ),
+      ...allowed.faults,
+    ],
     listsNothing: allowed.listsNothing,
   };
 }

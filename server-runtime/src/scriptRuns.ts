@@ -13,6 +13,7 @@ import {
   scriptRunOwner,
 } from '@mcp-abap-adt/script-runs';
 import {
+  profileFileOf,
   RESOURCE_DIRECTORY_REFUSAL_WORDS,
   ResourceDirectoryRefusal,
   standaloneResourceStore,
@@ -47,6 +48,10 @@ export interface LauncherResourceSettings {
   /** `--script-nesting-depth` / `MCP_SCRIPT_NESTING_DEPTH` / YAML `script-runs.nesting-depth`; absent, the default. */
   readonly scriptNestingDepth?: number | undefined;
 }
+
+/** The file this launch's resource store keeps the profile `uri` in (`MCP_RESOURCE_DIR`). */
+export const launcherProfileFile = (uri: string): string | undefined =>
+  profileFileOf(process.env.MCP_RESOURCE_DIR, uri);
 
 /**
  * The process's owner of script runs where `toolSet` serves them, its

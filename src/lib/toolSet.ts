@@ -69,10 +69,7 @@ import {
   type ToolActionPolicy,
 } from './access/deniedActions';
 import { accessChecksFor } from './access/packageTreeAccessChecks';
-import type {
-  SwitchedProfile,
-  ToolProfileSwitch,
-} from './access/profileSwitch';
+import type { SwitchTarget, ToolProfileSwitch } from './access/profileSwitch';
 import { USE_PROFILE } from './access/profileSwitch';
 import { accessStartLine } from './access/startLine';
 import {
@@ -147,7 +144,13 @@ import {
 import { listedTool, statedEnvironment } from './listedTool';
 import { ResourceHandlersGroup } from './resources/group';
 import { GUIDE_TOOL_NAMES } from './resources/guideTools';
-import type { ProfileRules } from './resources/ownProfiles';
+import type { IResourceStore } from './resources/index';
+import {
+  faultyProfileWords,
+  type PlacedProfile,
+  type ProfileRules,
+  storedOwn,
+} from './resources/ownProfiles';
 import {
   type ProviderView,
   providerViewOf,
@@ -160,6 +163,7 @@ import {
   isScriptRunTool,
   startsScriptRun,
 } from './scriptRuns/tools.js';
+import type { SessionKey } from './state/sessionKeys';
 import {
   STATE_HANDLE_ARGUMENT_WORDS,
   withStateHandle,
@@ -1235,12 +1239,62 @@ export function tinyProfileOptions(
   };
 }
 
+/** Why a profile with `entries` leaves no tool on a launch that serves `servedNames`. */
+export function nothingServedWords(
+  entries: ToolProfile['allowed'],
+  servedNames: ReadonlySet<string>,
+): string {
+  // A lock is listed only where its unlock is allowed too, so one named
+  // alone serves nothing although its tool is here.
+  const locksAlone = (entry: ToolProfile['allowed'][number]) =>
+    entry.text === 'HandlerLock.lock' && servedNames.has(entry.tool);
+  const others = entries.filter(
+    (entry) => entry.text !== USE_PROFILE && !locksAlone(entry),
+  );
+  const reasons = [
+    ...(others.length === 0
+      ? []
+      : [
+          `this launch does not serve ${others.map((entry) => entry.text).join(', ')}`,
+        ]),
+    ...(entries.some(locksAlone)
+      ? ['HandlerLock.lock is served only together with HandlerLock.unlock']
+      : []),
+  ];
+  return ['it leaves this tool set no tool', reasons.join('; ')]
+    .filter((words) => words !== '')
+    .join(': ');
+}
+
+/** The options a start or a switch serves the stored `profile` under. */
+export function storedProfileOptions({
+  profile: { name, purpose, allow },
+}: PlacedProfile): ToolAccessOptions {
+  return {
+    profile: {
+      ...toolProfileOf(name, { allow }, `tool profile ${name}`),
+      ...(purpose === undefined ? {} : { purpose }),
+    },
+  };
+}
+
+/** What `options` show, as one string: equal for two that show the same. */
+const shownBy = ({ profile }: ToolAccessOptions): string =>
+  JSON.stringify(profile?.allowed.map((entry) => entry.text) ?? []);
+
+/** The own profiles kept as resources, as a switch reads them. */
+export interface StoredProfiles {
+  readonly store: IResourceStore;
+  /** What they are judged by at each switch. */
+  readonly rules: ProfileRules;
+}
+
 /**
  * `UseProfile`'s switch for a launcher serving `toolSet` on `transport`
- * under `restrictions`; `start` (the start's profile, by name) is only where
- * the model starts (owner, 2026-12-16): the bound is what the set serves
- * the model under the restrictions alone (a `-ro` set kept), never the start
- * profile, so a model started small switches up to any profile the
+ * under `restrictions`; `start` (the start's profile and its options) is
+ * only where the model starts (owner, 2026-12-16): the bound is what the set
+ * serves the model under the restrictions alone (a `-ro` set kept), never
+ * the start profile, so a model started small switches up to any profile the
  * restrictions allow. The set is `toolSet` whatever the profile: no switch
  * changes it. A profile of `profiles` — each the options a start with it is
  * served under — is offered where the restrictions leave it a tool
@@ -1249,6 +1303,10 @@ export function tinyProfileOptions(
  * decision are those of a start with it under the same restrictions, so a
  * switch never reaches past them. `pages`: each profile's page's prompts
  * (`undefined`: all the providers offer) and one-line purpose.
+ *
+ * `stored`: the own profiles kept as resources, read from the store at each
+ * question (`storedOwn`), after the others: a faulty one, and one that has
+ * no tool here, is not listed, and refused where it is named.
  */
 export function profileSwitchOf(
   toolSet: ToolSet,
@@ -1256,15 +1314,24 @@ export function profileSwitchOf(
   served: ServedTools,
   beside: ServedBeside,
   restrictions: AccessRestrictions,
-  start: string | undefined,
+  start:
+    | { readonly name: string; readonly options: ToolAccessOptions }
+    | undefined,
   profiles: ReadonlyMap<string, ToolAccessOptions>,
   pages: {
     readonly prompts: (name: string) => ReadonlySet<string> | undefined;
     readonly purpose: (name: string) => string | undefined;
   },
+  stored?: StoredProfiles | undefined,
 ): ToolProfileSwitch {
-  const offered = new Map<string, SwitchedProfile>();
-  for (const [name, options] of profiles) {
+  const toolsOf = (options: ToolAccessOptions) =>
+    profileTools(toolSet, transport, served, beside, options, restrictions);
+  const targetOf = (
+    name: string,
+    options: ToolAccessOptions,
+    prompts: ReadonlySet<string> | undefined,
+    purpose: string | undefined,
+  ): SwitchTarget => {
     const registry = registryOf(
       toolSet,
       transport,
@@ -1273,28 +1340,75 @@ export function profileSwitchOf(
       restrictions,
       options,
     );
-    const tools = profileTools(
-      toolSet,
-      transport,
-      served,
-      beside,
-      options,
-      restrictions,
+    return {
+      name,
+      ...(purpose === undefined ? {} : { purpose }),
+      shows: shownBy(options),
+      profile: {
+        groups: registry.getHandlerGroups(),
+        filterImplicit: (implicit) =>
+          registry.filterImplicitGroups?.(implicit) ?? implicit,
+        may: registry.accessMay(),
+        ceiling: registry.hasModelCeiling(),
+        prompts,
+      },
+    };
+  };
+  const fixed = new Map<string, SwitchTarget>();
+  for (const [name, options] of profiles) {
+    if (toolsOf(options).size === 0 && name !== start?.name) continue;
+    fixed.set(
+      name,
+      targetOf(name, options, pages.prompts(name), pages.purpose(name)),
     );
-    if (tools.size === 0 && name !== start) continue;
-    offered.set(name, {
-      groups: registry.getHandlerGroups(),
-      filterImplicit: (implicit) =>
-        registry.filterImplicitGroups?.(implicit) ?? implicit,
-      may: registry.accessMay(),
-      ceiling: registry.hasModelCeiling(),
-      prompts: pages.prompts(name),
-    });
   }
+  const reached = async (key: SessionKey | undefined) =>
+    stored === undefined
+      ? { profiles: [], faulty: [] }
+      : storedOwn(stored.store, key, stored.rules);
   return {
-    names: [...offered.keys()],
-    initial: start,
-    profile: (name) => offered.get(name),
-    purpose: (name) => (offered.has(name) ? pages.purpose(name) : undefined),
+    initial:
+      start === undefined
+        ? undefined
+        : { name: start.name, shows: shownBy(start.options) },
+    fixed: [...fixed.keys()],
+    takesStored: stored !== undefined,
+    listsPrompts: [...fixed.values()].some(
+      ({ profile }) => profile.prompts?.size !== 0,
+    ),
+    offered: async (key) => [
+      ...[...fixed.values()].map(({ name, purpose }) => ({
+        name,
+        purpose,
+        stored: false,
+      })),
+      ...(await reached(key)).profiles
+        .filter((each) => toolsOf(storedProfileOptions(each)).size > 0)
+        .map(({ profile: { name, purpose } }) => ({
+          name,
+          purpose,
+          stored: true,
+        })),
+    ],
+    target: async (key, name) => {
+      const known = fixed.get(name);
+      if (known !== undefined) return known;
+      const { profiles: usable, faulty } = await reached(key);
+      const found = usable.find((each) => each.profile.name === name);
+      if (found === undefined) {
+        const fault = faulty.find((each) => each.name === name);
+        return fault === undefined
+          ? undefined
+          : { refusal: faultyProfileWords(fault) };
+      }
+      const options = storedProfileOptions(found);
+      if (toolsOf(options).size === 0) {
+        const { allowed = [] } = options.profile ?? {};
+        const reason = nothingServedWords(allowed, toolsOf({}));
+        return { refusal: `Tool profile "${name}": ${reason}` };
+      }
+      // No guide page, so none of the pages' prompts.
+      return targetOf(name, options, new Set(), found.profile.purpose);
+    },
   };
 }

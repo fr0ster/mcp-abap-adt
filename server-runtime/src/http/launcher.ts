@@ -34,9 +34,11 @@ import {
   launcherProfileRules,
   launcherSet,
   launcherStart,
+  startFaultsWords,
+  storedAtStart,
 } from '../profiles.js';
 import { launcherResourceProviders } from '../resourceProviders.js';
-import { launcherScriptRuns } from '../scriptRuns.js';
+import { launcherProfileFile, launcherScriptRuns } from '../scriptRuns.js';
 import { secondCopyLine } from '../secondCopy.js';
 import {
   type HttpConfig,
@@ -73,6 +75,8 @@ export interface HttpLauncherDeps {
   exit: (code: number) => void;
   /** Where the shutdown listens: `process` in the program. */
   processLike: ShutdownProcess;
+  /** The faults of the action lists and the config file's profiles, not told yet: any stops the start. */
+  faults?: readonly string[] | undefined;
 }
 
 const HELP_SECTIONS = `
@@ -147,13 +151,17 @@ export async function main(
   }
   // http's own table: an option of another binary, --transport, or the
   // removed --exposition stops here.
+  const faults: string[] = [];
   const config = readStartupConfig(
     httpParameters(options.toolSet, options.program),
     argv,
     process.env,
     { stderr, exit },
-    (args, env, yaml) => readHttpConfig(args, env, yaml, options.toolSet),
-    // readHttpConfig tells the action lists' faults of every form together.
+    (args, env, yaml) =>
+      readHttpConfig(args, env, yaml, options.toolSet, (told) =>
+        faults.push(...told),
+      ),
+    // The action lists' faults of every form are told with the profiles'.
     { actionListsAtStart: true },
   );
   if (config === undefined) return undefined;
@@ -161,6 +169,7 @@ export async function main(
     stderr,
     exit,
     processLike: edges.processLike,
+    faults,
   });
 }
 
@@ -190,6 +199,23 @@ export async function launch(
   });
   // The resource directory cannot be used: said on stderr, the start stops.
   if (scriptRuns === 'stopped') {
+    if (deps.faults !== undefined && deps.faults.length > 0) {
+      deps.stderr(`[MCP] ${startFaultsWords(deps.faults)}`);
+    }
+    deps.exit(1);
+    return undefined;
+  }
+  // Every user's profile, selected or not, judged before anything is
+  // served, with the faults of the configuration in one message.
+  const profileRules = launcherProfileRules(options.toolSet, config.profiles);
+  const atStart = await storedAtStart(
+    scriptRuns?.resources,
+    profileRules,
+    deps.faults ?? [],
+    launcherProfileFile,
+  );
+  if ('refusal' in atStart) {
+    deps.stderr(`[MCP] ${atStart.refusal}`);
     deps.exit(1);
     return undefined;
   }
@@ -208,6 +234,7 @@ export async function launch(
       systemType: config.systemType,
     },
     config.accessRestrictions,
+    atStart.stored,
   );
   if ('refusal' in start) {
     deps.stderr(`[MCP] ${start.refusal}`);
@@ -285,7 +312,7 @@ export async function launch(
     ...(start.prompts !== undefined && { providerPrompts: start.prompts }),
     startPage: start.startPage,
     // UseProfile and choose-profile, within the launch's bound.
-    profileRules: launcherProfileRules(options.toolSet, config.profiles),
+    profileRules,
     ...(start.profileSwitch !== undefined && {
       profileSwitch: start.profileSwitch,
     }),

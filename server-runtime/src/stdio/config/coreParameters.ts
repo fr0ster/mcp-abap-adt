@@ -38,7 +38,6 @@ import {
   type RemovedParameter,
   readAccessRestrictions,
   readBufferSettings,
-  readCustomProfiles,
   readOnlyHintActionsValue,
   readParameters,
   SCRIPT_LIBRARY_ROW,
@@ -55,6 +54,7 @@ import {
   STATE_IDLE_CLI,
   STATE_IDLE_YAML,
   STRUCTURED_CONTENT_ROW,
+  statedCustomProfiles,
   TLS_OPTIONS_REMOVED,
   TOOL_PROMPTS_ROW,
   textValue,
@@ -65,7 +65,7 @@ import {
 import type { ProtocolOption } from '@mcp-abap-adt/lib/embeddable';
 import { coreToolSets, type ToolSets } from '@mcp-abap-adt/lib/tool-set';
 import { SYSTEM_TYPE_ROW, SYSTEM_TYPES } from '@mcp-abap-adt/responsible-rules';
-import { refuseActionFaults } from '../../profiles.js';
+import { refuseActionFaults, withoutActionLists } from '../../profiles.js';
 import {
   STDIO_MESSAGE_LIMIT,
   STDIO_MIN_MESSAGE_LIMIT,
@@ -593,17 +593,25 @@ const str = textValue;
  * the environment and the loaded config file, read by core's table for
  * `toolSet` (core's two sets unless a sibling command passes its own). A removed
  * parameter (`--exposition` among them) or an invalid value throws a
- * `ParameterRefusal` in its words.
+ * `ParameterRefusal` in its words. `told`: the faults of the action lists and
+ * the profiles are handed to it instead, and the caller stops the start
+ * (`refuseActionFaults`); the configuration then states no restrictions.
  */
 export function readCoreConfig(
   argv: readonly string[],
   env: NodeJS.ProcessEnv,
   yaml: YamlConfig | null = null,
   toolSet: ToolSets = coreToolSets,
+  told?: ((faults: readonly string[]) => void) | undefined,
 ): CoreConfig {
-  refuseActionFaults(argv, env, yaml, toolSet);
+  const faulty = refuseActionFaults(argv, env, yaml, toolSet, told);
   const table = coreParameters(toolSet);
-  const values = readParameters(table, argv, env, yaml);
+  const values = readParameters(
+    faulty ? withoutActionLists(table) : table,
+    argv,
+    env,
+    yaml,
+  );
   const source = (key: string) => parameterSource(table, key, argv, env, yaml);
 
   const deferredLogon = flagValue(values.deferredLogon) ?? false;
@@ -673,7 +681,7 @@ export function readCoreConfig(
     // --set and --profile: undefined when not given, the launcher's defaults.
     set: wordValue(values.set, SET_NAMES),
     profile: textValue(values.profile),
-    profiles: readCustomProfiles(yaml),
+    profiles: statedCustomProfiles(yaml),
     readOnlyHintActions: readOnlyHintActionsValue(values.readOnlyHintActions),
     batchOpenEnvelopes: numberValue(values.batchOpenEnvelopes),
     enableDataTools: values.enableDataTools === true,
@@ -682,7 +690,10 @@ export function readCoreConfig(
     sqlLineBreakSource: source('sqlLineBreak'),
     sessionKeepAliveMinutes: numberValue(values.sessionKeepAliveMinutes),
     protocol: wordValue(values.protocol, PROTOCOL_OPTIONS),
-    accessRestrictions: readAccessRestrictions(argv, env, yaml),
+    // With a fault the start stops, so no list is in force.
+    accessRestrictions: faulty
+      ? undefined
+      : readAccessRestrictions(argv, env, yaml),
     shutdownTimeout: numberValue(values.shutdownTimeout),
     stdioMessageLimit: numberValue(values.stdioMessageLimit),
     mcpDestination,

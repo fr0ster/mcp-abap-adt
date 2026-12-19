@@ -41,6 +41,8 @@ import {
   CHOOSE_PROFILE,
   CHOOSE_PROFILE_DESCRIPTION,
   chooseProfileText,
+  type ProfileInForce,
+  profileRefusedWords,
   type SwitchedProfile,
   type SwitchRoutes,
   switchFailedWords,
@@ -81,6 +83,7 @@ import {
   batchWholeChainWords,
   envelopeNotRecordableWords,
   ServerRefusal,
+  serverRefusalOf,
 } from '../lib/auth/serverRefusal.js';
 import { answerBackgroundStarted } from '../lib/backgroundRuns/answers.js';
 import type {
@@ -794,7 +797,7 @@ export abstract class BaseMcpServer extends McpServer {
   /** Whether `UseProfile` is registered (`serveProfileSwitch`). */
   private profileSwitchServed = false;
   /** The profile served now; `undefined`: none named (no start profile, no switch yet). */
-  private currentProfile: string | undefined;
+  private currentProfile: ProfileInForce | undefined;
   /**
    * What the model's registration serves now, as a switch registers it
    * (`registerModelProfile`): the start's (`registerHandlers`), then each
@@ -3242,7 +3245,7 @@ export abstract class BaseMcpServer extends McpServer {
   private serveProfileSwitch(): void {
     const profiles = this.profileSwitch;
     if (profiles === undefined) return;
-    if (profiles.names.length === 0) return;
+    if (profiles.fixed.length === 0 && !profiles.takesStored) return;
     if (this.scriptSiteTools === undefined) {
       this.scriptSiteTools = new Map(this.siteTools);
       this.scriptAbapGitSchemas = new Map(this.abapGitSchemas);
@@ -3270,13 +3273,7 @@ export abstract class BaseMcpServer extends McpServer {
    */
   private declareSwitchCapabilities(profiles: ToolProfileSwitch): void {
     if (!this.promptsServed) return;
-    const switchListsPrompts =
-      this.toolPromptsServed ||
-      profiles.names.some((name) => {
-        const profile = profiles.profile(name);
-        return profile !== undefined && profile.prompts?.size !== 0;
-      });
-    if (!switchListsPrompts) return;
+    if (!this.toolPromptsServed && !profiles.listsPrompts) return;
     this.registerPrompt(
       SWITCH_COMPLETIONS_PROMPT,
       { argsSchema: { value: completable(z.string(), () => []) } },
@@ -3291,18 +3288,18 @@ export abstract class BaseMcpServer extends McpServer {
    * after the model's, as the start lists them.
    */
   private registerSwitchEntries(profiles: ToolProfileSwitch): void {
-    const [first, ...others] = profiles.names;
-    if (first === undefined) return;
     const before = this.switchEntries;
     this.switchEntries = undefined;
     before?.tool.remove();
     before?.prompt?.remove();
     const description = useProfileDescription(
-      profiles.names,
+      profiles.fixed,
       this.promptsServed,
       this.stateHandleArgument,
+      profiles.takesStored,
     );
-    const name = z.enum([first, ...others]).describe(USE_PROFILE_NAME_WORDS);
+    // No closed list: a stored profile is taken as soon as it is saved.
+    const name = z.string().describe(USE_PROFILE_NAME_WORDS);
     // Streamable HTTP: the pool routes the call by its `state_handle`,
     // which the model can send only where the schema declares it.
     const tool = this.stateHandleArgument
@@ -3318,29 +3315,40 @@ export abstract class BaseMcpServer extends McpServer {
                 .describe(STATE_HANDLE_ARGUMENT_WORDS),
             },
           },
-          (args) => this.useProfileCall(args.name, args.state_handle),
+          (args, { signal }) =>
+            this.useProfileCall(args.name, args.state_handle, signal),
         )
       : this.registerTool(
           USE_PROFILE,
           { description, inputSchema: { name } },
-          (args) => this.useProfileCall(args.name, undefined),
+          (args, { signal }) =>
+            this.useProfileCall(args.name, undefined, signal),
         );
     // The prompt paired with it: listed only where UseProfile is.
     const prompt = this.promptsServed
       ? this.registerPrompt(
           CHOOSE_PROFILE,
           { description: CHOOSE_PROFILE_DESCRIPTION },
-          () => ({
-            messages: [
-              {
-                role: 'user' as const,
-                content: {
-                  type: 'text' as const,
-                  text: chooseProfileText(profiles, this.switchRoutes()),
+          async () => {
+            const offered = await this.askSwitch((key) =>
+              profiles.offered(key),
+            );
+            return {
+              messages: [
+                {
+                  role: 'user' as const,
+                  content: {
+                    type: 'text' as const,
+                    text: chooseProfileText(
+                      offered,
+                      profiles.initial?.name,
+                      this.switchRoutes(),
+                    ),
+                  },
                 },
-              },
-            ],
-          }),
+              ],
+            };
+          },
         )
       : undefined;
     this.switchEntries = { tool, prompt };
@@ -3353,10 +3361,11 @@ export abstract class BaseMcpServer extends McpServer {
    * instance — none, ended, or another one's than the instance's — is not
    * available, as every handle is.
    */
-  private useProfileCall(
+  private async useProfileCall(
     name: string,
     handle: string | undefined,
-  ): CallToolResult {
+    signal: AbortSignal,
+  ): Promise<CallToolResult> {
     const refused = (text: string): CallToolResult => ({
       content: [{ type: 'text', text }],
       isError: true,
@@ -3380,15 +3389,21 @@ export abstract class BaseMcpServer extends McpServer {
         return refused(STATE_UNAVAILABLE_WORDS);
       }
     }
-    const outcome = this.useProfile(name);
-    if (outcome === 'unknown') return refused(unknownProfileWords(name));
-    if (outcome === 'failed') return refused(switchFailedWords(name));
+    let outcome: Awaited<ReturnType<typeof this.useProfile>>;
+    try {
+      outcome = await this.useProfile(name, signal);
+    } catch (error) {
+      const refusal = serverRefusalOf(error);
+      if (refusal !== undefined) return refused(refusal.words);
+      throw error;
+    }
+    if ('refusal' in outcome) return refused(outcome.refusal);
     return {
       content: [
         {
           type: 'text',
           text: JSON.stringify(
-            useProfileAnswer(name, outcome, this.switchRoutes()),
+            useProfileAnswer(outcome, outcome.tools, this.switchRoutes()),
           ),
         },
       ],
@@ -3400,16 +3415,48 @@ export abstract class BaseMcpServer extends McpServer {
    * exactly as a start with that profile registers them
    * (`registerModelProfile`); then one `tools/list_changed` where the tool
    * list changed and one `prompts/list_changed` where the prompts did. A
-   * switch to the profile served now changes nothing. All or nothing: where
+   * switch to the profile served now changes nothing, unless it is a stored
+   * one whose list changed since. All or nothing: where
    * any of it throws, what was served before is registered again, nothing
-   * is announced, and the answer is `'failed'`. Answers the model's tools
-   * now, by name; `'unknown'` for a name the switch does not offer.
+   * is announced, and the answer is a `refusal`, as it is for a name the
+   * switch does not take. Else it answers the profile and the model's tools
+   * now, by name. A store that cannot be read, a session that ended
+   * meanwhile and a cancelled `signal` reject, nothing changed.
    */
-  useProfile(name: string): readonly string[] | 'unknown' | 'failed' {
+  async useProfile(
+    name: string,
+    signal?: AbortSignal,
+  ): Promise<
+    | {
+        readonly name: string;
+        readonly purpose?: string | undefined;
+        readonly tools: readonly string[];
+      }
+    | { readonly refusal: string }
+  > {
     const profiles = this.profileSwitch;
-    const profile = profiles?.profile(name);
-    if (profiles === undefined || profile === undefined) return 'unknown';
-    if (name !== this.currentProfile) {
+    if (profiles === undefined) {
+      return { refusal: unknownProfileWords(name, []) };
+    }
+    const target = await this.askSwitch(
+      async (key) =>
+        (await profiles.target(key, name)) ?? {
+          names: (await profiles.offered(key)).map((each) => each.name),
+        },
+    );
+    if (signal !== undefined) throwIfRequestAborted(signal);
+    if ('names' in target) {
+      return { refusal: unknownProfileWords(name, target.names) };
+    }
+    if ('refusal' in target) {
+      return { refusal: profileRefusedWords(target.refusal) };
+    }
+    const { profile, purpose, shows } = target;
+    // From here to the end in one turn: no other call meets half a switch.
+    if (
+      name !== this.currentProfile?.name ||
+      shows !== this.currentProfile.shows
+    ) {
       const toolsBefore = this.modelListing();
       const promptsBefore = this.promptListing();
       const served = this.servedRecipe;
@@ -3429,12 +3476,12 @@ export abstract class BaseMcpServer extends McpServer {
           this.logger.warn(
             `UseProfile: the switch to "${name}" failed; the lists served before are served again`,
           );
-          return 'failed';
+          return { refusal: switchFailedWords(name) };
         }
       } finally {
         this.listsQuiet = false;
       }
-      this.currentProfile = name;
+      this.currentProfile = { name, shows };
       this.servedRecipe = profile;
       if (this.modelListing() !== toolsBefore) {
         this.sendToolListChanged();
@@ -3445,7 +3492,37 @@ export abstract class BaseMcpServer extends McpServer {
         for (const listener of this.listChangeListeners) listener('prompts');
       }
     }
-    return [...this.modelToolsRegistered.keys(), USE_PROFILE];
+    return {
+      name,
+      purpose,
+      tools: [...this.modelToolsRegistered.keys(), USE_PROFILE],
+    };
+  }
+
+  /**
+   * Asks the switch under the call's session key, through the live-key
+   * port as every store operation: refused `state_unavailable` where the
+   * session ended, also while it was asked, and
+   * `resource_store_unavailable` where the store cannot be read, its reason
+   * never stated.
+   */
+  private async askSwitch<T>(
+    ask: (key: SessionKey | undefined) => Promise<T>,
+  ): Promise<T> {
+    const key = this.callSessionKey();
+    const asked = async (): Promise<T> => {
+      try {
+        return await ask(key);
+      } catch {
+        throw new ServerRefusal('resource_store_unavailable');
+      }
+    };
+    if (key === undefined) return asked();
+    const answer = await this.liveSessionKeys.operate(key, asked);
+    if (!this.liveSessionKeys.isLive(key)) {
+      throw new ServerRefusal('state_unavailable');
+    }
+    return answer;
   }
 
   /**

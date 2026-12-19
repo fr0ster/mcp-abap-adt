@@ -34,7 +34,6 @@ import {
   RESOURCE_MAX_MB_ROW,
   readAccessRestrictions,
   readBufferSettings,
-  readCustomProfiles,
   readOnlyHintActionsValue,
   readParameters,
   SCRIPT_LIBRARY_ROW,
@@ -50,6 +49,7 @@ import {
   SSE_OPTIONS_REMOVED,
   STATE_IDLE_ROW,
   STRUCTURED_CONTENT_ROW,
+  statedCustomProfiles,
   type TlsConfig,
   TOOL_PROMPTS_ROW,
   textValue,
@@ -63,7 +63,7 @@ import type { ProtocolOption } from '@mcp-abap-adt/lib/embeddable';
 import { incompleteDnsRebindingWords } from '@mcp-abap-adt/lib/http-transport';
 import { coreToolSets, type ToolSets } from '@mcp-abap-adt/lib/tool-set';
 import { SYSTEM_TYPE_ROW, SYSTEM_TYPES } from '@mcp-abap-adt/responsible-rules';
-import { refuseActionFaults } from '../../profiles.js';
+import { refuseActionFaults, withoutActionLists } from '../../profiles.js';
 
 const HTTP = 'STREAMABLE HTTP';
 
@@ -222,17 +222,25 @@ export interface HttpConfig extends IServerConfig {
 /**
  * `mcp-abap-adt-http`'s configuration from the arguments, the environment
  * and the loaded config file. A removed parameter, or an invalid value,
- * throws a `ParameterRefusal` in its words.
+ * throws a `ParameterRefusal` in its words. `told`: the faults of the action lists and
+ * the profiles are handed to it instead, and the caller stops the start
+ * (`refuseActionFaults`); the configuration then states no restrictions.
  */
 export function readHttpConfig(
   argv: readonly string[],
   env: NodeJS.ProcessEnv,
   yaml: YamlConfig | null = null,
   toolSet: ToolSets = coreToolSets,
+  told?: ((faults: readonly string[]) => void) | undefined,
 ): HttpConfig {
-  refuseActionFaults(argv, env, yaml, toolSet);
+  const faulty = refuseActionFaults(argv, env, yaml, toolSet, told);
   const table = httpParameters(toolSet);
-  const values = readParameters(table, argv, env, yaml);
+  const values = readParameters(
+    faulty ? withoutActionLists(table) : table,
+    argv,
+    env,
+    yaml,
+  );
   // Incomplete DNS-rebinding settings check nothing: refused, naming the
   // forms used.
   const formOf = (key: string, cli: string) =>
@@ -276,7 +284,7 @@ export function readHttpConfig(
     // --set and --profile: undefined when not given, the launcher's defaults.
     set: wordValue(values.set, SET_NAMES),
     profile: textValue(values.profile),
-    profiles: readCustomProfiles(yaml),
+    profiles: statedCustomProfiles(yaml),
     readOnlyHintActions: readOnlyHintActionsValue(values.readOnlyHintActions),
     batchOpenEnvelopes: numberValue(values.batchOpenEnvelopes),
     enableDataTools: values.enableDataTools === true,
@@ -284,7 +292,10 @@ export function readHttpConfig(
     sqlLineBreak: wordValue(values.sqlLineBreak, SQL_LINE_BREAKS),
     sqlLineBreakSource: parameterSource(table, 'sqlLineBreak', argv, env, yaml),
     sessionKeepAliveMinutes: numberValue(values.sessionKeepAliveMinutes),
-    accessRestrictions: readAccessRestrictions(argv, env, yaml),
+    // With a fault the start stops, so no list is in force.
+    accessRestrictions: faulty
+      ? undefined
+      : readAccessRestrictions(argv, env, yaml),
     shutdownTimeout: numberValue(values.shutdownTimeout),
     host: textValue(values.host),
     port: numberValue(values.port),

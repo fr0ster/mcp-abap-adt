@@ -22,6 +22,7 @@ import { closeInstance } from '../../../lib/instanceClose';
 import type { IResourceStore } from '../../../lib/resources/index';
 import { GUIDE_FORMAT_WORDS } from '../../../lib/resources/ownGuides';
 import {
+  faultyProfileWords,
   PROFILE_FORMAT_WORDS,
   parseOwnProfile,
   storedOwn,
@@ -243,7 +244,7 @@ describe('storedOwn', () => {
           profile: { name: 'a', tools: 'core', allow: ['GetClass'] },
         },
       ],
-      faults: [],
+      faulty: [],
     });
   });
 
@@ -256,7 +257,9 @@ describe('storedOwn', () => {
     ]);
     const found = await storedOwn(store, undefined, RULES);
     assert.deepEqual(names(found), [['own:4', 'good']]);
-    const [first = '', second, third, ...more] = found.faults;
+    const [first = '', second, third, ...more] = found.faulty.map((each) =>
+      faultyProfileWords(each),
+    );
     assert.deepEqual(more, []);
     assert.ok(first.startsWith('Tool profile "tiny" (own:1): '), first);
     for (const fault of ALL_FAULTS) assert.ok(first.includes(fault), fault);
@@ -280,8 +283,12 @@ describe('storedOwn', () => {
       RULES,
     );
     assert.deepEqual(names(found), [['own:1', 'a']]);
-    assert.deepEqual(found.faults, [
-      'Tool profile "a" (own:2): the name "a" is taken by the stored profile own:1',
+    assert.deepEqual(found.faulty, [
+      {
+        place: 'own:2',
+        name: 'a',
+        faults: ['the name "a" is taken by the stored profile own:1'],
+      },
     ]);
   });
 
@@ -297,7 +304,7 @@ describe('storedOwn', () => {
       ['own:2', 'a'],
       ['own:4', 'b'],
     ]);
-    assert.deepEqual(mine.faults, []);
+    assert.deepEqual(mine.faulty, []);
     assert.deepEqual(names(await storedOwn(store, bob, RULES)), [
       ['own:3', 'a'],
       ['own:4', 'b'],

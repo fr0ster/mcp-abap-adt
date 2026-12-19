@@ -90,6 +90,7 @@ import {
 } from '../../../lib/toolSet';
 import { ACCESS_DOC } from '../../helpers/accessDocsExamples';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
+import { fixedProfiles } from '../../helpers/fixedProfiles';
 import { ownProfile } from '../../helpers/ownDocuments';
 import { repositoryRoot } from '../../helpers/repoRoot';
 
@@ -147,6 +148,7 @@ interface Surface {
   readonly lines: readonly string[];
   readonly tools: ReadonlyArray<{
     readonly name: string;
+    readonly description?: string | undefined;
     readonly inputSchema: unknown;
   }>;
   /** The bytes of `tools/list`'s result as JSON. */
@@ -940,7 +942,7 @@ for (const [label, start] of [
               },
               argv,
             ),
-            '[MCP] Tool profile "own": Invalid profiles.own (config file): "deny-actions" is no key of a profile, which holds allow-actions; the server did not start',
+            '[MCP] Tool profile "own": Invalid profiles.own (config file): "deny-actions" is no key of a profile, which holds allow-actions and purpose; the server did not start',
           );
         }
       }
@@ -1500,15 +1502,8 @@ for (const [label, start] of [
         }),
       );
       const use = profiled.tools.find((tool) => tool.name === 'UseProfile');
-      const { properties } = z
-        .object({
-          properties: z.object({
-            name: z.object({ enum: z.array(z.string()) }),
-          }),
-        })
-        .parse(use?.inputSchema);
       assert.deepEqual(
-        properties.name.enum.filter((name) =>
+        fixedProfiles(use?.description).filter((name) =>
           ['onprem', 'writes', 'reads'].includes(name),
         ),
         ['reads'],

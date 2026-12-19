@@ -14,14 +14,16 @@ import {
   isProfileName,
   PROFILE_LIST,
   PROFILE_NAME_RULE,
+  PROFILE_PURPOSE,
   profileListFaults,
   type ReadProfileList,
   readProfileList,
+  readProfilePurpose,
 } from '../config/profiles.js';
 import type { JsonValue } from '../json.js';
 import type { SessionKey } from '../state/sessionKeys.js';
 import { readYamlMapping } from '../yamlText.js';
-import { type IResourceStore, isPrintableResourceText } from './index.js';
+import type { IResourceStore } from './index.js';
 
 export interface OwnProfile {
   readonly name: string;
@@ -38,6 +40,23 @@ export interface PlacedProfile {
   readonly profile: OwnProfile;
 }
 
+/** A stored profile that cannot be used, and every fault of it. */
+export interface FaultyProfile {
+  readonly place: string;
+  /** Its name, where it states one. */
+  readonly name?: string | undefined;
+  readonly faults: readonly string[];
+}
+
+/** What is wrong with a stored profile, in one clause; `where`: its place as the reader knows it. */
+export function faultyProfileWords(
+  { place, name, faults }: FaultyProfile,
+  where: string = place,
+): string {
+  const named = name === undefined ? '' : `"${name}" `;
+  return `Tool profile ${named}(${where}): ${faults.join('; ')}`;
+}
+
 /** What a server judges an own profile by (`profileRulesOf`). */
 export interface ProfileRules {
   /** The family of the tools the server serves. */
@@ -49,7 +68,12 @@ export interface ProfileRules {
 }
 
 const FAMILIES: readonly BinaryFamily[] = ['core', 'compact'];
-const KEYS: readonly string[] = ['name', 'purpose', 'tools', PROFILE_LIST];
+const KEYS: readonly string[] = [
+  'name',
+  PROFILE_PURPOSE,
+  'tools',
+  PROFILE_LIST,
+];
 
 /** What a profile is, in one line: what a refused one is corrected from. */
 export const PROFILE_FORMAT_WORDS = `A profile is a YAML mapping of name, purpose (optional, one line), tools (${FAMILIES.join(' or ')}) and ${PROFILE_LIST} (a list of what it shows, each Tool or Tool.value), and no other key.`;
@@ -70,24 +94,18 @@ function nameFaults(name: JsonValue): readonly string[] {
   return isProfileName(name) ? [] : [PROFILE_NAME_RULE];
 }
 
-function purposeFaults(purpose: JsonValue): readonly string[] {
-  return purpose === null ||
-    (typeof purpose === 'string' && isPrintableResourceText(purpose.trim()))
-    ? []
-    : ['purpose is not one line of text'];
-}
-
 function readOwnProfile(text: string): Reading {
   const read = readYamlMapping(text);
   if ('fault' in read) return { faults: [`the document ${read.fault}`] };
   const { mapping } = read;
   // A key without a value is one not given.
-  const { name = null, purpose = null, tools: stated = null } = mapping;
+  const { name = null, tools: stated = null } = mapping;
+  const purpose = readProfilePurpose(mapping[PROFILE_PURPOSE]);
   const tools = FAMILIES.find((family) => family === stated);
   const list = readProfileList(mapping[PROFILE_LIST], PROFILE_LIST);
   return {
     name: typeof name === 'string' && isProfileName(name) ? name : undefined,
-    purpose: typeof purpose === 'string' ? purpose.trim() : undefined,
+    purpose: purpose.purpose,
     tools,
     list,
     faults: [
@@ -95,7 +113,7 @@ function readOwnProfile(text: string): Reading {
         .filter((key) => !KEYS.includes(key))
         .map((key) => `"${key}" is no key of a profile`),
       ...nameFaults(name),
-      ...purposeFaults(purpose),
+      ...purpose.faults,
       ...(tools === undefined
         ? [
             `tools is ${stated === null ? 'missing' : 'neither'}: ${FAMILIES.join(' or ')}`,
@@ -197,7 +215,7 @@ const holderWords = (place: string): string => `the stored profile ${place}`;
 /**
  * The own profiles of this server's family `key` reaches in `store` —
  * without a key, the ones no session owns — that can be used, and the faults
- * of the others, one text each with its place. Of two profiles of one name a
+ * of the others, each with its place. Of two profiles of one name a
  * session's own wins over one no session owns, which is then neither
  * offered nor judged; of two in the same place the one listed later is at
  * fault. A store that cannot be read rejects as it does.
@@ -208,7 +226,7 @@ export async function storedOwn(
   rules: ProfileRules,
 ): Promise<{
   readonly profiles: readonly PlacedProfile[];
-  readonly faults: readonly string[];
+  readonly faulty: readonly FaultyProfile[];
 }> {
   const placed = await placedOf(store, key, rules.family);
   const shared = new Set(
@@ -225,7 +243,7 @@ export async function storedOwn(
   );
   const holders = new Map<string, string>();
   const profiles: PlacedProfile[] = [];
-  const faults: string[] = [];
+  const faulty: FaultyProfile[] = [];
   for (const { place, reading } of [...ofSession, ...ofNone]) {
     const { name } = reading;
     const found = faultsOf(
@@ -238,12 +256,9 @@ export async function storedOwn(
     }
     const profile = profileOf({ ...reading, faults: found });
     if (profile !== undefined) profiles.push({ place, profile });
-    else {
-      const named = name === undefined ? '' : `"${name}" `;
-      faults.push(`Tool profile ${named}(${place}): ${found.join('; ')}`);
-    }
+    else faulty.push({ place, name, faults: found });
   }
-  return { profiles, faults };
+  return { profiles, faulty };
 }
 
 /**

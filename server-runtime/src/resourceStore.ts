@@ -354,6 +354,37 @@ function resourceId(uri: string): string | undefined {
     : undefined;
 }
 
+/**
+ * The configured directory, absolute: no lexical normalisation, so `link/..`
+ * keeps the meaning the file system gives it. A trailing separator would
+ * make `lstat` follow a link in the last component: it is dropped.
+ */
+function absoluteDirectory(directory: string): string {
+  let given = directory;
+  while (given.length > 1 && (given.endsWith(sep) || given.endsWith('/'))) {
+    given = given.slice(0, -1);
+  }
+  return isAbsolute(given) ? given : under(process.cwd(), given);
+}
+
+/**
+ * The file a store over `directory` keeps the profile `uri` in, for the
+ * operator alone, never an answer to a caller; `undefined` where no
+ * directory is configured or the URI is none of the store's.
+ */
+export function profileFileOf(
+  directory: string | undefined,
+  uri: string,
+): string | undefined {
+  const id = resourceId(uri);
+  return id === undefined || !directory?.trim()
+    ? undefined
+    : under(
+        under(absoluteDirectory(directory), SUBDIRECTORIES.profile),
+        `${id}.json`,
+      );
+}
+
 /** The opened, validated record of an entry; its descriptor stays open for a discard. */
 interface Validated {
   readonly record: ResourceRecord;
@@ -382,15 +413,7 @@ export class FileResourceStore {
   constructor(directory: string, options: ResourceStoreOptions = {}) {
     this.bound = boundOf({ ...options });
     this.recordMax = recordMaxBytes(this.bound.bytes);
-    // Absolute, as configured: no lexical normalisation, so `link/..` keeps
-    // the meaning the file system gives it.
-    // A trailing separator would make `lstat` follow a link in the last
-    // component: it is dropped.
-    let given = directory;
-    while (given.length > 1 && (given.endsWith(sep) || given.endsWith('/'))) {
-      given = given.slice(0, -1);
-    }
-    const path = isAbsolute(given) ? given : under(process.cwd(), given);
+    const path = absoluteDirectory(directory);
     try {
       createdWhenMissing(path, true);
       this.root = recordedDirectory(path);

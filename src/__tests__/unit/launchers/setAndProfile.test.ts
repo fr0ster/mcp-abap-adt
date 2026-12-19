@@ -51,6 +51,7 @@ import {
 } from '../../../lib/toolSet';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
 import { clientTransport } from '../../helpers/clientTransport';
+import { fixedProfiles } from '../../helpers/fixedProfiles';
 import {
   type LaunchedSurface,
   surfaceOf,
@@ -576,17 +577,13 @@ describe('the deny list of the migration guide gives the former -ro', () => {
 
 // -------------------------------------------------------------- parameters --
 
-/** The names `UseProfile` takes. */
+/** The profiles `UseProfile` takes that are fixed at the start. */
 async function offered(client: Client): Promise<readonly string[]> {
   const tool = (await client.listTools()).tools.find(
     (each) => each.name === 'UseProfile',
   );
   assert.ok(tool !== undefined, 'UseProfile is not listed');
-  return z
-    .object({
-      properties: z.object({ name: z.object({ enum: z.array(z.string()) }) }),
-    })
-    .parse(tool.inputSchema).properties.name.enum;
+  return fixedProfiles(tool.description);
 }
 
 for (const transport of TRANSPORTS) {

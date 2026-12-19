@@ -56,6 +56,8 @@ export type Caller = 'model' | 'script';
 export interface ToolProfile {
   /** The profile's name, as selected (`--profile`). */
   readonly name: string;
+  /** What an own profile is for, in one line; a shipped one's is its guide page's. */
+  readonly purpose?: string | undefined;
   /** Exact tools and `Tool.value` actions: what the model may call. */
   readonly allowed: readonly AllowedEntry[];
 }

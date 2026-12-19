@@ -205,6 +205,7 @@ export {
   type ReadProfiles,
   readCustomProfiles,
   readProfiles,
+  statedCustomProfiles,
   TINY_PROFILE,
 } from './profiles.js';
 export {

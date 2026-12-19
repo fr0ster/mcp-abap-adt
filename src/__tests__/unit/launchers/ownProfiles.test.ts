@@ -1,0 +1,720 @@
+/**
+ * Own tool profiles kept as resources, at the start and at the switch: the
+ * stored ones every session reaches are judged with the config file's and
+ * the access lists before anything is served, `--profile` takes one, and
+ * `UseProfile` and `choose-profile` read the store when they are called.
+ *
+ * Runs in `npm test`: both launchers' `main` in the process (stdio over an
+ * in-memory transport without a destination, Streamable HTTP on
+ * 127.0.0.1:0), the resources in a temporary directory; nothing is sent to
+ * an SAP system.
+ */
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { afterEach, beforeEach, describe, it, mock } from 'node:test';
+import {
+  compactModifyEntries,
+  compactRunEntries,
+} from '@mcp-abap-adt/compact-modify';
+import {
+  compactDataEntries,
+  compactReadOnlyEntries,
+} from '@mcp-abap-adt/compact-readonly-entries';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import {
+  CallToolResultSchema,
+  ToolListChangedNotificationSchema,
+} from '@modelcontextprotocol/sdk/types.js';
+import * as z from 'zod';
+import { main as mainHttp } from '../../../../server-runtime/src/http/launcher';
+import { standaloneResourceStore } from '../../../../server-runtime/src/resourceStore';
+import { main as mainStdio } from '../../../../server-runtime/src/stdio/launcher';
+import { resetProcessLatchForTests } from '../../../lib/activeTools';
+import { LiveSessionKeys } from '../../../lib/state/sessionKeys';
+import {
+  compactToolSetsOf,
+  coreToolSets,
+  type ToolSets,
+} from '../../../lib/toolSet';
+import { clientTransport } from '../../helpers/clientTransport';
+import { ownProfile } from '../../helpers/ownDocuments';
+
+const compactToolSets = compactToolSetsOf({
+  readOnly: compactReadOnlyEntries,
+  data: compactDataEntries,
+  modify: compactModifyEntries,
+  run: compactRunEntries,
+});
+const TRANSPORTS = ['stdio', 'http'] as const;
+type Transport = (typeof TRANSPORTS)[number];
+
+let root: string;
+/** `MCP_RESOURCE_DIR` of every start here. */
+let directory: string;
+const savedEnv = { ...process.env };
+
+beforeEach(() => {
+  resetProcessLatchForTests();
+  for (const name of Object.keys(process.env)) {
+    if (name.startsWith('SAP_') || name.startsWith('MCP_')) {
+      delete process.env[name];
+    }
+  }
+  root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'own-')));
+  directory = path.join(root, 'resources');
+  process.env.MCP_RESOURCE_DIR = directory;
+  mock.method(process.stderr, 'write', () => true);
+});
+
+afterEach(() => {
+  mock.restoreAll();
+  const profiles = path.join(directory, 'profiles');
+  if (fs.existsSync(profiles)) fs.chmodSync(profiles, 0o700);
+  fs.rmSync(root, { recursive: true, force: true });
+  process.env = { ...savedEnv };
+});
+
+/** Puts `text` into the directory as a global profile, unjudged, as another server or a release before would have: its URI and its file. */
+async function kept(text: string): Promise<{ uri: string; file: string }> {
+  const written = await standaloneResourceStore({ directory }).write(
+    new LiveSessionKeys().begin(),
+    { kind: 'profile', text, scope: 'global' },
+  );
+  assert.ok('uri' in written);
+  const { uri } = written;
+  const file = path.join(
+    directory,
+    'profiles',
+    `${uri.slice(uri.lastIndexOf('/') + 1)}.json`,
+  );
+  assert.ok(fs.existsSync(file), file);
+  return { uri, file };
+}
+
+const processLike = () =>
+  Object.assign(new EventEmitter(), { stdin: new EventEmitter() });
+
+interface Started {
+  /** A client of the started server; for `http`, outside a long session. */
+  readonly client: Client;
+  readonly lines: readonly string[];
+  stop(): Promise<void>;
+}
+interface Stopped {
+  readonly exits: readonly number[];
+  readonly lines: readonly string[];
+}
+
+async function start(
+  transport: Transport,
+  argv: readonly string[] = [],
+  yaml?: string,
+  tools: ToolSets = coreToolSets,
+): Promise<Started | Stopped> {
+  resetProcessLatchForTests();
+  const given = ['--system-type=onprem', '--set=rw', ...argv];
+  if (yaml !== undefined) {
+    const conf = path.join(root, 'conf.yaml');
+    fs.writeFileSync(conf, yaml);
+    given.push(`--conf=${conf}`);
+  }
+  const exits: number[] = [];
+  const lines: string[] = [];
+  let ended: () => void = () => undefined;
+  const end = new Promise<void>((resolve) => {
+    ended = resolve;
+  });
+  const options = {
+    toolSet: tools,
+    program: 'p',
+    version: '0.0.0',
+    packageName: 'p',
+  };
+  const edgesLike = processLike();
+  const edges = {
+    stdout: () => undefined,
+    stderr: (line: string) => lines.push(line),
+    exit: (code: number) => {
+      exits.push(code);
+      ended();
+    },
+    processLike: edgesLike,
+  };
+  const client = new Client({ name: 'own', version: '1' });
+  if (transport === 'stdio') {
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    await mainStdio(options, { ...edges, argv: given, transport: serverSide });
+    if (exits.length > 0) return { exits, lines };
+    await client.connect(clientSide);
+    return {
+      client,
+      lines,
+      stop: async () => {
+        await client.close();
+        edgesLike.stdin.emit('end');
+        await end;
+      },
+    };
+  }
+  const server = await mainHttp(options, {
+    ...edges,
+    argv: ['--host=127.0.0.1', '--port=0', ...given],
+  });
+  if (server === undefined) return { exits, lines };
+  await client.connect(
+    clientTransport(
+      new StreamableHTTPClientTransport(
+        new URL(`http://127.0.0.1:${server.listeningPort()}/mcp/stream/http`),
+        {
+          requestInit: {
+            headers: {
+              'x-sap-url': 'http://127.0.0.1:9',
+              'x-sap-client': '100',
+              'x-sap-login': 'OWN_USER',
+              'x-sap-password': 'own-password',
+            },
+          },
+        },
+      ),
+    ),
+  );
+  return {
+    client,
+    lines,
+    stop: async () => {
+      await client.close();
+      await server.stop();
+    },
+  };
+}
+
+async function started(...given: Parameters<typeof start>): Promise<Started> {
+  const answer = await start(...given);
+  if ('exits' in answer) {
+    assert.fail(`the start stopped: ${answer.lines.join('\n')}`);
+  }
+  return answer;
+}
+
+/** The one line a stopped start says. */
+async function refused(...given: Parameters<typeof start>): Promise<string> {
+  const answer = await start(...given);
+  if (!('exits' in answer)) {
+    await answer.stop();
+    assert.fail('the start went on');
+  }
+  assert.deepEqual(answer.exits, [1]);
+  const [line, ...more] = answer.lines;
+  assert.ok(line !== undefined);
+  assert.deepEqual(more, []);
+  return line;
+}
+
+interface Answer {
+  readonly isError: boolean;
+  readonly text: string;
+}
+
+/** One session of a client: its tool calls, a `state_handle` with each over HTTP. */
+interface Session {
+  call(name: string, args?: Record<string, unknown>): Promise<Answer>;
+}
+
+async function call(
+  client: Client,
+  name: string,
+  args: Record<string, unknown>,
+): Promise<Answer> {
+  const answer = CallToolResultSchema.parse(
+    await client.callTool({ name, arguments: args }),
+  );
+  return {
+    isError: answer.isError === true,
+    text: answer.content
+      .map((block) => (block.type === 'text' ? block.text : ''))
+      .join(''),
+  };
+}
+
+async function session(
+  transport: Transport,
+  { client }: Started,
+): Promise<Session> {
+  if (transport === 'stdio') {
+    return { call: (name, args = {}) => call(client, name, args) };
+  }
+  const opened = await call(client, 'SessionOpen', {});
+  const { state_handle } = z
+    .object({ state_handle: z.string() })
+    .parse(JSON.parse(opened.text));
+  return {
+    call: (name, args = {}) => call(client, name, { ...args, state_handle }),
+  };
+}
+
+const Switched = z.object({
+  profile: z.string(),
+  purpose: z.string().optional(),
+  tools: z.array(z.string()),
+});
+
+async function switched(to: Session, name: string) {
+  const answer = await to.call('UseProfile', { name });
+  assert.equal(answer.isError, false, answer.text);
+  return Switched.parse(JSON.parse(answer.text));
+}
+
+async function written(
+  by: Session,
+  text: string,
+  scope = 'session',
+): Promise<string> {
+  const answer = await by.call('WriteResource', {
+    kind: 'profile',
+    text,
+    scope,
+  });
+  assert.equal(answer.isError, false, answer.text);
+  return z.object({ uri: z.string() }).parse(JSON.parse(answer.text)).uri;
+}
+
+async function choices({ client }: Started): Promise<string> {
+  const { messages } = await client.getPrompt({ name: 'choose-profile' });
+  const content = messages[0]?.content;
+  assert.ok(content?.type === 'text');
+  return content.text;
+}
+
+const toolNames = async ({ client }: Started): Promise<string[]> =>
+  (await client.listTools()).tools.map((tool) => tool.name);
+
+const FAULTY = ownProfile({ name: 'broken', allow: ['GetClas'] });
+
+for (const transport of TRANSPORTS) {
+  describe(`own profiles at the start (${transport})`, () => {
+    it('every fault of the config file, the access lists and the stored profiles in one line, each with its place', async () => {
+      const named = await kept(FAULTY);
+      const unnamed = await kept('tools: core\nallow-actions: [GetClass]\n');
+      const taken = await kept(ownProfile({ name: 'team' }));
+      await kept(ownProfile({ name: 'good' }));
+      const line = await refused(
+        transport,
+        ['--profile=tiny', '--deny-actions=NoSuchTool'],
+        'profiles:\n  team:\n    allow-actions: [GetProgra]\n',
+      );
+      for (const fault of [
+        '--deny-actions names nothing among the core or compact tools: "NoSuchTool"',
+        'Tool profile "team": profiles.team.allow-actions (config file) names nothing among the core tools: "GetProgra"',
+        `Tool profile "broken" (${named.uri}, ${named.file}): allow-actions names nothing among the core tools: "GetClas"`,
+        `Tool profile (${unnamed.uri}, ${unnamed.file}): name is missing`,
+        `Tool profile "team" (${taken.uri}, ${taken.file}): the name "team" is taken by a profile of the config file`,
+      ]) {
+        assert.ok(line.includes(fault), line);
+      }
+      assert.ok(line.endsWith('; the server did not start'), line);
+      assert.equal(line.includes('"good"'), false);
+    });
+
+    it('a stored fault alone stops the start, whatever profile is selected', async () => {
+      const { uri, file } = await kept(FAULTY);
+      for (const argv of [[], ['--profile=full'], ['--profile=broken']]) {
+        assert.equal(
+          await refused(transport, argv),
+          `[MCP] Tool profile "broken" (${uri}, ${file}): allow-actions names nothing among the core tools: "GetClas"; the server did not start`,
+        );
+      }
+    });
+
+    it("the other family's profile is no fault and cannot be started with", async () => {
+      await kept(
+        ownProfile({ name: 'other', tools: 'compact', allow: ['HandlerGet'] }),
+      );
+      await (await started(transport)).stop();
+      const line = await refused(transport, ['--profile=other']);
+      assert.ok(line.includes('Tool profile "other": no such profile'), line);
+    });
+
+    it('a store that cannot be read stops the start, with the faults of the config file', async () => {
+      await kept(ownProfile());
+      fs.chmodSync(path.join(directory, 'profiles'), 0o000);
+      const line = await refused(transport);
+      assert.equal(
+        line,
+        '[MCP] the resource store could not be read, so the tool profiles kept in it could not be checked; the server did not start',
+      );
+      const both = await refused(
+        transport,
+        [],
+        'profiles:\n  team:\n    allow-actions: [GetProgra]\n',
+      );
+      assert.ok(both.includes('"GetProgra"'), both);
+      assert.ok(both.includes('the resource store could not be read'), both);
+    });
+
+    it('a resource directory that cannot be used hides no fault of the config file', async () => {
+      fs.writeFileSync(directory, 'a file');
+      const answer = await start(
+        transport,
+        [],
+        'profiles:\n  team:\n    allow-actions: [GetProgra]\n',
+      );
+      assert.ok('exits' in answer);
+      assert.deepEqual(answer.exits, [1]);
+      assert.ok(
+        answer.lines.some((line) => line.includes('"GetProgra"')),
+        answer.lines.join('\n'),
+      );
+    });
+
+    it('--profile takes a stored one: its tools, its line at the start, and the way back to it', async () => {
+      await kept(
+        ownProfile({ name: 'my-reads', allow: ['GetClass', 'GetSqlQuery'] }),
+      );
+      const server = await started(transport, ['--profile=my-reads']);
+      try {
+        const tools = await toolNames(server);
+        assert.ok(tools.includes('GetClass'));
+        assert.ok(tools.includes('UseProfile'));
+        assert.equal(tools.includes('GetProgram'), false);
+        assert.equal(tools.includes('GetSqlQuery'), false);
+        assert.ok(
+          server.lines.some((line) => line.includes('tool profile: my-reads')),
+          server.lines.join('\n'),
+        );
+        const text = await choices(server);
+        assert.ok(text.includes('served at the start: `my-reads`'), text);
+        assert.ok(text.includes('- `my-reads`'), text);
+      } finally {
+        await server.stop();
+      }
+    });
+
+    it('--profile with a stored one that leaves this launch no tool stops the start, naming its entries', async () => {
+      await kept(ownProfile({ name: 'data', allow: ['GetSqlQuery'] }));
+      await (await started(transport)).stop();
+      assert.equal(
+        await refused(transport, ['--profile=data']),
+        '[MCP] Tool profile "data": it leaves this tool set no tool: this launch does not serve GetSqlQuery; the server did not start',
+      );
+    });
+
+    it('an unknown name is answered with the names there are', async () => {
+      await kept(ownProfile({ name: 'my-reads' }));
+      const line = await refused(
+        transport,
+        ['--profile=my-read'],
+        'profiles:\n  team:\n    allow-actions: [GetProgram]\n',
+      );
+      assert.ok(line.includes('Tool profile "my-read": no such profile'), line);
+      for (const name of [
+        'tiny',
+        'full',
+        'support/debug',
+        'team',
+        'my-reads',
+      ]) {
+        assert.ok(line.includes(name), `${name}: ${line}`);
+      }
+    });
+
+    it('a config-file profile states its purpose: shown where a profile is chosen and at the switch', async () => {
+      const server = await started(
+        transport,
+        [],
+        'profiles:\n  team:\n    purpose: " Reads for the team "\n    allow-actions: [GetProgram]\n',
+      );
+      try {
+        assert.ok(
+          (await choices(server)).includes('- `team` — Reads for the team\n'),
+        );
+        const own = await session(transport, server);
+        const answer = await switched(own, 'team');
+        assert.equal(answer.purpose, 'Reads for the team');
+        assert.ok(answer.tools.includes('GetProgram'));
+      } finally {
+        await server.stop();
+      }
+      const line = await refused(
+        transport,
+        [],
+        'profiles:\n  team:\n    purpose: "two\\nlines"\n    allow-actions: [GetProgram]\n',
+      );
+      assert.equal(
+        line,
+        '[MCP] Tool profile "team": Invalid profiles.team (config file): purpose is not one line of text; the server did not start',
+      );
+    });
+  });
+
+  describe(`own profiles at the switch (${transport})`, () => {
+    it('one saved in the session is usable at once, by its purpose; the answer names it', async () => {
+      const server = await started(transport);
+      try {
+        const own = await session(transport, server);
+        await written(own, `purpose: What I read\n${ownProfile()}`);
+        const answer = await switched(own, 'my-reads');
+        assert.equal(answer.profile, 'my-reads');
+        assert.equal(answer.purpose, 'What I read');
+        assert.deepEqual(
+          answer.tools.filter((tool) => tool.startsWith('Get')),
+          ['GetClass'],
+        );
+      } finally {
+        await server.stop();
+      }
+    });
+
+    it('a shipped profile is answered with its purpose too', async () => {
+      const server = await started(transport);
+      try {
+        const own = await session(transport, server);
+        const { purpose } = await switched(own, 'support/debug');
+        assert.ok(purpose !== undefined && purpose !== '');
+        assert.ok((await choices(server)).includes(purpose));
+      } finally {
+        await server.stop();
+      }
+    });
+
+    it('an unknown name is answered with the names there are, the tools kept', async () => {
+      const server = await started(transport);
+      try {
+        const own = await session(transport, server);
+        await written(own, ownProfile());
+        await switched(own, 'my-reads');
+        const answer = await own.call('UseProfile', { name: 'my-read' });
+        assert.equal(answer.isError, true);
+        for (const name of ['"my-read"', 'tiny', 'support/debug', 'my-reads']) {
+          assert.ok(answer.text.includes(name), answer.text);
+        }
+        assert.equal(
+          (await own.call('UseProfile', { name: 'full' })).isError,
+          true,
+        );
+        const again = await switched(own, 'my-reads');
+        assert.ok(again.tools.includes('GetClass'));
+      } finally {
+        await server.stop();
+      }
+    });
+
+    it('one that became faulty is refused with its faults and its URI, never a path; the tools stay', async () => {
+      const server = await started(transport);
+      try {
+        const own = await session(transport, server);
+        await written(own, ownProfile());
+        const before = await switched(own, 'my-reads');
+        const { uri } = await kept(FAULTY);
+        const answer = await own.call('UseProfile', { name: 'broken' });
+        assert.equal(answer.isError, true);
+        assert.ok(
+          answer.text.includes(
+            `Tool profile "broken" (${uri}): allow-actions names nothing among the core tools: "GetClas"`,
+          ),
+          answer.text,
+        );
+        assert.equal(answer.text.includes(directory), false);
+        assert.deepEqual(await switched(own, 'my-reads'), before);
+        const choice = await choices(server);
+        assert.equal(choice.includes('broken'), false);
+      } finally {
+        await server.stop();
+      }
+    });
+
+    it('naming the profile in use applies its changed text', async () => {
+      const keeps = ['WriteResource', 'DiscardResource'];
+      const server = await started(transport);
+      try {
+        const own = await session(transport, server);
+        const uri = await written(
+          own,
+          ownProfile({ allow: ['GetClass', ...keeps] }),
+        );
+        const first = await switched(own, 'my-reads');
+        assert.ok(first.tools.includes('GetClass'));
+        await own.call('DiscardResource', { uri });
+        await written(own, ownProfile({ allow: ['GetProgram', ...keeps] }));
+        const second = await switched(own, 'my-reads');
+        assert.ok(second.tools.includes('GetProgram'));
+        assert.equal(second.tools.includes('GetClass'), false);
+      } finally {
+        await server.stop();
+      }
+    });
+
+    it('a store that cannot be read: the switch to an own one is refused in fixed words, a shipped one is served', async () => {
+      const server = await started(transport);
+      try {
+        const own = await session(transport, server);
+        await written(own, ownProfile(), 'global');
+        fs.chmodSync(path.join(directory, 'profiles'), 0o000);
+        const answer = await own.call('UseProfile', { name: 'my-reads' });
+        assert.equal(answer.isError, true);
+        assert.ok(
+          answer.text.includes('resource storage is unavailable'),
+          answer.text,
+        );
+        assert.equal(answer.text.includes(directory), false);
+        await switched(own, 'support/debug');
+      } finally {
+        await server.stop();
+      }
+    });
+
+    it('one this launch serves no tool of is refused by name and not offered', async () => {
+      await kept(ownProfile({ name: 'data', allow: ['GetSqlQuery'] }));
+      const server = await started(transport);
+      try {
+        assert.equal((await choices(server)).includes('`data`'), false);
+        const own = await session(transport, server);
+        const answer = await own.call('UseProfile', { name: 'data' });
+        assert.equal(answer.isError, true);
+        assert.ok(
+          answer.text.includes(
+            'Tool profile "data": it leaves this tool set no tool: this launch does not serve GetSqlQuery',
+          ),
+          answer.text,
+        );
+      } finally {
+        await server.stop();
+      }
+    });
+
+    it('the restrictions hold over an own profile', async () => {
+      const server = await started(transport, ['--deny-actions=GetClass']);
+      try {
+        const own = await session(transport, server);
+        await written(own, ownProfile({ allow: ['GetClass', 'GetProgram'] }));
+        const { tools } = await switched(own, 'my-reads');
+        assert.ok(tools.includes('GetProgram'));
+        assert.equal(tools.includes('GetClass'), false);
+      } finally {
+        await server.stop();
+      }
+    });
+
+    it('the listed tool takes any name, names the fixed profiles and says own ones are taken too', async () => {
+      const server = await started(transport);
+      try {
+        const tool = (await server.client.listTools()).tools.find(
+          ({ name }) => name === 'UseProfile',
+        );
+        const { properties } = z
+          .object({
+            properties: z.object({
+              name: z.object({ type: z.string(), enum: z.never().optional() }),
+            }),
+          })
+          .parse(tool?.inputSchema);
+        assert.equal(properties.name.type, 'string');
+        assert.ok(tool?.description?.includes('support/debug'));
+        assert.ok(
+          tool?.description?.includes(
+            'A tool profile kept as a resource (kind profile) is taken by its name too',
+          ),
+          tool?.description,
+        );
+      } finally {
+        await server.stop();
+      }
+    });
+  });
+}
+
+describe('naming the profile of the start', () => {
+  it('changes nothing while its text is the same; a changed one is applied, the list change told once', async () => {
+    const { file } = await kept(ownProfile());
+    const server = await started('stdio', ['--profile=my-reads']);
+    try {
+      let changes = 0;
+      server.client.setNotificationHandler(
+        ToolListChangedNotificationSchema,
+        () => {
+          changes += 1;
+        },
+      );
+      const own = await session('stdio', server);
+      await switched(own, 'my-reads');
+      assert.equal(changes, 0);
+      fs.rmSync(file);
+      await kept(ownProfile({ allow: ['GetProgram'] }));
+      const { tools } = await switched(own, 'my-reads');
+      assert.ok(tools.includes('GetProgram'));
+      assert.equal(tools.includes('GetClass'), false);
+      assert.deepEqual((await toolNames(server)).sort(), [...tools].sort());
+      assert.equal(changes, 1);
+    } finally {
+      await server.stop();
+    }
+  });
+});
+
+describe('whose own profiles are seen', () => {
+  it('stdio: choose-profile lists the session’s and the global ones, as the user’s own', async () => {
+    await kept(`purpose: For everyone\n${ownProfile({ name: 'shared' })}`);
+    const server = await started('stdio');
+    try {
+      const own = await session('stdio', server);
+      await written(own, ownProfile({ name: 'mine' }));
+      const text = await choices(server);
+      assert.ok(text.includes('- `shared` — For everyone'), text);
+      assert.ok(text.includes('- `mine`'), text);
+      assert.ok(text.includes('\nkept as resources:\n'), text);
+    } finally {
+      await server.stop();
+    }
+  });
+
+  it('http: a session’s is another’s unknown; choose-profile lists the global ones only', async () => {
+    const server = await started('http');
+    try {
+      const alice = await session('http', server);
+      const bob = await session('http', server);
+      await written(alice, ownProfile({ name: 'mine' }));
+      await written(alice, ownProfile({ name: 'shared' }), 'global');
+      await switched(alice, 'mine');
+      const unknown = await bob.call('UseProfile', { name: 'mine' });
+      assert.equal(unknown.isError, true);
+      assert.ok(unknown.text.includes('shared'), unknown.text);
+      await switched(bob, 'shared');
+      const text = await choices(server);
+      assert.ok(text.includes('- `shared`'), text);
+      assert.equal(text.includes('`mine`'), false);
+    } finally {
+      await server.stop();
+    }
+  });
+
+  it('compact: its own family’s profiles alone, at the start and at the switch', async () => {
+    await kept(ownProfile({ name: 'core-reads' }));
+    await kept(
+      ownProfile({
+        name: 'classes',
+        tools: 'compact',
+        allow: ['HandlerGet.CLASS'],
+      }),
+    );
+    const server = await started(
+      'stdio',
+      ['--profile=classes'],
+      undefined,
+      compactToolSets,
+    );
+    try {
+      assert.ok((await toolNames(server)).includes('HandlerGet'));
+      const own = await session('stdio', server);
+      const other = await own.call('UseProfile', { name: 'core-reads' });
+      assert.equal(other.isError, true);
+      assert.ok(other.text.includes('there are: '), other.text);
+      assert.equal((await choices(server)).includes('core-reads'), false);
+    } finally {
+      await server.stop();
+    }
+  });
+});

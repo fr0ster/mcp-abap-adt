@@ -76,8 +76,11 @@ import {
 } from '../../../lib/access/profileSwitch';
 import { toolProfileOf } from '../../../lib/access/toolProfile';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
+import { ServerRefusal } from '../../../lib/auth/serverRefusal';
 import type { YamlConfig } from '../../../lib/config/yamlConfig';
+import { RequestAbortedError } from '../../../lib/requestSignal';
 import { STATE_UNAVAILABLE_WORDS } from '../../../lib/state/InstanceState';
+import { LiveSessionKeys } from '../../../lib/state/sessionKeys';
 import {
   compactToolSetsOf,
   coreToolSets,
@@ -87,6 +90,7 @@ import {
   type ToolSets,
 } from '../../../lib/toolSet';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
+import { fixedProfiles } from '../../helpers/fixedProfiles';
 
 const USER = 'SWITCH_USER';
 const PASSWORD = 'switch-password';
@@ -303,7 +307,7 @@ const READS_SCRIPT_VIEW = new Set([
 
 /**
  * What a switch serves as a start with that profile serves it: every tool
- * by name, and every one but `UseProfile` (whose enum names the start's
+ * by name, and every one but `UseProfile` (whose description names the start's
  * offer) and those reading a script's view whole.
  */
 function sameAsStart(switched: readonly Listed[], started: readonly Listed[]) {
@@ -350,15 +354,11 @@ async function useProfile(client: Client, name: string) {
   return parsed;
 }
 
-/** The names `UseProfile` takes, from its listed schema. */
+/** The profiles `UseProfile` takes that are fixed at the start, from its listed description. */
 function offered(tools: readonly Listed[]): string[] {
   const tool = tools.find((each) => each.name === USE_PROFILE);
   assert.ok(tool !== undefined, 'UseProfile is not listed');
-  return z
-    .object({
-      properties: z.object({ name: z.object({ enum: z.array(z.string()) }) }),
-    })
-    .parse(tool.inputSchema).properties.name.enum;
+  return fixedProfiles(tool.description);
 }
 
 const promptNames = async (client: Client): Promise<string[]> =>
@@ -646,13 +646,13 @@ describe('UseProfile on stdio (core)', () => {
 
 describe('UseProfile names only what is served', () => {
   it('its description names choose-profile only where that prompt is served', async () => {
-    const withPrompt = useProfileDescription([SMALL, BIG], true, false);
-    const without = useProfileDescription([SMALL, BIG], false, false);
+    const withPrompt = useProfileDescription([SMALL, BIG], true, false, true);
+    const without = useProfileDescription([SMALL, BIG], false, false, false);
     // stdio: nothing of Streamable HTTP in it.
     assert.equal(withPrompt.includes('Streamable HTTP'), false);
     // Streamable HTTP: the client's list stays; the answer names the
     // routes, the description none (it outlives every switch).
-    const http = useProfileDescription([SMALL, BIG], true, true);
+    const http = useProfileDescription([SMALL, BIG], true, true, true);
     assert.ok(
       http.includes(
         "On Streamable HTTP the switch belongs to a long session and your client's own tool list stays as it was at the start; the answer says how to reach the switched tools.",
@@ -676,6 +676,9 @@ describe('UseProfile names only what is served', () => {
     assert.equal(without.includes('choose-profile'), false);
     assert.equal(withPrompt.includes('Agree the profile'), false);
     assert.ok(without.includes(`Profiles: ${SMALL}, ${BIG}.`));
+    // A stored profile is named only where the server takes one.
+    assert.ok(withPrompt.includes('kept as a resource'));
+    assert.equal(without.includes('kept as a resource'), false);
     // A binary serves the prompt: its listed description names it.
     const server = await stdioStart(CORE);
     try {
@@ -788,6 +791,102 @@ function coreSwitch() {
   return start.profileSwitch;
 }
 
+describe('what happens while the switch reads the store', () => {
+  function moment() {
+    let come: () => void = () => undefined;
+    const reached = new Promise<void>((resolve) => {
+      come = resolve;
+    });
+    return { come: () => come(), reached };
+  }
+
+  /** A server whose switch waits for `release`, and the moment it was asked. */
+  async function waiting() {
+    resetProcessLatchForTests();
+    const profiles = coreSwitch();
+    const asked = moment();
+    const release = moment();
+    const keys = new LiveSessionKeys();
+    const server = new StdioServer(
+      registryOf(fullToolSet, 'stdio', { dataTools: false }),
+      undefined,
+      {
+        systemType: 'onprem',
+        protocol: 'legacy',
+        liveSessionKeys: keys,
+        profileSwitch: {
+          ...profiles,
+          target: async (key, name) => {
+            asked.come();
+            await release.reached;
+            return profiles.target(key, name);
+          },
+        },
+      },
+    );
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    await server.start(undefined, serverSide);
+    const client = new Client({ name: 'use-profile', version: '1' });
+    await client.connect(clientSide);
+    const names = async () =>
+      (await client.listTools()).tools.map((tool) => tool.name);
+    try {
+      const before = await names();
+      const leave = new AbortController();
+      const outcome = server.useProfile(SMALL, leave.signal);
+      return {
+        before,
+        names,
+        outcome,
+        asked: asked.reached,
+        release: release.come,
+        leave: () => leave.abort(),
+        retire: () => {
+          assert.ok(server.sessionKey !== undefined);
+          keys.retire(server.sessionKey);
+        },
+        close: () => server.close(),
+      };
+    } catch (error) {
+      await server.close();
+      throw error;
+    }
+  }
+
+  it('a cancelled call changes nothing', async () => {
+    const each = await waiting();
+    try {
+      const rejected = assert.rejects(each.outcome, RequestAbortedError);
+      await each.asked;
+      each.leave();
+      each.release();
+      await rejected;
+      assert.deepEqual(await each.names(), each.before);
+    } finally {
+      await each.close();
+    }
+  });
+
+  it('a session that ended meanwhile is refused, nothing changed', async () => {
+    const each = await waiting();
+    try {
+      const rejected = assert.rejects(
+        each.outcome,
+        (error) =>
+          error instanceof ServerRefusal &&
+          error.serverRefusal === 'state_unavailable',
+      );
+      await each.asked;
+      each.retire();
+      each.release();
+      await rejected;
+      assert.deepEqual(await each.names(), each.before);
+    } finally {
+      await each.close();
+    }
+  });
+});
+
 describe('a profile decides the model’s list alone (owner, 2026-12-16)', () => {
   /** What the model lists and what a script's `mcp.call` resolves against, on a stdio server of `registry`. */
   async function lists(
@@ -805,7 +904,7 @@ describe('a profile decides the model’s list alone (owner, 2026-12-16)', () =>
     await server.start(undefined, serverSide);
     try {
       if (switchTo !== undefined) {
-        assert.ok(Array.isArray(server.useProfile(switchTo)));
+        assert.ok('tools' in (await server.useProfile(switchTo)));
       }
       // The maps are private: read here only to prove what a script's
       // `mcp.call` resolves against.
@@ -902,7 +1001,7 @@ describe('a script never reaches UseProfile', () => {
     const before = new Map(scriptMap());
     assert.equal(before.has(USE_PROFILE), false);
     assert.ok(before.has(ONLY_BIG));
-    assert.ok(Array.isArray(server.useProfile(SMALL)));
+    assert.ok('tools' in (await server.useProfile(SMALL)));
     assert.equal(maps.siteTools.has(USE_PROFILE), false);
     const afterSwitch = scriptMap();
     assert.deepEqual([...afterSwitch.keys()], [...before.keys()]);
@@ -938,21 +1037,17 @@ async function chooseProfile(client: Client): Promise<string> {
 describe('choose-profile', () => {
   it('renders exactly the profiles given, grouped, with both branches, "something else" and the wait', () => {
     const text = chooseProfileText(
-      {
-        names: [
-          'analytics/understand-development',
-          'support/debug',
-          'analytics/change-impact',
-          'mine',
-        ],
-        initial: 'analytics/understand-development',
-        purpose: (name) =>
-          name === 'analytics/understand-development'
-            ? 'Understand a development: explain its purpose.'
-            : name === 'mine'
-              ? undefined
-              : `purpose of ${name}`,
-      },
+      [
+        {
+          name: 'analytics/understand-development',
+          purpose: 'Understand a development: explain its purpose.',
+          stored: false,
+        },
+        { name: 'support/debug', purpose: 'p', stored: false },
+        { name: 'analytics/change-impact', purpose: 'p', stored: false },
+        { name: 'mine', stored: false },
+      ],
+      'analytics/understand-development',
       { runTool: 'RunScript', findTool: true, longSession: false },
     );
     assert.deepEqual(listedProfiles(text), [

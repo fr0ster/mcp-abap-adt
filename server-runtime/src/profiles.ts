@@ -8,14 +8,15 @@
  *   a start or a switch serves reaches past it.
  * - The profile, `--profile` (`tiny` when not given): what the model sees
  *   within the set. `tiny`, `full`, a task derived from its guide page in
- *   the set's view (the guides' `shippedProfiles`), or one of the config
- *   file's own (YAML `profiles`).
+ *   the set's view (the guides' `shippedProfiles`), one of the config
+ *   file's own (YAML `profiles`), or one kept as a resource no session owns.
  *
  * Both are resolved once, at start: an unknown profile, a task the set
  * cannot carry out or a profile that leaves the set no tool stops the start,
  * in words naming the profile and the reason. So does any fault of the
- * config file's own profiles, the selected one or not, and of the
- * restrictions' action lists ({@link refuseActionFaults}). No fallback.
+ * user's own profiles, the selected one or not, and of the restrictions'
+ * action lists: all in one message ({@link refuseActionFaults},
+ * {@link storedAtStart}). No fallback.
  */
 import {
   profilePageUri,
@@ -31,6 +32,7 @@ import {
   FULL_PROFILE,
   namesNothingFaults,
   ParameterRefusal,
+  type ParameterTable,
   profileListFaults,
   profileListForm,
   readActionLists,
@@ -39,9 +41,16 @@ import {
   type YamlConfig,
 } from '@mcp-abap-adt/lib/config';
 import {
+  faultyProfileWords,
+  type IResourceStore,
+  type PlacedProfile,
+  storedOwn,
+} from '@mcp-abap-adt/lib/embeddable';
+import {
   type AccessRestrictions,
   familyNames,
   keptAgainstLists,
+  nothingServedWords,
   type ProfileRules,
   profileRulesOf,
   profileSwitchOf,
@@ -50,7 +59,9 @@ import {
   type ServedTools,
   type ServedTransport,
   type SetViewHost,
+  type StoredProfiles,
   setProviderView,
+  storedProfileOptions,
   type ToolAccessOptions,
   type ToolProfile,
   type ToolProfileSwitch,
@@ -60,7 +71,6 @@ import {
   tinyProfileOptions,
   toolProfileOf,
   toolSetNameOf,
-  USE_PROFILE,
 } from '@mcp-abap-adt/lib/tool-set';
 import { scriptLibraryProvider } from '@mcp-abap-adt/script-library';
 
@@ -137,18 +147,30 @@ export function launcherProfileRules(
  * shipped one's name. The three lists are judged by both families, so one
  * config file fits all four binaries; a profile by the family `tools` is. One
  * `ParameterRefusal` names every fault, each where it stands.
+ *
+ * With `told` the faults are handed to it instead, for a start that tells
+ * them with those of the stored profiles ({@link storedAtStart}); the answer
+ * is whether there are any.
  */
 export function refuseActionFaults(
   argv: readonly string[],
   env: NodeJS.ProcessEnv,
   yaml: YamlConfig | null,
   tools: ToolSets,
-): void {
+  told?: ((faults: readonly string[]) => void) | undefined,
+): boolean {
+  const refuse = (faults: readonly string[]): boolean => {
+    if (faults.length === 0) return false;
+    if (told === undefined) {
+      throw new ParameterRefusal(startFaultsWords(faults));
+    }
+    told(faults);
+    return true;
+  };
   const lists = readActionLists(argv, env, yaml);
   const own = readProfiles(yaml);
   if (lists.length === 0 && own.profiles.length === 0) {
-    if (own.faults.length > 0) throw faultsRefusal(own.faults);
-    return;
+    return refuse(own.faults);
   }
   const names = familyNames(tools);
   const faults = [
@@ -184,38 +206,67 @@ export function refuseActionFaults(
         : [`Tool profile "${profile.name}": ${found.join('; ')}`];
     }),
   ];
-  if (faults.length > 0) throw faultsRefusal(faults);
+  return refuse(faults);
 }
 
-function faultsRefusal(faults: readonly string[]): ParameterRefusal {
-  return new ParameterRefusal(`${faults.join('; ')}; the server did not start`);
+/** `table` without the action lists, whose faults {@link refuseActionFaults} told. */
+export function withoutActionLists(table: ParameterTable): ParameterTable {
+  return {
+    ...table,
+    rows: table.rows.filter((row) => row.refusedAtStart !== true),
+  };
 }
 
-/** Why a selected profile with `entries` leaves no tool on a launch that serves `served`'s names. */
-function nothingServedWords(
-  entries: ToolProfile['allowed'],
-  servedNames: ReadonlySet<string>,
-): string {
-  // A lock is listed only where its unlock is allowed too, so one named
-  // alone serves nothing although its tool is here.
-  const locksAlone = (entry: ToolProfile['allowed'][number]) =>
-    entry.text === 'HandlerLock.lock' && servedNames.has(entry.tool);
-  const others = entries.filter(
-    (entry) => entry.text !== USE_PROFILE && !locksAlone(entry),
-  );
-  const reasons = [
-    ...(others.length === 0
-      ? []
-      : [
-          `this launch does not serve ${others.map((entry) => entry.text).join(', ')}`,
-        ]),
-    ...(entries.some(locksAlone)
-      ? ['HandlerLock.lock is served only together with HandlerLock.unlock']
-      : []),
+/** The words of a start the faults of the action lists and the profiles stop. */
+export const startFaultsWords = (faults: readonly string[]): string =>
+  `${faults.join('; ')}; the server did not start`;
+
+/** The stored profiles a start found: where a switch reads them again, and the ones it may start with. */
+export interface StoredAtStart extends StoredProfiles {
+  readonly profiles: readonly PlacedProfile[];
+}
+
+/**
+ * The stored profiles of a start: every one no session owns, judged by
+ * `rules` whatever profile is selected, the store asked once. `stored` is
+ * `undefined` where the start keeps no resources. Any fault stops the start,
+ * told together with `faults`, those of the configuration; so does a store
+ * that cannot be read. `fileOf`: the file of a URI, named beside it, so a
+ * fault can be corrected while the server is down.
+ */
+export async function storedAtStart(
+  store: IResourceStore | undefined,
+  rules: ProfileRules,
+  faults: readonly string[],
+  fileOf: (uri: string) => string | undefined,
+): Promise<
+  { readonly stored: StoredAtStart | undefined } | { readonly refusal: string }
+> {
+  const found =
+    store === undefined
+      ? undefined
+      : await storedOwn(store, undefined, rules).catch(() => 'unread' as const);
+  const all = [
+    ...faults,
+    ...(found === 'unread'
+      ? [
+          'the resource store could not be read, so the tool profiles kept in it could not be checked',
+        ]
+      : (found?.faulty ?? []).map((each) => {
+          const file = fileOf(each.place);
+          return faultyProfileWords(
+            each,
+            file === undefined ? each.place : `${each.place}, ${file}`,
+          );
+        })),
   ];
-  return ['it leaves this tool set no tool', reasons.join('; ')]
-    .filter((words) => words !== '')
-    .join(': ');
+  if (all.length > 0) return { refusal: startFaultsWords(all) };
+  return {
+    stored:
+      store === undefined || found === undefined || found === 'unread'
+        ? undefined
+        : { store, rules, profiles: found.profiles },
+  };
 }
 
 /** `tiny`'s line in the `choose-profile` prompt. */
@@ -251,7 +302,8 @@ function startLineOf(
 
 /**
  * What a start serves of `set` ({@link launcherSet}) on `transport` under
- * `settings` and `restrictions`.
+ * `settings` and `restrictions`; `stored`: the own profiles kept as
+ * resources ({@link storedAtStart}).
  */
 export function launcherStart(
   settings: LauncherProfileSettings,
@@ -260,6 +312,7 @@ export function launcherStart(
   served: ServedTools,
   host: SetViewHost,
   restrictions: AccessRestrictions | undefined,
+  stored?: StoredAtStart | undefined,
 ): LauncherStart {
   const custom = settings.profiles ?? new Map<string, ToolProfile>();
   const setName = toolSetNameOf(set);
@@ -278,16 +331,6 @@ export function launcherStart(
       profileSwitch: undefined,
     };
   }
-  if (
-    name !== TINY_PROFILE &&
-    !custom.has(name) &&
-    !SHIPPED_PROFILE_NAMES.includes(name)
-  ) {
-    return refused(
-      name,
-      `no such profile: ${TINY_PROFILE}, ${FULL_PROFILE}, a task named after its guide page (analytics/understand-development, support/debug, …), or one of the config file’s profiles`,
-    );
-  }
   if (setName === 'ro' && profileWrites(name)) {
     return refused(
       name,
@@ -303,9 +346,24 @@ export function launcherStart(
     host,
     setName,
   );
-  const options = profiles.get(name);
+  // Found in this order: shipped, the config file's, stored.
+  const kept = stored?.profiles.find((each) => each.profile.name === name);
+  const options =
+    profiles.get(name) ??
+    (kept === undefined ? undefined : storedProfileOptions(kept));
   if (options === undefined) {
-    return refused(name, 'it leaves this tool set no tool');
+    if (SHIPPED_PROFILE_NAMES.includes(name)) {
+      return refused(name, 'it leaves this tool set no tool');
+    }
+    const names = [
+      ...profiles.keys(),
+      FULL_PROFILE,
+      ...(stored?.profiles.map((each) => each.profile.name) ?? []),
+    ];
+    return refused(
+      name,
+      `no such profile on this start; there are: ${names.join(', ')}`,
+    );
   }
   const beside: ServedBeside = {
     resourceTools: host.resourceTools,
@@ -319,7 +377,7 @@ export function launcherStart(
     return refused(
       name,
       nothingServedWords(
-        custom.get(name)?.allowed ?? [],
+        options.profile?.allowed ?? [],
         profileTools(set, transport, served, beside, {}),
       ),
     );
@@ -340,17 +398,18 @@ export function launcherStart(
       served,
       beside,
       lists,
-      name,
+      { name, options },
       profiles,
       {
         prompts: promptsOf,
         purpose: (each) =>
           each !== TINY_PROFILE
-            ? profilePurpose(each)
+            ? (custom.get(each)?.purpose ?? profilePurpose(each))
             : host.scriptRuns
               ? TINY_PURPOSE
               : TINY_WITHOUT_RUNS,
       },
+      stored,
     ),
   };
 }

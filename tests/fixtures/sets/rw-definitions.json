@@ -460,7 +460,7 @@
     "compact ListResources": "be840d36b952c0a8",
     "compact ReadGuide": "073ae184dc7837a8",
     "compact ReadResource": "89fa2046b4f381ac",
-    "compact UseProfile": "d51842fb05050ea7",
+    "compact UseProfile": "e7dd3d2a0ec3be2e",
     "compact WriteResource": "f477b10e95bb7550",
     "compact WriteScript": "0ccb809dc9261db5",
     "core ActivateBehaviorDefinition": "c6302780248aa1fc",
@@ -787,7 +787,7 @@
     "core UpdateTextElements": "886c248a3bd217c1",
     "core UpdateTypeGroup": "2d63a2e0ffdcb6f6",
     "core UpdateUnitTest": "ae0ba52742b98cb1",
-    "core UseProfile": "d51842fb05050ea7",
+    "core UseProfile": "e7dd3d2a0ec3be2e",
     "core ValidateServiceBinding": "25df19393313adf3",
     "core WriteResource": "a38244d83e6acc2b",
     "core WriteScript": "1822f525363e9970"

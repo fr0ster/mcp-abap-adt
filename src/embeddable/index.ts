@@ -250,6 +250,8 @@ export {
   guideFaults,
 } from '../lib/resources/ownGuides.js';
 export {
+  type FaultyProfile,
+  faultyProfileWords,
   type OwnProfile,
   type PlacedProfile,
   PROFILE_FORMAT_WORDS,

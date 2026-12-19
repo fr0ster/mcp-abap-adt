@@ -7,7 +7,8 @@
  * model may name — each one the restrictions allow whole: every tool it
  * names under the restrictions is in the set the restrictions serve the
  * model (the set of the launch, `--set`, kept; the start profile bounds
- * nothing) — and, per profile, what a start with it would
+ * nothing) —, the own ones kept as resources read when the switch is asked,
+ * never kept here; and, per profile, what a start with it would
  * register for the model. The server answers `UseProfile { name }` by
  * registering the model's tools again exactly as such a start does — the
  * groups, the tools it adds beside them, the narrowed schemas, the guide
@@ -19,6 +20,7 @@
  */
 import { TINY_PROFILE } from '../config/profiles.js';
 import type { IHandlerGroup } from '../handlers/interfaces.js';
+import type { SessionKey } from '../state/sessionKeys.js';
 import type { ToolAccess } from './toolAccess.js';
 
 /** The tool's name. */
@@ -44,19 +46,55 @@ export interface SwitchedProfile {
   readonly prompts: ReadonlySet<string> | undefined;
 }
 
-/** What a launcher hands its server for `UseProfile`. */
-export interface ToolProfileSwitch {
-  /** The profiles a model may name, in the order listed. */
-  readonly names: readonly string[];
-  /** The profile the start serves; `undefined`: none (the whole bound). */
-  readonly initial: string | undefined;
-  /** The profile `name`; `undefined` for a name not in `names`. */
-  profile(name: string): SwitchedProfile | undefined;
+/** A profile a model may name, as `choose-profile` lists it. */
+export interface OfferedProfile {
+  readonly name: string;
   /**
-   * The one-line purpose of `name`, from its guide page (title and index
-   * line); `undefined` for a profile with no page (the config file's own).
+   * What it is for, in one line: its guide page's title and index line, or
+   * what an own profile states.
    */
-  purpose(name: string): string | undefined;
+  readonly purpose?: string | undefined;
+  /** Whether it is kept as a resource. */
+  readonly stored: boolean;
+}
+
+/** A profile in force: its name, and what it shows as one string, equal for two that show the same. */
+export interface ProfileInForce {
+  readonly name: string;
+  readonly shows: string;
+}
+
+/** The profile a name stands for when the switch is asked. */
+export interface SwitchTarget extends ProfileInForce {
+  readonly purpose?: string | undefined;
+  readonly profile: SwitchedProfile;
+}
+
+/**
+ * What a launcher hands its server for `UseProfile`. `key` is the session
+ * the call runs in (`undefined`: none): the own profiles it reaches in the
+ * resource store are read at each call, so one saved or changed a moment
+ * ago counts. A store that cannot be read rejects as it does.
+ */
+export interface ToolProfileSwitch {
+  /** The profile the start serves; `undefined`: none (the whole bound). */
+  readonly initial: ProfileInForce | undefined;
+  /** The profiles fixed at the start, in the order listed: the shipped ones and the config file's. */
+  readonly fixed: readonly string[];
+  /** Whether it takes own profiles kept as resources too. */
+  readonly takesStored: boolean;
+  /** Whether one of `fixed` lists prompts a provider offers; a stored one lists none. */
+  readonly listsPrompts: boolean;
+  /** The profiles a model may name, in the order listed. */
+  offered(key: SessionKey | undefined): Promise<readonly OfferedProfile[]>;
+  /**
+   * The profile `name`; `undefined` where there is none, `refusal` where a
+   * stored one of that name cannot be switched to.
+   */
+  target(
+    key: SessionKey | undefined,
+    name: string,
+  ): Promise<SwitchTarget | { readonly refusal: string } | undefined>;
 }
 
 /** The prompt paired with `UseProfile`: the agent proposes profiles, the user chooses. */
@@ -66,8 +104,9 @@ export const CHOOSE_PROFILE = 'choose-profile';
 export const CHOOSE_PROFILE_DESCRIPTION =
   'Choose a tool profile with the user — by group, or from the task already discussed — then switch to it with UseProfile.';
 
-/** The group a profile is listed under: its name's first segment, else the configuration's own. */
-function groupOf(name: string): string {
+/** The group a profile is listed under: the stored ones together, else its name's first segment, else the configuration's own. */
+function groupOf({ name, stored }: OfferedProfile): string {
+  if (stored) return 'kept as resources';
   if (name === TINY_PROFILE) return 'any task, by scripts';
   const slash = name.indexOf('/');
   return slash > 0 ? name.slice(0, slash) : "this server's configuration";
@@ -83,15 +122,16 @@ function groupOf(name: string): string {
  * chosen.
  */
 export function chooseProfileText(
-  profiles: Pick<ToolProfileSwitch, 'names' | 'initial' | 'purpose'>,
+  profiles: readonly OfferedProfile[],
+  initial: string | undefined,
   routes: SwitchRoutes,
 ): string {
   const groups = new Map<string, string[]>();
-  for (const name of profiles.names) {
-    const purpose = profiles.purpose(name);
+  for (const profile of profiles) {
+    const { name, purpose } = profile;
     const line =
       purpose === undefined ? `- \`${name}\`` : `- \`${name}\` — ${purpose}`;
-    const group = groupOf(name);
+    const group = groupOf(profile);
     const lines = groups.get(group);
     if (lines === undefined) groups.set(group, [line]);
     else lines.push(line);
@@ -103,7 +143,7 @@ export function chooseProfileText(
   ]);
   const names = [...groups.keys()].join(', ');
   return [
-    `The tool profiles this server can switch your tools to with the UseProfile tool — the only names it takes${profiles.initial === undefined ? '' : `; served at the start: \`${profiles.initial}\``} —, by group:`,
+    `The tool profiles this server can switch your tools to with the UseProfile tool — the only names it takes${initial === undefined ? '' : `; served at the start: \`${initial}\``} —, by group:`,
     ...listed,
     '',
     'Choose one with the user, working from this conversation:',
@@ -116,7 +156,8 @@ export function chooseProfileText(
 }
 
 /**
- * The tool's description: what it does, and the profiles it takes; the
+ * The tool's description: what it does, and the profiles it takes — those
+ * fixed at the start by name, and that stored ones are taken (`stored`); the
  * `choose-profile` prompt named only where it is served (`prompt`: owner,
  * 2026-12-16 — never a route to something switched off); on Streamable
  * HTTP (`longSession`) that the client's own list stays the start's. It is
@@ -127,6 +168,7 @@ export function useProfileDescription(
   names: readonly string[],
   prompt: boolean,
   longSession: boolean,
+  stored: boolean,
 ): string {
   return [
     "Switch the tools you are served to one named tool profile (a use case or workaround of the guides): the tools of that profile become available and the others of this server are hidden, within what this server's configuration allows. Answers the tools served now.",
@@ -142,6 +184,11 @@ export function useProfileDescription(
       ? 'When the user has yet to name one, agree one with the user first (the choose-profile prompt).'
       : 'When the user has yet to name one, agree one with the user first.',
     `Profiles: ${names.join(', ')}.`,
+    ...(stored
+      ? [
+          'A tool profile kept as a resource (kind profile) is taken by its name too; a name that is none is answered with the names there are.',
+        ]
+      : []),
   ].join(' ');
 }
 
@@ -218,30 +265,41 @@ function longSessionWords(option: string, routes: SwitchRoutes): string {
 /** What `UseProfile` answers for a switch. */
 export interface UseProfileAnswer {
   readonly profile: string;
+  /** What the profile is for; absent where it states nothing. */
+  readonly purpose?: string | undefined;
   readonly tools: readonly string[];
   readonly if_not_offered: string;
 }
 
 /**
- * What `UseProfile` answers for a switch to `profile`: the tools served now,
+ * What `UseProfile` answers for a switch to `profile`: its purpose, the tools served now,
  * and what to do when the client did not reload its tool list
  * (`notReloadedWords`).
  */
 export function useProfileAnswer(
-  profile: string,
+  { name: profile, purpose }: Pick<OfferedProfile, 'name' | 'purpose'>,
   tools: readonly string[],
   routes: SwitchRoutes,
 ): UseProfileAnswer {
   return {
     profile,
+    ...(purpose === undefined ? {} : { purpose }),
     tools,
     if_not_offered: notReloadedWords(profile, routes),
   };
 }
 
-/** The words of a name `UseProfile` does not take. */
-export function unknownProfileWords(name: string): string {
-  return `no tool profile "${name}" on this server`;
+/** The words of a name `UseProfile` does not take; `names`: those it does. */
+export function unknownProfileWords(
+  name: string,
+  names: readonly string[],
+): string {
+  return `no tool profile "${name}" on this server; there are: ${names.join(', ')}`;
+}
+
+/** The words of a stored profile `UseProfile` does not switch to, for `reason`. */
+export function profileRefusedWords(reason: string): string {
+  return `${reason}; the tools and prompts served are unchanged`;
 }
 
 /** The tool that opens a long session on the set: core's, compact's, or none served. */

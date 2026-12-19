@@ -64,6 +64,12 @@ export const classLocalIncludes: Note = new Note(
   'The local definitions, local types and implementations, local macros and local test classes of the class have read tools of their own.',
 );
 
+/** GetProgram: the includes of a program have a read of their own (bench 2026-12-17). */
+export const programIncludes: Note = new Note(
+  minted,
+  'Each include of the program is an object of its own, with a read tool of its own.',
+);
+
 /**
  * GetObjectOutline: the smallest read first (owner, 2026-12-16) — kinds or
  * the default outline, then parts narrowed by the filters; a view answers

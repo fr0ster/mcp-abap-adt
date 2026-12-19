@@ -895,7 +895,7 @@
       },
       {
         "name": "GetProgram",
-        "description": "[read-only] Reads the current source code of an ABAP program (PROG) or report, on ABAP Cloud one of SAP's standard programs, or its metadata. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "description": "[read-only] Reads the current source code of an ABAP program (PROG) or report, on ABAP Cloud one of SAP's standard programs, or its metadata. Each include of the program is an object of its own, with a read tool of its own. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
         "schema": "1709c768ce2c919b37e1544399db71c4e0d02a3ec6f15f928edd17af6ee0098f"
       },
       {
@@ -1571,7 +1571,7 @@
       {
         "name": "FindTool",
         "description": "[read-only] Finds the tools this server serves by action, object, use case or a few words, with each tool's purpose and tool hint, and a script-only tool's call.",
-        "schema": "16e7f167017a01e496d0faf47d858403259959bae270560bbcb98381209daf74"
+        "schema": "aad96704a72d965406c75531ca39fe7934fd67cef474b0512c48eb655f5c93df"
       }
     ],
     "resources": [
@@ -1589,7 +1589,7 @@
       },
       {
         "uri": "mcp-abap://guide/clients/codex",
-        "description": "Client hint for Codex. Command wait time, MCP tool timeout and profile switches."
+        "description": "Client hint for Codex. Command wait time, MCP tool timeout, profile switches and source reads."
       },
       {
         "uri": "mcp-abap://guide/clients/claude-code",
@@ -2082,7 +2082,7 @@
       },
       {
         "uri": "mcp-abap://guide/clients/codex",
-        "description": "Client hint for Codex. Command wait time, MCP tool timeout and profile switches."
+        "description": "Client hint for Codex. Command wait time, MCP tool timeout, profile switches and source reads."
       },
       {
         "uri": "mcp-abap://guide/clients/claude-code",

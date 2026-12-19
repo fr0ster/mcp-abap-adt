@@ -1774,7 +1774,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getprogram-read-only-program"></a>
 #### GetProgram (Read-Only / Program)
-**Description:** [read-only] Reads the current source code of an ABAP program (PROG) or report, on ABAP Cloud one of SAP's standard programs, or its metadata. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+**Description:** [read-only] Reads the current source code of an ABAP program (PROG) or report, on ABAP Cloud one of SAP's standard programs, or its metadata. Each include of the program is an object of its own, with a read tool of its own. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
 
 **Source:** `src/handlers/program/high/handleGetProgram.ts`
 
@@ -5001,7 +5001,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getprogram-high-level-program"></a>
 #### GetProgram (High-Level / Program)
-**Description:** [read-only] Reads the current source code of an ABAP program (PROG) or report, on ABAP Cloud one of SAP's standard programs, or its metadata. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+**Description:** [read-only] Reads the current source code of an ABAP program (PROG) or report, on ABAP Cloud one of SAP's standard programs, or its metadata. Each include of the program is an object of its own, with a read tool of its own. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
 
 **Source:** `src/handlers/program/high/handleGetProgram.ts`
 
@@ -6736,4 +6736,4 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 ---
 
-*Last updated: 2026-12-17*
+*Last updated: 2026-12-19*

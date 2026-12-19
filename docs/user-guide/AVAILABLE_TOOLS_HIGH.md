@@ -2449,7 +2449,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getprogram-high-level-program"></a>
 #### GetProgram (High-Level / Program)
-**Description:** [read-only] Reads the current source code of an ABAP program (PROG) or report, on ABAP Cloud one of SAP's standard programs, or its metadata. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+**Description:** [read-only] Reads the current source code of an ABAP program (PROG) or report, on ABAP Cloud one of SAP's standard programs, or its metadata. Each include of the program is an object of its own, with a read tool of its own. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
 
 **Source:** `src/handlers/program/high/handleGetProgram.ts`
 
@@ -3689,4 +3689,4 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 On `mcp-abap-adt-http` (Streamable HTTP) every tool declares one more, optional argument, `state_handle` (string): "The state_handle SessionOpen (compact HandlerSession open) answered: the call runs inside that long session, on the server instance that holds its state. Without it the call runs on a new instance, and a call that would create state (a lock, a batch, a debug session, a read envelope, a resource, a run) is refused." A tool whose own schema declares `state_handle` (the debugger tools) keeps its own declaration, required where it is required. No stdio binary declares it; the parameters listed per tool on this page are the stdio ones, without it.
 
-*Last updated: 2026-12-17*
+*Last updated: 2026-12-19*

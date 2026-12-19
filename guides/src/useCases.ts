@@ -507,9 +507,13 @@ export const USE_CASES: readonly UseCase[] = [
     requires: [{ anyOf: [SEARCH_SOURCE, WHERE_USED, SEARCH_OBJECT] }],
     steps: [
       {
-        text: 'Search the packages in scope for `AUTHORITY-CHECK` and the authorization object name. Include the called function groups, classes and program includes. Read the relevant source units to trace the checked fields and values, the handling of `sy-subrc`, and the operation each check guards.',
+        text: 'Search the packages in scope for `AUTHORITY-CHECK` and the authorization object name. Include the called function groups, classes and program includes. Before reading, list the unit names: a program’s lists name its forms, events and includes, and a class’s list names its methods. Then read the units that hold the checks by name to trace the checked fields and values, the handling of `sy-subrc`, and the operation each check guards.',
         needs: [SEARCH_SOURCE],
         see: [
+          LIST_FORMS,
+          LIST_EVENTS,
+          LIST_CLASS_METHODS,
+          PROGRAM_INCLUDES,
           ...SOURCE_PARTS,
           METHOD_BODY,
           FUNCTION_MODULE_BODY,

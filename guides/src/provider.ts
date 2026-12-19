@@ -86,11 +86,13 @@ const CLIENT_HINTS = [
   {
     name: 'codex',
     title: 'Codex',
-    description: 'Command wait time, MCP tool timeout and profile switches.',
+    description:
+      'Command wait time, MCP tool timeout, profile switches and source reads.',
     paragraphs: [
       'For long commands, use `yield_time_ms: 60000` in Codex command tools that offer the parameter.',
       'For slow MCP calls, set `tool_timeout_sec` in the server’s `[mcp_servers.<name>]` table in `config.toml`. The value is in seconds.',
       'In the stdio test with Codex 0.177.4, `features.mcp_tool_list_changed = true` in `config.toml` and `--protocol legacy` on the server let Codex refresh its tool list after a profile switch. The feature flag is under development and off by default. On Streamable HTTP, start the server with `--profile <name>` to set the tool list Codex sees.',
+      'Before each source read, say in one line why you read the whole object or only a unit. In the benchmark of 2026-12-17 (one case, two runs), whole-object reads fell from 48 to 18 a run when Codex was asked for that line.',
     ],
   },
   {

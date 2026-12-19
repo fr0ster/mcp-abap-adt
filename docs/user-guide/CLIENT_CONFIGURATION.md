@@ -544,6 +544,10 @@ set the client-visible tool list with `--profile <name>` at server start. See
 [Which clients follow a profile switch](#which-clients-follow-a-profile-switch) and the
 [Codex 0.177.4 feature registry](https://raw.githubusercontent.com/openai/codex/rust-v0.177.4/codex-rs/features/src/lib.rs).
 
+The guide page asks Codex to say in one line, before each source read, why it reads the whole object
+or only a unit. In the benchmark of 2026-12-17 (one case, two runs), whole-object reads fell from 48
+to 18 a run when Codex was asked for that line. This is not a measure of token use.
+
 Guide page: `mcp-abap://guide/clients/codex`.
 
 ### Claude Code

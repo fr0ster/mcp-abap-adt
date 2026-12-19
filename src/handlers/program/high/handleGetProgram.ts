@@ -4,6 +4,7 @@ import * as z from 'zod';
 import { answer } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import {
+  programIncludes,
   purpose,
   sourceReader,
   toolDescription,
@@ -39,6 +40,7 @@ export const TOOL_DEFINITION = {
         "Reads the current source code of an ABAP program or report, on ABAP Cloud one of SAP's standard programs, or its metadata.",
       ),
       metadata: true,
+      notes: [programIncludes],
     }),
   ),
   inputSchema: z.object({

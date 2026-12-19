@@ -21,6 +21,7 @@ import { repositoryRoot } from '../../../src/__tests__/helpers/repoRoot';
 import { parseAllowedEntry } from '../../../src/lib/access/deniedActions';
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
 import {
+  guidesProvider,
   profilePageUri,
   profilePromptNames,
   SHIPPED_PROFILE_NAMES,
@@ -296,6 +297,11 @@ describe('use-case routes under their shipped profiles', () => {
           'GetWhereUsed',
           'GetDdl',
           'GetObjectVersionSource',
+          // The unit lists: real unit names before a read by name (bench 2026-12-17).
+          'ListProgramForms',
+          'ListProgramEvents',
+          'ListClassMethods',
+          'GetIncludesList',
         ],
         compact: [
           'HandlerSystem.search_source',
@@ -354,6 +360,35 @@ describe('use-case routes under their shipped profiles', () => {
           );
         }
       }
+    }
+  });
+
+  // A compact grant stops at the object type, which the part reads grant
+  // too: the lists themselves are pinned in the page the model reads.
+  it('authorization-analysis names the unit lists on core and compact', async () => {
+    const lists = {
+      core: [
+        '`ListProgramForms`',
+        '`ListProgramEvents`',
+        '`ListClassMethods`',
+        '`GetIncludesList`',
+      ],
+      compact: [
+        '`HandlerGetPartial` `PROGRAM` list `FORMS`',
+        '`HandlerGetPartial` `PROGRAM` list `EVENTS`',
+        '`HandlerGetPartial` `CLASS` list `METHODS`',
+      ],
+    };
+    for (const { set } of DIRECT_SETS) {
+      const view = await viewOf(set);
+      const family = view.setKind === 'compact' ? 'compact' : 'core';
+      const text =
+        guidesProvider().read(
+          'mcp-abap://guide/usecase/analytics/authorization-analysis',
+          view,
+        )?.text ?? '';
+      for (const list of lists[family])
+        assert.ok(text.includes(list), `${family}: ${list}`);
     }
   });
 

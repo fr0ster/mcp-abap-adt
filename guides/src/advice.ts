@@ -89,7 +89,8 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
     property: 'start_line',
   },
   GetProgram: {
-    text: 'Answers the program’s own source, as large as it; its includes are read on their own; `start_line` and `end_line` answer those lines alone, part `size` its size alone.',
+    text: 'Answers the program’s own source, as large as it; each of its includes is read with `GetInclude` by the include’s name; `start_line` and `end_line` answer those lines alone, part `size` its size alone.',
+    names: ['GetInclude'],
     property: 'start_line',
   },
   GetInclude: {
@@ -259,7 +260,11 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
   // The whole read beside the partial one: only where the partial read
   // serves the group's objects (sources), never on cds, ddic or rap.
   'class-interface:HandlerGet': WHOLE_BESIDE_PARTIAL,
-  'program-include:HandlerGet': WHOLE_BESIDE_PARTIAL,
+  'program-include:HandlerGet': {
+    text: `${WHOLE_BESIDE_PARTIAL.text} A \`PROGRAM\` read answers the program’s own source; each of its includes is read as \`INCLUDE\` by the include’s name.`,
+    names: ['HandlerGetPartial'],
+    values: ['PROGRAM', 'INCLUDE'],
+  },
   'function:HandlerGet': WHOLE_BESIDE_PARTIAL,
   HandlerGetPartial: PARTIAL,
   'class-interface:HandlerGetPartial': {

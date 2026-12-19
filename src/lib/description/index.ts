@@ -34,6 +34,7 @@ export {
   longRunning,
   type Note,
   outlineViews,
+  programIncludes,
   resourceListingFrame,
   scriptCallableTools,
   scriptLongRun,

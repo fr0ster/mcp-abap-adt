@@ -24,6 +24,7 @@
 - A guide is a skill: one `SKILL.md` by the Agent Skills specification. A prompt names it; a profile does not, and nothing offers a choice of guides.
 - A prompt is the tie: goal, profile, optional guides. Ours come from the use cases, one each; users store theirs.
 - Kinds: `transfer`, `script`, `checkpoint`, `guide`, `profile`, `prompt`. No new tool.
+- Every validation is deterministic: keys, forms, names that exist. No model judges a text.
 - Any faulty user profile stops the start, selected or not; all faults in one message, each with its place. Shipped profiles are checked at build.
 - A tool only this launch does not serve is no fault.
 - `IResourceStore` keeps its methods; an embedder's store of 26.5 compiles and works for the old kinds.

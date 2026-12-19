@@ -148,7 +148,8 @@ resources in memory and global ones in `MCP_RESOURCE_DIR`; an embedder may give 
 - **A prompt** is checked only as far as it is structured (owner). One Markdown document; its optional frontmatter holds `name` and,
   each optional, `description`, `tools` (`core` or `compact`), `profile`, `guides` (URIs) and `arguments` (each a name and a
   description). Only what the frontmatter states is checked: its keys and their form, that the profile and the guides exist, a free
-  name. The body is the user's own: never judged, no warning. The values given are appended by name; there is no template language.
+  name. The body is the user's own: never judged, no warning. Judging a text would take a
+  model; every check of ours is deterministic, at start and at the write alike (owner). The same holds for a guide's text. The values given are appended by name; there is no template language.
   Without `tools` it is listed on both families, and a profile it names is a shipped one.
   With a `name` it is listed in `prompts/list` beside ours, and the server sends `prompts/list_changed` when one is stored or
   discarded. Text without a frontmatter is stored as it is and read by its URI; having no name, it is not listed. Over Streamable

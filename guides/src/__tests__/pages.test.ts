@@ -210,6 +210,11 @@ describe('a page whose requirements are gone', () => {
       assert.ok(bare !== undefined);
       assert.equal(bare.advice, undefined);
     }
+    // Compact: the line beside HandlerGet, gone without the library.
+    const compact = await viewOf(compactSet);
+    const line = 'a class enhancement (pre-, post- and overwrite';
+    assert.ok(textOf(withLibrary, compact, hint).includes(line));
+    assert.equal(textOf(alone, compact, hint).includes(line), false);
   });
 
   it('the helper class says to read a table’s columns before the class selects from it, where the field list is served', async () => {

@@ -424,11 +424,12 @@ SAP once and kept in resources.
     note's correction, a function module or method (their marks are not read) — is not the
     development: it is counted in `dropped_requests`, one entry per request, not a gap.
   - An **enhancement implementation** of the development's requests or package hierarchy:
-    - a source code plugin (`HOOK_IMPL`), on core: read through the standard objects the walk
-      reached one step outside, else by its name (`GetEnhancementImpl`), each a development unit
+    - a source code plugin (`HOOK_IMPL`): read through the standard objects the walk reached one
+      step outside, else by its name (`GetEnhancementImpl`; on compact `HandlerGet`
+      `ENHANCEMENT_IMPLEMENTATION`), each a development unit
       `ENHO <NAME> / enhancement <NAME>: full code`, linked to the object it hooks where that is
-      known (the hooked object, or ENHOBJ through the SQL read); compact reads none and lists each
-      one unread, a gap;
+      known (the hooked object, or ENHOBJ through the SQL read); one whose source SAP refuses is
+      listed unread, a gap;
     - a BAdI implementation (`BADI_IMPL`, through the SQL read): listed, linked to its
       enhancement spot, with `implementation`, its implementing classes, each read as an object of
       the development; without the SQL read its class is not known, and it is a gap;

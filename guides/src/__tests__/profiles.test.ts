@@ -239,6 +239,9 @@ describe('use-case routes under their shipped profiles', () => {
           'GetMethodBody',
           'GetServiceBinding',
           'GetServiceDefinition',
+          'GetEnhancements',
+          'GetEnhancementImpl',
+          'GetEnhancementSpot',
         ],
         compact: [
           'HandlerGet.CLASS',
@@ -248,6 +251,9 @@ describe('use-case routes under their shipped profiles', () => {
           'HandlerGetPartial.CLASS',
           'HandlerGet.SERVICE_BINDING',
           'HandlerGet.SERVICE_DEFINITION',
+          'HandlerGet.FUNCTION_GROUP',
+          'HandlerGet.ENHANCEMENT_IMPLEMENTATION',
+          'HandlerGet.ENHANCEMENT_SPOT',
         ],
       },
       'analytics/change-impact': {
@@ -258,12 +264,21 @@ describe('use-case routes under their shipped profiles', () => {
           'GetPackageContents',
           'GetObjectVersions',
           'GetObjectVersionSource',
+          'GetEnhancements',
+          'GetEnhancementImpl',
+          'GetEnhancementSpot',
         ],
         // Transport metadata and objects share a value. Compact has no version tools.
         compact: [
           'HandlerGet.TRANSPORT',
           'HandlerSystem.search_object',
           'HandlerGet.PACKAGE',
+          'HandlerGet.PROGRAM',
+          'HandlerGet.INCLUDE',
+          'HandlerGet.CLASS',
+          'HandlerGet.FUNCTION_GROUP',
+          'HandlerGet.ENHANCEMENT_IMPLEMENTATION',
+          'HandlerGet.ENHANCEMENT_SPOT',
         ],
       },
       'development/run-code': {

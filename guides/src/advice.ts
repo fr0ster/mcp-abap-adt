@@ -267,7 +267,13 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
   // Compact.
   // The whole read beside the partial one: only where the partial read
   // serves the group's objects (sources), never on cds, ddic or rap.
-  'class-interface:HandlerGet': WHOLE_BESIDE_PARTIAL,
+  'class-interface:HandlerGet': {
+    text: `${WHOLE_BESIDE_PARTIAL.text} Part \`enhancements\` lists the source code plugins at a class’s enhancement points; a class enhancement (pre-, post- and overwrite methods, added methods) is not among them: its code is read by \`mcp-abap://library/workaround/read-class-enhancement.js\`, by the enhancement’s name or by the class.`,
+    names: ['HandlerGetPartial'],
+    fieldValues: [{ field: 'part', values: ['enhancements'] }],
+    scripts: ['workaround/read-class-enhancement'],
+    otherwise: WHOLE_BESIDE_PARTIAL,
+  },
   'program-include:HandlerGet': {
     text: `${WHOLE_BESIDE_PARTIAL.text} A \`PROGRAM\` read answers the program’s own source; each of its includes is read as \`INCLUDE\` by the include’s name.`,
     names: ['HandlerGetPartial'],

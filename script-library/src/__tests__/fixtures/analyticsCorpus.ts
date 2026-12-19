@@ -884,6 +884,12 @@ export class FixtureServer {
         ) {
           return packageOf(text(args, 'package_name'));
         }
+        if (text(args, 'part') === 'enhancements') {
+          return enhancementsOf(text(args, 'object_name'));
+        }
+        if (text(args, 'object_type') === 'ENHANCEMENT_IMPLEMENTATION') {
+          return enhancementImplOf(text(args, 'enhancement_name'), 'enhoxhh');
+        }
         if (text(args, 'object_type') === 'INCLUDE') {
           return includeOf(text(args, 'include_name'), true);
         }

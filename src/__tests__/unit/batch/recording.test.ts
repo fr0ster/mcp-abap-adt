@@ -22,6 +22,7 @@ import {
   BATCH_NO_BACKGROUND_WORDS,
   batchNotRecordableWords,
   batchNotServedWords,
+  batchWholeChainWords,
 } from '../../../lib/auth/serverRefusal';
 import * as eligibility from '../../../lib/batch/eligibility';
 import { InstanceBatch } from '../../../lib/batch/InstanceBatch';
@@ -413,6 +414,30 @@ describe('recording in batch mode', () => {
     assert.deepStrictEqual(s.recorded, []);
     await s.call('HandlerServiceBindingListTypes', { name: 'Z' });
     assert.deepStrictEqual(recordedCalls(s), [1]);
+    await s.close();
+  });
+
+  it('a message class write is refused without advice about steps it does not have', async () => {
+    const update = mock.fn(oneGet('/update'));
+    const s = await stand([
+      groupOf([
+        tool(
+          'HandlerUpdate',
+          update as Handler,
+          z.object({ object_type: z.string() }),
+        ),
+      ]),
+    ]);
+    for (const object_type of ['MESSAGE_CLASS', 'MESSAGE_CLASS_MESSAGE']) {
+      const refused = refusalOf(await s.call('HandlerUpdate', { object_type }));
+      const message = batchWholeChainWords('HandlerUpdate', object_type);
+      assert.deepStrictEqual(refused, {
+        error: 'batch_not_recordable',
+        message,
+      });
+      assert.ok(!message.includes('HandlerLock'));
+    }
+    assert.equal(update.mock.callCount(), 0);
     await s.close();
   });
 

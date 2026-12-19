@@ -293,37 +293,22 @@ describe('the declared key tables', () => {
         if (keys.has(`HandlerUpdate#${type}#${part}`)) continue;
         const connection = recordingConnection();
         declareSystemKind(connection, 'onprem');
-        const answer = toolAnswer(
-          await entry.call(
-            { connection },
-            {
-              object_type: type,
-              part,
-              ...(!isMessageClassType(type) && { lock_handle: 'LOCK_HANDLE' }),
-            },
-          ),
+        await assert.rejects(
+          async () =>
+            entry.call(
+              { connection },
+              {
+                object_type: type,
+                part,
+                ...(!isMessageClassType(type) && {
+                  lock_handle: 'LOCK_HANDLE',
+                }),
+              },
+            ),
+          ({ message }: Error) =>
+            message.includes(`part is not an argument of object_type ${type}`),
         );
-        assertEquals(
-          {
-            type,
-            part,
-            isError: answer.isError,
-            requests: connection.requests,
-          },
-          {
-            type,
-            part,
-            isError: true,
-            requests: [],
-          },
-        );
-        assert.ok(
-          answer.content[0]?.text.includes(
-            isMessageClassType(type)
-              ? `part is not taken by object_type ${type}`
-              : `part is taken only by ${PART_TYPES.join(', ')} (${INCLUDE_PARTS.join(' or ')}); leave it out for ${type}`,
-          ),
-        );
+        assert.deepEqual(connection.requests, []);
         refused += 1;
       }
     }

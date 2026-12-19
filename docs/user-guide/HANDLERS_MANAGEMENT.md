@@ -331,15 +331,19 @@ Each call sends the requests of its core tool and answers as that tool does.
 | Tool | `MESSAGE_CLASS` | `MESSAGE_CLASS_MESSAGE` |
 | --- | --- | --- |
 | `HandlerGet` | The active class document, with every message (`GetMessageClass`). `part` may be left out: the type has `metadata` alone. | One active message: its number, text, self-explanatory and long-text flags, last changer and change time (`GetMessageClassMessage`); `detail` `full` adds the element, `raw` answers the class document. |
-| `HandlerCreate` | `package_name`, optional `description` and `master_language` (`CreateMessageClass`). | `msgtext`, optional `self_explanatory` and `description`, in an existing class (`CreateMessageClassMessage`). |
+| `HandlerCreate` | `package_name`, optional `description` and `master_language` (`CreateMessageClass`). | `msgtext`, optional `self_explanatory` and `description`, in an existing class (`CreateMessageClassMessage`); a number the class already holds is refused. |
 | `HandlerUpdate` | The class's `description` (`UpdateMessageClass`). | `msgtext`, optional `self_explanatory` and `description`; a number the class lacks is created (`UpdateMessageClassMessage`). |
-| `HandlerDelete` | The class with all its messages, after the deletion check (`DeleteMessageClass`). | One message; the class and its other messages stay (`DeleteMessageClassMessage`). |
+| `HandlerDelete` | The class with all its messages, after the deletion check (`DeleteMessageClass`). | One message; the class and its other messages stay (`DeleteMessageClassMessage`). A number the class does not hold is an error, and nothing is written. |
 | `HandlerDeletionCheck` | Whether the class can be deleted (`object_name`); nothing is changed. | — (a message has no deletion check) |
 
 `transport_request` is needed for a transportable class. The writes take and
 release their own locks, so `lock_handle` is refused and `HandlerLock` offers
-neither type. An argument the type does not take is refused by name; an explicit
-`false` asks for nothing and passes. A message's long text is not read or
+neither type. `HandlerUpdate` and `HandlerDelete` refuse by name, for every object
+type, an argument they do not declare and one that belongs to another type;
+access restrictions change nothing in that. An explicit `false` asks for
+nothing and passes. `msgno` is the three digits: `"1"` is refused. When a write
+landed and an unlock is refused after it, the answer is the write's, with a
+`cleanup` note naming the lock that may be left. A message's long text is not read or
 written: the read answers only whether there is one.
 
 ```json

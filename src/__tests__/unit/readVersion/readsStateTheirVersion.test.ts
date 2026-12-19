@@ -497,6 +497,8 @@ function requiredOf(
       listed.properties.function_group_name,
     );
   }
+  // A message's number is three digits: any other is refused unread.
+  if (args.msgno !== undefined) args.msgno = '001';
   return args;
 }
 

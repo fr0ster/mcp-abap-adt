@@ -24,7 +24,6 @@ import {
   isMessageClassType,
   messageMemberArguments,
   toolDescription,
-  withoutMessageArguments,
 } from '@mcp-abap-adt/lib/compact-shared';
 import type {
   HandlerContext,
@@ -44,6 +43,7 @@ import {
   handleUpdateMessageClassMessage,
   handleUpdateUnderLock,
   WRITE_DEFINITIONS,
+  withCriticalSection,
 } from '@mcp-abap-adt/lib/handlers/write';
 import { return_error } from '@mcp-abap-adt/lib/utils';
 import type * as z from 'zod';
@@ -109,10 +109,13 @@ function ofMessages<S extends z.ZodObject, R extends ToolResultLike>(
 ): CompactHandler {
   const entry = defineTool(definition, handler);
   const taken = Object.keys(definition.inputSchema.shape);
+  // Uninterruptible for the whole call, as core's Create/Update/Delete tools.
+  const inSection = (context: HandlerContext, args: ToolArgs) =>
+    withCriticalSection(entry.call, () => context.connection)(context, args);
   return async (context, { object_type, ...args }) => {
     const given = messageMemberArguments(String(object_type), args, taken);
     return given.ok
-      ? entry.call(context, given.args)
+      ? inSection(context, given.args)
       : return_error(new Error(given.refusal));
   };
 }
@@ -296,10 +299,5 @@ export async function routeCompactWrite(
       self_explanatory === false ? { ...others, object_type } : args,
     );
   }
-  const given = withoutMessageArguments(operation, object_type, args);
-  if (!given.ok) return return_error(new Error(given.refusal));
-  return dispatchCompact(context, compactWriteRouterMap, operation, {
-    ...given.args,
-    object_type,
-  });
+  return dispatchCompact(context, compactWriteRouterMap, operation, args);
 }

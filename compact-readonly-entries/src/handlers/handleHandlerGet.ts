@@ -33,6 +33,7 @@ import {
   type HandlerContext,
   moduleGroupOf,
   outputSchemaField,
+  ruledOnAllGiven,
   schemaOn as schemaOnVariant,
   structuredGetRoute,
   type ToolDefinition,
@@ -98,9 +99,11 @@ type HandlerGetGiven = z.output<ReturnType<typeof fieldsOn>>;
 function schemaOn(variant: AbapSystemKind) {
   const fields = fieldsOn(variant);
   const rules = handlerGetRules(variant);
+  // Undeclared arguments reach the rules, which refuse them beside a message
+  // class or a message; for any other type they are left unread, as before.
   return withInCallSchema(
-    fields.superRefine(rules),
-    fields.omit({ background: true }).superRefine(rules),
+    ruledOnAllGiven(fields, rules),
+    ruledOnAllGiven(fields.omit({ background: true }), rules),
   );
 }
 
@@ -395,6 +398,8 @@ const MESSAGE_READ_COMMON = [
   'object_name',
   'part',
   'background',
+  // The host's, routed before the call.
+  'state_handle',
 ];
 
 /**
@@ -419,7 +424,7 @@ function messageArgumentRefusal(
         ])
       : isMessageClassType(type)
         ? undefined
-        : withoutMessageArguments('get', type, args);
+        : withoutMessageArguments(type, args);
   return given === undefined || given.ok
     ? undefined
     : { path: given.name, message: given.refusal };

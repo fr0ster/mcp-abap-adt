@@ -34,7 +34,10 @@ import { answer } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import { deleteTool, purpose } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
-import { inMessageClassMessageWindow } from '../../../lib/messageClassMessageWrite';
+import {
+  inMessageClassMessageWindow,
+  messageNumberRefusal,
+} from '../../../lib/messageClassMessageWrite';
 import { return_error } from '../../../lib/utils';
 
 /** What the delete answers: SAP took it, for the class and the number asked. */
@@ -83,6 +86,8 @@ export async function handleDeleteMessageClassMessage(
   if (!args?.msgno) {
     return return_error(new Error('msgno is required'));
   }
+  const badNumber = messageNumberRefusal(args.msgno);
+  if (badNumber) return return_error(badNumber);
 
   const className = args.message_class_name.toUpperCase();
 
@@ -109,6 +114,7 @@ export async function handleDeleteMessageClassMessage(
               headers,
               analyse: analyseException,
             }),
+          'held',
         ),
       ),
     // A constant success, reading nothing from the answer — safe here, and

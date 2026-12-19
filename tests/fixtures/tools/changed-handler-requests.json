@@ -1246,7 +1246,7 @@
       {
         "method": "PUT",
         "url": "/sap/bc/adt/messageclass/msag_a?lockHandle=B92E65858E83454C783181344F429D4BFD8E395D&corrNr=XXXK900001",
-        "data": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><mc:messageClass xmlns:mc=\"http://www.sap.com/adt/MessageClass\" xmlns:adtcore=\"http://www.sap.com/adt/core\" adtcore:name=\"\" adtcore:type=\"MSAG/N\"></mc:messageClass>",
+        "data": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><mc:messageClass xmlns:mc=\"http://www.sap.com/adt/MessageClass\" xmlns:adtcore=\"http://www.sap.com/adt/core\" adtcore:name=\"MSAG_A\" adtcore:type=\"MSAG/N\"><mc:deletedmessages mc:msgno=\"001\" mc:msgtext=\"Text\" mc:selfexplainatory=\"false\" mc:lockhandle=\"B92E65858E83454C783181344F429D4BFD8E395D\"/></mc:messageClass>",
         "headers": {
           "Accept": "application/vnd.sap.adt.mc.messageclass+xml",
           "Content-Type": "application/vnd.sap.adt.mc.messageclass+xml; charset=utf-8"
@@ -6190,7 +6190,7 @@
       {
         "method": "PUT",
         "url": "/sap/bc/adt/messageclass/msag_a?lockHandle=B92E65858E83454C783181344F429D4BFD8E395D&corrNr=XXXK900001",
-        "data": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><mc:messageClass xmlns:mc=\"http://www.sap.com/adt/MessageClass\" xmlns:adtcore=\"http://www.sap.com/adt/core\" adtcore:name=\"\" adtcore:type=\"MSAG/N\"></mc:messageClass>",
+        "data": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><mc:messageClass xmlns:mc=\"http://www.sap.com/adt/MessageClass\" xmlns:adtcore=\"http://www.sap.com/adt/core\" adtcore:name=\"MSAG_A\" adtcore:type=\"MSAG/N\"><mc:deletedmessages mc:msgno=\"001\" mc:msgtext=\"Text\" mc:selfexplainatory=\"false\" mc:lockhandle=\"B92E65858E83454C783181344F429D4BFD8E395D\"/></mc:messageClass>",
         "headers": {
           "Accept": "application/vnd.sap.adt.mc.messageclass+xml",
           "Content-Type": "application/vnd.sap.adt.mc.messageclass+xml; charset=utf-8"

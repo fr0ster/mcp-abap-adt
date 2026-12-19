@@ -28,12 +28,13 @@ export function withoutStateHandle(args: ToolArgs): ToolArgs {
  * required where it is required.
  */
 export function withStateHandle(inputSchema: z.ZodObject): z.ZodObject {
-  return Object.keys(inputSchema.shape).includes('state_handle')
-    ? inputSchema
-    : inputSchema.extend({
-        state_handle: z
-          .string()
-          .optional()
-          .describe(STATE_HANDLE_ARGUMENT_WORDS),
-      });
+  if (Object.keys(inputSchema.shape).includes('state_handle')) {
+    return inputSchema;
+  }
+  const extended = inputSchema.extend({
+    state_handle: z.string().optional().describe(STATE_HANDLE_ARGUMENT_WORDS),
+  });
+  // What the schema states of its listing (`listedClosed`) holds for this one.
+  const stated = inputSchema.meta();
+  return stated === undefined ? extended : extended.meta(stated);
 }

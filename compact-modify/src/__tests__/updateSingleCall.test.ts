@@ -298,6 +298,12 @@ const underLock = (fields: Record<string, unknown>) => ({
   transport_request: TRANSPORT,
 });
 
+/** A publication under the lock: it takes no transport request. */
+const publicationUnderLock = (fields: Record<string, unknown>) => ({
+  ...fields,
+  lock_handle: LOCK,
+});
+
 const withSystemContext = () => {
   beforeEach(() => {
     setSystemContext({
@@ -361,7 +367,12 @@ describe('HandlerUpdate is one write under lock_handle', () => {
         objectType,
       ),
       async () => {
-        const call = update(objectType, underLock(fields));
+        const call = update(
+          objectType,
+          objectType === 'SERVICE_BINDING'
+            ? publicationUnderLock(fields)
+            : underLock(fields),
+        );
         const held = await run('pending', call);
         const answered = await run('answered', call);
         const notFound = await run('not-found', call);
@@ -448,11 +459,11 @@ describe('HandlerUpdate is one write under lock_handle', () => {
     const [, unpublish] = PUBLICATIONS[1];
     const one = await run(
       'pending',
-      update('SERVICE_BINDING', underLock(publish)),
+      update('SERVICE_BINDING', publicationUnderLock(publish)),
     );
     const two = await run(
       'pending',
-      update('SERVICE_BINDING', underLock(unpublish)),
+      update('SERVICE_BINDING', publicationUnderLock(unpublish)),
     );
     assert.ok(one.sent[0].url.includes('publish'));
     assert.ok(two.sent[0].url.includes('unpublish'));
@@ -462,7 +473,10 @@ describe('HandlerUpdate is one write under lock_handle', () => {
     const [, v2] = PUBLICATIONS[1];
     const held = await run(
       'pending',
-      update('SERVICE_BINDING', underLock({ ...v2, service_version: '0002' })),
+      update(
+        'SERVICE_BINDING',
+        publicationUnderLock({ ...v2, service_version: '0002' }),
+      ),
     );
     const wire = JSON.stringify(held.sent[0]);
     assert.ok(wire.includes('ZSRV_A'));
@@ -575,8 +589,7 @@ describe('HandlerUpdate is one write under lock_handle', () => {
 });
 
 /** The types `part` is taken by, as the refusal names them. */
-const PART_WORDS =
-  'part is taken only by INCLUDE (source or metadata); leave it out for';
+const PART_WORDS = 'part is not an argument of object_type';
 
 describe('HandlerUpdate part: the include’s source or its metadata', () => {
   withSystemContext();

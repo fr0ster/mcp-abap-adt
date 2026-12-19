@@ -26,7 +26,10 @@ import { answer } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import { updateTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
-import { inMessageClassMessageWindow } from '../../../lib/messageClassMessageWrite';
+import {
+  inMessageClassMessageWindow,
+  messageNumberRefusal,
+} from '../../../lib/messageClassMessageWrite';
 import { return_error } from '../../../lib/utils';
 
 export const TOOL_DEFINITION = {
@@ -78,6 +81,8 @@ export async function handleUpdateMessageClassMessage(
   if (!args?.msgno) {
     return return_error(new Error('msgno is required'));
   }
+  const badNumber = messageNumberRefusal(args.msgno);
+  if (badNumber) return return_error(badNumber);
   if (args?.msgtext === undefined || args?.msgtext === null) {
     return return_error(new Error('msgtext is required'));
   }

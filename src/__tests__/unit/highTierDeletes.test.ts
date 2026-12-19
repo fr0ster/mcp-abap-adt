@@ -286,6 +286,10 @@ describe('the six not-deletion-service exceptions: analyseException, never analy
     let seenConfig: any;
     let seenAnalyse: unknown;
     fakeClient = fakeClientOf({
+      readMetadata: async () =>
+        okResponse(
+          '<mc:messageClass xmlns:mc="http://www.sap.com/adt/MessageClass"><mc:messages mc:msgno="001" mc:msgtext="Text"/></mc:messageClass>',
+        ),
       lockMessage: async () => okResponse('MESSAGEHANDLE'),
       lockClassForMessage: async () => okResponse('CLASSHANDLE'),
       update: async (c: unknown, o: any) => {

@@ -42,7 +42,11 @@ import {
   stated,
   withInCallSchema,
 } from '../handlers/argumentRules';
-import { createArguments } from '../handlers/createArguments';
+import {
+  createArguments,
+  declaredArguments,
+  listedClosed,
+} from '../handlers/createArguments';
 import type { ToolDefinition } from '../handlers/interfaces';
 import { listedValues } from '../handlers/listedValues';
 import { READ_DEFINITIONS } from '../handlers/readDefinitions';
@@ -65,6 +69,7 @@ import {
 import { byVariant } from '../variantDefinition';
 import { isMessageClassType } from './compactObjectTypes';
 import { exampleCodes, type Left, leftOf, listed, when } from './memberTexts';
+import { ownArgumentsRule } from './messageArguments';
 import { isEnhancementHost } from './readParts';
 import { isSourcelessName, SOURCELESS } from './sourceless';
 
@@ -1208,10 +1213,11 @@ const UPDATE_PROPERTIES = {
 type UpdateMember = (typeof COMPACT_UPDATE.onprem)[number];
 
 /**
- * What `HandlerUpdate` takes: `transport_request` on every call, and per
- * type its name and the content it writes — `source_code`, or the source
- * argument the type names otherwise (`source_code` taken beside it) — under
- * the caller's `lock_handle` (`handleUpdateUnderLock`). A message class and
+ * What `HandlerUpdate` takes, per type: its name and the content it writes —
+ * `source_code`, or the source argument the type names otherwise
+ * (`source_code` taken beside it) — under the caller's `lock_handle`
+ * (`handleUpdateUnderLock`), and the `transport_request` its write sends (a
+ * service binding's publication sends none). A message class and
  * its messages take none: their writes lock and unlock themselves, as their
  * core tools do.
  */
@@ -1219,71 +1225,154 @@ export const COMPACT_UPDATE_TAKES = takesOf<
   'object_type' | keyof typeof UPDATE_PROPERTIES,
   UpdateMember
 >()({
-  every: ['object_type', 'transport_request'],
+  every: ['object_type'],
   members: {
-    PACKAGE: ['lock_handle', 'package_name', 'source_code'],
-    DOMAIN: ['lock_handle', 'domain_name', 'source_code'],
-    DATA_ELEMENT: ['lock_handle', 'data_element_name', 'source_code'],
-    TABLE_TYPE: ['lock_handle', 'table_type_name', 'source_code'],
-    FUNCTION_GROUP: ['lock_handle', 'function_group_name', 'source_code'],
-    TABLE: ['lock_handle', 'table_name', 'ddl_code', 'source_code'],
-    STRUCTURE: ['lock_handle', 'structure_name', 'ddl_code', 'source_code'],
-    DDL: ['lock_handle', 'ddl_name', 'ddl_source', 'source_code'],
+    PACKAGE: [
+      'lock_handle',
+      'transport_request',
+      'package_name',
+      'source_code',
+    ],
+    DOMAIN: ['lock_handle', 'transport_request', 'domain_name', 'source_code'],
+    DATA_ELEMENT: [
+      'lock_handle',
+      'transport_request',
+      'data_element_name',
+      'source_code',
+    ],
+    TABLE_TYPE: [
+      'lock_handle',
+      'transport_request',
+      'table_type_name',
+      'source_code',
+    ],
+    FUNCTION_GROUP: [
+      'lock_handle',
+      'transport_request',
+      'function_group_name',
+      'source_code',
+    ],
+    TABLE: [
+      'lock_handle',
+      'transport_request',
+      'table_name',
+      'ddl_code',
+      'source_code',
+    ],
+    STRUCTURE: [
+      'lock_handle',
+      'transport_request',
+      'structure_name',
+      'ddl_code',
+      'source_code',
+    ],
+    DDL: [
+      'lock_handle',
+      'transport_request',
+      'ddl_name',
+      'ddl_source',
+      'source_code',
+    ],
     SERVICE_DEFINITION: [
       'lock_handle',
+      'transport_request',
       'service_definition_name',
       'source_code',
     ],
-    CLASS: ['lock_handle', 'class_name', 'source_code'],
+    CLASS: ['lock_handle', 'transport_request', 'class_name', 'source_code'],
     LOCAL_TEST_CLASS: [
       'lock_handle',
+      'transport_request',
       'class_name',
       'test_class_code',
       'source_code',
     ],
     LOCAL_TYPES: [
       'lock_handle',
+      'transport_request',
       'class_name',
       'local_types_code',
       'source_code',
     ],
     LOCAL_DEFINITIONS: [
       'lock_handle',
+      'transport_request',
       'class_name',
       'definitions_code',
       'source_code',
     ],
-    LOCAL_MACROS: ['lock_handle', 'class_name', 'macros_code', 'source_code'],
+    LOCAL_MACROS: [
+      'lock_handle',
+      'transport_request',
+      'class_name',
+      'macros_code',
+      'source_code',
+    ],
     UNIT_TEST: [
       'lock_handle',
+      'transport_request',
       'class_name',
       'test_class_source',
       'source_code',
     ],
     CDS_UNIT_TEST: [
       'lock_handle',
+      'transport_request',
       'class_name',
       'test_class_source',
       'source_code',
     ],
-    PROGRAM: ['lock_handle', 'program_name', 'source_code'],
-    INCLUDE: ['lock_handle', 'include_name', 'source_code', 'part'],
-    TYPE_GROUP: ['lock_handle', 'type_group_name', 'source_code'],
-    INTERFACE: ['lock_handle', 'interface_name', 'source_code'],
+    PROGRAM: [
+      'lock_handle',
+      'transport_request',
+      'program_name',
+      'source_code',
+    ],
+    INCLUDE: [
+      'lock_handle',
+      'transport_request',
+      'include_name',
+      'source_code',
+      'part',
+    ],
+    TYPE_GROUP: [
+      'lock_handle',
+      'transport_request',
+      'type_group_name',
+      'source_code',
+    ],
+    INTERFACE: [
+      'lock_handle',
+      'transport_request',
+      'interface_name',
+      'source_code',
+    ],
     FUNCTION_MODULE: [
       'lock_handle',
+      'transport_request',
       'function_module_name',
       'function_group_name',
       'source_code',
     ],
-    BEHAVIOR_DEFINITION: ['lock_handle', 'name', 'source_code'],
+    BEHAVIOR_DEFINITION: [
+      'lock_handle',
+      'transport_request',
+      'name',
+      'source_code',
+    ],
     BEHAVIOR_IMPLEMENTATION: [
       'lock_handle',
+      'transport_request',
       'class_name',
       'implementation_code',
       'source_code',
     ],
-    METADATA_EXTENSION: ['lock_handle', 'name', 'source_code'],
+    METADATA_EXTENSION: [
+      'lock_handle',
+      'transport_request',
+      'name',
+      'source_code',
+    ],
     SERVICE_BINDING: [
       'lock_handle',
       'service_binding_name',
@@ -1294,6 +1383,7 @@ export const COMPACT_UPDATE_TAKES = takesOf<
     ],
     TABLE_SETTINGS: [
       'lock_handle',
+      'transport_request',
       'table_name',
       'data_class',
       'size_category',
@@ -1307,6 +1397,7 @@ export const COMPACT_UPDATE_TAKES = takesOf<
     ],
     PROGRAM_TEXT_ELEMENTS: [
       'lock_handle',
+      'transport_request',
       'program_name',
       'symbols',
       'selections',
@@ -1314,15 +1405,27 @@ export const COMPACT_UPDATE_TAKES = takesOf<
     ],
     FUNCTION_GROUP_TEXT_ELEMENTS: [
       'lock_handle',
+      'transport_request',
       'function_group_name',
       'symbols',
       'selections',
       'headings',
     ],
-    CLASS_TEXT_ELEMENTS: ['lock_handle', 'class_name', 'symbols'],
-    MESSAGE_CLASS: ['message_class_name', 'description', 'detail'],
+    CLASS_TEXT_ELEMENTS: [
+      'lock_handle',
+      'transport_request',
+      'class_name',
+      'symbols',
+    ],
+    MESSAGE_CLASS: [
+      'message_class_name',
+      'transport_request',
+      'description',
+      'detail',
+    ],
     MESSAGE_CLASS_MESSAGE: [
       'message_class_name',
+      'transport_request',
       'msgno',
       'msgtext',
       'self_explanatory',
@@ -1366,14 +1469,14 @@ export function compactUpdateSchemaFor<const M extends readonly UpdateMember[]>(
   const allUseCallerLock = members.every(
     (member) => !isMessageClassType(member),
   );
-  return z
-    .object({
-      ...offered(properties, COMPACT_UPDATE_TAKES, members),
-      object_type: requiredField(properties.object_type),
-      ...(allUseCallerLock && {
-        lock_handle: requiredField(properties.lock_handle),
-      }),
-    })
+  const schema = declaredArguments('HandlerUpdate', {
+    ...offered(properties, COMPACT_UPDATE_TAKES, members),
+    object_type: requiredField(properties.object_type),
+    ...(allUseCallerLock && {
+      lock_handle: requiredField(properties.lock_handle),
+    }),
+  })
+    .superRefine(ownArgumentsRule(COMPACT_UPDATE_TAKES))
     .superRefine(({ object_type, lock_handle }, ctx) => {
       if (!isMessageClassType(object_type) && lock_handle === undefined) {
         ctx.addIssue({
@@ -1384,6 +1487,7 @@ export function compactUpdateSchemaFor<const M extends readonly UpdateMember[]>(
         });
       }
     });
+  return listedClosed(schema);
 }
 
 export const compactUpdateSchema = compactUpdateSchemaFor(
@@ -1579,10 +1683,12 @@ export function compactDeleteSchemaFor<const M extends readonly DeleteMember[]>(
       .describe(`Object type. ${supported(members)}`),
     ...redescribed(DELETE_PROPERTIES, deleteTexts(leftOf(full, members))),
   } as const;
-  return z.object({
-    ...offered(properties, COMPACT_DELETE_TAKES, members),
-    object_type: requiredField(properties.object_type),
-  });
+  return listedClosed(
+    declaredArguments('HandlerDelete', {
+      ...offered(properties, COMPACT_DELETE_TAKES, members),
+      object_type: requiredField(properties.object_type),
+    }).superRefine(ownArgumentsRule(COMPACT_DELETE_TAKES)),
+  );
 }
 
 export const compactDeleteSchema = compactDeleteSchemaFor(

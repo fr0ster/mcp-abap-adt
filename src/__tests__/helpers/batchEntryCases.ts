@@ -618,7 +618,10 @@ const COMPACT: BatchEntryCase[] = [
       object_type,
       ...fields,
       lock_handle: LOCK_HANDLE,
-      transport_request: TRANSPORT,
+      // A service binding's publication takes none.
+      ...(object_type !== 'SERVICE_BINDING' && {
+        transport_request: TRANSPORT,
+      }),
     },
   })),
   {

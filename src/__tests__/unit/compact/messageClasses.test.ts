@@ -4,12 +4,14 @@ import { compactToolSet } from '../../../../compact/src/launcher';
 import { parseDeniedEntry } from '../../../lib/access/deniedActions';
 import { withoutDenied } from '../../../lib/access/withoutDenied';
 import { noConnectionContext } from '../../../lib/handlers/registry/expositionRegistry';
+import { withStateHandle } from '../../../lib/state/stateHandleArgument';
 import { resetSystemContextCache } from '../../../lib/systemContext';
 import {
   type AbapSystemKind,
   declareSystemKind,
 } from '../../../lib/systemKind';
 import { fullToolSet, type ToolSet } from '../../../lib/toolSet';
+import { listedJson } from '../../helpers/listedJson';
 import { silentLogger } from '../../helpers/lowToCompact';
 import { setSystemContext } from '../../helpers/processSystemContext';
 import { recordingConnection } from '../../helpers/recordingConnection';
@@ -71,7 +73,7 @@ const cases = [
     'HandlerCreate',
     'CreateMessageClassMessage',
     'MESSAGE_CLASS_MESSAGE',
-    write,
+    { ...write, msgno: '003' },
     {},
     [MESSAGE_CLASS_XML],
     methods.writeMessage,
@@ -312,7 +314,7 @@ describe('Compact message class parity', () => {
   ] as const) {
     it(`${tool} ${args.object_type} refuses ${name}, sending nothing`, async () => {
       const context = record('onprem');
-      const words = `${name} is not taken by object_type ${args.object_type}`;
+      const words = `${name} is not an argument of object_type ${args.object_type}`;
       const said = await toolOf(compactToolSet, tool)
         .call(context, args)
         .then(
@@ -433,6 +435,238 @@ describe('Compact message class parity', () => {
     assert.equal(result.isError, true);
     assert.equal(context.connection.requests.length, 1);
   });
+
+  /** Compact's tools with `entries` denied, or with them alone allowed. */
+  function leftWith(name: string, denied: readonly string[]) {
+    const entry = withoutDenied(
+      groupsOf(compactToolSet),
+      denied.map((value) => parseDeniedEntry(`${name}.${value}`, 'test')),
+    )
+      .flatMap((group) => group.getHandlers())
+      .find(({ toolDefinition }) => toolDefinition.name === name);
+    assert.ok(entry);
+    return entry;
+  }
+
+  /** What a call that must not pass said; nothing may have been sent. */
+  async function refusedWords(
+    entry: ReturnType<typeof toolOf>,
+    variant: AbapSystemKind,
+    args: Record<string, unknown>,
+  ): Promise<string> {
+    const context = record(variant, [MESSAGE_CLASS_XML, deletionResult]);
+    const said = await entry.call(context, args).then(
+      (result) => {
+        assert.equal(result.isError, true, JSON.stringify(result.content));
+        return JSON.stringify(result.content);
+      },
+      (error: unknown) => String(error),
+    );
+    assert.deepEqual(context.connection.requests, []);
+    return said;
+  }
+
+  const ofClass = { object_type: 'MESSAGE_CLASS', ...parent };
+  for (const variant of ['onprem', 'cloud'] as const) {
+    for (const [tool, args, name] of [
+      ['HandlerDelete', { ...ofClass, msgno: '001' }, 'msgno'],
+      [
+        'HandlerUpdate',
+        { ...ofClass, description: 'D', msgno: '001' },
+        'msgno',
+      ],
+      [
+        'HandlerUpdate',
+        { ...ofClass, description: 'D', msgtext: 'T' },
+        'msgtext',
+      ],
+      ['HandlerGet', { ...ofClass, msgno: '001' }, 'msgno'],
+      [
+        'HandlerCreate',
+        { ...ofClass, package_name: '$TMP', msgno: '001' },
+        'msgno',
+      ],
+    ] as const) {
+      it(`${variant} ${tool} of a class refuses ${name} with the single message denied, sending nothing`, async () => {
+        const entry = leftWith(tool, ['MESSAGE_CLASS_MESSAGE']);
+        const said = await refusedWords(entry, variant, args);
+        assert.ok(said.includes(`${name} is not`), said);
+      });
+
+      it(`${variant} ${tool} of a class alone refuses ${name}, sending nothing`, async () => {
+        const members =
+          toolOf(compactToolSet, tool).toolDefinition.variants?.[variant]
+            .members ?? [];
+        const entry = leftWith(
+          tool,
+          members.filter((member) => member !== 'MESSAGE_CLASS'),
+        );
+        const said = await refusedWords(entry, variant, args);
+        assert.ok(said.includes(`${name} is not`), said);
+      });
+    }
+  }
+
+  it('with every type but the class denied, its update refuses a lock_handle', async () => {
+    const members =
+      toolOf(compactToolSet, 'HandlerUpdate').toolDefinition.variants?.onprem
+        .members ?? [];
+    const said = await refusedWords(
+      leftWith(
+        'HandlerUpdate',
+        members.filter((member) => member !== 'MESSAGE_CLASS'),
+      ),
+      'onprem',
+      { ...ofClass, description: 'D', lock_handle: 'LH' },
+    );
+    assert.ok(said.includes('lock_handle is not'), said);
+  });
+
+  for (const [tool, args] of [
+    ['HandlerDelete', ofClass],
+    ['HandlerDelete', { object_type: 'CLASS', class_name: 'ZCL_A' }],
+    ['HandlerUpdate', { ...ofClass, description: 'D' }],
+    [
+      'HandlerUpdate',
+      {
+        object_type: 'CLASS',
+        class_name: 'ZCL_A',
+        source_code: 'X',
+        lock_handle: 'LH',
+      },
+    ],
+    ['HandlerGet', ofClass],
+    ['HandlerGet', { object_type: 'MESSAGE_CLASS_MESSAGE', ...message }],
+  ] as const) {
+    it(`${tool} ${args.object_type} refuses arguments it does not declare, sending nothing`, async () => {
+      const entry = toolOf(compactToolSet, tool);
+      for (const undeclared of ['message_no', 'object_nam']) {
+        const said = await refusedWords(entry, 'onprem', {
+          ...args,
+          [undeclared]: '001',
+        });
+        assert.ok(said.includes(`${undeclared} is not an argument of`), said);
+      }
+      if (tool !== 'HandlerGet') {
+        const said = await refusedWords(entry, 'onprem', {
+          ...args,
+          object_name: 'ZOTHER',
+        });
+        assert.ok(said.includes('object_name is not an argument of'), said);
+      }
+    });
+  }
+
+  it("refuses another type's argument on every type, sending nothing", async () => {
+    for (const [tool, args, name] of [
+      [
+        'HandlerDelete',
+        { object_type: 'DOMAIN', domain_name: 'ZD', class_name: 'ZCL_A' },
+        'class_name',
+      ],
+      [
+        'HandlerDelete',
+        { object_type: 'DOMAIN', domain_name: 'ZD', lock_handle: 'LH' },
+        'lock_handle',
+      ],
+      [
+        'HandlerUpdate',
+        {
+          object_type: 'CLASS',
+          class_name: 'ZCL_A',
+          source_code: 'X',
+          lock_handle: 'LH',
+          program_name: 'ZP',
+        },
+        'program_name',
+      ],
+      [
+        'HandlerUpdate',
+        {
+          object_type: 'SERVICE_BINDING',
+          service_binding_name: 'ZSB',
+          desired_publication_state: 'published',
+          binding_variant: 'ODATA_V4_UI',
+          lock_handle: 'LH',
+          transport_request: 'XXXK900001',
+        },
+        'transport_request',
+      ],
+    ] as const) {
+      const said = await refusedWords(
+        toolOf(compactToolSet, tool),
+        'onprem',
+        args,
+      );
+      assert.ok(
+        said.includes(
+          `${name} is not an argument of object_type ${args.object_type}`,
+        ),
+        said,
+      );
+    }
+  });
+
+  it('an explicit false and an omitted value pass, declared, misplaced or narrowed away', async () => {
+    for (const entry of [
+      toolOf(compactToolSet, 'HandlerDelete'),
+      leftWith('HandlerDelete', ['MESSAGE_CLASS_MESSAGE']),
+    ]) {
+      const result = await entry.call(
+        record('onprem', [deletionCheck, deletionResult]),
+        { ...ofClass, msgno: undefined, self_explanatory: false },
+      );
+      assert.equal(result.isError, false, JSON.stringify(result.content));
+    }
+    const updated = await leftWith('HandlerUpdate', [
+      'MESSAGE_CLASS_MESSAGE',
+    ]).call(record('onprem', [MESSAGE_CLASS_XML]), {
+      ...ofClass,
+      description: 'D',
+      self_explanatory: false,
+      msgtext: undefined,
+    });
+    assert.equal(updated.isError, false, JSON.stringify(updated.content));
+  });
+
+  it('lists HandlerUpdate and HandlerDelete as taking no further argument, a state_handle added or not', () => {
+    for (const tool of ['HandlerUpdate', 'HandlerDelete']) {
+      const { inputSchema } = toolOf(compactToolSet, tool).toolDefinition;
+      for (const schema of [inputSchema, withStateHandle(inputSchema)]) {
+        assert.equal(listedJson(schema).additionalProperties, false);
+      }
+    }
+  });
+
+  for (const [tool, , object_type, args, , bodies] of cases) {
+    if (tool === 'HandlerGet') continue;
+    for (const ending of ['answered', 'thrown'] as const) {
+      it(`${tool} ${object_type} runs in one critical section, ended when ${ending}`, async () => {
+        const context = record('onprem', bodies);
+        const { connection } = context;
+        let open = 0;
+        let begun = 0;
+        connection.beginCriticalSection = () => {
+          open += 1;
+          begun += 1;
+        };
+        connection.endCriticalSection = () => {
+          open -= 1;
+        };
+        const send = connection.makeAdtRequest.bind(connection);
+        connection.makeAdtRequest = async (request) => {
+          assert.equal(open, 1, `${request.method} outside the section`);
+          if (ending === 'thrown') throw new Error('connection lost');
+          return send(request);
+        };
+        await toolOf(compactToolSet, tool)
+          .call(context, { ...args, object_type })
+          .catch(() => undefined);
+        assert.equal(begun, 1);
+        assert.equal(open, 0);
+      });
+    }
+  }
 
   it('HandlerUpdate lists lock_handle by what is left: required, optional or absent', () => {
     const shapeLeft = (denied: readonly string[]) => {

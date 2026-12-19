@@ -1919,7 +1919,7 @@
       {
         "name": "HandlerUpdate",
         "description": "Updates a package (DEVC), updates a domain (DOMA), updates a data element (DTEL), updates a table type (TTYP), updates a function group (FUGR), updates a table (TABL), updates a structure (TABL), updates a CDS view (DDLS), updates a service definition (SRVD), updates a class (CLAS), updates the local test classes of a class (CLAS), updates the local types of a class (CLAS), updates the local definitions of a class (CLAS), updates the local macros of a class (CLAS), updates the unit tests of a class (CLAS), updates the unit tests of a CDS view (DDLS), updates a program (PROG), updates an include (PROG), updates a type group, updates an interface (INTF), updates a function module (FUGR), updates a behavior definition (BDEF), updates a behavior implementation (CLAS), updates a metadata extension (DDLX), publishes or unpublishes a service binding (SRVB), updates the technical settings of a table (TABL), updates the text elements of a program (PROG), updates the text elements of a function group (FUGR), updates the text elements of a class (CLAS), updates the description of a message class (MSAG) under a lock of its own, updates a message of a message class (MSAG) under locks of its own, creating it when the class (CLAS) lacks it. Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).",
-        "schema": "e4394cec13b3b0dfafc577c2f797cb054b7cd82d00ef8b524b7a1d69d4fb669d"
+        "schema": "979de259b6ae520414894e93c4d16e783f31e4821b38c5d278c1fc0ff84874d9"
       },
       {
         "name": "HandlerUpdatePartial",
@@ -1929,7 +1929,7 @@
       {
         "name": "HandlerDelete",
         "description": "Deletes a package (DEVC), deletes a domain (DOMA), deletes a data element (DTEL), deletes a table (TABL), deletes a structure (TABL), deletes a table type (TTYP), deletes a CDS view (DDLS), deletes a service definition (SRVD), deletes a service binding (SRVB), deletes a class (CLAS), deletes the global test class (CLAS) of a CDS view (DDLS), deletes a program (PROG), deletes an include (PROG), deletes a type group, deletes an interface (INTF), deletes a function group (FUGR), deletes a function module (FUGR), deletes a behavior definition (BDEF), deletes a behavior implementation (CLAS), deletes a metadata extension (DDLX), deletes the local test classes of a class (CLAS), deletes the local types of a class (CLAS), deletes the local definitions of a class (CLAS), deletes the local macros of a class (CLAS), deletes the unit tests of a class (CLAS), deletes a message class (MSAG) with all its messages, deletes a message of a message class (MSAG). Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).",
-        "schema": "bf815375d78ae57b0e1afbaf3171a5be4c5a1b07ed042690b26f0132135ea910"
+        "schema": "c9476ffd207440b9eebd91b19871654745d4bb0739e4e98236648a4c166392bb"
       },
       {
         "name": "HandlerActivate",

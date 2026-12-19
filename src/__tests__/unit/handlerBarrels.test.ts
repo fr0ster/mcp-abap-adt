@@ -194,8 +194,9 @@ describe("lib's read and write handler barrels", () => {
     // `HandlerLock` PACKAGE (112). 26.6.0: the activation's objects with a
     // function module's group from the repository search, for compact
     // `HandlerActivate` (113). The message class's and one message's create,
-    // update and delete, for compact's CRUD tools (119).
-    assert.equal(write.length, 119);
+    // update and delete, for compact's CRUD tools (119). The critical section
+    // core's writes run in, for the same tools (120).
+    assert.equal(write.length, 120);
   });
 
   it('share not one symbol', () => {

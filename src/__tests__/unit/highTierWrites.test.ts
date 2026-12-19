@@ -398,6 +398,7 @@ describe("the message tools: the lock window is the server's (adt-clients 48)", 
         const unlock = mock.fn(async () => okResponse(undefined));
         const unlockMessages = mock.fn(async () => okResponse(undefined));
         fakeClient = fakeClientOf({
+          readMetadata: async () => okResponse('<mc:messageClass/>'),
           update: async () =>
             refusedResponse('Object is locked by another user'),
           unlock,

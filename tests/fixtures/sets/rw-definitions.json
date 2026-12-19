@@ -383,7 +383,9 @@
   "since": {
     "compact FindTool": "15d01c57dee148d6",
     "compact HandlerGet": "c3fb44f3b1913f18",
+    "compact HandlerSystem": "a9acf546f0663c44",
     "core FindTool": "1d2475c14434531f",
-    "core GetEnhancements": "f416e7d07c80c1f9"
+    "core GetEnhancements": "f416e7d07c80c1f9",
+    "core SearchSource": "165823b27028f3ec"
   }
 }

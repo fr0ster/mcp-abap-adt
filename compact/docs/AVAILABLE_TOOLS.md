@@ -184,7 +184,7 @@ per request.
 - `language` — keyword_documentation: the documentation's language, as a link carries it or as asked; without it, the system's default answers.
 - `query2` — search_source: a second substring; when set, both query and query2 must appear on the same line.
 - `exclude` — search_source: substrings; a line containing any of them is dropped. Absent, no line is dropped.
-- `packages` — search_source: packages to scan, each an exact package name or a mask (`*` zero or more characters, `?` one character; `+`, `_`, `%` and `#` are characters of the name). A mask walks every package it matches, each with its subpackages unless include_subpackages is false: the more packages it matches, the longer the search runs.
+- `packages` — search_source: packages to scan, each an exact package name or a mask (`*` zero or more characters, `?` one character; `+`, `_`, `%` and `#` are characters of the name). A mask walks every package it matches, each with its subpackages unless include_subpackages is false: the more packages it matches, the longer the search runs. Every package is listed before the first source is read, so max_hits does not shorten that part: narrow a wide mask, or run the search in the background.
 - `include_subpackages` — search_source: recurse into subpackages (default true). package_tree: expand subpackages recursively (default true).
 - `object_filter` — search_source: glob applied to object names within each package (e.g. "Z*").
 - `object_types` — search_source: object types to scan, by main type: PROG (programs and program includes), FUGR, CLAS, INTF, DDLS, BDEF, DDLX, SRVD (default all of them).

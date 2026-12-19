@@ -1421,7 +1421,7 @@
       {
         "name": "SearchSource",
         "description": "[read-only] Searches the ABAP source of packages (DEVC) for a text, for when it is not known in which object, include (PROG) or unit the text is. Runs on an ABAP session of its own and answers its result in the call.",
-        "schema": "f2abcd282ebf4dd466735ee90b4ed61f132845d0d10b11ac6c5691d5f41d1799"
+        "schema": "3dc22c417b42920cf4e85882cb5e593e2bf7d498f00c5deb71947dfd4338b595"
       },
       {
         "name": "GetObjectsList",
@@ -1844,7 +1844,7 @@
       {
         "name": "HandlerSystem",
         "description": "[read-only] Searches ABAP source in packages (DEVC) for text whose object, include (PROG) or unit is unknown, finds repository objects by name, finds where a repository object is used, reads a package (DEVC) with its subpackages and their objects, reads a user's transports, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings, reads the ABAP keyword documentation. Runs on an ABAP session of its own and answers its result in the call.",
-        "schema": "e68f4872582baaaad30e726c9ed5eb5e207e2077f3d8c146eac3eb32c85493cc"
+        "schema": "8440da6c535288748223b8231bb53447f8b1b56019281d90545996e497d562cc"
       },
       {
         "name": "HandlerValidate",

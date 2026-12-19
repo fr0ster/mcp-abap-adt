@@ -472,7 +472,9 @@ checks): the reads go in consecutive envelopes of balanced size, each
 read's requests together; a read needing more parts than the bound is an
 error naming both numbers, nothing sent. Absent: no
 bound — a phase's independent reads go in one envelope, and SAP's answer to
-it is the answer. It applies as the strategies above do: the exporter's on
+it is the answer. It is also the number of objects `SearchSource` with
+`max_hits` reads per round ([Batch mode](../user-guide/BATCH_MODE.md#reads-of-several-objects-inside-one-call)).
+It applies as the strategies above do: the exporter's on
 `getHandlerEntries()` and `registerOnServer`, the hosting server's
 (`BaseMcpServer`'s `partsPerEnvelope`) on `createRegistry()`.
 
@@ -482,7 +484,9 @@ it is the answer. It applies as the strategies above do: the exporter's on
 the consumer's bound on the requests a call keeps in flight at once where a
 tool reads several objects one request each (`SearchSource` without an ADT
 batch, including with `max_hits`, and the package walks with descriptions). Absent: one at a time.
-Over RFC it is always one. It applies as `partsPerEnvelope` does (`BaseMcpServer`'s
+Over RFC it is always one. With an ADT batch and no `partsPerEnvelope` it is
+the number of objects in the first round of `SearchSource` with `max_hits`;
+each next round reads twice as many. It applies as `partsPerEnvelope` does (`BaseMcpServer`'s
 `requestsInFlight` on `createRegistry()`).
 
 ## SQL line break

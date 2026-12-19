@@ -2701,8 +2701,8 @@ describe('D23b: the caller sets how much the answer holds (DO23)', () => {
           await lim(absent, { object_types: ['PROG'], max_hits: 3 }).result,
         );
         assert.equal(payload.results.length, 3);
-        // Both paths: ZP1 alone was read — the batched one reads one
-        // target per round under max_hits.
+        // Both paths: ZP1 alone was read — with neither a parts bound nor
+        // requests in flight set, the batched one's first round is one target.
         assert.deepStrictEqual(payload.scanned, {
           objects: 1,
           sources: 1,
@@ -2735,19 +2735,21 @@ describe('D23b: the caller sets how much the answer holds (DO23)', () => {
       masks: {},
     };
   };
+  // The targets of a round under `max_hits` are the consumer's bound; with
+  // none given (nor requests in flight), one, then twice the last round.
   const BOUNDS = [
-    ['no bound', undefined],
-    ['bound 300', 300],
+    ['no bound', undefined, 1, 1 + 2],
+    ['bound 300', 300, 300, 300],
   ] as const;
 
-  for (const [label, bound] of BOUNDS) {
+  for (const [label, bound, round, read] of BOUNDS) {
     it(`max_hits given (${label}): the batched path reads as many targets as the hits need, not 305`, async () => {
       const batched = standOn(bigList());
       const sequential = standOn(bigList());
       const args = { query: 'marker', packages: ['ZBIGL'], max_hits: 2 };
       const a = payloadOf(await searchOn(batched, args, false, 4000, bound));
       const b = payloadOf(await searchOn(sequential, args, true, 4000));
-      assert.equal(sourceRequests(batched).length, 2);
+      assert.equal(sourceRequests(batched).length, read);
       assert.equal(sourceRequests(sequential).length, 2);
       assert.deepStrictEqual(a.results, b.results);
       assert.deepStrictEqual(a.truncated, {
@@ -2755,14 +2757,14 @@ describe('D23b: the caller sets how much the answer holds (DO23)', () => {
         by_max_hits: true,
       });
       assert.deepStrictEqual(b.truncated, a.truncated);
-      assert.equal(a.scanned.sources, 2);
+      assert.equal(a.scanned.sources, read);
     });
 
-    it(`max_hits reached in the first target (${label}): no further read is sent`, async () => {
+    it(`max_hits reached in the first target (${label}): no further round is sent`, async () => {
       const batched = standOn(bigList(3));
       const args = { query: 'marker', packages: ['ZBIGL'], max_hits: 2 };
       const a = payloadOf(await searchOn(batched, args, false, 4000, bound));
-      assert.equal(sourceRequests(batched).length, 1);
+      assert.equal(sourceRequests(batched).length, round);
       assert.equal(a.results.length, 2);
       assert.equal(a.truncated.by_max_hits, true);
     });

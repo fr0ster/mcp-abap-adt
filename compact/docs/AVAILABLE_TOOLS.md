@@ -787,7 +787,7 @@ per request.
 - `task_type` — create_request, create_task: the task's type: S Development/Correction (default), R Repair, X Unclassified, which takes no objects on premise.
 - `object_name` — add_object, remove_object: required, object name.
 - `object_type` — add_object, remove_object: required, object-directory type — CLAS, FUGR, TABL, DOMA — not an ADT type code like CLAS/OC.
-- `position` — remove_object: required, position of the object's entry in the task's object list, as HandlerGet with object_type TRANSPORT and the same transport_number lists it.
+- `position` — remove_object: required, position of the object's entry in the task's object list, as HandlerGet with object_type TRANSPORT and the same transport_number lists it. SAP accepts a removal whose object and position match no entry and removes nothing: the task's objects read afterwards show the result.
 - `pgmid` — add_object, remove_object: program id; default R3TR, a workbench object's.
 - `target_number` — move_objects: required, number of the task the entries move to.
 - `objects` — move_objects: required, the entries to move, at least one — each with object_name, object_type, position (in the source task) and an optional pgmid.

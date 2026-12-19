@@ -3327,7 +3327,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `object_name` (string, required) - Object name.
 - `object_type` (string, required) - Object-directory type — CLAS, FUGR, TABL, DOMA — not an ADT type code like CLAS/OC.
 - `pgmid` (string, optional (default: R3TR)) - Program id. Defaults to R3TR, a workbench object's.
-- `position` (string, required) - Position of the object's entry in the task's object list.
+- `position` (string, required) - Position of the object's entry in the task's object list. SAP accepts a removal whose object and position match no entry and removes nothing: the task's objects read afterwards show the result.
 - `transport_number` (string, required) - Number of the transport task that holds the entry.
 
 ---

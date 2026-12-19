@@ -546,7 +546,7 @@
       {
         "name": "RemoveTransportObject",
         "description": "Removes a named object from a transport task, at its position among the task's objects.",
-        "schema": "3ac97dd7541e7e7bc8fb69e3ee7a2634e473fdf420c222273ac481e1e46f4b65"
+        "schema": "7b86e283bbf909600b305c48c75ff5e65d231b983d75ff5ae0392413ee49a7cc"
       },
       {
         "name": "SortAndCompressTransportTask",
@@ -1939,7 +1939,7 @@
       {
         "name": "HandlerTransport",
         "description": "Creates a workbench or customizing transport with its first task, of the type asked, creates a task of the type asked under an existing transport, owned by the SAP user named, adds an existing ABAP object to a transport task, so it travels with the task's transport, removes a named object from a transport task, at its position among the task's objects, moves objects from one transport task to another, each at its position in the task it leaves, sorts the objects of a transport task and merges its duplicates.",
-        "schema": "f9f08162e5512e4fac5161792782438183d6b8cc27742d7a1a5c5c6ae1fe609a"
+        "schema": "f00d34b98bd6961aacbe0857ec51957d87d35269f9a2a7579244cc349fa006f4"
       },
       {
         "name": "HandlerLock",

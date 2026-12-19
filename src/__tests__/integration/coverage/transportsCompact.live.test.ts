@@ -27,8 +27,10 @@
  * - **On premise only:** HandlerTransport takes an own interface's
  *   entry off its task, is refused on an Unclassified task, and puts it
  *   back; the task is read again after each, and its action log after all.
- *   A removal that names one interface at another's position leaves the
- *   other's entry where it is.
+ *   A removal that names one interface at another's position is accepted
+ *   and removes neither; an entry keeps its position when one before it
+ *   goes. A move that names one interface at another's position moves the
+ *   one named.
  *
  * - **`HandlerSystem` `transports`, both systems, read only:** the session
  *   user's modifiable requests, through the server's dispatch
@@ -454,7 +456,9 @@ liveSuite(
       assert.equal(member(addition, 'accepted'), true, added.text);
       assert.equal((await entriesOn(task, ENTERED)).length, 1);
 
-      // The log confirms both, as the removal's answer says it does.
+      // The log confirms the removal, as its answer says it does. SAP writes
+      // no line for the addition (measured on premise, 2026-12-19): the
+      // task's objects, read above, confirm that.
       const log = await livePrepare('HandlerGet', {
         object_type: 'TRANSPORT',
         part: 'action_log',
@@ -462,7 +466,8 @@ liveSuite(
         detail: 'medium',
       });
       const named = logLines(log).filter((line) => line.includes(ENTERED));
-      assert.ok(named.length >= 2, log.text);
+      assert.equal(named.length, 1, log.text);
+      assert.ok(named[0]?.includes('deleted following object'), log.text);
       const requestLog = await livePrepare('HandlerGet', {
         object_type: 'TRANSPORT',
         part: 'action_log',
@@ -472,7 +477,7 @@ liveSuite(
       assert.ok(logLines(requestLog).length > 0, requestLog.text);
     });
 
-    it('a removal at a position that is another entry by now takes no other entry off', async (t) => {
+    it('a removal that names one entry at the position of another removes neither', async (t) => {
       const plan = await prepareRequestCreate();
       const { request, task } = await ownRequest(
         plan,
@@ -518,8 +523,104 @@ liveSuite(
         answer: removed.text,
       });
       t.diagnostic(shown);
-      // The entry at that position is not the one named: it stays.
+      // SAP takes the call and removes neither (measured 2026-12-19).
+      assert.equal(removed.isError === true, false, shown);
       assert.equal(left.at.length, 1, shown);
+      assert.equal(left.named.length, 1, shown);
+
+      // The first entry goes, named at its own position; then the second is
+      // named at the position read while both were there.
+      succeeded(
+        'HandlerTransport remove_object',
+        await livePrepare('HandlerTransport', {
+          action: 'remove_object',
+          transport_number: task,
+          object_name: ENTERED,
+          object_type: 'INTF',
+          position: first.position,
+        }),
+      );
+      assert.equal((await entriesOn(task, ENTERED)).length, 0);
+      const behind = await entriesOn(task, SHIFTED);
+      const late = await livePrepare('HandlerTransport', {
+        action: 'remove_object',
+        transport_number: task,
+        object_name: SHIFTED,
+        object_type: 'INTF',
+        position: second.position,
+      });
+      // It kept its position, so the one read before still removes it.
+      assert.deepEqual(behind, [second]);
+      succeeded('HandlerTransport remove_object', late);
+      assert.equal((await entriesOn(task, SHIFTED)).length, 0);
+    });
+
+    it('a move that names one entry at the position of another moves the one named', async (t) => {
+      const target = await configuredTarget();
+      const requests: OwnRequest[] = [];
+      for (let count = 0; count < 2; count += 1) {
+        const plan = await prepareRequestCreate();
+        requests.push(
+          await ownRequest(
+            plan,
+            await livePrepare(
+              'HandlerTransport',
+              createArgs(plan.description, target),
+            ),
+          ),
+        );
+      }
+      const [source, destination] = requests;
+      if (source === undefined || destination === undefined) {
+        throw new Error('two own requests are needed');
+      }
+      const atArgs = await ownInterface(ENTERED, source.request);
+      const namedArgs = await ownInterface(SHIFTED, source.request);
+      const [first] = await entriesOn(source.task, ENTERED);
+      const [second] = await entriesOn(source.task, SHIFTED);
+      if (first === undefined || second === undefined) {
+        throw new Error(`${source.task} does not hold both entries`);
+      }
+      assert.notEqual(first.position, second.position);
+
+      // The second interface, at the position the first one holds.
+      const moved = await liveCall('HandlerTransport', {
+        action: 'move_objects',
+        transport_number: source.task,
+        target_number: destination.task,
+        objects: [
+          {
+            object_name: SHIFTED,
+            object_type: 'INTF',
+            position: first.position,
+          },
+        ],
+      });
+      const onDestination = {
+        at: await entriesOn(destination.task, ENTERED),
+        named: await entriesOn(destination.task, SHIFTED),
+      };
+      // Each interface's delete follows its entry.
+      if (onDestination.at.length > 0) {
+        atArgs.transport_request = destination.request;
+      }
+      if (onDestination.named.length > 0) {
+        namedArgs.transport_request = destination.request;
+      }
+      const shown = JSON.stringify({
+        before: { at: first, named: second },
+        onSource: {
+          at: await entriesOn(source.task, ENTERED),
+          named: await entriesOn(source.task, SHIFTED),
+        },
+        onDestination,
+        isError: moved.isError === true,
+        answer: moved.text,
+      });
+      t.diagnostic(shown);
+      // The move goes by the name (measured 2026-12-19).
+      assert.equal(onDestination.at.length, 0, shown);
+      assert.equal(onDestination.named.length, 1, shown);
     });
   },
 );

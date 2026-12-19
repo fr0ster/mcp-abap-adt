@@ -18,7 +18,7 @@ import {
   readStartupConfig,
   validateYamlConfig,
 } from '@mcp-abap-adt/lib/config';
-import { fullToolSet } from '@mcp-abap-adt/lib/tool-set';
+import { coreToolSets } from '@mcp-abap-adt/lib/tool-set';
 import { load } from 'js-yaml';
 import {
   assertMatchObject,
@@ -80,7 +80,7 @@ async function start(argv: string[], env: NodeJS.ProcessEnv = {}) {
     async () => undefined,
   );
   await main({
-    toolSet: fullToolSet,
+    toolSet: coreToolSets,
     program: 'mcp-abap-adt-http',
     version: '0.0.0-test',
     packageName: '@mcp-abap-adt/http',
@@ -328,13 +328,13 @@ describe('--exposition is gone', () => {
     assertThrows(
       () => readHttpConfig(['--exposition=readonly'], {}),
       new ParameterRefusal(
-        '--exposition is gone (19.0.0): the binary fixes its tool set, so remove it; the readonly tools alone (with system and search) are served by `mcp-abap-adt-http-ro` (`@mcp-abap-adt/http-ro`)',
+        '--exposition is gone (19.0.0): --set and --profile choose the tools, so remove it; the readonly tools (with system and search), beside the runs and the debugger, are served by `mcp-abap-adt-http` (`@mcp-abap-adt/http`) with --profile full',
       ),
     );
     assertThrows(
       () => readHttpConfig(['--exposition', 'readonly,high,debug'], {}),
       new ParameterRefusal(
-        '--exposition is gone (19.0.0): the binary fixes its tool set, so remove it; the high tools are served, beside the readonly ones, by `mcp-abap-adt-http` (`@mcp-abap-adt/http`)',
+        '--exposition is gone (19.0.0): --set and --profile choose the tools, so remove it; the high tools are served, beside the readonly ones, by `mcp-abap-adt-http` (`@mcp-abap-adt/http`) with --set rw --profile full',
       ),
     );
   });
@@ -343,7 +343,7 @@ describe('--exposition is gone', () => {
     assertThrows(
       () => readHttpConfig([], {}, { exposition: 'readonly' }),
       new ParameterRefusal(
-        'exposition (config file) is gone (19.0.0): the binary fixes its tool set, so remove it; the readonly tools alone (with system and search) are served by `mcp-abap-adt-http-ro` (`@mcp-abap-adt/http-ro`)',
+        'exposition (config file) is gone (19.0.0): --set and --profile choose the tools, so remove it; the readonly tools (with system and search), beside the runs and the debugger, are served by `mcp-abap-adt-http` (`@mcp-abap-adt/http`) with --profile full',
       ),
     );
   });
@@ -516,6 +516,7 @@ describe('the YAML template and validation come from the table', () => {
         'script-library',
         'script-runs',
         'session-keep-alive-minutes',
+        'set',
         'shutdown-timeout',
         'sql-line-break',
         'state-idle-minutes',

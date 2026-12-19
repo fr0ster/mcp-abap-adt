@@ -159,9 +159,10 @@ export function adviceOf(
   tool: string,
   library: ResourceProvider | undefined,
 ): string | undefined {
-  for (const advice of [TOOL_ADVICE[`${group}:${tool}`], TOOL_ADVICE[tool]]) {
-    if (advice !== undefined && shown(view, tool, advice, library)) {
-      return advice.text;
+  for (const stated of [TOOL_ADVICE[`${group}:${tool}`], TOOL_ADVICE[tool]]) {
+    let advice: Advice | undefined = stated;
+    for (; advice !== undefined; advice = advice.otherwise) {
+      if (shown(view, tool, advice, library)) return advice.text;
     }
   }
   return undefined;

@@ -589,13 +589,13 @@ describe('abapPrompts', () => {
       abapPrompts(sourceOf(compactReadOnlyToolSet, 'cloud'))
         .map(({ name }) => name)
         .filter(operation),
-      ['get', 'check', 'where_used', 'transport'],
+      ['get', 'check', 'unit_test', 'where_used', 'transport'],
     );
     assert.deepEqual(
       abapPrompts(sourceOf(fullReadOnlyToolSet, 'onprem'))
         .map(({ name }) => name)
         .filter(operation),
-      ['get', 'check', 'where_used', 'transport'],
+      ['get', 'check', 'unit_test', 'where_used', 'transport'],
     );
   });
 });

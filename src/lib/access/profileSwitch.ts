@@ -6,7 +6,7 @@
  * The launcher hands its server a {@link ToolProfileSwitch}: the profiles a
  * model may name — each one the restrictions allow whole: every tool it
  * names under the restrictions is in the set the restrictions serve the
- * model (the set's ceiling and `-ro` kept; the start profile bounds
+ * model (the set of the launch, `--set`, kept; the start profile bounds
  * nothing) — and, per profile, what a start with it would
  * register for the model. The server answers `UseProfile { name }` by
  * registering the model's tools again exactly as such a start does — the
@@ -17,6 +17,7 @@
  * view is not touched: it stays what the launch gave, and `UseProfile` is
  * not in it.
  */
+import { TINY_PROFILE } from '../config/profiles.js';
 import type { IHandlerGroup } from '../handlers/interfaces.js';
 import type { ToolAccess } from './toolAccess.js';
 
@@ -37,8 +38,10 @@ export interface SwitchedProfile {
   filterImplicit(groups: IHandlerGroup[]): IHandlerGroup[];
   /** The model's access decision under it, within the bound's (`ToolAccess.may`). */
   readonly may: ToolAccess['may'] | undefined;
-  /** The provider prompts listed under it: its page's; none for a profile with no page. */
-  readonly prompts: ReadonlySet<string>;
+  /** Whether the profile is the model ceiling of `tiny` (`ProviderView.ceiling`). */
+  readonly ceiling: boolean;
+  /** The provider prompts listed under it: its page's; none for a profile with no page; `undefined`: every one a provider offers (`tiny`). */
+  readonly prompts: ReadonlySet<string> | undefined;
 }
 
 /** What a launcher hands its server for `UseProfile`. */
@@ -65,6 +68,7 @@ export const CHOOSE_PROFILE_DESCRIPTION =
 
 /** The group a profile is listed under: its name's first segment, else the configuration's own. */
 function groupOf(name: string): string {
+  if (name === TINY_PROFILE) return 'any task, by scripts';
   const slash = name.indexOf('/');
   return slash > 0 ? name.slice(0, slash) : "this server's configuration";
 }

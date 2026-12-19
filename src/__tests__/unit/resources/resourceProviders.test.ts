@@ -291,11 +291,9 @@ describe('a provider on a server instance', () => {
     }
   });
 
-  it('runs by URI from the model where only its view has ReadResource, and refuses it nested', async () => {
+  it('on tiny, a deny of ReadResource takes the run by URI from the model and from a script', async () => {
     const s = standWithStore();
     const provider = fakeProvider();
-    // tiny: the ceiling keeps ReadResource for the model; the deny reaches
-    // the script view alone.
     const client = await clientOf(
       new ProviderServer({
         registry: registryOf(tinyToolSet, 'stdio', { dataTools: false }, [
@@ -309,24 +307,16 @@ describe('a provider on a server instance', () => {
       await client.call('ListResources', {});
       const view = provider.views.at(-1);
       assert.ok(view !== undefined);
-      assert.ok(view.modelTools.has('ReadResource'));
+      assert.equal(view.modelTools.has('ReadResource'), false);
       assert.equal(view.scriptTools.has('ReadResource'), false);
-      assert.equal(uriRunnable(view, 'model'), true);
+      assert.equal(uriRunnable(view, 'model'), false);
       assert.equal(uriRunnable(view, 'script'), false);
-      const start = client.call('RunScript', {
+      const refused = await client.call('RunScript', {
         script_uri: GUIDE_SCRIPT_URI,
         wait: false,
       });
-      const top = await running(s, 0);
-      assert.equal((await start).payload.state, 'running');
-      assert.equal(programOf(top), GUIDE_SCRIPT_TEXT);
-      const nested = await scriptCall(top, 1, 'RunScript', {
-        script_uri: GUIDE_SCRIPT_URI,
-      });
-      assert.equal(nested.isError, true);
-      assert.equal(nested.payload.error, 'resource_not_available');
-      assert.equal(s.runner.children.length, 1);
-      top.done('outer');
+      assert.equal(refused.isError, true);
+      assert.equal(s.runner.children.length, 0);
     } finally {
       await client.close();
     }

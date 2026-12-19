@@ -222,7 +222,7 @@ function page(entries, surfaces) {
   md += '- Read-only half: `@mcp-abap-adt/compact-readonly-entries`\n';
   md += '- Modifying half: `@mcp-abap-adt/compact-modify`\n';
   md +=
-    '- Debugger verbs: `@mcp-abap-adt/compact`, served by the write binaries always, by no `-ro` binary\n';
+    '- Debugger verbs: `@mcp-abap-adt/compact`, served under `--set ro` and `--set rw` alike, and by the `-ro` binaries\n';
   md +=
     '- Leftover-session tools: `@mcp-abap-adt/lib`, on stdio only (`mcp-abap-adt-compact`, `mcp-abap-adt-compact-ro`): the list and the logoff in both; no `-compact-http` binary serves them\n';
   md +=
@@ -244,7 +244,7 @@ function page(entries, surfaces) {
     md += `### ${tool.name}\n\n`;
     md +=
       half === 'debug'
-        ? '**Half:** debugger tools of `@mcp-abap-adt/compact` (the write binaries; no `-ro` one)\n\n'
+        ? '**Half:** debugger tools of `@mcp-abap-adt/compact` (both sets)\n\n'
         : half === 'background'
           ? '**Half:** background-run tools of `@mcp-abap-adt/lib` (the write binaries, where `HandlerProfileRun` is)\n\n'
           : half === 'session'
@@ -353,6 +353,7 @@ function compactPage(modules) {
       compactReadOnlyToolSetOf({
         readOnly: readOnly.compactReadOnlyEntries,
         data: readOnly.compactDataEntries,
+        run: modify.compactRunEntries,
       }),
       documented,
     ),

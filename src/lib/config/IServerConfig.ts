@@ -14,6 +14,7 @@
 import type { SqlLineBreak } from '@mcp-abap-adt/interfaces-adt';
 import type { AccessRestrictions } from '../access/accessLists.js';
 import type { ToolProfile } from '../access/toolAccess.js';
+import type { ToolSetName } from './toolSetName.js';
 
 export interface TlsConfig {
   /** Path to TLS certificate file (PEM) */
@@ -164,9 +165,15 @@ export interface IServerConfig {
   toolPrompts?: boolean | undefined;
 
   /**
+   * The set this start serves (`--set`, `MCP_SET`, YAML `set`): `ro` or
+   * `rw`. Our launchers read it; absent: `ro`.
+   */
+  set?: ToolSetName | undefined;
+
+  /**
    * The tool profile this start serves (`--profile`, `MCP_PROFILE`, YAML
-   * `profile`): a shipped one by its guide page, or one of `profiles`. Our
-   * launchers read it; absent: none, the whole set.
+   * `profile`): `tiny`, `full`, a task by its guide page, or one of
+   * `profiles`. Our launchers read it; absent: `tiny`.
    */
   profile?: string | undefined;
 

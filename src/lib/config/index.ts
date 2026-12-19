@@ -192,6 +192,8 @@ export {
   wordValue,
 } from './parameterValues.js';
 export {
+  DEFAULT_PROFILE,
+  FULL_PROFILE,
   PROFILE_CLI,
   PROFILE_ENV,
   PROFILE_ROW,
@@ -199,6 +201,7 @@ export {
   PROFILES_MAPPING,
   PROFILES_YAML,
   readCustomProfiles,
+  TINY_PROFILE,
 } from './profiles.js';
 export {
   parseReadOnlyHintList,
@@ -236,6 +239,16 @@ export {
   type StartupEdges,
 } from './startup.js';
 export { readStateIdleMinutes } from './stateIdleMinutes.js';
+export {
+  DEFAULT_SET,
+  FIXED_PAIR,
+  SET_CLI,
+  SET_ENV,
+  SET_NAMES,
+  SET_ROW,
+  SET_YAML,
+  type ToolSetName,
+} from './toolSetName.js';
 export {
   type ConfigurationRead,
   generateConfigTemplateIfNeeded,

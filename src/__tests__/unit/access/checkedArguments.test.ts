@@ -56,7 +56,10 @@ const READ_ONLY: ReadonlySet<string> = new Set([
 function checkedOf(set: ToolSet): Map<string, CheckedArguments> {
   const out = new Map<string, CheckedArguments>();
   for (const [name, entry] of entriesOf(set)) {
-    const checked = checkedArgumentsOf(entry.toolDefinition, READ_ONLY);
+    const checked = checkedArgumentsOf(
+      entry.toolDefinition,
+      readOnlyToolNames(),
+    );
     if (checked !== undefined && argumentsOf(checked).length > 0) {
       out.set(name, checked);
     }
@@ -282,7 +285,7 @@ describe('the checked tables', () => {
       for (const [name, entry] of entriesOf(set)) {
         const table = checkedArgumentsOf(
           entry.toolDefinition,
-          READ_ONLY,
+          readOnlyToolNames(),
         )?.table;
         if (table !== undefined) tables.set(name, table);
       }
@@ -299,7 +302,10 @@ describe('the checked SQL queries (#443)', () => {
     const queries = new Map<string, string>();
     for (const set of [fullToolSet, compactToolSet]) {
       for (const [name, entry] of entriesOf(set)) {
-        const sql = checkedArgumentsOf(entry.toolDefinition, READ_ONLY)?.sql;
+        const sql = checkedArgumentsOf(
+          entry.toolDefinition,
+          readOnlyToolNames(),
+        )?.sql;
         if (sql !== undefined) queries.set(name, sql);
       }
     }
@@ -522,7 +528,37 @@ describe('readOnlyToolNames', () => {
     );
   });
 
-  it('is exactly the tools the core-ro and compact-ro sets serve', () => {
-    assert.deepEqual([...readOnlyToolNames()].sort(), [...READ_ONLY].sort());
+  it('is the tools of the ro sets, but those that debug, run code or log a session off', () => {
+    const other = [...READ_ONLY].filter(
+      (name) => !readOnlyToolNames().has(name),
+    );
+    const isDebugger = (name: string) =>
+      ['Debug', 'AmdpDebug', 'HandlerDebug'].some((prefix) =>
+        name.startsWith(prefix),
+      );
+    // core's 27 and its batch's 3; compact's 4 and its batch's 1.
+    assert.equal(other.filter(isDebugger).length, 35);
+    assert.deepEqual(
+      other.filter((name) => !isDebugger(name)).sort(),
+      [
+        'RuntimeCreateProfilerTraceParameters',
+        'RuntimeRunClass',
+        'RuntimeRunProgram',
+        'RunAbapUnit',
+        'RunCdsUnitTest',
+        'RunFunctionGroupUnitTest',
+        'RunFunctionModuleUnitTest',
+        'RunProgramUnitTest',
+        'RunUnitTest',
+        'HandlerUnitTestRun',
+        'HandlerProfileSchedule',
+        'HandlerProfileRun',
+        'LogoffLeftoverSession',
+        'HandlerLeftoverSessionLogoff',
+      ].sort(),
+    );
+    for (const name of readOnlyToolNames()) {
+      assert.ok(READ_ONLY.has(name), name);
+    }
   });
 });

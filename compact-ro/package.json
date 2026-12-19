@@ -71,6 +71,7 @@
   },
   "dependencies": {
     "@mcp-abap-adt/background-runs-memory": "^26.5.14",
+    "@mcp-abap-adt/compact-modify": "^26.5.14",
     "@mcp-abap-adt/compact-readonly-entries": "^26.5.14",
     "@mcp-abap-adt/lib": "^26.5.14",
     "@mcp-abap-adt/responsible-rules": "^26.5.14",

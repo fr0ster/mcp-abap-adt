@@ -157,6 +157,7 @@ const GROUP_LEVELS = {
   ScriptRunHandlersGroup: 'high',
   HighLevelHandlersGroup: 'high',
   RuntimeRunHandlersGroup: 'high',
+  UnitTestRunHandlersGroup: 'high',
   // abapGit's reads sit under readonly/, its writes under high/: the folder decides.
   AbapGitHandlersGroup: 'high',
   DebugHandlersGroup: 'debug',
@@ -733,7 +734,8 @@ function generatePromptsMarkdown(listed) {
         continue;
       }
       for (const name of names) {
-        md += `- \`${name}\` - ${completionWords(group.shown[name])}\n`;
+        const words = completionWords(group.shown[name]);
+        md += `- \`${name}\`${words === '' ? '' : ` - ${words}`}\n`;
       }
       md += `\n`;
     }
@@ -879,10 +881,10 @@ function generateMarkdown(tools, surface, listedPrompts) {
 
   md += `## Handler Sets\n\n`;
   md += `The binary fixes its tool set (19.0.0); there is no \`--exposition\`.\n\n`;
-  md += `- \`readonly\` -> [Read-Only Group](#read-only-group): \`mcp-abap-adt\` (and \`-http\`). The read-only binaries (\`mcp-abap-adt-ro\`, \`-http-ro\`) serve a set of their own, listed exactly in [AVAILABLE_TOOLS_READONLY.md](AVAILABLE_TOOLS_READONLY.md): this group, the system and search tools, the background-run tools of the long reads, and on stdio the leftover-session list — none of the run tools (\`RuntimeRunClass\`, \`RuntimeRunProgram\`, \`RuntimeCreateProfilerTraceParameters\`) or the leftover-session logoff, which change the system\n`;
+  md += `- \`readonly\` -> [Read-Only Group](#read-only-group): \`mcp-abap-adt\` (and \`-http\`). The read-only binaries (\`mcp-abap-adt-ro\`, \`-http-ro\`) serve a set of their own, listed exactly in [AVAILABLE_TOOLS_READONLY.md](AVAILABLE_TOOLS_READONLY.md): this group, the system and search tools, the debugger, the class, program and unit-test runs, profiling, the background-run tools, and on stdio the leftover-session list and logoff; nothing that creates, changes, activates, deletes or transports a development object\n`;
   md += `- \`high\` -> [High-Level Group](#high-level-group): \`mcp-abap-adt\`, \`-http\`\n`;
-  md += `- \`debug\` -> [Debug Group](#debug-group): \`mcp-abap-adt\`, \`-http\`; no \`-ro\` binary\n`;
-  md += `- every stdio binary -> [Session Group](#session-group) (leftover SAP sessions of an ended process: list, and in the full binaries logoff). No http binary serves them: such a server holds the sessions of many users and writes no session file\n`;
+  md += `- \`debug\` -> [Debug Group](#debug-group): \`mcp-abap-adt\`, \`-http\`, under \`--set ro\` and \`--set rw\` alike, and the \`-ro\` binaries\n`;
+  md += `- every stdio binary -> [Session Group](#session-group) (leftover SAP sessions of an ended process: list and logoff). No http binary serves them: such a server holds the sessions of many users and writes no session file\n`;
   md += `- every Streamable HTTP binary (\`-http\`, \`-http-ro\`, \`-tiny-http\`, \`-tiny-http-ro\`) -> [${HTTP_HEADING}](#${anchorFromHeading(HTTP_HEADING)}): the optional \`state_handle\` argument on every tool, and the long session (${surface.sessionTools.map((tool) => `\`${tool.name}\``).join(', ')}). No stdio binary serves these\n`;
   md += `- read envelopes (collect independent read calls under an \`envelope_handle\`, send them together, get every result by its number; see [BATCH_MODE.md](BATCH_MODE.md#envelopes-in-the-core-binaries)): \`CreateReadEnvelope\`, \`ExecuteReadEnvelope\`, \`DiscardReadEnvelope\` and \`ListReadEnvelopes\`, in every binary on this page; each read an envelope admits declares the optional \`envelope_handle\` and its description ends with one sentence about it. Compact batch mode (\`HandlerBatch\`) is the compact binaries'. The debugger batch of the full binaries is in the [Debug Group](#debug-group): \`DebugBatchBegin\`, \`DebugBatchEnd\`, and \`DebugBatchAnswers\`, which reads its answers\n`;
   md += `- compact -> [the compact package](../../compact/README.md): \`mcp-abap-adt-compact\` and \`mcp-abap-adt-compact-ro\` (and \`-compact-http\`, with its \`-ro\`)\n\n`;
@@ -1097,7 +1099,7 @@ function generateEnvironmentMarkdown(tools, envName, envLabel, envDescription) {
 
 /** What the read-only page lists, said on the page. */
 const READ_ONLY_PAGE_INTRO =
-  "Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there — taken from `fullReadOnlyToolSet`, the set the read-only binaries use. `mcp-abap-adt-http-ro` serves them without `ListLeftoverSessions`, which is stdio's only, with what its [Streamable HTTP section](#streamable-http-binaries) adds. Nothing here changes the system: no high, run, debugger, leftover-session logoff or resume tool; the background-run tools serve the long reads called with `background: true`; without it a long read answers its result in the call. The read envelopes are served here (`CreateReadEnvelope`, `ExecuteReadEnvelope`, `DiscardReadEnvelope`, `ListReadEnvelopes`, [BATCH_MODE.md](BATCH_MODE.md#envelopes-in-the-core-binaries)); compact batch mode (`HandlerBatch`) is the compact binaries'. `mcp-abap-adt` serves these and more: [all tools](AVAILABLE_TOOLS.md).";
+  "Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there — taken from `fullReadOnlyToolSet`, the set the read-only binaries use. `mcp-abap-adt-http-ro` serves them without `ListLeftoverSessions` and `LogoffLeftoverSession`, which are stdio's only, with what its [Streamable HTTP section](#streamable-http-binaries) adds. They are the tools of `mcp-abap-adt` under `--set ro`. Nothing here creates, changes, activates, deletes or transports a development object; the class, program and unit-test runs, profiling and the debugger are here, and what a program writes when it runs is the program's, under the SAP user's authorizations. The leftover-session logoff only tells SAP to end a session, and SAP frees its locks. No resume tool; the background-run tools serve the long tools called with `background: true`; without it a long tool answers its result in the call. The read envelopes are served here (`CreateReadEnvelope`, `ExecuteReadEnvelope`, `DiscardReadEnvelope`, `ListReadEnvelopes`, [BATCH_MODE.md](BATCH_MODE.md#envelopes-in-the-core-binaries)); compact batch mode (`HandlerBatch`) is the compact binaries'. `mcp-abap-adt` serves these and more: [all tools](AVAILABLE_TOOLS.md).";
 
 /** What the high-level page says beside its tools. */
 const HIGH_PAGE_INTRO =

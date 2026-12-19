@@ -4,8 +4,8 @@
  * only.
  *
  * - Nothing given: the definitions that carry `readOnlyHint: true` — the run
- *   tools of the read-only sets (`RunScript`, `RunScripts`,
- *   `HandlerScriptRun`, `HandlerScriptRuns`).
+ *   tools whose programs reach only reads (an exporter's reads). Our own
+ *   sets serve none: a script there can run code, `ro` included.
  * - A list: exactly the tools it matches, as a deny list names tools
  *   (`GetClass`, `Run*`, `*`); a value pattern (`HandlerGet.CLASS`) is
  *   refused. The empty list — `none` on the CLI and in the environment,
@@ -146,7 +146,7 @@ export const READ_ONLY_HINT_ROW: Parameter = {
   parse: readEntries,
   valueHint: '=<a,b>',
   section: 'OPTIONS',
-  help: 'Tools registered with the MCP annotation readOnlyHint (read-only on the ABAP system): Tool (GetClass), Prefix* (Get*) or * (all); tool names only, no values. none (YAML: []) marks no tool. Some clients then run the tool without asking and may retry it: do not list a tool that changes the system. Default (not given or blank): RunScript, RunScripts, HandlerScriptRun and HandlerScriptRuns in the read-only sets.',
+  help: 'Tools registered with the MCP annotation readOnlyHint (read-only on the ABAP system): Tool (GetClass), Prefix* (Get*) or * (all); tool names only, no values. none (YAML: []) marks no tool. Some clients then run the tool without asking and may retry it: do not list a tool that changes the system. Default (not given or blank): no tool.',
 };
 
 /** The row's value as read: the entries, `[]` kept; `undefined` when no form gives one. */

@@ -2,10 +2,10 @@
 
 Generated from the tool definitions the server builds (not from docs).
 
-Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there — taken from `fullReadOnlyToolSet`, the set the read-only binaries use. `mcp-abap-adt-http-ro` serves them without `ListLeftoverSessions`, which is stdio's only, with what its [Streamable HTTP section](#streamable-http-binaries) adds. Nothing here changes the system: no high, run, debugger, leftover-session logoff or resume tool; the background-run tools serve the long reads called with `background: true`; without it a long read answers its result in the call. The read envelopes are served here (`CreateReadEnvelope`, `ExecuteReadEnvelope`, `DiscardReadEnvelope`, `ListReadEnvelopes`, [BATCH_MODE.md](BATCH_MODE.md#envelopes-in-the-core-binaries)); compact batch mode (`HandlerBatch`) is the compact binaries'. `mcp-abap-adt` serves these and more: [all tools](AVAILABLE_TOOLS.md).
+Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there — taken from `fullReadOnlyToolSet`, the set the read-only binaries use. `mcp-abap-adt-http-ro` serves them without `ListLeftoverSessions` and `LogoffLeftoverSession`, which are stdio's only, with what its [Streamable HTTP section](#streamable-http-binaries) adds. They are the tools of `mcp-abap-adt` under `--set ro`. Nothing here creates, changes, activates, deletes or transports a development object; the class, program and unit-test runs, profiling and the debugger are here, and what a program writes when it runs is the program's, under the SAP user's authorizations. The leftover-session logoff only tells SAP to end a session, and SAP frees its locks. No resume tool; the background-run tools serve the long tools called with `background: true`; without it a long tool answers its result in the call. The read envelopes are served here (`CreateReadEnvelope`, `ExecuteReadEnvelope`, `DiscardReadEnvelope`, `ListReadEnvelopes`, [BATCH_MODE.md](BATCH_MODE.md#envelopes-in-the-core-binaries)); compact batch mode (`HandlerBatch`) is the compact binaries'. `mcp-abap-adt` serves these and more: [all tools](AVAILABLE_TOOLS.md).
 
 - Level: Read-Only
-- Total tools: 159
+- Total tools: 199
 
 ## Structured answers
 
@@ -99,9 +99,39 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
   - [Ddlx](#read-only-ddlx)
     - [CheckMetadataExtension](#checkmetadataextension-read-only-ddlx)
   - [Debugger](#read-only-debugger)
+    - [DebugStartListener](#debugstartlistener-read-only-debugger)
+    - [DebugTakeOverListener](#debugtakeoverlistener-read-only-debugger)
+    - [DebugWait](#debugwait-read-only-debugger)
+    - [DebugSetBreakpoints](#debugsetbreakpoints-read-only-debugger)
+    - [DebugDeleteBreakpoint](#debugdeletebreakpoint-read-only-debugger)
+    - [DebugListBreakpoints](#debuglistbreakpoints-read-only-debugger)
+    - [DebugGetStack](#debuggetstack-read-only-debugger)
+    - [DebugSetStackPosition](#debugsetstackposition-read-only-debugger)
+    - [DebugGetVariables](#debuggetvariables-read-only-debugger)
+    - [DebugSetVariable](#debugsetvariable-read-only-debugger)
+    - [DebugStep](#debugstep-read-only-debugger)
+    - [DebugStepToLine](#debugsteptoline-read-only-debugger)
+    - [DebugTerminate](#debugterminate-read-only-debugger)
+    - [DebugSetSettings](#debugsetsettings-read-only-debugger)
+    - [DebugCreateWatchpoint](#debugcreatewatchpoint-read-only-debugger)
+    - [DebugListWatchpoints](#debuglistwatchpoints-read-only-debugger)
+    - [DebugDeleteWatchpoint](#debugdeletewatchpoint-read-only-debugger)
+    - [DebugGetMemorySizes](#debuggetmemorysizes-read-only-debugger)
+    - [DebugCreateMemorySnapshot](#debugcreatememorysnapshot-read-only-debugger)
+    - [DebugStop](#debugstop-read-only-debugger)
+    - [AmdpDebugStart](#amdpdebugstart-read-only-debugger)
+    - [AmdpDebugSetBreakpoints](#amdpdebugsetbreakpoints-read-only-debugger)
+    - [AmdpDebugWait](#amdpdebugwait-read-only-debugger)
+    - [AmdpDebugStep](#amdpdebugstep-read-only-debugger)
+    - [AmdpDebugGetTable](#amdpdebuggettable-read-only-debugger)
+    - [AmdpDebugCancel](#amdpdebugcancel-read-only-debugger)
+    - [AmdpDebugStop](#amdpdebugstop-read-only-debugger)
     - [MemorySnapshotList](#memorysnapshotlist-read-only-debugger)
     - [MemorySnapshotGet](#memorysnapshotget-read-only-debugger)
     - [MemorySnapshotDelta](#memorysnapshotdelta-read-only-debugger)
+    - [DebugBatchBegin](#debugbatchbegin-read-only-debugger)
+    - [DebugBatchEnd](#debugbatchend-read-only-debugger)
+    - [DebugBatchAnswers](#debugbatchanswers-read-only-debugger)
   - [Domain](#read-only-domain)
     - [GetDomain](#getdomain-read-only-domain)
     - [CheckDomain](#checkdomain-read-only-domain)
@@ -129,6 +159,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
     - [CheckInterface](#checkinterface-read-only-interface)
   - [Leftover Session](#read-only-leftover-session)
     - [ListLeftoverSessions](#listleftoversessions-read-only-leftover-session)
+    - [LogoffLeftoverSession](#logoffleftoversession-read-only-leftover-session)
   - [Message Class](#read-only-message-class)
     - [GetMessageClass](#getmessageclass-read-only-message-class)
     - [GetMessageClassMessage](#getmessageclassmessage-read-only-message-class)
@@ -202,6 +233,9 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
     - [GetPackageTree](#getpackagetree-read-only-system)
     - [GetSqlQuery](#getsqlquery-read-only-system)
     - [SearchSource](#searchsource-read-only-system)
+    - [RuntimeCreateProfilerTraceParameters](#runtimecreateprofilertraceparameters-read-only-system)
+    - [RuntimeRunClass](#runtimerunclass-read-only-system)
+    - [RuntimeRunProgram](#runtimerunprogram-read-only-system)
   - [Table](#read-only-table)
     - [GetTableSettings](#gettablesettings-read-only-table)
     - [GetTable](#gettable-read-only-table)
@@ -221,6 +255,12 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
     - [GetTypeGroup](#gettypegroup-read-only-type-group)
   - [Unit Test](#read-only-unit-test)
     - [GetUnitTestResult](#getunittestresult-read-only-unit-test)
+    - [RunUnitTest](#rununittest-read-only-unit-test)
+    - [RunCdsUnitTest](#runcdsunittest-read-only-unit-test)
+    - [RunProgramUnitTest](#runprogramunittest-read-only-unit-test)
+    - [RunFunctionGroupUnitTest](#runfunctiongroupunittest-read-only-unit-test)
+    - [RunFunctionModuleUnitTest](#runfunctionmoduleunittest-read-only-unit-test)
+    - [RunAbapUnit](#runabapunit-read-only-unit-test)
 - [Streamable HTTP Binaries](#streamable-http-binaries)
   - [SessionOpen](#sessionopen-streamable-http)
   - [SessionClose](#sessionclose-streamable-http)
@@ -1121,6 +1161,369 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 <a id="read-only-debugger"></a>
 ### Read-Only / Debugger
 
+<a id="debugstartlistener-read-only-debugger"></a>
+#### DebugStartListener (Read-Only / Debugger)
+**Description:** [debug] Starts an ABAP debug session: arms breakpoints, listens for a debuggee and attaches the first one caught.
+
+**Source:** `src/handlers/debugger/debug/handleDebugStartListener.ts`
+
+**Parameters:**
+- `breakpoints` (array, required) - Breakpoints, at least one breakpoint: a line, an exception class, an ABAP statement or a message; a line breakpoint may carry a condition. Its breakpoints are one set, shared by every IDE of the same SAP user (in user mode, debugging the same request user; in terminal mode, whatever its ids), and each change rewrites that set as a whole.
+- `debugging_mode` (string, optional, one of: `user`, `terminal`) - user (when omitted) catches the requests of the request user; terminal catches the requests that carry this debug session's ids and needs no configuration: the run it starts carries them, so without run it catches only requests carrying the same ids.
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `request_user` (string, optional) - User mode: the SAP user whose requests are caught; the connected user when omitted. Debugging another user's requests needs the debug authorization for that user. Not taken in terminal mode.
+- `run` (object, optional) - A class (as a console application) or a report started in the background once listening; its outcome is reported as the end of the session.
+- `settings` (object, optional) - Debugger settings, applied after each attach; a field left out keeps its value.
+
+---
+
+<a id="debugtakeoverlistener-read-only-debugger"></a>
+#### DebugTakeOverListener (Read-Only / Debugger)
+**Description:** [debug] Takes the ABAP debugging of a user over from another debugger: arms breakpoints, listens for a debuggee and attaches the first one caught.
+
+**Source:** `src/handlers/debugger/debug/handleDebugTakeOverListener.ts`
+
+**Parameters:**
+- `breakpoints` (array, required) - Breakpoints, at least one breakpoint: a line, an exception class, an ABAP statement or a message; a line breakpoint may carry a condition. Its breakpoints are one set, shared by every IDE of the same SAP user (in user mode, debugging the same request user; in terminal mode, whatever its ids), and each change rewrites that set as a whole.
+- `debugging_mode` (string, optional, one of: `user`, `terminal`) - user (when omitted) catches the requests of the request user; terminal catches the requests that carry this debug session's ids and needs no configuration: the run it starts carries them, so without run it catches only requests carrying the same ids.
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `request_user` (string, optional) - User mode: the SAP user whose requests are caught; the connected user when omitted. Debugging another user's requests needs the debug authorization for that user. Not taken in terminal mode.
+- `run` (object, optional) - A class (as a console application) or a report started in the background once listening; its outcome is reported as the end of the session.
+- `settings` (object, optional) - Debugger settings, applied after each attach; a field left out keeps its value.
+
+---
+
+<a id="debugwait-read-only-debugger"></a>
+#### DebugWait (Read-Only / Debugger)
+**Description:** [read-only] Waits for the next stop or end of an ABAP debug session, up to the seconds asked, and tells its state.
+
+**Source:** `src/handlers/debugger/debug/handleDebugWait.ts`
+
+**Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `hold_seconds` (number, optional (default: 10)) - Longest wait for a change, at most 30 seconds.
+- `state_handle` (string, required) - Opaque handle identifying the server-held state this operation works on.
+
+---
+
+<a id="debugsetbreakpoints-read-only-debugger"></a>
+#### DebugSetBreakpoints (Read-Only / Debugger)
+**Description:** [debug] Sets breakpoints in an ABAP debug session: at a source position, optionally conditional, on an exception class, an ABAP statement or a message.
+
+**Source:** `src/handlers/debugger/debug/handleDebugSetBreakpoints.ts`
+
+**Parameters:**
+- `breakpoints` (array, required) - Breakpoints: a line, an exception class, an ABAP statement or a message; a line breakpoint may carry a condition. Its breakpoints are one set, shared by every IDE of the same SAP user (in user mode, debugging the same request user; in terminal mode, whatever its ids), and each change rewrites that set as a whole.
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `state_handle` (string, required) - Opaque handle identifying the server-held state this operation works on.
+
+---
+
+<a id="debugdeletebreakpoint-read-only-debugger"></a>
+#### DebugDeleteBreakpoint (Read-Only / Debugger)
+**Description:** [debug] Deletes one breakpoint of an ABAP debug session by its id, the rest staying armed.
+
+**Source:** `src/handlers/debugger/debug/handleDebugDeleteBreakpoint.ts`
+
+**Parameters:**
+- `breakpoint_id` (string, required) - Breakpoint id.
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `state_handle` (string, required) - Opaque handle identifying the server-held state this operation works on.
+
+---
+
+<a id="debuglistbreakpoints-read-only-debugger"></a>
+#### DebugListBreakpoints (Read-Only / Debugger)
+**Description:** [read-only] Lists the breakpoints an ABAP debug session armed.
+
+**Source:** `src/handlers/debugger/debug/handleDebugListBreakpoints.ts`
+
+**Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `state_handle` (string, required) - Opaque handle identifying the server-held state this operation works on.
+
+---
+
+<a id="debuggetstack-read-only-debugger"></a>
+#### DebugGetStack (Read-Only / Debugger)
+**Description:** [read-only] Reads the call stack of the stopped ABAP debuggee, each frame with its ADT object address and its place in the source.
+
+**Source:** `src/handlers/debugger/debug/handleDebugGetStack.ts`
+
+**Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `state_handle` (string, required) - Opaque handle identifying the server-held state this operation works on.
+
+---
+
+<a id="debugsetstackposition-read-only-debugger"></a>
+#### DebugSetStackPosition (Read-Only / Debugger)
+**Description:** [debug] Sets the stack frame of a stopped debuggee whose variables are then shown, execution going on from the same point.
+
+**Source:** `src/handlers/debugger/debug/handleDebugSetStackPosition.ts`
+
+**Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `position` (integer, required) - Frame position as the stack numbers it; the stopped frame has the highest position.
+- `state_handle` (string, required) - Opaque handle identifying the server-held state this operation works on.
+
+---
+
+<a id="debuggetvariables-read-only-debugger"></a>
+#### DebugGetVariables (Read-Only / Debugger)
+**Description:** [read-only] Reads variables of the stopped ABAP debuggee by name, or the members of parent variables.
+
+**Source:** `src/handlers/debugger/debug/handleDebugGetVariables.ts`
+
+**Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `names` (array, optional) - Variables by name; a path reads a component or a table row.
+- `parents` (array, optional) - Instead of names: members of these scopes, objects or tables.
+- `state_handle` (string, required) - Opaque handle identifying the server-held state this operation works on.
+
+---
+
+<a id="debugsetvariable-read-only-debugger"></a>
+#### DebugSetVariable (Read-Only / Debugger)
+**Description:** [debug] Sets the value of a variable of the stopped ABAP debuggee.
+
+**Source:** `src/handlers/debugger/debug/handleDebugSetVariable.ts`
+
+**Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `name` (string, required) - Variable to set; a path reaches a component.
+- `state_handle` (string, required) - Opaque handle identifying the server-held state this operation works on.
+- `value` (string, required) - New value; converted to the type by the system.
+
+---
+
+<a id="debugstep-read-only-debugger"></a>
+#### DebugStep (Read-Only / Debugger)
+**Description:** [debug] Steps the stopped ABAP debuggee into a call, over it, out of it or on to the next stop, or leaves it running by detaching or freeing the debugger.
+
+**Source:** `src/handlers/debugger/debug/handleDebugStep.ts`
+
+**Parameters:**
+- `action` (string, required, one of: `into`, `over`, `return`, `continue`, `detach`, `release_debugger`) - into enters the call, over runs it, return leaves the current one, continue runs to the next stop; detach lets the program run on, the listener and the breakpoints kept; release_debugger frees the debugger and the program runs on. detach and release_debugger apply to ABAP only.
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `state_handle` (string, required) - Opaque handle identifying the server-held state this operation works on.
+
+---
+
+<a id="debugsteptoline-read-only-debugger"></a>
+#### DebugStepToLine (Read-Only / Debugger)
+**Description:** [debug] Steps the stopped ABAP debuggee to a source position, running or jumping there.
+
+**Source:** `src/handlers/debugger/debug/handleDebugStepToLine.ts`
+
+**Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `include` (string, optional) - For a class: definitions, implementations, macros or testclasses; the main source when omitted.
+- `line` (integer, required) - For a line: the line in the object source.
+- `mode` (string, required, one of: `run`, `jump`) - run executes up to the line; jump moves there without executing what lies between.
+- `object_name` (string, required) - For a line: the object holding it.
+- `object_type` (string, required) - For a line: CLAS, PROG, INCL or FUNC.
+- `parent_name` (string, optional) - For a function module: its function group.
+- `state_handle` (string, required) - Opaque handle identifying the server-held state this operation works on.
+
+---
+
+<a id="debugterminate-read-only-debugger"></a>
+#### DebugTerminate (Read-Only / Debugger)
+**Description:** [debug] Terminates the stopped ABAP debuggee and its program (PROG) where it stands.
+
+**Source:** `src/handlers/debugger/debug/handleDebugTerminate.ts`
+
+**Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `state_handle` (string, required) - Opaque handle identifying the server-held state this operation works on.
+
+---
+
+<a id="debugsetsettings-read-only-debugger"></a>
+#### DebugSetSettings (Read-Only / Debugger)
+**Description:** [debug] Sets the debugger settings of an ABAP debug session at its current stop, applied again after each later attach.
+
+**Source:** `src/handlers/debugger/debug/handleDebugSetSettings.ts`
+
+**Parameters:**
+- `background_rfc` (boolean, optional) - Debugs background RFC calls.
+- `create_exception_object` (boolean, optional) - Creates the exception object even where a CATCH does not ask for it.
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `shared_object_debugging` (boolean, optional) - Debugs shared objects.
+- `state_handle` (string, required) - Opaque handle identifying the server-held state this operation works on.
+- `system_debugging` (boolean, optional) - Steps into system programs and stops at breakpoints there.
+- `update_debugging` (boolean, optional) - Debugs update tasks.
+
+---
+
+<a id="debugcreatewatchpoint-read-only-debugger"></a>
+#### DebugCreateWatchpoint (Read-Only / Debugger)
+**Description:** [debug] Creates a watchpoint on a variable of the stopped ABAP debuggee, stopping it when the variable changes, under a condition when one is set.
+
+**Source:** `src/handlers/debugger/debug/handleDebugCreateWatchpoint.ts`
+
+**Parameters:**
+- `condition` (string, optional) - Stops only when this ABAP condition holds.
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `name` (string, required) - Variable to watch; a path reaches a component.
+- `state_handle` (string, required) - Opaque handle identifying the server-held state this operation works on.
+
+---
+
+<a id="debuglistwatchpoints-read-only-debugger"></a>
+#### DebugListWatchpoints (Read-Only / Debugger)
+**Description:** [read-only] Lists the watchpoints of the stopped ABAP debuggee.
+
+**Source:** `src/handlers/debugger/debug/handleDebugListWatchpoints.ts`
+
+**Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `state_handle` (string, required) - Opaque handle identifying the server-held state this operation works on.
+
+---
+
+<a id="debugdeletewatchpoint-read-only-debugger"></a>
+#### DebugDeleteWatchpoint (Read-Only / Debugger)
+**Description:** [debug] Deletes a watchpoint of the stopped ABAP debuggee by its id.
+
+**Source:** `src/handlers/debugger/debug/handleDebugDeleteWatchpoint.ts`
+
+**Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `state_handle` (string, required) - Opaque handle identifying the server-held state this operation works on.
+- `watchpoint_id` (string, required) - Watchpoint id.
+
+---
+
+<a id="debuggetmemorysizes-read-only-debugger"></a>
+#### DebugGetMemorySizes (Read-Only / Debugger)
+**Description:** [read-only] Reads how much memory the stopped ABAP debuggee uses.
+
+**Source:** `src/handlers/debugger/debug/handleDebugGetMemorySizes.ts`
+
+**Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `state_handle` (string, required) - Opaque handle identifying the server-held state this operation works on.
+
+---
+
+<a id="debugcreatememorysnapshot-read-only-debugger"></a>
+#### DebugCreateMemorySnapshot (Read-Only / Debugger)
+**Description:** [debug] Creates a memory snapshot of the stopped ABAP debuggee.
+
+**Source:** `src/handlers/debugger/debug/handleDebugCreateMemorySnapshot.ts`
+
+**Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `state_handle` (string, required) - Opaque handle identifying the server-held state this operation works on.
+
+---
+
+<a id="debugstop-read-only-debugger"></a>
+#### DebugStop (Read-Only / Debugger)
+**Description:** [debug] Stops a debug session, ABAP and AMDP: releases a stopped debuggee, removes the breakpoints, stops listening and closes its connections.
+
+**Source:** `src/handlers/debugger/debug/handleDebugStop.ts`
+
+**Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `state_handle` (string, required) - Opaque handle identifying the server-held state this operation works on.
+
+---
+
+<a id="amdpdebugstart-read-only-debugger"></a>
+#### AmdpDebugStart (Read-Only / Debugger)
+**Description:** [debug] Starts an AMDP debug session of the connected SAP user with breakpoints in SQLScript methods, starting a background run once they are confirmed.
+
+**Source:** `src/handlers/debugger/debug/handleAmdpDebugStart.ts`
+
+**Parameters:**
+- `breakpoints` (array, required) - Lines in SQLScript methods of a class. Catches every request of the connected SAP user, from this server and from anywhere else.
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `run` (object, optional) - A class (as a console application) or a report started in the background once listening; its outcome is reported as the end of the session.
+- `stop_existing` (boolean, optional (default: false)) - Ends an AMDP debug session of this user left behind.
+
+---
+
+<a id="amdpdebugsetbreakpoints-read-only-debugger"></a>
+#### AmdpDebugSetBreakpoints (Read-Only / Debugger)
+**Description:** [debug] Sets the AMDP breakpoints of a debug session to the set asked, as the system confirms them.
+
+**Source:** `src/handlers/debugger/debug/handleAmdpDebugSetBreakpoints.ts`
+
+**Parameters:**
+- `breakpoints` (array, required) - Lines in SQLScript methods of a class. Catches every request of the connected SAP user, from this server and from anywhere else.
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `state_handle` (string, required) - Opaque handle identifying the server-held state this operation works on.
+
+---
+
+<a id="amdpdebugwait-read-only-debugger"></a>
+#### AmdpDebugWait (Read-Only / Debugger)
+**Description:** [read-only] Waits for the AMDP events of a debug session, up to the seconds asked.
+
+**Source:** `src/handlers/debugger/debug/handleAmdpDebugWait.ts`
+
+**Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `hold_seconds` (number, optional (default: 10)) - Longest wait for a change, at most 30 seconds.
+- `state_handle` (string, required) - Opaque handle identifying the server-held state this operation works on.
+
+---
+
+<a id="amdpdebugstep-read-only-debugger"></a>
+#### AmdpDebugStep (Read-Only / Debugger)
+**Description:** [debug] Steps the stopped AMDP debuggee over a statement or on to the next stop.
+
+**Source:** `src/handlers/debugger/debug/handleAmdpDebugStep.ts`
+
+**Parameters:**
+- `action` (string, required, one of: `over`, `continue`) - over runs the current statement, continue runs to the next stop.
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `state_handle` (string, required) - Opaque handle identifying the server-held state this operation works on.
+
+---
+
+<a id="amdpdebuggettable-read-only-debugger"></a>
+#### AmdpDebugGetTable (Read-Only / Debugger)
+**Description:** [read-only] Reads the records of a table (TABL) variable at the AMDP stop, up to the number asked, through a SELECT over it when one is set.
+
+**Source:** `src/handlers/debugger/debug/handleAmdpDebugGetTable.ts`
+
+**Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `query` (string, optional) - A SELECT over the variable.
+- `row_number` (integer, required) - How many records SAP answers, at least 1; SAP requires it.
+- `state_handle` (string, required) - Opaque handle identifying the server-held state this operation works on.
+- `variable` (string, required) - The table variable to read.
+
+---
+
+<a id="amdpdebugcancel-read-only-debugger"></a>
+#### AmdpDebugCancel (Read-Only / Debugger)
+**Description:** [debug] Cancels the execution of the stopped AMDP debuggee.
+
+**Source:** `src/handlers/debugger/debug/handleAmdpDebugCancel.ts`
+
+**Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `state_handle` (string, required) - Opaque handle identifying the server-held state this operation works on.
+
+---
+
+<a id="amdpdebugstop-read-only-debugger"></a>
+#### AmdpDebugStop (Read-Only / Debugger)
+**Description:** [debug] Stops the AMDP part of a debug session, releasing a suspended debuggee first.
+
+**Source:** `src/handlers/debugger/debug/handleAmdpDebugStop.ts`
+
+**Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `state_handle` (string, required) - Opaque handle identifying the server-held state this operation works on.
+
+---
+
 <a id="memorysnapshotlist-read-only-debugger"></a>
 #### MemorySnapshotList (Read-Only / Debugger)
 **Description:** [read-only] Lists the memory snapshots the system holds, of one user when asked.
@@ -1161,6 +1564,40 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `max_objects` (integer, required) - Most objects in a ranking, children or references answer, required; SAP requires a count for these views.
 - `to_id` (string, required) - Snapshot id to compare to.
 - `view` (string, optional (default: overview), one of: `overview`, `ranking`, `children`, `references`) - overview: memory by kind; ranking: the largest objects; children: what an object holds; references: what holds an object.
+
+---
+
+<a id="debugbatchbegin-read-only-debugger"></a>
+#### DebugBatchBegin (Read-Only / Debugger)
+**Description:** [read-only] Starts recording the debugger calls at the stopped ABAP debuggee or at the AMDP break, each under the next number, to send them together. Over Streamable HTTP it runs inside a long session, and the state_handle it gives (the state_handle of that session) goes with every later call: send it as the state_handle argument of every call (or in the x-mcp-state-handle header).
+
+**Source:** `src/handlers/debugger/debug/handleDebugBatchBegin.ts`
+
+**Parameters:**
+- None
+
+---
+
+<a id="debugbatchend-read-only-debugger"></a>
+#### DebugBatchEnd (Read-Only / Debugger)
+**Description:** [debug] Ends the recording of debugger calls, sending them together on the session they were recorded on, and splits SAP's answer by call.
+
+**Source:** `src/handlers/debugger/debug/handleDebugBatchEnd.ts`
+
+**Parameters:**
+- None
+
+---
+
+<a id="debugbatchanswers-read-only-debugger"></a>
+#### DebugBatchAnswers (Read-Only / Debugger)
+**Description:** [read-only] Reads the outcome of each recorded debugger call of the last sending, by its number.
+
+**Source:** `src/handlers/debugger/debug/handleDebugBatchAnswers.ts`
+
+**Parameters:**
+- `number` (integer, optional) - One batch number to read (an integer of at least 1); give this or numbers, not both.
+- `numbers` (array, optional) - Several batch numbers to read, answered in the order given; give this or number, not both.
 
 ---
 
@@ -1458,6 +1895,17 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 ---
 
+<a id="logoffleftoversession-read-only-leftover-session"></a>
+#### LogoffLeftoverSession (Read-Only / Leftover Session)
+**Description:** Logs off a leftover SAP session by its handle, releasing every lock it holds and deleting its record.
+
+**Source:** `src/handlers/leftover_session/session/handleLogoffLeftoverSession.ts`
+
+**Parameters:**
+- `handle` (string, required) - The handle of a leftover session, as the list of leftover sessions answers it.
+
+---
+
 <a id="read-only-message-class"></a>
 ### Read-Only / Message Class
 
@@ -1647,7 +2095,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="runscript-read-only-script-run"></a>
 #### RunScript (Read-Only / Script Run)
-**Description:** [read-only] Runs JavaScript in QuickJS with access to the session's MCP tools, including resource tools when available. In the program, mcp.call(name, args) calls a tool and resolves to its result; every tool of the session is callable but the session-bound ones (long and leftover sessions, batch mode, recorded reads, the debugger batch), the background-run tools and the script tools, except that the program may start a script and wait for it, down to the server's nesting depth. Where the resource tools are available, a program that may run again is better saved once as a script and run by its uri as script_uri than sent again through the context; args carry what changes between runs. A call that waits ends with the run. The client's per-tool time limit bounds that wait, and a call cut by it stops its run; work larger than that limit is split into runs (by root, package or objects) that each fit. Where the client asks for background tasks, a run started with wait absent or true comes back as a task the client follows, and the client is given the run's result when it ends, which is the way to wait for it; otherwise the call waits.
+**Description:** Runs JavaScript in QuickJS with access to the session's MCP tools, including resource tools when available. In the program, mcp.call(name, args) calls a tool and resolves to its result; every tool of the session is callable but the session-bound ones (long and leftover sessions, batch mode, recorded reads, the debugger batch), the background-run tools and the script tools, except that the program may start a script and wait for it, down to the server's nesting depth. Where the resource tools are available, a program that may run again is better saved once as a script and run by its uri as script_uri than sent again through the context; args carry what changes between runs. A call that waits ends with the run. The client's per-tool time limit bounds that wait, and a call cut by it stops its run; work larger than that limit is split into runs (by root, package or objects) that each fit. Where the client asks for background tasks, a run started with wait absent or true comes back as a task the client follows, and the client is given the run's result when it ends, which is the way to wait for it; otherwise the call waits.
 
 **Source:** `src/handlers/script_run/handleRunScript.ts`
 
@@ -1663,7 +2111,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="runscripts-read-only-script-run"></a>
 #### RunScripts (Read-Only / Script Run)
-**Description:** [read-only] Runs several JavaScript programs in QuickJS in parallel, each with its own sessions of the MCP tools, until all have ended. In the program, mcp.call(name, args) calls a tool and resolves to its result; every tool of the session is callable but the session-bound ones (long and leftover sessions, batch mode, recorded reads, the debugger batch), the background-run tools and the script tools, except that the program may start a script and wait for it, down to the server's nesting depth. Where the resource tools are available, a program that may run again is better saved once as a script and run by its uri as script_uri than sent again through the context; args carry what changes between runs. A call that waits ends with the run. The client's per-tool time limit bounds that wait, and a call cut by it stops its run; work larger than that limit is split into runs (by root, package or objects) that each fit.
+**Description:** Runs several JavaScript programs in QuickJS in parallel, each with its own sessions of the MCP tools, until all have ended. In the program, mcp.call(name, args) calls a tool and resolves to its result; every tool of the session is callable but the session-bound ones (long and leftover sessions, batch mode, recorded reads, the debugger batch), the background-run tools and the script tools, except that the program may start a script and wait for it, down to the server's nesting depth. Where the resource tools are available, a program that may run again is better saved once as a script and run by its uri as script_uri than sent again through the context; args carry what changes between runs. A call that waits ends with the run. The client's per-tool time limit bounds that wait, and a call cut by it stops its run; work larger than that limit is split into runs (by root, package or objects) that each fit.
 
 **Source:** `src/handlers/script_run/handleRunScripts.ts`
 
@@ -2441,6 +2889,84 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 ---
 
+<a id="runtimecreateprofilertraceparameters-read-only-system"></a>
+#### RuntimeCreateProfilerTraceParameters (Read-Only / System)
+**Description:** Creates the parameters of an ABAP profiler trace, scheduling it for a later profiled run of a class (CLAS) or a report (PROG).
+
+**Source:** `src/handlers/system/high/handleRuntimeCreateProfilerTraceParameters.ts`
+
+**Parameters:**
+- `aggregate` (boolean, optional)
+- `all_db_events` (boolean, optional)
+- `all_dynpro_events` (boolean, optional)
+- `all_internal_table_events` (boolean, optional)
+- `all_misc_abap_statements` (boolean, optional)
+- `all_procedural_units` (boolean, optional)
+- `all_system_kernel_events` (boolean, optional)
+- `amdp_trace` (boolean, optional)
+- `description` (string, required) - Human-readable trace description.
+- `explicit_on_off` (boolean, optional)
+- `max_size_for_trace_file` (number, optional)
+- `max_time_for_tracing` (number, optional)
+- `sql_trace` (boolean, optional)
+- `with_rfc_tracing` (boolean, optional)
+
+---
+
+<a id="runtimerunclass-read-only-system"></a>
+#### RuntimeRunClass (Read-Only / System)
+**Description:** Runs an ABAP class (CLAS) implementing if_oo_adt_classrun and gives its console output, under the ABAP profiler when asked.
+
+**Source:** `src/handlers/system/high/handleRuntimeRunClass.ts`
+
+**Parameters:**
+- `aggregate` (boolean, optional)
+- `all_db_events` (boolean, optional)
+- `all_dynpro_events` (boolean, optional)
+- `all_internal_table_events` (boolean, optional)
+- `all_misc_abap_statements` (boolean, optional)
+- `all_procedural_units` (boolean, optional)
+- `all_system_kernel_events` (boolean, optional)
+- `amdp_trace` (boolean, optional)
+- `background` (boolean, optional) - When true, the run goes on in the background on an ABAP session of its own and the call answers at once with a run_handle; read its answer later with GetBackgroundRun, and remove it with DiscardBackgroundRun. A started run cannot be stopped. No default: without it the call waits for the run to end. Over Streamable HTTP true needs the state_handle of a long session.
+- `class_name` (string, required) - ABAP class name to execute.
+- `description` (string, optional) - Profiler trace description (only used when profile=true).
+- `explicit_on_off` (boolean, optional)
+- `max_size_for_trace_file` (number, optional)
+- `max_time_for_tracing` (number, optional)
+- `profile` (boolean, optional) - When true, schedules a profiler trace and runs the class under it; the answer carries profiler_id (the scheduled trace parameters) and object_name (the name SAP gives the run's trace entries). SAP writes the trace after the run, and a trace entry carries no profiler id: the run's trace is the newest entry of RuntimeListProfilerTraceFiles for that object_name and your user that appeared after this call. Another run of the same class by the same user in between cannot be told apart. Read the trace with RuntimeGetProfilerTraceData or RuntimeAnalyzeProfilerTrace. No timestamp is answered. Default false.
+- `sql_trace` (boolean, optional)
+- `with_rfc_tracing` (boolean, optional)
+
+---
+
+<a id="runtimerunprogram-read-only-system"></a>
+#### RuntimeRunProgram (Read-Only / System)
+**Description:** Runs an ABAP report (PROG) and gives its output, under the ABAP profiler when asked.
+
+**Source:** `src/handlers/system/high/handleRuntimeRunProgram.ts`
+
+**Parameters:**
+- `aggregate` (boolean, optional)
+- `all_db_events` (boolean, optional)
+- `all_dynpro_events` (boolean, optional)
+- `all_internal_table_events` (boolean, optional)
+- `all_misc_abap_statements` (boolean, optional)
+- `all_procedural_units` (boolean, optional)
+- `all_system_kernel_events` (boolean, optional)
+- `amdp_trace` (boolean, optional)
+- `background` (boolean, optional) - When true, the run goes on in the background on an ABAP session of its own and the call answers at once with a run_handle; read its answer later with GetBackgroundRun, and remove it with DiscardBackgroundRun. A started run cannot be stopped. No default: without it the call waits for the run to end. Over Streamable HTTP true needs the state_handle of a long session.
+- `description` (string, optional) - Profiler trace description (only used when profile=true).
+- `explicit_on_off` (boolean, optional)
+- `max_size_for_trace_file` (number, optional)
+- `max_time_for_tracing` (number, optional)
+- `profile` (boolean, optional) - When true, run with the profiler. Default false. Trace must be located afterwards via RuntimeListProfilerTraceFiles — program execution does not return traceId synchronously.
+- `program_name` (string, required) - ABAP program name to execute.
+- `sql_trace` (boolean, optional)
+- `with_rfc_tracing` (boolean, optional)
+
+---
+
 <a id="read-only-table"></a>
 ### Read-Only / Table
 
@@ -2668,10 +3194,110 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 ---
 
+<a id="rununittest-read-only-unit-test"></a>
+#### RunUnitTest (Read-Only / Unit Test)
+**Description:** Runs the ABAP Unit tests of an ABAP class (CLAS), waiting for the result or giving the run's id at once.
+
+**Source:** `src/handlers/unit_test/high/handleRunUnitTest.ts`
+
+**Prompt:** the `unit_test` prompt asks the model to call this tool ([PROMPTS.md](PROMPTS.md)).
+
+**Parameters:**
+- `class_name` (string, required) - Class whose tests run.
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `runner` (string, optional (default: async), one of: `async`, `sync`) - async (default): starts the run; wait decides whether the call returns the result once the run finished or the run_id right after the start; suited to long suites. sync: one request that returns the finished result, called with wait left out.
+- `scope` (object, optional) - Which tests the run covers, sent with either runner. Foreign tests are test classes linked to the object by an ABAP Doc @testing relation (a function module's tests are often linked so). With runner sync they execute only with foreign_tests true: with the defaults (foreign_tests false, add_foreign_tests_as_preview true) SAP lists them as a preview, unexecuted. Runner async executes them with the defaults as well.
+- `wait` (boolean, optional) - true (default): the call reads the run's status at once, and a run SAP answers running again by long polling, SAP holding each read until the run finishes, and returns the result of a run SAP answers finished, the call lasting as long as the run; a run SAP reports unstarted is read again by long polling, and a run that long-polled read reports unstarted returns the run_id and that status, and any other status is an error stating what SAP answered. false: the call answers the run_id right after the start, and the run's status and result are read by run_id. A long run under a client with a request time limit is started with false.
+
+---
+
+<a id="runcdsunittest-read-only-unit-test"></a>
+#### RunCdsUnitTest (Read-Only / Unit Test)
+**Description:** Runs the ABAP Unit tests of a CDS view (DDLS) test class, waiting for the result or giving the run's id at once.
+
+**Source:** `src/handlers/unit_test/high/handleRunCdsUnitTest.ts`
+
+**Parameters:**
+- `class_name` (string, required) - Test class of the CDS view.
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `wait` (boolean, optional) - true (default): the call reads the run's status at once, and a run SAP answers running again by long polling, SAP holding each read until the run finishes, and returns the result of a run SAP answers finished, the call lasting as long as the run; a run SAP reports unstarted is read again by long polling, and a run that long-polled read reports unstarted returns the run_id and that status, and any other status is an error stating what SAP answered. false: the call answers the run_id right after the start, and the run's status and result are read by run_id. A long run under a client with a request time limit is started with false.
+
+---
+
+<a id="runprogramunittest-read-only-unit-test"></a>
+#### RunProgramUnitTest (Read-Only / Unit Test)
+**Description:** Runs the ABAP Unit tests of an ABAP report (PROG), waiting for the result or giving the run's id at once.
+
+**Source:** `src/handlers/unit_test/high/handleRunProgramUnitTest.ts`
+
+**Prompt:** the `unit_test` prompt asks the model to call this tool ([PROMPTS.md](PROMPTS.md)).
+
+**Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `program_name` (string, required) - Report whose tests run.
+- `runner` (string, optional (default: async), one of: `async`, `sync`) - async (default): starts the run; wait decides whether the call returns the result once the run finished or the run_id right after the start; suited to long suites. sync: one request that returns the finished result, called with wait left out.
+- `scope` (object, optional) - Which tests the run covers, sent with either runner. Foreign tests are test classes linked to the object by an ABAP Doc @testing relation (a function module's tests are often linked so). With runner sync they execute only with foreign_tests true: with the defaults (foreign_tests false, add_foreign_tests_as_preview true) SAP lists them as a preview, unexecuted. Runner async executes them with the defaults as well.
+- `wait` (boolean, optional) - true (default): the call reads the run's status at once, and a run SAP answers running again by long polling, SAP holding each read until the run finishes, and returns the result of a run SAP answers finished, the call lasting as long as the run; a run SAP reports unstarted is read again by long polling, and a run that long-polled read reports unstarted returns the run_id and that status, and any other status is an error stating what SAP answered. false: the call answers the run_id right after the start, and the run's status and result are read by run_id. A long run under a client with a request time limit is started with false.
+
+---
+
+<a id="runfunctiongroupunittest-read-only-unit-test"></a>
+#### RunFunctionGroupUnitTest (Read-Only / Unit Test)
+**Description:** Runs every ABAP Unit test of a function group (FUGR), waiting for the result or giving the run's id at once.
+
+**Source:** `src/handlers/unit_test/high/handleRunFunctionGroupUnitTest.ts`
+
+**Prompt:** the `unit_test` prompt asks the model to call this tool ([PROMPTS.md](PROMPTS.md)).
+
+**Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `function_group_name` (string, required) - Function group whose tests run.
+- `runner` (string, optional (default: async), one of: `async`, `sync`) - async (default): starts the run; wait decides whether the call returns the result once the run finished or the run_id right after the start; suited to long suites. sync: one request that returns the finished result, called with wait left out.
+- `scope` (object, optional) - Which tests the run covers, sent with either runner. Foreign tests are test classes linked to the object by an ABAP Doc @testing relation (a function module's tests are often linked so). With runner sync they execute only with foreign_tests true: with the defaults (foreign_tests false, add_foreign_tests_as_preview true) SAP lists them as a preview, unexecuted. Runner async executes them with the defaults as well.
+- `wait` (boolean, optional) - true (default): the call reads the run's status at once, and a run SAP answers running again by long polling, SAP holding each read until the run finishes, and returns the result of a run SAP answers finished, the call lasting as long as the run; a run SAP reports unstarted is read again by long polling, and a run that long-polled read reports unstarted returns the run_id and that status, and any other status is an error stating what SAP answered. false: the call answers the run_id right after the start, and the run's status and result are read by run_id. A long run under a client with a request time limit is started with false.
+
+---
+
+<a id="runfunctionmoduleunittest-read-only-unit-test"></a>
+#### RunFunctionModuleUnitTest (Read-Only / Unit Test)
+**Description:** Runs the ABAP Unit tests of the function group (FUGR) holding a function module (FUGR), waiting for the result or giving the run's id at once.
+
+**Source:** `src/handlers/unit_test/high/handleRunFunctionModuleUnitTest.ts`
+
+**Prompt:** the `unit_test` prompt asks the model to call this tool ([PROMPTS.md](PROMPTS.md)).
+
+**Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `function_group_name` (string, optional) - Function group holding the function module, used by runner sync; without it, the group the repository search names.
+- `function_module_name` (string, required) - Function module whose function group the tests run for.
+- `runner` (string, optional (default: async), one of: `async`, `sync`) - async (default): starts the run; wait decides whether the call returns the result once the run finished or the run_id right after the start; suited to long suites. sync: one request that returns the finished result, called with wait left out.
+- `scope` (object, optional) - Which tests the run covers, sent with either runner. Foreign tests are test classes linked to the object by an ABAP Doc @testing relation (a function module's tests are often linked so). With runner sync they execute only with foreign_tests true: with the defaults (foreign_tests false, add_foreign_tests_as_preview true) SAP lists them as a preview, unexecuted. Runner async executes them with the defaults as well.
+- `wait` (boolean, optional) - true (default): the call reads the run's status at once, and a run SAP answers running again by long polling, SAP holding each read until the run finishes, and returns the result of a run SAP answers finished, the call lasting as long as the run; a run SAP reports unstarted is read again by long polling, and a run that long-polled read reports unstarted returns the run_id and that status, and any other status is an error stating what SAP answered. false: the call answers the run_id right after the start, and the run's status and result are read by run_id. A long run under a client with a request time limit is started with false.
+
+---
+
+<a id="runabapunit-read-only-unit-test"></a>
+#### RunAbapUnit (Read-Only / Unit Test)
+**Description:** Runs the ABAP Unit tests of a class (CLAS), report (PROG), function group (FUGR), function module's group, CDS view (DDLS), package (DEVC), waiting for the result or giving the run's id at once.
+
+**Source:** `src/handlers/unit_test/high/handleRunAbapUnit.ts`
+
+**Prompt:** the `unit_test` prompt asks the model to call this tool ([PROMPTS.md](PROMPTS.md)).
+
+**Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `duration` (object, optional) - Durations the run accepts.
+- `risk_level` (object, optional) - Risk levels the run accepts.
+- `scope` (object, optional) - Which tests the run covers. Assigned tests are test classes linked to the object by an ABAP Doc @testing relation (the tests of a CDS view are such).
+- `target` (object, required) - What the run covers: an object (kind object, name, type) or a package (kind package, name, include_subpackages).
+- `wait` (boolean, optional) - true (default): the call reads the run's status at once, and a run SAP answers running again by long polling, SAP holding each read until the run finishes, and returns the result of a run SAP answers finished, the call lasting as long as the run; a run SAP reports unstarted is read again by long polling, and a run that long-polled read reports unstarted returns the run_id and that status, and any other status is an error stating what SAP answered. false: the call answers the run_id right after the start, and the run's status and result are read by run_id. A long run under a client with a request time limit is started with false.
+
+---
+
 <a id="streamable-http-binaries"></a>
 ## Streamable HTTP Binaries
 
-`mcp-abap-adt-http-ro` (Streamable HTTP) serves the tools of `mcp-abap-adt-ro` without `ListLeftoverSessions`, which are stdio's only, and beside them:
+`mcp-abap-adt-http-ro` (Streamable HTTP) serves the tools of `mcp-abap-adt-ro` without `ListLeftoverSessions`, `LogoffLeftoverSession`, which are stdio's only, and beside them:
 
 - **The `state_handle` argument.** On `mcp-abap-adt-http-ro` (Streamable HTTP) every tool declares one more, optional argument, `state_handle` (string): "The state_handle SessionOpen (compact HandlerSession open) answered: the call runs inside that long session, on the server instance that holds its state. Without it the call runs on a new instance, and a call that would create state (a lock, a batch, a debug session, a read envelope, a resource, a run) is refused." A tool whose own schema declares `state_handle` (the debugger tools) keeps its own declaration, required where it is required. No stdio binary declares it; the parameters listed per tool on this page are the stdio ones, without it.
 - **The long session:** `SessionOpen`, `SessionClose`, served by no stdio binary. Their parameters below are the ones `mcp-abap-adt-http-ro` registers, `state_handle` included.

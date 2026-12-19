@@ -85,21 +85,21 @@ List the users of an object or one of its parts, or assess what a change would a
 
 Trace a field, a value or a client-dependent setting to its definition and source. Step by step, with this server's tools.
 
-- `subject` (required) — The table, CDS entity, field or customizing setting to investigate, with the client and keys if known.
+- `subject` (required): The table, CDS entity, field or customizing setting to investigate, with the client and keys if known.
 
 #### `analytics-authorization-analysis`
 
 Find ABAP authorization checks and CDS access controls, and identify the evidence needed to verify effective access. Step by step, with this server's tools.
 
-- `scope` (required) — The ABAP entry point, package, CDS entity or authorization object to investigate.
-- `operation` — The operation, user or business values for which access needs verification.
+- `scope` (required): The ABAP entry point, package, CDS entity or authorization object to investigate.
+- `operation`: The operation, user or business values for which access needs verification.
 
 #### `analytics-quality-and-readiness`
 
 Run or read ABAP Test Cockpit checks, triage findings, and assess migration or clean-core readiness. Step by step, with this server's tools.
 
-- `scope` (required) — The objects or packages to assess, or the ATC worklist or display ID to review.
-- `target` — The target release or clean-core policy, and the check variant if known.
+- `scope` (required): The objects or packages to assess, or the ATC worklist or display ID to review.
+- `target`: The target release or clean-core policy, and the check variant if known.
 
 #### `development-change-activate`
 
@@ -123,7 +123,7 @@ Run a class, report, function module or sequence and read its output. Step by st
 
 Assemble or audit a transport request and its tasks, repository objects and customizing keys. Step by step, with this server's tools.
 
-- `scope` (required) — The transport request or task to audit, or the change to assemble with its target and owner.
+- `scope` (required): The transport request or task to audit, or the change to assemble with its target and owner.
 
 #### `support-debug`
 
@@ -386,22 +386,22 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-data-and-customizing`
 - `analytics-authorization-analysis`
 - `analytics-quality-and-readiness`
-- `development-change-activate` - 
-- `development-create-rap` - 
+- `development-change-activate`
+- `development-create-rap`
 - `development-run-code`
 - `development-prepare-transport`
-- `support-debug` - 
+- `support-debug`
 - `support-diagnose-incident`
-- `support-trace-profile` - 
-- `workaround-helper-class` - 
-- `workaround-run-sequence` - 
-- `workaround-customizing` - 
-- `workaround-logs` - 
-- `workaround-texts` - 
-- `workaround-field-catalog` - 
-- `workaround-transport-keys` - 
-- `workaround-version-history` - 
-- `workaround-class-enhancement` - 
+- `support-trace-profile`
+- `workaround-helper-class`
+- `workaround-run-sequence`
+- `workaround-customizing`
+- `workaround-logs`
+- `workaround-texts`
+- `workaround-field-catalog`
+- `workaround-transport-keys`
+- `workaround-version-history`
+- `workaround-class-enhancement`
 - `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -423,6 +423,7 @@ Reads classes, each structured; stores them in session resources and returns the
 
 - `get` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `local_test_class`, `local_types`, `local_definitions`, `local_macros`, `program`, `include`, `type_group`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`
 - `check` - `object_type`: `class`, `program`, `interface`, `function_group`, `function_module`, `table`, `structure`, `table_type`, `ddl`, `domain`, `data_element`, `package`, `behavior_definition`, `metadata_extension`
+- `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `list`, `get`, `objects`, `log`
 - `analytics-understand-development` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -430,8 +431,11 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-data-and-customizing`
 - `analytics-authorization-analysis`
 - `analytics-quality-and-readiness`
+- `development-run-code`
 - `development-prepare-transport`
+- `support-debug`
 - `support-diagnose-incident`
+- `support-trace-profile`
 - `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -459,22 +463,22 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-data-and-customizing`
 - `analytics-authorization-analysis`
 - `analytics-quality-and-readiness`
-- `development-change-activate` - 
-- `development-create-rap` - 
+- `development-change-activate`
+- `development-create-rap`
 - `development-run-code`
 - `development-prepare-transport`
-- `support-debug` - 
+- `support-debug`
 - `support-diagnose-incident`
-- `support-trace-profile` - 
-- `workaround-helper-class` - 
-- `workaround-run-sequence` - 
-- `workaround-customizing` - 
-- `workaround-logs` - 
-- `workaround-texts` - 
-- `workaround-field-catalog` - 
-- `workaround-transport-keys` - 
-- `workaround-version-history` - 
-- `workaround-class-enhancement` - 
+- `support-trace-profile`
+- `workaround-helper-class`
+- `workaround-run-sequence`
+- `workaround-customizing`
+- `workaround-logs`
+- `workaround-texts`
+- `workaround-field-catalog`
+- `workaround-transport-keys`
+- `workaround-version-history`
+- `workaround-class-enhancement`
 - `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -496,6 +500,7 @@ Reads classes, each structured; stores them in session resources and returns the
 
 - `get` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `local_test_class`, `local_types`, `local_definitions`, `local_macros`, `program`, `include`, `type_group`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`
 - `check` - `object_type`: `class`, `program`, `interface`, `function_group`, `function_module`, `table`, `structure`, `table_type`, `ddl`, `domain`, `data_element`, `package`, `behavior_definition`, `metadata_extension`
+- `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `list`, `get`, `objects`
 - `analytics-understand-development` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -503,8 +508,11 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-data-and-customizing`
 - `analytics-authorization-analysis`
 - `analytics-quality-and-readiness`
+- `development-run-code`
 - `development-prepare-transport`
+- `support-debug`
 - `support-diagnose-incident`
+- `support-trace-profile`
 - `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -566,15 +574,15 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-data-and-customizing`
 - `analytics-authorization-analysis`
 - `analytics-quality-and-readiness`
-- `development-change-activate` - 
-- `development-create-rap` - 
+- `development-change-activate`
+- `development-create-rap`
 - `development-run-code`
 - `development-prepare-transport`
-- `support-debug` - 
+- `support-debug`
 - `support-diagnose-incident`
-- `support-trace-profile` - 
-- `workaround-helper-class` - 
-- `workaround-run-sequence` - 
+- `support-trace-profile`
+- `workaround-helper-class`
+- `workaround-run-sequence`
 - `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -590,6 +598,7 @@ Reads classes, each structured; stores them in session resources and returns the
 
 - `get` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `local_test_class`, `local_types`, `local_definitions`, `local_macros`, `program`, `include`, `type_group`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`
 - `check` - `object_type`: `class`, `program`, `interface`, `function_group`, `function_module`, `table`, `structure`, `table_type`, `ddl`, `domain`, `data_element`, `package`, `behavior_definition`, `metadata_extension`
+- `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `list`, `get`, `objects`, `log`
 - `analytics-understand-development` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -597,8 +606,11 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-data-and-customizing`
 - `analytics-authorization-analysis`
 - `analytics-quality-and-readiness`
+- `development-run-code`
 - `development-prepare-transport`
+- `support-debug`
 - `support-diagnose-incident`
+- `support-trace-profile`
 - `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -626,15 +638,15 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-data-and-customizing`
 - `analytics-authorization-analysis`
 - `analytics-quality-and-readiness`
-- `development-change-activate` - 
-- `development-create-rap` - 
+- `development-change-activate`
+- `development-create-rap`
 - `development-run-code`
 - `development-prepare-transport`
-- `support-debug` - 
+- `support-debug`
 - `support-diagnose-incident`
-- `support-trace-profile` - 
-- `workaround-helper-class` - 
-- `workaround-run-sequence` - 
+- `support-trace-profile`
+- `workaround-helper-class`
+- `workaround-run-sequence`
 - `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -650,6 +662,7 @@ Reads classes, each structured; stores them in session resources and returns the
 
 - `get` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `local_test_class`, `local_types`, `local_definitions`, `local_macros`, `program`, `include`, `type_group`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`
 - `check` - `object_type`: `class`, `program`, `interface`, `function_group`, `function_module`, `table`, `structure`, `table_type`, `ddl`, `domain`, `data_element`, `package`, `behavior_definition`, `metadata_extension`
+- `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `list`, `get`, `objects`
 - `analytics-understand-development` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -657,8 +670,11 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-data-and-customizing`
 - `analytics-authorization-analysis`
 - `analytics-quality-and-readiness`
+- `development-run-code`
 - `development-prepare-transport`
+- `support-debug`
 - `support-diagnose-incident`
+- `support-trace-profile`
 - `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -701,15 +717,15 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-data-and-customizing`
 - `analytics-authorization-analysis`
 - `analytics-quality-and-readiness`
-- `development-change-activate` - 
-- `development-create-rap` - 
+- `development-change-activate`
+- `development-create-rap`
 - `development-run-code`
 - `development-prepare-transport`
-- `support-debug` - 
+- `support-debug`
 - `support-diagnose-incident`
-- `support-trace-profile` - 
-- `workaround-helper-class` - 
-- `workaround-run-sequence` - 
+- `support-trace-profile`
+- `workaround-helper-class`
+- `workaround-run-sequence`
 - `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -725,6 +741,7 @@ Reads classes, each structured; stores them in session resources and returns the
 
 - `get` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `local_test_class`, `local_types`, `local_definitions`, `local_macros`, `program`, `include`, `type_group`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`
 - `check` - `object_type`: `class`, `program`, `interface`, `function_group`, `function_module`, `table`, `structure`, `table_type`, `ddl`, `domain`, `data_element`, `package`, `behavior_definition`, `metadata_extension`
+- `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `list`, `get`, `objects`, `log`
 - `analytics-understand-development` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -732,8 +749,11 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-data-and-customizing`
 - `analytics-authorization-analysis`
 - `analytics-quality-and-readiness`
+- `development-run-code`
 - `development-prepare-transport`
+- `support-debug`
 - `support-diagnose-incident`
+- `support-trace-profile`
 - `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -761,15 +781,15 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-data-and-customizing`
 - `analytics-authorization-analysis`
 - `analytics-quality-and-readiness`
-- `development-change-activate` - 
-- `development-create-rap` - 
+- `development-change-activate`
+- `development-create-rap`
 - `development-run-code`
 - `development-prepare-transport`
-- `support-debug` - 
+- `support-debug`
 - `support-diagnose-incident`
-- `support-trace-profile` - 
-- `workaround-helper-class` - 
-- `workaround-run-sequence` - 
+- `support-trace-profile`
+- `workaround-helper-class`
+- `workaround-run-sequence`
 - `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -785,6 +805,7 @@ Reads classes, each structured; stores them in session resources and returns the
 
 - `get` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `local_test_class`, `local_types`, `local_definitions`, `local_macros`, `program`, `include`, `type_group`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`
 - `check` - `object_type`: `class`, `program`, `interface`, `function_group`, `function_module`, `table`, `structure`, `table_type`, `ddl`, `domain`, `data_element`, `package`, `behavior_definition`, `metadata_extension`
+- `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `list`, `get`, `objects`
 - `analytics-understand-development` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -792,8 +813,11 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-data-and-customizing`
 - `analytics-authorization-analysis`
 - `analytics-quality-and-readiness`
+- `development-run-code`
 - `development-prepare-transport`
+- `support-debug`
 - `support-diagnose-incident`
+- `support-trace-profile`
 - `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`

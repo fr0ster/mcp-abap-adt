@@ -48,9 +48,8 @@ export class CompactLeftoverSessionHandlersGroup extends BaseHandlerGroup {
 }
 
 /**
- * The compact leftover-session list alone, for the read-only compact sets: a
- * logoff ends a SAP session and releases every lock it holds, which changes
- * the system, so only the full compact binaries serve it.
+ * The compact leftover-session list alone: the read of the two. The tool sets serve
+ * both tools; this one tells which of them is a read.
  */
 export class CompactLeftoverSessionListHandlersGroup extends BaseHandlerGroup {
   protected groupName = 'CompactLeftoverSessionListHandlers';

@@ -159,8 +159,8 @@ describe('served counts', () => {
     ['core-ro', fullReadOnlyToolSet],
     ['compact-ro', compactReadOnlyToolSet],
   ] as const) {
-    it(`${family} lists none`, () => {
-      assert.equal(unitTestPrompt(sourceOf(set, 'onprem')), undefined);
+    it(`${family} lists it: a unit test runs code and writes none`, () => {
+      assert.ok(unitTestPrompt(sourceOf(set, 'onprem')) !== undefined);
     });
   }
 });

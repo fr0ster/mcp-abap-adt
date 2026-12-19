@@ -110,8 +110,7 @@ until you turn them back on.
 Tool profiles first ship in 26.6.0. Existing installations have nothing to migrate. To select a task's
 tools and guidance, set `--profile <name>` (`MCP_PROFILE`, YAML `profile`), for example
 `--profile analytics/understand-development`. Choose from twelve shipped task profiles or define your
-own with YAML `profiles`. The binary's set and launch restrictions still apply. On tiny, a shipped
-profile selects the guide and prompts and keeps the fixed model tool list. See
+own with YAML `profiles`. The binary's set and launch restrictions still apply. See
 [Tool profiles](user-guide/ACCESS_RESTRICTIONS.md#tool-profiles).
 
 - **The instructions name no run where none is served**: a server whose model is not served the run tool (`RunScript`,
@@ -120,6 +119,14 @@ profile selects the guide and prompts and keeps the fixed model tool list. See
   `BaseMcpServer` gets this from `scriptRunOwner` (no owner, no run named) or states it with `instructionScope`;
   `instructionsFor(setKind, providers, scope)` and `ResourceProvider.instructionLines(setKind, scope)` take the scope
   (a provider's own `instructionLines` gets it as a second argument it may ignore).
+
+## Access lists reach the script tools under `tiny`
+
+`--deny-actions`, `--allow-actions`, `--default-action` and `--script-only-actions` narrow the model's tools under the
+profile `tiny` as under every other. Before 26.6 a tiny binary kept its script and resource tools whatever the lists
+said. A tiny configuration with `deny-actions: ['*']`, or with an allow list that names only tools for scripts, now has
+to allow the model's own tools by name as well (`RunScript`, `StopScript`, `GetScriptRun`, …), or the server does not
+start. An embedder's `modelCeiling` follows the same rule.
 
 ## Switching the profile at run time (new)
 

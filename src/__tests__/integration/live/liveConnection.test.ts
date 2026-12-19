@@ -258,7 +258,12 @@ if (ENV_PATHS.length === 0) {
         const destination = statedDestination(envPath);
         const server = await step('initialize', () =>
           launchStdioScript({
-            argv: [bin, `--env-path=${envPath}`, ...EXTRA_ARGS],
+            argv: [
+              bin,
+              `--env-path=${envPath}`,
+              '--profile=full',
+              ...EXTRA_ARGS,
+            ],
             env: plainEnvironment(),
             cwd: workdir,
             logOn: envFileLogOn(

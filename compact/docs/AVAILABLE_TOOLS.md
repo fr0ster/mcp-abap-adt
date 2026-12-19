@@ -6,7 +6,7 @@ definitions a client receives.
 - Tools: 42
 - Read-only half: `@mcp-abap-adt/compact-readonly-entries`
 - Modifying half: `@mcp-abap-adt/compact-modify`
-- Debugger verbs: `@mcp-abap-adt/compact`, served by the write binaries always, by no `-ro` binary
+- Debugger verbs: `@mcp-abap-adt/compact`, served under `--set ro` and `--set rw` alike, and by the `-ro` binaries
 - Leftover-session tools: `@mcp-abap-adt/lib`, on stdio only (`mcp-abap-adt-compact`, `mcp-abap-adt-compact-ro`): the list and the logoff in both; no `-compact-http` binary serves them
 - Background-run tools: `@mcp-abap-adt/lib`, in every compact binary: they read the long reads called with `background: true` (without it a long read answers its result in the call), and in the write binaries a `HandlerProfileRun` called with `background: true`
 - Batch mode: `HandlerBatch` of `@mcp-abap-adt/lib`, in every compact binary, on every transport. Every other tool's description, as the server lists it, ends with one sentence saying how a call of it behaves in batch mode: recordable, recordable for the arguments it names, or run outside batch mode; the descriptions on this page are the tools' own, without it ([Batch Mode](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/BATCH_MODE.md))
@@ -898,7 +898,7 @@ per request.
 
 ### HandlerDebugBreakpoints
 
-**Half:** debugger tools of `@mcp-abap-adt/compact` (the write binaries; no `-ro` one)
+**Half:** debugger tools of `@mcp-abap-adt/compact` (both sets)
 
 **Description:** [debug] Sets the ABAP breakpoints of this debugging identity, syncs the ABAP or AMDP breakpoints, deletes an ABAP breakpoint, creates a watchpoint on a variable, lists the watchpoints, deletes a watchpoint.
 
@@ -922,7 +922,7 @@ per request.
 
 ### HandlerDebugSession
 
-**Half:** debugger tools of `@mcp-abap-adt/compact` (the write binaries; no `-ro` one)
+**Half:** debugger tools of `@mcp-abap-adt/compact` (both sets)
 
 **Description:** [debug] Checks whether another debugger holds this identity's debugging, listens for an ABAP debuggee, stops the ABAP listener, attaches an ABAP debuggee, detaches the debugger from the debuggee, terminates the ABAP debuggee, terminates the debugger, sets the debugger settings, starts an AMDP debug session, gets the AMDP session's events, stops the AMDP debug session, deletes an AMDP debuggee, ends the debug state.
 
@@ -944,7 +944,7 @@ per request.
 
 ### HandlerDebugStep
 
-**Half:** debugger tools of `@mcp-abap-adt/compact` (the write binaries; no `-ro` one)
+**Half:** debugger tools of `@mcp-abap-adt/compact` (both sets)
 
 **Description:** [debug] Steps into the call where the debuggee stands, steps over a statement, steps out of the current call, continues to the next stop, runs to a source position, jumps to a source position, sets the stack frame whose variables are read.
 
@@ -966,7 +966,7 @@ per request.
 
 ### HandlerDebugMaintain
 
-**Half:** debugger tools of `@mcp-abap-adt/compact` (the write binaries; no `-ro` one)
+**Half:** debugger tools of `@mcp-abap-adt/compact` (both sets)
 
 **Description:** [debug] Gets the debuggee's call stack, gets variables by name, gets a variable's members, gets the debuggee's memory sizes, creates a memory snapshot, sets a variable's value, gets an AMDP table variable's records.
 
@@ -988,7 +988,7 @@ per request.
 
 ### HandlerDebugBatch
 
-**Half:** debugger tools of `@mcp-abap-adt/compact` (the write binaries; no `-ro` one)
+**Half:** debugger tools of `@mcp-abap-adt/compact` (both sets)
 
 **Description:** [debug] Begins recording the debugger calls at a stopped debuggee, ends the recording and sends the recorded debugger calls together, reads each recorded debugger call's outcome by its number. Over Streamable HTTP it runs inside a long session, and the state_handle it gives (the state_handle of that session) goes with every later call: send it as the state_handle argument of every call (or in the x-mcp-state-handle header).
 

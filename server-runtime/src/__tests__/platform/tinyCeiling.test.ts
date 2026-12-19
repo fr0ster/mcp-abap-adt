@@ -1,10 +1,10 @@
 /**
- * tiny's fixed model ceiling, through the real launchers (tiny design,
+ * tiny's model ceiling, through the real launchers (tiny design,
  * "Behaviour"): the model's `tools/list` is exactly the set's tools in
  * `SCRIPT_MODEL_CEILING` — plus `UseProfile`, and `SessionOpen` and
- * `SessionClose` on Streamable HTTP — and no allow / deny entry adds or removes one; scripts
+ * `SessionClose` on Streamable HTTP —, less what the lists deny; scripts
  * see the set under the ordinary allow / deny decision; a script-only list
- * in any form stops the start; the read-only sets hint their run tools; core
+ * in any form stops the start; no set hints a run tool; core
  * and core-ro, which carry no ceiling, are unchanged.
  *
  * Runs in `npm test`: stdio over an in-memory transport, Streamable HTTP on
@@ -342,13 +342,17 @@ const HTTP_SETS = [
   ['tiny-http-ro', tinyHttpReadOnlyToolSet],
 ] as const;
 
-/** Every list a deny entry can name a ceiling tool with. */
-const DENIES = [
-  ['--deny-actions=RunScripts'],
-  ['--deny-actions=RunScript*'],
-  ['--deny-actions=*'],
-  ['--deny-actions=ListResources,RunScript', '--allow-actions=GetClass'],
+/** Lists naming a ceiling tool, and the tools each takes from the model. */
+const DENIES: ReadonlyArray<readonly [readonly string[], readonly string[]]> = [
+  [['--deny-actions=RunScripts'], ['RunScripts']],
+  [['--deny-actions=RunScript*'], ['RunScript', 'RunScripts']],
+  [
+    ['--deny-actions=ListResources,RunScript', '--default-action=allow'],
+    ['ListResources', 'RunScript', 'RunScripts'],
+  ],
 ];
+const left = (ceiling: readonly string[], gone: readonly string[]) =>
+  ceiling.filter((name) => !gone.includes(name));
 
 describe('tiny over stdio: the model sees the ceiling alone', () => {
   for (const [name, set] of STDIO_SETS) {
@@ -356,18 +360,18 @@ describe('tiny over stdio: the model sees the ceiling alone', () => {
       assert.deepEqual(namesOf(await stdioTools(set)), STDIO_CEILING);
     });
 
-    for (const argv of DENIES) {
-      it(`${name}: ${argv.join(' ')} leaves the list unchanged`, async () => {
-        assert.deepEqual(namesOf(await stdioTools(set, argv)), STDIO_CEILING);
+    for (const [argv, gone] of DENIES) {
+      it(`${name}: ${argv.join(' ')} takes ${gone.join(', ')} from the list`, async () => {
+        assert.deepEqual(
+          namesOf(await stdioTools(set, argv)),
+          left(STDIO_CEILING, gone),
+        );
       });
     }
   }
 
-  it('tiny-ro hints its run tools; tiny hints none', async () => {
-    assert.deepEqual(hinted(await stdioTools(tinyReadOnlyToolSet)), [
-      'RunScript',
-      'RunScripts',
-    ]);
+  it('neither hints a run tool: a script can run code under ro too', async () => {
+    assert.deepEqual(hinted(await stdioTools(tinyReadOnlyToolSet)), []);
     assert.deepEqual(hinted(await stdioTools(tinyToolSet)), []);
   });
 });
@@ -383,11 +387,11 @@ describe('tiny over Streamable HTTP: the ceiling and the long session', () => {
       }
     });
 
-    for (const argv of DENIES) {
-      it(`${name}: ${argv.join(' ')} leaves the list unchanged`, async () => {
+    for (const [argv, gone] of DENIES) {
+      it(`${name}: ${argv.join(' ')} takes ${gone.join(', ')} from the list`, async () => {
         const served = await httpServed(set, argv);
         try {
-          assert.deepEqual(namesOf(served.tools), HTTP_CEILING);
+          assert.deepEqual(namesOf(served.tools), left(HTTP_CEILING, gone));
         } finally {
           await served.close();
         }
@@ -395,10 +399,10 @@ describe('tiny over Streamable HTTP: the ceiling and the long session', () => {
     }
   }
 
-  it('tiny-http-ro hints its run tools', async () => {
+  it('tiny-http-ro hints none', async () => {
     const served = await httpServed(tinyHttpReadOnlyToolSet);
     try {
-      assert.deepEqual(hinted(served.tools), ['RunScript', 'RunScripts']);
+      assert.deepEqual(hinted(served.tools), []);
     } finally {
       await served.close();
     }
@@ -472,10 +476,10 @@ describe('tiny-http: scripts see the set under allow / deny', {
     }
   });
 
-  it("--deny-actions='*' with --allow-actions=GetClass: scripts reach GetClass and nothing else", async () => {
+  it("--deny-actions='*' with --allow-actions of GetClass and the run tools: scripts reach GetClass and nothing else", async () => {
     const served = await httpServed(tinyHttpToolSet, [
       '--deny-actions=*',
-      '--allow-actions=GetClass',
+      '--allow-actions=GetClass,RunScript,SessionOpen,SessionClose',
     ]);
     try {
       const handle = await openSession(served);

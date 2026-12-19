@@ -25,12 +25,13 @@ import {
   stderrStateLogger,
 } from '@mcp-abap-adt/lib/state';
 import {
-  fullToolSet,
+  coreToolSets,
   restrictedStart,
   type ToolSet,
+  type ToolSets,
 } from '@mcp-abap-adt/lib/tool-set';
 import { listenerSystemTypeRequiredWords } from '@mcp-abap-adt/responsible-rules';
-import { launcherProfile, launcherProfileSwitch } from '../profiles.js';
+import { launcherSet, launcherStart } from '../profiles.js';
 import { launcherResourceProviders } from '../resourceProviders.js';
 import { launcherScriptRuns } from '../scriptRuns.js';
 import { secondCopyLine } from '../secondCopy.js';
@@ -45,13 +46,18 @@ import { StreamableHttpServer } from './StreamableHttpServer.js';
  * What a command passes the Streamable HTTP launcher: the tools it serves,
  * its own name, its own version and its own npm package — nothing else. Everything the
  * launcher does is http's, the same for any tool set:
- * `mcp-abap-adt-http` passes `fullToolSet`, `mcp-abap-adt-http-ro`
- * `fullReadOnlyToolSet`, `mcp-abap-adt-compact-http` and
- * `mcp-abap-adt-compact-http-ro` the compact sets.
+ * `mcp-abap-adt-http` passes `coreToolSets`, `mcp-abap-adt-compact-http`
+ * compact's two sets, and each `-ro` and tiny command the one set it is
+ * fixed to.
  */
 export interface HttpLauncherOptions {
-  /** The tools served: fixed by the command, but for the data tools (`--enable-data-tools`). */
-  toolSet: ToolSet;
+  /**
+   * The tools served: a family's two sets, of which `--set` chooses one and
+   * `--profile` what the model sees; or one set, which fixes both — `full`,
+   * or `tiny` for a tiny set — and takes neither parameter. The data tools
+   * join either with `--enable-data-tools`.
+   */
+  toolSet: ToolSet | ToolSets;
   /** The command's own name: USAGE in `--help`, the `--conf` template's header. */
   program: string;
   /** The version `--version` and `initialize` report: the command's own package's. */
@@ -103,9 +109,9 @@ CREDENTIALS (each request's headers; nothing is stored, shared or cached):
 
 /** http's help: its own table, the set's TOOLS section, the headers. */
 export function httpHelp(
-  options: { toolSet?: ToolSet; program?: string } = {},
+  options: { toolSet?: ToolSet | ToolSets; program?: string } = {},
 ): string {
-  const toolSet = options.toolSet ?? fullToolSet;
+  const toolSet = options.toolSet ?? coreToolSets;
   const program = options.program ?? 'mcp-abap-adt-http';
   return generateHelp(httpParameters(toolSet, program), {
     description:
@@ -172,7 +178,8 @@ export async function launch(
   }
   // The process's script runs: one owner for every instance and the
   // shutdown, which kills every run's child (spec §5.5).
-  const scriptRuns = launcherScriptRuns(options.toolSet, deps.stderr, {
+  const toolSet = launcherSet(options.toolSet, config.set);
+  const scriptRuns = launcherScriptRuns(toolSet, deps.stderr, {
     maxMegabytes: config.resourceMaxMb,
     parallelCalls: config.scriptParallelCalls,
     scriptRunsParallel: config.scriptRunsParallel,
@@ -183,11 +190,12 @@ export async function launch(
     deps.exit(1);
     return undefined;
   }
-  // --profile: the one tool profile served, resolved once; an unknown
-  // name or one that leaves the set no tool stops the start here.
-  const selected = launcherProfile(
+  // --set and --profile, resolved once: an unknown profile, a task the set
+  // cannot carry out, or one that leaves the set no tool stops the start.
+  const start = launcherStart(
     config,
     options.toolSet,
+    toolSet,
     'http',
     { dataTools: config.enableDataTools === true },
     {
@@ -197,47 +205,29 @@ export async function launch(
       nestingDepth: scriptRuns?.scriptNestingDepth,
       systemType: config.systemType,
     },
+    config.accessRestrictions,
   );
-  if (selected !== undefined && 'refusal' in selected) {
-    deps.stderr(`[MCP] ${selected.refusal}`);
+  if ('refusal' in start) {
+    deps.stderr(`[MCP] ${start.refusal}`);
     deps.exit(1);
     return undefined;
   }
-  const profile = selected?.profile;
   // The access restrictions: the denied actions applied to the registry,
   // one strategy for every instance, and the start line, once per process.
   const restricted = restrictedStart(
-    options.toolSet,
+    toolSet,
     'http',
     // The data tools only when the start parameters turn them on; no
     // request header does.
     { dataTools: config.enableDataTools === true },
     config.accessRestrictions,
     // The resource tools, attached where the script runs have an owner.
-    // The set's model ceiling (tiny), if any, comes with the set.
     scriptRuns !== undefined,
-    // The profile narrows the set before the restrictions apply.
-    profile === undefined ? undefined : { profile },
+    // What the model sees of the set: the profile's options.
+    start.options,
   );
   deps.stderr(restricted.startLine);
-  if (selected !== undefined) deps.stderr(selected.startLine);
-  // UseProfile: the profiles a long session's model may switch to, bounded
-  // by this start's set, restrictions and profile.
-  const profileSwitch = launcherProfileSwitch(
-    config,
-    options.toolSet,
-    'http',
-    { dataTools: config.enableDataTools === true },
-    {
-      resourceTools: scriptRuns !== undefined,
-      scriptRuns: scriptRuns !== undefined,
-      sessionKeys: scriptRuns?.parallelCalls,
-      nestingDepth: scriptRuns?.scriptNestingDepth,
-      systemType: config.systemType,
-    },
-    config.accessRestrictions ?? { deniedActions: [], lists: {} },
-    profile,
-  );
+  deps.stderr(start.startLine);
   const server = new StreamableHttpServer(restricted.registry, {
     // The kind resolved here, passed explicitly: nothing is written into
     // the process environment.
@@ -277,7 +267,7 @@ export async function launch(
     // Background runs of the long reads (and, in the write sets, of the
     // run tools), kept in this process's memory and handed to every
     // instance; they end with the process. Every set serves them.
-    ...(options.toolSet.backgroundRuns && {
+    ...(toolSet.backgroundRuns && {
       backgroundRuns: new InMemoryBackgroundRuns(),
     }),
     ...(scriptRuns !== undefined && { scriptRunOwner: scriptRuns }),
@@ -288,12 +278,12 @@ export async function launch(
     // The operation prompts only with --tool-prompts=on.
     toolPrompts: config.toolPrompts === true,
     // Under a profile, only its page's prompts of the catalog.
-    ...(selected !== undefined && {
-      providerPrompts: selected.prompts,
-      startPage: selected.startPage,
-    }),
+    ...(start.prompts !== undefined && { providerPrompts: start.prompts }),
+    startPage: start.startPage,
     // UseProfile and choose-profile, within the launch's bound.
-    profileSwitch,
+    ...(start.profileSwitch !== undefined && {
+      profileSwitch: start.profileSwitch,
+    }),
     // SearchSource's strategies: the shipped ones (DO22, DO24).
     sapAnswerStrategy: skipSapAnswers,
     lineMatchStrategy: substringLineMatch,

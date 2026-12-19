@@ -120,12 +120,10 @@ const CHANGING_BY_NAME: ReadonlySet<string> = new Set([
  * stepping or ending a debuggee), set what a debugger keeps (breakpoints,
  * watchpoints, settings, a stack position, a variable, a listener, a memory
  * snapshot), schedule a profiler trace, or log a SAP session off, releasing
- * its locks. A read-only set guarantees that nothing in the system changes
- * (the owner's decision), so none carries `[read-only]` and no read-only set
- * serves one — but a script run's tools, which change the system only
- * through their set's tools and so change nothing in a read-only set
- * (`READ_ONLY_IN_READ_ONLY_SETS`). The tools that read a run's status or
- * result keep the marker.
+ * its locks. None carries `[read-only]`, in either set: the sets `ro` run
+ * code too (the owner, 2026-12-19), and being in one is not being a read. A
+ * script run is among them: its program reaches the run tools of its set.
+ * The tools that read a run's status or result keep the marker.
  */
 const CHANGES_THE_SYSTEM: ReadonlySet<string> = new Set([
   // An ABAP Unit run.
@@ -188,18 +186,6 @@ const CHANGES_THE_SYSTEM: ReadonlySet<string> = new Set([
   'HandlerScriptRuns',
 ]);
 
-/**
- * The tools that change the system only through the tools of their set (a
- * script run): in a read-only set, whose tools change nothing, they change
- * nothing either and carry `[read-only]`.
- */
-const READ_ONLY_IN_READ_ONLY_SETS: ReadonlySet<string> = new Set([
-  'RunScript',
-  'RunScripts',
-  'HandlerScriptRun',
-  'HandlerScriptRuns',
-]);
-
 /** Whether `name` begins with the word `word`: the next letter, if any, starts a new word. */
 function startsWithWord(name: string, word: string): boolean {
   if (!name.startsWith(word)) return false;
@@ -232,14 +218,8 @@ function readOnlyByName(name: string): boolean {
 }
 
 /** Whether `tool` changes nothing in the system, and so must carry `[read-only]` (beside its `[runtime]`, `[debug]` or `[session]` marker). */
-function mustBeMarkedReadOnly(
-  tool: ServedTool,
-  kind: ToolSetKind = 'core',
-): boolean {
-  return (
-    readOnlyByName(tool.name) ||
-    (kind.endsWith('-ro') && READ_ONLY_IN_READ_ONLY_SETS.has(tool.name))
-  );
+function mustBeMarkedReadOnly(tool: ServedTool): boolean {
+  return readOnlyByName(tool.name);
 }
 
 /** The identifiers of `text`: runs of letters, digits and underscores. */
@@ -438,7 +418,7 @@ describe('tool descriptions are purely functional', () => {
           }
         }
         if (
-          mustBeMarkedReadOnly(tool, kind) !==
+          mustBeMarkedReadOnly(tool) !==
           tool.description.startsWith('[read-only]')
         ) {
           add(unmarked, tool.name);
@@ -533,20 +513,6 @@ describe('every declared tool carries [read-only] when it changes nothing in the
   });
 });
 
-/**
- * The tools that a read-only set served until the owner decided that a
- * read-only set guarantees that nothing in the system changes: each runs
- * code, schedules a trace or logs a SAP session off. The full sets serve
- * them; no read-only set does.
- */
-const LEFT_THE_READ_ONLY_SETS: Readonly<Record<string, ToolSetKind>> = {
-  RuntimeRunClass: 'core',
-  RuntimeRunProgram: 'core',
-  RuntimeCreateProfilerTraceParameters: 'core',
-  LogoffLeftoverSession: 'core',
-  HandlerLeftoverSessionLogoff: 'compact',
-};
-
 /** The read-only sets. */
 const READ_ONLY_SETS: readonly ToolSetKind[] = ['core-ro', 'compact-ro'];
 
@@ -559,51 +525,53 @@ const READ_ONLY_CHECK_RUN = [
   'GetATCResult',
 ];
 
-describe('a read-only set serves only tools that change nothing in the system', () => {
+/**
+ * What both `ro` sets serve and is no read: the tools that debug or run code
+ * (owner, 2026-12-19: writing code is `rw`, running it is `ro`).
+ */
+const RUNS_CODE: ReadonlySet<string> = new Set([
+  'RuntimeRunClass',
+  'RuntimeRunProgram',
+  'RuntimeCreateProfilerTraceParameters',
+  'RunUnitTest',
+  'RunCdsUnitTest',
+  'RunProgramUnitTest',
+  'RunFunctionGroupUnitTest',
+  'RunFunctionModuleUnitTest',
+  'RunAbapUnit',
+  'RunScript',
+  'RunScripts',
+  'HandlerUnitTestRun',
+  'HandlerProfileSchedule',
+  'HandlerProfileRun',
+  'HandlerScriptRun',
+  'HandlerScriptRuns',
+  // A session ended at SAP, which frees its locks.
+  'LogoffLeftoverSession',
+  'HandlerLeftoverSessionLogoff',
+]);
+const debugsOrRuns = (name: string): boolean =>
+  RUNS_CODE.has(name) ||
+  ['Debug', 'AmdpDebug', 'HandlerDebug'].some((prefix) =>
+    name.startsWith(prefix),
+  );
+
+describe('a ro set serves the reads, and what debugs or runs code', () => {
   for (const kind of READ_ONLY_SETS) {
-    it(`every tool ${kind} serves carries [read-only] and changes nothing in the system`, async () => {
+    it(`every tool ${kind} serves but what debugs or runs code is a read, tagged [read-only]`, async () => {
       const tools = await everyServed(kind);
       assert.ok(tools.length > 10);
       const changing = tools
         .filter(
           (tool) =>
-            !mustBeMarkedReadOnly(tool, kind) ||
-            !tool.description.startsWith('[read-only]'),
+            !debugsOrRuns(tool.name) &&
+            (!mustBeMarkedReadOnly(tool) ||
+              !tool.description.startsWith('[read-only]')),
         )
         .map((tool) => tool.name);
       assert.deepEqual({ set: kind, changing }, { set: kind, changing: [] });
     });
   }
-
-  it('the tools that left the read-only sets carry no [read-only], are served by the full set and by no read-only set', async () => {
-    const served = new Map<ToolSetKind, ServedTool[]>();
-    for (const [kind] of SETS) served.set(kind, await everyServed(kind));
-    const found = Object.entries(LEFT_THE_READ_ONLY_SETS).map(
-      ([name, full]) => {
-        const named = (kind: ToolSetKind) =>
-          (served.get(kind) ?? []).filter((tool) => tool.name === name);
-        return {
-          name,
-          inFull: named(full).length > 0,
-          marked: named(full).some((tool) =>
-            tool.description.startsWith('[read-only]'),
-          ),
-          inCoreRo: named('core-ro').length > 0,
-          inCompactRo: named('compact-ro').length > 0,
-        };
-      },
-    );
-    assert.deepEqual(
-      found,
-      Object.keys(LEFT_THE_READ_ONLY_SETS).map((name) => ({
-        name,
-        inFull: true,
-        marked: false,
-        inCoreRo: false,
-        inCompactRo: false,
-      })),
-    );
-  });
 
   it('the ATC run and its readers stay read-only: core-ro serves them, marked', async () => {
     const tools = await everyServed('core-ro');

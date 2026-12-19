@@ -1,13 +1,14 @@
 /**
  * `UseProfile` (owner-approved design 2026-12-16): every launcher serves it
- * beside the session and store tools on every set — core, compact, tiny,
- * their read-only twins, on stdio and on Streamable HTTP — with the
- * `choose-profile` prompt beside it. A switch serves exactly what a start
+ * beside the session and store tools on every set — core and compact, `ro`
+ * and `rw`, on stdio and on Streamable HTTP — under every profile but
+ * `full`, with the `choose-profile` prompt beside it. A start that names no
+ * profile is `tiny`. A switch serves exactly what a start
  * with `--profile <name>` serves (the tools with their narrowed schemas,
  * the guide tools' view, the page's prompts), sends one
  * `notifications/tools/list_changed` (and one `prompts/list_changed` when
  * the prompts changed), and never serves more than the restrictions allow
- * (the set's ceiling and -ro kept); `--profile` is only where the model
+ * (the set kept); `--profile` is only where the model
  * starts, never a bound (owner, 2026-12-16). On stdio it is the instance's;
  * on Streamable HTTP the long session's, by its `state_handle`, checked as
  * every handle is. On the 2026-07-28 era the change goes on the client's
@@ -34,7 +35,10 @@ import {
   it,
   mock,
 } from 'node:test';
-import { compactModifyEntries } from '@mcp-abap-adt/compact-modify';
+import {
+  compactModifyEntries,
+  compactRunEntries,
+} from '@mcp-abap-adt/compact-modify';
 import {
   compactDataEntries,
   compactReadOnlyEntries,
@@ -52,7 +56,7 @@ import {
 import * as z from 'zod';
 import { readHttpConfig } from '../../../../server-runtime/src/http/config/httpParameters';
 import { launch as launchHttp } from '../../../../server-runtime/src/http/launcher';
-import { launcherProfileSwitch } from '../../../../server-runtime/src/profiles';
+import { launcherStart } from '../../../../server-runtime/src/profiles';
 import {
   RawClient,
   resultOf,
@@ -75,16 +79,12 @@ import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import type { YamlConfig } from '../../../lib/config/yamlConfig';
 import { STATE_UNAVAILABLE_WORDS } from '../../../lib/state/InstanceState';
 import {
-  compactReadOnlyToolSetOf,
-  compactToolSetOf,
-  fullReadOnlyToolSet,
+  compactToolSetsOf,
+  coreToolSets,
   fullToolSet,
   registryOf,
-  type ToolSet,
-  tinyHttpReadOnlyToolSet,
-  tinyHttpToolSet,
-  tinyReadOnlyToolSet,
-  tinyToolSet,
+  type ToolSetName,
+  type ToolSets,
 } from '../../../lib/toolSet';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
 
@@ -101,15 +101,22 @@ const MODERN_META = {
   _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28' },
 };
 
-const compactSet: ToolSet = compactToolSetOf({
+const compactToolSets = compactToolSetsOf({
   readOnly: compactReadOnlyEntries,
   data: compactDataEntries,
   modify: compactModifyEntries,
+  run: compactRunEntries,
 });
-const compactReadOnlySet: ToolSet = compactReadOnlyToolSetOf({
-  readOnly: compactReadOnlyEntries,
-  data: compactDataEntries,
-});
+
+/** A family started with one `--set`. */
+interface Served {
+  readonly tools: ToolSets;
+  readonly set: ToolSetName;
+}
+const CORE: Served = { tools: coreToolSets, set: 'rw' };
+const CORE_RO: Served = { tools: coreToolSets, set: 'ro' };
+const COMPACT: Served = { tools: compactToolSets, set: 'rw' };
+const COMPACT_RO: Served = { tools: compactToolSets, set: 'ro' };
 
 let standIn: AdtStandIn;
 let root: string;
@@ -178,7 +185,7 @@ const turns = async (count = 20) => {
 
 /** The stdio launcher of `set` started on an in-memory pair: the client's side, and its end. */
 async function launchedStdio(
-  set: ToolSet,
+  served: Served,
   argv: readonly string[],
   yaml: YamlConfig | null = null,
 ) {
@@ -188,11 +195,12 @@ async function launchedStdio(
       `--env-path=${envFile}`,
       `--auth-broker-path=${fs.mkdtempSync(path.join(root, 'broker-'))}`,
       '--system-type=onprem',
+      `--set=${served.set}`,
       ...argv,
     ],
     process.env,
     yaml,
-    set,
+    served.tools,
   );
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const exits: number[] = [];
@@ -200,7 +208,7 @@ async function launchedStdio(
   await launchStdio(
     config,
     {
-      toolSet: set,
+      toolSet: served.tools,
       program: 'mcp-abap-adt',
       version: '0.0.0-test',
       packageName: '@mcp-abap-adt/core',
@@ -235,11 +243,11 @@ interface StdioStarted {
 }
 
 async function stdioStart(
-  set: ToolSet,
+  served: Served,
   argv: readonly string[] = [],
   yaml: YamlConfig | null = null,
 ): Promise<StdioStarted> {
-  const { clientSide, end } = await launchedStdio(set, argv, yaml);
+  const { clientSide, end } = await launchedStdio(served, argv, yaml);
   const client = new Client({ name: 'use-profile', version: '1' });
   let tools = 0;
   let prompts = 0;
@@ -368,13 +376,11 @@ function objectTypes(schema: unknown): string[] {
   return parsed.success ? parsed.data.properties.object_type.enum : [];
 }
 
-const STDIO_SETS: ReadonlyArray<readonly [string, ToolSet]> = [
-  ['core', fullToolSet],
-  ['core-ro', fullReadOnlyToolSet],
-  ['compact', compactSet],
-  ['compact-ro', compactReadOnlySet],
-  ['tiny', tinyToolSet],
-  ['tiny-ro', tinyReadOnlyToolSet],
+const STDIO_SETS: ReadonlyArray<readonly [string, Served]> = [
+  ['core', CORE],
+  ['core, ro', CORE_RO],
+  ['compact', COMPACT],
+  ['compact, ro', COMPACT_RO],
 ];
 
 describe('UseProfile on every stdio set', () => {
@@ -423,7 +429,7 @@ describe('UseProfile on every stdio set', () => {
 
 describe('UseProfile on stdio (core)', () => {
   it('switches down and up, one list_changed each; a switched-off tool is refused', async () => {
-    const server = await stdioStart(fullToolSet);
+    const server = await stdioStart(CORE, [`--profile=${BIG}`]);
     try {
       const whole = (await server.client.listTools()).tools.map((t) => t.name);
       assert.ok(whole.includes(ONLY_BIG));
@@ -451,7 +457,7 @@ describe('UseProfile on stdio (core)', () => {
   });
 
   it('the answer names the script route where the run tool is served, and FindTool', async () => {
-    const server = await stdioStart(fullToolSet);
+    const server = await stdioStart(CORE);
     try {
       const answer = await useProfile(server.client, SMALL);
       assert.equal(
@@ -467,7 +473,7 @@ describe('UseProfile on stdio (core)', () => {
   });
 
   it('without the run tool the answer names --profile alone, never a script', async () => {
-    const server = await stdioStart(fullToolSet, [
+    const server = await stdioStart(CORE, [
       '--deny-actions=RunScript,RunScripts',
     ]);
     try {
@@ -486,7 +492,7 @@ describe('UseProfile on stdio (core)', () => {
   });
 
   it('a switch to the profile served now sends nothing', async () => {
-    const server = await stdioStart(fullToolSet, [`--profile=${SMALL}`]);
+    const server = await stdioStart(CORE, [`--profile=${SMALL}`]);
     try {
       await useProfile(server.client, SMALL);
       await server.client.ping();
@@ -498,7 +504,7 @@ describe('UseProfile on stdio (core)', () => {
   });
 
   it('the prompts follow: one prompts/list_changed, the page’s prompts and choose-profile', async () => {
-    const server = await stdioStart(fullToolSet);
+    const server = await stdioStart(CORE);
     try {
       await useProfile(server.client, BIG);
       await server.client.ping();
@@ -517,7 +523,7 @@ describe('UseProfile on stdio (core)', () => {
   });
 
   it('the guide tools follow the view: a tool switched off is found as a script’s', async () => {
-    const server = await stdioStart(fullToolSet);
+    const server = await stdioStart(CORE, [`--profile=${BIG}`]);
     const card = async () => {
       const answer = await server.client.callTool({
         name: 'FindTool',
@@ -544,7 +550,7 @@ describe('UseProfile on stdio (core)', () => {
   });
 
   it('the start profile is no bound: started small, it switches up to a bigger profile', async () => {
-    const server = await stdioStart(fullToolSet, [`--profile=${SMALL}`]);
+    const server = await stdioStart(CORE, [`--profile=${SMALL}`]);
     try {
       const atStart = (await server.client.listTools()).tools;
       assert.equal(
@@ -562,7 +568,7 @@ describe('UseProfile on stdio (core)', () => {
       const now = (await server.client.listTools()).tools;
       assert.ok(now.some((tool) => tool.name === ONLY_BIG));
       // What a start with the bigger profile serves, tool for tool.
-      const profiled = await stdioStart(fullToolSet, [`--profile=${BIG}`]);
+      const profiled = await stdioStart(CORE, [`--profile=${BIG}`]);
       try {
         sameAsStart(now, (await profiled.client.listTools()).tools);
       } finally {
@@ -574,7 +580,7 @@ describe('UseProfile on stdio (core)', () => {
   });
 
   it('the restrictions bound a switch up from a start profile: a denied tool stays closed', async () => {
-    const server = await stdioStart(fullToolSet, [
+    const server = await stdioStart(CORE, [
       `--deny-actions=${ONLY_BIG}`,
       `--profile=${SMALL}`,
     ]);
@@ -589,9 +595,7 @@ describe('UseProfile on stdio (core)', () => {
   });
 
   it('never serves more than the start: a denied tool stays closed', async () => {
-    const server = await stdioStart(fullToolSet, [
-      `--deny-actions=${ONLY_BIG}`,
-    ]);
+    const server = await stdioStart(CORE, [`--deny-actions=${ONLY_BIG}`]);
     try {
       const big = await useProfile(server.client, BIG);
       assert.equal(big.tools.includes(ONLY_BIG), false);
@@ -607,7 +611,9 @@ describe('UseProfile on stdio (core)', () => {
   });
 
   it('compact: the narrowed values follow the switch, schema and validation', async () => {
-    const server = await stdioStart(compactSet);
+    const server = await stdioStart(COMPACT, ['--profile=reads'], {
+      profiles: { reads: { 'allow-actions': ['HandlerGet'] } },
+    });
     const handlerGet = async () => {
       const tool = (await server.client.listTools()).tools.find(
         (each) => each.name === 'HandlerGet',
@@ -671,7 +677,7 @@ describe('UseProfile names only what is served', () => {
     assert.equal(withPrompt.includes('Agree the profile'), false);
     assert.ok(without.includes(`Profiles: ${SMALL}, ${BIG}.`));
     // A binary serves the prompt: its listed description names it.
-    const server = await stdioStart(fullToolSet);
+    const server = await stdioStart(CORE);
     try {
       const tool = (await server.client.listTools()).tools.find(
         (each) => each.name === USE_PROFILE,
@@ -701,7 +707,7 @@ const SWITCHABLE_ROUTES = [
 
 describe('the UseProfile description names no route a switch removes', () => {
   it('stdio: after a switch to a profile with no run tool', async () => {
-    const server = await stdioStart(fullToolSet);
+    const server = await stdioStart(CORE);
     try {
       let switched = false;
       for (const name of offered((await server.client.listTools()).tools)) {
@@ -724,7 +730,7 @@ describe('the UseProfile description names no route a switch removes', () => {
   });
 
   it('Streamable HTTP: started with no profile, switched to one with no run tool, listed with the header', async () => {
-    const server = await httpStart(fullToolSet);
+    const server = await httpStart(CORE);
     try {
       const a = await openSession(server.url);
       let switched = false;
@@ -761,6 +767,28 @@ describe('the UseProfile description names no route a switch removes', () => {
   });
 });
 
+/** The switch of a start of the core set `rw` that names no profile. */
+function coreSwitch() {
+  const start = launcherStart(
+    {},
+    coreToolSets,
+    fullToolSet,
+    'stdio',
+    { dataTools: false },
+    {
+      resourceTools: true,
+      scriptRuns: true,
+      sessionKeys: 16,
+      nestingDepth: 1,
+      systemType: 'onprem',
+    },
+    undefined,
+  );
+  assert.ok(!('refusal' in start));
+  assert.ok(start.profileSwitch !== undefined);
+  return start.profileSwitch;
+}
+
 describe('a profile decides the model’s list alone (owner, 2026-12-16)', () => {
   /** What the model lists and what a script's `mcp.call` resolves against, on a stdio server of `registry`. */
   async function lists(
@@ -768,24 +796,7 @@ describe('a profile decides the model’s list alone (owner, 2026-12-16)', () =>
     switchTo?: string,
   ): Promise<{ model: string[]; script: Set<string> }> {
     resetProcessLatchForTests();
-    const profileSwitch =
-      switchTo === undefined
-        ? undefined
-        : launcherProfileSwitch(
-            {},
-            fullToolSet,
-            'stdio',
-            { dataTools: false },
-            {
-              resourceTools: true,
-              scriptRuns: true,
-              sessionKeys: 16,
-              nestingDepth: 1,
-              systemType: 'onprem',
-            },
-            { deniedActions: [], lists: {} },
-            undefined,
-          );
+    const profileSwitch = switchTo === undefined ? undefined : coreSwitch();
     const server = new StdioServer(registry, undefined, {
       systemType: 'onprem',
       protocol: 'legacy',
@@ -874,21 +885,7 @@ describe('a profile decides the model’s list alone (owner, 2026-12-16)', () =>
 describe('a script never reaches UseProfile', () => {
   it('the script map holds no UseProfile, and a switch leaves it as the launch gave it', async () => {
     resetProcessLatchForTests();
-    const profileSwitch = launcherProfileSwitch(
-      {},
-      fullToolSet,
-      'stdio',
-      { dataTools: false },
-      {
-        resourceTools: true,
-        scriptRuns: true,
-        sessionKeys: 16,
-        nestingDepth: 1,
-        systemType: 'onprem',
-      },
-      { deniedActions: [], lists: {} },
-      undefined,
-    );
+    const profileSwitch = coreSwitch();
     const server = new StdioServer(
       registryOf(fullToolSet, 'stdio', { dataTools: false }),
       undefined,
@@ -995,7 +992,7 @@ describe('choose-profile', () => {
   });
 
   it("takes no argument and lists exactly what UseProfile takes, with the pages' purposes", async () => {
-    const server = await stdioStart(fullToolSet);
+    const server = await stdioStart(CORE);
     try {
       const prompt = (await server.client.listPrompts()).prompts.find(
         (each) => each.name === CHOOSE_PROFILE,
@@ -1017,8 +1014,8 @@ describe('choose-profile', () => {
   });
 
   it('a start profile does not narrow the offer: the same profiles as a start without one', async () => {
-    const server = await stdioStart(fullToolSet, [`--profile=${SMALL}`]);
-    const whole = await stdioStart(fullToolSet);
+    const server = await stdioStart(CORE, [`--profile=${SMALL}`]);
+    const whole = await stdioStart(CORE);
     try {
       const listed = listedProfiles(await chooseProfile(server.client));
       assert.ok(listed.includes(SMALL));
@@ -1042,7 +1039,7 @@ describe('choose-profile', () => {
 
 /** A raw client on a stdio launcher of the core set, the era not yet pinned. */
 async function rawStdio(argv: readonly string[] = []) {
-  const { clientSide, end } = await launchedStdio(fullToolSet, argv);
+  const { clientSide, end } = await launchedStdio(CORE, argv);
   const raw = new RawClient(clientSide);
   await raw.start();
   return { raw, end };
@@ -1203,22 +1200,28 @@ interface HttpStarted {
 }
 
 async function httpStart(
-  set: ToolSet,
+  served: Served,
   argv: readonly string[] = [],
   yaml: YamlConfig | null = null,
 ): Promise<HttpStarted> {
   resetProcessLatchForTests();
   const config = readHttpConfig(
-    ['--system-type=onprem', '--host=127.0.0.1', '--port=0', ...argv],
+    [
+      '--system-type=onprem',
+      `--set=${served.set}`,
+      '--host=127.0.0.1',
+      '--port=0',
+      ...argv,
+    ],
     process.env,
     yaml,
-    set,
+    served.tools,
   );
   const exits: number[] = [];
   const server = await launchHttp(
     config,
     {
-      toolSet: set,
+      toolSet: served.tools,
       program: 'mcp-abap-adt-http',
       version: '0.0.0-test',
       packageName: '@mcp-abap-adt/http',
@@ -1309,13 +1312,11 @@ async function openSession(url: string): Promise<string> {
     .parse(JSON.parse(textOf(opened))).state_handle;
 }
 
-const HTTP_SETS: ReadonlyArray<readonly [string, ToolSet]> = [
-  ['http', fullToolSet],
-  ['http-ro', fullReadOnlyToolSet],
-  ['compact-http', compactSet],
-  ['compact-http-ro', compactReadOnlySet],
-  ['tiny-http', tinyHttpToolSet],
-  ['tiny-http-ro', tinyHttpReadOnlyToolSet],
+const HTTP_SETS: ReadonlyArray<readonly [string, Served]> = [
+  ['http', CORE],
+  ['http, ro', CORE_RO],
+  ['compact-http', COMPACT],
+  ['compact-http, ro', COMPACT_RO],
 ];
 
 describe('UseProfile on every Streamable HTTP set: the long session’s', () => {
@@ -1340,8 +1341,7 @@ describe('UseProfile on every Streamable HTTP set: the long session’s', () => 
           opener === 'SessionOpen' ? 'HandlerSession' : 'SessionOpen';
         assert.equal(textOf(outside).includes(other), false);
         const names = offered(atStart);
-        const target = names.includes(SMALL) ? SMALL : names.at(-1);
-        assert.ok(target !== undefined);
+        const target = names.includes(SMALL) ? SMALL : BIG;
         const a = await openSession(server.url);
         const b = await openSession(server.url);
         const switched = await httpCall(server.url, USE_PROFILE, {
@@ -1424,7 +1424,7 @@ describe('UseProfile on every Streamable HTTP set: the long session’s', () => 
   }
 
   it('a handle not this long session’s, or unknown, is not available, alike', async () => {
-    const server = await httpStart(fullToolSet);
+    const server = await httpStart(CORE, [`--profile=${BIG}`]);
     try {
       const a = await openSession(server.url);
       const b = await openSession(server.url);
@@ -1570,7 +1570,7 @@ const listChanges = (messages: ReadonlyArray<Record<string, unknown>>) =>
 
 describe('UseProfile on the 2026-07-28 era (Streamable HTTP)', () => {
   it('discover states listChanged where UseProfile is served', async () => {
-    const server = await httpStart(fullToolSet);
+    const server = await httpStart(CORE);
     try {
       const result = resultIn(
         await answerOf(modernPost(server.url, 'server/discover', {}, {})),
@@ -1587,7 +1587,7 @@ describe('UseProfile on the 2026-07-28 era (Streamable HTTP)', () => {
   });
 
   it('a listen of the long session gets one list_changed; the answer waits for its re-list', async () => {
-    const server = await httpStart(fullToolSet);
+    const server = await httpStart(CORE);
     try {
       const a = await openSession(server.url);
       const stream = listen(server.url, handleHeader(a), {
@@ -1643,7 +1643,7 @@ describe('UseProfile on the 2026-07-28 era (Streamable HTTP)', () => {
   });
 
   it('another request of the long session releases the held answer', async () => {
-    const server = await httpStart(fullToolSet);
+    const server = await httpStart(CORE);
     try {
       const a = await openSession(server.url);
       const stream = listen(server.url, handleHeader(a), {
@@ -1677,7 +1677,7 @@ describe('UseProfile on the 2026-07-28 era (Streamable HTTP)', () => {
   });
 
   it('a listen naming no long session is acknowledged with nothing and closed', async () => {
-    const server = await httpStart(fullToolSet);
+    const server = await httpStart(CORE);
     try {
       for (const headers of [{}, handleHeader('no-such-handle')]) {
         const stream = listen(server.url, headers, { toolsListChanged: true });
@@ -1699,7 +1699,7 @@ describe('UseProfile on the 2026-07-28 era (Streamable HTTP)', () => {
   });
 
   it('the shutdown closes an open listen with its empty result', async () => {
-    const server = await httpStart(fullToolSet);
+    const server = await httpStart(CORE);
     const a = await openSession(server.url);
     const stream = listen(server.url, handleHeader(a), {
       toolsListChanged: true,
@@ -1795,7 +1795,7 @@ describe('UseProfile from a narrow start profile (stdio)', () => {
           }
           // The switch lists page prompts the narrow start did not, and
           // completes them (the completions the narrow start did not
-          // need) — on every set, tiny included: a script's view is the
+          // need) — on every set: a script's view is the
           // launch's bound, never the narrow start's profile (owner,
           // 2026-12-16).
           const argued = listed.find(
@@ -1900,7 +1900,7 @@ describe('UseProfile from a narrow start profile (Streamable HTTP)', () => {
               !promptsAtStart.includes(prompt.name) &&
               (prompt.arguments?.length ?? 0) > 0,
           );
-          // Tiny too: a script's view is the launch's bound (owner, 2026-12-16).
+          // A script's view is the launch's bound (owner, 2026-12-16).
           assert.ok(argued !== undefined, label);
           const argument = argued?.arguments?.[0];
           if (argued !== undefined && argument !== undefined) {
@@ -1925,7 +1925,7 @@ describe('UseProfile from a narrow start profile (Streamable HTTP)', () => {
 
 describe('a failed switch leaves the served lists as they were', () => {
   it('stdio: a registration failing mid-switch answers a tool error; tools, prompts and FindTool unchanged, nothing notified', async () => {
-    const server = await stdioStart(fullToolSet, [`--profile=${SMALL}`]);
+    const server = await stdioStart(CORE, [`--profile=${SMALL}`]);
     try {
       const toolsBefore = (await server.client.listTools()).tools;
       const promptsBefore = (await server.client.listPrompts()).prompts;

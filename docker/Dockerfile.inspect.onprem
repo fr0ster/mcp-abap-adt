@@ -22,6 +22,7 @@ RUN npm install -g --omit=optional --ignore-scripts --no-audit --no-fund "@mcp-a
 USER node
 WORKDIR /home/node
 
+# --set=rw --profile=full: every tool is listed, not the default tiny profile.
 # `--` ends mcp-proxy's own options: without it mcp-proxy reads
 # --system-type as an option of its own and the server never gets it.
-CMD ["mcp-proxy", "--", "mcp-abap-adt", "--system-type=onprem"]
+CMD ["mcp-proxy", "--", "mcp-abap-adt", "--set=rw", "--profile=full", "--system-type=onprem"]

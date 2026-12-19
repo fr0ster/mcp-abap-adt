@@ -765,7 +765,7 @@ function scriptsPrompt(
       const line = stepLine(run, step);
       return line === undefined ? [] : [line];
     }),
-    ...(setOf(view) === 'tiny' ? scriptCallLines(run, page) : []),
+    ...(view.ceiling ? scriptCallLines(run, page) : []),
   ];
   return {
     name,

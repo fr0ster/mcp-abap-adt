@@ -9,7 +9,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { InMemoryBackgroundRuns } from '@mcp-abap-adt/background-runs-memory';
-import { compactModifyEntries } from '@mcp-abap-adt/compact-modify';
+import {
+  compactModifyEntries,
+  compactRunEntries,
+} from '@mcp-abap-adt/compact-modify';
 import {
   CompactDataHandlersGroup,
   CompactReadOnlyHandlersGroup,
@@ -64,6 +67,7 @@ const SETS: ReadonlyArray<readonly [ToolSetKind, ToolSet, readonly string[]]> =
       compactReadOnlyToolSetOf({
         readOnly: compactReadOnlyEntries,
         data: compactDataEntries,
+        run: compactRunEntries,
       }),
       COMPACT_DATA,
     ],

@@ -2,7 +2,8 @@
  * Shipped profiles derive from use-case steps in the set's view. A step
  * can name a tool, link a workaround's steps or open a scripts route.
  * Guide and resource tools support those routes. Analytics filters page
- * and house tools to [read-only]. Tiny keeps its complete model ceiling.
+ * and house tools to [read-only]. `tiny` and `full` are no page's: the
+ * launcher serves them.
  */
 import {
   isReadTool,
@@ -39,6 +40,13 @@ const PROFILE_PAGES = new Map(
 export const SHIPPED_PROFILE_NAMES: readonly string[] = [
   ...PROFILE_PAGES.keys(),
 ];
+
+/**
+ * Whether the task `name` changes development objects, so only the set `rw` can carry it out (`UseCase.writes`).
+ */
+export function profileWrites(name: string): boolean {
+  return PROFILE_PAGES.get(name)?.writes === true;
+}
 
 // The launcher builds its set view before the guide provider adds these reads.
 const GUIDE_TOOLS: readonly string[] = ['FindGuide', 'ReadGuide', 'FindTool'];
@@ -148,10 +156,6 @@ export function profileOf(
   page: UseCase,
   library?: ResourceProvider,
 ): ProfileGrants | undefined {
-  if (view.ceiling) {
-    return { allow: [...new Set([...GUIDE_TOOLS, ...view.modelTools.keys()])] };
-  }
-
   const found: StepGrants = {
     tools: new Set(),
     workarounds: new Set(),

@@ -1,6 +1,6 @@
 /**
- * The compact debugger: four tools, served by the compact write binaries
- * (`compactToolSetOf`), never by a `-ro` one. Each covers ABAP and AMDP, and
+ * The compact debugger: four tools, served by both compact sets: none starts
+ * code, and what they change is a program's runtime. Each covers ABAP and AMDP, and
  * each call sends one `AbapDebugger` / `AmdpDebugger` request, chosen by its
  * `operation`; the consumer chains the calls.
  *
@@ -105,7 +105,7 @@ export class CompactDebugHandlersGroup extends BaseHandlerGroup {
 }
 
 /**
- * The debugger batch in the compact set (`compactToolSetOf` only):
+ * The debugger batch in both compact sets:
  * `HandlerDebugBatch`, beside the four debugger tools. It works on the ABAP
  * stop's connection and is listed in `DEBUGGER_OWN_CONNECTION_TOOLS`. Not
  * callable from a script: a script has no batch owner and calls the steps

@@ -14,7 +14,10 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { format, isDeepStrictEqual } from 'node:util';
 import { AbapDebugger, AmdpDebugger } from '@mcp-abap-adt/adt-clients';
-import { compactModifyEntries } from '@mcp-abap-adt/compact-modify';
+import {
+  compactModifyEntries,
+  compactRunEntries,
+} from '@mcp-abap-adt/compact-modify';
 import {
   compactDataEntries,
   compactReadOnlyEntries,
@@ -572,12 +575,14 @@ describe('the compact debugger is four tools', () => {
     const ro = compactReadOnlyToolSetOf({
       readOnly: compactReadOnlyEntries,
       data: compactDataEntries,
+      run: compactRunEntries,
     })
       .groups({ connection: undefined } as never, 'stdio', { dataTools: false })
       .flatMap((g) => g.getHandlers().map((e) => e.toolDefinition.name));
+    // The read-only set serves the same debugger, whole (2026-12-19).
     assert.deepStrictEqual(
       ro.filter((n) => n.startsWith('HandlerDebug')),
-      [],
+      served.filter((n) => n.startsWith('HandlerDebug')),
     );
   });
 

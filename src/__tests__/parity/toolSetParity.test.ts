@@ -61,7 +61,10 @@ import { HTTP_PACKAGE, HTTP_VERSION } from '../../../http/src/httpVersion';
 import * as httpRo from '../../../http-ro/src/launcher';
 import { CORE_PACKAGE, CORE_VERSION } from '../../../server/src/coreVersion';
 import { main as httpMain } from '../../../server-runtime/src/http/launcher';
-import { launcherProfileSwitch } from '../../../server-runtime/src/profiles';
+import {
+  launcherSet,
+  launcherStart,
+} from '../../../server-runtime/src/profiles';
 import { main as coreMain } from '../../../server-runtime/src/stdio/launcher';
 import * as tiny from '../../../tiny/src/launcher';
 import * as tinyHttp from '../../../tiny-http/src/launcher';
@@ -72,7 +75,12 @@ import {
   CREDENTIALS_REQUIRED_WORDS,
   DESTINATIONS_ONLY_STDIO_WORDS,
 } from '../../lib/httpTransport';
-import { fullToolSet, type ToolSet } from '../../lib/toolSet';
+import {
+  coreToolSets,
+  fullToolSet,
+  type ToolSet,
+  type ToolSets,
+} from '../../lib/toolSet';
 import {
   type AdtStandIn,
   adtStandIn,
@@ -103,8 +111,16 @@ interface Launcher {
   /** The binary's `main`, given the edges. */
   main: (edges: Edges) => Promise<unknown>;
   toolSet: ToolSet;
+  /** The family of a binary that takes `--set` and `--profile`; absent, the binary is fixed to `toolSet`. */
+  sets?: ToolSets;
   program: string;
 }
+
+/** A start of a family's binary that serves every tool of its set `rw`. */
+const everyTool = (edges: Edges): Edges => ({
+  ...edges,
+  argv: ['--set=rw', '--profile=full', ...edges.argv],
+});
 
 /**
  * The eight launchers: the full ones as their bins call them, the
@@ -116,14 +132,15 @@ const LAUNCHERS: Record<TransportName, Record<SetName, Launcher>> = {
       main: (edges) =>
         coreMain(
           {
-            toolSet: fullToolSet,
+            toolSet: coreToolSets,
             program: 'mcp-abap-adt',
             version: CORE_VERSION,
             packageName: CORE_PACKAGE,
           },
-          edges,
+          everyTool(edges),
         ),
       toolSet: fullToolSet,
+      sets: coreToolSets,
       program: 'mcp-abap-adt',
     },
     'full-ro': {
@@ -132,8 +149,9 @@ const LAUNCHERS: Record<TransportName, Record<SetName, Launcher>> = {
       program: 'mcp-abap-adt-ro',
     },
     compact: {
-      main: (edges) => compactStdio.main(edges),
+      main: (edges) => compactStdio.main(everyTool(edges)),
       toolSet: compactStdio.compactToolSet,
+      sets: compactStdio.compactToolSets,
       program: 'mcp-abap-adt-compact',
     },
     'compact-ro': {
@@ -147,14 +165,15 @@ const LAUNCHERS: Record<TransportName, Record<SetName, Launcher>> = {
       main: (edges) =>
         httpMain(
           {
-            toolSet: fullToolSet,
+            toolSet: coreToolSets,
             program: 'mcp-abap-adt-http',
             version: HTTP_VERSION,
             packageName: HTTP_PACKAGE,
           },
-          edges,
+          everyTool(edges),
         ),
       toolSet: fullToolSet,
+      sets: coreToolSets,
       program: 'mcp-abap-adt-http',
     },
     'full-ro': {
@@ -163,8 +182,9 @@ const LAUNCHERS: Record<TransportName, Record<SetName, Launcher>> = {
       program: 'mcp-abap-adt-http-ro',
     },
     compact: {
-      main: (edges) => compactHttp.main(edges),
+      main: (edges) => compactHttp.main(everyTool(edges)),
       toolSet: compactHttp.compactToolSet,
+      sets: compactHttp.compactToolSets,
       program: 'mcp-abap-adt-compact-http',
     },
     'compact-ro': {
@@ -360,6 +380,21 @@ function announcedPort(): number {
 }
 
 /**
+ * `help` without the rows of `--set` and `--profile`, which only a family's
+ * binary has: the lines from theirs to the next option's.
+ */
+function withoutChoice(help: string): string {
+  const lines = help.split('\n');
+  const from = lines.findIndex((line) => line.trimStart().startsWith('--set='));
+  if (from === -1) return help;
+  const to = lines.findIndex((line) =>
+    line.trimStart().startsWith('--read-only-hint-actions'),
+  );
+  assert.ok(to > from, 'the rows of --set and --profile');
+  return [...lines.slice(0, from), ...lines.slice(to)].join('\n');
+}
+
+/**
  * The help, with what is the binary's own — its name and its TOOLS section —
  * set aside.
  */
@@ -369,9 +404,8 @@ async function helpOf(
 ): Promise<string> {
   const { stderr, exits } = await run(launcher, ['--help']);
   assert.deepStrictEqual(exits, [0]);
-  return stderr
-    .join('\n')
-    .split(launcher.toolSet.toolsHelp(transportName))
+  return withoutChoice(stderr.join('\n'))
+    .split((launcher.sets ?? launcher.toolSet).toolsHelp(transportName))
     .join('<tools section>')
     .split(`USAGE:\n  ${launcher.program} [options]`)
     .join('USAGE:\n  <program> [options]')
@@ -388,6 +422,10 @@ async function templateOf(
   const values = load(fs.readFileSync(file, 'utf8')) as Record<string, unknown>;
   fs.rmSync(file);
   assert.equal(values.exposition, undefined);
+  // A family's alone.
+  assert.equal('set' in values, launcher.sets !== undefined);
+  delete values.set;
+  delete values.profile;
   return { exits, values };
 }
 
@@ -640,7 +678,7 @@ async function serveHttp(launcher: Launcher, set: SetName) {
 
 /**
  * The tools a launcher serves beside its registry's, derived as the
- * launchers derive them (`launcherProfileSwitch`, as `stdio/launcher.ts` and
+ * launchers derive them (`launcherStart`, as `stdio/launcher.ts` and
  * `http/launcher.ts` call it: the set, its transport, no restriction, no
  * start profile): `UseProfile` where the switch offers any profile.
  */
@@ -648,9 +686,10 @@ function launcherAdditions(
   launcher: Launcher,
   transportName: TransportName,
 ): string[] {
-  const profiles = launcherProfileSwitch(
+  const start = launcherStart(
     {},
     launcher.toolSet,
+    launcherSet(launcher.toolSet, undefined),
     transportName,
     { dataTools: false },
     {
@@ -660,10 +699,10 @@ function launcherAdditions(
       nestingDepth: 1,
       systemType: 'onprem',
     },
-    { deniedActions: [], lists: {} },
     undefined,
   );
-  return profiles.names.length > 0 ? ['UseProfile'] : [];
+  assert.ok(!('refusal' in start));
+  return start.profileSwitch === undefined ? [] : ['UseProfile'];
 }
 
 async function observe(transportName: TransportName, set: SetName) {
@@ -840,12 +879,15 @@ for (const transportName of [
           onStdio
             ? {
                 full: ['ListLeftoverSessions', 'LogoffLeftoverSession'],
-                fullRo: ['ListLeftoverSessions'],
+                fullRo: ['ListLeftoverSessions', 'LogoffLeftoverSession'],
                 compact: [
                   'HandlerLeftoverSessionList',
                   'HandlerLeftoverSessionLogoff',
                 ],
-                compactRo: ['HandlerLeftoverSessionList'],
+                compactRo: [
+                  'HandlerLeftoverSessionList',
+                  'HandlerLeftoverSessionLogoff',
+                ],
               }
             : { full: [], fullRo: [], compact: [], compactRo: [] },
         );
@@ -887,10 +929,11 @@ for (const transportName of [
             assert.ok(actual.some((e) => isDeepStrictEqual(e, expected)));
           }
         }
-        // core-ro: the readonly tools with system and search, the three
+        // core-ro: the readonly tools with system and search, the debugger
+        // and its batch (2026-12-19: 27 and 3 tools), the nine run tools, the three
         // background-run tools of the long reads (and, on stdio, the
         // leftover-session list; on http SessionOpen and SessionClose); no
-        // write, run, debugger, logoff, resume or batch mode.
+        // write, resume or batch mode.
         // A table's technical settings and the text elements: two more.
         // The abapGit reads on premise, always listed: five more.
         // The four reads of a class's local includes: four more.
@@ -908,7 +951,7 @@ for (const transportName of [
         // FindGuide, ReadGuide and FindTool (26.6.0): three more.
         // GetDdicFields (26.6.0): one more.
         // The eleven granular reads (26.6.0): eleven more.
-        assert.equal(fullRo.tools.length, onStdio ? 163 : onHttp ? 164 : 162);
+        assert.equal(fullRo.tools.length, 203);
         for (const name of [
           'GetBackgroundRun',
           'ListBackgroundRuns',
@@ -929,9 +972,8 @@ for (const transportName of [
             assert.ok(actual.some((e) => isDeepStrictEqual(e, expected)));
           }
         }
-        // The ABAP Unit run tools start runs whose tests can change data:
-        // RunAbapUnit is served where RunUnitTest and its siblings are, on the
-        // full binary, and by no read-only one.
+        // The ABAP Unit run tools run code and write none: RunAbapUnit is
+        // served where RunUnitTest and its siblings are, in both sets.
         assert.deepStrictEqual(
           {
             full: ['RunUnitTest', 'RunAbapUnit'].map((n) =>
@@ -941,20 +983,9 @@ for (const transportName of [
               fullRo.tools.includes(n),
             ),
           },
-          { full: [true, true], fullRo: [false, false] },
+          { full: [true, true], fullRo: [true, true] },
         );
-        for (const name of [
-          'CreateClass',
-          'DebugStartListener',
-          'ResumeLeftoverSession',
-          'DebugBatchBegin',
-          'DebugBatchEnd',
-          'DebugBatchAnswers',
-          'RuntimeRunClass',
-          'RuntimeRunProgram',
-          'RuntimeCreateProfilerTraceParameters',
-          'LogoffLeftoverSession',
-        ]) {
+        for (const name of ['CreateClass', 'ResumeLeftoverSession']) {
           assert.deepStrictEqual(
             { name, served: fullRo.tools.includes(name) },
             {
@@ -985,16 +1016,27 @@ for (const transportName of [
             assert.ok(actual.some((e) => isDeepStrictEqual(e, expected)));
           }
         }
-        // compact-ro: the 17 that change nothing, the three background-run
+        // compact-ro: the 17 that change nothing, the three run tools, the
+        // four debugger tools and HandlerDebugBatch (2026-12-19), the three background-run
         // tools of the long reads, HandlerBatch, and on stdio the
-        // leftover-session list; without --enable-data-tools, not
+        // leftover-session list and logoff; without --enable-data-tools, not
         // HandlerGetData: 16 of the 17; HandlerAbapGitGet, always listed;
         // the four script-run tools (HandlerScriptRuns) and the five resource
         // tools (WriteScript 26.5.8); FindGuide, ReadGuide and FindTool
         // (26.6.0).
         assert.equal(
           compactRo.tools.length,
-          16 + 3 + 1 + 1 + 9 + 3 + (onStdio ? 1 : 0) + (onHttp ? 1 : 0),
+          16 +
+            3 +
+            4 +
+            1 +
+            3 +
+            1 +
+            1 +
+            9 +
+            3 +
+            (onStdio ? 2 : 0) +
+            (onHttp ? 1 : 0),
         );
         assert.ok(compactRo.tools.includes('HandlerBackgroundRunGet'));
         assert.ok(compactRo.tools.includes('HandlerGet'));
@@ -1025,11 +1067,7 @@ for (const transportName of [
         }
         for (const name of [
           ...COMPACT_RW.filter((n) => n !== 'HandlerGet'),
-          ...COMPACT_DEBUG,
-          'HandlerProfileRun',
           'HandlerLeftoverSessionResume',
-          'HandlerLeftoverSessionLogoff',
-          'HandlerDebugBatch',
         ]) {
           assert.deepStrictEqual(
             { name, served: compactRo.tools.includes(name) },
@@ -1074,7 +1112,8 @@ const BINARIES_OF: Record<
   },
 };
 
-const GONE = 'is gone (19.0.0): the binary fixes its tool set, so remove it';
+const GONE =
+  'is gone (19.0.0): --set and --profile choose the tools, so remove it';
 
 /**
  * The binary fixes the tool set: `--exposition` and the config file's
@@ -1108,7 +1147,7 @@ for (const transportName of [
             await refusalOf(launcher, ['--exposition=readonly']),
             {
               stderr: [
-                `[MCP] --exposition ${GONE}; the readonly tools alone (with system and search) are served by ${named('full-ro')}`,
+                `[MCP] --exposition ${GONE}; the readonly tools (with system and search), beside the runs and the debugger, are served by ${named('full')} with --profile full`,
               ],
               exits: [1],
             },
@@ -1118,8 +1157,8 @@ for (const transportName of [
             {
               stderr: [
                 familyOf(set) === 'full'
-                  ? `[MCP] --exposition ${GONE}; the debugger is always served by ${named('full')}, and by no -ro binary`
-                  : `[MCP] --exposition ${GONE}; the compact debugger is always served by ${named('compact')}, and by no -ro binary`,
+                  ? `[MCP] --exposition ${GONE}; the debugger is served by ${named('full')} with --profile support/debug or --profile full`
+                  : `[MCP] --exposition ${GONE}; the compact debugger is served by ${named('compact')} with --profile support/debug or --profile full`,
               ],
               exits: [1],
             },
@@ -1128,7 +1167,7 @@ for (const transportName of [
             await refusalOf(launcher, ['--exposition=rw']),
             {
               stderr: [
-                `[MCP] --exposition ${GONE}; all compact tools are served by ${named('compact')}`,
+                `[MCP] --exposition ${GONE}; all compact tools are served by ${named('compact')} with --set rw --profile full`,
               ],
               exits: [1],
             },
@@ -1143,7 +1182,7 @@ for (const transportName of [
             fromFile.stderr
               .join('\n')
               .includes(
-                `exposition (config file) ${GONE}; the high tools are served, beside the readonly ones, by ${named('full')}`,
+                `exposition (config file) ${GONE}; the high tools are served, beside the readonly ones, by ${named('full')} with --set rw --profile full`,
               ),
           );
         });
@@ -1171,18 +1210,18 @@ for (const transportName of [
           const help = (await run(launcher, ['--help'])).stderr.join('\n');
           assert.ok(
             help.includes(
-              `\nTOOLS:\n  ${b[set].bin} serves one fixed tool set`,
+              `\nTOOLS:\n  ${b[set].bin} serves one ${launcher.sets === undefined ? 'fixed tool set' : 'set of tools, chosen by --set'}`,
             ),
           );
           assert.ok(!help.includes('--exposition='));
-          // The write binary names its -ro one, and the -ro one its write one.
+          // A -ro binary names its family's; a family's, the other family's.
           const pair: SetName =
             set === 'full'
-              ? 'full-ro'
+              ? 'compact'
               : set === 'full-ro'
                 ? 'full'
                 : set === 'compact'
-                  ? 'compact-ro'
+                  ? 'full'
                   : 'compact';
           assert.ok(
             help.includes(`npm i -g ${b[pair].pkg}, then ${b[pair].bin}\n`),
@@ -1289,7 +1328,7 @@ for (const transportName of [
             await refusalOf(launcher, ['--exposition=readonly']),
             {
               stderr: [
-                `[MCP] --exposition ${GONE}; the readonly tools alone (with system and search) are served by ${named('full-ro')}`,
+                `[MCP] --exposition ${GONE}; the readonly tools (with system and search), beside the runs and the debugger, are served by ${named('full')} with --profile full`,
               ],
               exits: [1],
             },
@@ -1301,10 +1340,8 @@ for (const transportName of [
 }
 
 /**
- * A `-ro` binary changes nothing in the system (the owner's decision): it
- * serves no run tool — `RuntimeRunClass` runs code, which can change data —
- * and so no background run. A call of it reaches no system. The write
- * binary's run tool offers `background` and starts a run. On each
+ * Running code is in both sets (the owner, 2026-12-19): a `-ro` binary's run
+ * tool offers `background` and starts a run, as the write binary's does. On each
  * transport, through the binary. On Streamable HTTP a background run is
  * state of a long session (spec §1.2): the calls run inside one opened
  * first (`SessionOpen`); without one, `background: true` is refused
@@ -1316,10 +1353,7 @@ for (const transportName of [
   'http',
 ] satisfies ReadonlyArray<TransportName>) {
   describe(
-    format(
-      '%s: a -ro binary serves no run tool and no background run',
-      transportName,
-    ),
+    format('%s: both sets run a class in the background', transportName),
     () => {
       /**
        * One `RuntimeRunClass` call through `set`'s binary: `background: true`
@@ -1420,32 +1454,19 @@ for (const transportName of [
         };
       };
 
-      it('full-ro lists no RuntimeRunClass and a call of it reaches no system; full offers background and starts a run', async () => {
-        const ro = await backgroundCall('full-ro');
-        assert.deepStrictEqual(
-          {
-            listed: ro.listed,
-            offered: ro.offered,
-            runHandle: ro.runHandle,
-            reached: ro.reached,
-          },
-          {
-            listed: false,
-            offered: false,
-            runHandle: false,
-            reached: 0,
-          },
-        );
-        const full = await backgroundCall('full');
-        assert.deepStrictEqual(
-          {
-            listed: full.listed,
-            offered: full.offered,
-            runHandle: full.runHandle,
-          },
-          { listed: true, offered: true, runHandle: true },
-        );
-      });
+      for (const set of ['full', 'full-ro'] as const) {
+        it(`${set} offers background and starts a run`, async () => {
+          const full = await backgroundCall(set);
+          assert.deepStrictEqual(
+            {
+              listed: full.listed,
+              offered: full.offered,
+              runHandle: full.runHandle,
+            },
+            { listed: true, offered: true, runHandle: true },
+          );
+        });
+      }
 
       if (transportName === 'http') {
         it('without a long session: background true is refused long_session_required, nothing sent; without it the run is in the call', async () => {

@@ -30,8 +30,9 @@
  *   transport's path of it and no file of another transport's directory of
  *   it, and no other binary package;
  * - the six read-only packages reach lib, their own transport's
- *   package (or runtime path) and — a compact one — the half that changes
- *   nothing, and never the modifying half or another transport;
+ *   package (or runtime path) and — a compact one — both halves (of the
+ *   modifying one, its run tools: running code is in the set `ro`), and
+ *   never another transport;
  * - the four tiny packages reach lib and their own transport's runtime path,
  *   neither half and no other transport;
  * - every package a file of a package imports is declared in that package's
@@ -153,7 +154,7 @@ const compactOver = (
 
 /**
  * A read-only package: lib and `transport` only — and, for a compact
- * one, the half that changes nothing, never the modifying half — and no
+ * one, both halves (of the modifying one, `compactRunEntries`) — and no
  * other transport.
  */
 const readOnlyOver = (
@@ -169,15 +170,10 @@ const readOnlyOver = (
   forbidden: [
     ...(chainState === 'forbidden' ? CHAIN_STATE : []),
     ...TRANSPORTS.filter((t) => t !== transport && t !== name),
-    '@mcp-abap-adt/compact-modify',
-    ...(compact ? [] : ['@mcp-abap-adt/compact-readonly-entries']),
+    ...(compact ? [] : HALVES),
   ],
   ...(chainState === 'through the runtime' && { undeclared: CHAIN_STATE }),
-  required: [
-    '@mcp-abap-adt/lib',
-    transport,
-    ...(compact ? ['@mcp-abap-adt/compact-readonly-entries'] : []),
-  ],
+  required: ['@mcp-abap-adt/lib', transport, ...(compact ? HALVES : [])],
   ...(runtimePath !== undefined && { runtimePath }),
 });
 

@@ -10,6 +10,7 @@ import { EventEmitter } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
+import { compactRunEntries } from '@mcp-abap-adt/compact-modify';
 import {
   compactDataEntries,
   compactReadOnlyEntries,
@@ -70,18 +71,19 @@ describe('mcp-abap-adt-compact-http-ro', () => {
     assert.ok(!stderr.join('\n').includes('--exposition=<'));
   });
 
-  it('serves the read-only set without the data tool: 26 tools (HandlerAbapGitGet, HandlerBatch and HandlerSession among them), the background-run tools, the script-run tools, none of a leftover session', () => {
+  it('serves the read-only set without the data tool: 34 tools (the five of the debugger and the three runs among them; HandlerAbapGitGet, HandlerBatch and HandlerSession among them), the background-run tools, the script-run tools, none of a leftover session', () => {
     assert.deepStrictEqual(
       shape(readOnlyToolSet),
       shape(
         compactReadOnlyToolSetOf({
           readOnly: compactReadOnlyEntries,
           data: compactDataEntries,
+          run: compactRunEntries,
         }),
       ),
     );
     const toolNames = shape(readOnlyToolSet).flatMap((g) => g.tools);
-    assert.equal(toolNames.length, 26);
+    assert.equal(toolNames.length, 34);
     assert.ok(toolNames.includes('HandlerGetPartial'));
     assert.ok(toolNames.includes('HandlerScriptRuns'));
     assert.ok(
@@ -104,7 +106,7 @@ describe('mcp-abap-adt-compact-http-ro', () => {
     assert.deepStrictEqual(await stopped(['--exposition=rw']), {
       stdout: [],
       stderr: [
-        `[MCP] --exposition is gone (19.0.0): the binary fixes its tool set, so remove it; all compact tools are served by \`mcp-abap-adt-compact-http\` (\`@mcp-abap-adt/compact-http\`)`,
+        `[MCP] --exposition is gone (19.0.0): --set and --profile choose the tools, so remove it; all compact tools are served by \`mcp-abap-adt-compact-http\` (\`@mcp-abap-adt/compact-http\`) with --set rw --profile full`,
       ],
       exits: [1],
     });

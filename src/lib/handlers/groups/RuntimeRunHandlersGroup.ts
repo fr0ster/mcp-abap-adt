@@ -18,11 +18,11 @@ import {
 } from '../interfaces.js';
 
 /**
- * The runtime tools that change the system: the runs of a class and of a
- * program (the code they run can change data) and the profiler trace
- * parameters they schedule. Served by the full binaries, beside the
- * background-run tools; no read-only binary serves them, since a read-only
- * set guarantees that nothing in the system changes (the owner's decision).
+ * The runtime tools that run code: the runs of a class and of a program and
+ * the profiler trace parameters they schedule. Served by both sets, beside
+ * the background-run tools (the owner, 2026-12-19: writing code is `rw`,
+ * running it is `ro`); none is a read — what the code changes is the
+ * code's, under the SAP user's authorizations.
  */
 export class RuntimeRunHandlersGroup extends BaseHandlerGroup {
   protected groupName = 'RuntimeRunHandlers';

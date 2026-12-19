@@ -4,7 +4,8 @@
  * nothing in this binary, which is how a mistyped name shows — and the
  * strategy only for the tree strategy. The script-only list counts its
  * entries, names those matching nothing and the tools it closed for everyone,
- * and a model ceiling its size (script-only spec §5.7).
+ * and a model ceiling how many of its tools the model is served (script-only
+ * spec §5.7).
  */
 import type { AccessRestrictions } from './accessLists.js';
 

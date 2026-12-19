@@ -734,13 +734,13 @@ for (const [_case, answer] of [
   );
 }
 
-for (const [_bin, toolSet, leftover] of [
-  ['mcp-abap-adt', fullToolSet, 2],
-  ['mcp-abap-adt-ro', fullReadOnlyToolSet, 1],
-] satisfies ReadonlyArray<[string, ToolSet, number]>) {
+for (const [_bin, toolSet] of [
+  ['mcp-abap-adt', fullToolSet],
+  ['mcp-abap-adt-ro', fullReadOnlyToolSet],
+] satisfies ReadonlyArray<[string, ToolSet]>) {
   it(
     format(
-      '%s lists no resume tool, and the list (the full set the logoff too)',
+      '%s lists no resume tool, but the leftover-session list and logoff',
       _bin,
     ),
     async () => {
@@ -751,9 +751,9 @@ for (const [_bin, toolSet, leftover] of [
           names.filter((n) => n.toLowerCase().includes('resume')),
           [],
         );
-        assert.equal(
-          names.filter((n) => n.includes('Leftover')).length,
-          leftover,
+        assert.deepStrictEqual(
+          names.filter((n) => n.includes('Leftover')).sort(),
+          ['ListLeftoverSessions', 'LogoffLeftoverSession'],
         );
       } finally {
         await s.stop();

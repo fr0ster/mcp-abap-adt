@@ -6,7 +6,10 @@
  * runs whose runner is a fake and a resource store in memory. Nothing
  * leaves the process.
  */
-import { compactModifyEntries } from '@mcp-abap-adt/compact-modify';
+import {
+  compactModifyEntries,
+  compactRunEntries,
+} from '@mcp-abap-adt/compact-modify';
 import {
   compactDataEntries,
   compactReadOnlyEntries,
@@ -46,6 +49,7 @@ export const compactSet: ToolSet = compactToolSetOf({
 export const compactReadOnlySet: ToolSet = compactReadOnlyToolSetOf({
   readOnly: compactReadOnlyEntries,
   data: compactDataEntries,
+  run: compactRunEntries,
 });
 
 /** Every tool set lib exports, by its binary kind. */

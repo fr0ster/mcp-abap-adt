@@ -12,7 +12,10 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { format } from 'node:util';
-import { compactModifyEntries } from '../../../../compact-modify/src';
+import {
+  compactModifyEntries,
+  compactRunEntries,
+} from '../../../../compact-modify/src';
 import {
   compactDataEntries,
   compactReadOnlyEntries,
@@ -425,6 +428,7 @@ describe('the sets serve Get<Type>, and no Read<Type>', () => {
       compactReadOnlyToolSetOf({
         readOnly: compactReadOnlyEntries,
         data: compactDataEntries,
+        run: compactRunEntries,
       }),
     ];
     // The transport request reads (objects, action log) are not object

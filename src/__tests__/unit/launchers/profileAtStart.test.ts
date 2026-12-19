@@ -27,7 +27,10 @@ import {
   it,
   mock,
 } from 'node:test';
-import { compactModifyEntries } from '@mcp-abap-adt/compact-modify';
+import {
+  compactModifyEntries,
+  compactRunEntries,
+} from '@mcp-abap-adt/compact-modify';
 import {
   compactDataEntries,
   compactReadOnlyEntries,
@@ -49,12 +52,12 @@ import { launch as launchStdio } from '../../../../server-runtime/src/stdio/laun
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import type { YamlConfig } from '../../../lib/config/yamlConfig';
 import {
-  compactToolSetOf,
+  compactToolSetsOf,
+  coreToolSets,
   fullToolSet,
   setProviderView,
   type ToolSet,
-  tinyHttpToolSet,
-  tinyToolSet,
+  type ToolSets,
 } from '../../../lib/toolSet';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
 
@@ -62,11 +65,21 @@ const USER = 'PROFILE_USER';
 const PASSWORD = 'profile-password';
 const OPERATIONS = ['create', 'get', 'update', 'delete', 'activate', 'check'];
 
-const compactSet: ToolSet = compactToolSetOf({
+const compactToolSets = compactToolSetsOf({
   readOnly: compactReadOnlyEntries,
   data: compactDataEntries,
   modify: compactModifyEntries,
+  run: compactRunEntries,
 });
+
+/** A family started with `--set rw`. */
+interface Served {
+  readonly tools: ToolSets;
+  readonly rw: ToolSet;
+}
+const CORE: Served = { tools: coreToolSets, rw: fullToolSet };
+const COMPACT: Served = { tools: compactToolSets, rw: compactToolSets.rw };
+const WHOLE = '--profile=full';
 
 let standIn: AdtStandIn;
 const savedEnv = { ...process.env };
@@ -109,7 +122,7 @@ interface Stopped {
 
 /** stdio: the launcher over an in-memory transport. */
 async function stdioStart(
-  set: ToolSet,
+  served: Served,
   argv: readonly string[],
   yaml: YamlConfig | null = null,
   inspect?: (client: Client) => Promise<void>,
@@ -117,10 +130,10 @@ async function stdioStart(
   // One start per process latch: several starts in one test.
   resetProcessLatchForTests();
   const config = readCoreConfig(
-    ['--system-type=onprem', ...argv],
+    ['--system-type=onprem', '--set=rw', ...argv],
     process.env,
     yaml,
-    set,
+    served.tools,
   );
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const exits: number[] = [];
@@ -130,7 +143,7 @@ async function stdioStart(
   await launchStdio(
     config,
     {
-      toolSet: set,
+      toolSet: served.tools,
       program: 'mcp-abap-adt',
       version: '0.0.0-test',
       packageName: '@mcp-abap-adt/core',
@@ -217,22 +230,28 @@ async function httpCall(
 
 /** Streamable HTTP: the launcher on a free port. */
 async function httpStart(
-  set: ToolSet,
+  served: Served,
   argv: readonly string[],
   yaml: YamlConfig | null = null,
 ): Promise<Surface | Stopped> {
   const config = readHttpConfig(
-    ['--system-type=onprem', '--host=127.0.0.1', '--port=0', ...argv],
+    [
+      '--system-type=onprem',
+      '--set=rw',
+      '--host=127.0.0.1',
+      '--port=0',
+      ...argv,
+    ],
     process.env,
     yaml,
-    set,
+    served.tools,
   );
   const exits: number[] = [];
   const lines: string[] = [];
   const server = await launchHttp(
     config,
     {
-      toolSet: set,
+      toolSet: served.tools,
       program: 'mcp-abap-adt-http',
       version: '0.0.0-test',
       packageName: '@mcp-abap-adt/http',
@@ -295,13 +314,13 @@ const toolsOf = (grants: readonly string[]): Set<string> =>
 
 /** The shipped profile `name` on `set`, as a launcher on `transport` derives it. */
 function shipped(
-  set: ToolSet,
+  { rw }: Served,
   name: string,
   transport: 'stdio' | 'http' = 'stdio',
 ) {
   const profile = shippedProfiles(
     setProviderView(
-      set,
+      rw,
       transport,
       { dataTools: false },
       {
@@ -337,7 +356,7 @@ const CHANGE = 'development/change-activate';
 it('the stdio change-impact profile serves the dynamic search fallback when RunScript is denied', async () => {
   const profiled = surface(
     await stdioStart(
-      fullToolSet,
+      CORE,
       ['--profile=analytics/change-impact', '--deny-actions=RunScript'],
       null,
       async (client) => {
@@ -390,13 +409,10 @@ for (const [label, start] of [
     }
 
     it('core: lists exactly the tools the profile leaves, far fewer', async () => {
-      const whole = surface(await start(fullToolSet, []));
-      const profiled = surface(
-        await start(fullToolSet, [`--profile=${EXPLAIN}`]),
-      );
+      const whole = surface(await start(CORE, [WHOLE]));
+      const profiled = surface(await start(CORE, [`--profile=${EXPLAIN}`]));
       const allowed = toolsOf(
-        shipped(fullToolSet, EXPLAIN, label === 'stdio' ? 'stdio' : 'http')
-          .allow,
+        shipped(CORE, EXPLAIN, label === 'stdio' ? 'stdio' : 'http').allow,
       );
       // RunScripts takes RunScript's verdict. UseProfile is served beside every profile.
       allowed.add('RunScripts');
@@ -415,7 +431,7 @@ for (const [label, start] of [
 
     it('core: a restrictions deny still closes a profile tool (intersection)', async () => {
       const profiled = surface(
-        await start(fullToolSet, [
+        await start(CORE, [
           `--profile=${EXPLAIN}`,
           '--deny-actions=GetProgram',
         ]),
@@ -427,7 +443,7 @@ for (const [label, start] of [
 
     it('core: a restrictions allow-list beside the profile serves only what both allow', async () => {
       const profiled = surface(
-        await start(fullToolSet, [
+        await start(CORE, [
           `--profile=${EXPLAIN}`,
           '--allow-actions=GetProgram,CreateServiceBinding,ReadResource',
         ]),
@@ -441,15 +457,13 @@ for (const [label, start] of [
     });
 
     it('compact: HandlerGet offers only the page’s values', async () => {
-      const profiled = surface(
-        await start(compactSet, [`--profile=${EXPLAIN}`]),
-      );
+      const profiled = surface(await start(COMPACT, [`--profile=${EXPLAIN}`]));
       const get = profiled.tools.find((tool) => tool.name === 'HandlerGet');
       assert.ok(get !== undefined);
       assert.ok(
         profiled.tools.some((tool) => tool.name === 'HandlerScriptRun'),
       );
-      const expected = shipped(compactSet, EXPLAIN)
+      const expected = shipped(COMPACT, EXPLAIN)
         .allow.filter((grant) => grant.startsWith('HandlerGet.'))
         .map((grant) => grant.slice('HandlerGet.'.length))
         .sort();
@@ -461,7 +475,7 @@ for (const [label, start] of [
 
     it('compact: a restrictions deny of one value narrows the profile’s values further', async () => {
       const profiled = surface(
-        await start(compactSet, [
+        await start(COMPACT, [
           `--profile=${EXPLAIN}`,
           '--deny-actions=HandlerGet.INCLUDE',
         ]),
@@ -475,16 +489,14 @@ for (const [label, start] of [
     });
 
     it("lists the profile page's prompts alone, the operation prompts with --tool-prompts=on, each where the profile serves its tools", async () => {
-      const profiled = surface(
-        await start(fullToolSet, [`--profile=${EXPLAIN}`]),
-      );
+      const profiled = surface(await start(CORE, [`--profile=${EXPLAIN}`]));
       assert.deepEqual(profiled.prompts, [
         'analytics-understand-development',
         'analytics-understand-development-script',
         'choose-profile',
       ]);
       const withOperations = surface(
-        await start(fullToolSet, [`--profile=${EXPLAIN}`, '--tool-prompts=on']),
+        await start(CORE, [`--profile=${EXPLAIN}`, '--tool-prompts=on']),
       );
       assert.deepEqual(
         withOperations.prompts.filter((name) => OPERATIONS.includes(name)),
@@ -495,7 +507,7 @@ for (const [label, start] of [
         false,
       );
       const writing = surface(
-        await start(fullToolSet, [`--profile=${CHANGE}`, '--tool-prompts=on']),
+        await start(CORE, [`--profile=${CHANGE}`, '--tool-prompts=on']),
       );
       assert.deepEqual(
         writing.prompts.filter((name) => OPERATIONS.includes(name)),
@@ -503,37 +515,8 @@ for (const [label, start] of [
       );
     });
 
-    it('tiny: the profile keeps the whole list, selects its page and logs that it narrows nothing', async () => {
-      const set = label === 'stdio' ? tinyToolSet : tinyHttpToolSet;
-      const whole = surface(await start(set, []));
-      const profiled = surface(await start(set, [`--profile=${EXPLAIN}`]));
-      assert.deepEqual(profiled.tools, whole.tools);
-      assert.ok(
-        profiled.prompts.includes('analytics-understand-development-script'),
-      );
-      assert.ok(profiled.instructions.includes(`usecase/${EXPLAIN}`));
-      assert.ok(
-        profiled.lines.some(
-          (line) => line.includes(EXPLAIN) && line.includes('narrows nothing'),
-        ),
-        profiled.lines.join('\n'),
-      );
-    });
-
-    it('tiny: a use case without a library prompt also starts and keeps the whole list', async () => {
-      const set = label === 'stdio' ? tinyToolSet : tinyHttpToolSet;
-      const whole = surface(await start(set, ['--script-library=off']));
-      const profiled = surface(
-        await start(set, [`--profile=${CHANGE}`, '--script-library=off']),
-      );
-      assert.deepEqual(profiled.tools, whole.tools);
-      assert.ok(profiled.instructions.includes(`usecase/${CHANGE}`));
-    });
-
     it('core: development profiles keep the session and store tools', async () => {
-      const profiled = surface(
-        await start(fullToolSet, [`--profile=${CHANGE}`]),
-      );
+      const profiled = surface(await start(CORE, [`--profile=${CHANGE}`]));
       const names = profiled.tools.map((tool) => tool.name);
       for (const name of ['WriteScript', 'WriteResource', 'DiscardResource']) {
         assert.ok(names.includes(name), name);
@@ -546,7 +529,7 @@ for (const [label, start] of [
 
     it('refuses a workaround page as a profile', async () => {
       const name = 'workaround/class-enhancement';
-      const refused = stopped(await start(fullToolSet, [`--profile=${name}`]));
+      const refused = stopped(await start(CORE, [`--profile=${name}`]));
       assert.ok(
         refused.lines.some((line) =>
           line.includes(`Tool profile "${name}": no such profile`),
@@ -555,7 +538,7 @@ for (const [label, start] of [
     });
 
     it('refuses an unknown profile, naming it', async () => {
-      const refused = stopped(await start(fullToolSet, ['--profile=nothing']));
+      const refused = stopped(await start(CORE, ['--profile=nothing']));
       assert.ok(
         refused.lines.some((line) =>
           line.includes('Tool profile "nothing": no such profile'),
@@ -566,7 +549,7 @@ for (const [label, start] of [
 
     it('refuses a custom profile named like a shipped one', async () => {
       const refused = stopped(
-        await start(fullToolSet, [], {
+        await start(CORE, [], {
           profiles: { [EXPLAIN]: { 'allow-actions': ['GetProgram'] } },
         }),
       );
@@ -580,7 +563,7 @@ for (const [label, start] of [
 
     it('refuses a profile that leaves the set no tool', async () => {
       const refused = stopped(
-        await start(fullToolSet, ['--profile=none'], {
+        await start(CORE, ['--profile=none'], {
           profiles: { none: { 'allow-actions': ['NoSuchTool'] } },
         }),
       );
@@ -594,7 +577,7 @@ for (const [label, start] of [
 
     it('serves a custom profile of the config file', async () => {
       const profiled = surface(
-        await start(fullToolSet, ['--profile=reads'], {
+        await start(CORE, ['--profile=reads'], {
           profiles: {
             reads: { 'allow-actions': ['GetProgram', 'ReadResource'] },
           },
@@ -611,20 +594,18 @@ for (const [label, start] of [
 
     it('instructions: no run and no library where RunScript is denied', async () => {
       const denied = surface(
-        await start(fullToolSet, ['--deny-actions=RunScript']),
+        await start(CORE, [WHOLE, '--deny-actions=RunScript']),
       );
       assert.equal(denied.instructions.includes('RunScript'), false);
       assert.equal(denied.instructions.includes('mcp-abap://library'), false);
       assert.equal(denied.instructions.includes('guide/scripts'), false);
-      const served = surface(await start(fullToolSet, []));
+      const served = surface(await start(CORE, [WHOLE]));
       assert.ok(served.instructions.includes('RunScript'));
       assert.ok(served.instructions.includes('mcp-abap://library/analytics'));
     });
 
     it("instructions: under a profile, start from the profile's page", async () => {
-      const profiled = surface(
-        await start(fullToolSet, [`--profile=${EXPLAIN}`]),
-      );
+      const profiled = surface(await start(CORE, [`--profile=${EXPLAIN}`]));
       const page = profilePageUri(EXPLAIN);
       assert.ok(page !== undefined);
       assert.ok(profiled.instructions.includes(page), profiled.instructions);
@@ -636,19 +617,14 @@ for (const [label, start] of [
 
     it('reports tools/list bytes per profile (measured)', async (t) => {
       for (const [kind, set] of [
-        ['core', fullToolSet],
-        ['compact', compactSet],
+        ['core', CORE],
+        ['compact', COMPACT],
       ] as const) {
         const sizes: string[] = [];
-        for (const profile of [undefined, EXPLAIN, RUN_CODE]) {
-          const each = surface(
-            await start(
-              set,
-              profile === undefined ? [] : [`--profile=${profile}`],
-            ),
-          );
+        for (const profile of ['full', 'tiny', EXPLAIN, RUN_CODE]) {
+          const each = surface(await start(set, [`--profile=${profile}`]));
           sizes.push(
-            `${profile ?? 'none'}: ${each.tools.length} tools, ${each.bytes} bytes`,
+            `${profile}: ${each.tools.length} tools, ${each.bytes} bytes`,
           );
         }
         t.diagnostic(`${label} ${kind} ${sizes.join('; ')}`);

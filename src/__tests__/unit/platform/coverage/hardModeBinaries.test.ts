@@ -22,7 +22,10 @@ import * as path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import { scriptRunsSupported } from '../../../../../script-runs/src/launch';
-import { launcherProfileSwitch } from '../../../../../server-runtime/src/profiles';
+import {
+  launcherSet,
+  launcherStart,
+} from '../../../../../server-runtime/src/profiles';
 import {
   type AdtStandIn,
   adtStandIn,
@@ -124,7 +127,7 @@ function projection(command: string, kind: SystemKind): Map<string, unknown> {
 
 /**
  * The tools a launcher serves beside its registry's, derived as the
- * launchers derive them (`launcherProfileSwitch`, as `stdio/launcher.ts`
+ * launchers derive them (`launcherStart`, as `stdio/launcher.ts`
  * and `http/launcher.ts` call it: the set, its transport, no restriction,
  * no start profile): `UseProfile` where the switch offers any profile. The
  * in-process listings (`servedTools()`) start no launcher, so they hold
@@ -133,9 +136,10 @@ function projection(command: string, kind: SystemKind): Map<string, unknown> {
 function launcherAdditions(command: string, kind: SystemKind): Set<string> {
   const binary = SERVED_BINARIES.find((each) => each.bin === command);
   assert.ok(binary !== undefined, command);
-  const profiles = launcherProfileSwitch(
+  const start = launcherStart(
     {},
     binary.toolSet,
+    launcherSet(binary.toolSet, undefined),
     binary.transport,
     { dataTools: false },
     {
@@ -145,10 +149,10 @@ function launcherAdditions(command: string, kind: SystemKind): Set<string> {
       nestingDepth: 1,
       systemType: kind,
     },
-    { deniedActions: [], lists: {} },
     undefined,
   );
-  return new Set(profiles.names.length > 0 ? ['UseProfile'] : []);
+  assert.ok(!('refusal' in start));
+  return new Set(start.profileSwitch === undefined ? [] : ['UseProfile']);
 }
 
 let stand: AdtStandIn;

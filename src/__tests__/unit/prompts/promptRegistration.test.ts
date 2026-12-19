@@ -184,6 +184,7 @@ describe('BaseMcpServer lists the prompts', () => {
     assert.deepEqual(operationPrompts(server.prompts.map(({ name }) => name)), [
       'get',
       'check',
+      'unit_test',
       'where_used',
       'transport',
     ]);

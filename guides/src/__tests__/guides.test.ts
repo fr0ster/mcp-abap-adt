@@ -79,7 +79,7 @@ describe('the tool hints', () => {
     assert.equal(provider.prefix, 'mcp-abap://guide/');
   });
 
-  it('resolve every group on every server kind and transport, but a set without the group’s tools', async () => {
+  it('resolve every group on every server kind and transport', async () => {
     const missing: string[] = [];
     for (const [kind, set] of Object.entries(TOOL_SETS)) {
       for (const transport of ['stdio', 'http'] as const) {
@@ -91,11 +91,7 @@ describe('the tool hints', () => {
         }
       }
     }
-    // The read-only compact set serves no debugger tool at all.
-    assert.deepEqual(missing, [
-      'compact-ro stdio debugger',
-      'compact-ro http debugger',
-    ]);
+    assert.deepEqual(missing, []);
   });
 
   it('serve no guide at the old class or operation URIs', async () => {

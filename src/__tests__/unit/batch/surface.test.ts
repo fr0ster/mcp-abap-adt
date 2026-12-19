@@ -9,7 +9,10 @@ import assert from 'node:assert/strict';
 import { beforeEach, describe, it, mock } from 'node:test';
 import { format } from 'node:util';
 import { InMemoryBackgroundRuns } from '@mcp-abap-adt/background-runs-memory';
-import { compactModifyEntries } from '@mcp-abap-adt/compact-modify';
+import {
+  compactModifyEntries,
+  compactRunEntries,
+} from '@mcp-abap-adt/compact-modify';
 import {
   compactDataEntries,
   compactReadOnlyEntries,
@@ -62,6 +65,7 @@ const SETS: ReadonlyArray<readonly [ToolSetKind, ToolSet]> = [
     compactReadOnlyToolSetOf({
       readOnly: compactReadOnlyEntries,
       data: compactDataEntries,
+      run: compactRunEntries,
     }),
   ],
 ];
@@ -508,6 +512,7 @@ describe('the batch tools at work', () => {
         compactReadOnlyToolSetOf({
           readOnly: compactReadOnlyEntries,
           data: compactDataEntries,
+          run: compactRunEntries,
         }),
         'stdio',
         { dataTools: false },

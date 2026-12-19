@@ -114,7 +114,7 @@ export interface ProviderView {
    * the caller's map; per value for a compact `object_type` / `action`.
    */
   readonly may: (caller: Caller, tool: string, value?: string) => boolean;
-  /** A fixed model ceiling holds (tiny): the model's tools do not follow the lists. */
+  /** A model ceiling holds (tiny): the model has its tools alone, the lists narrowing them. */
   readonly ceiling: boolean;
   /**
    * How many session keys one script run has (`ScriptRunOwner.parallelCalls`),

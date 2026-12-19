@@ -7,8 +7,18 @@
  * options, credentials, cancellation, failures, shutdown — is its transport's,
  * the same for any set.
  *
- * **The binary fixes the tool set** (the owner's decision), with one
- * exception: the data tools (`GetSqlQuery`, `GetTableContents`, compact
+ * **Two independent filters** (the owner's decision, 2026-12-19). The set,
+ * `--set ro|rw` ({@link ToolSets}; `ro` when not given), is whether
+ * development objects may be changed (writing code is `rw`, running it is
+ * `ro`): it bounds the model, its scripts and its background runs, and never
+ * changes while the server runs. The profile, `--profile` (`tiny`
+ * when not given; `full`, or a task), is what the model sees within the set;
+ * a script reaches the whole set under any profile. `mcp-abap-adt`, `-http`,
+ * `-compact` and `-compact-http` take both; a launcher handed one `ToolSet`
+ * serves that set alone, under `full` — or under `tiny`, for a set that
+ * carries the model ceiling — and takes neither.
+ *
+ * The data tools (`GetSqlQuery`, `GetTableContents`, compact
  * `HandlerGetData`) are served only when the binary is started with
  * `--enable-data-tools` (`MCP_ENABLE_DATA_TOOLS`, `enable-data-tools`), off by
  * default (SAP API Policy FAQ v1.3, Q33; the customer decides), handed to
@@ -17,17 +27,17 @@
  *
  * | Set | Binaries | Tools |
  * |---|---|---|
- * | {@link fullToolSet} | `mcp-abap-adt`, `-http` | readonly (with system and search), high, debug, background runs, the debugger batch; on stdio the leftover-session list and logoff; on Streamable HTTP `SessionOpen`, `SessionClose` |
- * | {@link fullReadOnlyToolSet} | `mcp-abap-adt-ro`, `-http-ro` | readonly (with system and search), background runs of the long reads; on stdio the leftover-session list and logoff; on Streamable HTTP `SessionOpen`, `SessionClose` |
- * | `compactToolSetOf` | `mcp-abap-adt-compact`, `-compact-http` | the compact readonly and modify halves, the compact debugger, background runs, `HandlerBatch`, `HandlerDebugBatch`; on stdio the leftover-session list and logoff; on Streamable HTTP `HandlerSession` |
- * | `compactReadOnlyToolSetOf` | `mcp-abap-adt-compact-ro`, `-compact-http-ro` | the compact readonly half, background runs of the long reads, `HandlerBatch`; on stdio the leftover-session list and logoff; on Streamable HTTP `HandlerSession` |
+ * | {@link fullToolSet} | `mcp-abap-adt`, `-http` with `--set rw` | readonly (with system and search), high, debug, background runs, the debugger batch; on stdio the leftover-session list and logoff; on Streamable HTTP `SessionOpen`, `SessionClose` |
+ * | {@link fullReadOnlyToolSet} | `mcp-abap-adt`, `-http` with `--set ro`; `mcp-abap-adt-ro`, `-http-ro` | readonly (with system and search), the debugger and its batch, the class, program and unit-test runs, background runs; on stdio the leftover-session list and logoff; on Streamable HTTP `SessionOpen`, `SessionClose` |
+ * | `compactToolSetOf` | `mcp-abap-adt-compact`, `-compact-http` with `--set rw` | the compact readonly and modify halves, the compact debugger, background runs, `HandlerBatch`, `HandlerDebugBatch`; on stdio the leftover-session list and logoff; on Streamable HTTP `HandlerSession` |
+ * | `compactReadOnlyToolSetOf` | `mcp-abap-adt-compact`, `-compact-http` with `--set ro`; `mcp-abap-adt-compact-ro`, `-compact-http-ro` | the compact readonly half, the compact debugger, the unit-test, class and program runs, background runs, `HandlerBatch`, `HandlerDebugBatch`; on stdio the leftover-session list and logoff; on Streamable HTTP `HandlerSession` |
  *
  * **The tiny sets** ({@link tinyToolSet}, {@link tinyReadOnlyToolSet} on
  * stdio; {@link tinyHttpToolSet}, {@link tinyHttpReadOnlyToolSet} on
  * Streamable HTTP) are core's and core-ro's sets under a fixed
  * model ceiling (`modelCeiling`): the model sees only the script-run and
- * resource tools — and on Streamable HTTP the long session — whatever allow
- * and deny say; scripts reach the set under allow / deny.
+ * resource tools — and on Streamable HTTP the long session — under allow and
+ * deny; scripts reach the set under allow / deny.
  *
  * **The leftover-session tools are stdio's**: the
  * runtime session files exist for stdio, where the process serves one user.
@@ -39,12 +49,12 @@
  * request each unless they hold state, and the model keeps one — with its SAP
  * connection — by opening a long session. stdio keeps its instance between
  * calls, and none of its binaries lists a session tool. Every kind
- * serves it, the `-ro` ones included: it changes nothing in the system.
+ * serves it, the `-ro` ones included.
  *
- * No `-ro` set serves the debugger or a run of code; each serves the
- * background runs of its long reads (the owner, D24: every long tool only
- * reads), so its runs are reads alone. No set serves a
- * resume of a leftover session: a stdio process is born on the one leftover
+ * Both sets run code and debug; what makes the difference is changing
+ * development objects, which only `rw` does (the owner, 2026-12-19). Each
+ * serves the background runs of its long reads and of its run tools. No set
+ * serves a resume of a leftover session: a stdio process is born on the one leftover
  * of its destination at its start. There is
  * no `--exposition`: each set refuses it (and its YAML key) as a removed
  * parameter, naming the binary its words asked for.
@@ -96,10 +106,12 @@ import {
   type ServedTransport,
   type TinyKind,
 } from './config/binaries';
+import type { ToolSetName } from './config/toolSetName';
 import { AbapGitHandlersGroup } from './handlers/groups/AbapGitHandlersGroup.js';
 import { BackgroundRunHandlersGroup } from './handlers/groups/BackgroundRunHandlersGroup.js';
 import { DataHandlersGroup } from './handlers/groups/DataHandlersGroup.js';
 import { DebugBatchHandlersGroup } from './handlers/groups/DebugBatchHandlersGroup.js';
+import { DebugHandlersGroup } from './handlers/groups/DebugHandlersGroup.js';
 import { EnvelopeHandlersGroup } from './handlers/groups/EnvelopeHandlersGroup.js';
 import {
   LeftoverSessionHandlersGroup,
@@ -107,9 +119,11 @@ import {
 } from './handlers/groups/LeftoverSessionHandlersGroup.js';
 import { LongSessionHandlersGroup } from './handlers/groups/LongSessionHandlersGroup.js';
 import { ReadOnlyHandlersGroup } from './handlers/groups/ReadOnlyHandlersGroup.js';
+import { RuntimeRunHandlersGroup } from './handlers/groups/RuntimeRunHandlersGroup.js';
 import { ScriptRunHandlersGroup } from './handlers/groups/ScriptRunHandlersGroup.js';
 import { SearchHandlersGroup } from './handlers/groups/SearchHandlersGroup.js';
 import { SystemHandlersGroup } from './handlers/groups/SystemHandlersGroup.js';
+import { UnitTestRunHandlersGroup } from './handlers/groups/UnitTestRunHandlersGroup.js';
 import {
   type HandlerContext,
   type HandlerEntry,
@@ -122,6 +136,7 @@ import {
   noConnectionContext,
 } from './handlers/registry/expositionRegistry';
 import { ResourceHandlersGroup } from './resources/group';
+import { GUIDE_TOOL_NAMES } from './resources/guideTools';
 import {
   type ProviderView,
   providerViewOf,
@@ -151,7 +166,13 @@ export {
   type TinyKind,
   type ToolSetKind,
 } from './config/binaries';
-export { type ProfileGrants, type ToolProfile, toolProfileOf };
+export type { ToolSetName } from './config/toolSetName';
+export {
+  type ProfileGrants,
+  type ToolAccessOptions,
+  type ToolProfile,
+  toolProfileOf,
+};
 
 /**
  * The tools a binary serves: fixed by the binary, but for the data tools,
@@ -161,12 +182,18 @@ export interface ToolSet {
   /** Which kind of binary serves this set. */
   readonly kind: BinaryKind;
   /**
-   * The model's tools by name, whatever allow, deny and script-only say: no
-   * list adds or removes one of them (`ToolAccessOptions.modelCeiling`). The
+   * The only tools the model may see, by name; the lists narrow within them
+   * (`ToolAccessOptions.modelCeiling`). The
    * launcher hands it to the server, and refuses a script-only list at its
    * start. The tiny sets carry one; no other set does.
    */
   readonly modelCeiling?: ReadonlySet<string> | undefined;
+  /**
+   * The set this one is the profile `tiny` of (the tiny sets): the same
+   * groups with no ceiling. A launcher starts under `tiny` and lets the
+   * model switch within it.
+   */
+  readonly base?: ToolSet | undefined;
   /**
    * Whether the set serves the background-run tools. The launcher hands the
    * server instance a background-run store only then; without one, a run
@@ -197,6 +224,39 @@ export interface ToolSet {
     transport: ServedTransport,
     served: ServedTools,
   ): IHandlerGroup[];
+}
+
+/**
+ * The two sets of a family (core's, compact's), `--set` choosing one: what
+ * a launcher that takes `--set` and `--profile` is handed in place of one
+ * {@link ToolSet}.
+ */
+export interface ToolSets {
+  readonly ro: ToolSet;
+  readonly rw: ToolSet;
+  /** The TOOLS section of the `--help` of a binary serving `transport`. */
+  toolsHelp(transport: ServedTransport): string;
+  /** The removed `--exposition`, as {@link ToolSet.expositionRemoved}. */
+  expositionRemoved(transport: ServedTransport): RemovedParameter;
+}
+
+/** Whether `served` is a family whose set and profile the start chooses. */
+export function isToolSets(served: ToolSet | ToolSets): served is ToolSets {
+  return 'rw' in served;
+}
+
+/** The set `set` is: what it may change on the system. */
+export function toolSetNameOf(set: ToolSet): ToolSetName {
+  switch (set.kind) {
+    case 'core-ro':
+    case 'compact-ro':
+    case 'tiny-ro':
+      return 'ro';
+    case 'core':
+    case 'compact':
+    case 'tiny':
+      return 'rw';
+  }
 }
 
 /**
@@ -400,6 +460,45 @@ const dataToolsLine = (tools: string): string =>
 const DATA_LINE = dataToolsLine('GetSqlQuery and GetTableContents');
 const COMPACT_DATA_LINE = dataToolsLine('HandlerGetData');
 
+/**
+ * The TOOLS section of a binary that takes `--set` and `--profile`: each
+ * set's tools, and what the profile shows the model of them.
+ */
+function toolSetsSection(
+  transport: ServedTransport,
+  kind: BinaryKind,
+  ro: readonly string[],
+  rw: readonly string[],
+  elsewhere: readonly [string, BinaryKind],
+): string {
+  const { bin } = binaryOf(transport, kind);
+  const listed = (lines: readonly string[]) =>
+    lines.map((line) => `    - ${line}`).join('\n');
+  const [what, other] = elsewhere;
+  return `
+TOOLS:
+  ${bin} serves one set of tools, chosen by --set, and shows the model
+  what --profile names of it; scripts reach the whole set under any profile.
+
+  --set=ro (the default) reads, debugs and runs code, and changes no
+  development object (what a program writes is the program's, under the SAP
+  user's authorizations):
+${listed(ro)}
+
+  --set=rw also creates, changes, activates, deletes and transports
+  development objects:
+${listed(rw)}
+
+  --profile=tiny (the default): script runs, guides, resources, and UseProfile
+  to switch. --profile=full: every tool of the set. A task, such as
+  support/debug: the tools its guide page needs.
+
+  ${what}: ${install(transport, other)}
+
+  For details: docs/user-guide/HANDLERS_MANAGEMENT.md
+`;
+}
+
 const READONLY_LINE =
   'readonly: Get*, List*, ReadTransport* (read operations), with search and system';
 const COMPACT_BATCH_LINE =
@@ -419,9 +518,44 @@ const COMPACT_SCRIPT_RUNS_LINE =
 const COMPACT_DEBUG_BATCH_LINE =
   "the debugger batch: HandlerDebugBatch (action 'begin', 'end', 'answers') — calls at the stopped ABAP debuggee or the AMDP break recorded, sent together in one envelope, answered by number";
 
+const RUNS_LINE =
+  'runs: RuntimeRunClass, RuntimeRunProgram, RuntimeCreateProfilerTraceParameters, RunUnitTest, RunCdsUnitTest, RunProgramUnitTest, RunFunctionGroupUnitTest, RunFunctionModuleUnitTest, RunAbapUnit';
+
+/** What core's `rw` set serves on `transport`, a line a group. */
+const coreLines = (transport: ServedTransport): readonly string[] => [
+  READONLY_LINE,
+  'high: Create*, Update*, Delete*, Activate* (each a whole workflow via ADT)',
+  DEBUG_LINE,
+  DEBUG_BATCH_LINE,
+  ...leftoverLine(
+    transport,
+    'the leftover SAP sessions of an ended process: list, log off',
+  ),
+  'background runs of the long reads, RuntimeRunClass and RuntimeRunProgram: read, list, cancel or discard',
+  SCRIPT_RUNS_LINE,
+  DATA_LINE,
+  ...longSessionLine(transport, LONG_SESSION_LINE),
+];
+
+/** What core's `ro` set serves on `transport`. */
+const coreReadOnlyLines = (transport: ServedTransport): readonly string[] => [
+  READONLY_LINE,
+  RUNS_LINE,
+  DEBUG_LINE,
+  DEBUG_BATCH_LINE,
+  ...leftoverLine(
+    transport,
+    'the leftover SAP sessions of an ended process: list, log off',
+  ),
+  'background runs of the long reads, RuntimeRunClass and RuntimeRunProgram: read, list, cancel or discard',
+  SCRIPT_RUNS_LINE,
+  DATA_LINE,
+  ...longSessionLine(transport, LONG_SESSION_LINE),
+];
+
 /**
- * The object-oriented tool set of `mcp-abap-adt` and `mcp-abap-adt-http`:
- * readonly (with system and search), high, debug and the
+ * The object-oriented tool set of `mcp-abap-adt` and `mcp-abap-adt-http`
+ * with `--set rw`: readonly (with system and search), high, debug and the
  * background runs; on stdio the leftover-session list and logoff.
  */
 export const fullToolSet: ToolSet = {
@@ -429,31 +563,10 @@ export const fullToolSet: ToolSet = {
   backgroundRuns: true,
   scriptRuns: true,
   toolsHelp: (transport) =>
-    toolsSection(
-      transport,
-      'core',
-      [
-        READONLY_LINE,
-        'high: Create*, Update*, Delete*, Activate* (each a whole workflow via ADT)',
-        DEBUG_LINE,
-        DEBUG_BATCH_LINE,
-        ...leftoverLine(
-          transport,
-          'the leftover SAP sessions of an ended process: list, log off',
-        ),
-        'background runs of the long reads, RuntimeRunClass and RuntimeRunProgram: read, list, cancel or discard',
-        SCRIPT_RUNS_LINE,
-        DATA_LINE,
-        ...longSessionLine(transport, LONG_SESSION_LINE),
-      ],
-      [
-        ['The readonly tools alone', 'core-ro'],
-        [
-          'The compact tools (one per operation; the low set is gone)',
-          'compact',
-        ],
-      ],
-    ),
+    toolsSection(transport, 'core', coreLines(transport), [
+      ['The readonly tools alone', 'core-ro'],
+      ['The compact tools (one per operation; the low set is gone)', 'compact'],
+    ]),
   expositionRemoved: (transport) => expositionRemoved('core', transport),
   // The writing groups first, so their names feed the readonly dedup; the
   // background-run tools beside the run tools; every leftover-session tool
@@ -483,62 +596,97 @@ export const fullToolSet: ToolSet = {
   ],
 };
 
-/**
- * The read-only object-oriented tool set of `mcp-abap-adt-ro` and
- * `mcp-abap-adt-http-ro`: readonly (with system and search) and the background runs of its long reads; on stdio the
- * leftover-session list. Nothing in it changes the system (the owner's
- * decision): no high, no debugger, no run of a class or a program, no trace
- * schedule, no leftover-session logoff.
- */
-export const fullReadOnlyToolSet: ToolSet = {
-  kind: 'core-ro',
-  backgroundRuns: true,
-  scriptRuns: true,
-  toolsHelp: (transport) =>
-    toolsSection(
-      transport,
-      'core-ro',
-      [
-        READONLY_LINE,
-        ...leftoverLine(
-          transport,
-          'the leftover SAP sessions of an ended process: list',
-        ),
-        'background runs of the long reads: read, list, cancel',
-        SCRIPT_RUNS_LINE,
-        DATA_LINE,
-        ...longSessionLine(transport, LONG_SESSION_LINE),
-      ],
-      [
-        [
-          'The tools that change the system (write, run, debugger, a session logoff)',
-          'core',
-        ],
-        ['The compact tools that change nothing', 'compact-ro'],
-      ],
+/** The tools of `groups`, by name. */
+const namesIn = (groups: readonly IHandlerGroup[]): ReadonlySet<string> =>
+  new Set(
+    groups.flatMap((group) =>
+      group.getHandlers().map((entry) => entry.toolDefinition.name),
     ),
-  expositionRemoved: (transport) => expositionRemoved('core', transport),
-  groups: (context, transport, served) => [
-    new ReadOnlyHandlersGroup(context),
+  );
+
+/**
+ * The reads of core's `ro` set, with the script-run and session tools that
+ * go with them: none runs code of its own or changes anything on the system.
+ * `taken`: names another group of the set serves.
+ */
+function coreReadGroups(
+  context: HandlerContext,
+  transport: ServedTransport,
+  served: ServedTools,
+  taken: ReadonlySet<string> = new Set(),
+): IHandlerGroup[] {
+  return [
+    new ReadOnlyHandlersGroup(context, taken),
     new SystemHandlersGroup(context),
     // The data tools, opt-in.
     ...(served.dataTools ? [new DataHandlersGroup(context)] : []),
     new SearchHandlersGroup(context),
     // abapGit's reads, always listed; served where the system's discovery lists it, decided at call time.
     new AbapGitHandlersGroup(context, 'reads'),
-    // The background runs of the long reads: read, listed and cancelled.
+    // The background runs of the long reads and of the run tools.
     new BackgroundRunHandlersGroup(context),
     // The read envelopes (#392): reads recorded by envelope_handle, sent together.
     new EnvelopeHandlersGroup(context),
-    // The script runs, read-only: their programs reach only this set's reads.
-    new ScriptRunHandlersGroup(context, 'reads'),
-    ...(servesLeftoverSessions(transport)
-      ? [new LeftoverSessionListHandlersGroup(context)]
-      : []),
+    // The script runs: their programs reach this set, its runs included, so
+    // no run of one is tagged a read.
+    new ScriptRunHandlersGroup(context),
     ...(servesLongSession(transport)
       ? [new LongSessionHandlersGroup(context)]
       : []),
-  ],
+  ];
+}
+
+/**
+ * The object-oriented tool set of `mcp-abap-adt` and `mcp-abap-adt-http`
+ * with `--set ro`, and of `mcp-abap-adt-ro` and `mcp-abap-adt-http-ro`: the
+ * reads (with system and search), the debugger, the class, program and
+ * unit-test runs, profiling, and the background runs; on stdio the
+ * leftover-session list and logoff. Nothing in it creates, changes, activates, deletes
+ * or transports a development object (the owner's decision, 2026-12-19). What
+ * a program it runs writes is the program's, and a logoff only tells SAP to end
+ * a session: SAP frees its locks.
+ */
+export const fullReadOnlyToolSet: ToolSet = {
+  kind: 'core-ro',
+  backgroundRuns: true,
+  scriptRuns: true,
+  toolsHelp: (transport) =>
+    toolsSection(transport, 'core-ro', coreReadOnlyLines(transport), [
+      ['The tools that change development objects', 'core'],
+      ['The compact tools that change no development object', 'compact-ro'],
+    ]),
+  expositionRemoved: (transport) => expositionRemoved('core', transport),
+  groups: (context, transport, served) => {
+    const debug = new DebugHandlersGroup(context);
+    return [
+      // The memory snapshot reads are the debugger group's here.
+      ...coreReadGroups(context, transport, served, namesIn([debug])),
+      // The list, and the logoff: SAP ends the session and frees its locks.
+      ...(servesLeftoverSessions(transport)
+        ? [new LeftoverSessionHandlersGroup(context)]
+        : []),
+      // What runs code and changes no development object.
+      new RuntimeRunHandlersGroup(context),
+      new UnitTestRunHandlersGroup(context),
+      debug,
+      new DebugBatchHandlersGroup(context),
+    ];
+  },
+};
+
+/** Core's two sets: what `mcp-abap-adt` and `mcp-abap-adt-http` serve. */
+export const coreToolSets: ToolSets = {
+  ro: fullReadOnlyToolSet,
+  rw: fullToolSet,
+  toolsHelp: (transport) =>
+    toolSetsSection(
+      transport,
+      'core',
+      coreReadOnlyLines(transport),
+      coreLines(transport),
+      ['The compact tools (one per operation; the low set is gone)', 'compact'],
+    ),
+  expositionRemoved: (transport) => expositionRemoved('core', transport),
 };
 
 /**
@@ -582,15 +730,15 @@ function tinyLines(
     model.filter(keep).join(', ');
   const session = named((name) => !SCRIPT_MODEL_CEILING.has(name));
   return [
-    `the model's tools, fixed: the script runs (${named((name) => runs.has(name))}) and the resources (${named((name) => SCRIPT_MODEL_CEILING.has(name) && !runs.has(name))})${session === '' ? '' : `, and the long session (${session})`}; no allow or deny list adds or removes one`,
+    `the model's tools: the script runs (${named((name) => runs.has(name))}) and the resources (${named((name) => SCRIPT_MODEL_CEILING.has(name) && !runs.has(name))})${session === '' ? '' : `, and the long session (${session})`}; --deny-actions and --allow-actions narrow them, and none adds one`,
     `scripts reach ${reach} under --deny-actions / --allow-actions / --default-action, as everywhere`,
     DATA_LINE,
   ];
 }
 
 /**
- * A tiny set: `base`'s groups, served to the model under `ceiling` alone
- * (the model's tools fixed, whatever the lists say), its scripts reaching
+ * A tiny set: `base`'s groups, served to the model under `ceiling`
+ * and the lists, its scripts reaching
  * `base`'s tools under allow / deny.
  */
 function tinySetOf(
@@ -605,6 +753,7 @@ function tinySetOf(
     backgroundRuns: base.backgroundRuns,
     scriptRuns: base.scriptRuns,
     modelCeiling: ceiling,
+    base,
     toolsHelp: (transport) =>
       toolsSection(
         transport,
@@ -620,14 +769,14 @@ function tinySetOf(
 const TINY_REACH =
   'the script-eligible tools of mcp-abap-adt: readonly (with system and search), high and the debugger — not the background-run tools';
 const TINY_RO_REACH =
-  'the script-eligible tools of mcp-abap-adt-ro: readonly (with system and search), not the background-run tools; nothing that changes the system';
+  'the script-eligible tools of mcp-abap-adt-ro: readonly (with system and search) and the debugger, not the background-run tools; the debugger and the class, program and unit-test runs; nothing that changes a development object';
 const TINY_ELSEWHERE: ReadonlyArray<readonly [string, BinaryKind]> = [
   ['Every tool of the set to the model', 'core'],
-  ['The tiny binary that changes nothing', 'tiny-ro'],
+  ['The tiny binary that changes no development object', 'tiny-ro'],
 ];
 const TINY_RO_ELSEWHERE: ReadonlyArray<readonly [string, BinaryKind]> = [
   ['Every readonly tool to the model', 'core-ro'],
-  ['The tiny binary whose scripts also write and run', 'tiny'],
+  ['The tiny binary whose scripts also change development objects', 'tiny'],
 ];
 
 /**
@@ -691,14 +840,61 @@ export interface CompactHalves {
   readonly data: CompactEntryBuilder;
   /** `compactModifyEntries` of `@mcp-abap-adt/compact-modify`. */
   readonly modify: CompactEntryBuilder;
+  /**
+   * `compactRunEntries` of `@mcp-abap-adt/compact-modify`: its tools that run
+   * code and change no development object, which the set `ro` serves.
+   */
+  readonly run: CompactEntryBuilder;
 }
 
-/** The read-only half of the compact facade, as its package builds it. */
-export type CompactReadOnlyHalf = Pick<CompactHalves, 'readOnly' | 'data'>;
+/**
+ * What the compact set `ro` is built of. Without `run` it serves the reads
+ * and the debugger alone.
+ */
+export type CompactReadOnlyHalf = Pick<CompactHalves, 'readOnly' | 'data'> &
+  Partial<Pick<CompactHalves, 'run'>>;
+
+const COMPACT_DEBUG_LINE =
+  'the compact debugger, one request per call: HandlerDebugBreakpoints, ...Session, ...Step, ...Maintain; the breakpoints catch every request of the connected SAP user';
+
+/** What compact's `rw` set serves on `transport`, a line a group. */
+const compactLines = (transport: ServedTransport): readonly string[] => [
+  'the compact tools, one per operation with the object in object_type: HandlerGet, HandlerCreate, HandlerUpdate, HandlerDelete, HandlerActivate, HandlerLock, ...',
+  COMPACT_DEBUG_LINE,
+  COMPACT_DEBUG_BATCH_LINE,
+  ...leftoverLine(
+    transport,
+    'the leftover SAP sessions of an ended process: list, log off',
+  ),
+  'background runs of the long reads and HandlerProfileRun: read, list, cancel or discard',
+  COMPACT_SCRIPT_RUNS_LINE,
+  COMPACT_BATCH_LINE,
+  COMPACT_DATA_LINE,
+  ...longSessionLine(transport, COMPACT_LONG_SESSION_LINE),
+];
+
+/** What compact's `ro` set serves on `transport`. */
+const compactReadOnlyLines = (
+  transport: ServedTransport,
+): readonly string[] => [
+  'the compact reads, one per operation with the object in object_type: HandlerGet, HandlerValidate, HandlerCheckRun, ..., and HandlerSystem, the system-wide reads by action; no create, update, delete, activate, lock or unlock',
+  'the runs: HandlerUnitTestRun, HandlerProfileSchedule, HandlerProfileRun',
+  COMPACT_DEBUG_LINE,
+  COMPACT_DEBUG_BATCH_LINE,
+  ...leftoverLine(
+    transport,
+    'the leftover SAP sessions of an ended process: list, log off',
+  ),
+  'background runs of the long reads and HandlerProfileRun: read, list, cancel or discard',
+  COMPACT_SCRIPT_RUNS_LINE,
+  COMPACT_BATCH_LINE,
+  COMPACT_DATA_LINE,
+  ...longSessionLine(transport, COMPACT_LONG_SESSION_LINE),
+];
 
 /**
- * The compact tool set of `mcp-abap-adt-compact` and `-compact-http`,
- * composed of the two halves' entry builders: both halves in
+ * The compact tool set of `mcp-abap-adt-compact` and `-compact-http` with
+ * `--set rw`, composed of the two halves' entry builders: both halves in
  * one group, the four debugger tools, the background-run tools beside the
  * run tool and, on stdio, every leftover-session tool — and no search, so the list is
  * short by construction.
@@ -710,34 +906,16 @@ export type CompactReadOnlyHalf = Pick<CompactHalves, 'readOnly' | 'data'>;
  * PR #240 — a server running every call against the connection it had before
  * it connected.
  */
-export function compactToolSetOf(halves: CompactHalves): ToolSet {
+export function compactToolSetOf(halves: Omit<CompactHalves, 'run'>): ToolSet {
   return {
     kind: 'compact',
     backgroundRuns: true,
     scriptRuns: true,
     toolsHelp: (transport) =>
-      toolsSection(
-        transport,
-        'compact',
-        [
-          'the compact tools, one per operation with the object in object_type: HandlerGet, HandlerCreate, HandlerUpdate, HandlerDelete, HandlerActivate, HandlerLock, ...',
-          'the compact debugger, one request per call: HandlerDebugBreakpoints, ...Session, ...Step, ...Maintain; the breakpoints catch every request of the connected SAP user',
-          COMPACT_DEBUG_BATCH_LINE,
-          ...leftoverLine(
-            transport,
-            'the leftover SAP sessions of an ended process: list, log off',
-          ),
-          'background runs of the long reads and HandlerProfileRun: read, list, cancel or discard',
-          COMPACT_SCRIPT_RUNS_LINE,
-          COMPACT_BATCH_LINE,
-          COMPACT_DATA_LINE,
-          ...longSessionLine(transport, COMPACT_LONG_SESSION_LINE),
-        ],
-        [
-          ['The compact tools that change nothing', 'compact-ro'],
-          ['The object-oriented tools (readonly, high, debug)', 'core'],
-        ],
-      ),
+      toolsSection(transport, 'compact', compactLines(transport), [
+        ['The compact tools that change no development object', 'compact-ro'],
+        ['The object-oriented tools (readonly, high, debug)', 'core'],
+      ]),
     expositionRemoved: (transport) => expositionRemoved('compact', transport),
     groups: (context, transport, served) => [
       new CompactHandlersGroup(context, [
@@ -766,12 +944,39 @@ export function compactToolSetOf(halves: CompactHalves): ToolSet {
   };
 }
 
+/** The reads of compact's `ro` set, as {@link coreReadGroups}. */
+function compactReadGroups(
+  half: CompactReadOnlyHalf,
+  context: HandlerContext,
+  transport: ServedTransport,
+  served: ServedTools,
+): IHandlerGroup[] {
+  return [
+    new CompactHandlersGroup(
+      context,
+      // The data tool, opt-in.
+      [half.readOnly, ...(served.dataTools ? [half.data] : [])],
+      'CompactReadOnlyHandlers',
+    ),
+    // abapGit's reads, always listed; served where the system's discovery lists it, decided at call time.
+    new CompactAbapGitHandlersGroup(context, 'reads'),
+    // The background runs of the long reads and of HandlerProfileRun.
+    new CompactBackgroundRunHandlersGroup(context),
+    new CompactScriptRunHandlersGroup(context),
+    new CompactBatchHandlersGroup(context),
+    ...(servesLongSession(transport)
+      ? [new CompactLongSessionHandlersGroup(context)]
+      : []),
+  ];
+}
+
 /**
  * The read-only compact tool set of `mcp-abap-adt-compact-ro` and
- * `-compact-http-ro`: the half that changes nothing
+ * `-compact-http-ro`: the reads
  * (`compactReadOnlyEntries` of `@mcp-abap-adt/compact-readonly-entries`); on
- * stdio the leftover-session list; the background runs of its long reads.
- * No modify half, no debugger, no leftover-session logoff, no run of code.
+ * stdio the leftover-session list and logoff; the background runs of its long reads;
+ * the compact debugger and the runs (`compactRunEntries`). None of it changes
+ * a development object.
  */
 export function compactReadOnlyToolSetOf(half: CompactReadOnlyHalf): ToolSet {
   return {
@@ -779,81 +984,77 @@ export function compactReadOnlyToolSetOf(half: CompactReadOnlyHalf): ToolSet {
     backgroundRuns: true,
     scriptRuns: true,
     toolsHelp: (transport) =>
-      toolsSection(
-        transport,
-        'compact-ro',
-        [
-          'the compact tools that change nothing, one per operation with the object in object_type: HandlerGet, HandlerValidate, HandlerCheckRun, ..., and HandlerSystem, the system-wide reads by action; no create, update, delete, activate, lock, unlock, unit-test run or profiler run',
-          ...leftoverLine(
-            transport,
-            'the leftover SAP sessions of an ended process: list',
-          ),
-          'background runs of the long reads: read, list, cancel',
-          COMPACT_SCRIPT_RUNS_LINE,
-          COMPACT_BATCH_LINE,
-          COMPACT_DATA_LINE,
-          ...longSessionLine(transport, COMPACT_LONG_SESSION_LINE),
-        ],
-        [
-          ['All compact tools, the debugger and the profiler run', 'compact'],
-          ['The object-oriented readonly tools', 'core-ro'],
-        ],
-      ),
+      toolsSection(transport, 'compact-ro', compactReadOnlyLines(transport), [
+        ['All compact tools', 'compact'],
+        ['The object-oriented readonly tools', 'core-ro'],
+      ]),
     expositionRemoved: (transport) => expositionRemoved('compact', transport),
     groups: (context, transport, served) => [
-      new CompactHandlersGroup(
-        context,
-        // The data tool, opt-in.
-        [half.readOnly, ...(served.dataTools ? [half.data] : [])],
-        'CompactReadOnlyHandlers',
-      ),
-      // abapGit's reads, always listed; served where the system's discovery lists it, decided at call time.
-      new CompactAbapGitHandlersGroup(context, 'reads'),
-      // The background runs of the long reads: read, listed and cancelled.
-      new CompactBackgroundRunHandlersGroup(context),
-      // The script runs, read-only: their programs reach only this set's reads.
-      new CompactScriptRunHandlersGroup(context, 'reads'),
+      ...compactReadGroups(half, context, transport, served),
       ...(servesLeftoverSessions(transport)
-        ? [new CompactLeftoverSessionListHandlersGroup(context)]
+        ? [new CompactLeftoverSessionHandlersGroup(context)]
         : []),
-      new CompactBatchHandlersGroup(context),
-      ...(servesLongSession(transport)
-        ? [new CompactLongSessionHandlersGroup(context)]
-        : []),
+      // What runs code and changes no development object.
+      ...(half.run === undefined
+        ? []
+        : [
+            new CompactHandlersGroup(context, [half.run], 'CompactRunHandlers'),
+          ]),
+      new CompactDebugHandlersGroup(context),
+      new CompactDebugBatchHandlersGroup(context),
     ],
+  };
+}
+
+/**
+ * Compact's two sets of the halves' entry builders: what
+ * `mcp-abap-adt-compact` and `mcp-abap-adt-compact-http` serve.
+ */
+export function compactToolSetsOf(halves: CompactHalves): ToolSets {
+  return {
+    ro: compactReadOnlyToolSetOf(halves),
+    rw: compactToolSetOf(halves),
+    toolsHelp: (transport) =>
+      toolSetsSection(
+        transport,
+        'compact',
+        compactReadOnlyLines(transport),
+        compactLines(transport),
+        ['The object-oriented tools (one per object and operation)', 'core'],
+      ),
+    expositionRemoved: (transport) => expositionRemoved('compact', transport),
   };
 }
 
 export type { CompactEntryBuilder } from './compact/group';
 
 /**
- * The tool names the `-ro` twins serve — the core-ro set's and the
- * compact-ro set's, on every transport, the data tools included: the tools
+ * The read tools: the reads of the `ro` sets, core's and compact's, on every
+ * transport, the data tools included, but none of what those sets run or
+ * debug — running code is in `ro` and is no read: the tools
  * whose package and request arguments are not checked (spec §3.3). The
  * compact read-only half comes from a constant (`COMPACT_READ_ONLY_TOOL_NAMES`):
  * lib does not import the package that builds it.
  */
 export function readOnlyToolNames(): ReadonlySet<string> {
   const served: ServedTools = { dataTools: true };
-  const names = new Set<string>(COMPACT_READ_ONLY_TOOL_NAMES);
-  const compactReadOnly = compactReadOnlyToolSetOf({
+  const context = noConnectionContext();
+  const compactReads: CompactReadOnlyHalf = {
     readOnly: () => [],
     data: () => [],
-  });
-  for (const set of [fullReadOnlyToolSet, compactReadOnly]) {
-    for (const transport of ['stdio', 'http'] as const) {
-      for (const group of set.groups(
-        noConnectionContext(),
-        transport,
-        served,
-      )) {
-        for (const entry of group.getHandlers()) {
-          names.add(entry.toolDefinition.name);
-        }
-      }
-    }
-  }
-  return names;
+  };
+  return new Set([
+    ...COMPACT_READ_ONLY_TOOL_NAMES,
+    // The list alone: a logoff ends a session, so it is no read.
+    ...namesIn([
+      new LeftoverSessionListHandlersGroup(context),
+      new CompactLeftoverSessionListHandlersGroup(context),
+    ]),
+    ...(['stdio', 'http'] as const).flatMap((transport) => [
+      ...namesIn(coreReadGroups(context, transport, served)),
+      ...namesIn(compactReadGroups(compactReads, context, transport, served)),
+    ]),
+  ]);
 }
 
 /** What a launcher serves under the restrictions its start read. */
@@ -1015,106 +1216,100 @@ export function setProviderView(
 
 /**
  * How many tools of `toolSet` on `transport` (the resource tools with
- * `resourceTools`) the model is served under `profile` alone, within the
- * set's model ceiling: `0` is a profile that leaves the model no tool,
- * which a launcher refuses at its start. A script's view is the launch's,
- * never the profile's (owner, 2026-12-16): it counts nothing here.
+ * `resourceTools`, the guide tools with `guideTools`) the model is served
+ * under `profile` and `restrictions`: `0` leaves the model no tool, which a
+ * launcher refuses at its start. A script's view is the launch's, never the
+ * profile's (owner, 2026-12-16): it counts nothing here.
  */
 export function profileToolCount(
   toolSet: ToolSet,
   transport: ServedTransport,
   served: ServedTools,
-  resourceTools: boolean,
-  profile: ToolProfile,
+  beside: { readonly resourceTools: boolean; readonly guideTools: boolean },
+  profile: ToolAccessOptions,
+  restrictions: AccessRestrictions = { deniedActions: [], lists: {} },
 ): number {
-  const access = toolAccess([], {}, accessOptionsOf(toolSet, { profile }));
+  const access = toolAccess(
+    restrictions.deniedActions,
+    restrictions,
+    accessOptionsOf(toolSet, profile),
+  );
   const groups = [
     ...toolSet.groups(noConnectionContext(), transport, served),
-    ...(resourceTools
+    ...(beside.resourceTools
       ? [new ResourceHandlersGroup(noConnectionContext())]
       : []),
   ];
-  return new Set(
-    access
-      .forModel(groups)
-      .flatMap((group) =>
-        group.getHandlers().map((entry) => entry.toolDefinition.name),
-      ),
-  ).size;
+  const guides = beside.guideTools
+    ? GUIDE_TOOL_NAMES.filter((name) => access.may('model', name))
+    : [];
+  return servedToolCount(access.forModel(groups)) + guides.length;
+}
+
+/**
+ * How a start or a switch serves the profile `tiny` on `transport`: the model
+ * is shown the script runs, the resource and guide tools and, on Streamable
+ * HTTP, the long session.
+ */
+export function tinyProfileOptions(
+  transport: ServedTransport,
+): ToolAccessOptions {
+  return {
+    modelCeiling: servesLongSession(transport)
+      ? SCRIPT_MODEL_CEILING_HTTP
+      : SCRIPT_MODEL_CEILING,
+  };
 }
 
 /**
  * `UseProfile`'s switch for a launcher serving `toolSet` on `transport`
- * under `restrictions`; `start` (the start's profile, if any) is only where
+ * under `restrictions`; `start` (the start's profile, by name) is only where
  * the model starts (owner, 2026-12-16): the bound is what the set serves
- * the model under the restrictions alone (the set's model ceiling and its
- * `-ro` kept), never the start profile, so a model started small switches
- * up to any profile the restrictions allow. A profile of `profiles` is
- * offered only where the bound holds it whole: every model tool it names
- * under the restrictions is in the bound. Its groups and access decision
- * are those of a start with it under the same restrictions. `pages`: each
- * profile's page's prompts and one-line purpose.
+ * the model under the restrictions alone (a `-ro` set kept), never the start
+ * profile, so a model started small switches up to any profile the
+ * restrictions allow. The set is `toolSet` whatever the profile: no switch
+ * changes it. A profile of `profiles` — each the options a start with it is
+ * served under — is offered where the restrictions leave it a tool of the
+ * set; the start's own is always offered, so the model can switch back. Its groups and access decision are those of a start with it
+ * under the same restrictions, so a switch never reaches past them. `pages`: each profile's page's prompts
+ * (`undefined`: all the providers offer) and one-line purpose.
  */
 export function profileSwitchOf(
   toolSet: ToolSet,
   transport: ServedTransport,
   served: ServedTools,
   restrictions: AccessRestrictions,
-  start: ToolProfile | undefined,
-  profiles: ReadonlyMap<string, ToolProfile>,
+  start: string | undefined,
+  profiles: ReadonlyMap<string, ToolAccessOptions>,
   pages: {
-    readonly prompts: (name: string) => ReadonlySet<string>;
+    readonly prompts: (name: string) => ReadonlySet<string> | undefined;
     readonly purpose: (name: string) => string | undefined;
   },
 ): ToolProfileSwitch {
-  const bound = registryOf(
-    toolSet,
-    transport,
-    served,
-    restrictions.deniedActions,
-    restrictions,
-    undefined,
-  );
-  const boundMay = bound.accessMay();
-  const boundEntries = new Map<string, HandlerEntry>(
-    bound
-      .getHandlerGroups()
-      .flatMap((group) => group.getHandlers())
-      .map((entry) => [entry.toolDefinition.name, entry]),
-  );
   const offered = new Map<string, SwitchedProfile>();
-  for (const [name, profile] of profiles) {
+  for (const [name, options] of profiles) {
     const registry = registryOf(
       toolSet,
       transport,
       served,
       restrictions.deniedActions,
       restrictions,
-      { profile },
+      options,
     );
     const named = registry.getHandlerGroups();
-    const entries = named.flatMap((group) => group.getHandlers());
-    // A profile reaching past the bound is not the launch's to offer.
-    if (
-      entries.length === 0 ||
-      entries.some((entry) => !boundEntries.has(entry.toolDefinition.name))
-    ) {
-      continue;
-    }
-    const may = registry.accessMay();
+    if (servedToolCount(named) === 0 && name !== start) continue;
     offered.set(name, {
       groups: named,
       filterImplicit: (implicit) =>
         registry.filterImplicitGroups?.(implicit) ?? implicit,
-      may: (caller, tool, value) =>
-        (boundMay?.(caller, tool, value) ?? true) &&
-        (may?.(caller, tool, value) ?? true),
+      may: registry.accessMay(),
+      ceiling: registry.hasModelCeiling(),
       prompts: pages.prompts(name),
     });
   }
   return {
     names: [...offered.keys()],
-    initial: start?.name,
+    initial: start,
     profile: (name) => offered.get(name),
     purpose: (name) => (offered.has(name) ? pages.purpose(name) : undefined),
   };

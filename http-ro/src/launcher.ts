@@ -8,8 +8,8 @@
  * background-runs-memory, responsible-rules, never on another binary package.
  *
  * **Why a package of its own:** the binary fixes the tool set (the owner's
- * decision), and a user installs only what they need. The high,
- * debugger, background-run and resume tools are `mcp-abap-adt-http`'s.
+ * decision), and a user installs only what they need. The tools
+ * that change development objects are `mcp-abap-adt-http`'s.
  */
 import {
   type LauncherEdges,
@@ -20,7 +20,7 @@ import { fullReadOnlyToolSet, type ToolSet } from '@mcp-abap-adt/lib/tool-set';
 import { main as httpMain } from '@mcp-abap-adt/server-runtime/http';
 
 /**
- * The read-only tool set: readonly (with system and search). No high, no debugger, no background run,
+ * The read-only tool set: readonly (with system and search). The debugger and the runs too. No high,
  * no resume.
  */
 export const readOnlyToolSet: ToolSet = fullReadOnlyToolSet;

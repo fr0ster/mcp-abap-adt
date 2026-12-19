@@ -294,7 +294,8 @@ describe('release metadata names the version npm will carry', () => {
 
   // Each image starts the inspection with its system type: the tools listed
   // are those of the variant's ADT type table. `--` ends mcp-proxy's own
-  // options, so the flag reaches the server.
+  // options, so the flag reaches the server. Every tool is listed: the set rw
+  // under the profile full.
   for (const variant of ['onprem', 'cloud']) {
     // The title formats the row alone: the second %s stays as written.
     it(
@@ -305,7 +306,7 @@ describe('release metadata names the version npm will carry', () => {
       () => {
         assert.ok(
           read(`docker/Dockerfile.inspect.${variant}`).includes(
-            `CMD ["mcp-proxy", "--", "mcp-abap-adt", "--system-type=${variant}"]`,
+            `CMD ["mcp-proxy", "--", "mcp-abap-adt", "--set=rw", "--profile=full", "--system-type=${variant}"]`,
           ),
         );
       },

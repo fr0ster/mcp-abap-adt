@@ -17,7 +17,10 @@ import assert from 'node:assert/strict';
 import { describe, it, mock } from 'node:test';
 import { format } from 'node:util';
 import type { AdtBatchConnection } from '@mcp-abap-adt/adt-clients';
-import { compactModifyEntries } from '@mcp-abap-adt/compact-modify';
+import {
+  compactModifyEntries,
+  compactRunEntries,
+} from '@mcp-abap-adt/compact-modify';
 import {
   compactDataEntries,
   compactReadOnlyEntries,
@@ -75,6 +78,7 @@ const SETS: ReadonlyArray<readonly [string, ToolSet, string]> = [
     compactReadOnlyToolSetOf({
       readOnly: compactReadOnlyEntries,
       data: compactDataEntries,
+      run: compactRunEntries,
     }),
     'HandlerSession',
   ],

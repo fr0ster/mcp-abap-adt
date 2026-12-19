@@ -44,3 +44,4 @@ export {
   type IReadOnlyDedupStrategy,
   NoDedupStrategy,
 } from './strategies/index.js';
+export { UnitTestRunHandlersGroup } from './UnitTestRunHandlersGroup.js';

@@ -140,6 +140,8 @@ export interface UseCase extends Page {
   readonly group: UseCaseGroup;
   /** A guide and prompt about using the server, independent of task profiles. */
   readonly profile?: false;
+  /** The task changes development objects: only the set `rw` can carry it out. */
+  readonly writes?: true;
 }
 
 const CORPUS = { script: 'analytics/corpus' } as const;
@@ -581,6 +583,7 @@ export const USE_CASES: readonly UseCase[] = [
   {
     group: 'development',
     name: 'change-activate',
+    writes: true,
     title: 'Change an object and activate it',
     summary:
       'Create or change code and data definitions, check and activate them, and maintain class tests.',
@@ -672,6 +675,7 @@ export const USE_CASES: readonly UseCase[] = [
   {
     group: 'development',
     name: 'create-rap',
+    writes: true,
     title: 'Create a RAP business object and its service',
     summary:
       'Create a RAP business object end to end: table, CDS views, behavior, service definition and binding, published.',
@@ -939,8 +943,15 @@ export const USE_CASES: readonly UseCase[] = [
       },
       {
         text: 'Start the code with the run tools, or with a helper class when there is no tool to start it.',
-        needs: [{ anyOf: [RUN_ANY, { workaround: 'helper-class' }] }],
+        // A requirement, named after the tools by `see`.
+        needs: [{ anyOf: [{ workaround: 'helper-class' }] }],
         see: [RUN_CLASS, RUN_PROGRAM, { workaround: 'helper-class' }],
+      },
+      {
+        text: 'Start the code with the run tools.',
+        needs: [RUN_ANY],
+        unless: [{ workaround: 'helper-class' }],
+        see: [RUN_CLASS, RUN_PROGRAM],
       },
     ],
     answer:

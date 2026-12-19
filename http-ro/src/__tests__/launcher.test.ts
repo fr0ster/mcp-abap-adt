@@ -65,9 +65,9 @@ describe('mcp-abap-adt-http-ro', () => {
     assert.ok(!stderr.join('\n').includes('--exposition=<'));
   });
 
-  it('serves the read-only set without the data tools: 158 tools (the eleven granular reads, the field lists and the keyword documentation among them; the seven abapGit reads among them; the four type group reads among them; the four read-envelope tools among them; SessionOpen and SessionClose among them; no batch tool: the compact binaries serve batch mode), the background-run tools, the script-run tools, none of a run or a leftover session', () => {
+  it('serves the read-only set without the data tools: 197 tools (the thirty of the debugger and the nine runs among them; the eleven granular reads, the field lists and the keyword documentation among them; the seven abapGit reads among them; the four type group reads among them; the four read-envelope tools among them; SessionOpen and SessionClose among them; no batch tool: the compact binaries serve batch mode), the background-run tools, the script-run tools, none of a leftover session', () => {
     assert.deepStrictEqual(shape(readOnlyToolSet), shape(fullReadOnlyToolSet));
-    assert.equal(shape(readOnlyToolSet).flatMap((g) => g.tools).length, 158);
+    assert.equal(shape(readOnlyToolSet).flatMap((g) => g.tools).length, 197);
     assert.ok(
       shape(readOnlyToolSet)
         .flatMap((g) => g.tools)
@@ -92,7 +92,7 @@ describe('mcp-abap-adt-http-ro', () => {
     assert.deepStrictEqual(await stopped(['--exposition=high']), {
       stdout: [],
       stderr: [
-        `[MCP] --exposition is gone (19.0.0): the binary fixes its tool set, so remove it; the high tools are served, beside the readonly ones, by \`mcp-abap-adt-http\` (\`@mcp-abap-adt/http\`)`,
+        `[MCP] --exposition is gone (19.0.0): --set and --profile choose the tools, so remove it; the high tools are served, beside the readonly ones, by \`mcp-abap-adt-http\` (\`@mcp-abap-adt/http\`) with --set rw --profile full`,
       ],
       exits: [1],
     });

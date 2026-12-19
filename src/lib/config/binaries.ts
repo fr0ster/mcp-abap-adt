@@ -3,7 +3,8 @@
  * decision): four kinds — core, core-ro, compact, compact-ro — each on
  * stdio and Streamable HTTP, and the two tiny kinds — tiny, tiny-ro,
  * core's and core-ro's sets under a fixed model ceiling — likewise; each `-ro` binary a package of its own. A
- * binary is chosen by what is installed, never by a flag:
+ * binary is chosen by what is installed; the set and the profile of the
+ * four without a suffix by `--set` and `--profile`.
  * `--exposition` (and the compact `ro` / `rw`) is gone, and passing it
  * stops the start with a sentence naming the binary that serves what the
  * words asked for, of the binary's own transport.
@@ -102,6 +103,10 @@ const DECIDING_ORDER = [
 
 type DecidingWord = (typeof DECIDING_ORDER)[number];
 
+/** The parameters serving every tool of a family, and those serving its reads. */
+const WRITE_AND_FULL = 'with --set rw --profile full';
+const FULL_READS = 'with --profile full';
+
 /** `a,b` / `['a','b']` → lower-cased trimmed words. Plain code. */
 function wordsOf(value: JsonValue | undefined): string[] {
   const items = Array.isArray(value)
@@ -138,7 +143,7 @@ export function expositionGoneWords(
   value: JsonValue | undefined,
 ): string {
   const binaries = BINARIES[transport];
-  const gone = `${form} is gone (19.0.0): the binary fixes its tool set, so remove it`;
+  const gone = `${form} is gone (19.0.0): --set and --profile choose the tools, so remove it`;
   const word = decidingWord(value);
   switch (word) {
     case 'low':
@@ -148,23 +153,23 @@ export function expositionGoneWords(
         ? LOW_SET_GONE
         : `${gone}; the low set is gone from mcp-abap-adt / -http, and this binary serves its analogue, the compact tools`;
     case 'compact':
-      return `${gone}; the compact tools are served by ${named(binaries.compact)}, those that change nothing by ${named(binaries['compact-ro'])}`;
+      return `${gone}; the compact tools are served by ${named(binaries.compact)} ${WRITE_AND_FULL}, those of the set ro ${FULL_READS}`;
     case 'high':
-      return `${gone}; the high tools are served, beside the readonly ones, by ${named(binaries.core)}`;
+      return `${gone}; the high tools are served, beside the readonly ones, by ${named(binaries.core)} ${WRITE_AND_FULL}`;
     case 'rw':
-      return `${gone}; all compact tools are served by ${named(binaries.compact)}`;
+      return `${gone}; all compact tools are served by ${named(binaries.compact)} ${WRITE_AND_FULL}`;
     case 'debug':
       return family === 'core'
-        ? `${gone}; the debugger is always served by ${named(binaries.core)}, and by no -ro binary`
-        : `${gone}; the compact debugger is always served by ${named(binaries.compact)}, and by no -ro binary`;
+        ? `${gone}; the debugger is served by ${named(binaries.core)} with --profile support/debug or --profile full`
+        : `${gone}; the compact debugger is served by ${named(binaries.compact)} with --profile support/debug or --profile full`;
     case 'readonly':
-      return `${gone}; the readonly tools alone (with system and search) are served by ${named(binaries['core-ro'])}`;
+      return `${gone}; the readonly tools (with system and search), beside the runs and the debugger, are served by ${named(binaries.core)} ${FULL_READS}`;
     case 'ro':
-      return `${gone}; the compact tools that change nothing are served by ${named(binaries['compact-ro'])}`;
+      return `${gone}; the compact tools that change no development object are served by ${named(binaries.compact)} ${FULL_READS}`;
     default:
       return family === 'core'
-        ? `${gone}; ${named(binaries.core)} serves readonly, high and debug, ${named(binaries['core-ro'])} the readonly tools alone`
-        : `${gone}; ${named(binaries.compact)} serves all compact tools, ${named(binaries['compact-ro'])} those that change nothing`;
+        ? `${gone}; ${named(binaries.core)} serves readonly, high and debug ${WRITE_AND_FULL}, the readonly tools, the runs and the debugger ${FULL_READS}`
+        : `${gone}; ${named(binaries.compact)} serves all compact tools ${WRITE_AND_FULL}, those of the set ro ${FULL_READS}`;
   }
 }
 

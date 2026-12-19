@@ -6,14 +6,14 @@
  * - the model view: deny plus script-only denied, exact allows kept whole;
  *   beside a script-only list a script-run tool is closed only by an exact
  *   deny or a stated `default-action: deny` (§5.4); a model ceiling, when
- *   given, is the model view by name, whatever the lists say (§5.3): no
- *   list reaches a ceiling tool;
+ *   given, keeps of that view the tools it names (the profile `tiny`): the
+ *   lists narrow them as they do without it (owner, 2026-12-19);
  * - the script view: deny denied, exact allows and every script-only entry
  *   opening what they name, beating deny. A named tool profile never
  *   reaches it (owner, 2026-12-16): a profile decides the model's list
  *   alone, at a start with `--profile` and after `UseProfile` alike; a
  *   script's view is the launch's bound — the restrictions and the
- *   binary's set (its `-ro` set, tiny's whole core set behind the ceiling).
+ *   set (`--set`; the whole of it behind tiny's ceiling).
  * Nothing configured, nothing changes: the same groups in both views.
  */
 import { BaseHandlerGroup } from '../handlers/base/BaseHandlerGroup.js';
@@ -61,8 +61,8 @@ export interface ToolProfile {
 
 export interface ToolAccessOptions {
   /**
-   * The model view by name, whatever the lists say (spec §5.3); a lib
-   * option only, read from no configuration.
+   * The only tools the model may see, by name: the lists narrow within them
+   * (owner, 2026-12-19). A lib option only, read from no configuration.
    */
   readonly modelCeiling?: ReadonlySet<string> | undefined;
   /**
@@ -93,13 +93,14 @@ export const SCRIPT_MODEL_CEILING: ReadonlySet<string> = new Set([
 
 /**
  * tiny's model ceiling on Streamable HTTP: {@link SCRIPT_MODEL_CEILING} and
- * the long session (`SessionOpen`, `SessionClose`), which a script there
+ * the long session (`SessionOpen`, `SessionClose`; compact's `HandlerSession`), which a script there
  * needs to keep its instance. The Streamable HTTP tiny sets carry it.
  */
 export const SCRIPT_MODEL_CEILING_HTTP: ReadonlySet<string> = new Set([
   ...SCRIPT_MODEL_CEILING,
   'SessionOpen',
   'SessionClose',
+  'HandlerSession',
 ]);
 
 export interface ToolAccess {
@@ -140,8 +141,8 @@ export interface ToolAccess {
    * How many tools of `groups` a script-only entry closed for everyone: out
    * of the model view, and no script may call them (spec §5.2 row 20). The
    * script-run tools are not counted: script-only never closes them. Nor is
-   * a tool deny, allow or the default close anyway; under a ceiling, only
-   * the tools the script-only list names.
+   * a tool deny, allow or the default close anyway. A ceiling changes nothing
+   * here: the count is the lists' doing.
    */
   closedForEveryone(groups: readonly IHandlerGroup[]): number;
 }
@@ -158,24 +159,6 @@ function underCeiling(
     return kept.length === entries.length
       ? group
       : new NarrowedHandlerGroup(group, kept);
-  });
-}
-
-/**
- * A view that keeps every tool whole: what a ceiling tool offers. Built on
- * call, never at load (`withoutDenied.js` and this module import each
- * other).
- */
-function wholeView(): PreparedView {
-  return prepared({
-    denied: [],
-    whole: [],
-    allowedValues: [],
-    defaultAllowed: true,
-    defaultDenyStated: false,
-    exactDenied: new Set(),
-    denyList: [],
-    scriptOnlyGiven: false,
   });
 }
 
@@ -290,10 +273,8 @@ export function toolAccess(
   );
 
   /**
-   * Whether the ceiling keeps `name`: by name alone, whatever the lists say
-   * (no list reaches a ceiling tool); a tool that takes another's verdict
-   * (RunScripts, HandlerScriptRuns) is kept where the ceiling names its
-   * base tool.
+   * Whether the ceiling names `name`; a tool that takes another's verdict
+   * (RunScripts, HandlerScriptRuns) is in it where its base tool is.
    */
   function ceilingKeeps(names: ReadonlySet<string>, name: string): boolean {
     if (names.has(name)) return true;
@@ -304,11 +285,15 @@ export function toolAccess(
   function forModel(groups: readonly BaseHandlerGroup[]): BaseHandlerGroup[];
   function forModel(groups: readonly IHandlerGroup[]): IHandlerGroup[];
   function forModel(groups: readonly IHandlerGroup[]): IHandlerGroup[] {
-    if (ceiling !== undefined) {
-      const kept = underCeiling(groups, (name) => ceilingKeeps(ceiling, name));
-      // The ceiling's tools whole, within the profile's model view.
-      return profile === undefined ? kept : underRules(kept, profile);
-    }
+    const within =
+      ceiling === undefined
+        ? groups
+        : underCeiling(groups, (name) => ceilingKeeps(ceiling, name));
+    return underLists(within);
+  }
+
+  /** The model's view by the lists and the profile, before any ceiling. */
+  function underLists(groups: readonly IHandlerGroup[]): IHandlerGroup[] {
     if (!restricts && !scriptOnlyGiven) return [...groups];
     return underRules(groups, model);
   }
@@ -327,12 +312,9 @@ export function toolAccess(
     forScripts,
     may(caller, tool, value) {
       if (caller === 'script') return offers(script, tool, value);
-      if (ceiling === undefined) return offers(model, tool, value);
-      // The ceiling's tools are whole: what the tool offers, unnarrowed —
-      // within the profile, where one is given.
       return (
-        ceilingKeeps(ceiling, tool) &&
-        offers(profile ?? wholeView(), tool, value)
+        (ceiling === undefined || ceilingKeeps(ceiling, tool)) &&
+        offers(model, tool, value)
       );
     },
     hasScriptView() {
@@ -354,14 +336,12 @@ export function toolAccess(
             group.getHandlers().map((entry) => entry.toolDefinition.name),
           ),
         );
-      const seen = namesIn(forModel(groups));
-      // Without a ceiling, a tool deny, allow or the default close anyway is
-      // not the list's doing, so it is not counted. Under a ceiling the
-      // lists do not reach the model: what script-only names is counted.
-      const openWithout =
-        ceiling !== undefined
-          ? undefined
-          : namesIn(restricts ? underRules(groups, withoutScriptOnly) : groups);
+      const seen = namesIn(underLists(groups));
+      // A tool deny, allow or the default close anyway is not the list's
+      // doing, so it is not counted; nor is what a ceiling leaves out.
+      const openWithout = namesIn(
+        restricts ? underRules(groups, withoutScriptOnly) : groups,
+      );
       // A blind spot, left as it is: where the server has no owner of script
       // runs, no script calls anything, so every script-only tool is closed
       // for everyone; the count does not know the owner and counts only the
@@ -373,8 +353,7 @@ export function toolAccess(
             !scriptEligible(entry) &&
             !isScriptRunTool(entry.toolDefinition.name) &&
             !seen.has(entry.toolDefinition.name) &&
-            (openWithout === undefined ||
-              openWithout.has(entry.toolDefinition.name)) &&
+            openWithout.has(entry.toolDefinition.name) &&
             scriptOnly.some(
               (each) =>
                 each.value === undefined &&

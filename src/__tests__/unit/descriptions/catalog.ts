@@ -7,7 +7,10 @@
  * binary lists them.
  */
 import { InMemoryBackgroundRuns } from '@mcp-abap-adt/background-runs-memory';
-import { compactModifyEntries } from '@mcp-abap-adt/compact-modify';
+import {
+  compactModifyEntries,
+  compactRunEntries,
+} from '@mcp-abap-adt/compact-modify';
 import {
   compactDataEntries,
   compactReadOnlyEntries,
@@ -60,6 +63,7 @@ export const SETS: ReadonlyArray<readonly [ToolSetKind, ToolSet]> = [
     compactReadOnlyToolSetOf({
       readOnly: compactReadOnlyEntries,
       data: compactDataEntries,
+      run: compactRunEntries,
     }),
   ],
 ];

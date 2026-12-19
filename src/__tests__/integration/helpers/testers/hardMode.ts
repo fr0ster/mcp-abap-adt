@@ -27,6 +27,7 @@
  * **Arguments**, as each binary's `--help` and its launcher's option parser
  * accept them (no `--transport`: a binary is its transport):
  * - every child: `--enable-data-tools`, so the data tools are served;
+ * - the full and compact binaries: `--set=rw --profile=full`, so every tool is;
  * - every child: `--system-type=<onprem|cloud|legacy>`, from
  *   `configuredSystemKind()` — never a default; with no kind stated, nothing
  *   is launched;
@@ -701,6 +702,13 @@ async function served(
  */
 const DATA_TOOLS_FLAG = '--enable-data-tools';
 
+/**
+ * The set and the profile of the binaries that take them: every tool, as the
+ * suites call them by name. The tiny binaries are fixed to theirs.
+ */
+const choiceOf = (set: HardModeSet): readonly string[] =>
+  set === 'full' || set === 'compact' ? ['--set=rw', '--profile=full'] : [];
+
 /** What a stdio child is started with besides its kind: its destination arguments. */
 export interface StdioLaunch {
   set: HardModeSet;
@@ -715,7 +723,12 @@ export interface StdioLaunch {
 async function startStdio(spec: StdioLaunch): Promise<LaunchedServer> {
   const child = startChild(
     binaryPath('stdio', spec.set),
-    [`--system-type=${spec.kind}`, DATA_TOOLS_FLAG, ...spec.args],
+    [
+      `--system-type=${spec.kind}`,
+      DATA_TOOLS_FLAG,
+      ...choiceOf(spec.set),
+      ...spec.args,
+    ],
     childEnvironment(),
   );
   try {
@@ -747,6 +760,7 @@ async function startHttp(spec: HttpLaunch): Promise<LaunchedServer> {
     [
       `--system-type=${spec.kind}`,
       DATA_TOOLS_FLAG,
+      ...choiceOf(spec.set),
       '--host=127.0.0.1',
       // Port 0: the server announces the port the system chose.
       '--port=0',

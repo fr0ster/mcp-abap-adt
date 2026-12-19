@@ -158,7 +158,7 @@ export interface StreamableHttpServerOptions {
   /**
    * The tools' MCP annotations (`--read-only-hint-actions`): `readOnlyHint`
    * lists the tools registered with `readOnlyHint: true`; `[]` none.
-   * Absent: the run tools of the read-only sets. A value pattern is refused
+   * Absent: none. A value pattern is refused
    * at construction.
    */
   toolAnnotations?: ToolAnnotationsOption | undefined;

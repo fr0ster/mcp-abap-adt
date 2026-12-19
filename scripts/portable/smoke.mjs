@@ -234,7 +234,7 @@ try {
     const client = new Client({ name: 'portable-smoke', version: '0' });
     const transport = new StdioClientTransport({
       command: bin,
-      args: [`--auth-broker-path=${brokerPath}`],
+      args: [`--auth-broker-path=${brokerPath}`, '--set=rw', '--profile=full'],
       cwd: scratch,
       env,
       stderr: 'pipe',

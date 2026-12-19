@@ -9,11 +9,10 @@ import {
   type ProviderView,
 } from '@mcp-abap-adt/lib/embeddable';
 import {
+  fullReadOnlyToolSet,
   fullToolSet,
   setProviderView,
   type ToolSet,
-  tinyHttpToolSet,
-  tinyToolSet,
   toolProfileOf,
 } from '@mcp-abap-adt/lib/tool-set';
 import { scriptLibraryProvider } from '../../../script-library/src/provider';
@@ -31,17 +30,18 @@ import {
 } from '../index';
 import {
   type Link,
+  renderPage,
   SCRIPT_CALL,
   servedTool,
   setText,
   stepLine,
 } from '../pages';
 import { RUN_CLASS } from '../pageTools';
-import { profileOf } from '../profiles';
+import { profileOf, profileWrites } from '../profiles';
 import { linksOf } from '../provider';
 import { hasProperty } from '../render';
 import { SHIPPED_PROFILES } from './fixtures/shippedProfiles';
-import { compactSet, viewOf } from './views';
+import { compactReadOnlySet, compactSet, viewOf } from './views';
 
 afterEach(() => {
   resetProcessLatchForTests();
@@ -52,7 +52,6 @@ const library = scriptLibraryProvider();
 const SETS: ReadonlyArray<readonly [string, ToolSet]> = [
   ['core', fullToolSet],
   ['compact', compactSet],
-  ['tiny', tinyToolSet],
 ];
 
 /** The guide tools: the server registers them beside the set where guide providers are. */
@@ -726,23 +725,76 @@ describe('the shipped tool profiles', () => {
     }
   });
 
-  it('every use-case profile grants the whole tiny model list', async () => {
-    for (const [set, transport] of [
-      [tinyToolSet, 'stdio'],
-      [tinyHttpToolSet, 'http'],
+  it('the tasks that change development objects are the two of the set rw', () => {
+    assert.deepEqual(SHIPPED_PROFILE_NAMES.filter(profileWrites), [
+      'development/change-activate',
+      'development/create-rap',
+    ]);
+    assert.equal(profileWrites('nothing'), false);
+  });
+
+  it('`writes` marks exactly the pages rw serves and ro does not', async () => {
+    for (const [rw, ro] of [
+      [fullToolSet, fullReadOnlyToolSet],
+      [compactSet, compactReadOnlySet],
     ] as const) {
-      const view = await viewOf(set, { transport });
-      const profiles = shippedProfiles(view, library);
-      assert.equal(profiles.size, SHIPPED_PROFILE_NAMES.length);
-      const whole = new Set([...GUIDE_TOOLS, ...view.modelTools.keys()]);
-      for (const [name, profile] of profiles) {
-        assert.deepEqual(new Set(profile.allow), whole, name);
+      for (const systemType of ['onprem', 'cloud'] as const) {
+        const pages = async (set: ToolSet) => {
+          const links = linksOf(await viewOf(set, { systemType }), library);
+          return new Set(
+            USE_CASES.filter(
+              (page) => renderPage(links, page) !== undefined,
+            ).map((page) => `${page.group}/${page.name}`),
+          );
+        };
+        const onRo = await pages(ro);
+        assert.deepEqual(
+          [...(await pages(rw))].filter((name) => !onRo.has(name)),
+          SHIPPED_PROFILE_NAMES.filter(profileWrites),
+          `${rw.kind} ${systemType}`,
+        );
       }
     }
   });
 
-  it('every profile keeps the set’s session and store tools (tiny-http ceiling, core-http sessions)', async () => {
-    for (const set of [tinyHttpToolSet, fullToolSet]) {
+  it('a page of the set ro names no helper class: creating one is rw', async () => {
+    for (const ro of [fullReadOnlyToolSet, compactReadOnlySet]) {
+      const provider = guidesProvider({ library });
+      const view = await viewOf(ro);
+      for (const { uri } of provider.list(view)) {
+        const text = provider.read(uri, view)?.text ?? '';
+        // Not ABAP's own local helper classes, which a read names.
+        assert.equal(text.includes('a helper class'), false, uri);
+        assert.equal(text.includes('the helper class'), false, uri);
+        assert.equal(text.includes('helper-class'), false, uri);
+      }
+    }
+  });
+
+  it('the set ro derives every other task, the debugger’s included, with no tool of rw alone', async () => {
+    for (const [writing, reading] of [
+      [fullToolSet, fullReadOnlyToolSet],
+      [compactSet, compactReadOnlySet],
+    ] as const) {
+      const ro = await viewOf(reading, { backgroundRuns: true });
+      const profiles = shippedProfiles(ro, library);
+      for (const name of SHIPPED_PROFILE_NAMES) {
+        if (profileWrites(name)) continue;
+        const profile = profiles.get(name);
+        assert.ok(profile !== undefined, name);
+        for (const grant of profile.allow) {
+          const [tool = ''] = grant.split('.');
+          assert.ok(
+            GUIDE_TOOLS.includes(tool) || ro.modelTools.has(tool),
+            `${writing.kind} ${name}: ${grant}`,
+          );
+        }
+      }
+    }
+  });
+
+  it('every profile keeps the set’s session and store tools on Streamable HTTP', async () => {
+    for (const set of [fullToolSet, fullReadOnlyToolSet]) {
       const view = await viewOf(set, { transport: 'http' });
       for (const [name, profile] of shippedProfiles(view, library)) {
         for (const tool of [
@@ -762,8 +814,6 @@ describe('the shipped tool profiles', () => {
     for (const [kind, set, transport] of [
       ['core', fullToolSet, 'stdio'],
       ['compact', compactSet, 'stdio'],
-      ['tiny', tinyToolSet, 'stdio'],
-      ['tiny-http', tinyHttpToolSet, 'http'],
     ] as const) {
       const derived = shippedProfiles(
         await viewOf(set, { transport, backgroundRuns: true }),
@@ -862,9 +912,14 @@ describe('ACCESS_RESTRICTIONS.md lists the shipped profiles', () => {
       rows.set(name, cells.slice(3, 6));
     }
     assert.deepEqual([...rows.keys()], [...SHIPPED_PROFILE_NAMES]);
-    const shippedOn = await Promise.all(
+    const derived = await Promise.all(
       SETS.map(async ([, set]) => shippedProfiles(await viewOf(set), library)),
     );
+    const shippedOn = [
+      ...derived,
+      // The set ro, core and compact alike.
+      new Set(SHIPPED_PROFILE_NAMES.filter((name) => !profileWrites(name))),
+    ];
     for (const name of SHIPPED_PROFILE_NAMES) {
       assert.deepEqual(
         rows.get(name),

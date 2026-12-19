@@ -141,9 +141,9 @@ function withoutAnnotationsKey(tools: Listed, except: readonly string[]) {
 describe('readOnlyHint: the default per set', () => {
   const DEFAULTS: ReadonlyArray<readonly [ToolSetKind, readonly string[]]> = [
     ['core', []],
-    ['core-ro', ['RunScript', 'RunScripts']],
+    ['core-ro', []],
     ['compact', []],
-    ['compact-ro', ['HandlerScriptRun', 'HandlerScriptRuns']],
+    ['compact-ro', []],
   ];
   for (const [kind, expected] of DEFAULTS) {
     it(`${kind}: ${expected.length === 0 ? 'none' : expected.join(', ')}`, async () => {
@@ -286,12 +286,8 @@ describe('readOnlyHint: CLI, environment, YAML and the lib option give one listi
   });
 
   it('core-ro: none on the CLI and in the environment, [] in YAML: no annotation', async () => {
-    // Given nothing, core-ro hints its run tools: the empty list is not
-    // read as "not given".
-    assert.deepEqual(hinted(await launched([], {}, null, 'core-ro')), [
-      'RunScript',
-      'RunScripts',
-    ]);
+    // Given nothing, no tool is hinted either.
+    assert.deepEqual(hinted(await launched([], {}, null, 'core-ro')), []);
     for (const tools of [
       await launched(['--read-only-hint-actions=none'], {}, null, 'core-ro'),
       await launched(

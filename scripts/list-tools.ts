@@ -6,7 +6,10 @@
  * resolve: `tsx --tsconfig tsconfig.test.json scripts/list-tools.ts`.
  * Type-checked by `npm run test:check`.
  */
-import { compactModifyEntries } from '@mcp-abap-adt/compact-modify';
+import {
+  compactModifyEntries,
+  compactRunEntries,
+} from '@mcp-abap-adt/compact-modify';
 import {
   compactDataEntries,
   compactReadOnlyEntries,
@@ -127,6 +130,7 @@ const SETS: ReadonlyArray<readonly [string, ToolSet, readonly Transport[]]> = [
     compactReadOnlyToolSetOf({
       readOnly: compactReadOnlyEntries,
       data: compactDataEntries,
+      run: compactRunEntries,
     }),
     EVERY_TRANSPORT,
   ],

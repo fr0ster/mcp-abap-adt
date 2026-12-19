@@ -11,4 +11,8 @@
  * imported, not by a flag a caller could pass, and checked against the module graph
  * rather than against a list of names.
  */
-export { CompactModifyHandlersGroup, compactModifyEntries } from './group';
+export {
+  CompactModifyHandlersGroup,
+  compactModifyEntries,
+  compactRunEntries,
+} from './group';

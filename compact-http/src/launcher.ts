@@ -1,14 +1,17 @@
 /**
  * `mcp-abap-adt-compact-http` — the compact tool set over Streamable HTTP.
  *
- * The runtime's Streamable HTTP `main` with `compactToolSet` — the two halves' entry
- * builders composed by lib's `compactToolSetOf` — and this command's name and
+ * The runtime's Streamable HTTP `main` with `compactToolSets` — the two halves' entry
+ * builders composed by lib's `compactToolSetsOf` — and this command's name and
  * version. Nothing else: http's table, and
  * http's credentials, cancellation, failures and shutdown. The launcher is
  * `@mcp-abap-adt/server-runtime/http`'s; the package depends on lib, the runtime,
  * background-runs-memory, responsible-rules and the two halves, never on another binary package.
  */
-import { compactModifyEntries } from '@mcp-abap-adt/compact-modify';
+import {
+  compactModifyEntries,
+  compactRunEntries,
+} from '@mcp-abap-adt/compact-modify';
 import {
   compactDataEntries,
   compactReadOnlyEntries,
@@ -18,15 +21,23 @@ import {
   packageManifestOf,
   processEdges,
 } from '@mcp-abap-adt/lib/config';
-import { compactToolSetOf, type ToolSet } from '@mcp-abap-adt/lib/tool-set';
+import {
+  compactToolSetsOf,
+  type ToolSet,
+  type ToolSets,
+} from '@mcp-abap-adt/lib/tool-set';
 import { main as httpMain } from '@mcp-abap-adt/server-runtime/http';
 
-/** The compact tool set: both halves, the debugger and background runs. */
-export const compactToolSet: ToolSet = compactToolSetOf({
+/** Compact's two sets: `--set` chooses one, `--profile` what the model sees of it. */
+export const compactToolSets: ToolSets = compactToolSetsOf({
   readOnly: compactReadOnlyEntries,
   data: compactDataEntries,
   modify: compactModifyEntries,
+  run: compactRunEntries,
 });
+
+/** The compact set `rw`: every compact tool. */
+export const compactToolSet: ToolSet = compactToolSets.rw;
 
 /**
  * THIS package's manifest, read by its shape (`packageManifestOf`). `require`,
@@ -45,7 +56,7 @@ export function main(
 ): ReturnType<typeof httpMain> {
   return httpMain(
     {
-      toolSet: compactToolSet,
+      toolSet: compactToolSets,
       program: 'mcp-abap-adt-compact-http',
       version: COMPACT_HTTP_VERSION,
       packageName: COMPACT_HTTP_PACKAGE,

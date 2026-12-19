@@ -9,9 +9,10 @@
  * background-runs-memory, responsible-rules and the read-only half, never on another binary package.
  *
  * **Why a package of its own:** the binary fixes the tool set (the owner's
- * decision), and a user installs only what they need. The modify
- * half, the debugger, background runs and the resume are `mcp-abap-adt-compact-http`'s.
+ * decision), and a user installs only what they need. The tools
+ * that change development objects are `mcp-abap-adt-compact-http`'s.
  */
+import { compactRunEntries } from '@mcp-abap-adt/compact-modify';
 import {
   compactDataEntries,
   compactReadOnlyEntries,
@@ -28,12 +29,13 @@ import {
 import { main as httpMain } from '@mcp-abap-adt/server-runtime/http';
 
 /**
- * The read-only compact tool set: the half that changes nothing. No modify half, no debugger, no
- * background run, no resume.
+ * The read-only compact tool set: the reads, the runs, their background
+ * runs and the debugger. Nothing that changes a development object, no resume.
  */
 export const readOnlyToolSet: ToolSet = compactReadOnlyToolSetOf({
   readOnly: compactReadOnlyEntries,
   data: compactDataEntries,
+  run: compactRunEntries,
 });
 
 /**

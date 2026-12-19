@@ -11,6 +11,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { format, isDeepStrictEqual } from 'node:util';
+import { compactRunEntries } from '@mcp-abap-adt/compact-modify';
 import { memberTokens } from '@mcp-abap-adt/lib/compact-shared';
 import type { HandlerContext } from '@mcp-abap-adt/lib/handlers';
 import { corpusBody } from '../../../src/__tests__/helpers/adtCorpus';
@@ -328,6 +329,7 @@ describe('HandlerDeletionCheck is served by compact and compact-ro', () => {
       compactReadOnlyToolSetOf({
         readOnly: compactReadOnlyEntries,
         data: compactDataEntries,
+        run: compactRunEntries,
       }),
     ],
   ] satisfies [string, ReturnType<typeof compactToolSetOf>][]) {

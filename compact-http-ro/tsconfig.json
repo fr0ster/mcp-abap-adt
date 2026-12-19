@@ -16,6 +16,7 @@
       ],
       "@mcp-abap-adt/lib/embeddable": ["../dist/embeddable/index.d.ts"],
       "@mcp-abap-adt/lib/logger": ["../dist/lib/handlerLogger.d.ts"],
+      "@mcp-abap-adt/compact-modify": ["../compact-modify/dist/index.d.ts"],
       "@mcp-abap-adt/compact-readonly-entries": [
         "../compact-readonly-entries/dist/index.d.ts"
       ],

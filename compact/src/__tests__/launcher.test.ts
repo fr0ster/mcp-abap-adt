@@ -9,7 +9,8 @@ import { EventEmitter } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { compactToolSet, main } from '../launcher';
+import { compactModifyEntries } from '@mcp-abap-adt/compact-modify';
+import { compactToolSet, compactToolSets, main } from '../launcher';
 
 const manifest = JSON.parse(
   readFileSync(join(__dirname, '..', '..', 'package.json'), 'utf8'),
@@ -47,7 +48,9 @@ describe('mcp-abap-adt-compact', () => {
     assert.ok(
       stderr
         .join('\n')
-        .includes('\nTOOLS:\n  mcp-abap-adt-compact serves one fixed tool set'),
+        .includes(
+          '\nTOOLS:\n  mcp-abap-adt-compact serves one set of tools, chosen by --set',
+        ),
     );
     assert.ok(!stderr.join('\n').includes('--exposition=<'));
   });
@@ -67,11 +70,36 @@ describe('mcp-abap-adt-compact', () => {
     );
   });
 
+  it('its set ro serves every tool that runs code, and no other of the modifying half', () => {
+    const namesOf = (set: typeof compactToolSet) =>
+      set
+        .groups(
+          { connection: undefined as never, logger: undefined },
+          'stdio',
+          {
+            dataTools: false,
+          },
+        )
+        .flatMap((group) => group.getHandlers())
+        .map((entry) => entry.toolDefinition.name);
+    const ro = namesOf(compactToolSets.ro);
+    const modifying = compactModifyEntries().map(
+      (entry) => entry.toolDefinition.name,
+    );
+    assert.deepStrictEqual(
+      modifying.filter((name) => ro.includes(name)).sort(),
+      ['HandlerProfileRun', 'HandlerProfileSchedule', 'HandlerUnitTestRun'],
+    );
+    for (const name of modifying) {
+      assert.ok(namesOf(compactToolSets.rw).includes(name), name);
+    }
+  });
+
   it('stops on --exposition, naming the binary its words ask for', async () => {
     assert.deepStrictEqual(await stopped(['--exposition=ro']), {
       stdout: [],
       stderr: [
-        `[MCP] --exposition is gone (19.0.0): the binary fixes its tool set, so remove it; the compact tools that change nothing are served by \`mcp-abap-adt-compact-ro\` (\`@mcp-abap-adt/compact-ro\`)`,
+        `[MCP] --exposition is gone (19.0.0): --set and --profile choose the tools, so remove it; the compact tools that change no development object are served by \`mcp-abap-adt-compact\` (\`@mcp-abap-adt/compact\`) with --profile full`,
       ],
       exits: [1],
     });

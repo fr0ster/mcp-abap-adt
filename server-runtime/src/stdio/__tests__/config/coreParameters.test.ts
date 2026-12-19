@@ -20,7 +20,7 @@ import {
   validateYamlConfig,
 } from '@mcp-abap-adt/lib/config';
 import { NO_IDLE_BOUND } from '@mcp-abap-adt/lib/state';
-import { fullToolSet } from '@mcp-abap-adt/lib/tool-set';
+import { coreToolSets } from '@mcp-abap-adt/lib/tool-set';
 import { STDIO_DEFAULT_MAX_BUFFER_SIZE } from '@modelcontextprotocol/sdk/shared/stdio.js';
 import { load } from 'js-yaml';
 import { assertThrows } from '../../../../../src/__tests__/helpers/assertions';
@@ -94,7 +94,7 @@ async function start(argv: string[], env: NodeJS.ProcessEnv = {}) {
   };
   mock.method(StdioServer.prototype, 'connectAtStart', async () => atStart);
   await main({
-    toolSet: fullToolSet,
+    toolSet: coreToolSets,
     program: 'mcp-abap-adt',
     version: '0.0.0-test',
     packageName: '@mcp-abap-adt/core',
@@ -382,13 +382,13 @@ describe('--exposition is gone', () => {
     assertThrows(
       () => readCoreConfig(['--exposition=readonly'], {}),
       new ParameterRefusal(
-        '--exposition is gone (19.0.0): the binary fixes its tool set, so remove it; the readonly tools alone (with system and search) are served by `mcp-abap-adt-ro` (`@mcp-abap-adt/core-ro`)',
+        '--exposition is gone (19.0.0): --set and --profile choose the tools, so remove it; the readonly tools (with system and search), beside the runs and the debugger, are served by `mcp-abap-adt` (`@mcp-abap-adt/core`) with --profile full',
       ),
     );
     assertThrows(
       () => readCoreConfig(['--exposition', 'readonly,high,debug'], {}),
       new ParameterRefusal(
-        '--exposition is gone (19.0.0): the binary fixes its tool set, so remove it; the high tools are served, beside the readonly ones, by `mcp-abap-adt` (`@mcp-abap-adt/core`)',
+        '--exposition is gone (19.0.0): --set and --profile choose the tools, so remove it; the high tools are served, beside the readonly ones, by `mcp-abap-adt` (`@mcp-abap-adt/core`) with --set rw --profile full',
       ),
     );
   });
@@ -397,7 +397,7 @@ describe('--exposition is gone', () => {
     assertThrows(
       () => readCoreConfig([], {}, { exposition: 'readonly' }),
       new ParameterRefusal(
-        'exposition (config file) is gone (19.0.0): the binary fixes its tool set, so remove it; the readonly tools alone (with system and search) are served by `mcp-abap-adt-ro` (`@mcp-abap-adt/core-ro`)',
+        'exposition (config file) is gone (19.0.0): --set and --profile choose the tools, so remove it; the readonly tools (with system and search), beside the runs and the debugger, are served by `mcp-abap-adt` (`@mcp-abap-adt/core`) with --profile full',
       ),
     );
   });
@@ -593,6 +593,7 @@ describe('the YAML template and validation come from the table', () => {
         'script-runs',
         'saprouter',
         'session-keep-alive-minutes',
+        'set',
         'shutdown-timeout',
         'sql-line-break',
         'stdio-message-limit',

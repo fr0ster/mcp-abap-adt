@@ -375,6 +375,7 @@ describe('the installed bin with --deferred-logon', () => {
           `--env-path=${envFile}`,
           `--auth-broker-path=${dir}`,
           '--system-type=onprem',
+          '--profile=full',
           '--deferred-logon',
         ],
         env: childEnvironment(),
@@ -561,6 +562,8 @@ describe('the installed bin with --deferred-logon', () => {
         installedRelease().compactBin,
         `--env-path=${envFile}`,
         `--auth-broker-path=${dir}`,
+        '--set=rw',
+        '--profile=full',
         '--deferred-logon',
       ];
       // The flow and its cleanup are takeUpCase's (pinned by

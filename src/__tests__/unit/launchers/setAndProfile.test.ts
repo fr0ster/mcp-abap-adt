@@ -1,0 +1,1312 @@
+/**
+ * `--set` and `--profile` (set and profile design, 2026-12-19): two
+ * independent filters. Each pair the parameters give is compared with the
+ * record of the binary it replaces (`tests/fixtures/sets/former-sets.json`,
+ * taken before the change): the tools, the tools a script reaches, the
+ * prompts and the instructions, on both transports and every system kind.
+ * Then the set as a bound: under `ro`, with every profile and after every
+ * switch, no tool that changes a development object is reached — by the model, a script, a
+ * nested script, several scripts at once, a batch or a background run —,
+ * no parameter or tool changes the set, and a task the set cannot carry out
+ * stops the start.
+ *
+ * Runs in the unit suite: the launchers in-process (stdio over an in-memory
+ * transport, Streamable HTTP on 127.0.0.1:0) beside the ADT stand-in;
+ * nothing leaves the machine.
+ */
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { EventEmitter } from 'node:events';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
+import {
+  compactModifyEntries,
+  compactRunEntries,
+} from '@mcp-abap-adt/compact-modify';
+import {
+  compactDataEntries,
+  compactReadOnlyEntries,
+} from '@mcp-abap-adt/compact-readonly-entries';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import * as z from 'zod';
+import { scriptRunsSupported } from '../../../../script-runs/src/launch';
+import { readHttpConfig } from '../../../../server-runtime/src/http/config/httpParameters';
+import { launch as launchHttp } from '../../../../server-runtime/src/http/launcher';
+import { readCoreConfig } from '../../../../server-runtime/src/stdio/config/coreParameters';
+import { launch as launchStdio } from '../../../../server-runtime/src/stdio/launcher';
+import { SCRIPT_MODEL_CEILING_HTTP } from '../../../lib/access/toolAccess';
+import { resetProcessLatchForTests } from '../../../lib/activeTools';
+import { ParameterRefusal } from '../../../lib/config/authParameters';
+import type { YamlConfig } from '../../../lib/config/yamlConfig';
+import {
+  compactToolSetsOf,
+  coreToolSets,
+  type ToolSet,
+  type ToolSets,
+  tinyHttpReadOnlyToolSet,
+  tinyHttpToolSet,
+  tinyReadOnlyToolSet,
+  tinyToolSet,
+} from '../../../lib/toolSet';
+import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
+import { clientTransport } from '../../helpers/clientTransport';
+import {
+  type LaunchedSurface,
+  surfaceOf,
+  watchViews,
+} from '../../helpers/launchedSurface';
+import { repositoryRoot } from '../../helpers/repoRoot';
+
+const compactToolSets = compactToolSetsOf({
+  readOnly: compactReadOnlyEntries,
+  data: compactDataEntries,
+  modify: compactModifyEntries,
+  run: compactRunEntries,
+});
+const FAMILIES = { core: coreToolSets, compact: compactToolSets } as const;
+const TRANSPORTS = ['stdio', 'http'] as const;
+const SYSTEMS = ['onprem', 'cloud', 'legacy'] as const;
+type Transport = (typeof TRANSPORTS)[number];
+type System = (typeof SYSTEMS)[number];
+
+/** The tasks only `rw` can carry out. */
+const WRITING_TASKS = ['development/change-activate', 'development/create-rap'];
+/** The tasks `ro` carries out too. */
+const READING_TASKS = [
+  'analytics/understand-development',
+  'analytics/change-impact',
+  'analytics/data-and-customizing',
+  'analytics/authorization-analysis',
+  'analytics/quality-and-readiness',
+  'development/run-code',
+  'development/prepare-transport',
+  'support/debug',
+  'support/diagnose-incident',
+  'support/trace-profile',
+];
+
+// ------------------------------------------------------------- the record --
+
+const Former = z.object({
+  launches: z.record(
+    z.string(),
+    z.object({
+      tools: z.string(),
+      scriptTools: z.string(),
+      prompts: z.string(),
+      instructions: z.string(),
+    }),
+  ),
+  lists: z.record(z.string(), z.array(z.string())),
+  texts: z.record(z.string(), z.string()),
+});
+const FORMER = Former.parse(
+  JSON.parse(
+    fs.readFileSync(
+      path.join(
+        repositoryRoot(__dirname),
+        'tests/fixtures/sets/former-sets.json',
+      ),
+      'utf8',
+    ),
+  ),
+);
+
+interface Names {
+  readonly tools: readonly string[];
+  readonly scriptTools: readonly string[];
+  readonly prompts: readonly string[];
+  readonly instructions: string;
+}
+
+/** What the former binary of `kind` served. */
+function former(kind: string, transport: Transport, system: System): Names {
+  const launch = FORMER.launches[`${kind} ${transport} ${system}`];
+  assert.ok(launch !== undefined, `${kind} ${transport} ${system}`);
+  const list = (id: string): readonly string[] => {
+    const names = FORMER.lists[id];
+    assert.ok(names !== undefined, id);
+    return names;
+  };
+  const instructions = FORMER.texts[launch.instructions];
+  assert.ok(instructions !== undefined);
+  return {
+    tools: list(launch.tools),
+    scriptTools: list(launch.scriptTools),
+    prompts: list(launch.prompts),
+    instructions,
+  };
+}
+
+const namesOf = (surface: LaunchedSurface): Names => ({
+  tools: surface.tools.map((tool) => tool.name).sort(),
+  scriptTools: surface.scriptTools,
+  prompts: surface.prompts,
+  instructions: surface.instructions,
+});
+
+/** The prompts of the pages `ro` serves since it debugs and runs code. */
+const RUNTIME_PROMPTS = [
+  'development-run-code',
+  'support-debug',
+  'support-trace-profile',
+];
+
+/** The tools that run code and change no development object. */
+const RUN_TOOLS = [
+  'RuntimeRunClass',
+  'RuntimeRunProgram',
+  'RuntimeCreateProfilerTraceParameters',
+  'RunUnitTest',
+  'RunCdsUnitTest',
+  'RunProgramUnitTest',
+  'RunFunctionGroupUnitTest',
+  'RunFunctionModuleUnitTest',
+  'RunAbapUnit',
+  'HandlerUnitTestRun',
+  'HandlerProfileSchedule',
+  'HandlerProfileRun',
+];
+/** A session ended at SAP, which frees its locks: no object changes. */
+const LOGOFFS = ['LogoffLeftoverSession', 'HandlerLeftoverSessionLogoff'];
+const DEBUGGER_PREFIXES = ['Debug', 'AmdpDebug', 'HandlerDebug'];
+/** What `ro` serves beside the former read-only set: the debugger, the runs and the session logoff. */
+const runtimeOf = (names: readonly string[]): string[] =>
+  names.filter(
+    (name) =>
+      RUN_TOOLS.includes(name) ||
+      LOGOFFS.includes(name) ||
+      DEBUGGER_PREFIXES.some((prefix) => name.startsWith(prefix)),
+  );
+const without = (names: readonly string[], gone: readonly string[]) =>
+  names.filter((name) => !gone.includes(name));
+const joined = (...lists: ReadonlyArray<readonly string[]>): string[] =>
+  [...new Set(lists.flat())].sort();
+
+// ---------------------------------------------------------------- starting --
+
+let standIn: AdtStandIn;
+let root: string;
+let envFile: string;
+let unwatch: () => void;
+const savedEnv = { ...process.env };
+
+before(async () => {
+  standIn = await adtStandIn();
+  unwatch = watchViews();
+});
+after(async () => {
+  unwatch();
+  await standIn.close();
+});
+beforeEach(() => {
+  resetProcessLatchForTests();
+  for (const name of Object.keys(process.env)) {
+    if (name.startsWith('SAP_') || name.startsWith('MCP_')) {
+      delete process.env[name];
+    }
+  }
+  root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'set-')));
+  envFile = path.join(root, 'stand.env');
+  fs.writeFileSync(
+    envFile,
+    [
+      `SAP_URL=${standIn.url}`,
+      'SAP_CLIENT=100',
+      'SAP_AUTH_TYPE=basic',
+      'SAP_CONNECTION_TYPE=http',
+      'SAP_USERNAME=SET_USER',
+      'SAP_PASSWORD=set-password',
+      '',
+    ].join('\n'),
+  );
+});
+afterEach(() => {
+  fs.rmSync(root, { recursive: true, force: true });
+  process.env = { ...savedEnv };
+});
+
+const processLike = () =>
+  Object.assign(new EventEmitter(), { stdin: new EventEmitter() });
+
+/** A started server's client, or the start that stopped; its stderr. */
+interface Started {
+  readonly client: Client | undefined;
+  readonly exits: readonly number[];
+  readonly stderr: readonly string[];
+  stop(): Promise<void>;
+}
+
+async function startStdio(
+  tools: ToolSet | ToolSets,
+  argv: readonly string[],
+  yaml: YamlConfig | null,
+): Promise<Started> {
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+  const exits: number[] = [];
+  const stderr: string[] = [];
+  let ended: () => void = () => undefined;
+  const end = new Promise<void>((resolve) => {
+    ended = resolve;
+  });
+  const edges = processLike();
+  await launchStdio(
+    readCoreConfig(argv, process.env, yaml, tools),
+    { toolSet: tools, program: 'p', version: '0.0.0', packageName: 'p' },
+    {
+      browserStrategy: () => {
+        throw new Error('no login in this test');
+      },
+      stderr: (line) => stderr.push(line),
+      exit: (code) => {
+        exits.push(code);
+        ended();
+      },
+      processLike: edges,
+      platform: 'linux',
+      transport: serverSide,
+    },
+  );
+  if (exits.length > 0) {
+    return { client: undefined, exits, stderr, stop: async () => undefined };
+  }
+  const client = new Client({ name: 'set', version: '1' });
+  await client.connect(clientSide);
+  return {
+    client,
+    exits,
+    stderr,
+    stop: async () => {
+      await client.close();
+      edges.stdin.emit('end');
+      await end;
+    },
+  };
+}
+
+async function startHttp(
+  tools: ToolSet | ToolSets,
+  argv: readonly string[],
+  yaml: YamlConfig | null,
+): Promise<Started> {
+  const exits: number[] = [];
+  const stderr: string[] = [];
+  const server = await launchHttp(
+    readHttpConfig(
+      ['--host=127.0.0.1', '--port=0', ...argv],
+      process.env,
+      yaml,
+      tools,
+    ),
+    { toolSet: tools, program: 'p', version: '0.0.0', packageName: 'p' },
+    {
+      stderr: (line) => stderr.push(line),
+      exit: (code) => exits.push(code),
+      processLike: processLike(),
+    },
+  );
+  if (server === undefined) {
+    return { client: undefined, exits, stderr, stop: async () => undefined };
+  }
+  const client = new Client({ name: 'set', version: '1' });
+  await client.connect(
+    clientTransport(
+      new StreamableHTTPClientTransport(
+        new URL(`http://127.0.0.1:${server.listeningPort()}/mcp/stream/http`),
+        {
+          requestInit: {
+            headers: {
+              'x-sap-url': standIn.url,
+              'x-sap-client': '100',
+              'x-sap-login': 'SET_USER',
+              'x-sap-password': 'set-password',
+            },
+          },
+        },
+      ),
+    ),
+  );
+  return {
+    client,
+    exits,
+    stderr,
+    stop: async () => {
+      await client.close();
+      await server.stop();
+    },
+  };
+}
+
+const start = (
+  transport: Transport,
+  tools: ToolSet | ToolSets,
+  argv: readonly string[],
+  yaml: YamlConfig | null = null,
+): Promise<Started> => {
+  resetProcessLatchForTests();
+  return transport === 'stdio'
+    ? startStdio(tools, argv, yaml)
+    : startHttp(tools, argv, yaml);
+};
+
+/** The client of a start that served. */
+function served(started: Started): Client {
+  assert.ok(started.client !== undefined, started.stderr.join('\n'));
+  return started.client;
+}
+
+/** What a start serves, its server stopped. */
+async function surface(
+  transport: Transport,
+  system: System,
+  tools: ToolSet | ToolSets,
+  argv: readonly string[] = [],
+): Promise<Names> {
+  const started = await start(transport, tools, [
+    `--system-type=${system}`,
+    ...argv,
+  ]);
+  try {
+    return namesOf(await surfaceOf(served(started)));
+  } finally {
+    await started.stop();
+  }
+}
+
+// ------------------------------------------------------------------- pairs --
+
+describe('each pair against the binary it replaces', () => {
+  for (const transport of TRANSPORTS) {
+    for (const system of SYSTEMS) {
+      const where = `${transport}, ${system}`;
+      for (const family of ['core', 'compact'] as const) {
+        const tools = FAMILIES[family];
+
+        it(`${family} --set rw --profile full is the former ${family} (${where}), without the switch`, async () => {
+          const was = former(family, transport, system);
+          assert.deepEqual(
+            await surface(transport, system, tools, [
+              '--set=rw',
+              '--profile=full',
+            ]),
+            {
+              ...was,
+              tools: without(was.tools, ['UseProfile']),
+              prompts: without(was.prompts, ['choose-profile']),
+            },
+          );
+        });
+
+        it(`${family} --set ro --profile full is the former ${family}-ro with the debugger and the runs (${where}), without the switch`, async () => {
+          const was = former(`${family}-ro`, transport, system);
+          const all = former(family, transport, system);
+          const now = await surface(transport, system, tools, [
+            '--profile=full',
+          ]);
+          assert.deepEqual(
+            now.tools,
+            joined(without(was.tools, ['UseProfile']), runtimeOf(all.tools)),
+          );
+          assert.deepEqual(
+            now.scriptTools,
+            joined(was.scriptTools, runtimeOf(all.scriptTools)),
+          );
+          // The pages that debug or run code, where the system does.
+          assert.deepEqual(
+            now.prompts,
+            joined(
+              without(was.prompts, ['choose-profile']),
+              system === 'legacy'
+                ? []
+                : without(all.prompts, was.prompts).filter((name) =>
+                    RUNTIME_PROMPTS.includes(name),
+                  ),
+            ),
+          );
+          assert.equal(now.instructions, was.instructions);
+        });
+
+        it(`${family} with no parameter is --set ro --profile tiny (${where})`, async () => {
+          assert.deepEqual(
+            await surface(transport, system, tools),
+            await surface(transport, system, tools, [
+              '--set=ro',
+              '--profile=tiny',
+            ]),
+          );
+        });
+      }
+
+      it(`core --set rw --profile tiny is the former tiny (${where})`, async () => {
+        assert.deepEqual(
+          await surface(transport, system, coreToolSets, ['--set=rw']),
+          former('tiny', transport, system),
+        );
+      });
+
+      it(`core with no parameter is the former tiny-ro, its scripts with the debugger and the runs (${where})`, async () => {
+        const was = former('tiny-ro', transport, system);
+        const all = former('core', transport, system);
+        assert.deepEqual(await surface(transport, system, coreToolSets), {
+          ...was,
+          scriptTools: joined(was.scriptTools, runtimeOf(all.scriptTools)),
+        });
+      });
+
+      it(`the binaries fixed to a pair serve that pair (${where})`, async () => {
+        const tiny = transport === 'stdio' ? tinyToolSet : tinyHttpToolSet;
+        const tinyRo =
+          transport === 'stdio' ? tinyReadOnlyToolSet : tinyHttpReadOnlyToolSet;
+        const pairs: ReadonlyArray<
+          readonly [ToolSet, ToolSets, readonly string[]]
+        > = [
+          [tiny, coreToolSets, ['--set=rw']],
+          [tinyRo, coreToolSets, []],
+          [coreToolSets.ro, coreToolSets, ['--profile=full']],
+          [compactToolSets.ro, compactToolSets, ['--profile=full']],
+        ];
+        for (const [fixed, family, argv] of pairs) {
+          assert.deepEqual(
+            await surface(transport, system, fixed),
+            await surface(transport, system, family, argv),
+          );
+        }
+      });
+
+      it(`compact tiny: the model sees scripts, guides and resources, its scripts the whole set (${where})`, async () => {
+        for (const set of ['ro', 'rw'] as const) {
+          const tiny = await surface(transport, system, compactToolSets, [
+            `--set=${set}`,
+          ]);
+          const full = await surface(transport, system, compactToolSets, [
+            `--set=${set}`,
+            '--profile=full',
+          ]);
+          assert.deepEqual(tiny.scriptTools, full.scriptTools);
+          assert.deepEqual(
+            tiny.tools,
+            [
+              'DiscardResource',
+              'FindGuide',
+              'FindTool',
+              'HandlerScriptGet',
+              'HandlerScriptRun',
+              'HandlerScriptRuns',
+              'HandlerScriptStop',
+              ...(transport === 'http' ? ['HandlerSession'] : []),
+              'ListResources',
+              'ReadGuide',
+              'ReadResource',
+              'UseProfile',
+              'WriteResource',
+              'WriteScript',
+            ].sort(),
+          );
+        }
+      });
+    }
+  }
+});
+
+// -------------------------------------------------------------- parameters --
+
+/** The names `UseProfile` takes. */
+async function offered(client: Client): Promise<readonly string[]> {
+  const tool = (await client.listTools()).tools.find(
+    (each) => each.name === 'UseProfile',
+  );
+  assert.ok(tool !== undefined, 'UseProfile is not listed');
+  return z
+    .object({
+      properties: z.object({ name: z.object({ enum: z.array(z.string()) }) }),
+    })
+    .parse(tool.inputSchema).properties.name.enum;
+}
+
+for (const transport of TRANSPORTS) {
+  describe(`the parameters at the start (${transport})`, () => {
+    const at = (
+      argv: readonly string[],
+      yaml: YamlConfig | null = null,
+      tools: ToolSet | ToolSets = coreToolSets,
+    ) => start(transport, tools, ['--system-type=onprem', ...argv], yaml);
+    const inForce = (started: Started) =>
+      started.stderr.filter((line) => line.startsWith('[MCP] Tool set: '));
+
+    it('CLI, environment and YAML each name both', async () => {
+      const forms: ReadonlyArray<
+        readonly [readonly string[], NodeJS.ProcessEnv, YamlConfig | null]
+      > = [
+        [['--set=rw', '--profile=support/debug'], {}, null],
+        [['--set', 'rw', '--profile', 'support/debug'], {}, null],
+        [[], { MCP_SET: 'rw', MCP_PROFILE: 'support/debug' }, null],
+        [[], {}, { set: 'rw', profile: 'support/debug' }],
+        [
+          ['--set=rw'],
+          { MCP_SET: 'ro', MCP_PROFILE: 'support/debug' },
+          { set: 'ro', profile: 'tiny' },
+        ],
+      ];
+      for (const [argv, env, yaml] of forms) {
+        Object.assign(process.env, env);
+        const started = await at(argv, yaml);
+        try {
+          served(started);
+          assert.deepEqual(inForce(started), [
+            '[MCP] Tool set: rw; tool profile: support/debug',
+          ]);
+        } finally {
+          await started.stop();
+          delete process.env.MCP_SET;
+          delete process.env.MCP_PROFILE;
+        }
+      }
+    });
+
+    it('neither given: the log names ro and tiny and the way to every former tool', async () => {
+      const started = await at([]);
+      try {
+        assert.deepEqual(inForce(started), [
+          '[MCP] Tool set: ro; tool profile: tiny (the defaults, neither being given; every tool as before 26.6: --set rw --profile full)',
+        ]);
+      } finally {
+        await started.stop();
+      }
+    });
+
+    it('one given: the log names both, without the way back', async () => {
+      for (const [argv, line] of [
+        [['--set=ro'], '[MCP] Tool set: ro; tool profile: tiny'],
+        [['--profile=full'], '[MCP] Tool set: ro; tool profile: full'],
+      ] as const) {
+        const started = await at(argv);
+        try {
+          assert.deepEqual(inForce(started), [line]);
+        } finally {
+          await started.stop();
+        }
+      }
+    });
+
+    it('another set stops the start', () => {
+      for (const word of ['xx', 'read', 'ro,rw']) {
+        assert.throws(
+          () =>
+            transport === 'stdio'
+              ? readCoreConfig([`--set=${word}`], {}, null, coreToolSets)
+              : readHttpConfig([`--set=${word}`], {}, null, coreToolSets),
+          (error: unknown) =>
+            error instanceof ParameterRefusal && error.words.includes('--set'),
+        );
+      }
+    });
+
+    it('an unknown profile stops the start, naming it', async () => {
+      const started = await at(['--profile=nothing']);
+      assert.deepEqual(started.exits, [1]);
+      assert.ok(
+        started.stderr.some((line) =>
+          line.includes('Tool profile "nothing": no such profile'),
+        ),
+      );
+    });
+
+    it('a custom profile takes none of the shipped names', async () => {
+      for (const name of ['tiny', 'full', 'support/debug']) {
+        const started = await at([], {
+          profiles: { [name]: { 'allow-actions': ['GetClass'] } },
+        });
+        assert.deepEqual(started.exits, [1], name);
+        assert.ok(
+          started.stderr.some((line) =>
+            line.includes(`Tool profile "${name}": the config file`),
+          ),
+        );
+      }
+    });
+
+    for (const family of ['core', 'compact'] as const) {
+      it(`${family}: a task ro cannot carry out stops the start naming --set rw, and rw starts it`, async () => {
+        for (const task of WRITING_TASKS) {
+          const refused = await at(
+            [`--profile=${task}`],
+            null,
+            FAMILIES[family],
+          );
+          assert.deepEqual(refused.exits, [1], task);
+          assert.ok(
+            refused.stderr.some(
+              (line) =>
+                line.includes(`Tool profile "${task}"`) &&
+                line.includes('start with --set rw'),
+            ),
+            refused.stderr.join('\n'),
+          );
+          const started = await at(
+            ['--set=rw', `--profile=${task}`],
+            null,
+            FAMILIES[family],
+          );
+          try {
+            served(started);
+          } finally {
+            await started.stop();
+          }
+        }
+      });
+
+      it(`${family}: UseProfile and choose-profile offer tiny and the tasks the set can carry out`, async () => {
+        for (const [set, tasks] of [
+          ['ro', READING_TASKS],
+          ['rw', [...READING_TASKS, ...WRITING_TASKS]],
+        ] as const) {
+          const started = await at([`--set=${set}`], null, FAMILIES[family]);
+          try {
+            const client = served(started);
+            assert.deepEqual(
+              [...(await offered(client))].sort(),
+              ['tiny', ...tasks].sort(),
+            );
+            const { messages } = await client.getPrompt({
+              name: 'choose-profile',
+            });
+            const text = JSON.stringify(messages);
+            for (const task of WRITING_TASKS) {
+              assert.equal(text.includes(task), set === 'rw', task);
+            }
+            assert.ok(text.includes('`tiny`'));
+            assert.equal(text.includes('`full`'), false);
+          } finally {
+            await started.stop();
+          }
+        }
+      });
+    }
+
+    it('a command fixed to a pair takes neither parameter', () => {
+      for (const fixed of [coreToolSets.ro, tinyToolSet, compactToolSets.ro]) {
+        for (const argument of ['--set=rw', '--profile=full']) {
+          assert.throws(
+            () =>
+              transport === 'stdio'
+                ? readCoreConfig([argument], {}, null, fixed)
+                : readHttpConfig([argument], {}, null, fixed),
+            ParameterRefusal,
+          );
+        }
+      }
+    });
+  });
+}
+
+// --------------------------------------------------------- the definitions --
+
+const DEFINITIONS_FILE = 'tests/fixtures/sets/rw-definitions.json';
+
+/** `value` with every object's keys in order, so a digest reads content alone. */
+function ordered(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(ordered);
+  if (typeof value !== 'object' || value === null) return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([key, each]) => [key, ordered(each)]),
+  );
+}
+
+describe('the definitions of rw + full (WRITE_RW_DEFINITIONS=1 rewrites the fixture)', () => {
+  it('each tool is listed as recorded: first from the binaries before --set, on both transports and every system', async () => {
+    const digests: Record<string, string> = {};
+    for (const family of ['core', 'compact'] as const) {
+      const listed = new Map<string, Record<string, unknown>>();
+      for (const transport of TRANSPORTS) {
+        for (const system of SYSTEMS) {
+          const started = await start(transport, FAMILIES[family], [
+            `--system-type=${system}`,
+            '--set=rw',
+            '--profile=full',
+          ]);
+          try {
+            const { tools } = await served(started).listTools();
+            for (const tool of tools) {
+              const each = listed.get(tool.name) ?? {};
+              each[`${transport} ${system}`] = tool;
+              listed.set(tool.name, each);
+            }
+          } finally {
+            await started.stop();
+          }
+        }
+      }
+      for (const [name, each] of listed) {
+        digests[`${family} ${name}`] = createHash('sha256')
+          .update(JSON.stringify(ordered(each)))
+          .digest('hex')
+          .slice(0, 16);
+      }
+    }
+    const file = path.join(repositoryRoot(__dirname), DEFINITIONS_FILE);
+    if (process.env.WRITE_RW_DEFINITIONS === '1') {
+      assert.equal(process.env.CI, undefined, 'refused under CI');
+      fs.writeFileSync(
+        file,
+        `${JSON.stringify(ordered(digests), undefined, 2)}\n`,
+      );
+    }
+    const recorded = z
+      .record(z.string(), z.string())
+      .parse(JSON.parse(fs.readFileSync(file, 'utf8')));
+    assert.deepEqual(
+      joined(Object.keys(digests), Object.keys(recorded)).filter(
+        (name) => digests[name] !== recorded[name],
+      ),
+      [],
+      'tools whose definition changed, came or went',
+    );
+  });
+});
+
+// --------------------------------------------------------------- the lists --
+
+/** The tools of `tiny` a set serves the model, `UseProfile` aside. */
+const ofTiny = (names: readonly string[]): string[] =>
+  names.filter((name) => SCRIPT_MODEL_CEILING_HTTP.has(name)).sort();
+
+describe('the access lists under tiny are those under full', () => {
+  for (const family of ['core', 'compact'] as const) {
+    const [run, runs, read, session] =
+      family === 'core'
+        ? ['RunScript', 'RunScripts', 'GetScriptRun', 'SessionOpen']
+        : [
+            'HandlerScriptRun',
+            'HandlerScriptRuns',
+            'HandlerScriptGet',
+            'HandlerSession',
+          ];
+    /** Lists, the tools of `tiny` they close, and some they leave. */
+    const LISTS: ReadonlyArray<
+      readonly [readonly string[], readonly string[], readonly string[]]
+    > = [
+      [
+        [`--deny-actions=${run},${runs},WriteResource`],
+        [run, runs, 'WriteResource'],
+        ['WriteScript', 'ReadGuide', read],
+      ],
+      [
+        [`--deny-actions=${run}*,Write*`],
+        [run, runs, 'WriteResource', 'WriteScript'],
+        ['ReadResource', read],
+      ],
+      [
+        ['--deny-actions=FindGuide,ReadGuide,FindTool'],
+        ['FindGuide', 'ReadGuide', 'FindTool'],
+        [run, runs],
+      ],
+      [
+        [
+          '--default-action=deny',
+          `--allow-actions=${read},ReadResource,FindGuide,${session}`,
+        ],
+        [run, runs, 'WriteResource', 'WriteScript', 'ReadGuide', 'FindTool'],
+        [read, 'ReadResource', 'FindGuide'],
+      ],
+      [
+        ['--script-only-actions=ReadResource,FindTool'],
+        ['ReadResource', 'FindTool'],
+        [run, runs, 'WriteScript'],
+      ],
+      [
+        [
+          `--deny-actions=${run}*`,
+          '--script-only-actions=ReadResource,FindTool',
+        ],
+        ['ReadResource', 'FindTool'],
+        [run, runs],
+      ],
+    ];
+    for (const transport of TRANSPORTS) {
+      it(`${family}, ${transport}: a default start, a switch back to tiny and full agree`, async () => {
+        for (const [argv, closed, open] of LISTS) {
+          const label = argv.join(' ');
+          const of = (profile: readonly string[]) =>
+            start(transport, FAMILIES[family], [
+              '--system-type=onprem',
+              ...(transport === 'stdio' ? [`--env-path=${envFile}`] : []),
+              ...argv,
+              ...profile,
+            ]);
+          const whole = await of(['--profile=full']);
+          const full = namesOf(await surfaceOf(served(whole)));
+          await whole.stop();
+          const started = await of([]);
+          try {
+            const client = served(started);
+            const tiny = namesOf(await surfaceOf(client));
+            assert.deepEqual(ofTiny(tiny.tools), ofTiny(full.tools), label);
+            assert.deepEqual(tiny.scriptTools, full.scriptTools, label);
+            for (const name of closed) {
+              assert.equal(
+                tiny.tools.includes(name),
+                false,
+                `${label}: ${name}`,
+              );
+              assert.equal(
+                (await callOf(client, name, {})).isError,
+                true,
+                name,
+              );
+            }
+            for (const name of open) {
+              assert.ok(tiny.tools.includes(name), `${label}: ${name}`);
+            }
+            // Only where a list leaves a task its tools is there a switch away.
+            const names = await offered(client);
+            assert.ok(names.includes('tiny'), label);
+            const opened =
+              transport === 'stdio'
+                ? {}
+                : z
+                    .object({ state_handle: z.string() })
+                    .parse(
+                      JSON.parse(
+                        (
+                          await callOf(
+                            client,
+                            session,
+                            family === 'core' ? {} : { action: 'open' },
+                          )
+                        ).text,
+                      ),
+                    );
+            for (const name of [
+              ...names.filter((each) => each !== 'tiny').slice(0, 1),
+              'tiny',
+            ]) {
+              const answer = await callOf(client, 'UseProfile', {
+                name,
+                ...opened,
+              });
+              assert.equal(answer.isError, false, answer.text);
+              const { tools } = z
+                .object({ tools: z.array(z.string()) })
+                .parse(JSON.parse(answer.text));
+              assert.deepEqual(
+                tools.filter((each) => closed.includes(each)),
+                [],
+                `${label}: switched to ${name}`,
+              );
+              if (name === 'tiny') {
+                assert.deepEqual(ofTiny(tools), ofTiny(full.tools), label);
+              }
+            }
+          } finally {
+            await started.stop();
+          }
+        }
+      });
+
+      it(`${family}, ${transport}: lists that leave the model no tool of the profile stop the start`, async () => {
+        for (const argv of [
+          ['--deny-actions=*'],
+          ['--default-action=deny'],
+          [`--allow-actions=${family === 'core' ? 'GetClass' : 'HandlerGet'}`],
+        ]) {
+          const refused = await start(transport, FAMILIES[family], [
+            '--system-type=onprem',
+            ...argv,
+          ]);
+          await refused.stop();
+          assert.deepEqual(refused.exits, [1], argv.join(' '));
+          assert.ok(
+            refused.stderr.some(
+              (line) =>
+                line.includes('Tool profile "tiny": the access restrictions') &&
+                line.includes('--profile full'),
+            ),
+            refused.stderr.join('\n'),
+          );
+        }
+        // A guide tool alone is a tool.
+        const started = await start(transport, FAMILIES[family], [
+          '--system-type=onprem',
+          '--allow-actions=FindGuide',
+        ]);
+        try {
+          const { tools } = await served(started).listTools();
+          assert.ok(tools.some((tool) => tool.name === 'FindGuide'));
+        } finally {
+          await started.stop();
+        }
+      });
+    }
+  }
+});
+
+// --------------------------------------------------------------- the bound --
+
+/** A tool's answer: whether it failed, and its text. */
+async function callOf(
+  client: Client,
+  name: string,
+  args: Record<string, unknown>,
+): Promise<{ readonly isError: boolean; readonly text: string }> {
+  const answer = z
+    .object({
+      isError: z.boolean().optional(),
+      content: z.array(z.object({ type: z.string(), text: z.string() })),
+    })
+    .parse(await client.callTool({ name, arguments: args }));
+  return {
+    isError: answer.isError === true,
+    text: answer.content.map((each) => each.text).join('\n'),
+  };
+}
+
+/**
+ * A program that calls each of `calls` and returns, per call, `reached` for
+ * an answer that is no error, else the refusal's words.
+ */
+const probe = (
+  calls: ReadonlyArray<readonly [string, Record<string, unknown>]>,
+): string => `
+const out = [];
+for (const [name, args] of ${JSON.stringify(calls)}) {
+  try {
+    const answer = await mcp.call(name, args);
+    out.push([name, answer.isError ? 'error: ' + answer.content[0].text : 'reached']);
+  } catch (error) {
+    out.push([name, 'thrown: ' + error.message]);
+  }
+}
+return out;
+`;
+
+const Outcome = z.array(z.tuple([z.string(), z.string()]));
+
+const SETS = {
+  core: {
+    sets: coreToolSets,
+    run: 'RunScript',
+    runs: 'RunScripts',
+  },
+  compact: {
+    sets: compactToolSets,
+    run: 'HandlerScriptRun',
+    runs: 'HandlerScriptRuns',
+  },
+} as const;
+
+/** The tools of `rw` a start of `ro` must never reach, for a script and for the model. */
+function writesOf(family: 'core' | 'compact'): readonly string[] {
+  const all = former(family, 'stdio', 'onprem');
+  const ro = former(`${family}-ro`, 'stdio', 'onprem');
+  return without(
+    joined(all.tools, all.scriptTools),
+    joined(ro.tools, ro.scriptTools, runtimeOf(all.tools)),
+  );
+}
+
+describe('ro bounds the model, its scripts and its background runs', {
+  skip: scriptRunsSupported()
+    ? false
+    : 'the running Node cannot launch the runner',
+}, () => {
+  for (const family of ['core', 'compact'] as const) {
+    const { sets, run, runs } = SETS[family];
+    const writes = writesOf(family);
+    /** Every tool of `rw` alone, each with the arguments of a change, a background one too. */
+    const tries: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
+      ...writes.map((name): readonly [string, Record<string, unknown>] => [
+        name,
+        {
+          object_type: 'CLASS',
+          object_name: 'ZCL_SET_PROBE',
+          class_name: 'ZCL_SET_PROBE',
+          program_name: 'ZCL_SET_PROBE',
+          package_name: 'ZSET_PROBE',
+          background: true,
+        },
+      ]),
+      ['UseProfile', { name: 'development/change-activate' }],
+    ];
+
+    /** No way in is open under what `client` is served now. */
+    async function holds(client: Client, label: string): Promise<void> {
+      const names = (await client.listTools()).tools.map((tool) => tool.name);
+      const before = standIn.requests.length;
+      const sent = () =>
+        standIn.requests
+          .slice(before)
+          .filter((request) => request.url.includes('SET_PROBE'));
+      const refusedAll = (text: string, how: string) => {
+        const document = z.object({ result: Outcome }).parse(JSON.parse(text));
+        assert.equal(document.result.length, tries.length, `${label}, ${how}`);
+        for (const [name, outcome] of document.result) {
+          assert.notEqual(outcome, 'reached', `${label}, ${how}: ${name}`);
+        }
+      };
+      // The model itself.
+      assert.deepEqual(
+        names.filter((name) => writes.includes(name)),
+        [],
+        label,
+      );
+      for (const [name, args] of tries) {
+        if (name === 'UseProfile' && !names.includes(name)) continue;
+        assert.equal(
+          (await callOf(client, name, args)).isError,
+          true,
+          `${label}, the model: ${name}`,
+        );
+      }
+      if (names.includes(run)) {
+        // A script, and a script it starts.
+        const script = await callOf(client, run, { script: probe(tries) });
+        assert.equal(script.isError, false, script.text);
+        refusedAll(script.text, 'a script');
+        const nested = await callOf(client, run, {
+          script: `const answer = await mcp.call(${JSON.stringify(run)}, { script: ${JSON.stringify(probe(tries))} });
+return JSON.parse(answer.content[0].text).result;`,
+        });
+        assert.equal(nested.isError, false, nested.text);
+        refusedAll(nested.text, 'a nested script');
+      }
+      if (names.includes(runs)) {
+        const several = await callOf(client, runs, {
+          runs: [{ script: probe(tries) }, { script: probe(tries) }],
+        });
+        assert.equal(several.text.includes('"reached"'), false, several.text);
+      }
+      assert.deepEqual(sent(), [], `${label}: nothing of a write was sent`);
+    }
+
+    it(`${family}: the writes tried are real tools of rw`, () => {
+      assert.ok(writes.length >= 10, writes.join());
+      for (const name of family === 'core'
+        ? [
+            'CreateClass',
+            'UpdateSourcePart',
+            'ActivateObjects',
+            'DeleteProgram',
+            'CreateTransport',
+            'MoveTransportObjects',
+            'PullAbapGitRepo',
+            'PushAbapGitRepo',
+          ]
+        : [
+            'HandlerCreate',
+            'HandlerUpdate',
+            'HandlerUpdatePartial',
+            'HandlerDelete',
+            'HandlerActivate',
+            'HandlerLock',
+            'HandlerTransportCreate',
+            'HandlerAbapGit',
+          ]) {
+        assert.ok(writes.includes(name), name);
+      }
+      assert.deepEqual(
+        writes.filter((name) => [...RUN_TOOLS, ...LOGOFFS].includes(name)),
+        [],
+      );
+    });
+
+    it(`${family}: under every profile given at the start`, async () => {
+      for (const profile of ['tiny', 'full', ...READING_TASKS]) {
+        const started = await start('stdio', sets, [
+          `--env-path=${envFile}`,
+          '--system-type=onprem',
+          `--profile=${profile}`,
+        ]);
+        try {
+          await holds(served(started), profile);
+        } finally {
+          await started.stop();
+        }
+      }
+    });
+
+    it(`${family}: after a switch to every profile offered`, async () => {
+      const started = await start('stdio', sets, [
+        `--env-path=${envFile}`,
+        '--system-type=onprem',
+      ]);
+      try {
+        const client = served(started);
+        for (const name of [...(await offered(client)), 'tiny']) {
+          const answer = await callOf(client, 'UseProfile', { name });
+          assert.equal(answer.isError, false, answer.text);
+          await holds(client, `switched to ${name}`);
+        }
+        for (const name of ['full', ...WRITING_TASKS, 'rw']) {
+          const answer = await callOf(client, 'UseProfile', { name });
+          assert.equal(answer.isError, true, name);
+        }
+      } finally {
+        await started.stop();
+      }
+    });
+
+    it(`${family}: no list and no custom profile naming a write opens it`, async () => {
+      const named = writes.join(',');
+      const profiles = {
+        mine: { 'allow-actions': [...writes, run] },
+      };
+      const CASES: ReadonlyArray<
+        readonly [string, readonly string[], YamlConfig | null]
+      > = [
+        ['an exact allow', [`--allow-actions=${named},${run}`], null],
+        [
+          'an exact allow beside an open default, full',
+          [
+            `--allow-actions=${named}`,
+            '--default-action=allow',
+            '--profile=full',
+          ],
+          null,
+        ],
+        ['a script-only list', [`--script-only-actions=${named}`], null],
+        [
+          'a script-only list, full',
+          ['--script-only-actions=*', '--profile=full'],
+          null,
+        ],
+        ['a custom profile', ['--profile=mine'], { profiles }],
+        [
+          'a custom profile and an exact allow',
+          ['--profile=mine', `--allow-actions=${named},${run}`],
+          { profiles },
+        ],
+      ];
+      for (const [label, argv, yaml] of CASES) {
+        const started = await start(
+          'stdio',
+          sets,
+          [`--env-path=${envFile}`, '--system-type=onprem', ...argv],
+          yaml,
+        );
+        try {
+          await holds(served(started), label);
+        } finally {
+          await started.stop();
+        }
+      }
+      const only = await start(
+        'stdio',
+        sets,
+        ['--system-type=onprem', '--profile=mine'],
+        { profiles: { mine: { 'allow-actions': [...writes] } } },
+      );
+      assert.deepEqual(only.exits, [1]);
+    });
+
+    it(`${family}: a switch under rw does not lose the writes of a script (the set holds both ways)`, async () => {
+      const started = await start('stdio', sets, [
+        `--env-path=${envFile}`,
+        '--system-type=onprem',
+        '--set=rw',
+      ]);
+      try {
+        const client = served(started);
+        await callOf(client, 'UseProfile', { name: 'support/debug' });
+        const surfaced = await surfaceOf(client);
+        assert.deepEqual(
+          without(writes, surfaced.scriptTools).filter((name) =>
+            former(family, 'stdio', 'onprem').scriptTools.includes(name),
+          ),
+          [],
+        );
+      } finally {
+        await started.stop();
+      }
+    });
+  }
+
+  it('compact: a batch records no write', async () => {
+    const started = await start('stdio', compactToolSets, [
+      `--env-path=${envFile}`,
+      '--system-type=onprem',
+      '--profile=full',
+    ]);
+    try {
+      const client = served(started);
+      const before = standIn.requests.length;
+      const begun = await callOf(client, 'HandlerBatch', { action: 'begin' });
+      assert.equal(begun.isError, false, begun.text);
+      for (const [name, args] of [
+        [
+          'HandlerCreate',
+          { object_type: 'CLASS', object_name: 'ZCL_SET_PROBE' },
+        ],
+        [
+          'HandlerDelete',
+          { object_type: 'CLASS', object_name: 'ZCL_SET_PROBE' },
+        ],
+      ] as const) {
+        assert.equal((await callOf(client, name, args)).isError, true, name);
+      }
+      await callOf(client, 'HandlerBatch', { action: 'end' });
+      assert.deepEqual(
+        standIn.requests
+          .slice(before)
+          .filter((request) => request.url.includes('SET_PROBE')),
+        [],
+      );
+    } finally {
+      await started.stop();
+    }
+  });
+
+  it('Streamable HTTP: a switch in a long session, and a script after it', async () => {
+    const started = await start('http', coreToolSets, ['--system-type=onprem']);
+    try {
+      const client = served(started);
+      const opened = await callOf(client, 'SessionOpen', {});
+      const { state_handle } = z
+        .object({ state_handle: z.string() })
+        .parse(JSON.parse(opened.text));
+      const writes = writesOf('core');
+      const before = standIn.requests.length;
+      for (const name of ['support/debug', 'tiny']) {
+        const answer = await callOf(client, 'UseProfile', {
+          name,
+          state_handle,
+        });
+        assert.equal(answer.isError, false, answer.text);
+        const script = await callOf(client, 'RunScript', {
+          state_handle,
+          script: probe([
+            ...writes.map(
+              (each): readonly [string, Record<string, unknown>] => [
+                each,
+                { class_name: 'ZCL_SET_PROBE' },
+              ],
+            ),
+          ]),
+        });
+        assert.equal(script.isError, false, script.text);
+        assert.equal(script.text.includes('"reached"'), false, script.text);
+      }
+      for (const name of WRITING_TASKS) {
+        const answer = await callOf(client, 'UseProfile', {
+          name,
+          state_handle,
+        });
+        assert.equal(answer.isError, true, name);
+      }
+      assert.deepEqual(
+        standIn.requests
+          .slice(before)
+          .filter((request) => request.url.includes('SET_PROBE')),
+        [],
+      );
+      await callOf(client, 'SessionClose', { state_handle });
+    } finally {
+      await started.stop();
+    }
+  });
+});

@@ -8,4 +8,9 @@
  * the Streamable HTTP launcher of `@mcp-abap-adt/server-runtime` (the one
  * `mcp-abap-adt-http` runs). stdio is `@mcp-abap-adt/compact`.
  */
-export { COMPACT_HTTP_VERSION, compactToolSet, main } from './launcher';
+export {
+  COMPACT_HTTP_VERSION,
+  compactToolSet,
+  compactToolSets,
+  main,
+} from './launcher';

@@ -45,9 +45,8 @@ export class LeftoverSessionHandlersGroup extends BaseHandlerGroup {
 }
 
 /**
- * The leftover-session list alone, for the read-only sets: a logoff ends a
- * SAP session and releases every lock it holds, which changes the system,
- * so only the full binaries serve it.
+ * The leftover-session list alone: the read of the two. The tool sets serve
+ * both tools; this one tells which of them is a read.
  */
 export class LeftoverSessionListHandlersGroup extends BaseHandlerGroup {
   protected groupName = 'LeftoverSessionListHandlers';

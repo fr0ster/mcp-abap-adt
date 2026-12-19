@@ -24,20 +24,30 @@ import {
   TRANSPORTS,
 } from '../descriptions/catalog';
 
-/** The debugger batch, which replays the steps of a stopped debuggee. */
-const DEBUGGER_BATCH: ReadonlySet<string> = new Set([
-  'DebugBatchBegin',
-  'DebugBatchAnswers',
+/** The tools that run code, a script's among them: both sets serve them, none is a read. */
+const RUN_TOOLS: ReadonlySet<string> = new Set([
+  'RuntimeRunClass',
+  'RuntimeRunProgram',
+  'RuntimeCreateProfilerTraceParameters',
+  'RunUnitTest',
+  'RunCdsUnitTest',
+  'RunProgramUnitTest',
+  'RunFunctionGroupUnitTest',
+  'RunFunctionModuleUnitTest',
+  'RunAbapUnit',
+  'RunScript',
+  'RunScripts',
 ]);
 
-/** Whether `tool` works only inside a debug session a write tool opened. */
-function insideDebugSession(tool: ServedTool): boolean {
-  if (DEBUGGER_BATCH.has(tool.name)) return true;
-  return (
-    (tool.name.startsWith('Debug') || tool.name.startsWith('AmdpDebug')) &&
-    tool.parameters.includes('state_handle')
-  );
-}
+/** A session ended at SAP: both sets serve it, and it is no read. */
+const LOGOFF = 'LogoffLeftoverSession';
+
+/** A tool that debugs or runs code, or ends a session. */
+const isRuntime = (tool: ServedTool) =>
+  RUN_TOOLS.has(tool.name) ||
+  tool.name === LOGOFF ||
+  tool.name.startsWith('Debug') ||
+  tool.name.startsWith('AmdpDebug');
 
 const isReadOnly = (tool: ServedTool) =>
   tool.description.startsWith('[read-only]');
@@ -45,7 +55,7 @@ const isReadOnly = (tool: ServedTool) =>
 describe('every read is in the read-only set', () => {
   for (const transport of TRANSPORTS) {
     for (const systemType of SYSTEM_TYPES) {
-      it(`core-ro serves every read core serves (${transport}, ${systemType})`, async () => {
+      it(`core-ro serves every read core serves, the debugger and the runs (${transport}, ${systemType})`, async () => {
         const core = await servedCatalog(setOf('core'), transport, systemType);
         const ro = new Set(
           (await servedCatalog(setOf('core-ro'), transport, systemType)).map(
@@ -53,21 +63,32 @@ describe('every read is in the read-only set', () => {
           ),
         );
         const missing = core
-          .filter((tool) => isReadOnly(tool) && !insideDebugSession(tool))
+          .filter((tool) => isReadOnly(tool) || isRuntime(tool))
           .map((tool) => tool.name)
           .filter((name) => !ro.has(name));
         assert.deepEqual(missing, []);
       });
 
-      it(`every tool core-ro serves is a read (${transport}, ${systemType})`, async () => {
+      it(`every other tool core-ro serves is a read (${transport}, ${systemType})`, async () => {
         const ro = await servedCatalog(setOf('core-ro'), transport, systemType);
         assert.deepEqual(
-          ro.filter((tool) => !isReadOnly(tool)).map((tool) => tool.name),
+          ro
+            .filter((tool) => !isReadOnly(tool) && !isRuntime(tool))
+            .map((tool) => tool.name),
           [],
         );
       });
     }
   }
+
+  it('no tool that runs code carries [read-only], on either set', async () => {
+    for (const kind of ['core', 'core-ro'] as const) {
+      const tagged = (await servedCatalog(setOf(kind)))
+        .filter((tool) => RUN_TOOLS.has(tool.name) && isReadOnly(tool))
+        .map((tool) => tool.name);
+      assert.deepEqual([kind, tagged], [kind, []]);
+    }
+  });
 
   it('the local includes of a class and the memory snapshots are read on core-ro', async () => {
     const ro = new Set(

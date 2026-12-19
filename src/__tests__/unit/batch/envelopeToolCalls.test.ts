@@ -16,7 +16,10 @@
 
 import assert from 'node:assert/strict';
 import { afterEach, describe, it, mock } from 'node:test';
-import { compactModifyEntries } from '@mcp-abap-adt/compact-modify';
+import {
+  compactModifyEntries,
+  compactRunEntries,
+} from '@mcp-abap-adt/compact-modify';
 import {
   compactDataEntries,
   compactReadOnlyEntries,
@@ -254,6 +257,7 @@ describe('the envelope tools on the surface', () => {
     const compactRo = compactReadOnlyToolSetOf({
       readOnly: compactReadOnlyEntries,
       data: compactDataEntries,
+      run: compactRunEntries,
     });
     for (const transport of ['stdio', 'http'] as const) {
       for (const set of [fullToolSet, fullReadOnlyToolSet]) {

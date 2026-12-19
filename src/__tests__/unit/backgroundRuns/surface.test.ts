@@ -12,7 +12,10 @@ import { beforeEach, describe, it } from 'node:test';
 import { format } from 'node:util';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import { InMemoryBackgroundRuns } from '@mcp-abap-adt/background-runs-memory';
-import { compactModifyEntries } from '@mcp-abap-adt/compact-modify';
+import {
+  compactModifyEntries,
+  compactRunEntries,
+} from '@mcp-abap-adt/compact-modify';
 import {
   compactDataEntries,
   compactReadOnlyEntries,
@@ -551,14 +554,15 @@ describe('where the background-run tools are served: beside the run tools and th
     });
   }
 
-  for (const [_kind, set, runs] of [
+  // Both sets run code (2026-12-19), so each has a run to keep.
+  for (const [_kind, set] of [
     [
       'compact-ro',
       compactReadOnlyToolSetOf({
         readOnly: compactReadOnlyEntries,
         data: compactDataEntries,
+        run: compactRunEntries,
       }),
-      false,
     ],
     [
       'compact',
@@ -567,16 +571,15 @@ describe('where the background-run tools are served: beside the run tools and th
         data: compactDataEntries,
         modify: compactModifyEntries,
       }),
-      true,
     ],
-  ] satisfies ReadonlyArray<[string, ToolSet, boolean]>) {
-    it(format('%s: served, HandlerProfileRun %s', _kind, set), () => {
+  ] satisfies ReadonlyArray<[string, ToolSet]>) {
+    it(format('%s: served, HandlerProfileRun beside them', _kind), () => {
       assert.equal(set.backgroundRuns, true);
       for (const transport of ['stdio', 'http'] as const) {
         const tools = namesOf(
           registryOf(set, transport, { dataTools: false }).getHandlerGroups(),
         );
-        assert.equal(tools.includes('HandlerProfileRun'), runs);
+        assert.equal(tools.includes('HandlerProfileRun'), true);
         for (const name of COMPACT) assert.equal(tools.includes(name), true);
       }
     });

@@ -17,6 +17,7 @@ import {
   DESTINATION_KEYS,
   type DestinationKey,
   ENABLE_DATA_TOOLS_ROW,
+  FIXED_PAIR,
   flagValue,
   GUIDES_ROW,
   HTTP_OPTIONS_REMOVED,
@@ -47,6 +48,8 @@ import {
   SCRIPT_PARALLEL_CALLS_ROW,
   SCRIPT_RUNS_PARALLEL_ROW,
   SESSION_KEEP_ALIVE_ROW,
+  SET_NAMES,
+  SET_ROW,
   SHUTDOWN_TIMEOUT_ROW,
   SQL_LINE_BREAK_ROW,
   SQL_LINE_BREAKS,
@@ -62,7 +65,12 @@ import {
   type YamlConfig,
 } from '@mcp-abap-adt/lib/config';
 import type { ProtocolOption } from '@mcp-abap-adt/lib/embeddable';
-import { fullToolSet, type ToolSet } from '@mcp-abap-adt/lib/tool-set';
+import {
+  coreToolSets,
+  isToolSets,
+  type ToolSet,
+  type ToolSets,
+} from '@mcp-abap-adt/lib/tool-set';
 import { SYSTEM_TYPE_ROW, SYSTEM_TYPES } from '@mcp-abap-adt/responsible-rules';
 import {
   STDIO_MESSAGE_LIMIT,
@@ -421,13 +429,16 @@ const AUTH_BROKER_REMOVED = {
  * refuses — the set's removed `--exposition` among them, naming the stdio
  * binary its words asked for. `mcp-abap-adt-ro`, `mcp-abap-adt-compact`,
  * `mcp-abap-adt-compact-ro`, `mcp-abap-adt-tiny` and `mcp-abap-adt-tiny-ro`
- * are this table with their own set, nothing else (a tiny set's ceiling also
- * refuses a script-only list).
+ * are this table with their own set (a tiny set's ceiling also refuses a
+ * script-only list) and without `--set` and `--profile`: those are a
+ * family's (`ToolSets`), whose start chooses both.
  */
 export function coreParameters(
-  toolSet: ToolSet,
+  toolSet: ToolSet | ToolSets,
   program = 'mcp-abap-adt',
 ): ParameterTable {
+  const chosen = isToolSets(toolSet);
+  const modelCeiling = chosen ? undefined : toolSet.modelCeiling;
   return {
     program,
     rows: [
@@ -449,7 +460,7 @@ export function coreParameters(
       SCRIPT_LIBRARY_ROW,
       GUIDES_ROW,
       TOOL_PROMPTS_ROW,
-      PROFILE_ROW,
+      ...(chosen ? [SET_ROW, PROFILE_ROW] : []),
       READ_ONLY_HINT_ROW,
       BATCH_OPEN_ENVELOPES_ROW,
       ENABLE_DATA_TOOLS_ROW,
@@ -460,9 +471,10 @@ export function coreParameters(
       SHUTDOWN_TIMEOUT_ROW,
       STDIO_MESSAGE_LIMIT_ROW,
       // Under a model ceiling, no script-only row.
-      ...accessRestrictionRows(toolSet.modelCeiling),
+      ...accessRestrictionRows(modelCeiling),
     ],
     removed: [
+      ...(chosen ? [] : [FIXED_PAIR]),
       toolSet.expositionRemoved('stdio'),
       transportRemoved('stdio'),
       ALLOW_DESTINATION_HEADER_REMOVED,
@@ -472,15 +484,15 @@ export function coreParameters(
       HTTP_OPTIONS_REMOVED,
       TLS_OPTIONS_REMOVED,
       // Under a model ceiling, a script-only list in any form.
-      ...accessRestrictionsRemoved(toolSet.modelCeiling),
+      ...accessRestrictionsRemoved(modelCeiling),
     ],
     // YAML `profiles`: the config file's own tool profiles.
-    mappings: [PROFILES_MAPPING],
+    mappings: chosen ? [PROFILES_MAPPING] : [],
   };
 }
 
-/** `mcp-abap-adt`'s table: core's, with the full tool set. */
-export const CORE_PARAMETERS: ParameterTable = coreParameters(fullToolSet);
+/** `mcp-abap-adt`'s table: core's, the set and the profile chosen at the start. */
+export const CORE_PARAMETERS: ParameterTable = coreParameters(coreToolSets);
 
 /**
  * What `mcp-abap-adt` reads: the shared values and the destination's. No idle
@@ -593,7 +605,7 @@ const str = textValue;
 /**
  * core's configuration from the arguments (without the program's own two),
  * the environment and the loaded config file, read by core's table for
- * `toolSet` (the full set unless a sibling command passes its own). A removed
+ * `toolSet` (core's two sets unless a sibling command passes its own). A removed
  * parameter (`--exposition` among them) or an invalid value throws a
  * `ParameterRefusal` in its words.
  */
@@ -601,7 +613,7 @@ export function readCoreConfig(
   argv: readonly string[],
   env: NodeJS.ProcessEnv,
   yaml: YamlConfig | null = null,
-  toolSet: ToolSet = fullToolSet,
+  toolSet: ToolSet | ToolSets = coreToolSets,
 ): CoreConfig {
   const table = coreParameters(toolSet);
   const values = readParameters(table, argv, env, yaml);
@@ -671,7 +683,8 @@ export function readCoreConfig(
     guides: values.guides !== false,
     // Off unless a form switched it on.
     toolPrompts: values.toolPrompts === true,
-    // --profile: the one tool profile served; YAML profiles, the file's own.
+    // --set and --profile: undefined when not given, the launcher's defaults.
+    set: wordValue(values.set, SET_NAMES),
     profile: textValue(values.profile),
     profiles: readCustomProfiles(yaml),
     readOnlyHintActions: readOnlyHintActionsValue(values.readOnlyHintActions),

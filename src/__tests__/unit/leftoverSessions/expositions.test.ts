@@ -1,17 +1,18 @@
 /**
- * Which leftover-session tools a tool set serves: the list in every set, the
- * logoff in the full sets only — a logoff releases the session's locks, which
- * changes the system, and a read-only set changes nothing — and no resume
- * in any: a stdio process is born on the one leftover session of its
- * destination at its start, before any tool call, so a resume tool could
- * only refuse. The leftover-session tools are stdio's only: an http
- * binary lists none (`toolSet.test.ts`).
+ * Which leftover-session tools a tool set serves: the list and the logoff in
+ * both sets (the server only tells SAP to end the session, and SAP frees its
+ * locks: no object changes), and no resume in any: a stdio process is born on
+ * the one leftover session of its destination at its start, before any tool
+ * call, so a resume tool could only refuse. The leftover-session tools are
+ * stdio's only: an http binary lists none (`toolSet.test.ts`).
  */
-
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { format } from 'node:util';
-import { compactModifyEntries } from '@mcp-abap-adt/compact-modify';
+import {
+  compactModifyEntries,
+  compactRunEntries,
+} from '@mcp-abap-adt/compact-modify';
 import {
   compactDataEntries,
   compactReadOnlyEntries,
@@ -30,7 +31,6 @@ import {
 const FULL = ['ListLeftoverSessions', 'LogoffLeftoverSession'];
 const COMPACT = ['HandlerLeftoverSessionList', 'HandlerLeftoverSessionLogoff'];
 const LIST = ['ListLeftoverSessions'];
-const COMPACT_LIST = ['HandlerLeftoverSessionList'];
 
 /** The leftover-session tools among `tools`, a resume of any name included. */
 const leftoverOf = (tools: string[]) =>
@@ -60,14 +60,15 @@ describe('the object-oriented handler sets an embedder combines', () => {
 describe('the stdio binaries', () => {
   for (const [_kind, set, expected] of [
     ['core', fullToolSet, FULL],
-    ['core-ro', fullReadOnlyToolSet, LIST],
+    ['core-ro', fullReadOnlyToolSet, FULL],
     [
       'compact-ro',
       compactReadOnlyToolSetOf({
         readOnly: compactReadOnlyEntries,
         data: compactDataEntries,
+        run: compactRunEntries,
       }),
-      COMPACT_LIST,
+      COMPACT,
     ],
     [
       'compact',

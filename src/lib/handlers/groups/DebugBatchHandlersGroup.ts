@@ -1,5 +1,5 @@
 /**
- * The debugger batch in the full set (`fullToolSet` only, every transport):
+ * The debugger batch in both object-oriented sets, on every transport:
  * `DebugBatchBegin`, `DebugBatchEnd`, `DebugBatchAnswers`. Begin and end
  * work on the debugger's connection — the ABAP stop's — and are listed in
  * `DEBUGGER_OWN_CONNECTION_TOOLS`; `DebugBatchAnswers` reads the answers

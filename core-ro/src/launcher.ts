@@ -9,8 +9,8 @@
  * binary package.
  *
  * **Why a package of its own:** the binary fixes the tool set (the owner's
- * decision), and a user installs only what they need. The high,
- * debugger, background-run and resume tools are `mcp-abap-adt`'s.
+ * decision), and a user installs only what they need. The tools
+ * that change development objects are `mcp-abap-adt`'s.
  */
 import { packageManifestOf, processEdges } from '@mcp-abap-adt/lib/config';
 import { fullReadOnlyToolSet, type ToolSet } from '@mcp-abap-adt/lib/tool-set';
@@ -21,7 +21,7 @@ import {
 
 /**
  * The read-only tool set: readonly (with system and search), and the
- * leftover-session list and logoff. No high, no debugger, no background run,
+ * leftover-session list and logoff. The debugger and the runs too. No high,
  * no resume.
  */
 export const readOnlyToolSet: ToolSet = fullReadOnlyToolSet;

@@ -3,15 +3,18 @@
  * `GetScriptRun` and compact's `HandlerScriptRun`, `HandlerScriptStop`,
  * `HandlerScriptGet`, called by an MCP client on a server instance whose
  * host gave an owner of script runs — each answer's shape exactly, every
- * refusal with nothing reserved; listed only with an owner; `[read-only]` in
- * the read-only sets, whose programs reach only their read tools.
+ * refusal with nothing reserved; listed only with an owner; a run is
+ * `[read-only]` in no set: its program reaches the run tools, in `ro` too.
  *
  * Runs in the unit suite: an injected instance on recording connections,
  * the runner's children fakes speaking its wire (`runHarness.ts`).
  */
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
-import { compactModifyEntries } from '@mcp-abap-adt/compact-modify';
+import {
+  compactModifyEntries,
+  compactRunEntries,
+} from '@mcp-abap-adt/compact-modify';
 import {
   compactDataEntries,
   compactReadOnlyEntries,
@@ -89,6 +92,7 @@ const SETS: ReadonlyArray<readonly [string, ToolSet]> = [
     compactReadOnlyToolSetOf({
       readOnly: compactReadOnlyEntries,
       data: compactDataEntries,
+      run: compactRunEntries,
     }),
   ],
 ];
@@ -267,10 +271,9 @@ describe('the script-run tools are listed', () => {
   }
 });
 
-describe('the read-only sets', () => {
+describe('the [read-only] tag of the script-run tools', () => {
   for (const [kind, set] of SETS) {
-    const readOnly = kind.endsWith('-ro');
-    it(`${kind}: every script-run tool is [read-only] ${readOnly ? 'there' : 'but the run'}`, () => {
+    it(`${kind}: every script-run tool is [read-only] but the run`, () => {
       const entries = set
         .groups(noConnectionContext(), 'stdio', { dataTools: true })
         .flatMap((group) => group.getHandlers())
@@ -287,7 +290,7 @@ describe('the read-only sets', () => {
         const run = startsScriptRun(name);
         assert.equal(
           entry.toolDefinition.description.startsWith('[read-only] '),
-          readOnly || !run,
+          !run,
           name,
         );
         // Connectionless; a script starts its sub-runs with the single

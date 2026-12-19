@@ -22,7 +22,10 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, it } from 'node:test';
 import type * as z from 'zod';
-import { compactModifyEntries } from '../../../../compact-modify/src/index';
+import {
+  compactModifyEntries,
+  compactRunEntries,
+} from '../../../../compact-modify/src/index';
 import {
   compactDataEntries,
   compactReadOnlyEntries,
@@ -74,6 +77,7 @@ const SETS: ReadonlyArray<readonly [string, ToolSet]> = [
     compactReadOnlyToolSetOf({
       readOnly: compactReadOnlyEntries,
       data: compactDataEntries,
+      run: compactRunEntries,
     }),
   ],
 ];

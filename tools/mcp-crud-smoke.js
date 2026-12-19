@@ -39,6 +39,8 @@ Stdio options:
                                  default args:
                                    --transport=stdio
                                    --env-path=.env
+                                   --set=rw
+                                   --profile=full
 
 Examples:
   node tools/mcp-crud-smoke.js --transport=http
@@ -215,7 +217,7 @@ async function createTransport(args) {
     const stdioArgs =
       args.stdioArgs.length > 0
         ? args.stdioArgs
-        : ['--env-path=.env'];
+        : ['--env-path=.env', '--set=rw', '--profile=full'];
     return new StdioClientTransport({
       command: args.stdioCommand || 'mcp-abap-adt',
       args: stdioArgs,
@@ -259,7 +261,11 @@ async function main() {
   if (!args.stdioArgsExplicit && hard.env_path) {
     const envPath = String(hard.env_path);
     if (envPath.trim()) {
-      args.stdioArgs = [`--env-path=${envPath}`];
+      args.stdioArgs = [
+        `--env-path=${envPath}`,
+        '--set=rw',
+        '--profile=full',
+      ];
     }
   }
 

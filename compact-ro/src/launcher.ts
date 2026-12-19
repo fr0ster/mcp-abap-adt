@@ -9,9 +9,10 @@
  * read-only half, never on another binary package.
  *
  * **Why a package of its own:** the binary fixes the tool set (the owner's
- * decision), and a user installs only what they need. The modify
- * half, the debugger, background runs and the resume are `mcp-abap-adt-compact`'s.
+ * decision), and a user installs only what they need. The tools
+ * that change development objects are `mcp-abap-adt-compact`'s.
  */
+import { compactRunEntries } from '@mcp-abap-adt/compact-modify';
 import {
   compactDataEntries,
   compactReadOnlyEntries,
@@ -27,13 +28,13 @@ import {
 } from '@mcp-abap-adt/server-runtime/stdio';
 
 /**
- * The read-only compact tool set: the half that changes nothing, and the
- * leftover-session list and logoff. No modify half, no debugger, no
- * background run, no resume.
+ * The read-only compact tool set: the reads, the runs, the debugger and the
+ * leftover-session list and logoff. Nothing that changes a development object.
  */
 export const readOnlyToolSet: ToolSet = compactReadOnlyToolSetOf({
   readOnly: compactReadOnlyEntries,
   data: compactDataEntries,
+  run: compactRunEntries,
 });
 
 /**

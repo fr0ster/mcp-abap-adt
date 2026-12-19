@@ -71,7 +71,7 @@ describe('the surface a Streamable HTTP binary adds', () => {
     // The logoff is the full set's alone: it changes the system.
     const cases: [ToolSet, string[]][] = [
       [fullToolSet, ['ListLeftoverSessions', 'LogoffLeftoverSession']],
-      [fullReadOnlyToolSet, ['ListLeftoverSessions']],
+      [fullReadOnlyToolSet, ['ListLeftoverSessions', 'LogoffLeftoverSession']],
     ];
     for (const [set, stdioOnly] of cases) {
       const surface = streamableHttpSurface(set, { dataTools: true });

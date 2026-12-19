@@ -120,6 +120,17 @@ export function compactModifyEntries(): HandlerEntry[] {
         'lock',
       ),
     },
+    ...compactRunEntries(),
+  ];
+}
+
+/**
+ * The entries of this half that run code and change no development object:
+ * the unit-test run, the profiler schedule and the class and program run.
+ * The set `ro` serves them (writing code is `rw`, running it is `ro`).
+ */
+export function compactRunEntries(): HandlerEntry[] {
+  return [
     defineTool(HandlerUnitTestRun_Tool, handleHandlerUnitTestRun),
     defineTool(HandlerProfileSchedule_Tool, handleHandlerProfileSchedule),
     defineTool(HandlerProfileRun_Tool, handleHandlerProfileRun),

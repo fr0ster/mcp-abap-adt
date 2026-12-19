@@ -104,10 +104,16 @@ const READ_ONLY_PAGES = [
   'usecase/analytics/data-and-customizing',
   'usecase/analytics/authorization-analysis',
   'usecase/analytics/quality-and-readiness',
+  'usecase/development/run-code',
   'usecase/development/prepare-transport',
+  'usecase/support/debug',
   'usecase/support/diagnose-incident',
+  'usecase/support/trace-profile',
   'usecase/support/script-generation',
 ];
+
+/** The workaround of the set `ro`: calls run in order, no helper class. */
+const RO_WORKAROUNDS = ['workaround/run-sequence'];
 
 async function core(served: Served = {}): Promise<ProviderView> {
   return viewOf(fullToolSet, served);
@@ -156,7 +162,7 @@ describe('the inventory of spec §7', () => {
 });
 
 describe('a read-only server', () => {
-  it('core-ro serves no change, run, debug, profile or workaround page', async () => {
+  it('core-ro serves no page that changes a development object, and those that debug or run code', async () => {
     assert.deepEqual(served(await viewOf(fullReadOnlyToolSet)), [
       'index',
       'scripts',
@@ -164,17 +170,19 @@ describe('a read-only server', () => {
       ...CLIENT_PAGES,
       ...TOOL_HINTS,
       ...READ_ONLY_PAGES,
+      ...RO_WORKAROUNDS,
     ]);
   });
 
-  it('compact-ro serves no debugger hint either: it has no debugger tool', async () => {
+  it('compact-ro serves the same pages', async () => {
     assert.deepEqual(served(await viewOf(compactReadOnlySet)), [
       'index',
       'scripts',
       'tool-search',
       ...CLIENT_PAGES,
-      ...TOOL_HINTS.filter((name) => name !== 'tools/debugger'),
+      ...TOOL_HINTS,
       ...READ_ONLY_PAGES,
+      ...RO_WORKAROUNDS,
     ]);
   });
 });
@@ -261,13 +269,14 @@ describe('the SQL read', () => {
     }
   });
 
-  it('a workaround is served without the data tools, never on a read-only server', async () => {
+  it('a workaround is served without the data tools; on the set ro only the one that needs no helper class', async () => {
     const noData = served(await core({ dataTools: false }));
     for (const name of WORKAROUNDS) assert.ok(noData.includes(name), name);
     const readOnly = served(await viewOf(fullReadOnlyToolSet));
-    for (const name of WORKAROUNDS) {
-      assert.equal(readOnly.includes(name), false, name);
-    }
+    assert.deepEqual(
+      WORKAROUNDS.filter((name) => readOnly.includes(name)),
+      RO_WORKAROUNDS,
+    );
   });
 });
 

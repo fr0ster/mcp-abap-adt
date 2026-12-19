@@ -161,8 +161,7 @@ leaves the model these tools.
 - With no script-only list, deny and the default reach them as for any tool.
 
 **`RunScripts` (`HandlerScriptRuns`) takes `RunScript`'s verdict (`HandlerScriptRun`'s)**, whatever produced it
-(deny, allow, script-only, a pattern), unless an entry names the plural and not its base. Under a model
-ceiling no list reaches a ceiling tool, so there the plural is never closed by an entry of its own:
+(deny, allow, script-only, a pattern), unless an entry names the plural and not its base:
 
 - an exact `deny: RunScripts`, or a deny pattern that matches only the plural (`RunScripts*`), closes it alone;
 - an exact `allow: RunScripts` opens it while `RunScript` is closed (allow entries are exact names);
@@ -174,10 +173,9 @@ allow the parallel call: `deny: RunScript` and `allow: RunScripts`. See [`RunScr
 **A script's own calls.** From a script only `RunScript` / `HandlerScriptRun` in wait mode is callable
 among these tools ([A script runs scripts](SCRIPT_RUNS.md#a-script-runs-scripts)); `RunScripts`,
 `StopScript`, `GetScriptRun` and the compact forms of the three are refused to it. For the script
-the tool follows the script view like any other (deny, allow, script-only patterns), and a model
-ceiling does not limit it: under the tiny binaries `deny: RunScript` closes the script's nested
-start and leaves the model's. The nesting depth (`--script-nesting-depth`, default 1) bounds how
-deep scripts start scripts and is not an access list.
+the tool follows the script view like any other (deny, allow, script-only patterns). `deny: RunScript` closes both the
+model's run and a script's nested start, under the profile `tiny` as under `full`. The nesting depth
+(`--script-nesting-depth`, default 1) bounds how deep scripts start scripts and is not an access list.
 
 ### Examples
 
@@ -285,19 +283,19 @@ the tools of groups that extend `BaseHandlerGroup` (every group lib ships). An e
 while `may` answers for its tools as the lists say: restricting such a group is the embedder's.
 
 **The model ceiling.** `modelCeiling` (a `ReadonlySet<string>` of tool names, passed in
-`ToolAccessOptions` or to `HandlerExporter`, or carried by a `ToolSet`) fixes the model's tools: the model
-sees the ceiling's tools that the server serves, whatever allow, deny and script-only say, and no setting
-widens or narrows it — **no list reaches a ceiling tool**, by name or by pattern, an exact `deny: RunScripts`
-included (the exception that let an exact deny hide the plural under a ceiling is gone, for an embedder's own
-ceiling too). A ceiling that names `RunScript` still keeps `RunScripts` (and `HandlerScriptRun` keeps
+`ToolAccessOptions` or to `HandlerExporter`, or carried by a `ToolSet`) names the only tools the model may
+see; it is what the profile `tiny` is. No setting widens it, and **the lists narrow within it exactly as they do
+without it** (26.6.0; before, no list reached a ceiling tool): an exact deny or a deny pattern removes a tool,
+`default-action: deny` keeps what is allowed, and a script-only list works [as described
+above](#the-script-run-tools). A ceiling that names `RunScript` still keeps `RunScripts` (and `HandlerScriptRun` keeps
 `HandlerScriptRuns`) as its base tool's companion. A tool the server does not serve is not added.
-Allow, deny and script-only then decide what scripts may call. `SCRIPT_MODEL_CEILING`
+Scripts are not bound by it. `SCRIPT_MODEL_CEILING`
 is the eight script-run tools (`RunScript`, `RunScripts`, `StopScript`, `GetScriptRun`,
 `HandlerScriptRun`, `HandlerScriptRuns`, `HandlerScriptStop`, `HandlerScriptGet`) plus
 `ListResources`, `ReadResource`, `WriteResource`, `WriteScript` and `DiscardResource`;
-`SCRIPT_MODEL_CEILING_HTTP` adds `SessionOpen` and `SessionClose`. The four [tiny binaries](#the-tiny-binaries)
-carry them (a `ToolSet`'s `modelCeiling`, which `registryOf` and `restrictedStart` apply by default); no other
-binary has a ceiling. No flag, variable or YAML key reads it.
+`SCRIPT_MODEL_CEILING_HTTP` adds `SessionOpen` and `SessionClose`. The profile `tiny`,
+the default of `--profile`, is served under them, and the four [tiny binaries](#the-tiny-binaries) carry them (a
+`ToolSet`'s `modelCeiling`, which `registryOf` and `restrictedStart` apply by default).
 With the ceiling and the first example's list, the model sees `RunScript`, `RunScripts`,
 `StopScript` and `GetScriptRun`, and scripts reach what the lists leave them.
 
@@ -604,9 +602,8 @@ It names list counts, any explicit default action, the package-tree read when a 
 is configured, and the deny entries that match nothing in this binary. The script-only clause
 counts its entries, names those that match nothing and counts the tools it closed for everyone
 (the tools no script may call); each part appears only when there is something to say. A model
-ceiling (an embedder's, or a tiny binary's), adds `model ceiling <n>`: the number of tools the
-model sees, the ceiling's tools this binary serves (9 for a stdio tiny binary, 11 on Streamable
-HTTP), not the size of the ceiling's name list.
+ceiling (the profile `tiny`, a tiny binary or an embedder's) adds `model ceiling <n>`: how many of the
+ceiling's tools the lists leave the model (with no list 9 on stdio, 11 on Streamable HTTP).
 
 ## Script runs
 
@@ -640,10 +637,8 @@ process, so a run keeps them for its life; changing them takes a restart, which 
 
 **Both action lists accept the script tool names**: `RunScript`, `GetScriptRun`,
 `StopScript`, and in the compact binaries `HandlerScriptRun`, `HandlerScriptGet`,
-`HandlerScriptStop`. On a server without a model ceiling, denying `RunScript` (`HandlerScriptRun`)
-keeps scripts out of that server; the other two then have nothing to read or stop. On the
-[tiny binaries](#the-tiny-binaries) the script tools are fixed: no list removes them, so a deny does
-not keep scripts out — to run without scripts, use a binary that is not tiny. The names are new in 26.2.0, so no deny list
+`HandlerScriptStop`. Denying `RunScript` (`HandlerScriptRun`) keeps scripts out of the server under every
+profile, `tiny` included; the other two then have nothing to read or stop. The names are new in 26.2.0, so no deny list
 written before names them, except through a prefix (`Run*` denies `RunScript`, `Get*`
 `GetScriptRun`). Beside a script-only list a deny pattern (`Run*`, `Get*`, `*`) leaves the
 script-run tools open: only an exact deny entry or a stated `default-action: deny` closes them
@@ -662,33 +657,31 @@ call stating `background: true`: the three reach the same verdict, except for sc
 actions, which a script reaches and the model does not. A `RunScript` **the model calls** takes
 `script_uri` while either view keeps `ReadResource`, the model's or a script's: a deny of
 `ReadResource` prevents the model from starting a script by `script_uri` only when no script-only
-entry and no model ceiling keeps `ReadResource` in one of them. A `RunScript` **a script calls**
-(a nested start) takes `script_uri` only while the script view keeps `ReadResource`: on a tiny
-binary with `ReadResource` denied the model still starts a saved script, and that script's own
-`RunScript` with `script_uri` answers `resource_not_available`. Writing or discarding a resource
+entry keeps `ReadResource` in one of them. A `RunScript` **a script calls**
+(a nested start) takes `script_uri` only while the script view keeps `ReadResource`. Writing or discarding a resource
 affects the MCP host's store only.
 
 ## The tiny binaries
 
 `mcp-abap-adt-tiny`, `-tiny-ro` (stdio) and `-tiny-http`, `-tiny-http-ro` (Streamable HTTP) serve the core or
-core-ro tools to **scripts**, and to the model only a fixed list: the script runs and the resources
+core-ro tools to **scripts**, and to the model only a short list: the script runs and the resources
 (`DiscardResource`, `GetScriptRun`, `ListResources`, `ReadResource`, `RunScript`, `RunScripts`, `StopScript`,
 `WriteResource`, `WriteScript`; over Streamable HTTP also `SessionOpen` and `SessionClose`). That list is the
-set's model ceiling ([above](#in-code-an-embedder-or-a-hub)), so allow and deny mean something else here:
+set's model ceiling ([above](#in-code-an-embedder-or-a-hub)), and allow and deny narrow it as they narrow every profile:
 
 - **They decide what scripts may call**, with the usual syntax and precedence. With nothing set, every
   script-eligible tool of the core (or core-ro) set is open to scripts; a deny entry closes a tool for scripts;
   an exact allow opens one even under a deny pattern (`deny-actions: ['*']` with `allow-actions: [GetClass]`:
   scripts reach `GetClass` and nothing else).
-- **They never add a tool to the model's list or take one from it.** `deny-actions: [RunScripts]`,
-  `RunScript*` or `*` leave the model's list as it is; a tool outside the list (`GetClass`) is not callable
-  by the model whatever the lists say.
+- **They take tools from the model's list and never add one to it** (26.6.0; before, they left it as it was).
+  `deny-actions: [RunScripts]` removes that tool, `RunScript*` both run tools; a tool outside the list
+  (`GetClass`) is not callable by the model whatever the lists say.
 - **`--script-only-actions` stops the start** (`MCP_SCRIPT_ONLY_ACTIONS`, `restrictions.script-only-actions`,
   an empty YAML list included): the model sees only the ceiling, so hiding tools from it has no meaning. The
   start ends with `[MCP] …` and exit `1`; the tiny binaries' help and config template do not offer the option.
   The variable counts even when the environment is shared with other binaries: a `MCP_SCRIPT_ONLY_ACTIONS`
   set there for core stops a tiny start.
-- Scripts on `-tiny-ro` and `-tiny-http-ro` cannot write to SAP: they reach the core-ro tools.
+- Scripts on `-tiny-ro` and `-tiny-http-ro` reach the core-ro tools: none that changes a development object.
 
 ```yaml
 restrictions:
@@ -720,9 +713,8 @@ set on a `-ro` binary.
 **It only narrows.** The model's list is (set ∩ profile) under the ordinary restrictions: a tool, a value or a row is
 the model's where the binary's set, the profile and `restrictions` all serve it. A tool `deny-actions` names stays denied, an
 `allow-actions` list beside a profile serves what both allow (never the union), and the package, request and table
-lists still apply. On tiny, a shipped profile keeps the fixed model tool list, selects its page for
-the startup instructions and prompt catalog, and logs “narrows nothing on tiny”. A custom profile
-can narrow the tiny model list within that ceiling.
+lists still apply. If the restrictions leave the model no tool of the profile, the
+server does not start.
 
 A profile is a name and two lists in the grammar of their `restrictions` lists — `allow-actions` (exact tools and
 `Tool.value` actions) and `deny-actions`; nothing named is denied. A `script-only-actions` key in a profile is refused:
@@ -744,25 +736,24 @@ directly, plus the infrastructure for their available routes. The tools a script
 launch's restrictions. A compact step that names an action or object type grants that specific value,
 such as `HandlerGet.PROGRAM`.
 
-| Profile | Scope | core | compact | tiny / tiny-ro | core-ro / compact-ro |
-|---|---|---|---|---|---|
-| `analytics/understand-development` | Explain a report, class, function module, CDS or RAP object, or document a package or transport. | yes | yes | yes | yes |
-| `analytics/change-impact` | Find direct, transitive and dynamic users, assess consequences and tests, and check activation and transport collisions. | yes | yes | yes | yes |
-| `analytics/data-and-customizing` | Investigate data shape, lineage, values and client-dependent settings. | yes | yes | yes | yes |
-| `analytics/authorization-analysis` | Find ABAP checks and CDS access controls, and identify the evidence needed to confirm effective access. | yes | yes | yes | yes |
-| `analytics/quality-and-readiness` | Run ATC where served or read stored results, triage findings and assess migration and clean-core readiness. | yes | yes | yes | yes |
-| `development/change-activate` | Create or change repository objects and tests, then check, activate and verify. | yes | yes | yes | yes |
-| `development/create-rap` | Build a RAP business object and its service, bind the behavior pool, activate and publish. | yes | yes | yes | yes |
-| `development/run-code` | Run a class, report, function module or sequence, with a helper where runs share state. | yes | yes | yes | yes |
-| `development/prepare-transport` | Assemble and audit requests, tasks, objects and customizing keys. | yes | yes | yes | yes |
-| `support/debug` | Reproduce a dump, stop or attach, and inspect the stack and values. | yes | yes | yes | — |
-| `support/diagnose-incident` | Read dumps, application and job logs, system messages and Gateway errors. | yes | yes | yes | yes |
-| `support/trace-profile` | Profile a run and examine hotspots and database accesses. | yes | yes | yes | yes |
+| Profile | Scope | core | compact | with `--set ro` |
+|---|---|---|---|---|
+| `analytics/understand-development` | Explain a report, class, function module, CDS or RAP object, or document a package or transport. | yes | yes | yes |
+| `analytics/change-impact` | Find direct, transitive and dynamic users, assess consequences and tests, and check activation and transport collisions. | yes | yes | yes |
+| `analytics/data-and-customizing` | Investigate data shape, lineage, values and client-dependent settings. | yes | yes | yes |
+| `analytics/authorization-analysis` | Find ABAP checks and CDS access controls, and identify the evidence needed to confirm effective access. | yes | yes | yes |
+| `analytics/quality-and-readiness` | Run ATC where served or read stored results, triage findings and assess migration and clean-core readiness. | yes | yes | yes |
+| `development/change-activate` | Create or change repository objects and tests, then check, activate and verify. | yes | yes | — |
+| `development/create-rap` | Build a RAP business object and its service, bind the behavior pool, activate and publish. | yes | yes | — |
+| `development/run-code` | Run a class, report, function module or sequence, with a helper where runs share state. | yes | yes | yes |
+| `development/prepare-transport` | Assemble and audit requests, tasks, objects and customizing keys. | yes | yes | yes |
+| `support/debug` | Reproduce a dump, stop or attach, and inspect the stack and values. | yes | yes | yes |
+| `support/diagnose-incident` | Read dumps, application and job logs, system messages and Gateway errors. | yes | yes | yes |
+| `support/trace-profile` | Profile a run and examine hotspots and database accesses. | yes | yes | yes |
 
 The table covers stdio and Streamable HTTP. The steps available on a launch depend on the SAP
-system type, tool set and access restrictions. Every `-ro` binary lacks debugger tools, including
-for scripts. `support/debug` is refused on core-ro and compact-ro. Tiny-ro accepts the name to
-select guidance and retains the tiny-ro tool list.
+system type, tool set and access restrictions. A task marked — under `--set ro` changes
+development objects: there it stops the start, and `UseProfile` does not offer it. Start with `--set rw`.
 
 Workaround pages are guides. `support/script-generation` is also a guide and has the
 `support-script-generation-script` prompt. Startup profile selection accepts the task names in the

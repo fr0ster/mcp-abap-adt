@@ -465,16 +465,6 @@ function isCompositeRegistry(
 }
 
 /**
- * What a model registration serves, as a switch registers it
- * (`registerModelProfile`): a profile's (`SwitchedProfile`), or the
- * start's, whose provider prompts may be all (`prompts: undefined`).
- */
-type ModelRecipe = Omit<SwitchedProfile, 'prompts'> & {
-  /** The provider prompts listed; `undefined`: all. */
-  readonly prompts: ReadonlySet<string> | undefined;
-};
-
-/**
  * The prompt `declareSwitchCapabilities` registers and removes at once:
  * never listed, never answered.
  */
@@ -791,7 +781,7 @@ export abstract class BaseMcpServer extends McpServer {
    * (`registerModelProfile`): the start's (`registerHandlers`), then each
    * profile a switch completed. A switch that fails registers it again.
    */
-  private servedRecipe: ModelRecipe | undefined;
+  private servedRecipe: SwitchedProfile | undefined;
   /** `UseProfile` and `choose-profile` as the SDK holds them: registered again after each switch, so they stay last. */
   private switchEntries:
     | {
@@ -799,8 +789,8 @@ export abstract class BaseMcpServer extends McpServer {
         readonly prompt: RegisteredPrompt | undefined;
       }
     | undefined;
-  /** The model's access decision under the profile switched to; `undefined`: the start's. */
-  private switchedModelMay: ToolAccess['may'] | undefined;
+  /** The model's access decision and ceiling under the profile switched to; `undefined`: the start's. */
+  private switchedAccess: Pick<SwitchedProfile, 'may' | 'ceiling'> | undefined;
   /** While a switch registers the lists again: the SDK's per-change `list_changed` held, one sent at its end. */
   private listsQuiet = false;
   /** Who is told of each list a switch changed (`onListChanged`). */
@@ -964,7 +954,7 @@ export abstract class BaseMcpServer extends McpServer {
     /**
      * The tools' MCP annotations: `readOnlyHint` lists the tools registered
      * with `readOnlyHint: true` (tool names, `Prefix*`, `*`; `[]` none).
-     * Absent: the run tools of the read-only sets. A value pattern makes the
+     * Absent: none. A value pattern makes the
      * constructor throw.
      */
     toolAnnotations?: ToolAnnotationsOption | undefined;
@@ -3077,6 +3067,7 @@ export abstract class BaseMcpServer extends McpServer {
         groups: registered,
         filterImplicit,
         may: undefined,
+        ceiling: handlersRegistry.hasModelCeiling(),
         prompts: this.providerPromptNames,
       };
       this.serveProfileSwitch();
@@ -3237,9 +3228,10 @@ export abstract class BaseMcpServer extends McpServer {
     if (!this.promptsServed) return;
     const switchListsPrompts =
       this.toolPromptsServed ||
-      profiles.names.some(
-        (name) => (profiles.profile(name)?.prompts.size ?? 0) > 0,
-      );
+      profiles.names.some((name) => {
+        const profile = profiles.profile(name);
+        return profile !== undefined && profile.prompts?.size !== 0;
+      });
     if (!switchListsPrompts) return;
     this.registerPrompt(
       SWITCH_COMPLETIONS_PROMPT,
@@ -3444,7 +3436,7 @@ export abstract class BaseMcpServer extends McpServer {
    * (`[]`: no script view of its own here).
    */
   private registerModelProfile(
-    profile: ModelRecipe,
+    profile: SwitchedProfile,
     profiles: ToolProfileSwitch,
   ): void {
     for (const [name, registered] of this.modelToolsRegistered) {
@@ -3458,7 +3450,7 @@ export abstract class BaseMcpServer extends McpServer {
     this.modelToolsRegistered.clear();
     this.modelListings.clear();
     this.promptTools.length = 0;
-    this.switchedModelMay = profile.may;
+    this.switchedAccess = { may: profile.may, ceiling: profile.ceiling };
     this.builtProviderView = undefined;
     const registered = [...profile.groups];
     const inferred = this.withScriptRunTools(
@@ -4796,13 +4788,14 @@ export abstract class BaseMcpServer extends McpServer {
     const access = this.registeredAccess;
     // After a profile switch the model's decision is the profile's; a
     // script's stays the start's.
-    const switched = this.switchedModelMay;
+    const switched = this.switchedAccess;
+    const switchedMay = switched?.may;
     const may: ToolAccess['may'] | undefined =
-      switched === undefined
+      switchedMay === undefined
         ? access.may
         : (caller, tool, value) =>
             caller === 'model'
-              ? switched(caller, tool, value)
+              ? switchedMay(caller, tool, value)
               : (access.may?.(caller, tool, value) ?? true);
     // The run bounds only where the final surface starts a run, for the
     // model or for a script.
@@ -4820,7 +4813,7 @@ export abstract class BaseMcpServer extends McpServer {
         script,
       },
       may: may === undefined ? () => true : may,
-      ceiling: access.ceiling,
+      ceiling: switched?.ceiling ?? access.ceiling,
       sessionKeys: runs?.parallelCalls,
       nestingDepth: runs?.scriptNestingDepth,
       // The kind this instance states; none stated, none.

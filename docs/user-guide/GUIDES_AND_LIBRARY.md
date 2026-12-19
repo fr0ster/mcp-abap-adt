@@ -134,7 +134,7 @@ from that page and offers its available task prompts. On core and compact, the p
 tools its steps name, including steps of linked workarounds, plus the available guide and resource tools.
 Tool hints grant nothing. Analytics grants only read-only SAP tools directly, and a scripts route adds
 the run tools where available. The launch's tool set and restrictions govern what a script can call.
-Tiny uses the profile to select guidance and keeps its fixed model tool list. The full availability
+The full availability
 table and custom profile settings are in [Tool profiles](ACCESS_RESTRICTIONS.md#tool-profiles).
 
 | Group | Task pages |

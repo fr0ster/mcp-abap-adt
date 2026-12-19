@@ -23,8 +23,8 @@ exposes — a server instance, `registerOnServer()` on its own `McpServer`, or t
 Every binary serves them — full, compact and their `-ro` sets, on stdio and Streamable HTTP ([the tiny binaries serve little else](#the-tiny-binaries)),
 on premise and in the cloud — when the server runs on **Node 22.13 or later** (see
 [Requirements and limits](#requirements-and-limits)). `GetScriptRun` and `StopScript` are `[read-only]` in every set:
-stopping a run ends a process and logs its sessions off, it writes no object. `RunScript` is
-`[read-only]` in the `-ro` sets, and so is `RunScripts`. Its program can read SAP and use the host's resource store.
+stopping a run ends a process and logs its sessions off, it writes no object. `RunScript` and `RunScripts`
+are not: their programs reach every tool of the set, the run tools included.
 
 Each answer is one JSON document in a text content entry.
 
@@ -406,9 +406,8 @@ Whether several tool calls run at once is each client's choice:
 | Cline | `maxParallelToolCalls` allows it | |
 | Gemini CLI | always | |
 
-`readOnlyHint` is set by the server: by default on the four run tools of the `-ro` sets (`RunScript`,
-`RunScripts`, `HandlerScriptRun`, `HandlerScriptRuns`), which can reach only read tools. Widen or switch it
-off as follows.
+`readOnlyHint` is set by the server: by default on no tool, since a script can run code under `--set ro`
+too. Name the tools to mark as follows.
 
 #### The `readOnlyHint` setting
 
@@ -672,10 +671,8 @@ reaches no debugger, as the exporter serves none to the model.
 **The script's view of the tool policy.** A script reaches what the tool policy leaves the
 script, which differs from the model's view by the [script-only
 actions](ACCESS_RESTRICTIONS.md#script-only-actions): a tool in that list is hidden from the
-model and callable by a script, even under a deny. Under a model ceiling ([the tiny
-binaries](#the-tiny-binaries)) the views differ by the ceiling instead: the model sees only the
-ceiling's tools, a script reaches the set's script-eligible tools under the lists, and a script-only
-list is refused. A script never calls the script tools that stay the model's, whatever the lists say.
+model and callable by a script, even under a deny. Under the profile `tiny` the model sees only
+that profile's tools, under the same lists, and a script reaches the set's script-eligible tools. A script never calls the script tools that stay the model's, whatever the lists say.
 
 Such a call is refused to the script, nothing sent. On a callable tool the argument
 **`background`** is refused too, and so is **`state_handle`**, except on a debugger tool, where it
@@ -750,11 +747,11 @@ what the engine requires of its host (see [Requirements and limits](#requirement
 working **through scripts**. The model is given only the script runs and the resources, and a script reaches
 the set's script-eligible tools (not the background-run tools; the debugger tools are in the core set, the `-ro` sets serve none).
 
-- **The model's list is fixed.** On stdio: `DiscardResource`, `GetScriptRun`, `ListResources`, `ReadResource`,
+- **The model's list is short.** On stdio: `DiscardResource`, `GetScriptRun`, `ListResources`, `ReadResource`,
   `RunScript`, `RunScripts`, `StopScript`, `WriteResource`, `WriteScript`. Streamable HTTP adds `SessionOpen` and
   `SessionClose`, since state (a script, a resource) lives only inside a long session there. No ADT tool is
-  listed, so the model cannot call one directly. **No allow or deny list changes this list**: a deny entry
-  naming `RunScripts`, `RunScript*` or `*` removes nothing from it, an allow entry adds nothing
+  listed, so the model cannot call one directly. The allow and deny lists narrow this list
+  as they narrow any other (26.6.0), and no entry adds a tool to it
   ([Access restrictions](ACCESS_RESTRICTIONS.md#the-tiny-binaries)).
 - **Scripts reach the set.** A script calls, with `mcp.call`, the script-eligible tools of the core set (tiny) or
   the core-ro set (tiny-ro) — the exclusions of [Which tools a script may call](#which-tools-a-script-may-call)
@@ -766,9 +763,8 @@ the set's script-eligible tools (not the background-run tools; the debugger tool
   `restrictions.script-only-actions`, an empty list included): there is nothing to hide from a model that sees
   only these tools. The diagnostic is the usual `[MCP] …` line and the exit code is `1`. The help and the
   `--conf` template of the tiny binaries do not offer the option.
-- **Scripts of the `-ro` binaries cannot write to SAP**: they reach the core-ro tools, and a call of a writing tool
-  is refused to the script, nothing sent. `RunScript` and `RunScripts` carry `readOnlyHint` there
-  ([The `readOnlyHint` setting](#the-readonlyhint-setting)).
+- **Scripts of the `-ro` binaries change no development object**: they reach the core-ro tools, and a call of a
+  tool that does is refused to the script, nothing sent.
 - **Over Streamable HTTP**, open a long session first (`SessionOpen`), give its `state_handle` to every run tool
   call, and close it with `SessionClose`; a script's calls then run under that session's credentials.
 - **No prompts.** The MCP prompts ask the model to call ADT tools directly, which it cannot do here, so these

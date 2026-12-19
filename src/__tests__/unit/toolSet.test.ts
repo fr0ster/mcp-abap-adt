@@ -31,6 +31,7 @@ import { format, isDeepStrictEqual } from 'node:util';
 import {
   CompactModifyHandlersGroup,
   compactModifyEntries,
+  compactRunEntries,
 } from '@mcp-abap-adt/compact-modify';
 import {
   CompactReadOnlyHandlersGroup,
@@ -52,12 +53,12 @@ import {
   EnvelopeHandlersGroup,
   HighLevelHandlersGroup,
   LeftoverSessionHandlersGroup,
-  LeftoverSessionListHandlersGroup,
   ReadOnlyHandlersGroup,
   RuntimeRunHandlersGroup,
   ScriptRunHandlersGroup,
   SearchHandlersGroup,
   SystemHandlersGroup,
+  UnitTestRunHandlersGroup,
 } from '../../lib/handlers';
 import type {
   HandlerContext,
@@ -105,6 +106,7 @@ const compact = compactToolSetOf({
 const compactRo = compactReadOnlyToolSetOf({
   readOnly: compactReadOnlyEntries,
   data: compactDataEntries,
+  run: compactRunEntries,
 });
 
 /** The four sets, by the kind of binary that serves them. */
@@ -139,18 +141,26 @@ describe('the four tool sets', () => {
     );
   });
 
-  it('core-ro: readonly (with system), search, background runs, the read envelopes, the read-only script runs, the leftover-session list; no batch mode', () => {
+  it('core-ro: readonly (with system), search, background runs, the read envelopes, the script runs, the leftover-session list and logoff, the class, program and unit-test runs, the debugger and its batch; no batch mode', () => {
     assert.deepStrictEqual(
       shape(fullReadOnlyToolSet.groups(context, 'stdio', { dataTools: false })),
       shape([
-        new ReadOnlyHandlersGroup(context),
+        // The memory snapshot reads are the debugger group's here.
+        new ReadOnlyHandlersGroup(
+          context,
+          new Set(namesOf([new DebugHandlersGroup(context)])),
+        ),
         new SystemHandlersGroup(context),
         new SearchHandlersGroup(context),
         new AbapGitHandlersGroup(context, 'reads'),
         new BackgroundRunHandlersGroup(context),
         new EnvelopeHandlersGroup(context),
-        new ScriptRunHandlersGroup(context, 'reads'),
-        new LeftoverSessionListHandlersGroup(context),
+        new ScriptRunHandlersGroup(context),
+        new LeftoverSessionHandlersGroup(context),
+        new RuntimeRunHandlersGroup(context),
+        new UnitTestRunHandlersGroup(context),
+        new DebugHandlersGroup(context),
+        new DebugBatchHandlersGroup(context),
       ]),
     );
   });
@@ -206,7 +216,7 @@ describe('the four tool sets', () => {
     );
   });
 
-  it('compact-ro: the 17 that change nothing, background runs, the read-only script runs, the leftover-session list, HandlerBatch', () => {
+  it('compact-ro: the 17 reads, the runs, the debugger and its batch, background runs, the script runs, the leftover-session list and logoff, HandlerBatch', () => {
     const half = namesOf([new CompactReadOnlyHandlersGroup(context)]);
     // The 17 that change nothing but the data tool (HandlerGetData, opt-in).
     assert.equal(half.length, 16);
@@ -232,11 +242,24 @@ describe('the four tool sets', () => {
             'HandlerScriptGet',
           ],
         },
-        {
-          group: 'CompactLeftoverSessionListHandlers',
-          tools: ['HandlerLeftoverSessionList'],
-        },
         { group: 'CompactBatchHandlers', tools: ['HandlerBatch'] },
+        {
+          group: 'CompactLeftoverSessionHandlers',
+          tools: ['HandlerLeftoverSessionList', 'HandlerLeftoverSessionLogoff'],
+        },
+        {
+          group: 'CompactRunHandlers',
+          tools: [
+            'HandlerUnitTestRun',
+            'HandlerProfileSchedule',
+            'HandlerProfileRun',
+          ],
+        },
+        {
+          group: 'CompactDebugHandlers',
+          tools: compactDebugEntries().map((e) => e.toolDefinition.name),
+        },
+        { group: 'CompactDebugBatchHandlers', tools: ['HandlerDebugBatch'] },
       ],
     );
   });
@@ -318,12 +341,15 @@ describe('the leftover-session tools are served on stdio only', () => {
       SETS.map(([kind, set]) => [kind, leftoverOf(set, 'stdio')]),
       [
         ['core', ['ListLeftoverSessions', 'LogoffLeftoverSession']],
-        ['core-ro', ['ListLeftoverSessions']],
+        ['core-ro', ['ListLeftoverSessions', 'LogoffLeftoverSession']],
         [
           'compact',
           ['HandlerLeftoverSessionList', 'HandlerLeftoverSessionLogoff'],
         ],
-        ['compact-ro', ['HandlerLeftoverSessionList']],
+        [
+          'compact-ro',
+          ['HandlerLeftoverSessionList', 'HandlerLeftoverSessionLogoff'],
+        ],
       ],
     );
     for (const [kind, set] of SETS) {
@@ -407,17 +433,22 @@ describe('the leftover-session tools are served on stdio only', () => {
  * (D24, the owner) it serves the background-run tools: its long reads run
  * in the background, and only reads run there.
  */
-describe('a -ro set holds no write or debug-session tool, and the background-run tools; a write set holds its -ro set', () => {
+describe('a -ro set holds no write, the debugger and the background-run tools; a write set holds its -ro set', () => {
   // A high tool the readonly group also defines reads (GetUnitTestResult,
   // the Get<Type> object reads): the high group's copy replaces it in core,
   // and it is no write.
   const readonlyNames = namesOf([new ReadOnlyHandlersGroup(context)]);
-  const FORBIDDEN = {
+  // Running code is in the set ro.
+  const unitTestRuns = namesOf([new UnitTestRunHandlersGroup(context)]);
+  const compactRuns = compactRunEntries().map((e) => e.toolDefinition.name);
+  const KINDS = {
     write: [
       ...namesOf([new HighLevelHandlersGroup(context)]).filter(
-        (n) => !readonlyNames.includes(n),
+        (n) => !readonlyNames.includes(n) && !unitTestRuns.includes(n),
       ),
-      ...compactModifyEntries().map((e) => e.toolDefinition.name),
+      ...compactModifyEntries()
+        .map((e) => e.toolDefinition.name)
+        .filter((n) => !compactRuns.includes(n)),
     ],
     debug: [
       ...namesOf([new DebugHandlersGroup(context)]).filter(
@@ -432,24 +463,31 @@ describe('a -ro set holds no write or debug-session tool, and the background-run
   };
 
   it('knows tools of each kind, so the checks below are not vacuous', () => {
-    assert.ok(FORBIDDEN.write.length > 9);
-    assert.ok(FORBIDDEN.debug.length > 4);
-    assert.equal(FORBIDDEN.background.length, 6);
+    assert.ok(KINDS.write.length > 9);
+    assert.ok(KINDS.debug.length > 4);
+    assert.equal(KINDS.background.length, 6);
   });
 
   for (const [kind, set] of [
     ['core-ro', fullReadOnlyToolSet],
     ['compact-ro', compactRo],
   ] as const) {
-    it(format('%s holds none of them', kind), () => {
+    it(format('%s holds no write, and its debugger', kind), () => {
       const names = toolsOf(set);
       assert.deepStrictEqual(
         {
           kind,
-          write: names.filter((n) => FORBIDDEN.write.includes(n)),
-          debug: names.filter((n) => FORBIDDEN.debug.includes(n)),
+          write: names.filter((n) => KINDS.write.includes(n)),
+          debug: names.filter((n) => KINDS.debug.includes(n)).sort(),
         },
-        { kind, write: [], debug: [] },
+        {
+          kind,
+          write: [],
+          // Whole: it changes a program's runtime, no persistent object.
+          debug: KINDS.debug
+            .filter((n) => n.startsWith('Handler') === (kind === 'compact-ro'))
+            .sort(),
+        },
       );
     });
   }
@@ -473,7 +511,7 @@ describe('a -ro set holds no write or debug-session tool, and the background-run
       format('%s serves the background-run tools of its long reads', kind),
       () => {
         const names = toolsOf(set);
-        const own = FORBIDDEN.background.filter((n) =>
+        const own = KINDS.background.filter((n) =>
           get === 'GetBackgroundRun'
             ? !n.startsWith('Handler')
             : n.startsWith('Handler'),
@@ -495,7 +533,7 @@ describe('a -ro set holds no write or debug-session tool, and the background-run
   ] as const) {
     it(format('%s holds each kind of them', kind), () => {
       const names = toolsOf(set);
-      for (const tools of Object.values(FORBIDDEN)) {
+      for (const tools of Object.values(KINDS)) {
         assert.deepStrictEqual(
           { kind, any: names.some((n) => tools.includes(n)) },
           {
@@ -584,7 +622,7 @@ describe('the ATC tools', () => {
  * GetBackgroundRun; a -ro set serves neither them nor the trace parameters
  * they schedule (the owner's decision: a read-only set changes nothing).
  */
-describe('the run tools are the full set’s alone', () => {
+describe('both sets serve the run tools', () => {
   const RUN_TOOLS = [
     'RuntimeCreateProfilerTraceParameters',
     'RuntimeRunClass',
@@ -603,17 +641,18 @@ describe('the run tools are the full set’s alone', () => {
         ),
       }));
 
-  it('core-ro: none of them', () => {
-    assert.deepStrictEqual(runTools(fullReadOnlyToolSet), []);
-  });
-
-  it('core: all three, the two runs with background', () => {
-    assert.deepStrictEqual(runTools(fullToolSet), [
-      { name: 'RuntimeCreateProfilerTraceParameters', background: false },
-      { name: 'RuntimeRunClass', background: true },
-      { name: 'RuntimeRunProgram', background: true },
-    ]);
-  });
+  for (const [kind, set] of [
+    ['core', fullToolSet],
+    ['core-ro', fullReadOnlyToolSet],
+  ] as const) {
+    it(`${kind}: all three, the two runs with background`, () => {
+      assert.deepStrictEqual(runTools(set), [
+        { name: 'RuntimeCreateProfilerTraceParameters', background: false },
+        { name: 'RuntimeRunClass', background: true },
+        { name: 'RuntimeRunProgram', background: true },
+      ]);
+    });
+  }
 });
 
 /**
@@ -700,30 +739,30 @@ describe('--exposition is gone: each word stops the start with its sentence', ()
     const b = BINARIES[transport];
     const n = (kind: keyof typeof b) =>
       `\`${b[kind].bin}\` (\`${b[kind].pkg}\`)`;
-    const gone = `${form} is gone (19.0.0): the binary fixes its tool set, so remove it`;
+    const gone = `${form} is gone (19.0.0): --set and --profile choose the tools, so remove it`;
     switch (word) {
       case 'low':
         return family === 'core'
           ? LOW_SET_GONE
           : `${gone}; the low set is gone from mcp-abap-adt / -http, and this binary serves its analogue, the compact tools`;
       case 'compact':
-        return `${gone}; the compact tools are served by ${n('compact')}, those that change nothing by ${n('compact-ro')}`;
+        return `${gone}; the compact tools are served by ${n('compact')} with --set rw --profile full, those of the set ro with --profile full`;
       case 'high':
-        return `${gone}; the high tools are served, beside the readonly ones, by ${n('core')}`;
+        return `${gone}; the high tools are served, beside the readonly ones, by ${n('core')} with --set rw --profile full`;
       case 'rw':
-        return `${gone}; all compact tools are served by ${n('compact')}`;
+        return `${gone}; all compact tools are served by ${n('compact')} with --set rw --profile full`;
       case 'debug':
         return family === 'core'
-          ? `${gone}; the debugger is always served by ${n('core')}, and by no -ro binary`
-          : `${gone}; the compact debugger is always served by ${n('compact')}, and by no -ro binary`;
+          ? `${gone}; the debugger is served by ${n('core')} with --profile support/debug or --profile full`
+          : `${gone}; the compact debugger is served by ${n('compact')} with --profile support/debug or --profile full`;
       case 'readonly':
-        return `${gone}; the readonly tools alone (with system and search) are served by ${n('core-ro')}`;
+        return `${gone}; the readonly tools (with system and search), beside the runs and the debugger, are served by ${n('core')} with --profile full`;
       case 'ro':
-        return `${gone}; the compact tools that change nothing are served by ${n('compact-ro')}`;
+        return `${gone}; the compact tools that change no development object are served by ${n('compact')} with --profile full`;
       default:
         return family === 'core'
-          ? `${gone}; ${n('core')} serves readonly, high and debug, ${n('core-ro')} the readonly tools alone`
-          : `${gone}; ${n('compact')} serves all compact tools, ${n('compact-ro')} those that change nothing`;
+          ? `${gone}; ${n('core')} serves readonly, high and debug with --set rw --profile full, the readonly tools, the runs and the debugger with --profile full`
+          : `${gone}; ${n('compact')} serves all compact tools with --set rw --profile full, those of the set ro with --profile full`;
     }
   };
 
@@ -773,23 +812,23 @@ describe('--exposition is gone: each word stops the start with its sentence', ()
       },
       {
         readonly:
-          '--exposition is gone (19.0.0): the binary fixes its tool set, so remove it; the readonly tools alone (with system and search) are served by `mcp-abap-adt-ro` (`@mcp-abap-adt/core-ro`)',
-        high: '--exposition is gone (19.0.0): the binary fixes its tool set, so remove it; the high tools are served, beside the readonly ones, by `mcp-abap-adt` (`@mcp-abap-adt/core`)',
+          '--exposition is gone (19.0.0): --set and --profile choose the tools, so remove it; the readonly tools (with system and search), beside the runs and the debugger, are served by `mcp-abap-adt` (`@mcp-abap-adt/core`) with --profile full',
+        high: '--exposition is gone (19.0.0): --set and --profile choose the tools, so remove it; the high tools are served, beside the readonly ones, by `mcp-abap-adt` (`@mcp-abap-adt/core`) with --set rw --profile full',
         debug:
-          '--exposition is gone (19.0.0): the binary fixes its tool set, so remove it; the debugger is always served by `mcp-abap-adt` (`@mcp-abap-adt/core`), and by no -ro binary',
-        ro: '--exposition is gone (19.0.0): the binary fixes its tool set, so remove it; the compact tools that change nothing are served by `mcp-abap-adt-compact-ro` (`@mcp-abap-adt/compact-ro`)',
-        rw: '--exposition is gone (19.0.0): the binary fixes its tool set, so remove it; all compact tools are served by `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`)',
+          '--exposition is gone (19.0.0): --set and --profile choose the tools, so remove it; the debugger is served by `mcp-abap-adt` (`@mcp-abap-adt/core`) with --profile support/debug or --profile full',
+        ro: '--exposition is gone (19.0.0): --set and --profile choose the tools, so remove it; the compact tools that change no development object are served by `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`) with --profile full',
+        rw: '--exposition is gone (19.0.0): --set and --profile choose the tools, so remove it; all compact tools are served by `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`) with --set rw --profile full',
         compactDebug:
-          '--exposition is gone (19.0.0): the binary fixes its tool set, so remove it; the compact debugger is always served by `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`), and by no -ro binary',
+          '--exposition is gone (19.0.0): --set and --profile choose the tools, so remove it; the compact debugger is served by `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`) with --profile support/debug or --profile full',
         compact:
-          '--exposition is gone (19.0.0): the binary fixes its tool set, so remove it; the compact tools are served by `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`), those that change nothing by `mcp-abap-adt-compact-ro` (`@mcp-abap-adt/compact-ro`)',
+          '--exposition is gone (19.0.0): --set and --profile choose the tools, so remove it; the compact tools are served by `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`) with --set rw --profile full, those of the set ro with --profile full',
         low: 'the low set is gone from mcp-abap-adt / -http; use mcp-abap-adt-compact (or -compact-http)',
         compactLow:
-          '--exposition is gone (19.0.0): the binary fixes its tool set, so remove it; the low set is gone from mcp-abap-adt / -http, and this binary serves its analogue, the compact tools',
+          '--exposition is gone (19.0.0): --set and --profile choose the tools, so remove it; the low set is gone from mcp-abap-adt / -http, and this binary serves its analogue, the compact tools',
         other:
-          '--exposition is gone (19.0.0): the binary fixes its tool set, so remove it; `mcp-abap-adt` (`@mcp-abap-adt/core`) serves readonly, high and debug, `mcp-abap-adt-ro` (`@mcp-abap-adt/core-ro`) the readonly tools alone',
+          '--exposition is gone (19.0.0): --set and --profile choose the tools, so remove it; `mcp-abap-adt` (`@mcp-abap-adt/core`) serves readonly, high and debug with --set rw --profile full, the readonly tools, the runs and the debugger with --profile full',
         compactOther:
-          '--exposition is gone (19.0.0): the binary fixes its tool set, so remove it; `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`) serves all compact tools, `mcp-abap-adt-compact-ro` (`@mcp-abap-adt/compact-ro`) those that change nothing',
+          '--exposition is gone (19.0.0): --set and --profile choose the tools, so remove it; `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`) serves all compact tools with --set rw --profile full, those of the set ro with --profile full',
       },
     );
   });

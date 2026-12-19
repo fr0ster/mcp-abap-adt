@@ -68,7 +68,7 @@ describe('mcp-abap-adt-tiny', () => {
     assert.ok(
       help.includes('\nTOOLS:\n  mcp-abap-adt-tiny serves one fixed tool set'),
     );
-    assert.ok(help.includes("the model's tools, fixed"));
+    assert.ok(help.includes("the model's tools: "));
     assert.ok(!help.includes('--exposition=<'));
     assert.ok(!help.includes('--script-only-actions'));
   });
@@ -108,7 +108,7 @@ describe('mcp-abap-adt-tiny', () => {
     assert.deepStrictEqual(await stopped(['--exposition=high']), {
       stdout: [],
       stderr: [
-        `[MCP] --exposition is gone (19.0.0): the binary fixes its tool set, so remove it; the high tools are served, beside the readonly ones, by \`mcp-abap-adt\` (\`@mcp-abap-adt/core\`)`,
+        `[MCP] --exposition is gone (19.0.0): --set and --profile choose the tools, so remove it; the high tools are served, beside the readonly ones, by \`mcp-abap-adt\` (\`@mcp-abap-adt/core\`) with --set rw --profile full`,
       ],
       exits: [1],
     });

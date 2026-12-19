@@ -76,6 +76,13 @@ const TINY_MODEL = {
   http: [...TINY_MODEL_STDIO, 'SessionClose', 'SessionOpen'].sort(),
 };
 const isTiny = (variant) => variant.startsWith('tiny');
+/**
+ * The variants that take --set and --profile start with every tool; the -ro
+ * and tiny ones are fixed to theirs.
+ */
+const CHOOSES = new Set(['core', 'compact', 'http', 'compact-http']);
+const choiceOf = (variant) =>
+  CHOOSES.has(variant) ? ['--set=rw', '--profile=full'] : [];
 
 /**
  * The guide tools the image's server adds to every set with the guides on:
@@ -353,7 +360,7 @@ const PASSWORD = 'image-check-password';
 const BASIC = `Basic ${Buffer.from(`${USER}:${PASSWORD}`).toString('base64')}`;
 
 /** stdio: initialize, then tools/list, over `docker run -i`. */
-function stdioToolList(image, name, env = []) {
+function stdioToolList(image, name, env = [], args = []) {
   return new Promise((resolve, reject) => {
     containers.add(name);
     const child = spawn(
@@ -368,6 +375,7 @@ function stdioToolList(image, name, env = []) {
         'SAP_SYSTEM_TYPE=onprem',
         ...env.flatMap((pair) => ['-e', pair]),
         image,
+        ...args,
       ],
       {
         stdio: ['pipe', 'pipe', 'pipe'],
@@ -590,6 +598,7 @@ async function checkListener(variant, image) {
     '-p',
     `127.0.0.1::${inner}`,
     image,
+    ...choiceOf(variant),
   ]);
   const base = `http://127.0.0.1:${publishedPort(server, inner)}`;
   const adtBase = `http://127.0.0.1:${publishedPort(adt, 8080)}`;
@@ -782,7 +791,12 @@ try {
       if (transport === 'stdio') {
         checkToolList(
           variant,
-          await stdioToolList(image, `${network}-${variant}`),
+          await stdioToolList(
+            image,
+            `${network}-${variant}`,
+            [],
+            choiceOf(variant),
+          ),
           isTiny(variant) ? guideToolNames(image) : [],
         );
         if (isTiny(variant))

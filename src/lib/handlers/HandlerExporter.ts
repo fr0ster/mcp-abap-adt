@@ -492,8 +492,8 @@ export interface HandlerExporterOptions extends ToolActionPolicy {
   deniedActions?: DeniedActions | undefined;
 
   /**
-   * The model view by name, whatever the lists say (`toolAccess`,
-   * `SCRIPT_MODEL_CEILING`): `getHandlerEntries()`, `registerOnServer()`
+   * The only tools the model may see, the lists narrowing within them
+   * (`toolAccess`, `SCRIPT_MODEL_CEILING`): `getHandlerEntries()`, `registerOnServer()`
    * and `createRegistry()` hand out and list only these tools, and a script
    * run started there calls on the script view (the lists alone). With
    * `scriptOnlyActions` (inherited from `ToolActionPolicy`), a script-only

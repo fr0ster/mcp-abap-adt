@@ -40,11 +40,24 @@ const PROFILE_LISTS = ['allow-actions', 'deny-actions'] as const;
 type ProfileList = (typeof PROFILE_LISTS)[number];
 
 /**
- * `--profile` / `MCP_PROFILE` / YAML `profile`: the one tool profile a
- * start serves — a shipped one by its page (`analytics/understand-development`,
- * `support/debug`) or one of YAML `profiles`. Not given:
- * none, the whole set. An unknown name, or a profile that leaves the set
- * no tool, stops the start (the launcher's `launcherProfile`).
+ * The profile `tiny`: the model works with the script runs, the guides, the
+ * resources and the profile switch; its scripts reach the whole set.
+ */
+export const TINY_PROFILE = 'tiny';
+
+/** The profile `full`: every tool of the set, and no profile switch. */
+export const FULL_PROFILE = 'full';
+
+/** The profile of a start that names none. */
+export const DEFAULT_PROFILE = TINY_PROFILE;
+
+/**
+ * `--profile` / `MCP_PROFILE` / YAML `profile`: what the model sees within
+ * the set (`--set`) — `tiny`, `full`, a task by its guide page
+ * (`analytics/understand-development`, `support/debug`) or one of YAML
+ * `profiles`. Not given: `tiny`. An unknown name, a task the set cannot
+ * carry out, or a profile that leaves the set no tool stops the start (the
+ * launcher's `launcherStart`).
  */
 export const PROFILE_ROW: Parameter = {
   key: 'profile',
@@ -54,7 +67,7 @@ export const PROFILE_ROW: Parameter = {
   kind: 'string',
   valueHint: '=<name>',
   section: 'OPTIONS',
-  help: 'Serves only the tools one use case needs: a shipped profile, named after its guide page (analytics/understand-development, support/debug, …), or one of the config file’s profiles. Within the tool set and the restrictions: it only narrows the model’s list; scripts keep the launch’s view. Not given: the whole set. An unknown name, or one that leaves the model no tool, stops the start.',
+  help: 'What the model is shown within the set (--set) and the restrictions; scripts reach the whole set under any profile. tiny: scripts, guides, resources and UseProfile, which switches the profile. full: every tool of the set and no switching; a long tool list makes it harder for a model to choose, so prefer tiny or a task. A task: the tools its guide page needs (analytics/understand-development, support/debug, …). Or one of the config file’s profiles. Not given: tiny. An unknown name, a task the set cannot carry out, or a profile that leaves the model no tool stops the start.',
 };
 
 /** The form one list of the custom profile `name` is read from. */

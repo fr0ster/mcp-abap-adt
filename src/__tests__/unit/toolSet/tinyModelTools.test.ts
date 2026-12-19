@@ -68,7 +68,7 @@ describe("tiny's help names the ceiling's tools the set serves", () => {
         set
           .toolsHelp('stdio')
           .includes(
-            `the model's tools, fixed: the script runs (${RUNS}) and the resources (${RESOURCES}); no allow or deny list adds or removes one`,
+            `the model's tools: the script runs (${RUNS}) and the resources (${RESOURCES}); --deny-actions and --allow-actions narrow them, and none adds one`,
           ),
         set.toolsHelp('stdio'),
       );
@@ -81,7 +81,7 @@ describe("tiny's help names the ceiling's tools the set serves", () => {
         set
           .toolsHelp('http')
           .includes(
-            `the model's tools, fixed: the script runs (${RUNS}) and the resources (${RESOURCES}), and the long session (SessionOpen, SessionClose); no allow or deny list adds or removes one`,
+            `the model's tools: the script runs (${RUNS}) and the resources (${RESOURCES}), and the long session (SessionOpen, SessionClose); --deny-actions and --allow-actions narrow them, and none adds one`,
           ),
         set.toolsHelp('http'),
       );
@@ -93,7 +93,7 @@ describe("tiny's help names the ceiling's tools the set serves", () => {
       const line = set
         .toolsHelp(transport)
         .split('\n')
-        .find((text) => text.includes("the model's tools, fixed"));
+        .find((text) => text.includes("the model's tools: "));
       assert.ok(line !== undefined, name);
       const named = servedModel(set, transport).filter((tool) =>
         line.includes(tool),

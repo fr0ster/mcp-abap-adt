@@ -272,8 +272,8 @@ describe('RunAbapUnit: the schema', () => {
 
 describe('RunAbapUnit: where it is served', () => {
   // A test run executes code that can change data in the system: the tool is
-  // served where RunUnitTest and its siblings are, and by no read-only set.
-  it('is served exactly where RunUnitTest is: the full set, on every transport, on premise and cloud', async () => {
+  // served where RunUnitTest and its siblings are, in both sets.
+  it('is served exactly where RunUnitTest is: in both sets, on every transport, on premise and cloud', async () => {
     const placement: string[] = [];
     for (const [kind, set] of SETS) {
       for (const transport of TRANSPORTS) {
@@ -292,7 +292,7 @@ describe('RunAbapUnit: where it is served', () => {
     for (const [kind] of SETS) {
       for (const transport of TRANSPORTS) {
         for (const systemType of SYSTEM_TYPES) {
-          const served = kind === 'core' && systemType !== 'legacy';
+          const served = kind.startsWith('core') && systemType !== 'legacy';
           expected.push(
             `${kind}/${transport}/${systemType}: ${[served, served]}`,
           );

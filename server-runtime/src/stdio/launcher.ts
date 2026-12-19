@@ -44,9 +44,10 @@ import {
   stderrStateLogger,
 } from '@mcp-abap-adt/lib/state';
 import {
-  fullToolSet,
+  coreToolSets,
   restrictedStart,
   type ToolSet,
+  type ToolSets,
 } from '@mcp-abap-adt/lib/tool-set';
 import {
   type AuthDisplayConfig,
@@ -54,7 +55,7 @@ import {
   thrownAs,
 } from '@mcp-abap-adt/lib/utils';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
-import { launcherProfile, launcherProfileSwitch } from '../profiles.js';
+import { launcherSet, launcherStart } from '../profiles.js';
 import { launcherResourceProviders } from '../resourceProviders.js';
 import { launcherScriptRuns } from '../scriptRuns.js';
 import { secondCopyLine } from '../secondCopy.js';
@@ -285,9 +286,9 @@ EXAMPLES:
  * name.
  */
 export function coreHelp(
-  options: { toolSet?: ToolSet; program?: string } = {},
+  options: { toolSet?: ToolSet | ToolSets; program?: string } = {},
 ): string {
-  const toolSet = options.toolSet ?? fullToolSet;
+  const toolSet = options.toolSet ?? coreToolSets;
   const program = options.program ?? 'mcp-abap-adt';
   return generateHelp(coreParameters(toolSet, program), {
     description:
@@ -303,12 +304,17 @@ export function coreHelp(
  * name, its own version and its own npm package — nothing else. Everything the
  * launcher does — options, the destination, credentials, cancellation,
  * failures, shutdown — is stdio's, the same for any tool set:
- * `mcp-abap-adt` passes `fullToolSet`, `mcp-abap-adt-ro` `fullReadOnlyToolSet`,
- * `mcp-abap-adt-compact` and `mcp-abap-adt-compact-ro` the compact sets.
+ * `mcp-abap-adt` passes `coreToolSets`, `mcp-abap-adt-compact` compact's two
+ * sets, and each `-ro` and tiny command the one set it is fixed to.
  */
 export interface LauncherOptions {
-  /** The tools served: fixed by the command, but for the data tools (`--enable-data-tools`). */
-  toolSet: ToolSet;
+  /**
+   * The tools served: a family's two sets, of which `--set` chooses one and
+   * `--profile` what the model sees; or one set, which fixes both — `full`,
+   * or `tiny` for a tiny set — and takes neither parameter. The data tools
+   * join either with `--enable-data-tools`.
+   */
+  toolSet: ToolSet | ToolSets;
   /** The command's own name: USAGE in `--help`, the `--conf` template's header. */
   program: string;
   /** The version `--version` and `initialize` report: the command's own package's. */
@@ -812,7 +818,8 @@ export async function launch(
 ): Promise<void> {
   // The process's script runs: one owner for the instance and the
   // shutdown, which kills every run's child (spec §5.5).
-  const scriptRuns = launcherScriptRuns(options.toolSet, deps.stderr, {
+  const toolSet = launcherSet(options.toolSet, config.set);
+  const scriptRuns = launcherScriptRuns(toolSet, deps.stderr, {
     maxMegabytes: config.resourceMaxMb,
     parallelCalls: config.scriptParallelCalls,
     scriptRunsParallel: config.scriptRunsParallel,
@@ -825,7 +832,7 @@ export async function launch(
     return;
   }
   try {
-    await launchStdio(config, options, deps, scriptRuns);
+    await launchStdio(config, options, toolSet, deps, scriptRuns);
   } catch (error) {
     await logOffAtOnce(scriptRuns);
     throw error;
@@ -856,6 +863,7 @@ export function destinationEnvFileOf(config: CoreConfig): string | undefined {
 async function launchStdio(
   config: CoreConfig,
   options: LauncherOptions,
+  toolSet: ToolSet,
   deps: LauncherDeps,
   scriptRuns: ScriptRunOwner | undefined,
 ): Promise<void> {
@@ -905,14 +913,12 @@ async function launchStdio(
     return;
   }
 
-  // The command's tool set: fixed by the command, but for the data tools,
-  // which --enable-data-tools adds.
-  // The data tools only when the configuration turns them on.
-  // --profile: the one tool profile served, resolved once; an unknown
-  // name or one that leaves the set no tool stops the start here.
-  const selected = launcherProfile(
+  // --set and --profile, resolved once: an unknown profile, a task the set
+  // cannot carry out, or one that leaves the set no tool stops the start.
+  const start = launcherStart(
     config,
     options.toolSet,
+    toolSet,
     'stdio',
     { dataTools: config.enableDataTools === true },
     {
@@ -922,44 +928,26 @@ async function launchStdio(
       nestingDepth: scriptRuns?.scriptNestingDepth,
       systemType: config.systemType,
     },
+    config.accessRestrictions,
   );
-  if (selected !== undefined && 'refusal' in selected) {
-    deps.stderr(`[MCP] ${selected.refusal}`);
+  if ('refusal' in start) {
+    deps.stderr(`[MCP] ${start.refusal}`);
     deps.exit(1);
     return;
   }
-  const profile = selected?.profile;
   // The access restrictions: the denied actions applied to the registry,
   // the strategy for the call-time lists, and the start line, once.
   const restricted = restrictedStart(
-    options.toolSet,
+    toolSet,
     'stdio',
     { dataTools: config.enableDataTools === true },
     config.accessRestrictions,
     // The resource tools, attached where the script runs have an owner.
-    // The set's model ceiling (tiny), if any, comes with the set.
     scriptRuns !== undefined,
-    // The profile narrows the set before the restrictions apply.
-    profile === undefined ? undefined : { profile },
+    // What the model sees of the set: the profile's options.
+    start.options,
   );
   const handlersRegistry = restricted.registry;
-  // UseProfile: the profiles the model may switch to, bounded by this
-  // start's set, restrictions and profile.
-  const profileSwitch = launcherProfileSwitch(
-    config,
-    options.toolSet,
-    'stdio',
-    { dataTools: config.enableDataTools === true },
-    {
-      resourceTools: scriptRuns !== undefined,
-      scriptRuns: scriptRuns !== undefined,
-      sessionKeys: scriptRuns?.parallelCalls,
-      nestingDepth: scriptRuns?.scriptNestingDepth,
-      systemType: config.systemType,
-    },
-    config.accessRestrictions ?? { deniedActions: [], lists: {} },
-    profile,
-  );
 
   // The browser of a login, mapped by the platform; a choice that
   // cannot be served stops the start before anything is read.
@@ -1087,7 +1075,7 @@ async function launchStdio(
 
   // The start line, once the start's checks passed.
   deps.stderr(restricted.startLine);
-  if (selected !== undefined) deps.stderr(selected.startLine);
+  deps.stderr(start.startLine);
   const server = new StdioServer(
     handlersRegistry,
     destination ? factory : undefined,
@@ -1103,7 +1091,7 @@ async function launchStdio(
       // Background runs of the long reads (and, in the write sets, of the
       // run tools), kept in this process's memory; they end with the
       // process. Every set serves them.
-      ...(options.toolSet.backgroundRuns && {
+      ...(toolSet.backgroundRuns && {
         backgroundRuns: new InMemoryBackgroundRuns(),
       }),
       ...(scriptRuns !== undefined && { scriptRunOwner: scriptRuns }),
@@ -1114,12 +1102,12 @@ async function launchStdio(
       // The operation prompts only with --tool-prompts=on.
       toolPrompts: config.toolPrompts === true,
       // UseProfile and choose-profile, within the launch's bound.
-      profileSwitch,
-      // Under a profile, only its page's prompts of the catalog.
-      ...(selected !== undefined && {
-        providerPrompts: selected.prompts,
-        startPage: selected.startPage,
+      ...(start.profileSwitch !== undefined && {
+        profileSwitch: start.profileSwitch,
       }),
+      // Under a profile, only its page's prompts of the catalog.
+      ...(start.prompts !== undefined && { providerPrompts: start.prompts }),
+      startPage: start.startPage,
       // SearchSource's strategies: the shipped ones (DO22, DO24).
       sapAnswerStrategy: skipSapAnswers,
       lineMatchStrategy: substringLineMatch,
@@ -1221,5 +1209,5 @@ export function launcherFailedLine(thrown: unknown): string {
   return `[MCP] launcher failed: ${JSON.stringify(logFields(classify(thrown, 'unfamiliar-error')))}`;
 }
 
-// The bin calls `main({ toolSet: fullToolSet, … })` itself, and a sibling
+// The bin calls `main({ toolSet: coreToolSets, … })` itself, and a sibling
 // command imports it with its own set — nothing starts a server on import.

@@ -12,7 +12,7 @@ import { currentRequestSignal } from '../../lib/requestSignal';
 import { answerScriptStarted } from '../../lib/scriptRuns/answers';
 import type { HandlerContext } from '../interfaces';
 
-/** RunScript's description parts; `[read-only]` added in the sets that change nothing. */
+/** RunScript's description parts; `[read-only]` added where a program reaches only reads. */
 const RUN_SCRIPT_PARTS = {
   purpose: purpose(
     "Runs JavaScript in QuickJS with access to the session's MCP tools, including resource tools when available.",
@@ -87,7 +87,7 @@ export const TOOL_DEFINITION = {
   inputSchema: RUN_SCRIPT_SCHEMA,
 } as const;
 
-/** RunScript in the read-only sets: its program reaches only their read tools. */
+/** RunScript where its program reaches only read tools (an exporter's reads; no set of ours: `ro` runs code). */
 export const READ_ONLY_TOOL_DEFINITION = {
   ...TOOL_DEFINITION,
   description: toolDescription({ ...RUN_SCRIPT_PARTS, tag: 'read-only' }),

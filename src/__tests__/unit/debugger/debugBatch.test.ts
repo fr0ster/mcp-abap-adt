@@ -15,7 +15,10 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { format } from 'node:util';
 import { AbapDebugger, AmdpDebugger } from '@mcp-abap-adt/adt-clients';
-import { compactModifyEntries } from '@mcp-abap-adt/compact-modify';
+import {
+  compactModifyEntries,
+  compactRunEntries,
+} from '@mcp-abap-adt/compact-modify';
 import {
   compactDataEntries,
   compactReadOnlyEntries,
@@ -858,13 +861,14 @@ describe('which sets serve the debugger batch tools', () => {
     readOnly: compactReadOnlyEntries,
     data: compactDataEntries,
     modify: compactModifyEntries,
+    run: compactRunEntries,
   };
   const namesOf = (groups: IHandlerGroup[]) =>
     new Set(
       groups.flatMap((g) => g.getHandlers().map((e) => e.toolDefinition.name)),
     );
   const context = { connection: undefined as never };
-  it('DebugBatch* only in full, HandlerDebugBatch only in compact', () => {
+  it('DebugBatch* only in the core sets, HandlerDebugBatch only in the compact ones', () => {
     for (const transport of ['stdio', 'http'] as const) {
       const full = namesOf(
         fullToolSet.groups(context, transport, { dataTools: false }),
@@ -891,12 +895,11 @@ describe('which sets serve the debugger batch tools', () => {
       assert.equal(compact.has('DebugBatchBegin'), false);
       assert.equal(compact.has('DebugBatchEnd'), false);
       assert.equal(compact.has('DebugBatchAnswers'), false);
-      for (const ro of [fullRo, compactRo]) {
-        assert.equal(ro.has('DebugBatchBegin'), false);
-        assert.equal(ro.has('DebugBatchEnd'), false);
-        assert.equal(ro.has('DebugBatchAnswers'), false);
-        assert.equal(ro.has('HandlerDebugBatch'), false);
-      }
+      // Each read-only set serves its write set's (2026-12-19).
+      const batchOf = (names: ReadonlySet<string>) =>
+        [...names].filter((name) => name.includes('DebugBatch')).sort();
+      assert.deepEqual(batchOf(fullRo), batchOf(full));
+      assert.deepEqual(batchOf(compactRo), batchOf(compact));
     }
   });
 });

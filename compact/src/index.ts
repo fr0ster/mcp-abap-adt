@@ -12,4 +12,9 @@
  * is the stdio server that serves both. Streamable HTTP is
  * `@mcp-abap-adt/compact-http`.
  */
-export { COMPACT_VERSION, compactToolSet, main } from './launcher';
+export {
+  COMPACT_VERSION,
+  compactToolSet,
+  compactToolSets,
+  main,
+} from './launcher';

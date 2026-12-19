@@ -55,6 +55,8 @@ export interface Advice {
     readonly field: string;
     readonly values: readonly string[];
   }[];
+  /** The line shown where this one is not. */
+  readonly otherwise?: Advice;
 }
 
 const WHOLE_UPDATE: Advice = {
@@ -227,9 +229,13 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
   },
   RuntimeRunClass: {
     text: 'Only a class implementing `if_oo_adt_classrun`; other code runs through a helper class (the helper-class workaround).',
+    names: ['CreateClass'],
+    otherwise: { text: 'Only a class implementing `if_oo_adt_classrun`.' },
   },
   RuntimeRunProgram: {
     text: 'Takes no selection values: a report that needs them runs through a helper class (the helper-class workaround).',
+    names: ['CreateClass'],
+    otherwise: { text: 'Takes no selection values.' },
   },
   RuntimeAnalyzeProfilerTrace: {
     text: 'Answers a ranked view of a trace: small next to the raw trace data (`RuntimeGetProfilerTraceData`), which grows with the run.',

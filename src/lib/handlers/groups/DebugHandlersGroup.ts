@@ -127,12 +127,12 @@ import {
 } from '../interfaces.js';
 
 /**
- * The debugger tools — served by the full write binaries (`fullToolSet`),
- * never by a `-ro` one: a breakpoint catches every request of the request
+ * The debugger tools — served by both sets: they change the runtime of a
+ * program, no development object, and a start's `run` runs code. A breakpoint catches every request of the request
  * user. Their state lives in the server
  * instance (`HandlerContext.debugger`) — for a script's call, in its run. The memory snapshot reads
  * (`MemorySnapshotList`, `…Get`, `…Delta`) work outside any debug session,
- * so the readonly group serves them too, and the `-ro` sets with it.
+ * so the readonly group serves them too.
  */
 export class DebugHandlersGroup extends BaseHandlerGroup {
   protected groupName = 'DebugHandlers';

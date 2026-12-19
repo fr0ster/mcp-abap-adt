@@ -4,7 +4,8 @@
  * binaries serve: the tools of `fullReadOnlyToolSet`, the set
  * `mcp-abap-adt-ro` and `-http-ro` use — not the readonly folders,
  * which also hold the background-run tools — with the parameters they take
- * there. No run tool is there: a read-only set changes nothing in the system.
+ * there. The run tools and the session logoff are there: the set `ro` runs code
+ * and changes no development object.
  * A page generated from the group, or left stale after the set changed, goes
  * red here.
  */
@@ -77,20 +78,19 @@ describe('the read-only tool page lists exactly what mcp-abap-adt-ro serves', ()
     assert.equal(names.includes('ResumeLeftoverSession'), false);
   });
 
-  it('no run tool, no trace schedule, no logoff; only the long reads take background', () => {
+  it('the run tools, the trace schedule and the logoff, no create; only the long reads and the runs take background', () => {
     const tools = documented();
-    for (const name of [
-      'RuntimeRunClass',
-      'RuntimeRunProgram',
-      'RuntimeCreateProfilerTraceParameters',
-      'LogoffLeftoverSession',
-    ]) {
+    for (const [name, listed] of [
+      ['RuntimeRunClass', true],
+      ['RuntimeRunProgram', true],
+      ['RuntimeCreateProfilerTraceParameters', true],
+      ['RunAbapUnit', true],
+      ['CreateClass', false],
+      ['LogoffLeftoverSession', true],
+    ] as const) {
       assert.deepStrictEqual(
         { name, listed: tools.has(name) },
-        {
-          name,
-          listed: false,
-        },
+        { name, listed },
       );
     }
     const withBackground = [...tools.entries()]
@@ -99,8 +99,8 @@ describe('the read-only tool page lists exactly what mcp-abap-adt-ro serves', ()
       )
       .map(([name]) => name);
     assert.deepStrictEqual(
-      withBackground.filter((name) => !LONG_TOOLS.includes(name)),
-      [],
+      withBackground.filter((name) => !LONG_TOOLS.includes(name)).sort(),
+      ['RuntimeRunClass', 'RuntimeRunProgram'],
     );
     assert.ok(withBackground.length > 10);
   });

@@ -530,7 +530,10 @@ to limit the walk. The count must be a nonnegative integer and requires
 `include_nested: true`. A direct include read uses SAP's main-program context
 unless `program` supplies an explicit override. Each nested include uses
 the main program that listed it, so a shared include can return a separate
-result for each program in a batch.
+result for each program in a batch. For a function group's main program
+(`SAPL<group>`), migrate a Compact call to `object_type: "FUNCTION_GROUP"` and
+give the group name. The function-group read grant covers this call. Core
+continues to accept the program alias.
 
 A single host at the default detail returns the implementation names, anchor
 IDs, switch states and URIs supplied by SAP. `source_uri` points into the

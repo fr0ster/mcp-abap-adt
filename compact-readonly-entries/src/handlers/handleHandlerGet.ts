@@ -201,6 +201,17 @@ const ENHANCEMENT_NAME_FIELDS = {
   FUNCTION_GROUP: 'function_group_name',
 } as const;
 
+function isFunctionGroupAlias(type: string, name: string): boolean {
+  return (
+    type === 'PROGRAM' &&
+    name.length > 4 &&
+    name.toUpperCase().startsWith('SAPL')
+  );
+}
+
+const FUNCTION_GROUP_ALIAS_REFUSAL =
+  'Use object_type FUNCTION_GROUP and the function group name to read these enhancements';
+
 /** A typed object name outside the argument for this enhancement host. */
 function otherEnhancementName(
   args: HandlerGetArgs,
@@ -236,6 +247,17 @@ function enhancementReadOf(args: HandlerGetArgs) {
         path: 'objects',
       } as const;
     }
+    if (
+      args.objects.some(({ object_type, object_name }) =>
+        isFunctionGroupAlias(object_type, object_name),
+      )
+    ) {
+      return {
+        ok: false,
+        refusal: FUNCTION_GROUP_ALIAS_REFUSAL,
+        path: 'objects',
+      } as const;
+    }
     return { ok: true, input: { objects: args.objects } } as const;
   }
   if (!isEnhancementHost(type)) {
@@ -262,6 +284,15 @@ function enhancementReadOf(args: HandlerGetArgs) {
     return {
       ok: false,
       refusal: `Give the enhancement host as ${nameField} or object_name; both must name the same object`,
+      path: nameField,
+    } as const;
+  }
+  // Compact grants are checked against the supplied type before dispatch.
+  // Core's SAPL alias would read a different type from the one checked.
+  if (isFunctionGroupAlias(type, name)) {
+    return {
+      ok: false,
+      refusal: FUNCTION_GROUP_ALIAS_REFUSAL,
       path: nameField,
     } as const;
   }

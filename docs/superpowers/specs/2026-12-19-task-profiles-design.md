@@ -197,8 +197,8 @@ resources in memory and global ones in `MCP_RESOURCE_DIR`; an embedder may give 
   again when its text changed. `choose-profile` lists the stored ones too; over Streamable HTTP, where a prompt carries
   no long session, the global ones only. `--profile` takes a global one.
 - **YAML profiles** gain `purpose` with the same meaning.
-- **An embedder's store** written before 26.6.0 keeps working for the old kinds; what it refuses is answered as
-  refused. The check of stored profiles is one library function over what the store lists without a session; our
+- **An embedder's store** states the kinds it keeps in its scopes; the server offers those alone and refuses the others in
+  words. Compatibility with the stores of 26.5 is not kept (owner): such a store takes the wider type. The check of stored profiles is one library function over what the store lists without a session; our
   launchers call it, an embedder may.
 - **A read-only `MCP_RESOURCE_DIR`** that starts today still starts: the new directories are made at the first write.
 

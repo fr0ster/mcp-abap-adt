@@ -27,7 +27,7 @@
 - Every validation is deterministic: keys, forms, names that exist. No model judges a text.
 - Any faulty user profile stops the start, selected or not; all faults in one message, each with its place. Shipped profiles are checked at build.
 - A tool only this launch does not serve is no fault.
-- `IResourceStore` keeps its methods; an embedder's store of 26.5 compiles and works for the old kinds.
+- No compatibility with 26.5 stores (owner): one set of six kinds; a store is asked only for the kinds its scopes list.
 - No regular expressions in production code, no `any`, no dodging `as`, static types first, no timers, limits or retries, no unscoped module globals.
 - No SAP system names in committed text. CHANGELOG: only new dated entries under [Unreleased].
 - Texts are generated at build and selected at run time, never assembled at run time.
@@ -99,7 +99,7 @@ interface ToolCluster { name: string; members: readonly string[]; writes?: reado
 **Files:** `src/lib/resources/index.ts`, `group.ts`, `server-runtime/src/resourceStore.ts`, tests.
 
 **Produces:** `RESOURCE_KINDS` with the three kinds; a guide and a prompt are `text/markdown`, a profile `application/yaml` by default.
-- [ ] Failing tests: the three kinds in both scopes are written, listed, read, discarded; files in `guides/`, `profiles/` and `prompts/`, made at the first write; a start on a read-only directory without them; a 26.5 directory still read; the typecheck contract of the 26.5.14 store still compiles; a store refusing a kind is answered as refused.
+- [ ] Failing tests: the three kinds in both scopes are written, listed, read, discarded; files in `guides/`, `profiles/` and `prompts/`, made at the first write; a start on a read-only directory without them; a 26.5 directory still read; a kind the store's scopes do not list is refused before the store is called; a store refusing a kind is answered as refused.
 - [ ] Implement; commit.
 
 ### Task 7: One judgement of an own profile

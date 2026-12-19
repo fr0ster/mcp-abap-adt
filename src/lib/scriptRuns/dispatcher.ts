@@ -239,7 +239,7 @@ export function dispatchScriptCall(
   // as the model's same call is — a `background` stated here would refuse
   // it. Nothing is added to the arguments: the schema is the one the
   // session registered, untouched (zod 4 refuses `.omit()` on a schema with
-  // an object-level rule — measured on E19: GetWhereUsed,
+  // an object-level rule — measured on premise: GetWhereUsed,
   // GetPackageContents).
   return admitAndExecute(site, name, args);
 }

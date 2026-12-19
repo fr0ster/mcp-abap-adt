@@ -259,7 +259,7 @@ describe("a script's call", () => {
     ['GetWhereUsed', { object_name: 'ZCL_X' }, 'used ZCL_X'],
     ['GetPackageContents', { package_name: 'ZPKG' }, 'contents ZPKG'],
   ] as const) {
-    it(`runs ${tool} (an object-level rule; measured on E19) in the call where the session lists it with background`, async () => {
+    it(`runs ${tool} (an object-level rule; measured on premise) in the call where the session lists it with background`, async () => {
       const w = world(new InMemoryBackgroundRuns());
       const { snapshot } = await snapshotOf(w);
       // Building the run's site narrows no schema: it does not throw.

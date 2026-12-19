@@ -239,7 +239,7 @@ Each step accumulates results in `TState`, providing full audit trail of the ope
 |:---|:---|
 | **Responsibility** | MCP protocol adapter -- translates MCP tool calls into ADT client operations |
 | **Runtime role** | Primary application entry point; one composition root per binary |
-| **Packages** | `@mcp-abap-adt/server-runtime` (`server-runtime/`, no command): the launch code of the two transports; `@mcp-abap-adt/core` (`server/`, `mcp-abap-adt`: stdio), `@mcp-abap-adt/http` (`http/`, `mcp-abap-adt-http`: Streamable HTTP), each its bin and version over the runtime, on `@mcp-abap-adt/lib`, `@mcp-abap-adt/background-runs-memory`, `@mcp-abap-adt/script-runs` and `@mcp-abap-adt/responsible-rules`; the compact and `-ro` packages are one call each of the runtime's `main` of their transport with another tool set (Composition Roots below) — and the four tiny packages (`tiny`, `tiny-ro`, `tiny-http`, `tiny-http-ro`: the core or core-ro set under a fixed model ceiling) — sixteen binaries in all, none depending on another |
+| **Packages** | `@mcp-abap-adt/server-runtime` (`server-runtime/`, no command): the launch code of the two transports; `@mcp-abap-adt/core` (`server/`, `mcp-abap-adt`: stdio), `@mcp-abap-adt/http` (`http/`, `mcp-abap-adt-http`: Streamable HTTP), each its bin and version over the runtime, on `@mcp-abap-adt/lib`, `@mcp-abap-adt/background-runs-memory`, `@mcp-abap-adt/script-runs` and `@mcp-abap-adt/responsible-rules`; the compact packages are one call each of the runtime's `main` of their transport with the compact sets (Composition Roots below) — four binaries in all, none depending on another |
 | **Dependencies** | All packages above + `@modelcontextprotocol/sdk`, `zod`; `@mcp-abap-adt/auth-broker` and `@mcp-abap-adt/auth-stores` are `server-runtime`'s dependencies, so every server installs them, and only its stdio paths (`/stdio`, `/stdio/server`, `/auth`) load them |
 
 #### The three packages and their connection sources
@@ -391,23 +391,23 @@ injected connection has them made by its first call (`systemBeforeTool`), inside
 #### Composition Roots
 
 `server-runtime/src/stdio/launcher.ts` (core), `server-runtime/src/http/launcher.ts` wire each
-binary. Each `main({ toolSet, program, version, packageName })` takes the tools as a `ToolSet`
-(`@mcp-abap-adt/lib/tool-set`) and nothing else of them, and the binary fixes it: the full
-bins pass `fullToolSet`, the read-only packages (`core-ro/`, `http-ro/`)
-`fullReadOnlyToolSet`, the compact packages (`compact/`, `compact-http/`)
-`compactToolSetOf` with the two halves' entry builders, and the read-only compact ones
-(`compact-ro/`, `compact-http-ro/`) `compactReadOnlyToolSetOf` with the read-only
-half — so the four sets share every transport's behaviour:
+binary. Each `main({ toolSet, program, version, packageName })` takes the tools as a `ToolSets`
+(`@mcp-abap-adt/lib/tool-set`), a family's two sets, and nothing else of them: the core bins pass
+`coreToolSets`, the compact packages (`compact/`, `compact-http/`) `compactToolSetsOf` with the halves'
+entry builders. `--set` picks the one served, `--profile` what the model sees of it
+([Three layers](../user-guide/ACCESS_RESTRICTIONS.md#three-layers-set-profile-restrictions)), so every set and
+profile shares the transport's behaviour:
 
 ```
 main({ toolSet, program, version, packageName })
   ├── libInstances()                                 // more than one copy of lib: the guard line, exit 1
   ├── readStartupConfig(<binary>Parameters(toolSet))  // its own table; the set's removed --exposition
   │                                                   //   stops the start, naming the binary to use
-  ├── registryOf(toolSet, transport, served, denied)  // full: ReadOnly, System, BackgroundRun, HighLevel,
-  │                                                   //   Debug, Search, LeftoverSession; ro: ReadOnly,
-  │                                                   //   System, Search, the list;          compact:
-  │                                                   //   both halves, debug tools, background runs, ...
+  ├── registryOf(toolSet, transport, served, denied)  // of the set --set chose. rw: ReadOnly, System,
+  │                                                   //   BackgroundRun, HighLevel, Debug, Search,
+  │                                                   //   LeftoverSession; ro: the same without
+  │                                                   //   HighLevel; compact: its halves, debug tools,
+  │                                                   //   background runs, ...
   ├── a background-run store only if toolSet.backgroundRuns
   ├── core only: AuthBrokerFactory                    // the destination, the startup check
   └── StdioServer | StreamableHttpServer
@@ -426,8 +426,8 @@ Handlers are organized into groups by access level:
 
 Counts drift as tools are added; see [AVAILABLE_TOOLS.md](../user-guide/AVAILABLE_TOOLS.md) for the authoritative, up-to-date list.
 
-The binary installed decides which groups are active: a `-ro` binary for read-only
-deployments, a write binary for full access.
+`--set` decides which groups are active: `ro` (the default) leaves out those that change development objects, `rw`
+serves them all.
 
 **Handler registration flow:**
 
@@ -828,7 +828,7 @@ The system has three distinct IoC boundaries:
 `server-runtime/src/http/launcher.ts` refuses a second copy of `lib` the same way, reads its configuration, assembles the
 registry of the tool set it is given and starts its server; it has a broker, a store
 or a login. `compact/` and `compact-http/` are each one call of the runtime's
-`main` of their transport with the compact tool set; the four `-ro` packages one call each with a read-only set.
+`main` of their transport with the compact sets.
 
 No other file in the system creates concrete cross-package dependencies.
 
@@ -959,7 +959,7 @@ registers one.
 |:---|:---|:---|
 | Local development with Claude Code | Main server | stdio |
 | Team deployment on BTP | Main server + proxy | HTTP |
-| Read-only monitoring | Read-only server (`mcp-abap-adt-http-ro`) | HTTP |
+| Read-only monitoring | `mcp-abap-adt-http` with `--set ro`, the default | HTTP |
 | Custom IDE integration | Main server (as npm dependency) | Embedded via `HandlerExporter` |
 | Multi-system landscape | Main server + proxy (multi-destination) | HTTP |
 
@@ -970,7 +970,7 @@ Consultants working with customer systems typically:
 1. Use `@mcp-abap-adt/configurator` to set up their MCP client
 2. Configure service keys for BTP systems or basic auth for on-premise
 3. Deploy the proxy for team-shared access with centralized auth
-4. Control tool exposure by the binary they install (a `-ro` one for auditing, a write one for development)
+4. Control tool exposure by the parameters of the start (`--set ro` for auditing, `--set rw` for development, `--profile` for what the model sees)
 
 ### 6.4 Support Usage Patterns
 
@@ -1034,7 +1034,7 @@ For troubleshooting:
 | Risk | Mitigation |
 |:---|:---|
 | A login racing another for the callback port | stdio serves one destination per process, whose provider serializes its own logins; http logs nobody in |
-| Large handler count (~150 tools) may overwhelm AI model context | the `-ro` and compact binaries serve shorter lists |
+| Large handler count (~150 tools) may overwhelm AI model context | the profiles (`tiny`, the default, or a task) and the compact binaries list fewer tools |
 | XML parsing of ADT responses is fragile across SAP versions | `fast-xml-parser` with per-object-type parsers; integration tests validate against real systems |
 | Service key files stored on filesystem | Configurable directory; `unsafe` flag controls file vs. in-memory storage |
 

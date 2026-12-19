@@ -10,15 +10,14 @@ npm install -g @mcp-abap-adt/http
 mcp-abap-adt-http --port=3000 --system-type=onprem
 ```
 
-**The binary fixes the tool set (19.0.0).** `mcp-abap-adt-http` serves readonly (with system and search),
-high, the debugger and background runs; the readonly
-tools alone are [`@mcp-abap-adt/http-ro`](https://www.npmjs.com/package/@mcp-abap-adt/http-ro) (`mcp-abap-adt-http-ro`). There is no
-`--exposition`: passing it, or a config file's `exposition`, stops the start with a sentence naming
-the binary to install instead.
+**The set and the profile.** `--set ro` (the default) changes no development object, `--set rw` does; `--profile` says
+what the model sees, `tiny` when not given. Every tool in the model's list: `--set rw --profile full`. See
+[Three layers](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/ACCESS_RESTRICTIONS.md#three-layers-set-profile-restrictions). There is no `--exposition`: passing it, or a config file's `exposition`, stops the start with a sentence naming
+the parameters to use instead.
 
 **No leftover-session tools, no session files (19.0.0).** One server holds the sessions of many
 users, so it writes no runtime session file and serves no leftover-session tool; those are the
-stdio binaries' (`mcp-abap-adt`, `mcp-abap-adt-ro`). Resuming a SAP session here is yours to do if you hold what it takes;
+stdio binaries' (`mcp-abap-adt`, `mcp-abap-adt-compact`). Resuming a SAP session here is yours to do if you hold what it takes;
 otherwise SAP ends it on its own timeout, which releases its locks: [MIGRATION-19.0](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/MIGRATION-19.0.md#stdio-leftover-sap-sessions-of-a-killed-process).
 
 **No low set (19.0.0).** `--exposition=…,low` stops the start with this sentence: *"the low set is gone from mcp-abap-adt / -http; use mcp-abap-adt-compact (or -compact-http)"*. Its single-step operations are compact's — see [MIGRATION-19.0](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/MIGRATION-19.0.md#the-low-set-leaves-the-full-binaries).
@@ -132,7 +131,7 @@ answers `state is not available`. A session never closed ends at the idle bound 
 The end of a long session, by `SessionClose` or the idle bound, also discards its session resources
 and stops and discards its script and background runs.
 There is no list tool: the model keeps the handles it opened, and the handle is its only way back
-to its session. Both tools change nothing in the system, so `mcp-abap-adt-http-ro` serves them too;
+to its session. Both tools change nothing in the system, so both sets serve them;
 in batch mode they run at once and are never recorded — open leaves the batch open, close drops
 it. No stdio binary serves them: there the process is the long
 session, and the instance lives as long as it.
@@ -198,7 +197,8 @@ credentials.
 the routes on your own Express (or CAP) application instead of listening itself. `main({ toolSet,
 program, version, packageName })` is the binary's launcher (`@mcp-abap-adt/http/launcher`;
 `packageName`, the package a second copy of lib asks to reinstall, is optional on this path and
-defaults to `@mcp-abap-adt/http`; `toolSet` is a family's two sets, `ToolSets`). An embedder that stops the
+defaults to `@mcp-abap-adt/http`). Since 26.6.0 `toolSet` is a family's two sets, a `ToolSets` such as `coreToolSets` of
+`@mcp-abap-adt/lib/tool-set`; a call with one `ToolSet` no longer compiles. An embedder that stops the
 server itself calls `stop()`: admission stops, the listener closes, the pool's instances are
 disposed (their state undone) and logged off. The binary's own shutdown does not wait: it logs
 every session off at once (lib's `installTransportShutdown`, with `releaseConnections()` after the
@@ -210,6 +210,6 @@ which is installed with this package; this package holds the `mcp-abap-adt-http`
 version. Its exports are unchanged, as re-exports: `@mcp-abap-adt/http` of
 `server-runtime/http/server` (its `StreamableHttpServer` answers http's version when constructed
 without one), `@mcp-abap-adt/http/launcher` of `server-runtime/http`. No other server package
-depends on this one: `compact-http`, `http-ro` and `compact-http-ro` run the same launcher from
+depends on this one: `compact-http` runs the same launcher from
 `server-runtime`. The runtime also carries the stdio destination layer, so `@mcp-abap-adt/auth-broker`
 and `@mcp-abap-adt/auth-stores` are installed with this server; it never loads them.

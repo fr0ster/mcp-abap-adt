@@ -352,7 +352,7 @@ whatever the host takes), and optional `aliases`:
 
 ### Per transport
 
-- **stdio** (`mcp-abap-adt`, `-compact`, their `-ro`): the destination's endpoints file,
+- **stdio** (`mcp-abap-adt`, `-compact`): the destination's endpoints file,
   `<name>.abapgit.yaml` beside its `<name>.env` — beside the `--env-path` file, or
   `sessions/<name>.abapgit.yaml` for `--mcp=<name>` and `--env=<name>` — read once at the start.
   No file: no endpoint. A file that cannot be read or holds an entry that cannot be an endpoint

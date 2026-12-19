@@ -657,7 +657,7 @@ which an embedder installs only to offer scripts (it installs on Node 22; script
 - `RunScripts` (compact `HandlerScriptRuns`) runs several scripts in parallel inside one call, outside the session's runs: no place of its run limit, no record in the host's store, no handle. Its bound is `scriptRunsParallel` on `ScriptRunOwner`'s options (a whole number of at least 1, default 16 — `DEFAULT_SCRIPT_RUNS_PARALLEL` —, apart from `parallelCalls`). See [`RunScripts`](../../../docs/user-guide/SCRIPT_RUNS.md#runscripts).
 - **New exports:** `callScriptRuns(session)` (the session's store as a call's run reaches it: no reservation in the host's store), `DEFAULT_SCRIPT_RUNS_PARALLEL`, and the types `CallScope` (`ScriptRunOwner.openCall(key, instance)` answers one, or `CallRefusal` once the shutdown began; `stopped`, `stop(by?)`, `onStop(listener)` — answering its take-off —, `close()`), `CallStopListener`, `ScriptRunStoppedBy`, `SessionScriptRuns`, and the ports a custom `HandlerContext` carries, `ScriptRunTools` and `ScriptRunBatchTools`. A `RunScripts` call whose session already ended is refused `state_unavailable`, as `RunScript`'s start is.
 - `registerOnServer` joins the SDK's signal of the request for the tools it registers with `scriptRuns` (the four script-run tools and, with a resource store, the resource tools; not the library tools), so on any transport a client's cancellation stops a `RunScripts` call's scripts and, over HTTP, so does a disconnect; the embedder owns the transport. `transportCloseEndsSession` belongs to the server classes (`BaseMcpServer` and its subclasses), not to the exporter.
-- `HandlerExporter` takes `toolAnnotations: { readOnlyHint?: readonly string[] }`: tool-name patterns (`Tool`, `Prefix*`, `*`; a value pattern is refused at construction), `[]` for none. Not given: the run tools of the `-ro` sets. Read-only means the ABAP system only. See [The `readOnlyHint` setting](../../../docs/user-guide/SCRIPT_RUNS.md#the-readonlyhint-setting). A server's own `toolAnnotations` reaches a `handlersRegistry` that registers its tools itself: each tool the list names gets `readOnlyHint: true` merged into its annotations at registration; the list adds there, never removes a hint the registry gave.
+- `HandlerExporter` takes `toolAnnotations: { readOnlyHint?: readonly string[] }`: tool-name patterns (`Tool`, `Prefix*`, `*`; a value pattern is refused at construction), `[]` for none. Not given: no tool, since a script can run code under either set. Read-only means the ABAP system only. See [The `readOnlyHint` setting](../../../docs/user-guide/SCRIPT_RUNS.md#the-readonlyhint-setting). A server's own `toolAnnotations` reaches a `handlersRegistry` that registers its tools itself: each tool the list names gets `readOnlyHint: true` merged into its annotations at registration; the list adds there, never removes a hint the registry gave.
 - Access: `RunScripts` / `HandlerScriptRuns` takes `RunScript`'s / `HandlerScriptRun`'s verdict unless an entry names the plural and not its base ([Access restrictions](../../../docs/user-guide/ACCESS_RESTRICTIONS.md#the-script-run-tools)).
 
 **Migrating — scripts**
@@ -1339,12 +1339,14 @@ export async function handleCreatePackage(context: HandlerContext, args: CreateP
   definition with its zod schema, and its `call(context, args)`). The groups are
   `ReadOnlyHandlersGroup`, `HighLevelHandlersGroup`, `SystemHandlersGroup`,
   `SearchHandlersGroup` and `DebugHandlersGroup` (`LowLevelHandlersGroup` is gone since 19.0.0).
-- **Tool sets.** A binary's tools are its `ToolSet` (`@mcp-abap-adt/lib/tool-set`), fixed by the
-  binary (there is no `--exposition`) but for the data tools: its groups, the TOOLS section of its help, its removed
-  `--exposition` and whether it serves background runs. `fullToolSet` covers readonly, high, debug,
-  search, background runs and, on stdio, the leftover sessions; `fullReadOnlyToolSet` readonly,
-  search and, on stdio, the leftover-session list; `compactToolSetOf({ readOnly, data, modify })`
-  is the compact facade's, `compactReadOnlyToolSetOf({ readOnly, data })` its read-only half's. The
+- **Tool sets.** A binary is handed its family's two sets, a `ToolSets` (`@mcp-abap-adt/lib/tool-set`: `coreToolSets`,
+  `compactToolSetsOf(…)`): `ro` and `rw`, of which `--set` chooses one, the TOOLS section of its help (`toolsHelp`) and
+  its removed `--exposition` (`expositionRemoved`). A `ToolSet` is its groups and whether it serves background runs and
+  script runs. `fullToolSet` (`rw`) covers readonly, high, debug,
+  search, background runs and, on stdio, the leftover sessions; `fullReadOnlyToolSet` (`ro`) the same
+  without high: it changes no development object, and it runs and debugs code; `compactToolSetOf({ readOnly, data, modify })`
+  is the compact facade's, `compactReadOnlyToolSetOf({ readOnly, data, run })` its `ro`: the read-only half, the
+  debugger, and the runs where `run` is given. The
   transport is a set's other dimension: `groups(context, transport, served)` builds the
   leftover-session group for `'stdio'` only, and `registryOf(toolSet, transport, served)` builds the
   registry. `served` (`ServedTools`, `{ dataTools }`, required) adds the data tools —

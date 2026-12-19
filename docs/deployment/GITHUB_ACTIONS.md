@@ -151,7 +151,7 @@ every OS and Node — since 26.5.5 they no longer run in each cell, where the ro
 1. `npm ci --ignore-scripts`
 2. Biome lint: `npm run lint:check -- --diagnostic-level=error`, then each package's `lint:check`
    (`server`, `http`, `compact`, `compact-readonly-entries`, `compact-modify`, `background-runs-memory`,
-   `script-runs`, `responsible-rules`, `server-runtime`, `compact-http` and the four `-ro` packages)
+   `script-runs`, `responsible-rules`, `server-runtime`, `compact-http`)
 3. `npm run build`
 4. Test type-check: `npm run test:check`
 5. The server-runtime, server, http, background-runs-memory, script-runs and responsible-rules test type-check:
@@ -167,19 +167,18 @@ Every step gates the run; none is `continue-on-error`.
 **Once per run, in `release-checks`** (Ubuntu / Node 22: install, build, then):
 - `npm audit --audit-level=moderate` — every known advisory of moderate severity or above in the
   whole tree, dev dependencies included, fails the run
-- `npm pack` of all twenty-one packages (`lib`, `background-runs-memory`, `script-runs`, `guides`, `script-library`, `responsible-rules`, `compact-readonly-entries`,
-  `compact-modify`, `server-runtime`, `http`, `core`, `compact`, `compact-http`, `core-ro`,
-  `http-ro`, `tiny`, `tiny-ro`, `tiny-http`, `tiny-http-ro`, `compact-ro`, `compact-http-ro`; the list is `tools/release-dirs.json`), for the images below.
+- `npm pack` of all thirteen packages (`lib`, `background-runs-memory`, `script-runs`, `guides`, `script-library`, `responsible-rules`, `compact-readonly-entries`,
+  `compact-modify`, `server-runtime`, `http`, `core`, `compact`, `compact-http`; the list is `tools/release-dirs.json`), for the images below.
   That the release packs and installs and runs is checked once, by the install tests of the Ubuntu /
-  Node 22 cell (`npm run test:install`), not here: `installMatrix.test.ts` packs all twenty-one and
+  Node 22 cell (`npm run test:install`), not here: `installMatrix.test.ts` packs all thirteen and
   installs them in every layout (`--ignore-scripts`), a local install's lockfile resolving every
   package of the release to its tarball — a sibling the registry supplied fails it — and each
-  binary answering its version; `binSmoke.test.ts` installs the twenty-one tarballs together and runs
-  `--version` and `--help` of each of the twelve bins
+  binary answering its version; `binSmoke.test.ts` installs the thirteen tarballs together and runs
+  `--version` and `--help` of each of the four bins
 - the script runner from a clean install (`node scripts/ci/script-runs-install.mjs`, Node 22.13 or
   later): lib, script-runs and `core` packed and installed outside the checkout, then a script run
   under the permission flags, ending `done`
-- the twelve Docker images, built from those tarballs and checked
+- the four Docker images, built from those tarballs and checked
   (`node scripts/ci/check-images.mjs --tarballs <dir>`): `docker/Dockerfile` with `VARIANT=<variant>`
   and `PACKAGE_SOURCE=tarballs`, so each image is this run's code: every package of the release in the
   image (`server-runtime` always among them) was installed from its tarball, none from the registry. Each
@@ -187,9 +186,10 @@ Every step gates the run; none is `continue-on-error`.
   with its package's version and a `tools/list`; a Streamable HTTP image also answers
   `/mcp/health` with `200`, passes its own `HEALTHCHECK`, and a `tools/call` with `x-sap-*` basic
   credentials reaches an ADT stand-in (`scripts/ci/adt-stand-in.mjs`, a container on the check's own
-  Docker network) with exactly that credential. A `-ro` image lists no write tool, and its write
-  sibling does. A tiny image lists exactly its model's tools (the script runs and the resources, on
-  Streamable HTTP also `SessionOpen` and `SessionClose`); on Streamable HTTP its call is `SessionOpen`,
+  Docker network) with exactly that credential. Started with `--set=ro` it lists no
+  write tool, with `--set=rw` it does. Under the profile `tiny` a core image lists exactly that profile's tools (the
+  script runs, the resources, the guide tools and `UseProfile`, on Streamable HTTP also `SessionOpen` and
+  `SessionClose`); on Streamable HTTP its call is `SessionOpen`,
   then `RunScripts` with the returned `state_handle` — its one script searching through the stand-in,
   finished with the script's result — then `SessionClose`, answering `closed: true`. The images and
   containers are removed at the end.

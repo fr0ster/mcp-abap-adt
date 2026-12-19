@@ -7,20 +7,20 @@ Platform walk-throughs: [Windows](./platforms/INSTALL_WINDOWS.md), [macOS](./pla
 ## Installation variants
 
 Two choices make a variant: **which server** and **how it connects to the ABAP system**. They are
-independent — every server connects every way. **The server fixes its tool set** (19.0.0): there
-is no `--exposition`, so choosing the server is choosing the tools. Each server below is stdio; its
-Streamable HTTP siblings are packages of their own (`@mcp-abap-adt/http`, `http-ro`,
-`compact-http`, `compact-http-ro`), and the tiny ones (`tiny`, `tiny-ro` on stdio; `tiny-http`, `tiny-http-ro` on
-Streamable HTTP): the model sees the script runs and resources only, and scripts reach the core or core-ro tools.
+independent — every server connects every way. Each server below speaks stdio; its Streamable HTTP sibling is a package
+of its own (`@mcp-abap-adt/http`, `@mcp-abap-adt/compact-http`).
+
+What an installed server serves is chosen at its start, not by the package: `--set ro|rw` says whether it may change
+development objects, `--profile` what the model sees. Without them it starts with `--set ro --profile tiny`. See
+[Three layers](../user-guide/ACCESS_RESTRICTIONS.md#three-layers-set-profile-restrictions). Coming from an earlier
+version or from a `-ro` package: [Migrating to 26.6.0](../MIGRATION-26.6.md#start-parameters-the-set-and-the-profile).
 
 ### Which server
 
 | Package | What it is | Command |
 |---|---|---|
-| [`@mcp-abap-adt/core`](https://www.npmjs.com/package/@mcp-abap-adt/core) | **The full server**: one tool per object type and operation (`CreateClass`, `GetTable`, …): the `readonly`, `high` and `debug` sets, the leftover sessions (stdio only) and background runs. The low set left it in 19.0.0: its single-step operations are the compact server's. | `mcp-abap-adt` |
-| [`@mcp-abap-adt/core-ro`](https://www.npmjs.com/package/@mcp-abap-adt/core-ro) | **The read-only full server**: the `readonly` tools (with system and search), the background runs of the long reads, the leftover-session list — no high, debugger, run or resume tool. Configuration is the full server's. | `mcp-abap-adt-ro` |
-| [`@mcp-abap-adt/compact`](https://www.npmjs.com/package/@mcp-abap-adt/compact) | **The compact server**: one tool per operation, the object type in the arguments (`HandlerCreate` with `object_type`) — a short tool list for a host that cannot select tools per request — with the four debugger tools. Configuration is the full server's. | `mcp-abap-adt-compact` |
-| [`@mcp-abap-adt/compact-ro`](https://www.npmjs.com/package/@mcp-abap-adt/compact-ro) | **The read-only compact server**: the 17 compact tools that change nothing (`HandlerGetData` only with `--enable-data-tools`), the leftover-session list (stdio). | `mcp-abap-adt-compact-ro` |
+| [`@mcp-abap-adt/core`](https://www.npmjs.com/package/@mcp-abap-adt/core) | **The full server**: one tool per object type and operation (`CreateClass`, `GetTable`, …). The single-step operations (lock, a write under the lock, unlock) are the compact server's. | `mcp-abap-adt` |
+| [`@mcp-abap-adt/compact`](https://www.npmjs.com/package/@mcp-abap-adt/compact) | **The compact server**: one tool per operation, the object type in the arguments (`HandlerCreate` with `object_type`) — a short tool list for a host that cannot select tools per request. Configuration is the full server's. | `mcp-abap-adt-compact` |
 | [`@mcp-abap-adt/lib`](https://www.npmjs.com/package/@mcp-abap-adt/lib), [`compact-readonly-entries`](https://www.npmjs.com/package/@mcp-abap-adt/compact-readonly-entries), [`compact-modify`](https://www.npmjs.com/package/@mcp-abap-adt/compact-modify), [`background-runs-memory`](https://www.npmjs.com/package/@mcp-abap-adt/background-runs-memory), [`script-runs`](https://www.npmjs.com/package/@mcp-abap-adt/script-runs), [`responsible-rules`](https://www.npmjs.com/package/@mcp-abap-adt/responsible-rules) | Libraries, not servers: the tool handlers and the server base for your own application, the in-memory store of background runs, the script runner and its store, and the rules that name a call's responsible, user and system. | — |
 
 ### How it connects
@@ -39,9 +39,7 @@ The authentications in full: [Authentication & Destinations](../user-guide/AUTHE
 
 ```bash
 npm install -g @mcp-abap-adt/core        # mcp-abap-adt
-npm install -g @mcp-abap-adt/core-ro     # mcp-abap-adt-ro: the readonly tools alone
 npm install -g @mcp-abap-adt/compact     # mcp-abap-adt-compact
-npm install -g @mcp-abap-adt/compact-ro  # mcp-abap-adt-compact-ro: the compact tools that change nothing
 ```
 
 **RFC and SNC** — the same command. The install compiles nothing, so it needs neither the SDK nor
@@ -104,9 +102,8 @@ After `npm install -g @mcp-abap-adt/core` you have the `mcp-abap-adt` command: s
 through the auth broker. A binary is its transport: `npm install -g @mcp-abap-adt/http` gives
 `mcp-abap-adt-http` (Streamable HTTP), which takes credentials only from each request's `x-sap-*` headers. There is no
 `--transport` option. `@mcp-abap-adt/compact` gives `mcp-abap-adt-compact`, which takes
-`mcp-abap-adt`'s options; each `-ro` package (`core-ro`, `http-ro`, `compact-ro`,
-`compact-http-ro`) gives the read-only binary of the same transport, with its
-write counterpart's options. There is no `--exposition` option: the binary fixes its tool set.
+`mcp-abap-adt`'s options, and `@mcp-abap-adt/compact-http` gives `mcp-abap-adt-compact-http`, which takes
+`mcp-abap-adt-http`'s.
 Each binary reads only its own options (`<binary> --help`); another
 binary's, on the command line or in the config file, stops the start, naming the binary that serves
 it. Another binary's environment variables are not read, so one shell can serve several binaries.

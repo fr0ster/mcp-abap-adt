@@ -8,9 +8,9 @@ definitions a client receives.
 - Modifying half: `@mcp-abap-adt/compact-modify`
 - Debugger verbs: `@mcp-abap-adt/compact`, served under `--set ro` and `--set rw` alike
 - Leftover-session tools: `@mcp-abap-adt/lib`, on stdio only (`mcp-abap-adt-compact`): the list and the logoff in both sets; `-compact-http` serves neither
-- Background-run tools: `@mcp-abap-adt/lib`, in every compact binary: they read the long reads called with `background: true` (without it a long read answers its result in the call), and in the write binaries a `HandlerProfileRun` called with `background: true`
+- Background-run tools: `@mcp-abap-adt/lib`, in every compact binary: they read the long reads called with `background: true` (without it a long read answers its result in the call), and a `HandlerProfileRun` called with `background: true`
 - Batch mode: `HandlerBatch` of `@mcp-abap-adt/lib`, in every compact binary, on every transport. Every other tool's description, as the server lists it, ends with one sentence saying how a call of it behaves in batch mode: recordable, recordable for the arguments it names, or run outside batch mode; the descriptions on this page are the tools' own, without it ([Batch Mode](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/BATCH_MODE.md))
-- Command: `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`) with `--set rw` serves every tool under Tools; with `--set ro` (the default) the read-only half, the background-run tools and the leftover-session list and logoff. The profile `full` shows the model all of them, `tiny` (the default) its scripts. `mcp-abap-adt-compact-http` serves the same without the leftover-session tools, with what [Streamable HTTP Binaries](#streamable-http-binaries) adds
+- Command: `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`) with `--set rw` serves every tool under Tools; with `--set ro` (the default) those that change no development object: the read-only half, the runs (`HandlerUnitTestRun`, `HandlerProfileSchedule`, `HandlerProfileRun`), the debugger, `HandlerBatch`, the background-run tools and the leftover-session list and logoff. The profile `full` shows the model all of them, `tiny` (the default) its scripts. `mcp-abap-adt-compact-http` serves the same without the leftover-session tools, with what [Streamable HTTP Binaries](#streamable-http-binaries) adds
 
 ## How it works
 
@@ -1086,7 +1086,7 @@ per request.
 
 ### HandlerBackgroundRunGet
 
-**Half:** background-run tools of `@mcp-abap-adt/lib` (the write binaries, where `HandlerProfileRun` is)
+**Half:** background-run tools of `@mcp-abap-adt/lib` (both sets)
 
 **Description:** [read-only] Reads one of this session's background runs by its run handle, with the answer of a run that has ended.
 
@@ -1098,7 +1098,7 @@ per request.
 
 ### HandlerBackgroundRunList
 
-**Half:** background-run tools of `@mcp-abap-adt/lib` (the write binaries, where `HandlerProfileRun` is)
+**Half:** background-run tools of `@mcp-abap-adt/lib` (both sets)
 
 **Description:** [read-only] Lists this session's background runs, running, finished and cancelled.
 
@@ -1108,7 +1108,7 @@ per request.
 
 ### HandlerBackgroundRunDiscard
 
-**Half:** background-run tools of `@mcp-abap-adt/lib` (the write binaries, where `HandlerProfileRun` is)
+**Half:** background-run tools of `@mcp-abap-adt/lib` (both sets)
 
 **Description:** [read-only] Discards a background run by its run handle: a running read is cancelled and its session logged off, an ended run's answer deleted.
 
@@ -1156,7 +1156,7 @@ per request.
 
 ### HandlerAbapGitGet
 
-**Half:** abapGit tools of `@mcp-abap-adt/lib` (`HandlerAbapGitGet` in every compact binary, `HandlerAbapGit` in the write binaries), always listed; a call on a system whose discovery does not list abapGit is refused `abapgit_not_served`
+**Half:** abapGit tools of `@mcp-abap-adt/lib` (`HandlerAbapGitGet` in every compact binary, `HandlerAbapGit` under `--set rw` alone), always listed; a call on a system whose discovery does not list abapGit is refused `abapgit_not_served`
 
 **Description:** [read-only] Reads the linked abapGit repositories, checks a remote repository, reads a repository's staging, checks a repository's connection to its remote, reads a repository file.
 
@@ -1187,7 +1187,7 @@ per request.
 
 ### HandlerAbapGit
 
-**Half:** abapGit tools of `@mcp-abap-adt/lib` (`HandlerAbapGitGet` in every compact binary, `HandlerAbapGit` in the write binaries), always listed; a call on a system whose discovery does not list abapGit is refused `abapgit_not_served`
+**Half:** abapGit tools of `@mcp-abap-adt/lib` (`HandlerAbapGitGet` in every compact binary, `HandlerAbapGit` under `--set rw` alone), always listed; a call on a system whose discovery does not list abapGit is refused `abapgit_not_served`
 
 **Description:** Links a package (DEVC) to a remote repository, unlinks a repository from its package (DEVC), pulls a repository, pushes a commit to a remote branch, switches a repository's branch.
 

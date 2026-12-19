@@ -1,8 +1,8 @@
 /**
  * What every binary's configuration holds: the values of lib's shared rows
  * (`--system-type`, `--conf`; `--state-idle-minutes` in the HTTP
- * binaries only). The tools are not among them: the binary fixes its tool
- * set.
+ * binaries only), and what chooses the tools (`--set`, `--profile`, the
+ * access lists).
  *
  * The transport, HTTP and destination fields are not here: each
  * belongs to the package that reads it — core's `CoreConfig` (the

@@ -144,6 +144,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`--set ro` in place of a `-ro` package serves more than the package did** (2026-12-19, owner-approved): it also runs classes, programs and unit tests, profiles, debugs, and logs off a leftover session. None of these changes a development object; what a program writes when it runs is decided by the SAP user's authorizations and the program's own checks. The tools of a former `-ro` package, no more:
+  - core: `--set ro --profile full --deny-actions='Debug*,AmdpDebug*,RuntimeRunClass,RuntimeRunProgram,RuntimeCreateProfilerTraceParameters,RunUnitTest,RunCdsUnitTest,RunProgramUnitTest,RunFunctionGroupUnitTest,RunFunctionModuleUnitTest,RunAbapUnit,LogoffLeftoverSession'`
+  - compact: `--set ro --profile full --deny-actions='HandlerDebug*,HandlerUnitTestRun,HandlerProfileRun,HandlerProfileSchedule,HandlerLeftoverSessionLogoff'`
+
+  A test compares both lists with the sets the former packages served. See [the migration guide](docs/MIGRATION-26.6.md#ro-runs-code-for-who-used-a--ro-package).
+
+- **For an embedder: a launcher takes a family's two sets, and the read-only set is wider (breaking)** (2026-12-19): `main({ toolSet })` of `@mcp-abap-adt/server-runtime/stdio` and `/http`, and of `@mcp-abap-adt/core/launcher` and `@mcp-abap-adt/http/launcher`, takes a `ToolSets` (`coreToolSets`, `compactToolSetsOf(…)`); a call with one `ToolSet` no longer compiles. `toolsHelp` and `expositionRemoved` moved from `ToolSet` to `ToolSets`. `fullReadOnlyToolSet` now also runs and debugs code, and `compactReadOnlyToolSetOf` debugs, and runs code where it is given `run`. See [the migration guide](docs/MIGRATION-26.6.md#embedders).
+
+- **The compact deny list for a former `-ro` package keeps out what runs and debugs code, not the reads compact gained since** (2026-12-19): with it `--set ro` also serves `HandlerRepository`, `HandlerVersionHistory` and the new reads of `HandlerGet` and `HandlerSystem`, `HandlerSystem`'s `atc_run` among them. The core list still gives exactly the former tools. See [the migration guide](docs/MIGRATION-26.6.md#ro-runs-code-for-who-used-a--ro-package).
+
+- **Where no script runs are served, the default profile reaches SAP only after `UseProfile`** (2026-12-19): on Node 22.0 to 22.12 and in a portable build, start with a task or with `--profile full`. See [the migration guide](docs/MIGRATION-26.6.md#a-start-without-parameters).
+
+- **The documentation describes the set, the profile and the restrictions as three layers** (2026-12-19): the full explanation is in [Access restrictions](docs/user-guide/ACCESS_RESTRICTIONS.md#three-layers-set-profile-restrictions), and the move from an earlier version in the [migration guide](docs/MIGRATION-26.6.md#start-parameters-the-set-and-the-profile).
+
 - **Under `tiny` the access lists decide what a script may call** (2026-12-19, owner's decision). The model's list there is fixed, as in the tiny packages: `--allow-actions`, `--deny-actions`, `--default-action` and `--script-only-actions` neither add a tool to it nor take one from it. `--allow-actions=GetClass` with the default profile starts a server whose scripts call `GetClass` alone. When a deny or script-only entry names one of the fixed tools, the start log says so once and names `--profile full`, under which the lists decide the model's tools too. Under every other profile they narrow the model's tools and the scripts' alike. A start without a profile no longer reads `--deny-actions=RunScript` as keeping scripts from the model. See [the migration note](docs/MIGRATION-26.6.md#access-lists-and-the-default-profile-tiny).
 
 - **A start without parameters serves `--set ro --profile tiny`** (2026-12-19, owner-approved): `mcp-abap-adt`, `-http`, `-compact` and `-compact-http` served every tool before. To get them back, start with `--set rw --profile full`; the start log names the set and the profile in force and, when neither was given, these parameters.
@@ -220,6 +234,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Release** (2026-12-12): `scripts/publish-all.sh` and `scripts/verify-registry.mjs` read the package list and its order from `tools/release-dirs.json` (23 packages).
 
 ### Removed
+
+- **Announced in earlier entries of this version, and not shipped** (2026-12-19): the four tiny packages, the tool-set kinds `tiny` and `tiny-ro`, `tinyToolSet`, `tinyReadOnlyToolSet`, `tinyHttpToolSet`, `tinyHttpReadOnlyToolSet` and `ToolSet.modelCeiling`. `--profile tiny` takes their place, and for an embedder the options `tinyProfileOptions(transport)` gives. The option `modelCeiling` of `HandlerExporter` and the servers stays.
+
+- **The commands the HTTP+SSE entry below names** (2026-12-19) follow the [migration guide](docs/MIGRATION-26.6.md#from-sse-to-streamable-http): the Streamable HTTP commands are `mcp-abap-adt-http` and `mcp-abap-adt-compact-http`, with `--set` and `--profile`; there is no `-http-ro` and no `-compact-http-ro`. The release is four commands in thirteen packages.
 
 - **The eight packages fixed to one set are removed (breaking)** (2026-12-19, owner-approved, set and profile design): `--set` and `--profile` of the four commands that stay choose what each of them served. The release is four commands in thirteen packages.
 

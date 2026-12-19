@@ -4,7 +4,7 @@ Technical documentation about the system architecture, design decisions, and int
 
 ## Packages
 
-The repository holds twenty-five npm packages (not npm workspaces; each is built and published by path):
+The repository holds thirteen npm packages (not npm workspaces; each is built and published by path):
 
 | Directory | Package | Role |
 |---|---|---|
@@ -18,12 +18,9 @@ The repository holds twenty-five npm packages (not npm workspaces; each is built
 | `responsible-rules/` | `@mcp-abap-adt/responsible-rules` | The rules that make a connection's responsible, user and system from its `systeminformation` (`SystemContextRules` of lib), and the system type the binaries require; every server package depends on it, and server-runtime's launchers pass them; lib applies none |
 | `compact-readonly-entries/`, `compact-modify/` | `@mcp-abap-adt/compact-readonly-entries`, `@mcp-abap-adt/compact-modify` | The two halves of the compact tool set |
 | `http/` | `@mcp-abap-adt/http` | The `mcp-abap-adt-http` command: its bin and version; its exports re-export server-runtime's http paths |
-| `compact/`, `compact-http/` | `@mcp-abap-adt/compact`, `compact-http` | The compact commands: server-runtime's launcher of each transport with the compact tool list |
-| `core-ro/`, `http-ro/` | `@mcp-abap-adt/core-ro`, `http-ro` | The read-only commands (`mcp-abap-adt-ro`, `-http-ro`): server-runtime's launcher of each transport with the read-only tool set |
-| `tiny/`, `tiny-ro/`, `tiny-http/`, `tiny-http-ro/` | `@mcp-abap-adt/tiny`, `tiny-ro`, `tiny-http`, `tiny-http-ro` | The tiny commands (`mcp-abap-adt-tiny`, `-tiny-ro` on stdio; `-tiny-http`, `-tiny-http-ro` on Streamable HTTP): server-runtime's launcher with the core or core-ro tools under a fixed model ceiling (`tinyToolSet` and its siblings of lib), so the model sees the script runs and resources only |
-| `compact-ro/`, `compact-http-ro/` | `@mcp-abap-adt/compact-ro`, `compact-http-ro` | The read-only compact commands: server-runtime's launcher of each transport with the compact half that changes nothing |
+| `compact/`, `compact-http/` | `@mcp-abap-adt/compact`, `compact-http` | The compact commands: server-runtime's launcher of each transport with the compact tools, `ro` and `rw` |
 
-The binary fixes the tool set (19.0.0): there is no `--exposition`. See
+The packages differ in the family of tools and the transport. What a start serves is `--set` and `--profile`. See
 [Handlers Management](../user-guide/HANDLERS_MANAGEMENT.md).
 
 ### One `lib` per server process (19.2.0)
@@ -42,7 +39,7 @@ What made the second copy was **a binary package depending on another binary pac
 
 - the launch code of all three transports lives in `@mcp-abap-adt/server-runtime`, which
   has no `bin`;
-- every one of the sixteen binary packages depends on `server-runtime`, `lib`,
+- every one of the four binary packages depends on `server-runtime`, `lib`,
   `background-runs-memory`, `script-runs` (26.2.0), `responsible-rules` and its own tool-set halves — **never on
   another binary package**;
 - `lib` is in `dependencies` of the binary packages only; `server-runtime`,

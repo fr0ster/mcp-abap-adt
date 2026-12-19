@@ -2,10 +2,10 @@
  * `@mcp-abap-adt/lib/tool-set` — what a server serves, as an input of its
  * launcher.
  *
- * core's and http's `main({ toolSet, program, version })` take a
- * `ToolSet` and nothing else of the tools: everything a launcher does —
+ * core's and http's `main({ toolSet, program, version })` take a family's
+ * {@link ToolSets} and nothing else of the tools: everything a launcher does —
  * options, credentials, cancellation, failures, shutdown — is its transport's,
- * the same for any set.
+ * the same for both sets.
  *
  * **Two independent filters** (the owner's decision, 2026-12-19). The set,
  * `--set ro|rw` ({@link ToolSets}; `ro` when not given), is whether
@@ -14,16 +14,15 @@
  * changes while the server runs. The profile, `--profile` (`tiny`
  * when not given; `full`, or a task), is what the model sees within the set;
  * a script reaches the whole set under any profile. `mcp-abap-adt`, `-http`,
- * `-compact` and `-compact-http` take both; a launcher handed one `ToolSet`
- * serves that set alone, under `full` — or under `tiny`, for a set that
- * carries the model ceiling — and takes neither.
+ * `-compact` and `-compact-http` take both, and their launchers take a
+ * family's two sets ({@link ToolSets}).
  *
  * The data tools (`GetSqlQuery`, `GetTableContents`, compact
  * `HandlerGetData`) are served only when the binary is started with
  * `--enable-data-tools` (`MCP_ENABLE_DATA_TOOLS`, `enable-data-tools`), off by
  * default (SAP API Policy FAQ v1.3, Q33; the customer decides), handed to
- * `groups` as {@link ServedTools}. There are four sets, one per kind of
- * binary, each served on stdio and Streamable HTTP:
+ * `groups` as {@link ServedTools}. There are four sets, two per family,
+ * each served on stdio and Streamable HTTP:
  *
  * | Set | Binaries | Tools |
  * |---|---|---|
@@ -41,13 +40,13 @@
  * runtime session files exist for stdio, where the process serves one user.
  * An http server holds many sessions of different users: it writes no
  * session file, and none of its binaries lists a leftover-session tool — the
- * transport a set is served on is the one dimension beside the kind.
+ * transport a set is served on is the one dimension beside it.
  *
  * **The long-session tools are Streamable HTTP's**: its instances last one
  * request each unless they hold state, and the model keeps one — with its SAP
  * connection — by opening a long session. stdio keeps its instance between
- * calls, and none of its binaries lists a session tool. Every kind
- * serves it, the `-ro` ones included.
+ * calls, and none of its binaries lists a session tool. Every set
+ * serves it.
  *
  * Both sets run code and debug; what makes the difference is changing
  * development objects, which only `rw` does (the owner, 2026-12-19). Each

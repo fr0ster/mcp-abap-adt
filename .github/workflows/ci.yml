@@ -468,8 +468,8 @@ jobs:
       # every package of the release in it came from its tarball (and
       # server-runtime is among them), `--version`, a `tools/list`; HTTP and
       # SSE also the health endpoint, the image's HEALTHCHECK and a
-      # `tools/call` whose x-sap-* credential reaches an ADT stand-in; a
-      # start with `--set=ro` lists no write tool.
+      # `tools/call` whose x-sap-* credential reaches an ADT stand-in; a `-ro`
+      # image lists no write tool.
       - name: Build and check the Docker images
         run: |
           mkdir -p "$RUNNER_TEMP/tarballs"

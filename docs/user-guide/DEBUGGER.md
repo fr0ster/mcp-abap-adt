@@ -13,18 +13,19 @@ the full server's debug session; the compact debugger sends one request per call
 
 ## Where it is served
 
-**The binary fixes the tool set** (19.0.0; there is no `--exposition`). The debugger is served,
-always, by the write binaries and by no `-ro` binary, because in user mode a breakpoint catches
-every request of the request user — the connected SAP user unless another is named (see
-[What a breakpoint catches](#what-a-breakpoint-catches)):
+In every binary and under both sets. Debugging changes no development object, so `--set ro` serves it too. Whether the
+model is listed the tools is the profile's; a script reaches them under every profile:
 
 ```bash
-mcp-abap-adt            # the full server (and -http): 30 debugger tools and the debugger batch beside the rest
-mcp-abap-adt-compact    # compact (and -compact-http): four debugger tools and HandlerDebugBatch beside the 29
-mcp-abap-adt-ro         # no debugger (nor -http-ro, -compact-ro, -compact-http-ro)
+mcp-abap-adt --profile support/debug --mcp=<destination> --system-type=<onprem|cloud>          # the tools of a debugging task
+mcp-abap-adt --profile full --mcp=<destination> --system-type=<onprem|cloud>                   # every tool of the set, the debugger among them
+mcp-abap-adt-compact --profile support/debug --mcp=<destination> --system-type=<onprem|cloud>  # compact: the four debugger tools; HandlerDebugBatch needs full
 ```
 
-Where a breakpoint must not be possible, install a `-ro` binary. An embedder adds
+In user mode a breakpoint catches every request of the request user — the connected SAP user unless another is named
+(see [What a breakpoint catches](#what-a-breakpoint-catches)). Where a breakpoint must not be possible, deny the
+debugger, for the model and for scripts: `--profile full --deny-actions='Debug*,AmdpDebug*'` (compact
+`--deny-actions='HandlerDebug*'`). An embedder adds
 `DebugHandlersGroup` from `@mcp-abap-adt/lib/handlers` to the registry of a server instance
 (a `BaseMcpServer`), which keeps the debugger and its state. `HandlerExporter` serves no
 debugger tool, to the model or to its scripts, and its options have no `includeDebug`.
@@ -250,7 +251,7 @@ or a continue — on the AMDP session's command connection:
 | end | `DebugBatchEnd` | `HandlerDebugBatch` `action: 'end'` |
 | answers | `DebugBatchAnswers` (`number` or `numbers`) | `HandlerDebugBatch` `action: 'answers'` (`number` or `numbers`) |
 
-No `-ro` binary serves them. The batch is the long session's: on stdio the batch tools take
+The batch is the long session's: on stdio the batch tools take
 no `state_handle`; over Streamable HTTP, where every tool declares an optional `state_handle`
 argument, begin runs inside a long session (`SessionOpen` first; without one it is refused
 `long_session_required`), and the handle begin answers — the long session's — goes as that argument (or in the `x-mcp-state-handle` header)

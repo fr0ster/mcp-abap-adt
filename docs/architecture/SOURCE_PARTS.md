@@ -820,8 +820,8 @@ called, without reading any of them:
 
 ## 7. Partial update
 
-Served since 26.1.0: `UpdateSourcePart` in every full write set, compact `HandlerUpdatePartial`
-in every compact write set (§7.7); neither in a `-ro` set. On a stated legacy system both are
+Served since 26.1.0: `UpdateSourcePart` in core, `HandlerUpdatePartial` in compact (§7.7), both under
+`--set rw` alone. On a stated legacy system both are
 refused before any request (`not_served_on_legacy`, §11).
 
 ### 7.1 The approach: the hash and the lines the read answered

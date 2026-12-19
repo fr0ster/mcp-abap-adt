@@ -8,10 +8,11 @@ This directory contains documentation for end users of the MCP ABAP ADT Server.
 - **Develop and change**: create, update, delete, check and activate the ABAP, DDIC, CDS and RAP objects — [High-level tools](AVAILABLE_TOOLS_HIGH.md)
 - **Test and quality**: ATC runs and results, ABAP Unit per class, program, function group, CDS view or package — [ATC](AVAILABLE_TOOLS.md#high-level-atc), [Unit tests](AVAILABLE_TOOLS.md#high-level-unit-test)
 - **Transports**: requests and tasks, their objects and logs, moving objects — [Transport tools](AVAILABLE_TOOLS.md#high-level-transport)
-- **Debugger**: ABAP and AMDP debug sessions in the write binaries — [Debugger](DEBUGGER.md)
+- **Debugger**: ABAP and AMDP debug sessions, in both sets — [Debugger](DEBUGGER.md)
 - **abapGit**: link, pull, stage and push a package with a git host, full and compact — [abapGit](../../README.md#abapgit-the-git-loop-on-a-package), git credentials in [Authentication](AUTHENTICATION.md#abapgit-remotes-approved-endpoints)
 - **Access restrictions**: deny tools, allow only listed packages, requests or tables; draft detection — [Access restrictions](ACCESS_RESTRICTIONS.md)
-- **Read-only and compact binaries**: the sixteen binaries and the tools each serves; the read-only ones serve every read (new in 25.0.0) — [Handler sets](HANDLERS_MANAGEMENT.md), [Compact tools](../../compact/docs/AVAILABLE_TOOLS.md)
+- **Set and profile** (new in 26.6.0): `--set ro|rw` says whether development objects may be changed, `--profile` what the model sees — [Three layers](ACCESS_RESTRICTIONS.md#three-layers-set-profile-restrictions)
+- **Core and compact binaries**: the four binaries and the tools each serves — [Handler sets](HANDLERS_MANAGEMENT.md), [Compact tools](../../compact/docs/AVAILABLE_TOOLS.md)
 - **MCP prompts**: nine slash-command prompts per binary and kind — [Prompts](PROMPTS.md)
 - **Batch mode**: independent calls sent to SAP together (compact binaries: `HandlerBatch`; core binaries, new in 25.0.0: read envelopes by `envelope_handle`) — [Batch Mode](BATCH_MODE.md)
 - **Source code in parts** (new in 25.0.0): an object's size, its outline with each piece's interface, one element at a time (`GetSourcePart`, or Compact `HandlerGetPartial`, new in 26.0.0), and a part changed by a unified diff (`UpdateSourcePart`, Compact `HandlerUpdatePartial`, new in 26.1.0) — [Source Parts](SOURCE_PARTS.md)
@@ -77,14 +78,14 @@ mcp-abap-adt-http --port=3000 --system-type=<onprem|cloud>
 - **[AUTHENTICATION.md](AUTHENTICATION.md)** - The supported authentications, destinations, service key locations, header-based auth, and the abapGit remotes' approved endpoints
 - **[CLI_OPTIONS.md](CLI_OPTIONS.md)** - Each binary's command-line options with their environment and YAML forms
 - **[TERMINOLOGY.md](TERMINOLOGY.md)** - Project-specific terminology
-- **[HANDLERS_MANAGEMENT.md](HANDLERS_MANAGEMENT.md)** - The sixteen binaries and the tools each serves
+- **[HANDLERS_MANAGEMENT.md](HANDLERS_MANAGEMENT.md)** - The four binaries and the tools each serves in either set
 - **[ACCESS_RESTRICTIONS.md](ACCESS_RESTRICTIONS.md)** - Access restrictions: denied actions, allowed packages, requests and tables, the refusals, and `GetObjectDraft`
 - **[PROMPTS.md](PROMPTS.md)** - The MCP prompts per binary and kind: the prompts, their `object_type` values, how a client shows them, the refusal (auto-generated)
 - **[SCRIPT_RUNS.md](SCRIPT_RUNS.md)** - Run inline or saved scripts, pass data by resource URI, and check or stop a run.
 - **[BATCH_MODE.md](BATCH_MODE.md)** - Batch mode (the compact binaries, `HandlerBatch`) and the read envelopes (the core binaries, `CreateReadEnvelope` / `ExecuteReadEnvelope`): independent calls recorded, sent together, answered by number; which calls are recorded
 - **[SOURCE_PARTS.md](SOURCE_PARTS.md)** - Source code in parts: `part: "size"`, `GetObjectOutline`'s views, `GetSourcePart`, `HandlerGetPartial`, the partial update (`UpdateSourcePart`, `HandlerUpdatePartial`), and their refusals
 - **[TOOL_SEARCH.md](TOOL_SEARCH.md)** - Tool search: the three texts per tool (`description`, `keywords` for BM25, `semantic` for vectors), where a client reads them
-- **[DEBUGGER.md](DEBUGGER.md)** - The debugger (the write binaries; no `-ro` one): debug sessions, the SAP ids, transports, what ends a session
+- **[DEBUGGER.md](DEBUGGER.md)** - The debugger: debug sessions, the SAP ids, transports, what ends a session
 - **abapGit** - The git loop on a package, full and compact, on premise and on ABAP Cloud: the tools per system, long runs, what an import writes ([README](../../README.md#abapgit-the-git-loop-on-a-package)); git credentials bound to approved endpoints — stdio's `<name>.abapgit.yaml`, the `x-abapgit-*` headers over HTTP — for any git host over HTTPS ([AUTHENTICATION.md](AUTHENTICATION.md#abapgit-remotes-approved-endpoints)); link and pull refused under access restrictions ([ACCESS_RESTRICTIONS.md](ACCESS_RESTRICTIONS.md#abapgit))
 - **[ACCESS_RESTRICTIONS.md](ACCESS_RESTRICTIONS.md)** - Denied actions, allowed packages and requests, denied and allowed tables, the abapGit checks
 
@@ -94,7 +95,8 @@ mcp-abap-adt-http --port=3000 --system-type=<onprem|cloud>
 2. **Configure your client**:
    - **Auto (recommended)**: Use the configurator (`@mcp-abap-adt/configurator`, repo: `mcp-abap-adt-conf`)
    - **Manual**: See [CLIENT_CONFIGURATION.md](CLIENT_CONFIGURATION.md) for JSON/TOML examples
-3. **Explore available tools**:
+3. **Explore available tools** — a default start lists the model the script, resource and guide tools, and `--profile full`
+   or a task the tools below ([Three layers](ACCESS_RESTRICTIONS.md#three-layers-set-profile-restrictions)):
    - [Read-only tools](AVAILABLE_TOOLS_READONLY.md)
    - [High-level tools](AVAILABLE_TOOLS_HIGH.md)
    - [Compact tools](../../compact/docs/AVAILABLE_TOOLS.md) (the low set's analogue since 19.0.0)
@@ -125,8 +127,7 @@ over Streamable HTTP `background: true` without a long session's `state_handle` 
   read, cancels it: its session is logged off, SAP ends the read, and the run reads `cancelled`
   until Get answers it; on a finished run, removes its answer.
 
-Every binary serves these tools, the `-ro` ones included: their runs are reads alone, and a
-`-ro` binary's `DiscardBackgroundRun` cancels or removes reads only. A server without background
+Every binary serves these tools, in both sets. A server without background
 runs (an embedder without a store) lists a long tool without `background` and answers its read in
 the call. `HandlerGet`'s run-reading parts (the `UNIT_TEST` / `CDS_UNIT_TEST` results,
 `activation_status`, `activation_results`) are read in the call on the instance's connection and
@@ -195,8 +196,7 @@ server serves:
   to SAP.
 - `LogoffLeftoverSession { handle }` (compact `HandlerLeftoverSessionLogoff`) — logs the session off
   (every lock in it is released) — one request, the logoff, with no credential and nothing sent
-  before it — and deletes the record. A logoff changes the system, so only the full binaries serve
-  it; the `-ro` binaries list the sessions.
+  before it — and deletes the record. It changes no development object, so both sets serve it.
 
 A record is the server's when it names the destination the server serves (`--mcp=<name>`, or
 `default` for an `--env` file) and points where that destination points (URL, client, system

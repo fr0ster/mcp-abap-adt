@@ -226,11 +226,11 @@ function page(entries, surfaces) {
   md +=
     '- Leftover-session tools: `@mcp-abap-adt/lib`, on stdio only (`mcp-abap-adt-compact`): the list and the logoff in both sets; `-compact-http` serves neither\n';
   md +=
-    '- Background-run tools: `@mcp-abap-adt/lib`, in every compact binary: they read the long reads called with `background: true` (without it a long read answers its result in the call), and in the write binaries a `HandlerProfileRun` called with `background: true`\n';
+    '- Background-run tools: `@mcp-abap-adt/lib`, in every compact binary: they read the long reads called with `background: true` (without it a long read answers its result in the call), and a `HandlerProfileRun` called with `background: true`\n';
   md +=
     "- Batch mode: `HandlerBatch` of `@mcp-abap-adt/lib`, in every compact binary, on every transport. Every other tool's description, as the server lists it, ends with one sentence saying how a call of it behaves in batch mode: recordable, recordable for the arguments it names, or run outside batch mode; the descriptions on this page are the tools' own, without it ([Batch Mode](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/BATCH_MODE.md))\n";
   md +=
-    '- Command: `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`) with `--set rw` serves every tool under Tools; with `--set ro` (the default) the read-only half, the background-run tools and the leftover-session list and logoff. The profile `full` shows the model all of them, `tiny` (the default) its scripts. `mcp-abap-adt-compact-http` serves the same without the leftover-session tools, with what [Streamable HTTP Binaries](#streamable-http-binaries) adds\n\n';
+    '- Command: `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`) with `--set rw` serves every tool under Tools; with `--set ro` (the default) those that change no development object: the read-only half, the runs (`HandlerUnitTestRun`, `HandlerProfileSchedule`, `HandlerProfileRun`), the debugger, `HandlerBatch`, the background-run tools and the leftover-session list and logoff. The profile `full` shows the model all of them, `tiny` (the default) its scripts. `mcp-abap-adt-compact-http` serves the same without the leftover-session tools, with what [Streamable HTTP Binaries](#streamable-http-binaries) adds\n\n';
   md += '## How it works\n\n';
   md +=
     'One tool per OPERATION, with the object in `object_type`: `HandlerCreate` with\n';
@@ -246,13 +246,13 @@ function page(entries, surfaces) {
       half === 'debug'
         ? '**Half:** debugger tools of `@mcp-abap-adt/compact` (both sets)\n\n'
         : half === 'background'
-          ? '**Half:** background-run tools of `@mcp-abap-adt/lib` (the write binaries, where `HandlerProfileRun` is)\n\n'
+          ? '**Half:** background-run tools of `@mcp-abap-adt/lib` (both sets)\n\n'
           : half === 'session'
             ? '**Half:** leftover-session tools of `@mcp-abap-adt/lib`, stdio binaries only (the list and the logoff in both)\n\n'
             : half === 'batch'
               ? '**Half:** batch mode of `@mcp-abap-adt/lib`, in every compact binary\n\n'
               : half === 'abapgit'
-                ? '**Half:** abapGit tools of `@mcp-abap-adt/lib` (`HandlerAbapGitGet` in every compact binary, `HandlerAbapGit` in the write binaries), always listed; a call on a system whose discovery does not list abapGit is refused `abapgit_not_served`\n\n'
+                ? '**Half:** abapGit tools of `@mcp-abap-adt/lib` (`HandlerAbapGitGet` in every compact binary, `HandlerAbapGit` under `--set rw` alone), always listed; a call on a system whose discovery does not list abapGit is refused `abapgit_not_served`\n\n'
                 : half === 'readonly'
                   ? '**Half:** `@mcp-abap-adt/compact-readonly-entries`\n\n'
                   : half === 'data'
@@ -308,14 +308,14 @@ function compactPage(modules) {
       .compactModifyEntries(context)
       .map((entry) => ({ half: 'modify', entry })),
     // The debugger tools live in lib (`src/lib/compact/debug`), served by
-    // the compact write binaries.
+    // both compact sets.
     ...debug.compactDebugEntries().map((entry) => ({ half: 'debug', entry })),
     // The debugger batch beside them (`HandlerDebugBatch`).
     ...debug
       .compactDebugBatchEntries()
       .map((entry) => ({ half: 'debug', entry })),
     // The background-run tools live in lib (`src/lib/compact/backgroundRuns`),
-    // served by the compact write binaries.
+    // served by both compact sets.
     ...background
       .compactBackgroundRunEntries()
       .map((entry) => ({ half: 'background', entry })),
@@ -328,7 +328,7 @@ function compactPage(modules) {
     // compact binary.
     ...batch.compactBatchEntries().map((entry) => ({ half: 'batch', entry })),
     // abapGit lives in lib (`src/lib/compact/abapGit`): HandlerAbapGitGet in
-    // every compact binary, HandlerAbapGit in the write binaries; listed
+    // every compact binary, HandlerAbapGit under --set rw; listed
     // where the system's discovery serves abapGit.
     ...abapGit
       .compactAbapGitEntries('all')

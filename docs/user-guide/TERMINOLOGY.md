@@ -39,8 +39,20 @@ Secure Network Communications: passwordless logon over RFC with the credential o
 
 The protocol used between MCP client and server. Each binary is its transport (there is no `--transport` option):
 
-- stdio — local process stdio: `mcp-abap-adt`, `mcp-abap-adt-ro`, `mcp-abap-adt-compact`, `mcp-abap-adt-compact-ro`
-- Streamable HTTP — HTTP POST JSON endpoint: `mcp-abap-adt-http` and its `-ro` and compact siblings
+- stdio — local process stdio: `mcp-abap-adt`, `mcp-abap-adt-compact`
+- Streamable HTTP — HTTP POST JSON endpoint: `mcp-abap-adt-http`, `mcp-abap-adt-compact-http`
+
+## Set
+
+Whether the server may change development objects: `--set ro` (the default) or `--set rw`. It holds for the model and its scripts, and nothing changes it while the server runs. See [Three layers](ACCESS_RESTRICTIONS.md#three-layers-set-profile-restrictions).
+
+## Profile
+
+The tools the model sees within the set: `--profile tiny` (the default), `full`, or a task. `UseProfile` switches it at run time. Scripts are not limited by it.
+
+## Restrictions
+
+The administrator's lists, set at the start: which tools, values, packages, requests and tables are taken away from the set.
 
 ## Headers vs .env
 

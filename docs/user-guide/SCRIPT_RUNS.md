@@ -20,7 +20,7 @@ exposes — a server instance, `registerOnServer()` on its own `McpServer`, or t
 | `GetScriptRun` | `HandlerScriptGet` | `handle` (optional) | reads one run by its handle; without a handle, lists your runs |
 | `StopScript` | `HandlerScriptStop` | `handle` (required) | stops a run, or discards one that has ended |
 
-Every binary serves them — full, compact and their `-ro` sets, on stdio and Streamable HTTP ([the tiny binaries serve little else](#the-tiny-binaries)),
+Every binary serves them, in both sets, on stdio and Streamable HTTP ([under the profile `tiny`](#scripts-under-the-profile-tiny) the model is listed little else),
 on premise and in the cloud — when the server runs on **Node 22.13 or later** (see
 [Requirements and limits](#requirements-and-limits)). `GetScriptRun` and `StopScript` are `[read-only]` in every set:
 stopping a run ends a process and logs its sessions off, it writes no object. `RunScript` and `RunScripts`
@@ -431,7 +431,7 @@ tag in descriptions stays as the set decides it.
   `registerTool` or `tool`) applies the list at that registration too: a tool the list names gets
   `readOnlyHint: true` beside the annotations its registry gave it. There the list only adds: a hint
   the registry gave a tool the list does not name stays, and with no list nothing is added.
-- "Read-only" means the ABAP system only: a script of a `-ro` set may still write and discard resources
+- "Read-only" means the ABAP system only: a script under `--set ro` may still write and discard resources
   (`WriteResource`, `DiscardResource`), the model's working space.
 - **Warning.** Adding a writing tool to the list drops the approval prompt in some clients and lets some clients
   retry the call after a disconnect ([by client](#parallel-calls-by-client)). Add only tools that really change nothing in SAP.
@@ -741,35 +741,23 @@ reaches about 2,180 calls; `JSON.stringify` and `JSON.parse` reach far deeper (2
 the same `RangeError`). The server sets no stack limit of its own: the two settings behind this are
 what the engine requires of its host (see [Requirements and limits](#requirements-and-limits)).
 
-## The tiny binaries
+## Scripts under the profile `tiny`
 
-`mcp-abap-adt-tiny`, `-tiny-ro` (stdio), `-tiny-http` and `-tiny-http-ro` (Streamable HTTP) are built for
-working **through scripts**. The model is given only the script runs and the resources, and a script reaches
-the set's script-eligible tools (not the background-run tools; the debugger tools are in the core set, the `-ro` sets serve none).
+`--profile tiny`, the default, is made for working **through scripts**. The model is listed the script tools, the
+resources, the guides and `UseProfile`, and no ADT tool, so it calls those from a script. The list and what allow, deny
+and script-only entries do to it: [The profile `tiny`](ACCESS_RESTRICTIONS.md#the-profile-tiny).
 
-- **The model's list is fixed.** On stdio: `DiscardResource`, `GetScriptRun`, `ListResources`, `ReadResource`,
-  `RunScript`, `RunScripts`, `StopScript`, `WriteResource`, `WriteScript`. Streamable HTTP adds `SessionOpen` and
-  `SessionClose`, since state (a script, a resource) lives only inside a long session there. No ADT tool is
-  listed, so the model cannot call one directly. **No allow or deny list changes this list**: a deny entry
-  naming `RunScripts`, `RunScript*` or `*` removes nothing from it, an allow entry adds nothing
-  ([Access restrictions](ACCESS_RESTRICTIONS.md#the-tiny-binaries)).
-- **Scripts reach the set.** A script calls, with `mcp.call`, the script-eligible tools of the core set (tiny) or
-  the core-ro set (tiny-ro) — the exclusions of [Which tools a script may call](#which-tools-a-script-may-call)
-  hold, and the data tools stay off unless `--enable-data-tools` is given. `--allow-actions`, `--deny-actions`
-  and `--default-action` (the usual syntax and precedence; CLI, environment, YAML) decide which: with none set,
-  every eligible tool is open to scripts, a deny entry closes one for scripts, an exact allow entry opens one
-  even under a deny pattern.
-- **`--script-only-actions` stops the start** (also `MCP_SCRIPT_ONLY_ACTIONS` and the YAML
-  `restrictions.script-only-actions`, an empty list included): there is nothing to hide from a model that sees
-  only these tools. The diagnostic is the usual `[MCP] …` line and the exit code is `1`. The help and the
-  `--conf` template of the tiny binaries do not offer the option.
-- **Scripts of the `-ro` binaries change no development object**: they reach the core-ro tools, and a call of a
-  tool that does is refused to the script, nothing sent.
-- **Over Streamable HTTP**, open a long session first (`SessionOpen`), give its `state_handle` to every run tool
-  call, and close it with `SessionClose`; a script's calls then run under that session's credentials.
-- **No prompts.** The MCP prompts ask the model to call ADT tools directly, which it cannot do here, so these
-  binaries list none. The guides' use cases say how to do such work with scripts
-  ([Guides and the script library](GUIDES_AND_LIBRARY.md)).
+- **Scripts reach the set.** A script calls, with `mcp.call`, the script-eligible tools of the set (`--set ro` or `rw`),
+  as under every other profile. The exclusions of [Which tools a script may call](#which-tools-a-script-may-call)
+  hold, and the data tools stay off unless `--enable-data-tools` is given.
+- **Under `--set ro` no script changes a development object.** A script may run and debug code, as the model may; a call
+  of a tool only `rw` has is refused to the script, nothing sent.
+- **Finding a tool.** `FindTool` answers a tool with its call from a script, and the guides serve its arguments
+  ([Tool schema pages](GUIDES_AND_LIBRARY.md#tool-schema-pages)).
+- **Over Streamable HTTP**, open a long session first (`SessionOpen`; compact `HandlerSession`), give its `state_handle`
+  to every run tool call, and close it at the end; a script's calls then run under that session's credentials.
+- **Prompts.** Those that ask the model to call ADT tools directly are not listed. The prompt catalog lists those that
+  run a script ([Guides and the script library](GUIDES_AND_LIBRARY.md#the-prompt-catalog)).
 
 ## Channels an embedder serves
 

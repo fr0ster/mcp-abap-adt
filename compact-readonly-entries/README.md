@@ -4,16 +4,16 @@ Compact read-only tools that change nothing: 18 by default, 19 with the data too
 
 `HandlerRepository` and `HandlerVersionHistory` are part of this read-only group. See [Compact repository reads](../docs/user-guide/COMPACT_REPOSITORY_READS.md).
 
-> **A library, not a server.** To run the compact server, install [`@mcp-abap-adt/compact`](https://www.npmjs.com/package/@mcp-abap-adt/compact) (`mcp-abap-adt-compact`); to run a server of these tools alone (18 by default, 19 with the data tool on), [`@mcp-abap-adt/compact-ro`](https://www.npmjs.com/package/@mcp-abap-adt/compact-ro) (`mcp-abap-adt-compact-ro`, and `-compact-http-ro`); see [Installation variants](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/installation/INSTALLATION.md#installation-variants).
+> **A library, not a server.** To run the compact server, install [`@mcp-abap-adt/compact`](https://www.npmjs.com/package/@mcp-abap-adt/compact) (`mcp-abap-adt-compact`); with `--set ro`, its default, it serves these tools beside those that run and debug code; see [Installation variants](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/installation/INSTALLATION.md#installation-variants).
 >
-> **Renamed in 19.0.0** from `@mcp-abap-adt/compact-readonly`, so it is not confused with `@mcp-abap-adt/compact-ro`, the server. The exports are unchanged.
+> **Renamed in 19.0.0** from `@mcp-abap-adt/compact-readonly`, so it is not taken for a server. The exports are unchanged.
 
 ## What compact is
 
 A different decomposition of the same ABAP ADT surface: the **operation** is the
 tool and the object moves into the arguments. Where the object-oriented surface has
 `CreateClass`, `CreateDomain`, `CreateDdl` and so on, compact has one
-`HandlerCreate` with `object_type`. Twenty-eight tool schemas instead of hundreds.
+`HandlerCreate` with `object_type`. A few dozen tool schemas instead of hundreds.
 Each `object_type` enum, and each tool's description, is the declared system type's: its
 members are those the system type's ADT type table serves (22.0.0) — on cloud the writes offer
 no `PROGRAM` and no `INCLUDE` — and a member outside them is refused naming the list, before

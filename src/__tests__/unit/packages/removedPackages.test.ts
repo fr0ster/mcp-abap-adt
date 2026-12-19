@@ -8,9 +8,7 @@
  * Read as tokens, not searched as text: `mcp-abap-adt-http` is a token of its
  * own beside `mcp-abap-adt-http-ro`. Left out: what records the past (the
  * changelog, the migration guides, the former sets' lists) and the working
- * documents under `docs/superpowers`. `DOCS_TO_UPDATE` holds the pages the
- * set-and-profile documentation still has to rewrite; a page that names none
- * any more must leave the list.
+ * documents under `docs/superpowers`.
  *
  * Runs in the unit suite; it reads the checkout and nothing leaves the process.
  */
@@ -54,30 +52,6 @@ const RECORDS = [
   'docs/superpowers/',
   'tests/fixtures/sets/former-sets.json',
   'src/__tests__/unit/packages/removedPackages.test.ts',
-];
-
-/** Pages that still describe the removed commands, until the documentation of the set and the profile. */
-const DOCS_TO_UPDATE: readonly string[] = [
-  'README.md',
-  'compact-http/README.md',
-  'compact-readonly-entries/README.md',
-  'compact/README.md',
-  'docs/architecture/ARCHITECTURE.md',
-  'docs/architecture/README.md',
-  'docs/configuration/YAML_CONFIG.md',
-  'docs/deployment/DOCKER.md',
-  'docs/deployment/MCP_REGISTRY.md',
-  'docs/deployment/RELEASE.md',
-  'docs/installation/INSTALLATION.md',
-  'docs/user-guide/ACCESS_RESTRICTIONS.md',
-  'docs/user-guide/CLI_OPTIONS.md',
-  'docs/user-guide/DEBUGGER.md',
-  'docs/user-guide/HANDLERS_MANAGEMENT.md',
-  'docs/user-guide/SCRIPT_RUNS.md',
-  'docs/user-guide/TERMINOLOGY.md',
-  'http/README.md',
-  'server-runtime/README.md',
-  'server/README.md',
 ];
 
 const isTokenCharacter = (character: string): boolean =>
@@ -169,16 +143,6 @@ describe('the packages fixed to a set and a profile are gone', () => {
         );
         return names.length === 0 ? [] : [{ file, names }];
       });
-    assert.deepEqual(
-      naming.filter(({ file }) => !DOCS_TO_UPDATE.includes(file)),
-      [],
-    );
-    assert.deepEqual(
-      DOCS_TO_UPDATE.filter(
-        (page) => !naming.some(({ file }) => file === page),
-      ),
-      [],
-      'pages that name none any more: take them off DOCS_TO_UPDATE',
-    );
+    assert.deepEqual(naming, []);
   });
 });

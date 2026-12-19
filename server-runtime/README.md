@@ -3,17 +3,9 @@
 The launch code of the MCP ABAP ADT servers. **It has no command of its own and you never install
 it yourself**: every server package depends on it and brings it with it — over stdio
 [`@mcp-abap-adt/core`](https://www.npmjs.com/package/@mcp-abap-adt/core) (`mcp-abap-adt`),
-[`core-ro`](https://www.npmjs.com/package/@mcp-abap-adt/core-ro),
-[`compact`](https://www.npmjs.com/package/@mcp-abap-adt/compact),
-[`compact-ro`](https://www.npmjs.com/package/@mcp-abap-adt/compact-ro),
-[`tiny`](https://www.npmjs.com/package/@mcp-abap-adt/tiny),
-[`tiny-ro`](https://www.npmjs.com/package/@mcp-abap-adt/tiny-ro); over Streamable HTTP
+[`compact`](https://www.npmjs.com/package/@mcp-abap-adt/compact); over Streamable HTTP
 [`@mcp-abap-adt/http`](https://www.npmjs.com/package/@mcp-abap-adt/http) (`mcp-abap-adt-http`),
-[`http-ro`](https://www.npmjs.com/package/@mcp-abap-adt/http-ro),
-[`compact-http`](https://www.npmjs.com/package/@mcp-abap-adt/compact-http),
-[`compact-http-ro`](https://www.npmjs.com/package/@mcp-abap-adt/compact-http-ro),
-[`tiny-http`](https://www.npmjs.com/package/@mcp-abap-adt/tiny-http),
-[`tiny-http-ro`](https://www.npmjs.com/package/@mcp-abap-adt/tiny-http-ro).
+[`compact-http`](https://www.npmjs.com/package/@mcp-abap-adt/compact-http).
 
 ```bash
 npm install -g @mcp-abap-adt/compact   # installs server-runtime with it
@@ -32,7 +24,7 @@ them, in one command or in two, still gives each process one copy of `@mcp-abap-
 | `@mcp-abap-adt/server-runtime/http` | the Streamable HTTP launcher: `main`, `HttpLauncherOptions`, `httpHelp`, … | `@mcp-abap-adt/http/launcher` |
 | `@mcp-abap-adt/server-runtime/http/server` | `StreamableHttpServer`, http's parameter table | `@mcp-abap-adt/http` |
 
-A server package calls its transport's `main` with its tool set, its program name, its own
+A server package calls its transport's `main` with its family's two sets, its program name, its own
 version and its own package name, so `--version` and `serverInfo.version` are the server
 package's. `StdioServer` and `StreamableHttpServer` constructed without a version
 answer this package's version; the ones `@mcp-abap-adt/core` and `http` export answer

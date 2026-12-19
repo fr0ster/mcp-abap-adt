@@ -147,6 +147,12 @@ function parseOwnPrompt(text: string): OwnPrompt | 'plain' | { faults: readonly 
 - [ ] Failing tests: a stored prompt is listed and got beside ours on stdio and HTTP (global ones only there); its text states the goal, the switch, the guides and the values given; `prompts/list_changed` on storing and discarding; each fault of the frontmatter (an unknown key, a malformed value, an unknown profile or guide, a taken name) at the write, and at start in the one message; a plain text and any text below a frontmatter (ABAP with `<fs>`, a tag) are stored without a word, reach the model as written inside `<goal>` and stop no start; a frontmatter with a name alone is listed; another family's prompt is neither listed nor a fault; discarding the guide or profile a stored prompt names is refused and names the prompt.
 - [ ] Implement; commit.
 
+### Task 9c: The use cases of own work
+After both lines are merged. **Files:** create `guides/src/useCases/own.ts`; `types.ts` (`group` takes `'every'`), `makeProfiles.ts`, the generated prompts, tests.
+
+- [ ] Failing tests: the four (a script, a prompt, a guide, a profile; a new one and a changed one) are listed as prompts under every profile and `tiny`, with no `<profile>` section; the build fails where a profile lacks a tool they call that its set serves; each text states its format, and a document written by the example in it passes the judgement of tasks 7 and 9b; format words have one source with the refusals; no tool they call is served, the prompt is not listed.
+- [ ] Implement; commit.
+
 ### Task 10: Every walk offline
 **Files:** create `guides/src/__tests__/walks.test.ts`.
 - [ ] From the use-case data: each call is served under its profile, its arguments fit the registered schema; a script's call is checked against the script's tools. Core and compact, `rw`, and under `ro` the reading ones. Commit.

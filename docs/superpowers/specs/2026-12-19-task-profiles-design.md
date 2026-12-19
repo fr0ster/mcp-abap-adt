@@ -64,7 +64,15 @@ a use case nor a guide is something to choose.
 - **workaround:** what ADT does not offer, done by a script or a driver class; releasing a lock is one. Its own design
   comes later; the present workaround page and its library scripts stay.
 
-**One description each, as data:** its name, its group, the goal in a user's words with the variants it covers (create and
+- **under every profile (4)** (owner: writing these is a use case too): write a script; write a prompt; write a guide; write a
+  profile. Each covers a new one and a change of a stored one. A user's own use case is a goal with its parameters, profile and
+  guides, which is what a prompt holds: it is stored as one. Their tools (`WriteScript`, `WriteResource`, `FindTool`,
+  `FindGuide`, the resource reads, the script run) stand in every profile and in `tiny`, so they name no profile: their prompts
+  are listed under every one and ask for no switch. The build checks that each profile holds the tools they call, where the set
+  serves them. Such a prompt states the format it asks for (the keys, an example), from the same source as the refusal of a
+  faulty one, so the model needs no guide for it; a script's keeps to the scripts guide, which stays.
+
+**One description each, as data:** its name, its group or that it fits every one, the goal in a user's words with the variants it covers (create and
 change, one object or a package), the parameters its prompt takes (the object, the package, the request, …), and the calls that reach it on core and on compact, each with example arguments. A
 call made by a script is marked so. Nothing else lists a profile's tools.
 

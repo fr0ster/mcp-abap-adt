@@ -80,6 +80,8 @@ const remove: CompactHandler = defineTool(
 ).call;
 
 export const compactWriteRouterMap: CompactRouterMap = {
+  ENHANCEMENT_IMPLEMENTATION: {},
+  ENHANCEMENT_SPOT: {},
   PACKAGE: {
     create,
     update,

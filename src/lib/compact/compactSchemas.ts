@@ -61,6 +61,7 @@ import { FEED_PAGE_MAX } from '../strategies/feedPages';
 import { compactSystemOutputSchema } from '../structuredAnswers/compact';
 import { byVariant } from '../variantDefinition';
 import { exampleCodes, type Left, leftOf, listed, when } from './memberTexts';
+import { isEnhancementHost } from './readParts';
 
 /**
  * A compact tool's `object_type`: the members it routes on its variant (a
@@ -520,7 +521,23 @@ const GET_PROPERTIES = {
   class_name: z.string().optional().describe('Class name.'),
   interface_name: z.string().optional().describe('Interface name.'),
   program_name: z.string().optional().describe('Program name.'),
+  program: z
+    .string()
+    .trim()
+    .min(1)
+    .optional()
+    .describe(
+      'Main program for INCLUDE enhancement bindings; omit to use the context SAP provides.',
+    ),
   include_name: z.string().optional().describe('Include name.'),
+  enhancement_name: z
+    .string()
+    .optional()
+    .describe('Name of the source-code plug-in implementation.'),
+  enhancement_spot: z
+    .string()
+    .optional()
+    .describe('Name of the enhancement spot.'),
   type_group_name: z
     .string()
     .optional()
@@ -652,9 +669,11 @@ export const COMPACT_MAIN_PROGRAMS = {
 function readPartFor(
   mainPrograms: readonly ReadMember[],
   draftTypes: readonly ReadMember[],
+  enhancementHosts: readonly ReadMember[],
   scoped?: { readonly names: boolean; readonly codes: boolean },
 ) {
-  const extra: ('main_programs' | 'draft')[] = [
+  const extra = [
+    ...(enhancementHosts.length > 0 ? (['enhancements'] as const) : []),
     ...(mainPrograms.length > 0 ? (['main_programs'] as const) : []),
     ...(draftTypes.length > 0 ? (['draft'] as const) : []),
   ];
@@ -683,6 +702,11 @@ function readPartFor(
     );
   }
   const words = [
+    ...(enhancementHosts.length > 0
+      ? [
+          `enhancements (${enhancementHosts.join(', ')}): active plug-in bindings; supports multiple hosts and nested includes.`,
+        ]
+      : []),
     ...(mainPrograms.length > 0
       ? [
           `main_programs (${mainPrograms.join(', ')}): the include's main programs.`,
@@ -755,7 +779,7 @@ export const COMPACT_READ_TAKES = takesOf<
     LOCAL_DEFINITIONS: ['class_name', 'version'],
     LOCAL_MACROS: ['class_name', 'version'],
     PROGRAM: ['program_name', 'version'],
-    INCLUDE: ['include_name', 'version'],
+    INCLUDE: ['include_name', 'program', 'version'],
     TYPE_GROUP: ['type_group_name', 'version'],
     INTERFACE: ['interface_name', 'version'],
     FUNCTION_GROUP: ['function_group_name', 'version'],
@@ -770,6 +794,8 @@ export const COMPACT_READ_TAKES = takesOf<
     PROGRAM_TEXT_ELEMENTS: ['program_name', 'version'],
     FUNCTION_GROUP_TEXT_ELEMENTS: ['function_group_name', 'version'],
     CLASS_TEXT_ELEMENTS: ['class_name', 'version'],
+    ENHANCEMENT_IMPLEMENTATION: ['enhancement_name'],
+    ENHANCEMENT_SPOT: ['enhancement_spot'],
   },
 });
 
@@ -815,6 +841,41 @@ function getParts<const M extends readonly ReadMember[]>(
   };
 }
 
+/** The shared enhancement reads, with the batch hosts limited by the same
+ * access decision as the single object_type. */
+function enhancementFieldsOf(members: readonly ReadMember[]) {
+  const hosts = members.filter(isEnhancementHost);
+  return {
+    objects: z
+      .array(
+        z.object({
+          object_name: z.string().trim().min(1),
+          object_type: z.enum(hosts),
+        }),
+      )
+      .min(1)
+      .optional()
+      .describe(
+        'Enhancement hosts (part enhancements), used instead of a single object.',
+      ),
+    include_nested: z
+      .boolean()
+      .optional()
+      .describe(
+        'With part enhancements, also read nested program or function group includes.',
+      ),
+    max_includes: z
+      .number()
+      .int()
+      .optional()
+      .describe('Limit the nested enhancement includes to read.'),
+    detailed: z
+      .boolean()
+      .optional()
+      .describe('Include the full Core enhancement fields, including source.'),
+  };
+}
+
 /**
  * HandlerGet's schema when the deny list leaves it names (`members`): it
  * takes `object_type`. The definition's own schema is this one.
@@ -838,9 +899,11 @@ export function compactGetSchemaWithNamesFor<
     ...offeredProperties,
     background: properties.background,
     object_type: properties.object_type,
+    ...enhancementFieldsOf(members),
     part: readPartFor(
       mainPrograms,
       draftTypes,
+      members.filter(isEnhancementHost),
       allowUnnamed
         ? undefined
         : { names: members.length > 0, codes: codes?.length !== 0 },
@@ -872,6 +935,7 @@ export function compactGetSchemaWithoutNamesFor(
     part: readPartFor(
       mainPrograms,
       draftTypes,
+      [],
       allowUnnamed ? undefined : { names: false, codes: codes?.length !== 0 },
     ),
     ...codeArgument,

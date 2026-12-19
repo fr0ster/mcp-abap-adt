@@ -17,6 +17,7 @@ set, onprem an ECC or S/4HANA system, cloud SAP BTP ABAP Cloud. What is **new in
 - **Source code in parts** (**new in 25.0.0**): an object's size without its text (`part: "size"`), its outline by element kind or element with each piece's interface (`GetObjectOutline` `view`), and one element at a time (`GetSourcePart`). Compact reads them with `HandlerGetPartial` (**new in 26.0.0**): the structure, browsed, and selected code — [Source Parts](docs/user-guide/SOURCE_PARTS.md).
 - **ABAP keyword documentation** (**new in 25.0.0**): the connected system's own documentation, a page for a word or a topic a link names — `GetAbapKeywordDocumentation`, compact `HandlerSystem` `keyword_documentation`.
 - **Versions and diffs**: list an object's versions, read an old version, compare two — [Common tools](docs/user-guide/AVAILABLE_TOOLS.md#high-level-common).
+- **Enhancement analysis**: Compact reads active bindings, named implementation source and BAdI spot metadata. See [Enhancements in Compact](docs/user-guide/HANDLERS_MANAGEMENT.md#enhancements-in-compact).
 - **Draft detection**: see whether an object holds an unactivated change, and whose — `GetObjectDraft` (compact `HandlerGet` `part: 'draft'`), [Access restrictions](docs/user-guide/ACCESS_RESTRICTIONS.md#getobjectdraft-and-handlerget-part-draft).
 
 **Develop and change**

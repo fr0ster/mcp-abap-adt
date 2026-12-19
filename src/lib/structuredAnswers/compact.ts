@@ -4,11 +4,13 @@ import type { CompactObjectType } from '../compact/compactObjectTypes';
 import {
   COMPACT_METADATA_MEMBERS,
   COMPACT_SIZE_MEMBERS,
+  isEnhancementHost,
 } from '../compact/readParts';
 import { isSourceless } from '../compact/sourceless';
 import type { ToolArgs } from '../handlers/interfaces';
 import { isJsonObject } from '../json';
 import type { ToolResultLike } from '../toolResult';
+import { EnhancementTerseTextArm } from './enhancementBindings';
 import {
   NodeStructureSchema,
   PackageContentsSchema,
@@ -16,7 +18,7 @@ import {
   WhereUsedSchema,
 } from './listings';
 import { GetObjectOutlineSchema } from './outlines';
-import { answerEnvelope } from './schemas';
+import { answerEnvelope, ErrorArm, RawResponsesArm } from './schemas';
 import { GetClassSchema, GetSourcePartSchema, GetTableSchema } from './sources';
 
 /** Each operation is the actual dispatch route, not the returned ADT type. */
@@ -63,6 +65,7 @@ type SourcePartName = (typeof SOURCE_PARTS)[number];
 export function structuredGetRoute(member: string | undefined, part: string) {
   return (
     part === 'node_structure' ||
+    (part === 'enhancements' && isEnhancementHost(member)) ||
     (member === 'PACKAGE' && part === 'contents') ||
     ((member === 'TABLE' || member === 'CLASS') &&
       SOURCE_PARTS.some((sourcePart) => sourcePart === part))
@@ -118,12 +121,33 @@ export function compactGetOutputSchema(
           PackageContentsSchema.shape.answer.options,
         ),
       );
+    if (isEnhancementHost(member)) {
+      const operation = getOperation(member, 'enhancements');
+      arms.push(
+        ...operationArms(operation, [
+          EnhancementTerseTextArm,
+          RawResponsesArm.extend({ detail: z.literal('raw') }),
+          ErrorArm,
+        ]),
+        unstructured(operation),
+      );
+    }
     if (member === 'SERVICE_BINDING')
       arms.push(unstructured(getOperation(member, 'urls')));
     if (mainPrograms.includes(member))
       arms.push(unstructured(getOperation(member, 'main_programs')));
     if (draftTypes.includes(member))
       arms.push(unstructured(getOperation(member, 'draft')));
+  }
+  if (members.some(isEnhancementHost)) {
+    arms.push(
+      ...operationArms('enhancements', [
+        EnhancementTerseTextArm,
+        RawResponsesArm.extend({ detail: z.literal('raw') }),
+        ErrorArm,
+      ]),
+      unstructured('enhancements'),
+    );
   }
   if (codes.length > 0) {
     const [listing, raw, error] = NodeStructureSchema.shape.answer.options;

@@ -1,9 +1,18 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { format } from 'node:util';
+import {
+  TOOL_DEFINITION as compactGet,
+  handleHandlerGet,
+} from '../../../compact-readonly-entries/src/handlers/handleHandlerGet';
 import { handleGetEnhancementImpl } from '../../handlers/enhancement/readonly/handleGetEnhancementImpl';
 import { handleGetEnhancementSpot } from '../../handlers/enhancement/readonly/handleGetEnhancementSpot';
+import { handleGetEnhancements } from '../../handlers/enhancement/readonly/handleGetEnhancements';
+import { PROJECTION_VARIANTS } from '../../lib/adtProjections';
+import { compactGetSchemaFor } from '../../lib/compact/compactSchemas';
+import { schemaOn } from '../../lib/handlers';
 import { assertMatchObject } from '../helpers/assertions';
+import { checkedAnswer } from './structuredAnswers/checkAnswer';
 
 // The process declares its system type, as every launcher requires: the ADT
 // client is the declared variant's (`variantOf`), never a default.
@@ -445,5 +454,249 @@ describe('GetEnhancementImpl', () => {
     assert.equal(r.isError, true);
     assert.equal(JSON.parse(text(r)).status, 401);
     assert.equal(connection.calls.length, 1);
+  });
+});
+
+const bindingsXml = `<enh:enhancements xmlns:enh="http://www.sap.com/adt/abapsource/enhancements" xmlns:adtcore="http://www.sap.com/adt/core">
+  <enh:enhancementImplementations adtcore:name="ZIMPL" adtcore:type="ENHO/XHH">
+    <enh:elements><enh:sourceCodePlugin enh:id="24 " enh:full_name="SAVE_29" enh:uri="/source/impl#start=349,0" enh:mode="dynamic" enh:replacing="false">
+      <enh:source>RU5IQU5DRU1FTlQ=</enh:source>
+      <enh:option><enh:sourceCodePluginOption><enh:position adtcore:uri="/source/include#start=1918,0"/></enh:sourceCodePluginOption></enh:option>
+    </enh:sourceCodePlugin></enh:elements>
+    <enh:switch enh:state="off"><enh:ref adtcore:name="ZSWITCH"/></enh:switch>
+  </enh:enhancementImplementations>
+</enh:enhancements>`;
+
+describe('Compact enhancement bindings', () => {
+  it('uses the same ADT requests as Core and returns exact anchors', async () => {
+    const answerInclude = () =>
+      connectionAnswering([
+        [/enhancements\/elements/, { status: 200, data: bindingsXml }],
+        [
+          /programs\/includes\/zinc/,
+          {
+            status: 200,
+            data: '<include:abapInclude><include:contextRef adtcore:uri="/sap/bc/adt/programs/programs/zmain"/></include:abapInclude>',
+          },
+        ],
+      ]);
+    const connection = answerInclude();
+    const coreConnection = answerInclude();
+    const core = await handleGetEnhancements(ctx(coreConnection), {
+      object_type: 'include',
+      object_name: 'ZINC',
+      detail: 'full',
+    });
+    assert.equal(core.isError, false);
+    assertMatchObject(JSON.parse(text(core)), {
+      object_name: 'ZINC',
+      object_type: 'include',
+      enhancements: [{ name: 'ZIMPL', type: 'ENHO/XHH' }],
+    });
+    const args = schemaOn(compactGet, 'onprem').parse({
+      part: 'enhancements',
+      object_type: 'INCLUDE',
+      include_name: 'zinc',
+    });
+    const result = await handleHandlerGet(ctx(connection), args);
+    assert.equal(result.isError, false);
+    assert.equal(connection.calls.length, 2);
+    assert.deepEqual(connection.calls, coreConnection.calls);
+    const output = compactGet.variants[PROJECTION_VARIANTS[0]].outputSchema;
+    assert.ok(output);
+    await checkedAnswer(output, result);
+    const request = new URL(
+      connection.calls[1]?.url ?? '',
+      'https://example.test',
+    );
+    assert.match(request.searchParams.get('context') ?? '', /zmain/i);
+    assert.deepEqual(result.structuredContent, {
+      answer: {
+        operation: 'INCLUDE.enhancements',
+        kind: 'answer',
+        detail: 'terse',
+        data: { text: text(result) },
+      },
+    });
+    assert.deepEqual(JSON.parse(text(result)), {
+      object_name: 'ZINC',
+      object_type: 'include',
+      context: '/sap/bc/adt/programs/programs/zmain',
+      implementations: [
+        {
+          name: 'ZIMPL',
+          type: 'ENHO/XHH',
+          switch: { name: 'ZSWITCH', state: 'off' },
+          anchors: [
+            {
+              id: '24',
+              full_name: 'SAVE_29',
+              source_uri: '/source/impl#start=349,0',
+              position_uri: '/source/include#start=1918,0',
+              mode: 'dynamic',
+              replacing: false,
+            },
+          ],
+        },
+      ],
+    });
+  });
+
+  it('accepts explicit context and reports missing context without an enhancement read', async () => {
+    const connection = connectionAnswering([
+      [/enhancements\/elements/, { status: 200, data: '<enh:enhancements/>' }],
+      [
+        /programs\/includes\/zinc/,
+        { status: 200, data: '<include:abapInclude/>' },
+      ],
+    ]);
+    const schema = schemaOn(compactGet, 'onprem');
+    const input = {
+      part: 'enhancements',
+      object_type: 'INCLUDE',
+      object_name: 'ZINC',
+    };
+    const missing = await handleHandlerGet(
+      ctx(connection),
+      schema.parse(input),
+    );
+    assert.equal(missing.isError, true);
+    assert.equal(connection.calls.length, 1);
+    const result = await handleHandlerGet(
+      ctx(connection),
+      schema.parse({ ...input, program: 'ZMAIN' }),
+    );
+    assert.equal(result.isError, false);
+    assert.equal(connection.calls.length, 3);
+    assert.equal(
+      schema.safeParse({ ...input, object_type: 'TABLE' }).success,
+      false,
+    );
+  });
+
+  it('reads a program in one request and preserves SAP errors', async () => {
+    const schema = schemaOn(compactGet, 'onprem');
+    const args = schema.parse({
+      part: 'enhancements',
+      object_type: 'PROGRAM',
+      program_name: 'ZMAIN',
+    });
+    const connection = connectionAnswering([
+      [
+        /programs\/programs\/zmain\/source\/main\/enhancements\/elements/,
+        { status: 403, data: '' },
+      ],
+    ]);
+    const result = await handleHandlerGet(ctx(connection), args);
+    assert.equal(result.isError, true);
+    assert.equal(connection.calls.length, 1);
+    assert.equal(JSON.parse(text(result)).status, 403);
+  });
+
+  it('reads bindings for class and function group hosts', async () => {
+    const schema = schemaOn(compactGet, 'onprem');
+    for (const object_type of ['CLASS', 'FUNCTION_GROUP'] as const) {
+      const connection = connectionAnswering([
+        [/enhancements\/elements/, { status: 200, data: bindingsXml }],
+      ]);
+      const result = await handleHandlerGet(
+        ctx(connection),
+        schema.parse({
+          part: 'enhancements',
+          object_type,
+          object_name: 'ZHOST',
+        }),
+      );
+      assert.equal(result.isError, false, text(result));
+      assert.equal(connection.calls.length, 1);
+      assertMatchObject(result.structuredContent, {
+        answer: { operation: `${object_type}.enhancements`, kind: 'answer' },
+      });
+    }
+  });
+
+  it('lists hosts through the Core read and limits typed lists under access narrowing', async () => {
+    const schema = schemaOn(compactGet, 'onprem');
+    const args = {
+      part: 'enhancements',
+      objects: [{ object_type: 'CLASS', object_name: 'ZHOST' }],
+      detail: 'full',
+    };
+    const connection = connectionAnswering([
+      [/enhancements\/elements/, { status: 200, data: bindingsXml }],
+    ]);
+    const result = await handleHandlerGet(ctx(connection), schema.parse(args));
+    assert.equal(result.isError, false, text(result));
+    assert.match(text(result), /ZIMPL/);
+    assertMatchObject(result.structuredContent, {
+      answer: { operation: 'enhancements' },
+    });
+    const classOnly = compactGetSchemaFor(['CLASS']);
+    assert.equal(classOnly.safeParse(args).success, true);
+    assert.equal(
+      classOnly.safeParse({
+        ...args,
+        objects: [{ object_type: 'PROGRAM', object_name: 'ZPROG' }],
+      }).success,
+      false,
+    );
+  });
+
+  it('uses the same terse text for a list of hosts even with detailed enabled', async () => {
+    const connection = connectionAnswering([
+      [/enhancements\/elements/, { status: 200, data: bindingsXml }],
+    ]);
+    const args = schemaOn(compactGet, PROJECTION_VARIANTS[0]).parse({
+      part: 'enhancements',
+      objects: [{ object_type: 'CLASS', object_name: 'ZHOST' }],
+      detailed: true,
+      detail: 'terse',
+    });
+    const result = await handleHandlerGet(ctx(connection), args);
+    assert.equal(result.isError, false, text(result));
+    assert.match(text(result), /ZIMPL/);
+    assert.doesNotMatch(text(result), /RU5IQU5DRU1FTlQ=/);
+    const output = compactGet.variants[PROJECTION_VARIANTS[0]].outputSchema;
+    assert.ok(output);
+    await checkedAnswer(output, result);
+    assert.deepEqual(result.structuredContent, {
+      answer: {
+        operation: 'enhancements',
+        kind: 'answer',
+        detail: 'terse',
+        data: { text: text(result) },
+      },
+    });
+  });
+
+  it('reads named source and spot metadata through the Core endpoints', async () => {
+    const schema = schemaOn(compactGet, 'onprem');
+    const connection = connectionAnswering([
+      [
+        /enhancements\/enhoxhh\/zimpl\/source\/main/,
+        { status: 200, data: 'ENHANCEMENT 1 ZIMPL.' },
+      ],
+      [/enhancements\/enhsxsb\//, { status: 200, data: BADI_SPOT_XML }],
+    ]);
+    const impl = await handleHandlerGet(
+      ctx(connection),
+      schema.parse({
+        object_type: 'ENHANCEMENT_IMPLEMENTATION',
+        enhancement_name: 'ZIMPL',
+      }),
+    );
+    assert.equal(impl.isError, false);
+    assert.equal(json(impl).source_code, 'ENHANCEMENT 1 ZIMPL.');
+    const spot = await handleHandlerGet(
+      ctx(connection),
+      schema.parse({
+        object_type: 'ENHANCEMENT_SPOT',
+        part: 'metadata',
+        enhancement_spot: 'SADT_REST_RFC_APPLICATION',
+      }),
+    );
+    assert.equal(spot.isError, false);
+    assert.equal(json(spot).metadata.type, 'ENHS/XSB');
+    assert.equal(connection.calls.length, 2);
   });
 });

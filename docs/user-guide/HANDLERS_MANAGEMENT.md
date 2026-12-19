@@ -107,7 +107,7 @@ in the compact ones — and declares an optional `state_handle` argument on ever
    - `HandlerServiceBindingListTypes`, `HandlerServiceBindingValidate`
    - `HandlerTransportCreate`, `HandlerTransportSortAndCompress`, `HandlerTransportMoveObjects`
    - `HandlerCreate`
-   - `HandlerGet`
+   - `HandlerGet` — includes `part: "enhancements"` for the active enhancement bindings of a program or include.
    - `HandlerGetPartial` — a structure summary, filtered or paged index, and selected source elements. See [Source Parts](SOURCE_PARTS.md).
    - `HandlerSystem` — the system-wide reads by `action`: `search_source`, `search_object`, `where_used`, `package_tree`, `transports`, `atc_findings`, `atc_results`, `atc_result`, `keyword_documentation`, each one full tool's call (`SearchSource`, `SearchObject`, `GetWhereUsed`, `GetPackageTree`, `ListTransports`, `GetATCFindings`, `ListATCResults`, `GetATCResult`, `GetAbapKeywordDocumentation`) with its arguments
    - `HandlerGetData` (a data tool: served only with `--enable-data-tools`)
@@ -519,3 +519,26 @@ class RoleAwareDedup implements IReadOnlyDedupStrategy {
 ```
 
 The launcher passes no strategy: one tool per operation comes from the same-name rule alone.
+
+### Enhancements in Compact
+
+Use `HandlerGet` with `part: "enhancements"` for one active program, include,
+class or function group. Give the object type and its name, or give `objects`
+with the type and name of each host. Use `include_nested: true` to read the
+enhancements of a program's or function group's includes, and `max_includes`
+to limit the walk. An include uses SAP's main-program context unless `program`
+supplies an explicit override.
+
+A single host at the default detail returns the implementation names, anchor
+IDs, switch states and URIs supplied by SAP. `source_uri` points into the
+implementation and `position_uri` points into the enhanced object. Use
+`detail: "full"` for the Core result including the implementation source, or
+`detail: "raw"` for the underlying ADT replies. Nested and multi-object calls
+also use the Core read and formatting path. At terse detail the structured
+answer carries the same text in `answer.data.text`. An explicit `detail`
+selects the result format. Without it, `detailed: true` selects full detail.
+
+Use `object_type: "ENHANCEMENT_IMPLEMENTATION"`, `enhancement_name` and
+`part: "source"` to read a source-code plug-in by name. Use
+`object_type: "ENHANCEMENT_SPOT"`, `enhancement_spot` and `part: "metadata"`
+to read an enhancement spot and its BAdI definitions, when SAP exposes them.

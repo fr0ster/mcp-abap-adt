@@ -22,6 +22,7 @@ export const COMPACT_METADATA_MEMBERS = [
   'BEHAVIOR_IMPLEMENTATION',
   'METADATA_EXTENSION',
   'TRANSPORT',
+  'ENHANCEMENT_SPOT',
 ] as const satisfies readonly CompactObjectType[];
 export const COMPACT_SIZE_MEMBERS = [
   'CLASS',
@@ -41,3 +42,17 @@ export const COMPACT_SIZE_MEMBERS = [
   'TABLE',
   'STRUCTURE',
 ] as const satisfies readonly CompactObjectType[];
+
+/** Objects whose enhancement bindings HandlerGet can read. */
+export const COMPACT_ENHANCEMENT_HOSTS = [
+  'PROGRAM',
+  'INCLUDE',
+  'CLASS',
+  'FUNCTION_GROUP',
+] as const satisfies readonly CompactObjectType[];
+
+export function isEnhancementHost(
+  type: string | undefined,
+): type is (typeof COMPACT_ENHANCEMENT_HOSTS)[number] {
+  return COMPACT_ENHANCEMENT_HOSTS.some((host) => host === type);
+}

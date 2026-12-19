@@ -17,7 +17,11 @@ import {
   dispatchCompact,
 } from '@mcp-abap-adt/lib/compact-shared';
 import type { ToolResultLike } from '@mcp-abap-adt/lib/handlers';
-import { defineTool, type ToolArgs } from '@mcp-abap-adt/lib/handlers';
+import {
+  defineTool,
+  type HandlerContext,
+  type ToolArgs,
+} from '@mcp-abap-adt/lib/handlers';
 import {
   handleGetBehaviorDefinition,
   handleGetBehaviorImplementation,
@@ -26,6 +30,8 @@ import {
   handleGetDataElement,
   handleGetDdl,
   handleGetDomain,
+  handleGetEnhancementImpl,
+  handleGetEnhancementSpot,
   handleGetFunctionGroup,
   handleGetFunctionModule,
   handleGetIncludePart,
@@ -70,6 +76,23 @@ export function textElementsArgsOf(
   };
 }
 
+const implementation = defineTool(
+  D.GetEnhancementImpl,
+  handleGetEnhancementImpl,
+);
+const spot = defineTool(D.GetEnhancementSpot, handleGetEnhancementSpot);
+
+export function implementationArgsOf(args: ToolArgs): ToolArgs {
+  return {
+    enhancement_name: args.enhancement_name ?? args.object_name,
+    enhancement_spot: 'enhoxhh',
+  };
+}
+
+export function spotArgsOf(args: ToolArgs): ToolArgs {
+  return { enhancement_spot: args.enhancement_spot ?? args.object_name };
+}
+
 /** Each read route: its target tool's entry, its definition and its call. */
 const route = {
   PACKAGE: defineTool(D.GetPackage, handleGetPackage),
@@ -108,6 +131,16 @@ const route = {
   TYPE_GROUP: defineTool(D.GetTypeGroup, handleGetTypeGroupPart),
   INTERFACE: defineTool(D.GetInterface, handleGetInterface),
   FUNCTION_GROUP: defineTool(D.GetFunctionGroup, handleGetFunctionGroup),
+  ENHANCEMENT_IMPLEMENTATION: {
+    toolDefinition: implementation.toolDefinition,
+    call: (context: HandlerContext, args: ToolArgs) =>
+      implementation.call(context, implementationArgsOf(args)),
+  },
+  ENHANCEMENT_SPOT: {
+    toolDefinition: spot.toolDefinition,
+    call: (context: HandlerContext, args: ToolArgs) =>
+      spot.call(context, spotArgsOf(args)),
+  },
   FUNCTION_MODULE: defineTool(D.GetFunctionModule, handleGetFunctionModule),
   BEHAVIOR_DEFINITION: defineTool(
     D.GetBehaviorDefinition,
@@ -230,6 +263,8 @@ export const compactSourceEntries = {
   TYPE_GROUP: typeGroupPartRoute('source'),
   INTERFACE: route.INTERFACE,
   FUNCTION_GROUP: route.FUNCTION_GROUP,
+  ENHANCEMENT_IMPLEMENTATION: route.ENHANCEMENT_IMPLEMENTATION,
+  ENHANCEMENT_SPOT: route.ENHANCEMENT_SPOT,
   FUNCTION_MODULE: route.FUNCTION_MODULE,
   BEHAVIOR_DEFINITION: route.BEHAVIOR_DEFINITION,
   BEHAVIOR_IMPLEMENTATION: route.BEHAVIOR_IMPLEMENTATION,
@@ -264,6 +299,8 @@ export const compactSourceRoutes = {
   TYPE_GROUP: route.TYPE_GROUP.call,
   INTERFACE: route.INTERFACE.call,
   FUNCTION_GROUP: route.FUNCTION_GROUP.call,
+  ENHANCEMENT_IMPLEMENTATION: route.ENHANCEMENT_IMPLEMENTATION.call,
+  ENHANCEMENT_SPOT: route.ENHANCEMENT_SPOT.call,
   FUNCTION_MODULE: route.FUNCTION_MODULE.call,
   BEHAVIOR_DEFINITION: route.BEHAVIOR_DEFINITION.call,
   BEHAVIOR_IMPLEMENTATION: route.BEHAVIOR_IMPLEMENTATION.call,
@@ -318,6 +355,8 @@ export const compactReadRouterMap: ReadonlyRouterMap = frozenRouterMap({
   TYPE_GROUP: { get: compactSourceEntries.TYPE_GROUP.call },
   INTERFACE: { get: compactSourceEntries.INTERFACE.call },
   FUNCTION_GROUP: { get: compactSourceEntries.FUNCTION_GROUP.call },
+  ENHANCEMENT_IMPLEMENTATION: { get: route.ENHANCEMENT_IMPLEMENTATION.call },
+  ENHANCEMENT_SPOT: { get: route.ENHANCEMENT_SPOT.call },
   FUNCTION_MODULE: { get: compactSourceEntries.FUNCTION_MODULE.call },
   BEHAVIOR_DEFINITION: { get: compactSourceEntries.BEHAVIOR_DEFINITION.call },
   BEHAVIOR_IMPLEMENTATION: {

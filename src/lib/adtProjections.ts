@@ -1154,6 +1154,8 @@ export const COMPACT_READ_ROUTES = {
   UNIT_TEST: { api: 'class', operation: 'unitTestResult' },
   CDS_UNIT_TEST: { api: 'class', operation: 'unitTestResult' },
   TRANSPORT: { api: 'request', operation: 'readObjects' },
+  ENHANCEMENT_IMPLEMENTATION: { api: 'enhancement', operation: 'read' },
+  ENHANCEMENT_SPOT: { api: 'enhancement', operation: 'readMetadata' },
   TABLE_SETTINGS: { api: 'tableSettings', operation: 'readMetadata' },
   PROGRAM_TEXT_ELEMENTS: { api: 'textElements', operation: 'read' },
   FUNCTION_GROUP_TEXT_ELEMENTS: { api: 'textElements', operation: 'read' },
@@ -1191,6 +1193,8 @@ const READ_ONPREM = [
   'PROGRAM_TEXT_ELEMENTS',
   'FUNCTION_GROUP_TEXT_ELEMENTS',
   'CLASS_TEXT_ELEMENTS',
+  'ENHANCEMENT_IMPLEMENTATION',
+  'ENHANCEMENT_SPOT',
 ] as const;
 
 /** HandlerGet's `object_type`: a program and an include are read on both variants. */

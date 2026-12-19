@@ -11,6 +11,7 @@ import {
   compactGetParts,
   compactGetSchemaWithNamesFor,
   HANDLER_GET_DRAFT_TYPES,
+  isEnhancementHost,
   routedListing,
   subResourceRefusal,
   supported,
@@ -34,6 +35,8 @@ import {
 import {
   handleGetActivationResults,
   handleGetActivationStatus,
+  handleGetEnhancementBindings,
+  handleGetEnhancements,
   handleGetNodeStructureOnce,
   handleGetObjectStructure,
   handleGetVirtualFolders,
@@ -190,6 +193,104 @@ type HandlerGetArgs = Omit<HandlerGetGiven, 'object_type'> & {
   object_type?: CompactObjectType | undefined;
 };
 
+const ENHANCEMENT_NAME_FIELDS = {
+  PROGRAM: 'program_name',
+  INCLUDE: 'include_name',
+  CLASS: 'class_name',
+  FUNCTION_GROUP: 'function_group_name',
+} as const;
+
+function enhancementReadOf(args: HandlerGetArgs) {
+  const type = args.object_type;
+  if (args.version !== undefined && args.version !== 'active') {
+    return {
+      ok: false,
+      refusal: 'enhancements are read at their active version',
+      path: 'version',
+    } as const;
+  }
+  if (args.objects !== undefined) {
+    if (
+      type !== undefined ||
+      args.object_name !== undefined ||
+      Object.values(ENHANCEMENT_NAME_FIELDS).some(
+        (field) => args[field] !== undefined,
+      )
+    ) {
+      return {
+        ok: false,
+        refusal: 'Give objects or name one enhancement host, not both',
+        path: 'objects',
+      } as const;
+    }
+    return { ok: true, input: { objects: args.objects } } as const;
+  }
+  if (!isEnhancementHost(type)) {
+    return {
+      ok: false,
+      refusal:
+        'enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects',
+      path: 'object_type',
+    } as const;
+  }
+  const nameField = ENHANCEMENT_NAME_FIELDS[type];
+  const typedName = args[nameField]?.trim().toUpperCase();
+  const genericName = args.object_name?.trim().toUpperCase();
+  const name = typedName || genericName;
+  if (!name || (typedName && genericName && typedName !== genericName)) {
+    return {
+      ok: false,
+      refusal: `Give the enhancement host as ${nameField} or object_name; both must name the same object`,
+      path: nameField,
+    } as const;
+  }
+  if (type !== 'INCLUDE' && args.program !== undefined) {
+    return {
+      ok: false,
+      refusal: 'program is only used for INCLUDE enhancement bindings',
+      path: 'program',
+    } as const;
+  }
+  return {
+    ok: true,
+    input: { object_type: type, object_name: name },
+  } as const;
+}
+
+async function readEnhancements(context: HandlerContext, args: HandlerGetArgs) {
+  const target = enhancementReadOf(args);
+  if (!target.ok) return return_error(new Error(target.refusal));
+  const { input } = target;
+  const detail = args.detail ?? (args.detailed === true ? 'full' : 'terse');
+  const result =
+    'object_type' in input &&
+    input.object_type !== undefined &&
+    args.include_nested !== true &&
+    detail === 'terse'
+      ? await handleGetEnhancementBindings(context, {
+          ...input,
+          program: args.program,
+        })
+      : await handleGetEnhancements(
+          context,
+          {
+            ...input,
+            program: args.program,
+            include_nested: args.include_nested,
+            max_includes: args.max_includes,
+            detailed: args.detailed,
+            detail,
+          },
+          true,
+        );
+  if (result.isError || detail !== 'terse') return result;
+  const text = result.content.map((part) => part.text).join('\n');
+  return {
+    ...result,
+    structuredContent: { answer: { kind: 'answer', detail, data: { text } } },
+  };
+}
+
 /** The source-parts reads' entries: each tool's, so its schema parses the call. */
 /** An address part's read: its target and the arguments it hands it, or the refusal. */
 type AddressRead =
@@ -325,10 +426,13 @@ export async function handleHandlerGet(
     args = { ...given, object_type: undefined };
   }
   const part = args.part ?? 'source';
+  const result = await dispatchHandlerGet(context, args, part);
   return compactAnswer(
-    await dispatchHandlerGet(context, args, part),
+    result,
     getOperation(args.object_type, part),
-    structuredGetRoute(args.object_type, part),
+    part === 'enhancements'
+      ? result.structuredContent?.answer !== undefined
+      : structuredGetRoute(args.object_type, part),
   );
 }
 
@@ -342,6 +446,8 @@ async function dispatchHandlerGet(
     case 'node_structure':
     case 'virtual_folders':
       return routeAddressPart(context, part, args);
+    case 'enhancements':
+      return readEnhancements(context, args);
     case 'activation_status':
       return handleGetActivationStatus(context, {
         run_id: args.run_id,
@@ -458,6 +564,11 @@ function handlerGetRules(variant: AbapSystemKind) {
       read = { ...given, object_type: undefined };
     }
     const part = read.part ?? 'source';
+    if (part === 'enhancements') {
+      const target = enhancementReadOf(read);
+      if (!target.ok) refuse(target.refusal, target.path);
+      return;
+    }
     if (
       part === 'object_structure' ||
       part === 'node_structure' ||

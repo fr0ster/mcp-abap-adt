@@ -311,7 +311,9 @@ function enhancementArgumentRefusal(
     args.objects?.some((host) => host.object_type === 'INCLUDE');
   const misplaced = [...ENHANCEMENT_HOST_OPTIONS, 'program' as const].find(
     (option) =>
+      // A `false` asks for nothing: a model that fills in defaults is not refused.
       args[option] !== undefined &&
+      args[option] !== false &&
       (part !== 'enhancements' ||
         (option === 'program' && !hasInclude) ||
         (option === 'max_includes' && args.include_nested !== true)),

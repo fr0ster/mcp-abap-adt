@@ -16,7 +16,7 @@ import {
   type AdtHeadersContext,
   withAdtHeaders,
 } from '../../../lib/adtHeaders/withAdtHeaders';
-import type { TableMainOf } from '../../../lib/adtProjections';
+import type { AdtCodes, TableMainOf } from '../../../lib/adtProjections';
 import {
   answerPayload,
   type FailureEntry,
@@ -1952,7 +1952,7 @@ async function resolvePaths(
 function includesParentOf(
   objectName: string,
   objectType: EnhancementPath['type'],
-): { parentType: 'FUGR/F' | 'PROG/P'; parentName: string } {
+): { parentType: AdtCodes<'FUGR/F' | 'PROG/P'>; parentName: string } {
   const upper = objectName.toUpperCase();
   const isGroup =
     objectType === 'function_group' ||

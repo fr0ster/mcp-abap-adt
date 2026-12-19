@@ -951,7 +951,6 @@ describe('Enhancement read arguments', () => {
       [{ detail: 'raw' }, 'detail'],
       [{ detail: 'full' }, 'detail'],
       [{ detail: 'medium' }, 'detail'],
-      [{ include_nested: false }, 'include_nested'],
       [{ include_nested: true }, 'include_nested'],
     ] as const) {
       it(`refuses ${field} for ${args.object_type}`, () => {
@@ -1020,8 +1019,8 @@ describe('Enhancement read arguments', () => {
   });
 
   const enhancementOptions = {
-    detailed: false,
-    include_nested: false,
+    detailed: true,
+    include_nested: true,
     max_includes: 0,
     objects: [{ object_type: 'PROGRAM', object_name: 'ZOTHER' }],
     program: 'ZMAIN',
@@ -1076,6 +1075,14 @@ describe('Enhancement read arguments', () => {
           ({ path }) => path[0] === option,
         );
         assert.match(issue?.message ?? '', /part enhancements/);
+      });
+    }
+    for (const option of ['detailed', 'include_nested']) {
+      it(`accepts ${option}: false on ${input.object_type} ${input.part}: it asks for nothing`, () => {
+        assert.equal(
+          schema.safeParse({ ...input, [option]: false }).success,
+          true,
+        );
       });
     }
   }

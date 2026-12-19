@@ -26,6 +26,7 @@ export type ServerRefusalCode =
   | 'script_runs_unavailable'
   | 'resource_store_unavailable'
   | 'resource_not_available'
+  | 'guide_not_available'
   | 'resource_kind_mismatch'
   | 'resource_kind_not_kept'
   | 'resource_content_invalid'
@@ -694,6 +695,8 @@ const WORDS: Readonly<Record<FixedCode, string>> = {
   resource_store_unavailable:
     'resource storage is unavailable or refused the operation',
   resource_not_available: 'no resource is available to you at this URI',
+  guide_not_available:
+    'no guide is available to you at this URI; FindGuide finds the URIs there are',
   resource_kind_mismatch: 'script_uri must name a resource of kind script',
   resource_scope_refused: RESOURCE_SCOPE_REFUSED_WORDS,
   script_owner_unknown: SCRIPT_OWNER_UNKNOWN_WORDS,

@@ -5,12 +5,15 @@
  * (`toolCards`) from the server's view; the server registers these three
  * tools once its other tools are registered and the view is built, so
  * each schema lists only what this server serves (the kinds, the use
- * cases, the pages, the facets). FindGuide and ReadGuide answer through
- * the resource port, as ListResources and ReadResource do on the same
- * pages.
+ * cases, the facets). FindGuide and ReadGuide answer through the resource
+ * port, as ListResources and ReadResource do on the same pages.
+ *
+ * Beside the providers' pages stand the user's own guides, kept as
+ * resources of kind `guide`: the store is asked at each call, under the
+ * call's session key, and nothing of it is kept.
  */
 import * as z from 'zod';
-import { ServerRefusal } from '../auth/serverRefusal.js';
+import { ServerRefusal, serverRefusalOf } from '../auth/serverRefusal.js';
 import { purpose, toolDescription } from '../description/index.js';
 import { BaseHandlerGroup } from '../handlers/base/BaseHandlerGroup.js';
 import {
@@ -19,6 +22,13 @@ import {
   type HandlerEntry,
 } from '../handlers/interfaces.js';
 import type { JsonObject } from '../json.js';
+import { readFrontmatter } from './frontmatter.js';
+import {
+  type ListedResource,
+  PROVIDER_SCOPE,
+  type ReadResourceRecord,
+  type ResourceTools,
+} from './port.js';
 import { matchesQuery } from './providers.js';
 
 export const FIND_GUIDE = 'FindGuide';
@@ -31,9 +41,6 @@ export const GUIDE_TOOL_NAMES: readonly string[] = [
   READ_GUIDE,
   FIND_TOOL,
 ];
-
-/** Where a tool's schema page lives (`kind` `tool`). */
-export const TOOL_PAGE_PREFIX = 'mcp-abap://guide/tool/';
 
 /** What a guide page is about. */
 export const GUIDE_KINDS = [
@@ -59,6 +66,11 @@ const KIND_WORDS: Readonly<Record<GuideKind, string>> = {
   scripts: 'how to work here: the index, the tool search, scripts first',
   tool: 'the arguments and the result of a tool only scripts call',
 };
+
+/** The kind an own guide is found and read with. */
+const OWN_KIND = 'own';
+
+const OWN_KIND_WORDS = "the user's own guides, kept as resources";
 
 /** One page a provider offers as guidance. */
 export interface GuidePage {
@@ -155,7 +167,7 @@ const PAGE_SHAPE = {
   kind: z
     .string()
     .describe(
-      'What the page is about: usecase, tools, workaround, library or scripts.',
+      "What the page is about: usecase, tools, workaround, library or scripts; own: the user's own guide.",
     ),
   group: z
     .string()
@@ -204,11 +216,63 @@ const CARD_SHAPE = {
     ),
 };
 
-/** FindGuide over `pages`. */
-function findGuide(pages: readonly GuidePage[]): HandlerEntry {
-  const kinds = GUIDE_KINDS.filter((kind) =>
+/**
+ * What the port reads at `uri`; `undefined` where nothing is available
+ * there. Its other refusals pass.
+ */
+async function readAt(
+  resources: ResourceTools,
+  uri: string,
+): Promise<ReadResourceRecord | undefined> {
+  try {
+    return await resources.read(uri);
+  } catch (error) {
+    if (serverRefusalOf(error)?.code === 'resource_not_available') {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+/** An own guide as `FindGuide` shows it. */
+interface OwnGuide {
+  readonly uri: string;
+  readonly name: string;
+  readonly description: string;
+}
+
+/**
+ * The own guides the caller reaches, by the name and the description of
+ * their frontmatter. One kept without them is left out, as is one discarded
+ * since it was listed.
+ */
+async function ownGuides(
+  resources: ResourceTools,
+  listed: readonly ListedResource[],
+): Promise<readonly OwnGuide[]> {
+  const guides: OwnGuide[] = [];
+  for (const { uri, kind, scope } of listed) {
+    if (kind !== 'guide' || scope === PROVIDER_SCOPE) continue;
+    const record = await readAt(resources, uri);
+    const read =
+      record === undefined ? undefined : readFrontmatter(record.text);
+    if (read === undefined || 'faults' in read) continue;
+    const { name, description } = read.keys;
+    if (typeof name !== 'string' || typeof description !== 'string') continue;
+    guides.push({ uri, name, description });
+  }
+  return guides;
+}
+
+/** FindGuide over `pages`, and over the own guides where `own`. */
+function findGuide(pages: readonly GuidePage[], own: boolean): HandlerEntry {
+  const pageKinds = GUIDE_KINDS.filter((kind) =>
     pages.some((page) => page.kind === kind),
   );
+  const kinds = [
+    ...pageKinds.map((kind) => ({ kind, words: KIND_WORDS[kind] })),
+    ...(own ? [{ kind: OWN_KIND, words: OWN_KIND_WORDS }] : []),
+  ];
   const useCases = pages
     .filter((page) => page.kind === 'usecase')
     .map((page) => {
@@ -217,15 +281,15 @@ function findGuide(pages: readonly GuidePage[]): HandlerEntry {
       );
       return tail;
     });
-  const kindEnum = enumOf(kinds);
+  const kindEnum = enumOf(kinds.map(({ kind }) => kind));
   const queryWords = [
-    'Words from the task, each matched in a page’s URI or description; every word must occur, case does not matter.',
+    `Words from the task, each matched in a page’s URI or description${own ? ', or in the name or description of an own guide' : ''}; every word must occur, case does not matter.`,
     'Examples: "impact", "debug", "explain report", "dump".',
     ...(useCases.length === 0
       ? []
       : [`Use cases on this server: ${useCases.join(', ')}.`]),
   ].join(' ');
-  const kindWords = `What to find: ${kinds.map((kind) => `${kind} (${KIND_WORDS[kind]})`).join('; ')}.`;
+  const kindWords = `What to find: ${kinds.map(({ kind, words }) => `${kind} (${words})`).join('; ')}.`;
   const inputSchema = z.object({
     query: z.string().optional().describe(queryWords),
     ...(kindEnum === undefined
@@ -245,80 +309,102 @@ function findGuide(pages: readonly GuidePage[]): HandlerEntry {
       outputSchema: z.object({
         matches: z
           .array(z.object(PAGE_SHAPE))
-          .describe('The pages found, in listing order.'),
+          .describe('The pages found, in listing order, own guides last.'),
       }),
     },
     async (context, args) => {
       // Through the port, as ListResources lists: a page it no longer
       // lists is not found.
-      const listed = await port(context).list(args.query);
+      const resources = port(context);
+      const listed = await resources.list();
       const kind: unknown = Reflect.get(args, 'kind');
       const matches = pages.filter(
         (page) =>
           (typeof kind !== 'string' || page.kind === kind) &&
-          listed.some((entry) => entry.uri === page.uri) &&
+          listed.some(
+            (entry) =>
+              entry.uri === page.uri && matchesQuery(entry, args.query),
+          ) &&
           matchesQuery(page, args.query),
       );
+      const guides =
+        own && (typeof kind !== 'string' || kind === OWN_KIND)
+          ? await ownGuides(resources, listed)
+          : [];
       return jsonAnswer({
-        matches: matches.map((page) => ({
-          uri: page.uri,
-          kind: page.kind,
-          ...(page.group === undefined ? {} : { group: page.group }),
-          title: page.title,
-          description:
-            listed.find((entry) => entry.uri === page.uri)?.description ??
-            page.description,
-        })),
+        matches: [
+          ...matches.map((page) => ({
+            uri: page.uri,
+            kind: page.kind,
+            ...(page.group === undefined ? {} : { group: page.group }),
+            title: page.title,
+            description:
+              listed.find((entry) => entry.uri === page.uri)?.description ??
+              page.description,
+          })),
+          ...guides
+            .filter(({ name, description }) =>
+              matchesQuery({ uri: name, description }, args.query),
+            )
+            .map(({ uri, name, description }) => ({
+              uri,
+              kind: OWN_KIND,
+              title: name,
+              description,
+            })),
+        ],
       });
     },
   );
 }
 
-/** ReadGuide over `pages`. */
+/**
+ * ReadGuide over `pages` and the own guides the caller reaches. `uri` is any
+ * text: an own guide is read as soon as it is kept, and one that names
+ * nothing is answered in words.
+ */
 function readGuide(pages: readonly GuidePage[]): HandlerEntry | undefined {
-  // The guide and catalog pages in the enum; the tool schema pages, which
-  // FindTool hands out in `schema_uri`, read by URI without growing the
-  // listing (owner, 2026-12-13).
-  const listedPages = pages.filter((page) => page.kind !== 'tool');
-  const uris = enumOf(listedPages.map((page) => page.uri));
-  if (uris === undefined) return undefined;
+  if (pages.every((page) => page.kind === 'tool')) return undefined;
   const toolPages = pages.some((page) => page.kind === 'tool');
-  const uriSchema = toolPages
-    ? z
-        .union([uris, z.string().startsWith(TOOL_PAGE_PREFIX)])
-        .describe(
-          `The page to read: a guide or a library catalog this server serves, or a tool's schema page (${TOOL_PAGE_PREFIX}<name>) that FindTool answers in schema_uri.`,
-        )
-    : uris.describe(
-        'The page to read: a guide or a library catalog this server serves.',
-      );
   return defineTool(
     {
       name: READ_GUIDE,
       description: toolDescription({
         tag: 'read-only',
         purpose: purpose(
-          "Reads one guide page this server offers: a use case, a tool hint, a workaround, a library catalog or a script-only tool's schema.",
+          "Reads one guide page this server offers: a use case, a tool hint, a workaround, a library catalog, a script-only tool's schema or the user's own guide.",
         ),
       }),
-      inputSchema: z.object({ uri: uriSchema }),
+      inputSchema: z.object({
+        uri: z
+          .string()
+          .describe(
+            `The page to read: a uri FindGuide answers${toolPages ? ', or a schema_uri FindTool answers' : ''}.`,
+          ),
+      }),
       outputSchema: z.object({
         uri: z.string().describe('The page read.'),
         kind: z
           .string()
           .describe(
-            'What it is about: usecase, tools, workaround, library, scripts or tool.',
+            "What it is about: usecase, tools, workaround, library, scripts or tool; own: the user's own guide.",
           ),
         text: z.string().describe("The page's text, Markdown."),
       }),
     },
     async (context, { uri }) => {
-      const page = pages.find((each) => each.uri === uri);
-      if (page === undefined) throw new ServerRefusal('resource_not_available');
-      // Through the port, as ReadResource reads: a page gone since the
-      // schema was built answers `resource_not_available` as it does.
-      const record = await port(context).read(uri);
-      return jsonAnswer({ uri, kind: page.kind, text: record.text });
+      // Through the port, as ReadResource reads: a page gone since the tool
+      // was built, another session's guide and an unknown URI answer alike.
+      const record = await readAt(port(context), uri);
+      const kind =
+        pages.find((each) => each.uri === uri)?.kind ??
+        (record?.kind === 'guide' && record.scope !== PROVIDER_SCOPE
+          ? OWN_KIND
+          : undefined);
+      if (record === undefined || kind === undefined) {
+        throw new ServerRefusal('guide_not_available');
+      }
+      return jsonAnswer({ uri, kind, text: record.text });
     },
   );
 }
@@ -502,17 +588,19 @@ class GuideHandlersGroup extends BaseHandlerGroup {
 /**
  * The guide tools a server serves beside its providers: FindGuide and
  * ReadGuide where a provider offers pages, FindTool where one offers tool
- * cards; `undefined` where none does.
+ * cards; `undefined` where none does. `own`: the server's store keeps
+ * guides, so FindGuide looks for them too.
  */
 export function guideToolsGroup(
   context: HandlerContext,
   pages: readonly GuidePage[],
   cards: readonly ToolCard[],
+  own: boolean,
 ): BaseHandlerGroup | undefined {
   const read = readGuide(pages);
   const find = findTool(cards);
   const entries: HandlerEntry[] = [
-    ...(pages.length === 0 ? [] : [findGuide(pages)]),
+    ...(pages.length === 0 ? [] : [findGuide(pages, own)]),
     ...(read === undefined ? [] : [read]),
     ...(find === undefined ? [] : [find]),
   ];

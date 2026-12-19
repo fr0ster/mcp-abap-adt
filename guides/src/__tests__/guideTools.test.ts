@@ -150,6 +150,12 @@ function stringOf(value: unknown, key: string): string {
   return typeof text === 'string' ? text : '';
 }
 
+/** The URIs `FindGuide` answers without a query: every page there is. */
+const pagesOf = async (client: Client): Promise<string[]> =>
+  listOf((await call(client, 'FindGuide', {})).json, 'matches').map((page) =>
+    stringOf(page, 'uri'),
+  );
+
 const NAMES = ['FindGuide', 'ReadGuide', 'FindTool'];
 
 describe('FindGuide, ReadGuide and FindTool', () => {
@@ -190,7 +196,7 @@ describe('FindGuide, ReadGuide and FindTool', () => {
         describedOf(find, 'query').includes('analytics/understand-development'),
         describedOf(find, 'query'),
       );
-      const read = enumOf(tools.get('ReadGuide'), 'uri');
+      const read = await pagesOf(served.client);
       for (const uri of [
         'mcp-abap://guide/index',
         'mcp-abap://guide/tools/rap',
@@ -226,12 +232,10 @@ describe('FindGuide, ReadGuide and FindTool', () => {
     });
     try {
       const tools = await toolsOf(denied.client);
-      assert.equal(
-        enumOf(tools.get('ReadGuide'), 'uri').includes(
-          'mcp-abap://guide/tools/rap',
-        ),
-        false,
-      );
+      const rap = 'mcp-abap://guide/tools/rap';
+      assert.equal((await pagesOf(denied.client)).includes(rap), false);
+      const read = await call(denied.client, 'ReadGuide', { uri: rap });
+      assert.equal(read.isError, true, read.text);
       assert.equal(
         enumOf(tools.get('FindTool'), 'action').includes('debug'),
         false,
@@ -253,7 +257,7 @@ describe('FindGuide, ReadGuide and FindTool', () => {
     });
     try {
       const tools = await toolsOf(allowed.client);
-      const uris = enumOf(tools.get('ReadGuide'), 'uri');
+      const uris = await pagesOf(allowed.client);
       assert.equal(
         uris.some((uri) => uri.includes('/workaround/')),
         false,
@@ -298,8 +302,8 @@ describe('FindGuide, ReadGuide and FindTool', () => {
       const missing = await call(served.client, 'ReadGuide', {
         uri: 'mcp-abap://guide/no-such-page',
       });
-      // Not one of the schema's pages: refused at the call.
       assert.equal(missing.isError, true, missing.text);
+      assert.ok(missing.text.includes('guide_not_available'), missing.text);
     } finally {
       await served.close();
     }
@@ -516,28 +520,9 @@ describe('FindGuide, ReadGuide and FindTool', () => {
     }
   });
 
-  it('ReadGuide lists no tool schema page in its enum on tiny, yet reads one', async () => {
+  it('ReadGuide reads a tool’s schema page on tiny', async () => {
     const served = await connect(tinyToolSet);
     try {
-      const tools = await toolsOf(served.client);
-      const uri = member(
-        member(tools.get('ReadGuide')?.inputSchema, 'properties'),
-        'uri',
-      );
-      const variants = member(uri, 'anyOf');
-      const enums = [uri, ...(Array.isArray(variants) ? variants : [])].flatMap(
-        (each) => {
-          const values = member(each, 'enum');
-          return Array.isArray(values) ? values : [];
-        },
-      );
-      assert.ok(enums.includes('mcp-abap://guide/index'), JSON.stringify(uri));
-      assert.equal(
-        enums.some((value) =>
-          String(value).startsWith('mcp-abap://guide/tool/'),
-        ),
-        false,
-      );
       const page = await call(served.client, 'ReadGuide', {
         uri: 'mcp-abap://guide/tool/GetClass',
       });
@@ -550,7 +535,7 @@ describe('FindGuide, ReadGuide and FindTool', () => {
         uri: 'mcp-abap://guide/tool/NoSuchTool',
       });
       assert.equal(missing.isError, true);
-      assert.ok(missing.text.includes('resource_not_available'), missing.text);
+      assert.ok(missing.text.includes('guide_not_available'), missing.text);
     } finally {
       await served.close();
     }

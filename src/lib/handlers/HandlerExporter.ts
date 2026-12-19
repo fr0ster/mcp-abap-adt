@@ -1338,6 +1338,7 @@ export class HandlerExporter {
           this.resourceProviders.flatMap(
             (provider) => provider.toolCards?.(view) ?? [],
           ),
+          resources.backing?.kinds.includes('guide') === true,
         ),
     );
     if (group === undefined) return [];

@@ -1565,8 +1565,8 @@
       },
       {
         "name": "ReadGuide",
-        "description": "[read-only] Reads one guide page this server offers: a use case, a tool hint, a workaround, a library catalog or a script-only tool's schema.",
-        "schema": "3472d929019a22093937c34dc1bf5d70c7e5e6e29a512210d5681ec9a1fa4d1a"
+        "description": "[read-only] Reads one guide page this server offers: a use case, a tool hint, a workaround, a library catalog, a script-only tool's schema or the user's own guide.",
+        "schema": "88c2f65cf7977b8ad88a72507c95527930ae3871907478f0868e4c74f8ced198"
       },
       {
         "name": "FindTool",
@@ -2058,8 +2058,8 @@
       },
       {
         "name": "ReadGuide",
-        "description": "[read-only] Reads one guide page this server offers: a use case, a tool hint, a workaround, a library catalog or a script-only tool's schema.",
-        "schema": "3472d929019a22093937c34dc1bf5d70c7e5e6e29a512210d5681ec9a1fa4d1a"
+        "description": "[read-only] Reads one guide page this server offers: a use case, a tool hint, a workaround, a library catalog, a script-only tool's schema or the user's own guide.",
+        "schema": "88c2f65cf7977b8ad88a72507c95527930ae3871907478f0868e4c74f8ced198"
       },
       {
         "name": "FindTool",

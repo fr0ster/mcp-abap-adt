@@ -45,6 +45,7 @@ export type FailureCode =
   | 'script_runs_unavailable'
   | 'resource_store_unavailable'
   | 'resource_not_available'
+  | 'guide_not_available'
   | 'resource_kind_mismatch'
   | 'resource_kind_not_kept'
   | 'resource_content_invalid'

@@ -109,6 +109,8 @@ export function registryListing(): readonly RegistryTool[] {
         context,
         providers.flatMap((provider) => provider.guidePages?.(view) ?? []),
         providers.flatMap((provider) => provider.toolCards?.(view) ?? []),
+        // The binaries keep own guides.
+        true,
       );
       for (const { toolDefinition } of guides?.getHandlers() ?? []) {
         const name = toolDefinition.name;

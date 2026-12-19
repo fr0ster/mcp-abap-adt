@@ -53,6 +53,21 @@ describe('the guide tools on the exporter', () => {
     );
   });
 
+  it('ReadGuide says which URIs there are where no store keeps any', async () => {
+    const read = exporter()
+      .getHandlerEntries()
+      .find((entry) => entry.toolDefinition.name === 'ReadGuide');
+    assert.ok(read !== undefined);
+    await assert.rejects(
+      async () =>
+        read.call(
+          { connection: noConnection, logger: undefined },
+          { uri: 'mcp-abap://resource/0' },
+        ),
+      { serverRefusal: 'guide_not_available' },
+    );
+  });
+
   it('are registered by registerOnServer, under the deny list', async () => {
     const server = new McpServer({ name: 'embedder', version: '1.0.0' });
     exporter(['FindTool']).registerOnServer(server, async () => noConnection);
@@ -60,7 +75,10 @@ describe('the guide tools on the exporter', () => {
     const client = new Client({ name: 'c', version: '1.0.0' });
     await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
     try {
-      const names = (await client.listTools()).tools.map((tool) => tool.name);
+      const { tools } = await client.listTools();
+      const names = tools.map((tool) => tool.name);
+      // No store: no own guide to find.
+      assert.equal(JSON.stringify(tools).includes('"own"'), false);
       assert.ok(names.includes('FindGuide'), names.join(' '));
       assert.ok(names.includes('ReadGuide'), names.join(' '));
       assert.equal(names.includes('FindTool'), false);

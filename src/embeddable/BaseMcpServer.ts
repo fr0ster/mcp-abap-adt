@@ -3232,6 +3232,8 @@ export abstract class BaseMcpServer extends McpServer {
         noConnectionContext(),
         providers.flatMap((provider) => provider.guidePages?.(view) ?? []),
         providers.flatMap((provider) => provider.toolCards?.(view) ?? []),
+        this.scriptRunOwner?.resources !== undefined &&
+          offeredResourceKinds(this.resourceScopes).includes('guide'),
       ),
     );
   }

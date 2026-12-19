@@ -1,8 +1,12 @@
 /**
- * Own tool profiles kept as resources, at the start and at the switch: the
+ * Own tool profiles and guides kept as resources.
+ *
+ * The profiles, at the start and at the switch: the
  * stored ones every session reaches are judged with the config file's and
  * the access lists before anything is served, `--profile` takes one, and
  * `UseProfile` and `choose-profile` read the store when they are called.
+ * The guides: `FindGuide` finds them, `ReadGuide` reads them, each reading
+ * the store when it is called.
  *
  * Runs in `npm test`: both launchers' `main` in the process (stdio over an
  * in-memory transport without a destination, Streamable HTTP on
@@ -42,7 +46,7 @@ import {
   type ToolSets,
 } from '../../../lib/toolSet';
 import { clientTransport } from '../../helpers/clientTransport';
-import { ownProfile } from '../../helpers/ownDocuments';
+import { OWN_GUIDE, ownProfile } from '../../helpers/ownDocuments';
 
 const compactToolSets = compactToolSetsOf({
   readOnly: compactReadOnlyEntries,
@@ -79,17 +83,20 @@ afterEach(() => {
   process.env = { ...savedEnv };
 });
 
-/** Puts `text` into the directory as a global profile, unjudged, as another server or a release before would have: its URI and its file. */
-async function kept(text: string): Promise<{ uri: string; file: string }> {
+/** Puts `text` into the directory as a global profile, or another `kind`, unjudged, as another server or a release before would have: its URI and its file. */
+async function kept(
+  text: string,
+  kind: 'profile' | 'guide' | 'script' = 'profile',
+): Promise<{ uri: string; file: string }> {
   const written = await standaloneResourceStore({ directory }).write(
     new LiveSessionKeys().begin(),
-    { kind: 'profile', text, scope: 'global' },
+    { kind, text, scope: 'global' },
   );
   assert.ok('uri' in written);
   const { uri } = written;
   const file = path.join(
     directory,
-    'profiles',
+    `${kind}s`,
     `${uri.slice(uri.lastIndexOf('/') + 1)}.json`,
   );
   assert.ok(fs.existsSync(file), file);
@@ -296,9 +303,10 @@ async function written(
   by: Session,
   text: string,
   scope = 'session',
+  kind = 'profile',
 ): Promise<string> {
   const answer = await by.call('WriteResource', {
-    kind: 'profile',
+    kind,
     text,
     scope,
   });
@@ -838,4 +846,195 @@ describe('whose own profiles are seen', () => {
       await server.stop();
     }
   });
+});
+
+const Found = z.object({
+  matches: z.array(
+    z.object({
+      uri: z.string(),
+      kind: z.string(),
+      title: z.string(),
+      description: z.string(),
+    }),
+  ),
+});
+
+async function found(by: Session, args: Record<string, unknown>) {
+  const answer = await by.call('FindGuide', args);
+  assert.equal(answer.isError, false, answer.text);
+  return Found.parse(JSON.parse(answer.text)).matches;
+}
+
+/** An own guide as `FindGuide` answers it. */
+const ownMatch = (uri: string) => ({
+  uri,
+  kind: 'own',
+  title: 'order-change',
+  description: 'What a change of an order class affects',
+});
+
+/** The session `client` is served outside a long session (`http`); on stdio its one session. */
+const asIs = ({ client }: Started): Session => ({
+  call: (name, args = {}) => call(client, name, args),
+  tools: () => assert.fail('not asked'),
+});
+
+for (const transport of TRANSPORTS) {
+  describe(`own guides (${transport})`, () => {
+    it('FindGuide finds one just written by its name and description, beside the shipped pages; its text is not searched', async () => {
+      const server = await started(transport);
+      try {
+        const own = await session(transport, server);
+        const uri = await written(own, OWN_GUIDE, 'session', 'guide');
+        const all = await found(own, {});
+        assert.deepEqual(all.at(-1), ownMatch(uri));
+        assert.ok(all.some((page) => page.uri === 'mcp-abap://guide/index'));
+        const impact = await found(own, { query: 'change' });
+        assert.ok(impact.some((page) => page.kind === 'usecase'));
+        assert.ok(impact.some((page) => page.uri === uri));
+        assert.deepEqual(await found(own, { kind: 'own' }), [ownMatch(uri)]);
+        assert.deepEqual(await found(own, { query: 'ORDER-change affects' }), [
+          ownMatch(uri),
+        ]);
+        for (const query of ['Say who is affected', uri]) {
+          assert.deepEqual(await found(own, { query }), [], query);
+        }
+        const others = await found(own, { kind: 'usecase' });
+        assert.ok(others.length > 0);
+        assert.ok(others.every((page) => page.kind === 'usecase'));
+      } finally {
+        await server.stop();
+      }
+    });
+
+    it('ReadGuide reads it as written; one discarded is found and read no more', async () => {
+      const server = await started(transport);
+      try {
+        const own = await session(transport, server);
+        const uri = await written(own, OWN_GUIDE, 'session', 'guide');
+        const read = await own.call('ReadGuide', { uri });
+        assert.equal(read.isError, false, read.text);
+        assert.deepEqual(JSON.parse(read.text), {
+          uri,
+          kind: 'own',
+          text: OWN_GUIDE,
+        });
+        await own.call('DiscardResource', { uri });
+        assert.deepEqual(await found(own, { kind: 'own' }), []);
+        assert.equal((await own.call('ReadGuide', { uri })).isError, true);
+      } finally {
+        await server.stop();
+      }
+    });
+
+    it('ReadGuide takes any URI; one that is no guide’s is answered in words that name FindGuide', async () => {
+      const { uri: script } = await kept('return 1;', 'script');
+      const server = await started(transport);
+      try {
+        const tool = (await server.client.listTools()).tools.find(
+          ({ name }) => name === 'ReadGuide',
+        );
+        z.object({
+          properties: z.object({
+            uri: z.strictObject({
+              type: z.literal('string'),
+              description: z.string(),
+            }),
+          }),
+        }).parse(tool?.inputSchema);
+        const own = await session(transport, server);
+        const profile = await written(own, ownProfile());
+        const answers = new Set<string>();
+        for (const uri of [
+          'mcp-abap://guide/no-such-page',
+          'mcp-abap://library/no-such.js',
+          script,
+          profile,
+          script.slice(0, -4),
+          'x',
+        ]) {
+          const answer = await own.call('ReadGuide', { uri });
+          assert.equal(answer.isError, true, uri);
+          assert.equal(answer.text.includes(uri), false, uri);
+          answers.add(answer.text);
+        }
+        assert.equal(answers.size, 1);
+        const [words] = answers;
+        assert.ok(words?.includes('guide_not_available'), words);
+        assert.ok(words.includes('FindGuide'), words);
+      } finally {
+        await server.stop();
+      }
+    });
+
+    it('a faulty one kept before stops nothing: FindGuide leaves it out, ReadGuide reads it', async () => {
+      const texts = [
+        'no frontmatter',
+        '---\nname: [\n---\nx',
+        '---\nname: order-change\n---\nx',
+      ];
+      const uris = await Promise.all(
+        texts.map(async (text) => (await kept(text, 'guide')).uri),
+      );
+      const good = await kept(OWN_GUIDE, 'guide');
+      const server = await started(transport);
+      try {
+        const own = await session(transport, server);
+        assert.deepEqual(await found(own, { kind: 'own' }), [
+          ownMatch(good.uri),
+        ]);
+        for (const [index, uri] of uris.entries()) {
+          const answer = await own.call('ReadGuide', { uri });
+          assert.equal(answer.isError, false, answer.text);
+          assert.equal(JSON.parse(answer.text).text, texts[index]);
+        }
+      } finally {
+        await server.stop();
+      }
+    });
+
+    it('with the guides off no guide tool is served and ReadResource reads it', async () => {
+      const server = await started(transport, ['--guides=off']);
+      try {
+        const names = await toolNames(server);
+        assert.equal(names.includes('FindGuide'), false);
+        assert.equal(names.includes('ReadGuide'), false);
+        const own = await session(transport, server);
+        const uri = await written(own, OWN_GUIDE, 'session', 'guide');
+        const answer = await own.call('ReadResource', { uri });
+        assert.equal(answer.isError, false, answer.text);
+        assert.equal(JSON.parse(answer.text).text, OWN_GUIDE);
+      } finally {
+        await server.stop();
+      }
+    });
+  });
+}
+
+it('http: a session’s guide is not available to another session, nor outside one, which reaches the global ones', async () => {
+  const server = await started('http');
+  try {
+    const alice = await session('http', server);
+    const bob = await session('http', server);
+    const mine = await written(alice, OWN_GUIDE, 'session', 'guide');
+    const shared = await written(alice, OWN_GUIDE, 'global', 'guide');
+    const alices = await found(alice, { kind: 'own' });
+    assert.deepEqual(
+      alices.map((page) => page.uri).sort(),
+      [mine, shared].sort(),
+    );
+    for (const other of [bob, asIs(server)]) {
+      assert.deepEqual(await found(other, { kind: 'own' }), [ownMatch(shared)]);
+      const read = await other.call('ReadGuide', { uri: shared });
+      assert.equal(read.isError, false, read.text);
+      const refusal = await other.call('ReadGuide', { uri: mine });
+      assert.equal(refusal.isError, true);
+      const unknown = await other.call('ReadGuide', {
+        uri: 'mcp-abap://guide/no-such-page',
+      });
+      assert.equal(refusal.text, unknown.text);
+    }
+  } finally {
+    await server.stop();
+  }
 });

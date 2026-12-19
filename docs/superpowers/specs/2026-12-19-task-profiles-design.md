@@ -1,4 +1,4 @@
-# Three profiles from use cases, and own profiles, use cases and guides — design
+# Three profiles generated from use cases, and own profiles and guides — design
 
 For 26.6.0, in the `feat/guides-library` PR. Owner's direction, 2026-12-19 (chat). Supersedes decision 2 (the twelve
 pages) of `2026-12-17-profiles-v2-design.md`.
@@ -44,6 +44,10 @@ corrected. Changing a variable and ending the debugged program stay in `support`
 
 ## 2. The use cases
 
+A use case describes a task (owner). It is the source we develop from, never shown to the model as something to choose:
+the profile has narrowed the work already, and a second choice is a second place to go wrong. What depends on it is
+generated at build.
+
 - **analysis (14):** explain unfamiliar code; assess the impact of a change; write a specification; review a change
   before activation; find a business rule; find the enhancements and BAdIs of a process; trace a field; find a reusable
   API; check a transport's contents; what changed between versions; explain a RAP application or OData service; overview
@@ -58,28 +62,25 @@ corrected. Changing a variable and ending the debugged program stay in `support`
 - **workaround:** what ADT does not offer, done by a script or a driver class; releasing a lock is one. Its own design
   comes later; the present workaround page and its library scripts stay.
 
-Each use case has a guide page under its group, `guide/usecase/<group>/<use case>`, with the steps for core and for
-compact. Each group has an index page, one line per use case: the start instructions and the answer of `UseProfile`
-point to it.
-The texts of the twelve pages are reused. A page says what usually follows and whether that needs a switch: a dump leads
-to debugging, a slow program to a trace and back, a RAP application to an AMDP. A prompt of today moves to its use case;
-no new prompts. Texts stay generated at build time and selected at run time.
+**One description each, as data:** its name, its group, the task in a user's words, and the calls that complete it on core and
+on compact, each with example arguments; a call made by a script is marked so. Nothing else lists a profile's tools.
 
-**How the model meets them.** Started with a profile, the instructions name its index page. After a switch the answer of
-`UseProfile` lists the profile's use cases, title and URI, so the model goes on without a search. The user chose the
-profile, so it leads: `FindGuide` answers the use cases of the profile in use first and those of other profiles apart,
-each with its profile. A use case read under a profile it does not belong to opens with
-one line: the profile it is done under, and `UseProfile` where it is served. Today such a page only words its steps as
-script calls and names no profile.
+**Generated from them at build,** for each family and set:
 
-**A wrong choice** costs a detour, not the work: a use case closes no tool, every step's tool is in the profile. To make
-it rare, the line of a use case in the index says when to take it and, where another is near (slow program and profile
-an execution, wrong result and debug an execution), when to take that one instead. The index asks the model to name the
-use case it took in one line before it starts, so the user can correct it, and to ask when two fit. A prompt of a use
-case is the user's own choice and leaves none to the model.
+- the profiles: the union of the calls of the group's use cases, the script's calls left out. Under `ro` the writing
+  ones drop out. The appendix is what the union must give; a difference is reviewed, never silently accepted;
+- `FindTool`'s search by task, from the use cases' words;
+- the offline check of every walk, and the calls of the live one (see Proof).
 
-**A profile is the union of the tools its pages' steps name.** A step marked for a script names its tools without
-granting them. The appendix is what that union must give; a difference is reviewed, never silently accepted.
+A call to a tool its family does not have fails the build.
+
+**What the model gets** is the profile's tools and the guides. The twelve pages become guides of their group, for work that needs
+explaining (RAP, the debugger, a dump, a transport), with the tool hints by object class and the workarounds. Their
+words stay, but for names and for what section 3 says. They no longer decide a profile. The group's index lists them;
+the start instructions and the answer of `UseProfile` name it. `FindGuide` finds the guides of every group; a guide read
+under a profile that lacks its tools opens with one line: the profile that has them, and `UseProfile` where it is served.
+A prompt of today stays with its guide. Where the checks show a model lost without a guide, one is written for that
+task.
 
 ## 3. What the tools cannot do
 
@@ -110,12 +111,8 @@ resources in memory and global ones in `MCP_RESOURCE_DIR`; an embedder may give 
   `guide` (a URI). It has no `deny-actions`: a profile is the list of what it shows, and what is forbidden stands in the
   restrictions. `tools` is needed because one store may serve both families, whose tool
   names differ; a server offers only the profiles of its own.
-- **An own use case** (owner) is information: it ties a task to the profiles it is done under and to its guidance. It
-  grants nothing; tools come from the profile alone. It is a guide whose text opens with a YAML header between `---`
-  lines: `title` and `profiles` (one or more names, shipped or own, not `tiny` or `full`). It stands in the index of
-  each of those profiles beside the shipped use cases, marked as the user's, and `FindGuide` names its profiles. A task
-  that needs a tool its profile lacks needs an own profile. A guide without a header is a page of its own. A shipped page cannot be
-  replaced: a title the index already has is refused.
+- **An own task** is described in an own guide; a user's use case needs nothing more, since tools come from the profile
+  alone.
 - **The guide of a global profile** is a shipped or a global one: a session's guide ends with its session.
 - **Names.** A shipped name, a name of the YAML key, or one already stored in reach is refused. A session's own profile
   wins over a global one of the same name written later by somebody else.
@@ -130,14 +127,13 @@ resources in memory and global ones in `MCP_RESOURCE_DIR`; an embedder may give 
   launchers call it, an embedder may.
 - **A read-only `MCP_RESOURCE_DIR`** that starts today still starts: the two new directories are made at the first write.
 
-**Faults.** They are the same for a profile and a use case. A fault is: a tool or selector value this family does not have (either set, either transport, data tools on),
-no `allow-actions` in a profile, a taken name or title, an unknown key, a profile that does not exist, a guide that
-cannot be read. A tool only this launch does not serve is
+**Faults.** A fault is: a tool or selector value this family does not have (either set, either transport, data tools on),
+no `allow-actions` in a profile, a taken name, an unknown key, a guide that cannot be read. A tool only this launch does not serve is
 no fault.
 
 - **At the write** a faulty profile is refused, and the answer names every fault.
-- **The shipped profiles** are checked at build: a tool a page names that its family does not have fails the build.
-- **At the start** every user's profile and use case is checked, selected or not (owner: a later switch to a faulty one would cost the
+- **The shipped profiles** are checked at build: a tool a use case calls that its family does not have fails the build.
+- **At the start** every user's profile is checked, selected or not (owner: a later switch to a faulty one would cost the
   session): the YAML ones and every global stored one of this family. Any fault stops the start, all faults in one
   message, each with the place of its profile (the YAML key, or the URI and, in our store, the file), so it can be
   corrected while the server is down. A store that cannot be read stops the start too: its profiles cannot be checked.
@@ -146,30 +142,28 @@ no fault.
   follow the same rule: a name nothing in the family has stops the start (owner). They are released, so the CHANGELOG
   and the migration notes say what to correct.
 
-Discarding a guide that a stored profile names, or a profile that a stored use case names, is refused, and the
-answer names what holds it.
+Discarding a guide that a stored profile names is refused, and the answer names the profile.
 
 ## Approaches considered
 
 - **Profile files named in the YAML** (a path per guide): a second storage beside the one scripts have. Rejected by the
   owner.
 - **A tool of its own for saving a profile:** one more description in every list, for what `WriteResource` does.
+- **A page per use case for the model:** 43 pages to choose from, no measured gain, and a wrong choice costs a detour.
 - **Many small profiles (one per use case):** the smallest lists, but a switch at every turn of real work.
 
 ## Proof
 
-1. Offline: every call of every page's walk is served under its profile and fits the tool's schema, core and compact.
-2. Own profiles, use cases and guides: write, list, use, discard, each fault at write and at start; stdio and Streamable HTTP; our
+1. Offline: every call of every use case is served under its profile and fits the tool's schema, core and compact.
+2. Own profiles and guides: write, list, use, discard, each fault at write and at start; stdio and Streamable HTTP; our
    store and a test store standing for an embedder's.
-3. The choice: fresh models get a task in a user's words and the index of the profile alone, and name the use case. Each
-   use case is asked in several wordings, the near pairs on purpose. A line that misleads is rewritten and asked again.
-4. Live, on premise, without a model: one walk per use case that can be reproduced there; writing walks create and
+3. Live, on premise, without a model: one walk per use case that can be reproduced there; writing walks create and
    remove their own objects. The cloud cases are not run before January 2027, and the PR says so.
-5. With a model: the 24 runs on hold, after the owner's word.
+4. With a model: the 24 runs on hold, after the owner's word.
 
 ## Left to the builder
 
-Page texts; how pages share steps; how the store finds a stored profile by name, provided an embedder's present store
+The form of the use-case data; how the store finds a stored profile by name, provided an embedder's present store
 still compiles and works.
 
 ## Appendix: the tools

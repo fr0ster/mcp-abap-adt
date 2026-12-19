@@ -924,16 +924,22 @@ or calls abapGit; a script reaches them under `--set rw`, as far as the restrict
 `development/change-activate` still names tools that this profile does not hold, such as the reads of one unit by name
 on core: `--profile full` shows them.
 
-`support` serves the tools named in the steps of its group's pages the set serves, including the steps of any workaround
-those steps link; a step that says to work in one script grants none of the tools the script calls.
-Tool hints grant nothing. A background run keeps the result tools where served. On compact a profile
+`support` holds the tools its 5 tasks call: analyze a short dump, analyze how a program runs (a wrong result, a
+value that changes, time, memory, an AMDP method), analyze a failing OData or RAP request, find where an error
+message comes from, and find the authorization a user is missing. It holds the debugger whole, and it alone
+changes a variable of a stopped program or ends that program; it runs and traces code, reads dumps and the
+Gateway error log, and changes no development object. Memory snapshots and the AMDP debugger go by a script. No
+tool reads a recorded failed authorization check. On compact no tool reads the detail of a Gateway error or the
+content of a memory snapshot.
+
+A background run keeps the result tools where served. On compact a profile
 grants an action or object type by its value, such as `HandlerGet.PROGRAM`.
 
 | Profile | Scope | core | compact | with `--set ro` |
 |---|---|---|---|---|
 | `analysis` | Understand code and data without changing them: explain an object or a package, assess the impact of a change, trace a field, check authorizations and quality. | yes | yes | yes |
 | `development` | Create, change and activate objects, run, test and debug the code, correct findings, prepare transports. | yes | yes | yes |
-| `support` | Find a fault: diagnose a dump or an incident, debug running code, find where a run spends its time. | yes | yes | yes |
+| `support` | Find a fault: analyze a dump, debug or trace a run, follow a failing request, an error message or a missing authorization. | yes | yes | yes |
 
 The table covers stdio and Streamable HTTP. The steps available on a launch depend on the SAP
 system type, tool set and access restrictions. Under `--set ro`, `development` starts and is offered

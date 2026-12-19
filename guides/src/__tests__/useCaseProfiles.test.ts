@@ -39,10 +39,11 @@ import {
   makeProfiles,
   uncalledMembers,
 } from '../makeProfiles';
+import type { UseCaseProfile } from '../profileNames';
 import { PROFILE_PIECES } from '../profilePieces';
 import { servedTools } from '../profiles';
 import { SHIPPED_USE_CASES } from '../useCases';
-import type { UseCase, UseCaseCall, UseCaseProfile } from '../useCases/types';
+import type { UseCase, UseCaseCall } from '../useCases/types';
 import { compactSet, TOOL_SETS, viewOf } from './views';
 
 afterEach(() => {
@@ -54,6 +55,8 @@ const SYSTEM_KINDS = ['onprem', 'cloud'] as const;
 const DEVELOPMENT = SHIPPED_USE_CASES.filter(
   ({ group }) => group === 'development',
 );
+
+const SUPPORT = SHIPPED_USE_CASES.filter(({ group }) => group === 'support');
 
 const REGENERATE =
   'guides/src/profilePieces.ts differs from its sources: run `npm run pieces:generate` and commit the result';
@@ -158,7 +161,7 @@ describe('the committed profiles', () => {
 });
 
 describe('the shipped use cases', () => {
-  it('are the 10 of analysis and the 9 of development, each with a name of its own and calls on both families', () => {
+  it('are the 10 of analysis, the 9 of development and the 5 of support, each with a name of its own and calls on both families', () => {
     assert.equal(
       SHIPPED_USE_CASES.filter(({ group }) => group === 'analysis').length,
       10,
@@ -175,6 +178,16 @@ describe('the shipped use cases', () => {
         'restore-version',
         'delete-objects',
         'use-abapgit',
+      ],
+    );
+    assert.deepEqual(
+      SUPPORT.map(({ name }) => name),
+      [
+        'analyze-dump',
+        'analyze-execution',
+        'analyze-failing-request',
+        'find-message-origin',
+        'find-missing-authorization',
       ],
     );
     assert.equal(
@@ -478,6 +491,85 @@ describe('the use cases of development', () => {
     }
     assert.ok(activating >= 4);
   });
+});
+
+describe('the use cases of support', () => {
+  it('take what the fault is known by, and the purpose where the task alone is no goal', () => {
+    assert.deepEqual(
+      SUPPORT.map(({ name, arguments: taken }) => [
+        name,
+        taken.filter(({ required }) => required).map((each) => each.name),
+        taken.some((each) => each.name === 'purpose'),
+      ]),
+      [
+        ['analyze-dump', ['dump'], true],
+        ['analyze-execution', ['purpose'], true],
+        ['analyze-failing-request', ['service'], true],
+        ['find-message-origin', ['message'], true],
+        ['find-missing-authorization', ['object'], false],
+      ],
+    );
+  });
+
+  for (const { name, clusters, family } of FAMILIES) {
+    const core = name === 'core';
+    const grants = new Set(PROFILE_PIECES[name].support);
+
+    it(`${name}: every one has the debugger, and the profile what no other holds`, () => {
+      const stop = core ? 'DebugStartListener' : 'HandlerDebugSession.listen';
+      for (const useCase of SUPPORT) {
+        assert.ok(
+          useCase[name].some((call) => grantOf(family, useCase, call) === stop),
+          useCase.name,
+        );
+      }
+      for (const member of clusters.supportOnly) {
+        assert.ok(grants.has(member), member);
+      }
+    });
+
+    it(`${name}: memory and AMDP go by script, named and not granted`, () => {
+      const scripted = SUPPORT.flatMap((useCase) =>
+        useCase[name]
+          .filter(({ inScript }) => inScript === true)
+          .map((call) => grantOf(family, useCase, call)),
+      );
+      for (const member of core
+        ? ['MemorySnapshotDelta', 'AmdpDebugGetTable']
+        : [
+            'HandlerDebugMaintain.createMemorySnapshot',
+            'HandlerDebugMaintain.getDataPreview',
+          ]) {
+        assert.ok(scripted.includes(member), member);
+      }
+      assert.deepEqual(
+        scripted.filter((member) => grants.has(member)),
+        [],
+      );
+    });
+
+    it(`${name}: it runs and traces what it examines, and holds no write`, () => {
+      for (const member of core
+        ? [
+            'RuntimeRunClass',
+            'RuntimeRunProgram',
+            'RuntimeAnalyzeProfilerTrace',
+            'RuntimeGetGatewayErrorLog',
+          ]
+        : [
+            'HandlerProfileSchedule',
+            'HandlerProfileRun',
+            'HandlerProfileView',
+            'HandlerDumpView',
+          ]) {
+        assert.ok(grants.has(member), member);
+      }
+      assert.deepEqual(
+        [...grants].filter((member) => !family.underRo.has(member)),
+        [],
+      );
+    });
+  }
 });
 
 describe('what compact development writes it activates', () => {

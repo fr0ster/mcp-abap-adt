@@ -5,16 +5,7 @@
  * server's own source, never shown to the model as something to choose.
  */
 import type { Example } from '../compactExamples.js';
-
-/** The kinds of work the use cases are grouped by, and the profile made from each. */
-export const USE_CASE_PROFILES = [
-  'analysis',
-  'development',
-  'support',
-] as const;
-
-/** One of them. */
-export type UseCaseProfile = (typeof USE_CASE_PROFILES)[number];
+import type { UseCaseProfile } from '../profileNames.js';
 
 /** The arguments of a call, as it is made. */
 export type JsonObject = Example;

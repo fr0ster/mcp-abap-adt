@@ -3,29 +3,24 @@
  * made from its use cases at build (`makeProfiles.ts`, written into
  * `profilePieces.ts`); here a server picks the ones its set serves, so
  * under `ro` the writing ones drop out. `profileGrants.ts` adds what every
- * profile holds. A profile that has no use case yet is made from the former
- * pages. `tiny` and `full` are no group's: the launcher serves them.
+ * profile holds. `tiny` and `full` are no group's: the launcher serves them.
  */
-import type {
-  ProviderView,
-  ResourceProvider,
-} from '@mcp-abap-adt/lib/embeddable';
+import type { ProviderView } from '@mcp-abap-adt/lib/embeddable';
 import {
   USE_CASE_GROUPS,
   USE_CASE_INDEXES,
   USE_CASES,
   type UseCaseGroup,
 } from './formerPages.js';
-import { formerGrants } from './formerProfiles.js';
 import { GUIDE_PREFIX } from './needs.js';
 import {
   type ProfileGrants,
   profileGrants,
   servesGrant,
 } from './profileGrants.js';
+import { USE_CASE_PROFILES, type UseCaseProfile } from './profileNames.js';
 import { PROFILE_PIECES } from './profilePieces.js';
 import { PROMPT_ROWS, promptName } from './promptRows.js';
-import type { UseCaseProfile } from './useCases/types.js';
 
 export type { ProfileGrants } from './profileGrants.js';
 
@@ -59,28 +54,16 @@ export function servedTools(
   return tools.filter((grant) => servesGrant(view, grant));
 }
 
-/** The profile of `group` in one set's unrestricted view. */
-function profileOf(
-  view: ProviderView,
-  group: UseCaseGroup,
-  library: ResourceProvider | undefined,
-): ProfileGrants | undefined {
-  const family = view.setKind === 'compact' ? 'compact' : 'core';
-  const tools = PROFILE_PIECES[family][PROFILE_OF_GROUP[group]];
-  return tools === undefined
-    ? formerGrants(view, group, library)
-    : profileGrants(view, servedTools(view, tools), true);
-}
-
-/** The shipped profiles on this set's view before restrictions and profiles. */
+/** The shipped profiles on this set's view before restrictions and profiles; one the view serves nothing of is left out. */
 export function shippedProfiles(
   view: ProviderView,
-  library?: ResourceProvider,
 ): ReadonlyMap<string, ProfileGrants> {
+  const pieces =
+    PROFILE_PIECES[view.setKind === 'compact' ? 'compact' : 'core'];
   const profiles = new Map<string, ProfileGrants>();
-  for (const group of USE_CASE_GROUPS) {
-    const profile = profileOf(view, group, library);
-    if (profile !== undefined) profiles.set(PROFILE_OF_GROUP[group], profile);
+  for (const name of USE_CASE_PROFILES) {
+    const grants = profileGrants(view, servedTools(view, pieces[name] ?? []));
+    if (grants !== undefined) profiles.set(name, grants);
   }
   return profiles;
 }

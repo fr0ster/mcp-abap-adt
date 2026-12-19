@@ -78,7 +78,7 @@ access configuration denies. The guides add no check of their own:
 
 ## The profiles
 
-`shippedProfiles(view, library)` answers the three profiles of a set. The tools of a profile are made from
+`shippedProfiles(view)` answers the three profiles of a set. The tools of a profile are made from
 use cases (`src/useCases/`: a goal with the calls that reach it, on core and on compact) and clusters
 (`src/clusters/`: tools of no use apart, such as a lock with its write, check and activation). `npm run
 pieces:generate` writes them into `src/profilePieces.ts`, which is committed; `useCaseProfiles.test.ts`
@@ -89,8 +89,6 @@ system or a set leaves a profile a part of a cluster; where a compact profile ac
 `HandlerGet`, which reads the result, or an example names an ADT code its profile does not open; and where `development` would change a debug variable or end the debugged
 program, itself or by a script, which `support` alone does. It lists the members no use case calls. With the variable `CI`
 set it writes nothing and ends with the name of a file that is not current.
-`analysis` and `development` are made so; `support` has no use case yet and takes its tools from its
-pages (`src/formerProfiles.ts`).
 
 ## The tables
 

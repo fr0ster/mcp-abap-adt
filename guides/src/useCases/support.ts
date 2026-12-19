@@ -1,7 +1,895 @@
 /**
- * The use cases of `support`. While there is none, the profile is made from the
- * former pages (`formerProfiles.ts`).
+ * The use cases of `support`: classes of tasks of somebody who finds out why
+ * something fails or behaves as it does. They change no development object;
+ * changing a variable of a stopped program and ending it belong here alone.
+ * A name in an argument is an example; a value in angle brackets comes from
+ * an earlier answer.
  */
-import type { UseCase } from './types.js';
+import { COMPACT_ACTIVATE_ROUTES as ADT_CODES } from '@mcp-abap-adt/lib/compact-shared';
+import {
+  CLASS_MAIN,
+  COMPACT_DEBUG,
+  COMPACT_DUMPS,
+  CORE_DEBUG,
+  CORE_DUMPS,
+} from './calls.js';
+import type { UseCase, UseCaseArgument, UseCaseCall } from './types.js';
 
-export const SUPPORT_USE_CASES: readonly UseCase[] = [];
+/** What the user wants to know, where the task alone is a goal already. */
+const PURPOSE: UseCaseArgument = {
+  name: 'purpose',
+  description:
+    'What you want to know, in your own words. Not given, the whole task is answered.',
+  required: false,
+};
+
+/** The code a fault leads to: found, outlined, and read by its part or whole. */
+const CORE_CODE: readonly UseCaseCall[] = [
+  { tool: 'SearchObject', args: { object_name: 'ZDEMO*' } },
+  {
+    tool: 'GetObjectOutline',
+    args: { object_type: ADT_CODES.CLASS, object_name: 'ZCL_DEMO' },
+  },
+  {
+    tool: 'GetSourcePart',
+    args: {
+      object_type: ADT_CODES.CLASS,
+      object_name: 'ZCL_DEMO',
+      targets: [{ ref: '<ref from the outline>' }],
+    },
+  },
+  { tool: 'GetClass', args: { class_name: 'ZCL_DEMO' } },
+  { tool: 'GetLocalTypes', args: { class_name: 'ZCL_DEMO' } },
+];
+const COMPACT_CODE: readonly UseCaseCall[] = [
+  {
+    tool: 'HandlerSystem',
+    args: { action: 'search_object', object_name: 'ZDEMO*' },
+  },
+  {
+    tool: 'HandlerGetPartial',
+    args: { object_type: 'CLASS', object_name: 'ZCL_DEMO', list: 'METHODS' },
+  },
+  {
+    tool: 'HandlerGet',
+    args: { object_type: 'CLASS', class_name: 'ZCL_DEMO' },
+  },
+  {
+    tool: 'HandlerGet',
+    args: { object_type: 'LOCAL_TYPES', class_name: 'ZCL_DEMO' },
+  },
+];
+
+/** The same for a report and a function module. */
+const CORE_PROGRAM_CODE: readonly UseCaseCall[] = [
+  { tool: 'GetProgram', args: { program_name: 'ZDEMO' } },
+  { tool: 'GetInclude', args: { include_name: 'ZDEMO_F01' } },
+  {
+    tool: 'GetFunctionModule',
+    args: { function_module_name: 'Z_DEMO' },
+  },
+  {
+    tool: 'GetFunctionInclude',
+    args: { function_group_name: 'ZDEMO', include_name: 'LZDEMOTOP' },
+  },
+];
+const COMPACT_PROGRAM_CODE: readonly UseCaseCall[] = [
+  {
+    tool: 'HandlerGetPartial',
+    args: { object_type: 'PROGRAM', object_name: 'ZDEMO', list: 'FORMS' },
+  },
+  {
+    tool: 'HandlerGet',
+    args: { object_type: 'PROGRAM', program_name: 'ZDEMO' },
+  },
+  {
+    tool: 'HandlerGet',
+    args: { object_type: 'INCLUDE', include_name: 'ZDEMO_F01' },
+  },
+  {
+    tool: 'HandlerGetPartial',
+    args: {
+      object_type: 'FUNCTION_MODULE',
+      object_name: 'ZDEMO|Z_DEMO',
+      read: 'FUNCTION_MODULE_BODY',
+    },
+  },
+  {
+    tool: 'HandlerGet',
+    args: {
+      object_type: 'FUNCTION_MODULE',
+      function_module_name: 'ZDEMO|Z_DEMO',
+    },
+  },
+];
+
+/** A transaction's program, on premise where table data may be read. */
+const CORE_TRANSACTION: readonly UseCaseCall[] = [
+  { tool: 'GetTransaction', args: { transaction_name: 'ZDEMO' } },
+  {
+    tool: 'GetSqlQuery',
+    args: {
+      sql_query: "SELECT tcode, pgmna FROM tstc WHERE tcode = 'ZDEMO'",
+      row_number: 1,
+    },
+    when: 'a transaction, where table data may be read',
+    system: 'onprem',
+  },
+];
+const COMPACT_TRANSACTION: readonly UseCaseCall[] = [
+  {
+    tool: 'HandlerRepository',
+    args: { action: 'transaction', transaction_name: 'ZDEMO' },
+  },
+  {
+    tool: 'HandlerGetData',
+    args: {
+      sql_query: "SELECT tcode, pgmna FROM tstc WHERE tcode = 'ZDEMO'",
+      max_rows: 1,
+    },
+    when: 'a transaction, where table data may be read',
+    system: 'onprem',
+  },
+];
+
+/** What changed lately in the code that fails, and what a transport brought. */
+const CORE_CHANGES: readonly UseCaseCall[] = [
+  {
+    tool: 'GetObjectVersions',
+    args: { object_type: 'class', object_name: 'ZCL_DEMO' },
+  },
+  {
+    tool: 'GetObjectVersionDiff',
+    args: {
+      object_type: 'class',
+      content_uri_from: '<content_uri of the older version>',
+      content_uri_to: '<content_uri of the newer version>',
+    },
+  },
+  {
+    tool: 'GetObjectVersionSource',
+    args: {
+      object_type: 'class',
+      content_uri: '<content_uri from the list>',
+    },
+  },
+  {
+    tool: 'ReadTransportObjects',
+    args: { transport_number: 'DEVK900002' },
+  },
+];
+const COMPACT_CHANGES: readonly UseCaseCall[] = [
+  {
+    tool: 'HandlerVersionHistory',
+    args: { action: 'list', object_type: 'class', object_name: 'ZCL_DEMO' },
+  },
+  {
+    tool: 'HandlerVersionHistory',
+    args: { action: 'list', object_type: 'program', object_name: 'ZDEMO' },
+  },
+  {
+    tool: 'HandlerVersionHistory',
+    args: { action: 'list', object_type: 'include', object_name: 'ZDEMO_F01' },
+    system: 'onprem',
+  },
+  {
+    tool: 'HandlerVersionHistory',
+    args: {
+      action: 'list',
+      object_type: 'function_module',
+      object_name: 'ZDEMO|Z_DEMO',
+    },
+  },
+  {
+    tool: 'HandlerGet',
+    args: { object_type: 'TRANSPORT', transport_number: 'DEVK900002' },
+  },
+];
+
+/** The stop moved to a caller's variables. */
+const CORE_FRAME: UseCaseCall = {
+  tool: 'DebugSetStackPosition',
+  args: { state_handle: '<state_handle>', position: 1 },
+};
+const COMPACT_FRAME: UseCaseCall = {
+  tool: 'HandlerDebugStep',
+  args: {
+    state_handle: '<state_handle>',
+    kind: 'abap',
+    operation: 'setStackPosition',
+    position: 1,
+  },
+};
+
+/** The code outside an object that runs inside it. */
+const CORE_ENHANCEMENTS: UseCaseCall = {
+  tool: 'GetEnhancements',
+  args: { object_type: 'class', object_name: 'ZCL_DEMO' },
+};
+
+export const SUPPORT_USE_CASES: readonly UseCase[] = [
+  {
+    name: 'analyze-dump',
+    title: 'Analyze a short dump',
+    group: 'support',
+    task: 'Find out why a program ended with a short dump: the runtime error or exception, the line it happened at, the calls that led there and the values that caused it, and what would prevent it. Read the dump first: it holds the error, the call stack and the source around the line. Then read the code of that line and of its callers, the objects that run inside it and what changed in them lately. Where the dump and the code do not show the cause, have the same run repeated and stop in it before the line with the debugger.',
+    arguments: [
+      {
+        name: 'dump',
+        description:
+          'The dump: its ID, or the user, the program and the time it happened at.',
+        required: true,
+      },
+      PURPOSE,
+    ],
+    core: [
+      ...CORE_DUMPS,
+      ...CORE_CODE,
+      ...CORE_PROGRAM_CODE,
+      CORE_ENHANCEMENTS,
+      { tool: 'GetDdicFields', args: { object_name: 'ZDEMO_TAB' } },
+      {
+        tool: 'GetWhereUsed',
+        args: { object_name: 'ZCL_DEMO', object_type: 'class' },
+      },
+      ...CORE_CHANGES,
+      ...CORE_DEBUG,
+      CORE_FRAME,
+    ],
+    compact: [
+      ...COMPACT_DUMPS,
+      ...COMPACT_CODE,
+      ...COMPACT_PROGRAM_CODE,
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'TABLE', table_name: 'ZDEMO_TAB', part: 'fields' },
+      },
+      {
+        tool: 'HandlerSystem',
+        args: {
+          action: 'where_used',
+          object_name: 'ZCL_DEMO',
+          object_type: 'class',
+        },
+      },
+      ...COMPACT_CHANGES,
+      ...COMPACT_DEBUG,
+      COMPACT_FRAME,
+    ],
+  },
+  {
+    name: 'analyze-execution',
+    title: 'Analyze how a program runs',
+    group: 'support',
+    task: 'Find out what a program does while it runs: why its result is wrong, where a value comes from and when it changes, why it is slow, why its memory grows, or what an AMDP method does in the database. For a value, stop in the run with the debugger: breakpoints, watchpoints, the stack, the variables, steps; where the user agrees, change a variable to try another way or end the program. Where a debugger cannot be used, or time is the question, trace the run. A trace shows what was called, in which order and how long it took, with the database accesses, and no values. A class that implements if_oo_adt_classrun is run, on premise also a report, without selection values, and either is traced when asked; of other code a trace already recorded is read, or the user starts it while the debugger listens. Memory and AMDP methods are examined by a script. On compact a memory snapshot is made, and its content is read in SAP GUI or the development environment.',
+    arguments: [
+      {
+        name: 'purpose',
+        description:
+          'What you want to know, in your own words: why the total is wrong, when the status changes, why the run takes so long.',
+        required: true,
+      },
+      {
+        name: 'object',
+        description:
+          'What runs, by its type and name: a report, a class, a transaction, a function module or a service, and how it is started.',
+        required: false,
+      },
+    ],
+    core: [
+      ...CORE_TRANSACTION,
+      ...CORE_CODE,
+      ...CORE_PROGRAM_CODE,
+      {
+        tool: 'SearchSource',
+        args: { query: 'lv_total', packages: ['ZDEMO'] },
+      },
+      CORE_ENHANCEMENTS,
+      { tool: 'GetDdicFields', args: { object_name: 'ZDEMO_TAB' } },
+      {
+        tool: 'RuntimeRunClass',
+        args: { class_name: 'ZCL_DEMO', profile: true },
+      },
+      {
+        tool: 'RuntimeRunProgram',
+        args: { program_name: 'ZDEMO', profile: true },
+        system: 'onprem',
+      },
+      { tool: 'RuntimeListProfilerTraceFiles', args: {} },
+      {
+        tool: 'RuntimeAnalyzeProfilerTrace',
+        args: {
+          trace_id_or_uri: '<trace id from the list>',
+          view: 'hitlist',
+          top: 20,
+        },
+      },
+      {
+        tool: 'RuntimeGetProfilerTraceData',
+        args: {
+          trace_id_or_uri: '<trace id from the list>',
+          view: 'statements',
+        },
+      },
+      ...CORE_DEBUG,
+      {
+        tool: 'DebugSetBreakpoints',
+        args: {
+          state_handle: '<state_handle>',
+          breakpoints: [
+            {
+              object_type: CLASS_MAIN,
+              object_name: 'ZCL_DEMO',
+              line: 40,
+              condition: 'LV_TOTAL < 0',
+            },
+          ],
+        },
+      },
+      CORE_FRAME,
+      {
+        tool: 'DebugCreateWatchpoint',
+        args: { state_handle: '<state_handle>', name: 'LV_TOTAL' },
+      },
+      {
+        tool: 'DebugSetVariable',
+        args: { state_handle: '<state_handle>', name: 'LV_TOTAL', value: '0' },
+        when: 'the user agrees to change the running program',
+      },
+      {
+        tool: 'DebugTerminate',
+        args: { state_handle: '<state_handle>' },
+        when: 'the user agrees to end the running program',
+      },
+      {
+        tool: 'DebugGetMemorySizes',
+        args: { state_handle: '<state_handle>' },
+        inScript: true,
+        when: 'memory',
+      },
+      {
+        tool: 'DebugCreateMemorySnapshot',
+        args: { state_handle: '<state_handle>' },
+        inScript: true,
+        when: 'memory',
+      },
+      {
+        tool: 'MemorySnapshotList',
+        args: { user: 'DEVELOPER' },
+        inScript: true,
+        when: 'memory',
+      },
+      {
+        tool: 'MemorySnapshotGet',
+        args: {
+          snapshot_id: '<snapshot id from the list>',
+          view: 'ranking',
+          max_objects: 20,
+        },
+        inScript: true,
+        when: 'memory',
+      },
+      {
+        tool: 'MemorySnapshotDelta',
+        args: {
+          from_id: '<id of the first snapshot>',
+          to_id: '<id of the second snapshot>',
+          view: 'ranking',
+          max_objects: 20,
+        },
+        inScript: true,
+        when: 'memory',
+      },
+      {
+        tool: 'AmdpDebugStart',
+        args: {
+          breakpoints: [{ class_name: 'ZCL_DEMO_AMDP', line: 30 }],
+          run: { kind: 'class', name: 'ZCL_DEMO' },
+        },
+        inScript: true,
+        when: 'an AMDP method',
+      },
+      {
+        tool: 'AmdpDebugWait',
+        args: { state_handle: '<state_handle>', hold_seconds: 30 },
+        inScript: true,
+        when: 'an AMDP method',
+      },
+      {
+        tool: 'AmdpDebugGetTable',
+        args: {
+          state_handle: '<state_handle>',
+          variable: 'LT_ITEMS',
+          row_number: 20,
+        },
+        inScript: true,
+        when: 'an AMDP method',
+      },
+      {
+        tool: 'AmdpDebugStep',
+        args: { state_handle: '<state_handle>', action: 'over' },
+        inScript: true,
+        when: 'an AMDP method',
+      },
+      {
+        tool: 'AmdpDebugStop',
+        args: { state_handle: '<state_handle>' },
+        inScript: true,
+        when: 'an AMDP method',
+      },
+    ],
+    compact: [
+      ...COMPACT_TRANSACTION,
+      ...COMPACT_CODE,
+      ...COMPACT_PROGRAM_CODE,
+      {
+        tool: 'HandlerSystem',
+        args: {
+          action: 'search_source',
+          query: 'lv_total',
+          packages: ['ZDEMO'],
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'TABLE', table_name: 'ZDEMO_TAB', part: 'fields' },
+      },
+      {
+        tool: 'HandlerProfileSchedule',
+        args: { description: 'Demo trace', sql_trace: true },
+      },
+      {
+        tool: 'HandlerProfileRun',
+        args: {
+          target_type: 'CLASS',
+          class_name: 'ZCL_DEMO',
+          profiler_id: '<profiler id of the schedule>',
+        },
+      },
+      { tool: 'HandlerProfileList', args: {} },
+      {
+        tool: 'HandlerProfileView',
+        args: {
+          trace_id_or_uri: '<trace id from the list>',
+          view: 'hitlist',
+          mode: 'analyze',
+          top: 20,
+        },
+      },
+      ...COMPACT_DEBUG,
+      COMPACT_FRAME,
+      {
+        tool: 'HandlerDebugBreakpoints',
+        args: {
+          state_handle: '<state_handle>',
+          kind: 'abap',
+          operation: 'createWatchpoint',
+          variable_name: 'LV_TOTAL',
+        },
+      },
+      {
+        tool: 'HandlerDebugMaintain',
+        args: {
+          state_handle: '<state_handle>',
+          kind: 'abap',
+          operation: 'setVariableValue',
+          variable_name: 'LV_TOTAL',
+          value: '0',
+        },
+        when: 'the user agrees to change the running program',
+      },
+      {
+        tool: 'HandlerDebugSession',
+        args: {
+          state_handle: '<state_handle>',
+          kind: 'abap',
+          operation: 'terminateDebuggee',
+        },
+        when: 'the user agrees to end the running program',
+      },
+      {
+        tool: 'HandlerDebugMaintain',
+        args: {
+          state_handle: '<state_handle>',
+          kind: 'abap',
+          operation: 'getMemorySizes',
+        },
+        inScript: true,
+        when: 'memory',
+      },
+      {
+        tool: 'HandlerDebugMaintain',
+        args: {
+          state_handle: '<state_handle>',
+          kind: 'abap',
+          operation: 'createMemorySnapshot',
+        },
+        inScript: true,
+        when: 'memory',
+      },
+      {
+        tool: 'HandlerDebugSession',
+        args: { kind: 'amdp', operation: 'start' },
+        inScript: true,
+        when: 'an AMDP method',
+      },
+      {
+        tool: 'HandlerDebugBreakpoints',
+        args: {
+          state_handle: '<state_handle>',
+          kind: 'amdp',
+          operation: 'syncBreakpoints',
+          breakpoints: [
+            { object_type: CLASS_MAIN, object_name: 'ZCL_DEMO_AMDP', line: 30 },
+          ],
+        },
+        inScript: true,
+        when: 'an AMDP method',
+      },
+      {
+        tool: 'HandlerDebugSession',
+        args: {
+          state_handle: '<state_handle>',
+          kind: 'amdp',
+          operation: 'getEvents',
+        },
+        inScript: true,
+        when: 'an AMDP method',
+      },
+      {
+        tool: 'HandlerDebugMaintain',
+        args: {
+          state_handle: '<state_handle>',
+          kind: 'amdp',
+          operation: 'getDataPreview',
+          debuggee_id: '<debuggee_id of the break event>',
+          variable_name: 'LT_ITEMS',
+          row_number: 20,
+        },
+        inScript: true,
+        when: 'an AMDP method',
+      },
+      {
+        tool: 'HandlerDebugSession',
+        args: {
+          state_handle: '<state_handle>',
+          kind: 'amdp',
+          operation: 'stop',
+        },
+        inScript: true,
+        when: 'an AMDP method',
+      },
+    ],
+  },
+  {
+    name: 'analyze-failing-request',
+    title: 'Analyze a failing OData or RAP request',
+    group: 'support',
+    task: 'Find out why a request to an OData service or a RAP application fails or answers wrong: what the Gateway error log and the short dumps say about it, which entity, view, behavior or method it reaches, and the line that refuses it. Go from the service binding to its definition, its views, the behavior and the class behind it; where the log and the code do not show the cause, the user sends the request again while the debugger listens for that user. No tool sends the request; only the metadata document of the service is read, for its URL. On compact the list of the Gateway errors is read, and the detail of one error is read in SAP GUI.',
+    arguments: [
+      {
+        name: 'service',
+        description:
+          'The service, its binding or the URL of the request that fails.',
+        required: true,
+      },
+      {
+        name: 'error',
+        description:
+          'What was answered: the message, the HTTP status, the user and the time.',
+        required: false,
+      },
+      PURPOSE,
+    ],
+    core: [
+      {
+        tool: 'RuntimeGetGatewayErrorLog',
+        args: { user: 'DEVELOPER', max_results: 20 },
+      },
+      ...CORE_DUMPS,
+      {
+        tool: 'GetServiceBinding',
+        args: { service_binding_name: 'ZUI_DEMO_O4' },
+      },
+      {
+        tool: 'GetServiceBindingPreviewUrl',
+        args: { service_binding_name: 'ZUI_DEMO_O4' },
+      },
+      {
+        tool: 'GetServiceDefinition',
+        args: { service_definition_name: 'ZUI_DEMO' },
+      },
+      { tool: 'GetDdl', args: { ddl_name: 'ZI_DEMO' } },
+      {
+        tool: 'GetBehaviorDefinition',
+        args: { behavior_definition_name: 'ZI_DEMO' },
+      },
+      ...CORE_CODE,
+      { tool: 'GetDdicFields', args: { object_name: 'ZI_DEMO' } },
+      {
+        tool: 'GetWhereUsed',
+        args: { object_name: 'ZI_DEMO', object_type: 'view' },
+      },
+      ...CORE_CHANGES,
+      ...CORE_DEBUG,
+      CORE_FRAME,
+    ],
+    compact: [
+      {
+        tool: 'HandlerDumpList',
+        args: { feed_type: 'gateway_errors', user: 'DEVELOPER' },
+      },
+      {
+        tool: 'HandlerDumpView',
+        args: { dump_id: '<dump_id from the list of the dumps>' },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'SERVICE_BINDING',
+          service_binding_name: 'ZUI_DEMO_O4',
+          part: 'urls',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'SERVICE_DEFINITION',
+          service_definition_name: 'ZUI_DEMO',
+        },
+      },
+      { tool: 'HandlerGet', args: { object_type: 'DDL', ddl_name: 'ZI_DEMO' } },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'BEHAVIOR_DEFINITION',
+          behavior_definition_name: 'ZI_DEMO',
+        },
+      },
+      ...COMPACT_CODE,
+      {
+        tool: 'HandlerSystem',
+        args: {
+          action: 'where_used',
+          object_name: 'ZI_DEMO',
+          object_type: 'view',
+        },
+      },
+      {
+        tool: 'HandlerVersionHistory',
+        args: { action: 'list', object_type: 'ddl', object_name: 'ZI_DEMO' },
+      },
+      {
+        tool: 'HandlerVersionHistory',
+        args: {
+          action: 'list',
+          object_type: 'behavior_definition',
+          object_name: 'ZI_DEMO',
+        },
+      },
+      ...COMPACT_CHANGES,
+      ...COMPACT_DEBUG,
+      COMPACT_FRAME,
+    ],
+  },
+  {
+    name: 'find-message-origin',
+    title: 'Find where an error message comes from',
+    group: 'support',
+    task: 'Find the code that sends a message a user sees, and the condition under which it does: the text in its message class, the places that use its number, the check in front of each, and which of them is on the way the user took. A number put together at run time is not found in the source; a breakpoint on the message stops where it is sent, while the user repeats the step. A text with no class and number is searched in the source as it is written.',
+    arguments: [
+      {
+        name: 'message',
+        description:
+          'The message: its class and number, or its text as it is shown.',
+        required: true,
+      },
+      {
+        name: 'object',
+        description:
+          'Where it appears: the transaction, the report, the service or the package to look in.',
+        required: false,
+      },
+      PURPOSE,
+    ],
+    core: [
+      {
+        tool: 'GetMessageClassMessage',
+        args: { message_class_name: 'ZDEMO', msgno: '001' },
+      },
+      {
+        tool: 'GetWhereUsed',
+        args: { object_name: 'ZDEMO', object_type: 'MSAG/N' },
+      },
+      {
+        tool: 'SearchSource',
+        args: { query: 'e001(zdemo)', packages: ['ZDEMO'] },
+      },
+      ...CORE_TRANSACTION,
+      ...CORE_CODE,
+      ...CORE_PROGRAM_CODE,
+      CORE_ENHANCEMENTS,
+      ...CORE_DEBUG,
+      {
+        tool: 'DebugSetBreakpoints',
+        args: {
+          state_handle: '<state_handle>',
+          breakpoints: [{ message: { id: 'ZDEMO', number: '001', type: 'E' } }],
+        },
+      },
+      CORE_FRAME,
+    ],
+    compact: [
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'MESSAGE_CLASS_MESSAGE',
+          message_class_name: 'ZDEMO',
+          msgno: '001',
+        },
+      },
+      {
+        tool: 'HandlerSystem',
+        args: {
+          action: 'where_used',
+          object_name: 'ZDEMO',
+          object_type: 'MSAG/N',
+        },
+      },
+      {
+        tool: 'HandlerSystem',
+        args: {
+          action: 'search_source',
+          query: 'e001(zdemo)',
+          packages: ['ZDEMO'],
+        },
+      },
+      ...COMPACT_TRANSACTION,
+      ...COMPACT_CODE,
+      ...COMPACT_PROGRAM_CODE,
+      ...COMPACT_DEBUG.slice(1),
+      {
+        tool: 'HandlerDebugBreakpoints',
+        args: {
+          kind: 'abap',
+          operation: 'setBreakpoints',
+          breakpoints: [{ message: { id: 'ZDEMO', number: '001', type: 'E' } }],
+        },
+      },
+      COMPACT_FRAME,
+    ],
+  },
+  {
+    name: 'find-missing-authorization',
+    title: 'Find the authorization a user is missing',
+    group: 'support',
+    task: 'Find out which authorization a user is refused for: the check in the code that fails, its authorization object, the fields and the values asked for, and what to ask the administrator for. No tool reads a recorded failed check: where the user has one (transaction SU53, an authorization trace), it is given in `message`. Without it, find the checks on the way the user took and their values; a breakpoint on the statement AUTHORITY-CHECK stops at each check while the user repeats the step; the variables show the values asked for, and after a step the return code. A CDS view filters rows by its access control and reports no failure; its access control is read as a version from its history, which may be older than the active one. Which roles hold the authorization and which the user has is read on premise where table data may be read. No role is changed.',
+    arguments: [
+      {
+        name: 'object',
+        description:
+          'What the user was refused: the transaction, the report, the service or the function, and the step.',
+        required: true,
+      },
+      {
+        name: 'message',
+        description:
+          'What was shown: the message, or the failed check as transaction SU53 or a trace names it.',
+        required: false,
+      },
+      {
+        name: 'user',
+        description: 'The SAP user who was refused.',
+        required: false,
+      },
+    ],
+    core: [
+      { tool: 'GetTransaction', args: { transaction_name: 'ZDEMO' } },
+      {
+        tool: 'SearchSource',
+        args: { query: 'AUTHORITY-CHECK', packages: ['ZDEMO'] },
+      },
+      {
+        tool: 'GetWhereUsed',
+        args: { object_name: 'ZI_DEMO', object_type: 'view' },
+      },
+      ...CORE_CODE,
+      ...CORE_PROGRAM_CODE,
+      { tool: 'GetDdl', args: { ddl_name: 'ZI_DEMO' } },
+      {
+        tool: 'GetBehaviorDefinition',
+        args: { behavior_definition_name: 'ZI_DEMO' },
+      },
+      {
+        tool: 'GetObjectVersions',
+        args: { object_type: 'access_control', object_name: 'ZDEMO_ACCESS' },
+      },
+      {
+        tool: 'GetObjectVersionSource',
+        args: {
+          object_type: 'access_control',
+          content_uri: '<content_uri from the list>',
+        },
+      },
+      {
+        tool: 'GetSqlQuery',
+        args: {
+          sql_query:
+            "SELECT agr_name, field, low, high FROM agr_1251 WHERE object = 'S_TCODE'",
+          row_number: 100,
+        },
+        when: 'the roles, where table data may be read',
+        system: 'onprem',
+      },
+      ...CORE_DUMPS,
+      ...CORE_DEBUG,
+      {
+        tool: 'DebugSetBreakpoints',
+        args: {
+          state_handle: '<state_handle>',
+          breakpoints: [{ statement: 'AUTHORITY-CHECK' }],
+        },
+      },
+    ],
+    compact: [
+      {
+        tool: 'HandlerRepository',
+        args: { action: 'transaction', transaction_name: 'ZDEMO' },
+      },
+      {
+        tool: 'HandlerSystem',
+        args: {
+          action: 'search_source',
+          query: 'AUTHORITY-CHECK',
+          packages: ['ZDEMO'],
+        },
+      },
+      {
+        tool: 'HandlerSystem',
+        args: {
+          action: 'where_used',
+          object_name: 'ZI_DEMO',
+          object_type: 'view',
+        },
+      },
+      ...COMPACT_CODE,
+      ...COMPACT_PROGRAM_CODE,
+      { tool: 'HandlerGet', args: { object_type: 'DDL', ddl_name: 'ZI_DEMO' } },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'BEHAVIOR_DEFINITION',
+          behavior_definition_name: 'ZI_DEMO',
+        },
+      },
+      {
+        tool: 'HandlerVersionHistory',
+        args: {
+          action: 'list',
+          object_type: 'access_control',
+          object_name: 'ZDEMO_ACCESS',
+        },
+      },
+      {
+        tool: 'HandlerGetData',
+        args: {
+          sql_query:
+            "SELECT agr_name, field, low, high FROM agr_1251 WHERE object = 'S_TCODE'",
+          max_rows: 100,
+        },
+        when: 'the roles, where table data may be read',
+        system: 'onprem',
+      },
+      ...COMPACT_DUMPS,
+      ...COMPACT_DEBUG.slice(1),
+      {
+        tool: 'HandlerDebugBreakpoints',
+        args: {
+          kind: 'abap',
+          operation: 'setBreakpoints',
+          breakpoints: [{ statement: 'AUTHORITY-CHECK' }],
+        },
+      },
+    ],
+  },
+];

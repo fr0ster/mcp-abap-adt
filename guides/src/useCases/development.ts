@@ -7,14 +7,15 @@
  * how to go. A name in an argument is an example; a value in angle brackets
  * comes from an earlier answer or is what the model writes.
  */
+import { COMPACT_ACTIVATE_ROUTES as ADT_CODES } from '@mcp-abap-adt/lib/compact-shared';
 import {
-  COMPACT_ACTIVATE_ROUTES as ADT_CODES,
-  type TableMainOf,
-} from '@mcp-abap-adt/lib/compact-shared';
+  CLASS_MAIN,
+  COMPACT_DEBUG,
+  COMPACT_DUMPS,
+  CORE_DEBUG,
+  CORE_DUMPS,
+} from './calls.js';
 import type { UseCase, UseCaseArgument, UseCaseCall } from './types.js';
-
-/** A class's main type, as a breakpoint, a test run and a transport entry name it. */
-const CLASS_MAIN: TableMainOf<'CLAS/OC'> = 'CLAS';
 
 /** An open transport of the developer, or a new one. */
 const CORE_TRANSPORT: readonly UseCaseCall[] = [
@@ -30,111 +31,6 @@ const COMPACT_TRANSPORT: readonly UseCaseCall[] = [
     tool: 'HandlerTransport',
     args: { action: 'create_request', description: 'Demo change' },
   },
-];
-
-/** The debugger beside a run of what was written: a stop, the stack, the values, a step, the end. */
-const CORE_DEBUG: readonly UseCaseCall[] = [
-  {
-    tool: 'DebugStartListener',
-    args: {
-      breakpoints: [
-        { object_type: CLASS_MAIN, object_name: 'ZCL_DEMO', line: 25 },
-      ],
-    },
-  },
-  { tool: 'DebugWait', args: { state_handle: '<state_handle>' } },
-  { tool: 'DebugGetStack', args: { state_handle: '<state_handle>' } },
-  {
-    tool: 'DebugGetVariables',
-    args: { state_handle: '<state_handle>', names: ['LV_TOTAL'] },
-  },
-  {
-    tool: 'DebugStep',
-    args: { state_handle: '<state_handle>', action: 'over' },
-  },
-  { tool: 'DebugStop', args: { state_handle: '<state_handle>' } },
-];
-const COMPACT_DEBUG: readonly UseCaseCall[] = [
-  {
-    tool: 'HandlerDebugBreakpoints',
-    args: {
-      kind: 'abap',
-      operation: 'setBreakpoints',
-      breakpoints: [
-        { object_type: CLASS_MAIN, object_name: 'ZCL_DEMO', line: 25 },
-      ],
-    },
-  },
-  {
-    tool: 'HandlerDebugSession',
-    args: {
-      state_handle: '<state_handle>',
-      kind: 'abap',
-      operation: 'listen',
-      hold_seconds: 60,
-    },
-  },
-  {
-    tool: 'HandlerDebugSession',
-    args: {
-      state_handle: '<state_handle>',
-      kind: 'abap',
-      operation: 'attach',
-      debuggee_id: '<debuggee_id>',
-    },
-  },
-  {
-    tool: 'HandlerDebugSession',
-    args: {
-      state_handle: '<state_handle>',
-      kind: 'abap',
-      operation: 'setDebuggerSettings',
-      settings: { update_debugging: true },
-    },
-    when: 'the code to stop in runs in an update task or is a system program',
-  },
-  {
-    tool: 'HandlerDebugMaintain',
-    args: {
-      state_handle: '<state_handle>',
-      kind: 'abap',
-      operation: 'getStack',
-    },
-  },
-  {
-    tool: 'HandlerDebugMaintain',
-    args: {
-      state_handle: '<state_handle>',
-      kind: 'abap',
-      operation: 'getVariables',
-      names: ['LV_TOTAL'],
-    },
-  },
-  {
-    tool: 'HandlerDebugStep',
-    args: {
-      state_handle: '<state_handle>',
-      kind: 'abap',
-      operation: 'stepOver',
-    },
-  },
-  {
-    tool: 'HandlerDebugSession',
-    args: { state_handle: '<state_handle>', kind: 'abap', operation: 'end' },
-  },
-];
-
-/** The errors a run left: the list, and one dump. */
-const CORE_DUMPS: readonly UseCaseCall[] = [
-  {
-    tool: 'RuntimeListFeeds',
-    args: { feed_type: 'dumps', user: 'DEVELOPER' },
-  },
-  { tool: 'RuntimeGetDumpById', args: { dump_id: '<dump_id from the list>' } },
-];
-const COMPACT_DUMPS: readonly UseCaseCall[] = [
-  { tool: 'HandlerDumpList', args: { feed_type: 'dumps', user: 'DEVELOPER' } },
-  { tool: 'HandlerDumpView', args: { dump_id: '<dump_id from the list>' } },
 ];
 
 /** What an activation of several objects answered, by its run. */

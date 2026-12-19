@@ -76,20 +76,19 @@ export function toolName(grant: string): string {
 
 /**
  * The grants of a profile with the SAP tools `tools` in `view`, with the run
- * of a script where `scriptRoute`; `undefined` where only reads of
- * resources and guides would be left.
+ * of a script; `undefined` where only reads of resources and guides would be
+ * left.
  */
 export function profileGrants(
   view: ProviderView,
   tools: readonly string[],
-  scriptRoute: boolean,
 ): ProfileGrants | undefined {
   const family = view.setKind === 'compact' ? 'compact' : 'core';
   const served = (grant: string): boolean =>
     view.modelTools.has(toolName(grant));
   const sapTools = tools.filter(served);
   // Scripts run with the launch's access restrictions.
-  const runTools = scriptRoute ? SCRIPT_TOOLS[family].filter(served) : [];
+  const runTools = SCRIPT_TOOLS[family].filter(served);
   if (
     sapTools.every(
       (grant) => RESOURCE_READS.includes(grant) || GUIDE_TOOLS.includes(grant),

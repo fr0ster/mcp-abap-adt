@@ -27,14 +27,9 @@ import {
 import { profileOffers } from '@mcp-abap-adt/lib/tool-set';
 import type { FamilyClusters, ToolCluster } from './clusters/types.js';
 import { grantedCodes, toolName } from './profileGrants.js';
+import { USE_CASE_PROFILES, type UseCaseProfile } from './profileNames.js';
 import type { ProfileTools } from './profiles.js';
-import {
-  type SystemKind,
-  USE_CASE_PROFILES,
-  type UseCase,
-  type UseCaseCall,
-  type UseCaseProfile,
-} from './useCases/types.js';
+import type { SystemKind, UseCase, UseCaseCall } from './useCases/types.js';
 
 /** The two families a use case states its calls for. */
 export type Family = 'core' | 'compact';

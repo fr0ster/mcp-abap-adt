@@ -282,7 +282,7 @@ export function launcherStart(
       `no such profile: ${TINY_PROFILE}, ${FULL_PROFILE}, ${SHIPPED_PROFILE_NAMES.join(', ')}, or one of the config file’s profiles`,
     );
   }
-  const profiles = profilesOf(settings, custom, set, transport, served, host);
+  const profiles = profilesOf(custom, set, transport, served, host);
   const options = profiles.get(name);
   if (options === undefined) {
     return refused(name, 'it leaves this tool set no tool');
@@ -375,17 +375,15 @@ function promptsOf(name: string): ReadonlySet<string> | undefined {
  * file's own, and `tiny`.
  */
 function profilesOf(
-  settings: LauncherProfileSettings,
   custom: ReadonlyMap<string, ToolProfile>,
   set: ToolSet,
   transport: ServedTransport,
   served: ServedTools,
   host: SetViewHost,
 ): ReadonlyMap<string, ToolAccessOptions> {
-  const library = libraryOf(settings);
   const profiles = new Map<string, ToolAccessOptions>();
   const view = setProviderView(set, transport, served, host);
-  for (const [name, grants] of shippedProfiles(view, library)) {
+  for (const [name, grants] of shippedProfiles(view)) {
     profiles.set(name, {
       profile: toolProfileOf(name, grants, `tool profile ${name}`),
     });

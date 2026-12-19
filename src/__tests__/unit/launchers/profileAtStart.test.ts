@@ -59,7 +59,6 @@ import {
   profilePromptNames,
   shippedProfiles,
 } from '../../../../guides/src';
-import { scriptLibraryProvider } from '../../../../script-library/src/provider';
 import {
   httpParameters,
   readHttpConfig,
@@ -396,7 +395,6 @@ function shipped(
         systemType: 'onprem',
       },
     ),
-    scriptLibraryProvider(),
   ).get(name);
   assert.ok(profile !== undefined, name);
   return profile;

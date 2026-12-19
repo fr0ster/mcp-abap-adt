@@ -4,7 +4,7 @@
 
 **Goal:** `analysis`, `development` and `support` replace the twelve task profiles, each generated from its use cases; users keep their own profiles and guides in the resource store.
 
-**Architecture:** `guides/src/useCases/` holds each use case as data: the task and its calls on core and compact. The build generates the profiles, the task words of `FindTool` and the offline walks from it. The twelve pages stay as guides and decide no profile. The resource store gains the kinds `guide` and `profile`; one library module parses and judges an own profile, whoever calls it: the write, the start, the switch. `UseProfile` and the guide tools read the store at the call.
+**Architecture:** `guides/src/useCases/` holds each use case as data: the task and its calls on core and compact. Clusters (`guides/src/clusters/`) are the tools of no use apart; a call brings its cluster whole. The build generates the profiles, the task words of `FindTool` and the offline walks from it. The twelve pages stay as guides and decide no profile. The resource store gains the kinds `guide` and `profile`; one library module parses and judges an own profile, whoever calls it: the write, the start, the switch. `UseProfile` and the guide tools read the store at the call.
 
 **Tech Stack:** TypeScript, node:test, zod, the repository's `yaml` dependency.
 
@@ -18,6 +18,7 @@
 - Use cases are never shown to the model as something to choose.
 - A call marked as a script's is not in the profile; scripts reach it themselves.
 - A profile's tools are listed nowhere by hand.
+- A profile holds a cluster whole or not at all, core and compact, `ro` and `rw`.
 - `analysis` grants only `[read-only]` tools. Scripts are never limited by a profile.
 - Kinds: `transfer`, `script`, `checkpoint`, `guide`, `profile`. No new tool.
 - Any faulty user profile stops the start, selected or not; all faults in one message, each with its place. Shipped profiles are checked at build.
@@ -57,15 +58,18 @@ Task 0 first. Tasks 1 to 5 (use cases, guides) and tasks 6 to 9 (store) touch di
 - [ ] Tests pass; commit.
 
 ### Task 2: Use cases as data, profiles from them
-**Files:** create `guides/src/useCases/{types,analysis,development,support}.ts`; the present `useCases.ts` becomes `guides/src/taskGuides.ts`; `guides/src/profiles.ts`, `makePieces.ts`, tests, fixture `shippedProfiles.ts`.
+**Files:** create `guides/src/useCases/{types,analysis,development,support}.ts`, `guides/src/clusters/{types,core,compact}.ts`; the present `useCases.ts` becomes `guides/src/taskGuides.ts`; `guides/src/profiles.ts`, `makePieces.ts`, tests, fixture `shippedProfiles.ts`.
 
 **Produces:**
 ```ts
 interface UseCaseCall { tool: string; args: JsonObject; inScript?: true }
 interface UseCase { name: string; group: 'analysis' | 'development' | 'support'; task: string; core: readonly UseCaseCall[]; compact: readonly UseCaseCall[] }
+// a compact member is `Tool.value`; `writes`: the part `ro` leaves out
+interface ToolCluster { name: string; members: readonly string[]; writes?: readonly string[] }
 ```
 - [ ] The renaming alone, its own commit.
-- [ ] Failing tests: a profile is the union of its group's calls, compact by tool and value; a script's call grants nothing; `ro` drops writing tools; `pieces:generate` fails naming use case and tool for an unknown tool; a guide page changes no profile.
+- [ ] Every tool of both families is in one cluster or named as standing alone; a test fails for a new tool in neither, and for one in two clusters.
+- [ ] Failing tests: a call brings its cluster whole, compact by tool and value; the build fails for a profile with a part of a cluster, naming profile, cluster and the missing members; members no use case calls are listed; a script's call grants nothing; `ro` drops writing tools; `pieces:generate` fails naming use case and tool for an unknown tool; a guide page changes no profile.
 - [ ] Implement, with the 14 of `analysis`; its profiles equal the appendix. Differences go to the report with the reason; the controller decides. Commit.
 
 ### Task 3: The 19 of `development`

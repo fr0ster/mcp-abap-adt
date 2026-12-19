@@ -65,9 +65,21 @@ generated at build.
 **One description each, as data:** its name, its group, the task in a user's words, and the calls that complete it on core and
 on compact, each with example arguments; a call made by a script is marked so. Nothing else lists a profile's tools.
 
+**Clusters** (owner) help to form the profiles and to check them. A cluster is a small set of tools that are of no use apart:
+lock, write, unlock, check and activate one kind of object; set, list and delete a watchpoint; start an ATC run, ask for
+its state, read its findings. Core and compact have their own, as data beside the use cases.
+
+- **Forming.** A use case's call brings its cluster whole, so an author need not remember the unlock. A tool in no cluster comes
+  alone.
+- **Checking.** The build fails where a profile holds a part of a cluster, under every set; what `ro` leaves out is left out as a
+  cluster's writing part, so a lock never stays without its write. A member no use case calls is listed for review:
+  either a use case is missing or the cluster is too wide.
+- **Size.** Clusters stay small: reading a class and changing it are two, the debugger's reading and its interfering
+  (changing a variable, ending the program) are two, so `development` may have the one without the other.
+
 **Generated from them at build,** for each family and set:
 
-- the profiles: the union of the calls of the group's use cases, the script's calls left out. Under `ro` the writing
+- the profiles: the calls of the group's use cases with their clusters, the script's calls left out. Under `ro` the writing
   ones drop out. The appendix is what the union must give; a difference is reviewed, never silently accepted;
 - `FindTool`'s search by task, from the use cases' words;
 - the offline check of every walk, and the calls of the live one (see Proof).
@@ -163,7 +175,7 @@ Discarding a guide that a stored profile names is refused, and the answer names 
 
 ## Left to the builder
 
-The form of the use-case data; how the store finds a stored profile by name, provided an embedder's present store
+The form of the use-case and cluster data, where one cluster ends and the next begins; how the store finds a stored profile by name, provided an embedder's present store
 still compiles and works.
 
 ## Appendix: the tools

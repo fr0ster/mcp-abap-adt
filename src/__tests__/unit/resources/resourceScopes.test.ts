@@ -433,6 +433,11 @@ describe('WriteResource passes scope through and maps the refusal', () => {
         assert.equal(refused.isError, true);
         assert.equal(refused.payload.error, 'resource_scope_refused');
         assert.equal(refused.payload.message, RESOURCE_SCOPE_REFUSED_WORDS);
+        // The call named no scope, so the words speak of none it asked for.
+        const words = String(refused.payload.message);
+        for (const stated of ['asked', 'requested', 'given', 'named']) {
+          assert.equal(words.includes(stated), false, words);
+        }
       }
       const { payload } = await other.call('ListResources', {});
       assert.deepEqual(payload.resources, []);

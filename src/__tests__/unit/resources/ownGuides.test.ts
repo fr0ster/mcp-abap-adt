@@ -54,6 +54,25 @@ describe('readFrontmatter', () => {
     assert.equal(repeated.includes('secret'), false);
   });
 
+  it('a scalar between the lines is no mapping, null written out included', () => {
+    for (const stated of ['null', '~', 'just text', '.inf', '7']) {
+      assert.deepEqual(
+        readFrontmatter(`---\n${stated}\n---\n`),
+        { faults: ['the frontmatter is not a mapping of keys'] },
+        stated,
+      );
+    }
+  });
+
+  it('a byte order mark before the first line is no part of it', () => {
+    assert.deepEqual(readFrontmatter('\uFEFF---\r\nname: a\r\n---\r\nx'), {
+      keys: { name: 'a' },
+      body: 'x',
+    });
+    assert.deepEqual(guideFaults(`\uFEFF${OWN_GUIDE}`), []);
+    assert.equal(readFrontmatter('\uFEFFtext'), undefined);
+  });
+
   it('an alias is not taken: a few lines of them state a document of any size', () => {
     const lines = ['a0: &a0 [x, x]'];
     for (let at = 1; at < 4; at += 1) {

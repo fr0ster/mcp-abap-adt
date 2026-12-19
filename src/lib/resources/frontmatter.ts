@@ -13,6 +13,7 @@ export interface Frontmatter {
 }
 
 const FENCE = '---';
+const BYTE_ORDER_MARK = '\uFEFF';
 
 /** Where the line that begins at `start` ends, its line break included. */
 function lineEnd(text: string, start: number): number {
@@ -23,13 +24,15 @@ function lineEnd(text: string, start: number): number {
 /**
  * The frontmatter of `text`; `undefined` where its first line is not `---`:
  * the document has none. `faults`: it opens one that cannot be read. A line
- * a fault names is counted in the document.
+ * a fault names is counted in the document. A byte order mark before the
+ * first line is no part of it.
  */
 export function readFrontmatter(
   text: string,
 ): Frontmatter | { readonly faults: readonly string[] } | undefined {
-  const open = lineEnd(text, 0);
-  if (text.slice(0, open).trimEnd() !== FENCE) return undefined;
+  const first = text.startsWith(BYTE_ORDER_MARK) ? BYTE_ORDER_MARK.length : 0;
+  const open = lineEnd(text, first);
+  if (text.slice(first, open).trimEnd() !== FENCE) return undefined;
   let start = open;
   while (start < text.length) {
     const end = lineEnd(text, start);

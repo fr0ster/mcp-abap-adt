@@ -17,6 +17,7 @@ import { standaloneResourceStore } from '../../../../server-runtime/src/resource
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { noopLogger } from '../../../lib/handlerLogger';
 import { HandlerExporter } from '../../../lib/handlers/HandlerExporter';
+import type { ToolArgs } from '../../../lib/handlers/interfaces';
 import { closeInstance } from '../../../lib/instanceClose';
 import type { IResourceStore } from '../../../lib/resources/index';
 import { GUIDE_FORMAT_WORDS } from '../../../lib/resources/ownGuides';
@@ -125,6 +126,25 @@ describe('parseOwnProfile', () => {
       `name: a\npurpose: [b]\n${REST}`,
       'purpose is not one line of text',
     ],
+    ...['.inf', '-.INF', '.nan', '1', 'true'].map(
+      (value) =>
+        [
+          `the purpose ${value}`,
+          `name: a\npurpose: ${value}\n${REST}`,
+          'purpose is not one line of text',
+        ] as const,
+    ),
+    [
+      'the name .nan',
+      `name: .nan\n${REST}`,
+      'name is not text: put it in quotes',
+    ],
+    [
+      'the tools .inf',
+      'name: a\ntools: .inf\nallow-actions: [GetClass]',
+      'tools is neither: core or compact',
+    ],
+    ['null written out', 'null', 'the document is not a mapping of keys'],
     [
       'no tools',
       'name: a\nallow-actions: [GetClass]',
@@ -155,6 +175,13 @@ describe('parseOwnProfile', () => {
       assert.deepEqual(parseOwnProfile(text), { faults: [fault] });
     });
   }
+
+  it('a byte order mark before the document is no part of it', () => {
+    assert.deepEqual(
+      parseOwnProfile(`\uFEFFname: a\n${REST}`),
+      parseOwnProfile(`name: a\n${REST}`),
+    );
+  });
 
   it('an empty document lacks every key it needs', () => {
     assert.deepEqual(parseOwnProfile(''), {
@@ -439,6 +466,8 @@ describe('a write of a faulty document is refused, nothing stored', () => {
       assert.deepEqual(await store.list(undefined), []);
       for (const [kind, text] of [
         ['guide', OWN_GUIDE],
+        ['guide', `\uFEFF${OWN_GUIDE}`],
+        ['profile', `\uFEFF${ownProfile()}`],
         ['prompt', '---\nname: [\n'],
       ]) {
         const kept = await s.write({ kind, text });
@@ -465,12 +494,12 @@ describe('a write of a faulty document is refused, nothing stored', () => {
           sapConnection('run', 'RUN_USER', run.events),
       },
     }).getHandlerEntries();
-    const call = async (name: string, args: Record<string, unknown>) => {
+    const call = async (name: string, args: ToolArgs) => {
       const entry = entries.find((each) => each.toolDefinition.name === name);
       assert.ok(entry !== undefined, `${name} is handed out`);
       return entry.call(
         { connection: sapConnection('from', 'RUN_USER'), logger: noopLogger },
-        args as never,
+        args,
       );
     };
     const faulty = {

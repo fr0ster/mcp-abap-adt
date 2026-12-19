@@ -1,0 +1,96 @@
+/**
+ * The grants of a shipped profile: the SAP tools its use cases call, with
+ * what every profile holds beside them: the guide and the resource tools,
+ * the script run, and the results of a background run.
+ */
+import { type ProviderView, toolFields } from '@mcp-abap-adt/lib/embeddable';
+
+/** A profile's allow list in the grammar of `allow-actions`. */
+export interface ProfileGrants {
+  readonly allow: readonly string[];
+}
+
+// The launcher builds its set view before the guide provider adds these reads.
+const GUIDE_TOOLS: readonly string[] = ['FindGuide', 'ReadGuide', 'FindTool'];
+const RESOURCE_READS: readonly string[] = ['ListResources', 'ReadResource'];
+const HOUSE_TOOLS: readonly string[] = [
+  ...RESOURCE_READS,
+  'SessionOpen',
+  'SessionClose',
+  'HandlerSession',
+  'WriteResource',
+  'WriteScript',
+  'DiscardResource',
+];
+
+const SCRIPT_TOOLS: Readonly<Record<'core' | 'compact', readonly string[]>> = {
+  core: ['RunScript', 'GetScriptRun', 'StopScript'],
+  compact: ['HandlerScriptRun', 'HandlerScriptGet', 'HandlerScriptStop'],
+};
+
+const BACKGROUND_RESULT_TOOLS = {
+  core: ['GetBackgroundRun', 'ListBackgroundRuns', 'DiscardBackgroundRun'],
+  compact: [
+    'HandlerBackgroundRunGet',
+    'HandlerBackgroundRunList',
+    'HandlerBackgroundRunDiscard',
+  ],
+};
+
+/** The tool of a grant: `HandlerGet` of `HandlerGet.CLASS`. */
+export function toolName(grant: string): string {
+  const dot = grant.indexOf('.');
+  return dot === -1 ? grant : grant.slice(0, dot);
+}
+
+/**
+ * The grants of a profile with the SAP tools `tools` in `view`, with the run
+ * of a script where `scriptRoute`; `undefined` where only reads of
+ * resources and guides would be left.
+ */
+export function profileGrants(
+  view: ProviderView,
+  tools: readonly string[],
+  scriptRoute: boolean,
+): ProfileGrants | undefined {
+  const family = view.setKind === 'compact' ? 'compact' : 'core';
+  const served = (grant: string): boolean =>
+    view.modelTools.has(toolName(grant));
+  const sapTools = tools.filter(served);
+  // Scripts run with the launch's access restrictions.
+  const runTools = scriptRoute ? SCRIPT_TOOLS[family].filter(served) : [];
+  if (
+    sapTools.every(
+      (grant) => RESOURCE_READS.includes(grant) || GUIDE_TOOLS.includes(grant),
+    ) &&
+    runTools.length === 0
+  ) {
+    return undefined;
+  }
+  const allow = new Set([
+    ...GUIDE_TOOLS,
+    ...HOUSE_TOOLS.filter(served),
+    ...runTools,
+    ...sapTools,
+  ]);
+  // Both long reads and code runs advertise the parameter that returns a
+  // background run_handle. An instance without a store serves no result tools.
+  // Compact dispatch values of each tool with `background` all accept it today.
+  const resultTools = BACKGROUND_RESULT_TOOLS[family].filter(served);
+  if (
+    resultTools.length > 0 &&
+    [...allow].some((grant) => {
+      const tool = view.modelTools.get(toolName(grant));
+      return tool !== undefined && toolFields(tool).has('background');
+    })
+  ) {
+    for (const name of resultTools) allow.add(name);
+  }
+  // A whole tool grant already includes its values.
+  return {
+    allow: [...allow].filter((grant) => {
+      const name = toolName(grant);
+      return grant === name || !allow.has(name);
+    }),
+  };
+}

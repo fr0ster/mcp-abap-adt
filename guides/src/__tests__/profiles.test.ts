@@ -1,4 +1,9 @@
-/** How each group of use cases makes its profile, and the recorded grants for each tool set. */
+/**
+ * The shipped profiles as the server serves them, and the recorded grants for
+ * each tool set. `analysis` is made from its use cases
+ * (`useCaseProfiles.test.ts`); the two others still from the former pages,
+ * and the suites over those pages' grants go with them.
+ */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -19,6 +24,7 @@ import { scriptLibraryProvider } from '../../../script-library/src/provider';
 import { repositoryRoot } from '../../../src/__tests__/helpers/repoRoot';
 import { parseAllowedEntry } from '../../../src/lib/access/deniedActions';
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
+import { grantsOf } from '../formerProfiles';
 import {
   guidesProvider,
   PROMPT_ROWS,
@@ -35,9 +41,7 @@ import {
 } from '../index';
 import type { Link } from '../pages';
 import { READ_CLASS, READ_INTERFACE, RUN_CLASS } from '../pageTools';
-import { grantsOf, profileOf } from '../profiles';
 import { linksOf } from '../provider';
-import { SCRIPT_CALL } from '../select';
 import { SHIPPED_PROFILES } from './fixtures/shippedProfiles';
 import { hasProperty, servedTool, setText, stepLine } from './sourcePages';
 import { compactReadOnlySet, compactSet, viewOf } from './views';
@@ -63,6 +67,9 @@ const PROFILE_OF: Readonly<Record<UseCaseGroup, string>> = {
   support: 'support',
 };
 
+/** The groups whose profile is still made from the former pages. */
+const FORMER_GROUPS: readonly UseCaseGroup[] = ['development', 'support'];
+
 /** The shipped use case `<group>/<name>`. */
 function useCase(id: string): UseCase {
   const page = USE_CASES.find((each) => `${each.group}/${each.name}` === id);
@@ -77,7 +84,7 @@ function pageGrants(
   scripts: typeof library | undefined = library,
 ): readonly string[] {
   const page = useCase(id);
-  const grants = grantsOf(view, page.group, [page], scripts);
+  const grants = grantsOf(view, [page], scripts);
   assert.ok(grants, id);
   return grants.allow;
 }
@@ -150,6 +157,7 @@ describe('use-case routes under their shipped profiles', () => {
         for (const page of USE_CASES) {
           const id = `${page.group}/${page.name}`;
           if (page.profile === false) continue;
+          if (!FORMER_GROUPS.includes(page.group)) continue;
           const profile = profiles.get(PROFILE_OF[page.group]);
           assert.ok(profile, id);
           const restricted = await viewOf(set, {
@@ -160,20 +168,14 @@ describe('use-case routes under their shipped profiles', () => {
             profile.allow.includes(name) ||
             (value !== undefined && profile.allow.includes(`${name}.${value}`));
           const visited = new Set<string>();
-          const restrictedLinks = linksOf(restricted, scripts);
           const walk = (
             route: typeof page | (typeof WORKAROUNDS)[number],
           ): void => {
             if (visited.has(route.name)) return;
             visited.add(route.name);
-            const throughAnalyticsWorkaround =
-              page.group === 'analytics' && route !== page;
-            const routeLinks = throughAnalyticsWorkaround
-              ? restrictedLinks
-              : links;
             for (const step of route.steps) {
               // A narrowed launch can expose fallbacks that the full set hides.
-              const rendered = stepLine(routeLinks, { ...step, unless: [] });
+              const rendered = stepLine(links, { ...step, unless: [] });
               if (rendered === undefined) continue;
               const label = `${view.setKind} ${id} via ${route.name}: ${rendered}`;
               // The model runs such a step; the script calls what it names.
@@ -183,20 +185,8 @@ describe('use-case routes under their shipped profiles', () => {
               }
               const check = (link: Link): void => {
                 if ('tool' in link) {
-                  const scriptCall =
-                    throughAnalyticsWorkaround &&
-                    rendered.startsWith(SCRIPT_CALL);
                   const named = servedTool(view, link.tool, 'model');
                   if (named === undefined || !rendered.includes(named)) return;
-                  // Workaround steps can render as calls within the launch's
-                  // script view, which keeps its own access restrictions.
-                  if (
-                    scriptCall &&
-                    servedTool(restricted, link.tool, 'script') !== undefined
-                  ) {
-                    assert.ok(granted(run), label);
-                    return;
-                  }
                   const compact = view.setKind === 'compact';
                   const name = compact ? link.tool.compact : link.tool.core;
                   assert.ok(name);
@@ -211,7 +201,7 @@ describe('use-case routes under their shipped profiles', () => {
                     label,
                   );
                 } else if ('workaround' in link) {
-                  if (!routeLinks.workaround(link.workaround)) return;
+                  if (!links.workaround(link.workaround)) return;
                   const target = WORKAROUNDS.find(
                     ({ name }) => name === link.workaround,
                   );
@@ -254,62 +244,6 @@ describe('use-case routes under their shipped profiles', () => {
         core: ['UpdateClass'],
         compact: ['HandlerLock.CLASS', 'HandlerUpdate.CLASS'],
       },
-      'analytics/understand-development': {
-        core: [
-          'GetClass',
-          'GetInterface',
-          'GetDdl',
-          'GetBehaviorDefinition',
-          'ListClassMethods',
-          'GetMethodBody',
-          'GetServiceBinding',
-          'GetServiceDefinition',
-          'GetEnhancements',
-          'GetEnhancementImpl',
-          'GetEnhancementSpot',
-        ],
-        compact: [
-          'HandlerGet.CLASS',
-          'HandlerGet.INTERFACE',
-          'HandlerGet.DDL',
-          'HandlerGet.BEHAVIOR_DEFINITION',
-          'HandlerGetPartial.CLASS',
-          'HandlerGet.SERVICE_BINDING',
-          'HandlerGet.SERVICE_DEFINITION',
-          'HandlerVersionHistory.list',
-          'HandlerVersionHistory.source',
-          'HandlerGet.FUNCTION_GROUP',
-          'HandlerGet.ENHANCEMENT_IMPLEMENTATION',
-          'HandlerGet.ENHANCEMENT_SPOT',
-        ],
-      },
-      'analytics/change-impact': {
-        core: [
-          'GetTransport',
-          'ReadTransportObjects',
-          'SearchObject',
-          'GetPackageContents',
-          'GetObjectVersions',
-          'GetObjectVersionSource',
-          'GetEnhancements',
-          'GetEnhancementImpl',
-          'GetEnhancementSpot',
-        ],
-        // Transport metadata and objects share a grant.
-        compact: [
-          'HandlerGet.TRANSPORT',
-          'HandlerSystem.search_object',
-          'HandlerGet.PACKAGE',
-          'HandlerVersionHistory.list',
-          'HandlerVersionHistory.source',
-          'HandlerGet.PROGRAM',
-          'HandlerGet.INCLUDE',
-          'HandlerGet.CLASS',
-          'HandlerGet.FUNCTION_GROUP',
-          'HandlerGet.ENHANCEMENT_IMPLEMENTATION',
-          'HandlerGet.ENHANCEMENT_SPOT',
-        ],
-      },
       'development/run-code': {
         core: ['RuntimeGetDumpById'],
         compact: ['HandlerDumpView'],
@@ -317,62 +251,6 @@ describe('use-case routes under their shipped profiles', () => {
       'support/trace-profile': {
         core: ['RuntimeGetProfilerTraceData'],
         compact: ['HandlerProfileView'],
-      },
-      'analytics/data-and-customizing': {
-        core: [
-          'GetDdicFields',
-          'GetDomain',
-          'GetDdl',
-          'GetSqlQuery',
-          'GetTableContents',
-        ],
-        compact: [
-          'HandlerGet.TABLE',
-          'HandlerGet.DOMAIN',
-          'HandlerGet.DDL',
-          'HandlerGetData',
-        ],
-      },
-      'analytics/authorization-analysis': {
-        core: [
-          'SearchSource',
-          'SearchObject',
-          'GetWhereUsed',
-          'GetDdl',
-          'GetObjectVersionSource',
-          // The unit lists: real unit names before a read by name (bench 2026-12-17).
-          'ListProgramForms',
-          'ListProgramEvents',
-          'ListClassMethods',
-          'GetIncludesList',
-        ],
-        compact: [
-          'HandlerSystem.search_source',
-          'HandlerSystem.search_object',
-          'HandlerSystem.where_used',
-          'HandlerGet.DDL',
-          'HandlerRepository.include_tree',
-          'HandlerVersionHistory.list',
-          'HandlerVersionHistory.source',
-        ],
-      },
-      'analytics/quality-and-readiness': {
-        core: [
-          'RunATC',
-          'GetATCRunStatus',
-          'GetATCFindings',
-          'ListATCResults',
-          'GetATCResult',
-          'GetSourcePart',
-        ],
-        compact: [
-          'HandlerSystem.atc_run',
-          'HandlerSystem.atc_status',
-          'HandlerSystem.atc_findings',
-          'HandlerSystem.atc_results',
-          'HandlerSystem.atc_result',
-          'HandlerGetPartial.PROGRAM',
-        ],
       },
       'development/prepare-transport': {
         core: [
@@ -473,7 +351,7 @@ describe('use-case routes under their shipped profiles', () => {
           name,
         );
       }
-      const codeOnly = grantsOf(view, 'development', [
+      const codeOnly = grantsOf(view, [
         {
           name: 'class-run',
           group: 'development',
@@ -698,7 +576,7 @@ describe('the shipped tool profiles', () => {
           },
         ],
       });
-      const scripted = grantsOf(view, 'development', [page(true)]);
+      const scripted = grantsOf(view, [page(true)]);
       assert.ok(scripted);
       for (const tool of runTools) {
         assert.ok(scripted.allow.includes(tool), tool);
@@ -706,12 +584,10 @@ describe('the shipped tool profiles', () => {
       for (const tool of named) {
         assert.equal(scripted.allow.includes(tool), false, tool);
       }
-      const direct = grantsOf(view, 'development', [page(false)]);
+      const direct = grantsOf(view, [page(false)]);
       assert.ok(direct);
       assert.ok(named.some((tool) => direct.allow.includes(tool)));
-      const trace = grantsOf(view, 'support', [
-        useCase('support/trace-profile'),
-      ]);
+      const trace = grantsOf(view, [useCase('support/trace-profile')]);
       assert.ok(trace);
       for (const tool of runTools) {
         assert.equal(trace.allow.includes(tool), false, tool);
@@ -729,11 +605,8 @@ describe('the shipped tool profiles', () => {
       requires: [],
       steps: [{ text: 'Read a class.', needs: [READ_CLASS] }],
     };
-    assert.ok(grantsOf(view, 'support', [page])?.allow.includes('GetClass'));
-    assert.equal(
-      grantsOf(view, 'support', [{ ...page, profile: false }]),
-      undefined,
-    );
+    assert.ok(grantsOf(view, [page])?.allow.includes('GetClass'));
+    assert.equal(grantsOf(view, [{ ...page, profile: false }]), undefined);
   });
 
   it('analysis grants read-only model tools and the script runner alone', async () => {
@@ -757,41 +630,6 @@ describe('the shipped tool profiles', () => {
         }),
         [],
       );
-    }
-  });
-
-  it('analysis drops writes from direct steps and from a linked workaround', async () => {
-    const view = await viewOf(fullToolSet);
-    const page: UseCase = {
-      group: 'analytics',
-      name: 'workaround-read',
-      title: 'Read with a fallback',
-      summary: 'A read with a linked workaround.',
-      requires: [{ tool: { core: 'GetClass' } }],
-      steps: [
-        {
-          text: 'Read a program, with a workaround.',
-          see: [
-            { tool: { core: 'GetProgram' } },
-            { tool: { core: 'CreateProgram' } },
-            { workaround: 'helper-class' },
-          ],
-        },
-      ],
-    };
-    const profile = grantsOf(view, 'analytics', [page]);
-    assert.ok(profile !== undefined);
-    // The same page in another group keeps both writes, the step's own and
-    // the workaround's: the group decides.
-    const writing = grantsOf(view, 'development', [page])?.allow ?? [];
-    for (const tool of ['CreateProgram', 'CreateClass']) {
-      assert.ok(writing.includes(tool), tool);
-    }
-    assert.ok(profile.allow.includes('GetProgram'));
-    assert.ok(profile.allow.includes('GetDdicFields'));
-    assert.ok(profile.allow.includes('RunScript'));
-    for (const tool of ['CreateProgram', 'CreateClass', 'GetClass']) {
-      assert.equal(profile.allow.includes(tool), false, tool);
     }
   });
 
@@ -821,7 +659,7 @@ describe('the shipped tool profiles', () => {
         },
       ],
     };
-    const profile = grantsOf(view, 'development', [page]);
+    const profile = grantsOf(view, [page]);
     assert.ok(profile !== undefined);
     assert.ok(profile.allow.includes('GetProgram'));
     assert.ok(profile.allow.includes('GetInclude'));
@@ -1042,7 +880,7 @@ describe('a profile and the pages the server serves', () => {
   ] as const) {
     it(`${kind}: every SAP tool a profile grants stands on a page the server serves`, async () => {
       const view = await viewOf(set, { backgroundRuns: true });
-      for (const group of USE_CASE_GROUPS) {
+      for (const group of FORMER_GROUPS) {
         const profile = shippedProfiles(view, library).get(PROFILE_OF[group]);
         assert.ok(profile, group);
         const named = new Set(
@@ -1061,7 +899,7 @@ describe('a profile and the pages the server serves', () => {
 
     it(`${kind}: every served page gives its group’s profile all it grants`, async () => {
       const view = await viewOf(set, { backgroundRuns: true });
-      for (const group of USE_CASE_GROUPS) {
+      for (const group of FORMER_GROUPS) {
         const served = [...servedTexts(view, group).keys()];
         const profile = shippedProfiles(view, library).get(PROFILE_OF[group]);
         assert.ok(profile, group);

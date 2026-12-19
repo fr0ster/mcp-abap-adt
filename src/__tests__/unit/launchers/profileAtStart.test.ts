@@ -506,7 +506,8 @@ for (const [label, start] of [
       );
       assert.deepEqual(
         withOperations.prompts.filter((name) => OPERATIONS.includes(name)),
-        ['get'],
+        // `analysis` checks a saved change's syntax, and writes nothing.
+        ['get', 'check'],
       );
       assert.equal(
         withOperations.prompts.includes('development-run-code'),

@@ -5,7 +5,8 @@
  * guides' sources of wording. This walks the value imports, read from the
  * syntax tree, of what a running server loads:
  *
- * - no module a package serves from reaches a `makePieces.ts`;
+ * - no module a package serves from reaches a `makePieces.ts`, nor the
+ *   maker of the profiles or the use cases they are made from;
  * - the guides' provider, which answers a request, reaches no source of
  *   wording either (the package's index exports some for embedders, and
  *   the launcher's profiles read the use cases at the start).
@@ -101,7 +102,12 @@ describe('what a server loads to answer', () => {
       const modules = reached(entry);
       assert.ok(modules.size > 3, entry);
       assert.deepEqual(
-        [...modules].filter((file) => file.endsWith('/makePieces.ts')),
+        [...modules].filter(
+          (file) =>
+            file.endsWith('/makePieces.ts') ||
+            file === 'guides/src/makeProfiles.ts' ||
+            file === 'guides/src/useCases/index.ts',
+        ),
         [],
         `${entry}: only scripts/generate-pieces.ts composes the pieces`,
       );

@@ -32,7 +32,7 @@ by the authorizations of the SAP user and by the program's own checks. Nothing c
   22.0 to 22.12, a portable build), it reaches SAP only after `UseProfile`: start there with a task or `full`.
 - `full` — every tool of the set, and no `UseProfile`. A long list makes it harder for a model to choose, so prefer
   `tiny` or a task.
-- a kind of work, `analysis`, `development` or `support` — the tools its guides name ([Tool profiles](#tool-profiles)).
+- a kind of work, `analysis`, `development` or `support` — the tools its tasks need ([Tool profiles](#tool-profiles)).
 
 `UseProfile` switches the profile at run time, never the set. A script is never limited by the profile: it reaches the
 tools of the set that a script may call, under every profile.
@@ -791,14 +791,22 @@ profiles:
 profile: my-reads
 ```
 
-**The three shipped profiles** are kinds of work, each made from one group of use cases. A profile
-serves the tools named in the steps of its group's pages the set serves, including the steps of any workaround
-those steps link, along with the available guide, resource and session tools. A scripts route adds
-the set's script-run tools; a step that says to work in one script adds them alone, not the tools
-the script calls. A background run route keeps the result tools where served. Tool hints grant
-nothing. `analysis` grants only `[read-only]` SAP tools directly, plus the infrastructure for its
-available routes. The tools a script can call follow the launch's restrictions. A compact step that
-names an action or object type grants that specific value, such as `HandlerGet.PROGRAM`.
+**The three shipped profiles** are kinds of work, each made from one group of use cases, and each holds
+the available guide, resource, session and script-run tools beside its SAP tools. A script can call
+what the launch's restrictions allow, whatever the profile.
+
+`analysis` holds the tools its 14 tasks call: explain unfamiliar code, assess the impact of a change,
+write a specification, review a change before activation, find a business rule, find the enhancements
+and BAdIs of a process, trace a field, find a reusable API, check a transport's contents, compare
+versions, explain a RAP application or an OData service, describe a package, find the authorizations
+the code checks, and check data against an assumption. Tools of no use apart come together, such as a
+version list with the source and the comparison of its versions. It grants only `[read-only]` SAP
+tools, under `--set rw` too.
+
+`development` and `support` serve the tools named in the steps of its group's pages the set serves, including the steps of any workaround
+those steps link; a step that says to work in one script grants none of the tools the script calls.
+Tool hints grant nothing. A background run keeps the result tools where served. On compact a profile
+grants an action or object type by its value, such as `HandlerGet.PROGRAM`.
 
 | Profile | Scope | core | compact | with `--set ro` |
 |---|---|---|---|---|

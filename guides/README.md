@@ -76,6 +76,18 @@ access configuration denies. The guides add no check of their own:
   only where the caller's tools offer it;
 - a guide with nothing left is neither listed nor read.
 
+## The profiles
+
+`shippedProfiles(view, library)` answers the three profiles of a set. The tools of a profile are made from
+use cases (`src/useCases/`: a goal with the calls that reach it, on core and on compact) and clusters
+(`src/clusters/`: tools of no use apart, such as a lock with its write, check and activation). `npm run
+pieces:generate` writes them into `src/profilePieces.ts`, which is committed; `useCaseProfiles.test.ts`
+fails when it differs. A server picks from them what its set serves. The generator stops, naming what to
+correct, where a use case calls a tool its family has not, where a tool is in no cluster and not listed
+as standing alone, and where a profile holds a part of a cluster; it lists the members no use case calls.
+`analysis` is made so; `development` and `support` have no use case yet and take their tools from their
+pages (`src/formerProfiles.ts`).
+
 ## The tables
 
 `TOOL_GROUPS` and `TOOL_HINTS` (group → title, summary, core and compact texts),

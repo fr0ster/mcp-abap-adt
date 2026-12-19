@@ -1272,7 +1272,7 @@ describe('FindTool names what the set and the profile serve now', () => {
     /** A read and a tool of every `ro` start, its mode on compact. */
     const [read, query] =
       family === 'core'
-        ? ['GetFormBody', 'GetFormBody']
+        ? ['GetSourcePart', 'GetSourcePart']
         : ['HandlerGetPartial', 'FORM_BODY'];
     for (const transport of TRANSPORTS) {
       for (const set of ['ro', 'rw'] as const) {

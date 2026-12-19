@@ -129,7 +129,7 @@ describe('the stdio launcher', () => {
         `--auth-broker-path=${root}`,
         '--system-type=onprem',
         // WriteScript: a resource tool, attached beside the set, matches.
-        '--deny-actions=DeleteClass,DebugStepX,WriteScript',
+        '--deny-actions=DeleteClass,GetSqlQuery,WriteScript',
         '--allowed-packages=Z*',
       ],
       process.env,
@@ -183,7 +183,7 @@ describe('the stdio launcher', () => {
       edges.stdin.emit('end');
     }
     assert.deepEqual(startLines(lines), [
-      `${LINE} deny-actions 3 (matching nothing here: DebugStepX), allowed-packages 1`,
+      `${LINE} deny-actions 3 (matching nothing here: GetSqlQuery), allowed-packages 1`,
     ]);
   });
 });

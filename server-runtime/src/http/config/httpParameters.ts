@@ -63,6 +63,7 @@ import type { ProtocolOption } from '@mcp-abap-adt/lib/embeddable';
 import { incompleteDnsRebindingWords } from '@mcp-abap-adt/lib/http-transport';
 import { coreToolSets, type ToolSets } from '@mcp-abap-adt/lib/tool-set';
 import { SYSTEM_TYPE_ROW, SYSTEM_TYPES } from '@mcp-abap-adt/responsible-rules';
+import { refuseActionFaults } from '../../profiles.js';
 
 const HTTP = 'STREAMABLE HTTP';
 
@@ -229,6 +230,7 @@ export function readHttpConfig(
   yaml: YamlConfig | null = null,
   toolSet: ToolSets = coreToolSets,
 ): HttpConfig {
+  refuseActionFaults(argv, env, yaml, toolSet);
   const table = httpParameters(toolSet);
   const values = readParameters(table, argv, env, yaml);
   // Incomplete DNS-rebinding settings check nothing: refused, naming the

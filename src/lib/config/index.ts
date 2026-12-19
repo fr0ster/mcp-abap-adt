@@ -27,6 +27,7 @@ export {
 } from '../packageManifest.js';
 export {
   ACCESS_RESTRICTION_ROWS,
+  type ActionList,
   ALLOW_ACTIONS_ROW,
   ALLOWED_PACKAGES_ROW,
   ALLOWED_REQUESTS_ROW,
@@ -35,6 +36,7 @@ export {
   DENIED_TABLES_ROW,
   DENY_ACTIONS_ROW,
   readAccessRestrictions,
+  readActionLists,
 } from './accessRestrictions.js';
 export {
   BATCH_KEEP_RAW_PARTS_CLI,
@@ -154,6 +156,7 @@ export {
   toolPromptsRefusal,
   transportRemoved,
   validateYamlParameters,
+  type YamlCheck,
   type YamlMapping,
 } from './authParameters.js';
 export { readBatchKeepRawParts } from './batchKeepRawParts.js';
@@ -195,7 +198,11 @@ export {
   PROFILE_YAML,
   PROFILES_MAPPING,
   PROFILES_YAML,
+  profileListForm,
+  type ReadProfile,
+  type ReadProfiles,
   readCustomProfiles,
+  readProfiles,
   TINY_PROFILE,
 } from './profiles.js';
 export {

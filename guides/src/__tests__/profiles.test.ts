@@ -162,7 +162,7 @@ describe('use-case routes under their shipped profiles', () => {
           assert.ok(profile, id);
           const restricted = await viewOf(set, {
             backgroundRuns: true,
-            profile: toolProfileOf(id, profile, () => id),
+            profile: toolProfileOf(id, profile, id),
           });
           const granted = (name: string, value?: string): boolean =>
             profile.allow.includes(name) ||

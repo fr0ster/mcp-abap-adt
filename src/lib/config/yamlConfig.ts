@@ -16,6 +16,7 @@ import {
   type ParameterTable,
   parametersTemplate,
   validateYamlParameters,
+  type YamlCheck,
 } from './authParameters.js';
 
 /**
@@ -52,8 +53,9 @@ export function parseConfigArg(
 export function validateYamlConfig(
   table: ParameterTable,
   config: YamlConfig,
+  check?: YamlCheck,
 ): { valid: boolean; errors: string[] } {
-  const errors = validateYamlParameters(table, config);
+  const errors = validateYamlParameters(table, config, check);
   return { valid: errors.length === 0, errors };
 }
 
@@ -73,6 +75,7 @@ function resolved(configPath: string): string {
 export function loadYamlConfig(
   table: ParameterTable,
   configPath: string,
+  check?: YamlCheck,
 ): YamlConfig | null {
   const file = resolved(configPath);
   if (!fs.existsSync(file)) return null;
@@ -107,7 +110,7 @@ export function loadYamlConfig(
       `The config file ${configPath} must be a mapping of parameter keys`,
     );
   }
-  const { errors } = validateYamlConfig(table, config);
+  const { errors } = validateYamlConfig(table, config, check);
   if (errors.length > 0) {
     throw new ParameterRefusal(
       `The config file ${configPath} is refused:\n${errors.map((e) => `  - ${e}`).join('\n')}`,
@@ -165,6 +168,7 @@ export type ConfigurationRead =
 export function readConfigFile(
   table: ParameterTable,
   argv: readonly string[],
+  check?: YamlCheck,
 ): ConfigurationRead {
   const configFile = parseConfigArg(argv);
   if (configFile === undefined) {
@@ -176,6 +180,6 @@ export function readConfigFile(
   return {
     template: false,
     configFile,
-    yaml: loadYamlConfig(table, configFile),
+    yaml: loadYamlConfig(table, configFile, check),
   };
 }

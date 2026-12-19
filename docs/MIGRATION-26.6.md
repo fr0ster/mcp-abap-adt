@@ -1,6 +1,6 @@
 # Migrating to 26.6.0
 
-Five changes in 26.6.0 can break what you have. The first one touches every installation:
+Six changes in 26.6.0 can break what you have. The first one touches every installation:
 
 - **What a start serves is chosen by two parameters**, `--set` and `--profile`, and a start without them serves less
   than before. `--set rw --profile full` gives every former tool back: see
@@ -14,6 +14,9 @@ Five changes in 26.6.0 can break what you have. The first one touches every inst
 - **At `detail: "medium"` the structured answer has another shape**: for scripts and direct calls, and over MCP with
   `--structured-content`. See
   [Structured answers](#structured-answers-follow-detail-changed).
+- **An entry of an action list that names nothing stops the start**: `--deny-actions`, `--allow-actions`,
+  `--script-only-actions`, in every form. See
+  [An action list that names nothing](#an-action-list-that-names-nothing-stops-the-start-changed).
 
 The release also adds the MCP 2026-07-28 era and script runs as tasks. If an access list or a profile of yours names a
 compact transport tool, see [Compact transport writes](#compact-transport-writes-under-one-name): an old name stops the
@@ -281,6 +284,38 @@ every profile. They narrow the model's own tools under every profile but `tiny`,
 `mcp-abap-adt --allow-actions=GetClass` therefore serves the model its scripts, guides and resources, and lets a script
 call `GetClass` alone. A list written to keep scripts from the model (`--deny-actions=RunScript`) needs
 `--profile full` or a task; the start log names the tools `tiny` keeps.
+
+## An action list that names nothing stops the start (changed)
+
+Before 26.6.0 an entry of `--deny-actions` or `--script-only-actions` that matched nothing was named in the start line and
+ignored, and one of `--allow-actions` was ignored without a word. Now such an entry stops the start, as a flag, an
+environment variable (`MCP_DENY_ACTIONS`, `MCP_ALLOW_ACTIONS`, `MCP_SCRIPT_ONLY_ACTIONS`) and a YAML key under
+`restrictions` alike. One message names every faulty entry and the place it stands in (one of the three
+options without a value, or an unknown key of the config file outside its profiles, stops the start before that):
+
+```
+[MCP] --deny-actions names nothing among the core or compact tools: "DeleteClas", "Foo*"; the server did not start
+```
+
+What to correct in your lists:
+
+- **A mistyped name, value or pattern.** Write the name as `tools/list` gives it, or delete the entry.
+- **A name that is gone.** `HandlerWhereUsed.<TYPE>` names nothing: delete it. `HandlerUnlock` still denies or hides the
+  unlock in `--deny-actions` and `--script-only-actions` on compact; in `--allow-actions` it never opened anything: write
+  `HandlerLock.unlock`. The tools renamed in this release are in
+  [Compact transport writes](#compact-transport-writes-under-one-name).
+- **A config file whose list a flag or a variable overrides.** The file is checked whole, so correct that list too.
+
+**One list for core and compact keeps working.** An entry is a mistake only where it names nothing in either family, so
+one config file or one `MCP_DENY_ACTIONS` with `Delete*` and `HandlerDelete` still starts all four binaries.
+
+A real tool that only this start does not serve is no mistake either and the start goes on: a writing tool under
+`--set ro`, a data tool without `--enable-data-tools`, the long session over stdio, a tool the
+stated system type does not have. The start line names every such entry, the other family's included
+(`matching nothing here: …`); new in 26.6.0, it does so for `--allow-actions` and for the system type too.
+
+The profiles of the config file, also new, are checked the same way but by the binary's own family:
+[A mistake in an action list](user-guide/ACCESS_RESTRICTIONS.md#a-mistake-in-an-action-list).
 
 ## Switching the profile at run time (new)
 

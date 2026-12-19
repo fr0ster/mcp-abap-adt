@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax.
 
-**Goal:** `analysis`, `development` and `support` replace the twelve task profiles, each generated from its use cases; users keep their own profiles and guides in the resource store.
+**Goal:** `analysis`, `development` and `support` replace the twelve task profiles, each generated from its use cases; users keep their own profiles, guides and prompts in the resource store.
 
 **Architecture:** `guides/src/useCases/` holds each use case as data: the task and its calls on core and compact. Clusters (`guides/src/clusters/`) are the tools of no use apart; a call brings its cluster whole. The build generates the profiles, the task words of `FindTool` and the offline walks from it. The twelve pages go; no guide of a use case is shipped. The resource store gains the kinds `guide` and `profile`; one library module parses and judges an own profile, whoever calls it: the write, the start, the switch. `UseProfile` and the guide tools read the store at the call.
 
@@ -21,7 +21,9 @@
 - 26.6.0 ships no guide of a use case. A recorded misuse is closed in the code; a guide comes in a later patch, only for what code cannot close. The guide tools, own guides, the pages by object class, the workarounds and the scripts guide stay.
 - A profile holds a cluster whole or not at all, core and compact, `ro` and `rw`.
 - `analysis` grants only `[read-only]` tools. Scripts are never limited by a profile.
-- Kinds: `transfer`, `script`, `checkpoint`, `guide`, `profile`. No new tool.
+- A guide is a skill: one `SKILL.md` by the Agent Skills specification. A prompt names it; a profile does not, and nothing offers a choice of guides.
+- A prompt is the tie: goal, profile, optional guides. Ours come from the use cases, one each; users store theirs.
+- Kinds: `transfer`, `script`, `checkpoint`, `guide`, `profile`, `prompt`. No new tool.
 - Any faulty user profile stops the start, selected or not; all faults in one message, each with its place. Shipped profiles are checked at build.
 - A tool only this launch does not serve is no fault.
 - `IResourceStore` keeps its methods; an embedder's store of 26.5 compiles and works for the old kinds.
@@ -32,14 +34,14 @@
 ## Review Focus
 
 - A stored profile written under core and read by compact on the same directory: not offered, no fault.
-- A guide discarded or a file edited by hand between two starts: the start names the file and the fault.
+- A profile's file edited by hand between two starts: the start names the file and the fault.
 - Two sessions on Streamable HTTP with profiles of the same name: neither sees the other's.
 - `UseProfile` to a profile broken after the start: refused, the tools served before stay.
 - `MCP_RESOURCE_DIR` read-only, without the new directories: the server starts as today.
 
 ## Order
 
-Task 0 first. Tasks 1 to 5 (use cases, guides) and tasks 6 to 9 (store) touch different files and run as two lines at once; 10 to 12 follow both.
+Task 0 first. Tasks 1 to 5 (use cases, guides) and tasks 6 to 9b (store) touch different files and run as two lines at once; 10 to 12 follow both.
 
 ---
 
@@ -65,7 +67,9 @@ Task 0 first. Tasks 1 to 5 (use cases, guides) and tasks 6 to 9 (store) touch di
 ```ts
 interface UseCaseCall { tool: string; args: JsonObject; inScript?: true; when?: string }
 // `when`: the variant of the goal a call belongs to
-interface UseCase { name: string; title: string; group: 'analysis' | 'development' | 'support'; task: string; core: readonly UseCaseCall[]; compact: readonly UseCaseCall[] }
+interface UseCaseArgument { name: string; description: string; required: boolean }
+// `oneOf`: arguments of which at least one is given
+interface UseCase { name: string; title: string; group: 'analysis' | 'development' | 'support'; task: string; arguments: readonly UseCaseArgument[]; oneOf?: readonly string[]; core: readonly UseCaseCall[]; compact: readonly UseCaseCall[] }
 // a compact member is `Tool.value`; `writes`: the part `ro` leaves out
 interface ToolCluster { name: string; members: readonly string[]; writes?: readonly string[] }
 ```
@@ -81,7 +85,7 @@ interface ToolCluster { name: string; members: readonly string[]; writes?: reado
 ### Task 4: The 10 of `support`; the twelve pages go
 **Files:** `guides/src/useCases/support.ts`, `formerPages.ts`, `provider.ts`, `toolFacets.ts`, tests, fixtures.
 - [ ] As task 3, for support. `formerPages.ts` is empty and goes; the report lists each sentence of the twelve pages that says what no tool's description says; the controller decides whether it goes to the tool or is dropped.
-- [ ] Failing tests: no page and no index of a use case is listed, found, read or linked; the start instructions and `UseProfile`'s answer name the profile and its purpose, and a guide only where an own profile gives one; a prompt states its use case's goal; `FindTool` finds tools by a use case's words; a page by object class, a workaround and the scripts guide link to nothing that is gone.
+- [ ] Failing tests: no page and no index of a use case is listed, found, read or linked; the start instructions and `UseProfile`'s answer name the profile and its purpose; each use case has one prompt, made at build: its goal, its profile with `UseProfile` where another is in use, its arguments (a required one absent, or none of `oneOf`, is refused by name), no page that is gone; without `UseProfile` only the prompts of the profile in use are listed; the script prompts stay; `FindTool` finds tools by a use case's words; a page by object class, a workaround and the scripts guide link to nothing that is gone.
 - [ ] Implement; workaround pages and scripts unchanged. Commit.
 
 ### Task 5: The old names go; the build check
@@ -90,11 +94,11 @@ interface ToolCluster { name: string; members: readonly string[]; writes?: reado
 - [ ] Failing test: `pieces:generate` ends with an error that names page, step and tool when a guide names a tool its family does not have.
 - [ ] Implement, regenerate, re-record `guides-on.json`; commit.
 
-### Task 6: The kinds `guide` and `profile`
+### Task 6: The kinds `guide`, `profile` and `prompt`
 **Files:** `src/lib/resources/index.ts`, `group.ts`, `server-runtime/src/resourceStore.ts`, tests.
 
-**Produces:** `RESOURCE_KINDS` with the two kinds; a guide is `text/markdown`, a profile `application/yaml` by default.
-- [ ] Failing tests: both kinds in both scopes are written, listed, read, discarded; files in `guides/` and `profiles/`, made at the first write; a start on a read-only directory without them; a 26.5 directory still read; the typecheck contract of the 26.5.14 store still compiles; a store refusing a kind is answered as refused.
+**Produces:** `RESOURCE_KINDS` with the three kinds; a guide and a prompt are `text/markdown`, a profile `application/yaml` by default.
+- [ ] Failing tests: the three kinds in both scopes are written, listed, read, discarded; files in `guides/`, `profiles/` and `prompts/`, made at the first write; a start on a read-only directory without them; a 26.5 directory still read; the typecheck contract of the 26.5.14 store still compiles; a store refusing a kind is answered as refused.
 - [ ] Implement; commit.
 
 ### Task 7: One judgement of an own profile
@@ -104,27 +108,41 @@ interface ToolCluster { name: string; members: readonly string[]; writes?: reado
 
 **Produces:**
 ```ts
-interface OwnProfile { name: string; purpose?: string; tools: 'core' | 'compact'; allow: readonly string[]; guide?: string }
+interface OwnProfile { name: string; purpose?: string; tools: 'core' | 'compact'; allow: readonly string[] }
 interface PlacedProfile { place: string; profile: OwnProfile }
 function parseOwnProfile(text: string): OwnProfile | { faults: readonly string[] }
 function storedOwn(store: IResourceStore, key: SessionKey | undefined, rules: ProfileRules): Promise<{ profiles: readonly PlacedProfile[]; faults: readonly string[] }>
 ```
-`ProfileRules` holds the family, the judgement of an entry, the taken names and the reading of a guide.
-- [ ] Failing tests, each fault of the spec alone and all together; another family's profile is neither offered nor a fault; a global profile naming a session's guide is refused.
-- [ ] `WriteResource` of a profile answers every fault and stores nothing; `DiscardResource` of a guide in use is refused and names the profile; the same from a script and from the exporter.
+`ProfileRules` holds the family, the judgement of an entry, and the taken names.
+- [ ] Failing tests, each fault of the spec alone and all together; another family's profile is neither offered nor a fault.
+- [ ] `WriteResource` of a guide checks the `SKILL.md`: no frontmatter, a missing or malformed `name` or `description` is refused with every fault named, other fields pass; nothing is stored.
+- [ ] `WriteResource` of a profile answers every fault and stores nothing; the same from a script and from the exporter.
 - [ ] Implement; commit.
 
 ### Task 8: Start and switch
 **Files:** `server-runtime/src/profiles.ts`, `scriptRuns.ts`, both launchers, `src/lib/toolSet.ts`, `src/lib/access/profileSwitch.ts`, `src/embeddable/BaseMcpServer.ts`, `src/lib/config/profiles.ts`, tests.
 
 **Produces:** `ToolProfileSwitch` whose names, profile and purpose are asked with the session key and answered as promises; `UseProfile.name` a string.
-- [ ] Failing tests at start: faults of YAML, stored profiles and the access lists in one message with their places; an unreadable store stops the start; `--profile` takes a global stored name; YAML `purpose` and `guide`.
-- [ ] Failing tests at the switch, stdio and HTTP: a profile saved in the session is usable at once; another session's is unknown; an unknown name is answered with the names there are; a broken one is refused and the tools stay; the same name with changed text is applied; the answer names the guide; `choose-profile` on HTTP lists the global ones.
+- [ ] Failing tests at start: faults of YAML, stored profiles and the access lists in one message with their places; an unreadable store stops the start; `--profile` takes a global stored name; YAML `purpose`.
+- [ ] Failing tests at the switch, stdio and HTTP: a profile saved in the session is usable at once; another session's is unknown; an unknown name is answered with the names there are; a broken one is refused and the tools stay; the same name with changed text is applied; `choose-profile` on HTTP lists the global ones.
 - [ ] Implement; commit.
 
 ### Task 9: Own guides in the guide tools
 **Files:** `guides/src/provider.ts`, `render.ts`, `src/lib/access/profileSwitch.ts`, `src/lib/resources/guideTools.ts`, `BaseMcpServer.ts`, tests.
-- [ ] Failing tests: `FindGuide` finds a stored guide by its description, marked as the user's own; `ReadGuide` reads it; another session's is not available; with guides off `ReadResource` reads it; on HTTP outside a long session the global ones only.
+- [ ] Failing tests: `FindGuide` finds a stored guide by the name and description of its frontmatter, marked as the user's own; `ReadGuide` reads it; another session's is not available; with guides off `ReadResource` reads it; on HTTP outside a long session the global ones only.
+- [ ] Implement; commit.
+
+### Task 9b: Own prompts
+**Files:** create `src/lib/resources/ownPrompts.ts` and its test; `src/embeddable/BaseMcpServer.ts`, `server-runtime/src/profiles.ts`, both launchers, tests.
+
+**Consumes:** task 7's judgement and faults; task 8's names asked with the session key.
+
+**Produces:**
+```ts
+interface OwnPrompt { name: string; description: string; tools: 'core' | 'compact'; profile: string; guides: readonly string[]; arguments: readonly { name: string; description: string }[]; goal: string }
+function parseOwnPrompt(text: string): OwnPrompt | { faults: readonly string[] }
+```
+- [ ] Failing tests: a stored prompt is listed and got beside ours on stdio and HTTP (global ones only there); its text states the goal, the switch, the guides and the values given; `prompts/list_changed` on storing and discarding; each fault at the write, and at start in the one message; another family's prompt is neither listed nor a fault; discarding the guide or profile a stored prompt names is refused and names the prompt.
 - [ ] Implement; commit.
 
 ### Task 10: Every walk offline

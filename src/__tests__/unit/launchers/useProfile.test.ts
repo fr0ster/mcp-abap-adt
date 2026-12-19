@@ -883,7 +883,7 @@ describe('a profile decides the model’s list alone (owner, 2026-12-16)', () =>
   const narrow = toolProfileOf(
     'narrow',
     { allow: ['GetProgram', 'RunScript', 'ReadResource', 'ListResources'] },
-    () => 'test profile',
+    'test profile',
   );
 
   it('a start with --profile: the model lists the profile, a script reaches a tool outside it', async () => {
@@ -1895,9 +1895,14 @@ describe('UseProfile from a narrow start profile (stdio)', () => {
 
 /**
  * On Streamable HTTP a switch is a long session's: the narrow start also
- * allows the tool that opens one (each set serves one of the two).
+ * allows the tool that opens one, `opener`: the family's own, since an entry
+ * that names nothing the binary serves stops the start.
  */
-function withOpener(yaml: YamlConfig, profile: string): YamlConfig {
+function withOpener(
+  yaml: YamlConfig,
+  profile: string,
+  opener: 'SessionOpen' | 'HandlerSession',
+): YamlConfig {
   const allowed = z
     .object({
       profiles: z.record(
@@ -1910,7 +1915,7 @@ function withOpener(yaml: YamlConfig, profile: string): YamlConfig {
   return {
     profiles: {
       [profile]: {
-        'allow-actions': [...allowed, 'SessionOpen', 'HandlerSession'],
+        'allow-actions': [...allowed, opener],
       },
     },
   };
@@ -1923,7 +1928,11 @@ describe('UseProfile from a narrow start profile (Streamable HTTP)', () => {
         const server = await httpStart(
           set,
           [`--profile=${profile}`],
-          withOpener(yaml, profile),
+          withOpener(
+            yaml,
+            profile,
+            label.startsWith('compact') ? 'HandlerSession' : 'SessionOpen',
+          ),
         );
         try {
           const atStart = await httpTools(server.url);
@@ -2004,11 +2013,7 @@ describe('a failed switch leaves the served lists as they were', () => {
     let failing = true;
     const server = new StdioServer(
       registryOf(fullToolSet, 'stdio', { dataTools: false }, [], undefined, {
-        profile: toolProfileOf(
-          'start',
-          { allow: ['GetProgram'] },
-          () => 'test',
-        ),
+        profile: toolProfileOf('start', { allow: ['GetProgram'] }, 'test'),
       }),
       undefined,
       {

@@ -356,6 +356,8 @@ export async function main(
     process.env,
     { stderr, exit },
     (args, env, yaml) => readCoreConfig(args, env, yaml, options.toolSet),
+    // readCoreConfig tells the action lists' faults of every form together.
+    { actionListsAtStart: true },
   );
   if (config === undefined) return;
   await launch(config, options, {
@@ -944,6 +946,7 @@ async function launchStdio(
     // What the model sees of the set: the profile's options.
     start.options,
     config.guides !== false,
+    config.systemType,
   );
   const handlersRegistry = restricted.registry;
 

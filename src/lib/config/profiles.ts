@@ -8,20 +8,19 @@
  * profiles:
  *   my-reads:
  *     allow-actions: [GetProgram, GetInclude]
- *     deny-actions: []
  * ```
  *
- * Each list is in the grammar of its restriction list
- * (`restrictions.allow-actions`, …). A profile only narrows the model's
+ * The list is in the grammar of `restrictions.allow-actions`. A profile only narrows the model's
  * list: the model is served what its set, the profile and the
  * restrictions all serve; a script what its set and the restrictions
- * serve, whatever the profile (owner, 2026-12-16) — so a profile has no
- * script-only list, which `restrictions.script-only-actions` holds.
+ * serve, whatever the profile (owner, 2026-12-16). So a profile holds no
+ * other list: what is denied, and what scripts alone reach, stands in
+ * `restrictions`.
  */
+import { parseAllowedEntry } from '../access/deniedActions.js';
 import type { ToolProfile } from '../access/toolAccess.js';
-import { toolProfileOf } from '../access/toolProfile.js';
 import { isJsonObject, type JsonValue } from '../json.js';
-import { entriesOf } from './accessRestrictions.js';
+import { readEntries } from './accessRestrictions.js';
 import {
   type Parameter,
   ParameterRefusal,
@@ -34,10 +33,8 @@ export const PROFILE_ENV = 'MCP_PROFILE';
 export const PROFILE_YAML = 'profile';
 export const PROFILES_YAML = 'profiles';
 
-/** The lists a profile in YAML holds, by their keys. */
-const PROFILE_LISTS = ['allow-actions', 'deny-actions'] as const;
-
-type ProfileList = (typeof PROFILE_LISTS)[number];
+/** The one key a profile in YAML holds: the list of what it shows. */
+const PROFILE_LIST = 'allow-actions';
 
 /**
  * The profile `tiny`: the model works with the script runs, the guides, the
@@ -69,71 +66,107 @@ export const PROFILE_ROW: Parameter = {
   help: 'What the model is shown within the set (--set) and the restrictions; scripts reach the whole set under any profile. tiny: scripts, guides, resources and UseProfile, which switches the profile. full: every tool of the set and no switching; a long tool list makes it harder for a model to choose, so prefer tiny or a kind of work. analysis: read and understand, nothing changed. development: create, change, run and test. support: find a fault. Or one of the config file’s profiles. Not given: tiny. An unknown name, or a profile that leaves the model no tool, stops the start.',
 };
 
-/** The form one list of the custom profile `name` is read from. */
-function listForm(name: string, list: ProfileList): string {
-  return `${PROFILES_YAML}.${name}.${list} (config file)`;
+/** The form the list of the custom profile `name` is read from. */
+export function profileListForm(name: string): string {
+  return `${PROFILES_YAML}.${name}.${PROFILE_LIST} (config file)`;
+}
+
+/** A custom profile as the config file states it, and what is wrong with it. */
+export interface ReadProfile {
+  readonly profile: ToolProfile;
+  /** Its refusals' words: the name, a key, the list's value, an entry. */
+  readonly faults: readonly string[];
+  /** No `allow-actions`, or an empty one. */
+  readonly listsNothing: boolean;
+}
+
+/** YAML `profiles` as read: every profile, and the fault of `profiles` itself. */
+export interface ReadProfiles {
+  readonly profiles: readonly ReadProfile[];
+  readonly faults: readonly string[];
 }
 
 /**
  * The custom profiles of a config file (YAML `profiles`), each parsed in
- * its lists' grammar; empty where none is given. A `profiles` that is not
- * a mapping of names to mappings of the three lists, an unknown key, or a
- * malformed entry throws a `ParameterRefusal` naming the key.
+ * the allow list's grammar with every fault of it: a `profiles` that is not
+ * a mapping of names to mappings, an unknown key, a malformed entry.
+ */
+export function readProfiles(
+  yaml: YamlConfig | null | undefined,
+): ReadProfiles {
+  const raw = yaml?.[PROFILES_YAML];
+  if (
+    raw === undefined ||
+    raw === null ||
+    (typeof raw === 'string' && raw.trim() === '')
+  ) {
+    return { profiles: [], faults: [] };
+  }
+  if (!isJsonObject(raw)) {
+    return {
+      profiles: [],
+      faults: [
+        `Invalid ${PROFILES_YAML} (config file): a mapping of profile names, each to its ${PROFILE_LIST}`,
+      ],
+    };
+  }
+  return {
+    profiles: Object.entries(raw).map(([name, lists]) =>
+      profileOf(name, lists),
+    ),
+    faults: [],
+  };
+}
+
+/**
+ * The custom profiles of a config file, by name; empty where none is
+ * given. Any fault of the grammar throws a `ParameterRefusal` naming them
+ * all ({@link readProfiles}).
  */
 export function readCustomProfiles(
   yaml: YamlConfig | null | undefined,
 ): ReadonlyMap<string, ToolProfile> {
-  const profiles = new Map<string, ToolProfile>();
-  const raw = yaml?.[PROFILES_YAML];
-  if (raw === undefined || raw === null) return profiles;
-  if (typeof raw === 'string' && raw.trim() === '') return profiles;
-  if (!isJsonObject(raw)) {
-    throw new ParameterRefusal(
-      `Invalid ${PROFILES_YAML} (config file): a mapping of profile names, each to its ${PROFILE_LISTS.join(', ')}`,
-    );
-  }
-  for (const [name, lists] of Object.entries(raw)) {
-    profiles.set(name, profileOf(name, lists));
-  }
-  return profiles;
+  const { profiles, faults } = readProfiles(yaml);
+  const words = [...faults, ...profiles.flatMap((each) => each.faults)];
+  if (words.length > 0) throw new ParameterRefusal(words.join('; '));
+  return new Map(profiles.map(({ profile }) => [profile.name, profile]));
 }
 
-/** The custom profile `name` of its YAML `lists`. */
-function profileOf(name: string, lists: JsonValue): ToolProfile {
-  if (name.trim() === '' || name !== name.trim()) {
-    throw new ParameterRefusal(
-      `Invalid ${PROFILES_YAML} (config file): a profile name is not empty and has no white space around it`,
+/** The custom profile `name` of its YAML `stated`. */
+function profileOf(name: string, stated: JsonValue): ReadProfile {
+  const named =
+    name.trim() === '' || name !== name.trim()
+      ? [
+          `Invalid ${PROFILES_YAML} (config file): a profile name is not empty and has no white space around it`,
+        ]
+      : [];
+  if (!isJsonObject(stated)) {
+    return {
+      profile: { name, allowed: [] },
+      faults: [
+        ...named,
+        `Invalid ${PROFILES_YAML}.${name} (config file): a mapping that holds ${PROFILE_LIST}`,
+      ],
+      listsNothing: false,
+    };
+  }
+  const unknown = Object.keys(stated)
+    .filter((key) => key !== PROFILE_LIST)
+    .map(
+      (key) =>
+        `Invalid ${PROFILES_YAML}.${name} (config file): "${key}" is no key of a profile, which holds ${PROFILE_LIST}`,
     );
-  }
-  if (!isJsonObject(lists)) {
-    throw new ParameterRefusal(
-      `Invalid ${PROFILES_YAML}.${name} (config file): a mapping of ${PROFILE_LISTS.join(', ')}`,
-    );
-  }
-  const read: Partial<Record<ProfileList, readonly string[]>> = {};
-  for (const [key, value] of Object.entries(lists)) {
-    const list = PROFILE_LISTS.find((each) => each === key);
-    if (list === undefined) {
-      throw new ParameterRefusal(
-        `Invalid ${PROFILES_YAML}.${name} (config file): "${key}" is none of ${PROFILE_LISTS.join(', ')}`,
-      );
-    }
-    read[list] = value === null ? [] : entriesOf(value, listForm(name, list));
-  }
-  return toolProfileOf(
-    name,
-    {
-      allow: read['allow-actions'] ?? [],
-      deny: read['deny-actions'] ?? [],
-    },
-    (list) => listForm(name, list),
+  const allowed = readEntries(
+    stated[PROFILE_LIST] ?? [],
+    profileListForm(name),
+    parseAllowedEntry,
   );
+  return {
+    profile: { name, allowed: allowed.entries },
+    faults: [...named, ...unknown, ...allowed.faults],
+    listsNothing: allowed.entries.length === 0 && allowed.faults.length === 0,
+  };
 }
 
-/** YAML `profiles` beside a table's rows: refused at startup where it cannot be served. */
-export const PROFILES_MAPPING: YamlMapping = {
-  yaml: PROFILES_YAML,
-  check: (yaml) => {
-    readCustomProfiles(yaml);
-  },
-};
+/** YAML `profiles` beside a table's rows; its faults are told at start, with the action lists' ({@link readProfiles}). */
+export const PROFILES_MAPPING: YamlMapping = { yaml: PROFILES_YAML };

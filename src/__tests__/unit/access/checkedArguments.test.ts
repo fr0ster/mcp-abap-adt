@@ -7,6 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { compactModifyEntries } from '@mcp-abap-adt/compact-modify';
 import {
   compactDataEntries,
   compactReadOnlyEntries,
@@ -18,6 +19,7 @@ import {
   checkedArgumentsOf,
   isPackageCreate,
 } from '../../../lib/access/checkedArguments';
+import { COMPACT_MODIFY_TOOL_NAMES } from '../../../lib/access/compactModifyTools';
 import { COMPACT_READ_ONLY_TOOL_NAMES } from '../../../lib/access/compactReadOnlyTools';
 import type { HandlerEntry } from '../../../lib/handlers/interfaces';
 import { noConnectionContext } from '../../../lib/handlers/registry/expositionRegistry';
@@ -535,6 +537,15 @@ describe('readOnlyToolNames', () => {
     assert.deepEqual(
       [...COMPACT_READ_ONLY_TOOL_NAMES].sort(),
       [...compactReadOnlyEntries(), ...compactDataEntries()]
+        .map((entry) => entry.toolDefinition.name)
+        .sort(),
+    );
+  });
+
+  it('beside it, the writing half is listed as its builder does', () => {
+    assert.deepEqual(
+      [...COMPACT_MODIFY_TOOL_NAMES].sort(),
+      compactModifyEntries()
         .map((entry) => entry.toolDefinition.name)
         .sort(),
     );

@@ -86,11 +86,15 @@ SAP's authorization of the connected user stays the boundary under all three.
   which gives an empty allowlist.
 - **A malformed entry stops the start** (`[MCP] <words>`, exit `1`), as do denied tables and
   allowed tables configured together. An empty entry or a stray separator is malformed.
+- **So does an entry of the three action lists that names nothing**, neither a core tool nor a compact one: a mistyped
+  tool, a value its tool does not have, a pattern that matches nothing. See
+  [A mistake in an action list](#a-mistake-in-an-action-list).
 - Every binary accepts every setting, under every set and profile: an entry that touches nothing there changes
   nothing, so one configuration fits all four. The http servers take them as start parameters of the
   process; every instance of a pooled server gets the same ones.
 
 ```yaml
+# core and compact: one file for all four binaries
 restrictions:
   deny-actions:
     - Delete*
@@ -104,6 +108,28 @@ restrictions:
     - A4HK9*
 ```
 
+### A mistake in an action list
+
+`allow-actions`, `deny-actions` and `script-only-actions` are checked at start, as a flag, an environment variable and a
+YAML key alike. One message names every fault of all three lists and of the config file's own
+[profiles](#tool-profiles), each with the place it stands in:
+
+```
+[MCP] --deny-actions names nothing among the core or compact tools: "DeleteClas", "Foo*"; MCP_ALLOW_ACTIONS names nothing among the core or compact tools: "HandlerGet.CLAS"; the server did not start
+```
+
+- An entry is judged against everything the four binaries serve: core and compact, either set, either transport, every
+  system type, the data tools on or off. A real tool that only this launch does not serve is no mistake: `HandlerDelete`
+  on a core binary, `UpdateClass` under `--set ro`, `SessionOpen` over stdio, `RuntimeRunProgram` on
+  ABAP Cloud. The entry changes nothing here, and [the start line](#the-start-line) names it. Read that line where a list
+  seems to have no effect: a name of the other family shows there.
+- The config file's own profiles are judged by the binary's own family ([Tool profiles](#tool-profiles)).
+- A list without a value (`--deny-actions` alone) and an unknown key of the config file outside its profiles
+  stop the start first, each in words of its own, before the entries are read.
+- The config file is checked whole: a list in it is checked also where a flag or a variable overrides it.
+- The 23.x name `HandlerUnlock` still works in `deny-actions` and `script-only-actions` of the compact binaries
+  ([below](#denied-actions)); a core binary names it in the start line. In `allow-actions` it opened nothing and stops the start: write `HandlerLock.unlock`.
+
 ## Select tools and actions
 
 An exact `allow-actions` entry wins over a matching `deny-actions` entry. A matching denial
@@ -112,6 +138,7 @@ allowlist the default is `allow`. An allowlist changes it to `deny`, unless an e
 `default-action` says otherwise.
 
 ```yaml
+# core: one read and the script runs
 restrictions:
   allow-actions: [GetProgram, RunScript, GetScriptRun, StopScript]
 ```
@@ -136,6 +163,7 @@ another form: with the background-run tools not granted, a long read lists no `b
 To keep the base catalog and exempt a tool from a prefix denial, set the default explicitly:
 
 ```yaml
+# core: every tool but the Get* ones, and GetProgram
 restrictions:
   default-action: allow
   deny-actions: [Get*]
@@ -243,6 +271,7 @@ model sees and the tools a script reaches.
 YAML:
 
 ```yaml
+# core: two tools for scripts alone
 restrictions:
   script-only-actions: [GetClass, UpdateClass]
 ```
@@ -261,6 +290,7 @@ MCP_SCRIPT_ONLY_ACTIONS=GetClass,UpdateClass
 naming them in the allowlist, and scripts reach every tool:
 
 ```yaml
+# core: every tool for scripts, one for the model too
 restrictions:
   script-only-actions: ['*']
   allow-actions: [GetProgram]
@@ -273,6 +303,7 @@ Script-only with deny. Script-only wins, so the model keeps the script-run tools
 the two tools (the deny pattern closes `RunScript` for scripts too):
 
 ```yaml
+# core: two tools for scripts, nothing else
 restrictions:
   deny-actions: ['*']
   script-only-actions: [GetClass, UpdateClass]
@@ -284,6 +315,7 @@ restrictions:
 An exact deny of a script-run tool still closes it; `RunScripts` follows `RunScript`, so `deny-actions: [RunScript]` hides both:
 
 ```yaml
+# core: no script runs for the model
 restrictions:
   deny-actions: [RunScript]
   script-only-actions: [GetClass]
@@ -296,6 +328,7 @@ A stated `default-action: deny` closes everything not allowed, the script-run to
 are allowed by name:
 
 ```yaml
+# core: the script runs, and one tool for scripts
 restrictions:
   default-action: deny
   allow-actions: [RunScript, StopScript, GetScriptRun]
@@ -456,13 +489,14 @@ does not see it and cannot call it. No call checks a deny list.
   message gives the entry to write ([the names that moved](../MIGRATION-26.6.md#compact-transport-writes-under-one-name)).
 - **Denying `Activate*` closes only the activation tools**, not the `activate` argument of a
   write (`UpdateClass` with `activate: true`).
-- An entry that matches nothing in this binary is ignored and named in the start line.
+- An entry that names nothing among the core or the compact tools stops the start ([A mistake in an action list](#a-mistake-in-an-action-list)).
+  One that only this launch does not serve is named in the start line.
 - **Repository and version reads.** Use `HandlerRepository.include_tree` to select a repository action. Use `HandlerVersionHistory.source` to select an action across kinds or `HandlerVersionHistory.enhancement` to select a kind across its supported actions. The listed arguments follow the available actions and kinds. Source and diff take content addresses from the selected kind’s version history.
 - **HandlerSystem is narrowed by `action`** (`HandlerSystem.where_used`, `HandlerSystem.atc_*`):
   a denied action leaves the `action` enum, the description, and every argument only denied
   actions take; an argument another action left takes too stays, in that action's words.
-  `where_used` takes no deniable object type: the 23.x entries `HandlerWhereUsed.<TYPE>` match
-  nothing and are named in the start line, and nothing replaces them.
+  `where_used` takes no deniable object type: the 23.x entries `HandlerWhereUsed.<TYPE>` name
+  nothing and stop the start, and nothing replaces them.
 - A batch can record only registered tools and values: a denied one cannot be recorded.
 - A script can call only registered tools and values: a denied one is refused to it as to the
   model ([Script runs](#script-runs)).
@@ -654,13 +688,15 @@ Each server writes one line on stderr at start (a pooled http server once):
 
 ```
 [MCP] Access restrictions: none
-[MCP] Access restrictions: deny-actions 4 (matching nothing here: DebugStep), allowed-packages 3 (package tree read), allowed-requests 2
-[MCP] Access restrictions: script-only-actions 3 (matching nothing here: GetFoo; closed for everyone: 2)
+[MCP] Access restrictions: deny-actions 4 (matching nothing here: HandlerDelete), allowed-packages 3 (package tree read), allowed-requests 2
+[MCP] Access restrictions: script-only-actions 3 (matching nothing here: GetSqlQuery; closed for everyone: 2)
 ```
 
 It names list counts, any explicit default action, the package-tree read when a subtree entry
-is configured, and the deny entries that match nothing in this binary. The script-only clause
-counts its entries, names those that match nothing and counts the tools it closed for everyone
+is configured, and the allow and deny entries that name a tool or value this launch does not serve (one of the other
+family, a writing tool under `--set ro`, a data tool without `--enable-data-tools`, one the stated system type does not
+have). The script-only clause
+counts its entries, names the same kind of entries and counts the tools it closed for everyone
 (the tools no script may call); each part appears only when there is something to say. A model
 ceiling (the profile `tiny`, or an embedder's) adds `model ceiling <n>`: how many of the
 ceiling's tools the model is served (9 on stdio, 11 on Streamable HTTP).
@@ -749,6 +785,7 @@ Allow, deny and script-only entries mean something else here:
   the fixed list is served.
 
 ```yaml
+# core: scripts delete classes and nothing else
 set: rw
 restrictions:
   deny-actions:
@@ -780,16 +817,86 @@ the model's where the set, the profile and `restrictions` all serve it. A tool `
 lists still apply. **Under `tiny` the model's list is fixed**: no list adds a tool to it or
 takes one from it; see [The profile `tiny`](#the-profile-tiny). No list reaches `UseProfile`.
 
-A profile is a name and two lists in the grammar of their `restrictions` lists — `allow-actions` (exact tools and
-`Tool.value` actions) and `deny-actions`; nothing named is denied. A `script-only-actions` key in a profile is refused:
-what scripts reach is `restrictions`' (`restrictions.script-only-actions`), never a profile's.
+A profile is a name and the list of what it shows: `allow-actions`, exact tools and `Tool.value` actions, in the
+grammar of `restrictions.allow-actions`. What is forbidden stands in `restrictions`, for every profile and for scripts;
+so does what scripts alone reach (`restrictions.script-only-actions`).
 
 ```yaml
+# core: two reads and the resources
 profiles:
   my-reads:
     allow-actions: [GetProgram, GetInclude, ReadResource]
 profile: my-reads
 ```
+
+**Your own profile serves exactly what it lists**, and `UseProfile` beside it. The server adds no script, guide or
+resource tool: list the ones the model should have. Without the script tools the model runs no scripts. Two profiles
+to start from, each for the config file of its own binary:
+
+```yaml
+# core: the task's tools, then scripts, guides and resources
+profile: my-task
+profiles:
+  my-task:
+    allow-actions:
+      - SearchObject
+      - GetClass
+      - GetProgram
+      - RunScript # with it RunScripts
+      - GetScriptRun
+      - StopScript
+      - FindGuide
+      - ReadGuide
+      - FindTool
+      - ListResources
+      - ReadResource
+      - WriteResource
+      - WriteScript
+      - DiscardResource
+```
+
+```yaml
+# compact: the task's tools, then scripts, guides and resources
+profile: my-task
+profiles:
+  my-task:
+    allow-actions:
+      - HandlerGet.CLASS
+      - HandlerGet.PROGRAM
+      - HandlerScriptRun # with it HandlerScriptRuns
+      - HandlerScriptGet
+      - HandlerScriptStop
+      - FindGuide
+      - ReadGuide
+      - FindTool
+      - ListResources
+      - ReadResource
+      - WriteResource
+      - WriteScript
+      - DiscardResource
+```
+
+For Streamable HTTP add the long session too: `SessionOpen` and `SessionClose`, on compact `HandlerSession`. The stdio
+binaries do not serve these tools and leave the entries out, so one file serves both.
+
+**A mistake in any profile of the file stops the start**, whether that profile is selected or not. One message names
+every faulty profile, its key and its entries, with the faults of the `restrictions` lists beside them:
+
+```
+[MCP] Tool profile "my-reads": profiles.my-reads.allow-actions (config file) names nothing among the core tools: "GetClas"; the server did not start
+```
+
+- An entry that names no tool, or no value of its tool. `GetClass` in a compact binary's file is one, and so is
+  `HandlerGet` in a core one's. The 23.x name `HandlerUnlock` is one too: write `HandlerLock.unlock`.
+- A malformed entry (`Get*`), a list that is not one, any key but `allow-actions`.
+- No `allow-actions`, or an empty list: a profile lists what it serves.
+- The name of a shipped profile.
+
+An entry is judged against everything the family (core or compact) serves: either set, either transport, every system
+type, the data tools on or off. A real tool that only this launch does not serve, such as `UpdateClass` under `--set ro`,
+is no mistake: it is left out, so one file serves several launches. Where that leaves the **selected** profile no
+tool, the start stops and names the entries this launch does not serve; any other such profile is not offered by
+`UseProfile`. `HandlerLock.lock` is served only together with `HandlerLock.unlock` for the same type: list both.
 
 **The three shipped profiles** are kinds of work, each made from one group of use cases, and each holds
 the available guide, resource, session and script-run tools beside its SAP tools. A script can call
@@ -828,12 +935,10 @@ server's instructions start from the profile's index page, `mcp-abap://guide/use
 where it is served and the model has `ReadResource` or `ReadGuide` to read it.
 
 **Refused at start** (`[MCP] Tool profile "<name>": <reason>; the server did not start`, exit `1`), with no fallback:
-an unknown name; a profile that leaves the model no tool; a config-file profile named like a shipped one. A
-malformed entry of a config-file profile is refused like any config-file value, naming its key
-(`profiles.<name>.allow-actions (config file)`).
+an unknown name; a profile that leaves the model no tool; any of the mistakes in a
+config-file profile listed above.
 
-**Embedders**: `HandlerExporter`'s `profile` option (`ToolProfile`, built with `toolProfileOf(name, { allow, deny,
-scriptOnly }, form)` from `@mcp-abap-adt/lib/handlers`) applies one the same way; the guides export
+**Embedders**: `HandlerExporter`'s `profile` option (`ToolProfile`, built with `toolProfileOf(name, { allow }, form)` from `@mcp-abap-adt/lib/handlers`) applies one the same way; the guides export
 `shippedProfiles(view, library)`, `profilePromptNames(name)` and `profilePageUri(name)`.
 
 ### Switching the profile at run time (`UseProfile`)

@@ -708,14 +708,11 @@ for (const transport of TRANSPORTS) {
 
     it('a custom profile takes none of the shipped names', async () => {
       for (const name of ['tiny', 'full', 'support']) {
-        const started = await at([], {
-          profiles: { [name]: { 'allow-actions': ['GetClass'] } },
-        });
-        assert.deepEqual(started.exits, [1], name);
-        assert.ok(
-          started.stderr.some((line) =>
-            line.includes(`Tool profile "${name}": the config file`),
-          ),
+        await assert.rejects(
+          at([], { profiles: { [name]: { 'allow-actions': ['GetClass'] } } }),
+          (error: unknown) =>
+            error instanceof ParameterRefusal &&
+            error.words.startsWith(`Tool profile "${name}": the config file`),
         );
       }
     });
@@ -1209,12 +1206,12 @@ describe('under tiny the model’s list is fixed and the lists decide what scrip
     const started = await start('stdio', coreToolSets, [
       '--system-type=onprem',
       '--profile=full',
-      '--deny-actions=FindGuide,UseProfile,GetNothing',
+      '--deny-actions=FindGuide,UseProfile,GetSqlQuery',
     ]);
     await started.stop();
     assert.ok(
       started.stderr.some((line) =>
-        line.includes('(matching nothing here: UseProfile, GetNothing)'),
+        line.includes('(matching nothing here: UseProfile, GetSqlQuery)'),
       ),
       started.stderr.join('\n'),
     );

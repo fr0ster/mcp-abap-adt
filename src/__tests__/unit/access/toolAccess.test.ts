@@ -802,12 +802,14 @@ describe('toolAccess', () => {
     assert.deepEqual(namesOf(model), ['OwnTool', 'ReadResource']);
   });
 
-  it('unmatched names both lists', () => {
+  it('unmatched names every list', () => {
     const access = accessOf({
+      allow: ['GetBar', 'GetClass'],
       deny: ['DebugStep', 'GetClass'],
       scriptOnly: ['GetFoo', 'GetProgram'],
     });
     assert.deepEqual(access.unmatched(fixture()), {
+      allowed: ['GetBar'],
       denied: ['DebugStep'],
       scriptOnly: ['GetFoo'],
     });

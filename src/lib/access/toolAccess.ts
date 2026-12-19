@@ -18,7 +18,7 @@
  * Nothing configured, nothing changes: the same groups in both views.
  */
 import { BaseHandlerGroup } from '../handlers/base/BaseHandlerGroup.js';
-import type { IHandlerGroup } from '../handlers/interfaces.js';
+import type { IHandlerGroup, SapEnvironment } from '../handlers/interfaces.js';
 import { scriptEligible } from '../scriptRuns/eligibility.js';
 import {
   accessBaseOf,
@@ -36,7 +36,9 @@ import {
   offers,
   type PreparedView,
   prepared,
+  toolNamesOf,
   underRules,
+  unmatchedAsNamed,
   unmatchedEntries,
 } from './withoutDenied.js';
 
@@ -44,20 +46,18 @@ import {
 export type Caller = 'model' | 'script';
 
 /**
- * A named tool profile (named tool profiles §1): the allow and deny lists'
- * grammar, parsed — what the model needs for one use case. It narrows the
+ * A named tool profile (named tool profiles §1): the list of what it shows,
+ * parsed — what the model needs for one use case. It narrows the
  * model's view alone: a tool, a value or a row is the model's where the
  * profile and the restrictions both serve it (§5), and the model ceiling
  * still holds; a script's view is the restrictions' alone (owner,
- * 2026-12-16). Nothing named is denied by default.
+ * 2026-12-16). What is denied stands in the restrictions.
  */
 export interface ToolProfile {
   /** The profile's name, as selected (`--profile`). */
   readonly name: string;
   /** Exact tools and `Tool.value` actions: what the model may call. */
   readonly allowed: readonly AllowedEntry[];
-  /** Denied inside what `allowed` opens. */
-  readonly denied: DeniedActions;
 }
 
 export interface ToolAccessOptions {
@@ -134,8 +134,12 @@ export interface ToolAccess {
   may(caller: Caller, tool: string, value?: string): boolean;
   /** Whether a script-only list or a model ceiling is given. */
   hasScriptView(): boolean;
-  /** The deny and the script-only entries that name nothing of `groups`. */
-  unmatched(groups: readonly IHandlerGroup[]): {
+  /** The entries of each list that name nothing of `groups` on `environment` (not stated: on any). */
+  unmatched(
+    groups: readonly IHandlerGroup[],
+    environment?: SapEnvironment | undefined,
+  ): {
+    readonly allowed: readonly string[];
     readonly denied: readonly string[];
     readonly scriptOnly: readonly string[];
   };
@@ -144,9 +148,13 @@ export interface ToolAccess {
    * of the model view, and no script may call them (spec §5.2 row 20). The
    * script-run tools are not counted: script-only never closes them. Nor is
    * a tool deny, allow or the default close anyway; under a ceiling, only
-   * the tools the script-only list names.
+   * the tools the script-only list names; nor, where `environment` is
+   * stated, a tool that system does not serve.
    */
-  closedForEveryone(groups: readonly IHandlerGroup[]): number;
+  closedForEveryone(
+    groups: readonly IHandlerGroup[],
+    environment?: SapEnvironment | undefined,
+  ): number;
 }
 
 /** `groups` with each `BaseHandlerGroup` cut to the tools the ceiling keeps. */
@@ -184,8 +192,8 @@ function wholeView(): PreparedView {
 
 /**
  * The model's view of `profile`: an allow list with `default-action: deny`
- * stated and its deny entries — the restriction lists' own decision
- * (§5.1), so a profile reads as `restrictions` do. A script's view has
+ * stated — the restriction lists' own decision (§5.1), so a profile reads
+ * as `restrictions` do. A script's view has
  * none: a profile decides the model's list alone (owner, 2026-12-16).
  */
 function profileView(
@@ -194,17 +202,12 @@ function profileView(
   if (profile === undefined) return undefined;
   const whole = profile.allowed.filter((entry) => entry.value === undefined);
   const values = profile.allowed.filter((entry) => entry.value !== undefined);
-  const exactDenied = new Set(
-    profile.denied
-      .filter((entry) => !entry.toolIsPrefix && entry.value === undefined)
-      .map((entry) => entry.tool),
-  );
   return prepared({
     defaultAllowed: false,
     defaultDenyStated: true,
-    exactDenied,
-    denyList: profile.denied,
-    denied: profile.denied,
+    exactDenied: new Set(),
+    denyList: [],
+    denied: [],
     whole,
     allowedValues: values,
     scriptOnlyGiven: false,
@@ -343,14 +346,20 @@ export function toolAccess(
       // of their own beside it.
       return scriptOnlyGiven || ceiling !== undefined || profile !== undefined;
     },
-    unmatched(groups) {
+    unmatched(groups, environment) {
       return {
-        denied: unmatchedEntries(groups, denied),
-        scriptOnly: unmatchedEntries(groups, scriptOnly),
+        allowed: unmatchedAsNamed(
+          toolNamesOf(groups, environment),
+          policy.allowedActions ?? [],
+          environment,
+        ),
+        denied: unmatchedEntries(groups, denied, environment),
+        scriptOnly: unmatchedEntries(groups, scriptOnly, environment),
       };
     },
-    closedForEveryone(groups) {
+    closedForEveryone(groups, environment) {
       if (!scriptOnlyGiven) return 0;
+      const served = new Set(toolNamesOf(groups, environment));
       const namesIn = (view: readonly IHandlerGroup[]) =>
         new Set(
           view.flatMap((group) =>
@@ -373,6 +382,7 @@ export function toolAccess(
         .flatMap((group) => group.getHandlers())
         .filter(
           (entry) =>
+            served.has(entry.toolDefinition.name) &&
             !scriptEligible(entry) &&
             !isScriptRunTool(entry.toolDefinition.name) &&
             !seen.has(entry.toolDefinition.name) &&

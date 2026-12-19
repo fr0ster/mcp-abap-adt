@@ -20,9 +20,11 @@ import {
   type ToolDefinition,
   type VariantToolDefinition,
 } from '../handlers/interfaces.js';
+import { listedTool } from '../listedTool.js';
 import { accessBaseOf, isScriptRunTool } from '../scriptRuns/tools.js';
 import type { WritableRow } from '../sourceParts/writableIncludes.js';
 import { isCompactOutputSchema } from '../structuredAnswers/compact';
+import { variantOfEnvironment } from '../variantToolSet.js';
 import {
   type DeniedActions,
   type DeniedEntry,
@@ -740,21 +742,20 @@ export function underRules(
   });
 }
 
-/** Whether `entry` names anything of `entries` (tools by name) on either variant. */
-function matches(entry: DeniedEntry, tools: readonly HandlerEntry[]): boolean {
+/** Whether `entry` names anything of `tools` (by name) on one of `variants`. */
+function matches(
+  entry: DeniedEntry,
+  tools: readonly string[],
+  variants: readonly ProjectionVariant[],
+): boolean {
   if (entry.value === undefined) {
-    return tools.some((tool) => deniesTool(entry, tool.toolDefinition.name));
+    return tools.some((tool) => deniesTool(entry, tool));
   }
   const narrowing = NARROWINGS.get(entry.tool);
-  if (
-    narrowing === undefined ||
-    !tools.some((tool) => tool.toolDefinition.name === entry.tool)
-  ) {
-    return false;
-  }
+  if (narrowing === undefined || !tools.includes(entry.tool)) return false;
   const actions = narrowing.actions ?? [];
   if (leftOf(actions, [entry]).length < actions.length) return true;
-  return VARIANTS.some(
+  return variants.some(
     (variant) =>
       leftOf(narrowing.values(variant), [entry]).length <
         narrowing.values(variant).length ||
@@ -763,21 +764,70 @@ function matches(entry: DeniedEntry, tools: readonly HandlerEntry[]): boolean {
   );
 }
 
-/** The entries of `denied` that name no tool, value or code of `groups`. */
+/** The names of the tools of `groups` listed on `environment`; on none stated, all. */
+export function toolNamesOf(
+  groups: readonly IHandlerGroup[],
+  environment?: SapEnvironment | undefined,
+): readonly string[] {
+  return groups.flatMap((group) =>
+    group
+      .getHandlers()
+      .map((entry) => entry.toolDefinition)
+      .filter((definition) => listedTool(definition, environment).listed)
+      .map((definition) => definition.name),
+  );
+}
+
+/** The variants a start may meet: the one `environment` names; none stated, both. */
+function variantsOn(
+  environment: SapEnvironment | undefined,
+): readonly ProjectionVariant[] {
+  return environment === undefined
+    ? VARIANTS
+    : [variantOfEnvironment(environment)];
+}
+
+/**
+ * The entries of `list` that name no tool, value or code of `tools` (on
+ * `environment`, where one is stated) as written: the 23.x unlock tool is one, whatever action it became.
+ */
+export function unmatchedAsNamed(
+  tools: readonly string[],
+  list: DeniedActions,
+  environment?: SapEnvironment | undefined,
+): readonly string[] {
+  const variants = variantsOn(environment);
+  return list
+    .filter((entry) => !matches(entry, tools, variants))
+    .map((entry) => entry.text);
+}
+
+/** The entries of `denied` that name no tool, value or code of `groups` on `environment`; none stated, on either variant. */
 export function unmatchedEntries(
   groups: readonly IHandlerGroup[],
   denied: DeniedActions,
+  environment?: SapEnvironment | undefined,
 ): readonly string[] {
-  const tools = groups.flatMap((group) => group.getHandlers());
+  return unmatchedAmong(toolNamesOf(groups, environment), denied, environment);
+}
+
+/** `unmatchedEntries` against the tools `tools` names. */
+export function unmatchedAmong(
+  tools: readonly string[],
+  denied: DeniedActions,
+  environment?: SapEnvironment | undefined,
+): readonly string[] {
+  const variants = variantsOn(environment);
   // An entry naming the 23.x unlock tool matches through the action it
   // became.
   const unlocks = withUnlockAction(denied).slice(denied.length);
   return denied
     .filter(
       (entry) =>
-        !matches(entry, tools) &&
+        !matches(entry, tools, variants) &&
         !unlocks.some(
-          (unlock) => unlock.text === entry.text && matches(unlock, tools),
+          (unlock) =>
+            unlock.text === entry.text && matches(unlock, tools, variants),
         ),
     )
     .map((entry) => entry.text);

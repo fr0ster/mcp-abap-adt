@@ -1,13 +1,10 @@
 /**
- * The twelve binaries and the tool set each fixes (the owner's
- * decision): four kinds — core, core-ro, compact, compact-ro — each on
- * stdio and Streamable HTTP, and the two tiny kinds — tiny, tiny-ro,
- * core's and core-ro's sets under a fixed model ceiling — likewise; each `-ro` binary a package of its own. A
- * binary is chosen by what is installed; the set and the profile of the
- * four without a suffix by `--set` and `--profile`.
+ * The four binaries: two families of tools — core's and compact's — each on
+ * stdio and Streamable HTTP. A binary is chosen by what is installed; the set
+ * and the profile by `--set` and `--profile`.
  * `--exposition` (and the compact `ro` / `rw`) is gone, and passing it
- * stops the start with a sentence naming the binary that serves what the
- * words asked for, of the binary's own transport.
+ * stops the start with a sentence naming the binary and the parameters that
+ * serve what the words asked for, of the binary's own transport.
  *
  * Plain code over the words, no regular expression.
  */
@@ -18,17 +15,11 @@ import type { RemovedParameter } from './authParameters.js';
 /** The transport a binary serves: one binary per transport and tool set. */
 export type ServedTransport = 'stdio' | 'http';
 
-/** The four full tool sets, one per kind of binary. */
+/** The tool sets: each family's `rw`, and its `ro` named `-ro`. */
 export type ToolSetKind = 'core' | 'core-ro' | 'compact' | 'compact-ro';
 
-/**
- * The tiny kinds: core's and core-ro's sets under a fixed model ceiling,
- * served on stdio and Streamable HTTP.
- */
-export type TinyKind = 'tiny' | 'tiny-ro';
-
-/** Every kind of binary: the four full ones and the tiny ones. */
-export type BinaryKind = ToolSetKind | TinyKind;
+/** The families of tools, one binary per transport each. */
+export type BinaryFamily = 'core' | 'compact';
 
 /** A binary: its command and its npm package. */
 export interface Binary {
@@ -36,50 +27,35 @@ export interface Binary {
   readonly pkg: string;
 }
 
-/** The binaries per transport: every kind on stdio and Streamable HTTP. */
-export interface BinaryInventory {
-  readonly stdio: Readonly<Record<BinaryKind, Binary>>;
-  readonly http: Readonly<Record<BinaryKind, Binary>>;
-}
+/** The binaries per transport. */
+export type BinaryInventory = Readonly<
+  Record<ServedTransport, Readonly<Record<BinaryFamily, Binary>>>
+>;
 
-/** The binary of each kind, per transport. */
+/** The binary of each family, per transport. */
 export const BINARIES: BinaryInventory = {
   stdio: {
     core: { bin: 'mcp-abap-adt', pkg: '@mcp-abap-adt/core' },
-    'core-ro': { bin: 'mcp-abap-adt-ro', pkg: '@mcp-abap-adt/core-ro' },
     compact: { bin: 'mcp-abap-adt-compact', pkg: '@mcp-abap-adt/compact' },
-    'compact-ro': {
-      bin: 'mcp-abap-adt-compact-ro',
-      pkg: '@mcp-abap-adt/compact-ro',
-    },
-    tiny: { bin: 'mcp-abap-adt-tiny', pkg: '@mcp-abap-adt/tiny' },
-    'tiny-ro': { bin: 'mcp-abap-adt-tiny-ro', pkg: '@mcp-abap-adt/tiny-ro' },
   },
   http: {
     core: { bin: 'mcp-abap-adt-http', pkg: '@mcp-abap-adt/http' },
-    'core-ro': { bin: 'mcp-abap-adt-http-ro', pkg: '@mcp-abap-adt/http-ro' },
     compact: {
       bin: 'mcp-abap-adt-compact-http',
       pkg: '@mcp-abap-adt/compact-http',
     },
-    'compact-ro': {
-      bin: 'mcp-abap-adt-compact-http-ro',
-      pkg: '@mcp-abap-adt/compact-http-ro',
-    },
-    tiny: { bin: 'mcp-abap-adt-tiny-http', pkg: '@mcp-abap-adt/tiny-http' },
-    'tiny-ro': {
-      bin: 'mcp-abap-adt-tiny-http-ro',
-      pkg: '@mcp-abap-adt/tiny-http-ro',
-    },
   },
 };
 
-/** The binary of `kind` on `transport`: every kind has one on each. */
-export function binaryOf(transport: ServedTransport, kind: BinaryKind): Binary {
-  return BINARIES[transport][kind];
+/** The binary of `family` on `transport`. */
+export function binaryOf(
+  transport: ServedTransport,
+  family: BinaryFamily,
+): Binary {
+  return BINARIES[transport][family];
 }
 
-/** "`mcp-abap-adt-ro` (`@mcp-abap-adt/core-ro`)" */
+/** "`mcp-abap-adt` (`@mcp-abap-adt/core`)" */
 const named = ({ bin, pkg }: Binary): string => `\`${bin}\` (\`${pkg}\`)`;
 
 /** The words that refuse `low`, verbatim. */
@@ -137,7 +113,7 @@ export function decidingWord(
  * the full binaries, and says to drop the flag in the compact ones.
  */
 export function expositionGoneWords(
-  family: 'core' | 'compact',
+  family: BinaryFamily,
   transport: ServedTransport,
   form: string,
   value: JsonValue | undefined,
@@ -179,7 +155,7 @@ export function expositionGoneWords(
  * start with {@link expositionGoneWords}.
  */
 export function expositionRemoved(
-  family: 'core' | 'compact',
+  family: BinaryFamily,
   transport: ServedTransport,
 ): RemovedParameter {
   return {

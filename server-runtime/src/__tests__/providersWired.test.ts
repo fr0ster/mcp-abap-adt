@@ -40,8 +40,6 @@ import {
   compactToolSetOf,
   fullToolSet,
   type ToolSet,
-  tinyHttpToolSet,
-  tinyToolSet,
 } from '@mcp-abap-adt/lib/tool-set';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
@@ -52,6 +50,11 @@ import {
   adtStandIn,
 } from '../../../src/__tests__/helpers/adtStandIn';
 import { clientTransport } from '../../../src/__tests__/helpers/clientTransport';
+import {
+  startOfSet,
+  tinyHttpToolSet,
+  tinyToolSet,
+} from '../../../src/__tests__/helpers/tinySets';
 import { readHttpConfig } from '../http/config/httpParameters';
 import { launch as launchHttp } from '../http/launcher';
 import { readCoreConfig } from '../stdio/config/coreParameters';
@@ -158,13 +161,12 @@ async function stdioServed(
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   await launchStdio(
     readCoreConfig(
-      [`--env-path=${envFile}`, ...argv],
+      [`--env-path=${envFile}`, ...startOfSet(toolSet).argv, ...argv],
       process.env,
       null,
-      toolSet,
     ),
     {
-      toolSet,
+      toolSet: startOfSet(toolSet).toolSet,
       program: 'providers-stdio',
       version: '0.0.0',
       packageName: '@mcp-abap-adt/core',
@@ -201,16 +203,15 @@ async function httpServed(
   const exits: number[] = [];
   const server = await launchHttp(
     readHttpConfig(
-      ['--host=127.0.0.1', '--port=0', ...argv],
+      ['--host=127.0.0.1', '--port=0', ...startOfSet(toolSet).argv, ...argv],
       process.env,
       null,
-      toolSet,
     ),
     {
-      toolSet,
+      toolSet: startOfSet(toolSet).toolSet,
       program: 'providers-http',
       version: '0.0.0',
-      packageName: '@mcp-abap-adt/tiny-http',
+      packageName: '@mcp-abap-adt/http',
     },
     {
       stderr: () => {},

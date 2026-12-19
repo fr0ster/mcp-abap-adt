@@ -3,7 +3,7 @@
  * (`POST /sap/bc/adt/deletion/check`, adt-clients' `checkDeletion`), read by
  * `analyseDeletion` — SAP's verdict as it came. It asks about exactly the
  * object `HandlerDelete` removes, for every type a deletion request removes.
- * Served by compact and compact-ro: it changes nothing.
+ * Served by compact's two sets: it changes nothing.
  *
  * Real adt-clients code runs over a recording connection.
  */
@@ -297,7 +297,7 @@ describe('HandlerDeletionCheck is the one deletion check', () => {
   });
 });
 
-describe('HandlerDeletionCheck is served by compact and compact-ro', () => {
+describe('HandlerDeletionCheck is served by compact’s two sets', () => {
   const context = {
     connection: null,
     logger: silent,
@@ -325,7 +325,7 @@ describe('HandlerDeletionCheck is served by compact and compact-ro', () => {
       }),
     ],
     [
-      'compact-ro',
+      'ro',
       compactReadOnlyToolSetOf({
         readOnly: compactReadOnlyEntries,
         data: compactDataEntries,

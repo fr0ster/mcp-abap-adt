@@ -15,13 +15,14 @@ import * as path from 'node:path';
 import { afterEach, beforeEach, it, mock } from 'node:test';
 import { browserCallbackStrategy } from '@mcp-abap-adt/lib/auth';
 import type { HandlerContext } from '@mcp-abap-adt/lib/handlers';
-import { fullToolSet } from '@mcp-abap-adt/lib/tool-set';
+import { coreToolSets } from '@mcp-abap-adt/lib/tool-set';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import {
   type AdtStandIn,
   adtStandIn,
 } from '../../../../src/__tests__/helpers/adtStandIn';
+import { everyTool } from '../../../../src/__tests__/helpers/everyTool';
 import * as searchSourceHandler from '../../../../src/handlers/system/readonly/handleSearchSource';
 import { resetProcessLatchForTests } from '../../../../src/lib/activeTools';
 import type { Entry } from '../../../../src/lib/sourceParts/readBuffer';
@@ -92,17 +93,19 @@ it("every stdio call's context carries the instance's scope, one for every call"
     stdin: new EventEmitter(),
   });
   await launch(
-    readCoreConfig(
-      [
-        `--env-path=${envFile}`,
-        `--auth-broker-path=${root}`,
-        '--system-type=onprem',
-      ],
-      process.env,
-      null,
+    everyTool(
+      readCoreConfig(
+        [
+          `--env-path=${envFile}`,
+          `--auth-broker-path=${root}`,
+          '--system-type=onprem',
+        ],
+        process.env,
+        null,
+      ),
     ),
     {
-      toolSet: fullToolSet,
+      toolSet: coreToolSets,
       program: 'mcp-abap-adt',
       version: '0.0.0-test',
       packageName: '@mcp-abap-adt/core',

@@ -68,6 +68,8 @@ import {
   BINARIES,
   compactReadOnlyToolSetOf,
   compactToolSetOf,
+  compactToolSetsOf,
+  coreToolSets,
   expositionGoneWords,
   fullReadOnlyToolSet,
   fullToolSet,
@@ -75,6 +77,7 @@ import {
   registryOf,
   type ServedTransport,
   type ToolSet,
+  type ToolSets,
 } from '../../lib/toolSet';
 import { listedJson } from '../helpers/listedJson';
 import { repositoryRoot } from '../helpers/repoRoot';
@@ -116,6 +119,24 @@ const SETS: ReadonlyArray<readonly [string, ToolSet]> = [
   ['compact', compact],
   ['compact-ro', compactRo],
 ];
+
+/** The two families, as the binaries are handed them. */
+const compactSets = compactToolSetsOf({
+  readOnly: compactReadOnlyEntries,
+  data: compactDataEntries,
+  modify: compactModifyEntries,
+  run: compactRunEntries,
+});
+const FAMILIES: ReadonlyArray<readonly ['core' | 'compact', ToolSets]> = [
+  ['core', coreToolSets],
+  ['compact', compactSets],
+];
+
+/** The help of the family whose set `kind` is. */
+const helpOf = (kind: string, transport: ServedTransport): string =>
+  (kind.startsWith('compact') ? compactSets : coreToolSets).toolsHelp(
+    transport,
+  );
 
 describe('the four tool sets', () => {
   it('core: readonly (with system), background runs, high, debug, search, the leftover-session list and logoff, the debugger batch, the read envelopes, the script runs; no batch mode', () => {
@@ -386,7 +407,7 @@ describe('the leftover-session tools are served on stdio only', () => {
           assert.deepStrictEqual(
             {
               kind,
-              named: set.toolsHelp(transport).includes('leftover'),
+              named: helpOf(kind, transport).includes('leftover'),
             },
             { kind, named: false },
           );
@@ -417,7 +438,7 @@ describe('the leftover-session tools are served on stdio only', () => {
       assert.deepStrictEqual(
         {
           kind,
-          named: set.toolsHelp('stdio').includes('the leftover SAP sessions'),
+          named: helpOf(kind, 'stdio').includes('the leftover SAP sessions'),
         },
         { kind, named: true },
       );
@@ -722,7 +743,7 @@ describe('the full and the compact binaries duplicate no tool', () => {
   });
 });
 
-/** Every binary's own name, by transport and kind. */
+/** The transports, one binary per family on each. */
 const TRANSPORTS: readonly ServedTransport[] = ['stdio', 'http'];
 
 /**
@@ -775,19 +796,11 @@ describe('--exposition is gone: each word stops the start with its sentence', ()
       [
         [
           'mcp-abap-adt @mcp-abap-adt/core',
-          'mcp-abap-adt-ro @mcp-abap-adt/core-ro',
           'mcp-abap-adt-compact @mcp-abap-adt/compact',
-          'mcp-abap-adt-compact-ro @mcp-abap-adt/compact-ro',
-          'mcp-abap-adt-tiny @mcp-abap-adt/tiny',
-          'mcp-abap-adt-tiny-ro @mcp-abap-adt/tiny-ro',
         ],
         [
           'mcp-abap-adt-http @mcp-abap-adt/http',
-          'mcp-abap-adt-http-ro @mcp-abap-adt/http-ro',
           'mcp-abap-adt-compact-http @mcp-abap-adt/compact-http',
-          'mcp-abap-adt-compact-http-ro @mcp-abap-adt/compact-http-ro',
-          'mcp-abap-adt-tiny-http @mcp-abap-adt/tiny-http',
-          'mcp-abap-adt-tiny-http-ro @mcp-abap-adt/tiny-http-ro',
         ],
       ],
     );
@@ -855,12 +868,11 @@ describe('--exposition is gone: each word stops the start with its sentence', ()
     });
   }
 
-  // Every set refuses the flag, in both spellings, and the YAML key, before
+  // Each family refuses the flag, in both spellings, and the YAML key, before
   // anything is read — each with its family's words and its transport's
   // binaries.
-  for (const [kind, set] of SETS) {
-    describe(format('%s', kind), () => {
-      const family = kind.startsWith('compact') ? 'compact' : 'core';
+  for (const [family, sets] of FAMILIES) {
+    describe(format('%s', family), () => {
       for (const transport of TRANSPORTS) {
         it(
           format('%s: the flag, either spelling, and the YAML key', transport),
@@ -868,7 +880,7 @@ describe('--exposition is gone: each word stops the start with its sentence', ()
             const table = {
               program: 'x',
               rows: [],
-              removed: [set.expositionRemoved(transport)],
+              removed: [sets.expositionRemoved(transport)],
             };
             const refusal = (
               argv: string[],
@@ -938,13 +950,14 @@ describe('the TOOLS section of each set’s help', () => {
       ),
       () => {
         const b = BINARIES[transport];
-        for (const [kind, set] of SETS) {
-          const help = set.toolsHelp(transport);
-          const own = b[kind as keyof typeof b];
+        for (const [family, sets] of FAMILIES) {
+          const help = sets.toolsHelp(transport);
+          const own = b[family];
           assert.ok(
-            help.includes(`\nTOOLS:\n  ${own.bin} serves one fixed tool set`),
+            help.includes(
+              `\nTOOLS:\n  ${own.bin} serves one set of tools, chosen by --set`,
+            ),
           );
-          assert.ok(help.includes('--exposition is gone in 19.0.0'));
           // Every other binary it points at is of the same transport.
           for (const other of Object.values(b)) {
             if (other === own) continue;
@@ -965,28 +978,22 @@ describe('the TOOLS section of each set’s help', () => {
     );
   }
 
-  it('a -ro help names its write binary; a write help its -ro binary', () => {
+  it('each family’s help names its two sets and the other family’s binary', () => {
+    const [core, compactFamily] = [coreToolSets, compactSets].map((sets) =>
+      sets.toolsHelp('stdio'),
+    );
+    for (const help of [core, compactFamily]) {
+      assert.ok(help?.includes('--set=ro (the default)'));
+      assert.ok(help?.includes('--set=rw also creates'));
+      assert.ok(help?.includes('--profile=tiny (the default)'));
+    }
     assert.ok(
-      fullToolSet
-        .toolsHelp('stdio')
-        .includes('npm i -g @mcp-abap-adt/core-ro, then mcp-abap-adt-ro'),
+      core?.includes(
+        'npm i -g @mcp-abap-adt/compact, then mcp-abap-adt-compact',
+      ),
     );
     assert.ok(
-      fullReadOnlyToolSet
-        .toolsHelp('http')
-        .includes('npm i -g @mcp-abap-adt/http, then mcp-abap-adt-http'),
-    );
-    assert.ok(
-      compact
-        .toolsHelp('http')
-        .includes(
-          'npm i -g @mcp-abap-adt/compact-http-ro, then mcp-abap-adt-compact-http-ro',
-        ),
-    );
-    assert.ok(
-      compactRo
-        .toolsHelp('stdio')
-        .includes('npm i -g @mcp-abap-adt/compact, then mcp-abap-adt-compact'),
+      compactFamily?.includes('npm i -g @mcp-abap-adt/core, then mcp-abap-adt'),
     );
   });
 });

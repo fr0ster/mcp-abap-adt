@@ -30,6 +30,7 @@ import {
   adtStandIn,
 } from '../../../src/__tests__/helpers/adtStandIn';
 import { clientTransport } from '../../../src/__tests__/helpers/clientTransport';
+import { startOfSet } from '../../../src/__tests__/helpers/tinySets';
 import { readHttpConfig } from '../http/config/httpParameters';
 import { launch as launchHttp } from '../http/launcher';
 import { readCoreConfig } from '../stdio/config/coreParameters';
@@ -76,9 +77,9 @@ async function stdioOpening(toolSet: ToolSet): Promise<string> {
   const exits: number[] = [];
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   await launchStdio(
-    readCoreConfig([], process.env, null, toolSet),
+    readCoreConfig(startOfSet(toolSet).argv, process.env, null),
     {
-      toolSet,
+      toolSet: startOfSet(toolSet).toolSet,
       program: 'instructions-stdio',
       version: '0.0.0',
       packageName: '@mcp-abap-adt/core',
@@ -121,13 +122,12 @@ describe("the launchers' instructions name the set's family", () => {
     const exits: number[] = [];
     const server = await launchHttp(
       readHttpConfig(
-        ['--host=127.0.0.1', '--port=0'],
+        ['--host=127.0.0.1', '--port=0', ...startOfSet(compactSet).argv],
         process.env,
         null,
-        compactSet,
       ),
       {
-        toolSet: compactSet,
+        toolSet: startOfSet(compactSet).toolSet,
         program: 'instructions-http',
         version: '0.0.0',
         packageName: '@mcp-abap-adt/compact-http',

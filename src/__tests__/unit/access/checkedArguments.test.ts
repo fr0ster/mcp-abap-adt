@@ -12,8 +12,6 @@ import {
   compactReadOnlyEntries,
 } from '@mcp-abap-adt/compact-readonly-entries';
 import { compactToolSet } from '../../../../compact/src/launcher';
-import { readOnlyToolSet as compactRoSet } from '../../../../compact-ro/src/launcher';
-import { readOnlyToolSet as coreRoSet } from '../../../../core-ro/src/launcher';
 import {
   accessCallOf,
   type CheckedArguments,
@@ -29,6 +27,10 @@ import {
   type ServedTransport,
   type ToolSet,
 } from '../../../lib/toolSet';
+import {
+  compactReadOnlyToolSet as compactRoSet,
+  coreReadOnlyToolSet as coreRoSet,
+} from '../../helpers/readOnlySets';
 
 const TRANSPORTS: readonly ServedTransport[] = ['stdio', 'http'];
 

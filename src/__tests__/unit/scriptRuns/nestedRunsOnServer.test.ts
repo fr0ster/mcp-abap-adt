@@ -48,10 +48,9 @@ import { logOffAtOnce } from '../../../lib/shutdownSequence';
 import {
   compactToolSetOf,
   fullToolSet,
-  registryOf,
   type ToolSet,
-  tinyToolSet,
 } from '../../../lib/toolSet';
+import { registryOf, tinyToolSet } from '../../helpers/tinySets';
 import {
   deferred,
   type FakeChild,

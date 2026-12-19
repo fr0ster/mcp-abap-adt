@@ -30,7 +30,8 @@ class Recorded extends Error {}
 
 import type { IAuthorizationStrategy } from '@mcp-abap-adt/interfaces-auth';
 import { readConfigFile } from '@mcp-abap-adt/lib/config';
-import { fullToolSet } from '@mcp-abap-adt/lib/tool-set';
+import { coreToolSets } from '@mcp-abap-adt/lib/tool-set';
+import { everyTool } from '../../../../src/__tests__/helpers/everyTool';
 import { connectionCreate as createConnectionModule } from '../../../../src/__tests__/helpers/packageFiles';
 import { AuthBrokerFactory } from '../auth/brokerFactory';
 import { CORE_PARAMETERS, readCoreConfig } from '../config/coreParameters';
@@ -162,9 +163,9 @@ async function start(
   const stderr: string[] = [];
   const exits: number[] = [];
   await launch(
-    config,
+    everyTool(config),
     {
-      toolSet: fullToolSet,
+      toolSet: coreToolSets,
       program: 'mcp-abap-adt',
       version: '0.0.0-test',
       packageName: '@mcp-abap-adt/core',

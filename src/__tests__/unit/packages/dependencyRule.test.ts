@@ -12,10 +12,9 @@
  * carries them — following a sibling package of this repository through its
  * own `exports`:
  *
- * - lib, the http packages (http, compact-http, http-ro, compact-http-ro,
- *   tiny-http, tiny-http-ro) declare and reach no auth-broker, auth-stores or interfaces-auth-broker;
+ * - lib, the http packages (http, compact-http) declare and reach no auth-broker, auth-stores or interfaces-auth-broker;
  *   server-runtime declares them and reaches them;
- *   core, compact, core-ro, compact-ro, tiny and tiny-ro reach them only
+ *   core and compact reach them only
  *   through server-runtime, declaring none;
  * - server-runtime reaches no binary package and neither half; it takes lib,
  *   background-runs-memory, script-runs and responsible-rules as peers, and
@@ -24,17 +23,11 @@
  *   responsible-rules take lib as a peer (the binary package owns it: spec
  *   §2a); a peer counts as declared;
  * - http reaches no core;
- * - the stdio packages (core, compact, core-ro, compact-ro, tiny, tiny-ro),
+ * - the stdio packages (core, compact),
  *   and the http packages reach server-runtime's path of their
  *   transport, no other
  *   transport's path of it and no file of another transport's directory of
  *   it, and no other binary package;
- * - the six read-only packages reach lib, their own transport's
- *   package (or runtime path) and — a compact one — both halves (of the
- *   modifying one, its run tools: running code is in the set `ro`), and
- *   never another transport;
- * - the four tiny packages reach lib and their own transport's runtime path,
- *   neither half and no other transport;
  * - every package a file of a package imports is declared in that package's
  *   own published dependencies, so a packed install resolves it — and, for
  *   core and http, present in the root manifest, so the root install
@@ -115,14 +108,6 @@ const TRANSPORTS = [
   '@mcp-abap-adt/http',
   '@mcp-abap-adt/compact',
   '@mcp-abap-adt/compact-http',
-  '@mcp-abap-adt/core-ro',
-  '@mcp-abap-adt/http-ro',
-  '@mcp-abap-adt/compact-ro',
-  '@mcp-abap-adt/compact-http-ro',
-  '@mcp-abap-adt/tiny',
-  '@mcp-abap-adt/tiny-ro',
-  '@mcp-abap-adt/tiny-http',
-  '@mcp-abap-adt/tiny-http-ro',
 ];
 const HALVES = [
   '@mcp-abap-adt/compact-readonly-entries',
@@ -151,43 +136,6 @@ const compactOver = (
   required: ['@mcp-abap-adt/lib', transport, ...HALVES],
   ...(runtimePath !== undefined && { runtimePath }),
 });
-
-/**
- * A read-only package: lib and `transport` only — and, for a compact
- * one, both halves (of the modifying one, `compactRunEntries`) — and no
- * other transport.
- */
-const readOnlyOver = (
-  name: string,
-  dir: string,
-  transport: string,
-  chainState: 'forbidden' | 'through the runtime',
-  compact: boolean,
-  runtimePath?: string,
-): Row => ({
-  name,
-  dir,
-  forbidden: [
-    ...(chainState === 'forbidden' ? CHAIN_STATE : []),
-    ...TRANSPORTS.filter((t) => t !== transport && t !== name),
-    ...(compact ? [] : HALVES),
-  ],
-  ...(chainState === 'through the runtime' && { undeclared: CHAIN_STATE }),
-  required: ['@mcp-abap-adt/lib', transport, ...(compact ? HALVES : [])],
-  ...(runtimePath !== undefined && { runtimePath }),
-});
-
-/**
- * A tiny package: lib and `transport` only — neither compact half — and no
- * other transport; the shape of a non-compact read-only package.
- */
-const tinyOver = (
-  name: string,
-  dir: string,
-  transport: string,
-  chainState: 'forbidden' | 'through the runtime',
-  runtimePath: string,
-): Row => readOnlyOver(name, dir, transport, chainState, false, runtimePath);
 
 /** The packages the rule covers. */
 const PACKAGES: Row[] = [
@@ -284,68 +232,6 @@ const PACKAGES: Row[] = [
     'forbidden',
     `${RUNTIME}/http`,
   ),
-  // The six read-only packages: each over its transport's launcher.
-  readOnlyOver(
-    '@mcp-abap-adt/core-ro',
-    'core-ro',
-    RUNTIME,
-    'through the runtime',
-    false,
-    `${RUNTIME}/stdio`,
-  ),
-  readOnlyOver(
-    '@mcp-abap-adt/http-ro',
-    'http-ro',
-    RUNTIME,
-    'forbidden',
-    false,
-    `${RUNTIME}/http`,
-  ),
-  readOnlyOver(
-    '@mcp-abap-adt/compact-ro',
-    'compact-ro',
-    RUNTIME,
-    'through the runtime',
-    true,
-    `${RUNTIME}/stdio`,
-  ),
-  readOnlyOver(
-    '@mcp-abap-adt/compact-http-ro',
-    'compact-http-ro',
-    RUNTIME,
-    'forbidden',
-    true,
-    `${RUNTIME}/http`,
-  ),
-  // The four tiny packages: each over its transport's launcher.
-  tinyOver(
-    '@mcp-abap-adt/tiny',
-    'tiny',
-    RUNTIME,
-    'through the runtime',
-    `${RUNTIME}/stdio`,
-  ),
-  tinyOver(
-    '@mcp-abap-adt/tiny-ro',
-    'tiny-ro',
-    RUNTIME,
-    'through the runtime',
-    `${RUNTIME}/stdio`,
-  ),
-  tinyOver(
-    '@mcp-abap-adt/tiny-http',
-    'tiny-http',
-    RUNTIME,
-    'forbidden',
-    `${RUNTIME}/http`,
-  ),
-  tinyOver(
-    '@mcp-abap-adt/tiny-http-ro',
-    'tiny-http-ro',
-    RUNTIME,
-    'forbidden',
-    `${RUNTIME}/http`,
-  ),
 ];
 
 /** Every package of this repository, by name: how a sibling import is followed. */
@@ -363,14 +249,6 @@ const SIBLING_DIRS = [
   'compact-http',
   'compact-readonly-entries',
   'compact-modify',
-  'core-ro',
-  'http-ro',
-  'compact-ro',
-  'compact-http-ro',
-  'tiny',
-  'tiny-ro',
-  'tiny-http',
-  'tiny-http-ro',
 ];
 
 interface Manifest {
@@ -757,38 +635,6 @@ describe('no transport reaches another by a relative path, tests included', () =
     ['server-runtime/src/http', ['server', 'server-runtime/src/stdio']],
     ['compact/src', ['http', 'server-runtime/src/http', 'compact-http']],
     ['compact-http/src', ['server', 'server-runtime/src/stdio', 'compact']],
-    [
-      'core-ro/src',
-      ['http', 'server-runtime/src/http', 'compact', 'compact-http'],
-    ],
-    [
-      'http-ro/src',
-      ['server', 'server-runtime/src/stdio', 'compact', 'compact-http'],
-    ],
-    [
-      'compact-ro/src',
-      ['http', 'server-runtime/src/http', 'compact', 'compact-http'],
-    ],
-    [
-      'compact-http-ro/src',
-      ['server', 'server-runtime/src/stdio', 'compact', 'compact-http'],
-    ],
-    [
-      'tiny/src',
-      ['http', 'server-runtime/src/http', 'compact', 'compact-http'],
-    ],
-    [
-      'tiny-ro/src',
-      ['http', 'server-runtime/src/http', 'compact', 'compact-http'],
-    ],
-    [
-      'tiny-http/src',
-      ['server', 'server-runtime/src/stdio', 'compact', 'compact-http'],
-    ],
-    [
-      'tiny-http-ro/src',
-      ['server', 'server-runtime/src/stdio', 'compact', 'compact-http'],
-    ],
   ] satisfies [string, string[]][]) {
     it(format('%s', dir), () => {
       const crossings: string[] = [];

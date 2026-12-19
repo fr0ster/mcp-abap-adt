@@ -37,7 +37,7 @@ import { listedJson } from '../../helpers/listedJson';
 import { recordingConnection } from '../../helpers/recordingConnection';
 import { registryListing } from '../../helpers/registryListing';
 import { repositoryRoot } from '../../helpers/repoRoot';
-import type { ServedTool } from '../../helpers/servedTools';
+import { type ServedTool, startOf, toolSets } from '../../helpers/servedTools';
 import { toolAnswer } from '../../helpers/toolAnswer';
 import { assertEquals } from '../../integration/helpers/liveAssert';
 import { INCLUDE_PARTS, requiredKeys, schemaEnums } from './coverageKeys';
@@ -251,6 +251,9 @@ describe('each ratchet fixture is refused by its own check alone', () => {
   }
 });
 
+/** Compact's whole set, as the listing names the start. */
+const COMPACT_START = startOf('stdio', toolSets.stdio.compact);
+
 describe('the declared key tables', () => {
   /** The onprem listing of a compact tool, as the registry declares it. */
   function onpremEnums(tool: string) {
@@ -258,7 +261,7 @@ describe('the declared key tables', () => {
       (each) =>
         each.name === tool &&
         each.systemType === 'onprem' &&
-        each.bin === 'mcp-abap-adt-compact',
+        each.bin === COMPACT_START,
     );
     return schemaEnums(
       onprem === undefined ? undefined : listedJson(onprem.inputSchema),
@@ -279,7 +282,7 @@ describe('the declared key tables', () => {
       {
         name: 'HandlerUpdate',
         variant: 'onprem',
-        binary: 'mcp-abap-adt-compact',
+        binary: COMPACT_START,
         schema: {
           type: 'object',
           properties: { object_type: { enum: types }, part: { enum: parts } },

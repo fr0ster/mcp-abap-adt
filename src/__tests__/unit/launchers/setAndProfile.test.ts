@@ -47,11 +47,7 @@ import {
   profileTools,
   type ToolSet,
   type ToolSets,
-  tinyHttpReadOnlyToolSet,
-  tinyHttpToolSet,
   tinyProfileOptions,
-  tinyReadOnlyToolSet,
-  tinyToolSet,
 } from '../../../lib/toolSet';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
 import { clientTransport } from '../../helpers/clientTransport';
@@ -245,7 +241,7 @@ interface Started {
 }
 
 async function startStdio(
-  tools: ToolSet | ToolSets,
+  tools: ToolSets,
   argv: readonly string[],
   yaml: YamlConfig | null,
 ): Promise<Started> {
@@ -292,7 +288,7 @@ async function startStdio(
 }
 
 async function startHttp(
-  tools: ToolSet | ToolSets,
+  tools: ToolSets,
   argv: readonly string[],
   yaml: YamlConfig | null,
 ): Promise<Started> {
@@ -346,7 +342,7 @@ async function startHttp(
 
 const start = (
   transport: Transport,
-  tools: ToolSet | ToolSets,
+  tools: ToolSets,
   argv: readonly string[],
   yaml: YamlConfig | null = null,
 ): Promise<Started> => {
@@ -366,7 +362,7 @@ function served(started: Started): Client {
 async function surface(
   transport: Transport,
   system: System,
-  tools: ToolSet | ToolSets,
+  tools: ToolSets,
   argv: readonly string[] = [],
 ): Promise<Names> {
   const started = await start(transport, tools, [
@@ -460,26 +456,6 @@ describe('each pair against the binary it replaces', () => {
         });
       });
 
-      it(`the binaries fixed to a pair serve that pair (${where})`, async () => {
-        const tiny = transport === 'stdio' ? tinyToolSet : tinyHttpToolSet;
-        const tinyRo =
-          transport === 'stdio' ? tinyReadOnlyToolSet : tinyHttpReadOnlyToolSet;
-        const pairs: ReadonlyArray<
-          readonly [ToolSet, ToolSets, readonly string[]]
-        > = [
-          [tiny, coreToolSets, ['--set=rw']],
-          [tinyRo, coreToolSets, []],
-          [coreToolSets.ro, coreToolSets, ['--profile=full']],
-          [compactToolSets.ro, compactToolSets, ['--profile=full']],
-        ];
-        for (const [fixed, family, argv] of pairs) {
-          assert.deepEqual(
-            await surface(transport, system, fixed),
-            await surface(transport, system, family, argv),
-          );
-        }
-      });
-
       it(`compact tiny: the model sees scripts, guides and resources, its scripts the whole set (${where})`, async () => {
         for (const set of ['ro', 'rw'] as const) {
           const tiny = await surface(transport, system, compactToolSets, [
@@ -535,7 +511,7 @@ for (const transport of TRANSPORTS) {
     const at = (
       argv: readonly string[],
       yaml: YamlConfig | null = null,
-      tools: ToolSet | ToolSets = coreToolSets,
+      tools: ToolSets = coreToolSets,
     ) => start(transport, tools, ['--system-type=onprem', ...argv], yaml);
     const inForce = (started: Started) =>
       started.stderr.filter((line) => line.startsWith('[MCP] Tool set: '));
@@ -689,20 +665,6 @@ for (const transport of TRANSPORTS) {
         }
       });
     }
-
-    it('a command fixed to a pair takes neither parameter', () => {
-      for (const fixed of [coreToolSets.ro, tinyToolSet, compactToolSets.ro]) {
-        for (const argument of ['--set=rw', '--profile=full']) {
-          assert.throws(
-            () =>
-              transport === 'stdio'
-                ? readCoreConfig([argument], {}, null, fixed)
-                : readHttpConfig([argument], {}, null, fixed),
-            ParameterRefusal,
-          );
-        }
-      }
-    });
   });
 }
 

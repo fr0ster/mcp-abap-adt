@@ -10,7 +10,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { compactToolSet } from '../../../../compact/src/launcher';
-import { readOnlyToolSet as compactReadOnlyToolSet } from '../../../../compact-ro/src/launcher';
 import {
   ENTRY_ARGUMENT,
   OBJECT_DIRECTORY_TYPE,
@@ -31,6 +30,7 @@ import {
   textOf,
 } from '../../helpers/promptCalls';
 import { promptSourceFor } from '../../helpers/promptSources';
+import { compactReadOnlyToolSet } from '../../helpers/readOnlySets';
 import { repositoryRoot } from '../../helpers/repoRoot';
 
 function sourceOf(

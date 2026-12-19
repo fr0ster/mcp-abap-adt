@@ -141,9 +141,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Under `tiny` the access lists decide what a script may call** (2026-12-19, owner's decision). The model's list there is fixed, as in the tiny packages: `--allow-actions`, `--deny-actions`, `--default-action` and `--script-only-actions` neither add a tool to it nor take one from it. `--allow-actions=GetClass` with the default profile starts a server whose scripts call `GetClass` alone. When a deny or script-only entry names one of the fixed tools, the start log says so once and names `--profile full`, under which the lists decide the model's tools too. Under every other profile they narrow the model's tools and the scripts' alike. A start without a profile no longer reads `--deny-actions=RunScript` as keeping scripts from the model. See [the migration note](docs/MIGRATION-26.6.md#access-lists-and-the-default-profile-tiny).
 
-- **A start without parameters serves `--set ro --profile tiny`** (2026-12-19, owner-approved): `mcp-abap-adt`, `-http`, `-compact` and `-compact-http` served every tool before. To get them back, start with `--set rw --profile full`; the start log names the set and the profile in force and, when neither was given, these parameters. The `-ro` and tiny commands are fixed to one pair of the same two filters and refuse both parameters.
+- **A start without parameters serves `--set ro --profile tiny`** (2026-12-19, owner-approved): `mcp-abap-adt`, `-http`, `-compact` and `-compact-http` served every tool before. To get them back, start with `--set rw --profile full`; the start log names the set and the profile in force and, when neither was given, these parameters.
 
-- **`--profile full` has no `UseProfile` and no `choose-profile`** (2026-12-19, owner-approved): it is the list of 26.5 alone. The `-ro` commands, fixed to it, have none either; the tiny commands switch from `tiny` to the tasks' own tools.
+- **`--profile full` has no `UseProfile` and no `choose-profile`** (2026-12-19, owner-approved): it is the list of 26.5 alone.
 
 - **The words of the removed `--exposition` name `--set` and `--profile`** (2026-12-19) in place of the `-ro` binaries.
 - **`SearchSource` with `max_hits` reads several objects per round on destinations with ADT batch** (2026-12-19, owner). It read one object at a time there. With `--batch-parts-per-envelope` a round is that many objects. Without it the rounds grow: the first reads `--requests-in-flight` objects (one when not given), each next one twice as many, until `max_hits` is reached. The answer is the first `max_hits` hits in walk order, as on destinations without ADT batch, which read as before. `scanned.sources` can be larger, and a failure in an object past the limit can fail the call, because a round is sent whole. `truncated.by_object_cap` is now complete: the batched search could stop inside the object that reached `max_hits` and leave its `max_hits_per_object` cap unreported. `truncated.by_max_hits` is described as it is: omitted hits or unread sources.
@@ -213,6 +213,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Release** (2026-12-12): `scripts/publish-all.sh` and `scripts/verify-registry.mjs` read the package list and its order from `tools/release-dirs.json` (23 packages).
 
 ### Removed
+
+- **The eight packages fixed to one set are removed (breaking)** (2026-12-19, owner-approved, set and profile design): `--set` and `--profile` of the four commands that stay choose what each of them served. The release is four commands in thirteen packages.
+
+  | Removed | Start instead |
+  |---|---|
+  | `@mcp-abap-adt/core-ro` (`mcp-abap-adt-ro`) | `@mcp-abap-adt/core`: `mcp-abap-adt --set ro --profile full` |
+  | `@mcp-abap-adt/http-ro` (`mcp-abap-adt-http-ro`) | `@mcp-abap-adt/http`: `mcp-abap-adt-http --set ro --profile full` |
+  | `@mcp-abap-adt/compact-ro` (`mcp-abap-adt-compact-ro`) | `@mcp-abap-adt/compact`: `mcp-abap-adt-compact --set ro --profile full` |
+  | `@mcp-abap-adt/compact-http-ro` (`mcp-abap-adt-compact-http-ro`) | `@mcp-abap-adt/compact-http`: `mcp-abap-adt-compact-http --set ro --profile full` |
+  | `@mcp-abap-adt/tiny` (`mcp-abap-adt-tiny`), never published | `@mcp-abap-adt/core`: `mcp-abap-adt --set rw` |
+  | `@mcp-abap-adt/tiny-ro` (`mcp-abap-adt-tiny-ro`), never published | `@mcp-abap-adt/core`: `mcp-abap-adt`, its default |
+  | `@mcp-abap-adt/tiny-http` (`mcp-abap-adt-tiny-http`), never published | `@mcp-abap-adt/http`: `mcp-abap-adt-http --set rw` |
+  | `@mcp-abap-adt/tiny-http-ro` (`mcp-abap-adt-tiny-http-ro`), never published | `@mcp-abap-adt/http`: `mcp-abap-adt-http`, its default |
+
+  Gone with them: their registry files (`server-ro.json`, `server-http-ro.json`, `server-compact-ro.json`, `server-compact-http-ro.json` and the four `server-tiny*.json`), Docker variants and images (`VARIANT` is `core`, `compact`, `http` or `compact-http`; the set and the profile are the container's arguments, or `MCP_SET` and `MCP_PROFILE`). An embedder of `@mcp-abap-adt/lib` serves `tiny` over any set with the options `tinyProfileOptions(transport)` gives. The launchers of `@mcp-abap-adt/server-runtime` take a family's two sets (`coreToolSets`, compact's `compactToolSets`) in place of one.
 
 - **The `support/script-generation` profile is removed** (2026-12-17). This supersedes the profile references in the 2026-12-16 entries. Remove `--profile support/script-generation` from the launcher configuration and open the `support/script-generation` guide or use the `support-script-generation-script` prompt from the regular catalog.
 

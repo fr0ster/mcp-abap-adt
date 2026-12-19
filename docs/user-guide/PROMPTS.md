@@ -1,6 +1,6 @@
 # MCP Prompts - MCP ABAP ADT Server
 
-Generated from the prompts every binary lists (`tests/fixtures/tools/listed-prompts.json`, by `npm run docs:tools`), not from docs.
+Generated from the prompts every binary lists under each set and profile (`tests/fixtures/tools/listed-prompts.json`, by `npm run docs:tools`), not from docs.
 
 ## What a prompt is
 
@@ -370,7 +370,7 @@ Reads classes, each structured; stores them in session resources and returns the
 
 ## On-premise system (`onprem`)
 
-### `mcp-abap-adt`, `mcp-abap-adt-http`
+### `mcp-abap-adt --set rw --profile full`, `mcp-abap-adt-http --set rw --profile full`
 
 - `create` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `program`, `include`, `type_group`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `unit_test`, `cds_unit_test`
 - `get` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `local_test_class`, `local_types`, `local_definitions`, `local_macros`, `program`, `include`, `type_group`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `enhancement_implementation`, `enhancement_spot`
@@ -419,7 +419,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
-### `mcp-abap-adt-ro`, `mcp-abap-adt-http-ro`
+### `mcp-abap-adt --set ro --profile full`, `mcp-abap-adt-http --set ro --profile full`
 
 - `get` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `local_test_class`, `local_types`, `local_definitions`, `local_macros`, `program`, `include`, `type_group`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `enhancement_implementation`, `enhancement_spot`
 - `check` - `object_type`: `class`, `program`, `interface`, `function_group`, `function_module`, `table`, `structure`, `table_type`, `ddl`, `domain`, `data_element`, `package`, `behavior_definition`, `metadata_extension`
@@ -447,7 +447,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
-### `mcp-abap-adt-compact`, `mcp-abap-adt-compact-http`
+### `mcp-abap-adt-compact --set rw --profile full`, `mcp-abap-adt-compact-http --set rw --profile full`
 
 - `create` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `program`, `include`, `type_group`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`
 - `get` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `local_test_class`, `local_types`, `local_definitions`, `local_macros`, `program`, `include`, `type_group`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `enhancement_implementation`, `enhancement_spot`
@@ -496,7 +496,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
-### `mcp-abap-adt-compact-ro`, `mcp-abap-adt-compact-http-ro`
+### `mcp-abap-adt-compact --set ro --profile full`, `mcp-abap-adt-compact-http --set ro --profile full`
 
 - `get` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `local_test_class`, `local_types`, `local_definitions`, `local_macros`, `program`, `include`, `type_group`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `enhancement_implementation`, `enhancement_spot`
 - `check` - `object_type`: `class`, `program`, `interface`, `function_group`, `function_module`, `table`, `structure`, `table_type`, `ddl`, `domain`, `data_element`, `package`, `behavior_definition`, `metadata_extension`
@@ -524,7 +524,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
-### `mcp-abap-adt-tiny`, `mcp-abap-adt-tiny-http`
+### `mcp-abap-adt --set rw --profile tiny`, `mcp-abap-adt-http --set rw --profile tiny`
 
 - `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -543,7 +543,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
-### `mcp-abap-adt-tiny-ro`, `mcp-abap-adt-tiny-http-ro`
+### `mcp-abap-adt --set ro --profile tiny`, `mcp-abap-adt-http --set ro --profile tiny`
 
 - `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -558,7 +558,7 @@ Reads classes, each structured; stores them in session resources and returns the
 
 ## Cloud system (`cloud`)
 
-### `mcp-abap-adt`, `mcp-abap-adt-http`
+### `mcp-abap-adt --set rw --profile full`, `mcp-abap-adt-http --set rw --profile full`
 
 - `create` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `unit_test`, `cds_unit_test`
 - `get` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `local_test_class`, `local_types`, `local_definitions`, `local_macros`, `program`, `include`, `type_group`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `enhancement_implementation`, `enhancement_spot`
@@ -594,7 +594,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
-### `mcp-abap-adt-ro`, `mcp-abap-adt-http-ro`
+### `mcp-abap-adt --set ro --profile full`, `mcp-abap-adt-http --set ro --profile full`
 
 - `get` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `local_test_class`, `local_types`, `local_definitions`, `local_macros`, `program`, `include`, `type_group`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `enhancement_implementation`, `enhancement_spot`
 - `check` - `object_type`: `class`, `program`, `interface`, `function_group`, `function_module`, `table`, `structure`, `table_type`, `ddl`, `domain`, `data_element`, `package`, `behavior_definition`, `metadata_extension`
@@ -622,7 +622,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
-### `mcp-abap-adt-compact`, `mcp-abap-adt-compact-http`
+### `mcp-abap-adt-compact --set rw --profile full`, `mcp-abap-adt-compact-http --set rw --profile full`
 
 - `create` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`
 - `get` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `local_test_class`, `local_types`, `local_definitions`, `local_macros`, `program`, `include`, `type_group`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `enhancement_implementation`, `enhancement_spot`
@@ -658,7 +658,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
-### `mcp-abap-adt-compact-ro`, `mcp-abap-adt-compact-http-ro`
+### `mcp-abap-adt-compact --set ro --profile full`, `mcp-abap-adt-compact-http --set ro --profile full`
 
 - `get` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `local_test_class`, `local_types`, `local_definitions`, `local_macros`, `program`, `include`, `type_group`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `enhancement_implementation`, `enhancement_spot`
 - `check` - `object_type`: `class`, `program`, `interface`, `function_group`, `function_module`, `table`, `structure`, `table_type`, `ddl`, `domain`, `data_element`, `package`, `behavior_definition`, `metadata_extension`
@@ -686,7 +686,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
-### `mcp-abap-adt-tiny`, `mcp-abap-adt-tiny-http`, `mcp-abap-adt-tiny-ro`, `mcp-abap-adt-tiny-http-ro`
+### `mcp-abap-adt --set rw --profile tiny`, `mcp-abap-adt-http --set rw --profile tiny`, `mcp-abap-adt --set ro --profile tiny`, `mcp-abap-adt-http --set ro --profile tiny`
 
 - `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -701,7 +701,7 @@ Reads classes, each structured; stores them in session resources and returns the
 
 ## No system kind stated (stdio inspection mode, an embedder that states none)
 
-### `mcp-abap-adt`, `mcp-abap-adt-http`
+### `mcp-abap-adt --set rw --profile full`, `mcp-abap-adt-http --set rw --profile full`
 
 - `create` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `program`, `include`, `type_group`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `unit_test`, `cds_unit_test`
 - `get` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `local_test_class`, `local_types`, `local_definitions`, `local_macros`, `program`, `include`, `type_group`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `enhancement_implementation`, `enhancement_spot`
@@ -737,7 +737,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
-### `mcp-abap-adt-ro`, `mcp-abap-adt-http-ro`
+### `mcp-abap-adt --set ro --profile full`, `mcp-abap-adt-http --set ro --profile full`
 
 - `get` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `local_test_class`, `local_types`, `local_definitions`, `local_macros`, `program`, `include`, `type_group`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `enhancement_implementation`, `enhancement_spot`
 - `check` - `object_type`: `class`, `program`, `interface`, `function_group`, `function_module`, `table`, `structure`, `table_type`, `ddl`, `domain`, `data_element`, `package`, `behavior_definition`, `metadata_extension`
@@ -765,7 +765,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
-### `mcp-abap-adt-compact`, `mcp-abap-adt-compact-http`
+### `mcp-abap-adt-compact --set rw --profile full`, `mcp-abap-adt-compact-http --set rw --profile full`
 
 - `create` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `program`, `include`, `type_group`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`
 - `get` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `local_test_class`, `local_types`, `local_definitions`, `local_macros`, `program`, `include`, `type_group`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `enhancement_implementation`, `enhancement_spot`
@@ -801,7 +801,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
-### `mcp-abap-adt-compact-ro`, `mcp-abap-adt-compact-http-ro`
+### `mcp-abap-adt-compact --set ro --profile full`, `mcp-abap-adt-compact-http --set ro --profile full`
 
 - `get` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `local_test_class`, `local_types`, `local_definitions`, `local_macros`, `program`, `include`, `type_group`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `enhancement_implementation`, `enhancement_spot`
 - `check` - `object_type`: `class`, `program`, `interface`, `function_group`, `function_module`, `table`, `structure`, `table_type`, `ddl`, `domain`, `data_element`, `package`, `behavior_definition`, `metadata_extension`
@@ -829,7 +829,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
-### `mcp-abap-adt-tiny`, `mcp-abap-adt-tiny-http`, `mcp-abap-adt-tiny-ro`, `mcp-abap-adt-tiny-http-ro`
+### `mcp-abap-adt --set rw --profile tiny`, `mcp-abap-adt-http --set rw --profile tiny`, `mcp-abap-adt --set ro --profile tiny`, `mcp-abap-adt-http --set ro --profile tiny`
 
 - `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -844,7 +844,7 @@ Reads classes, each structured; stores them in session resources and returns the
 
 ## Legacy system (`legacy`)
 
-### `mcp-abap-adt`, `mcp-abap-adt-http`, `mcp-abap-adt-ro`, `mcp-abap-adt-http-ro`, `mcp-abap-adt-compact`, `mcp-abap-adt-compact-http`, `mcp-abap-adt-compact-ro`, `mcp-abap-adt-compact-http-ro`, `mcp-abap-adt-tiny`, `mcp-abap-adt-tiny-http`, `mcp-abap-adt-tiny-ro`, `mcp-abap-adt-tiny-http-ro`
+### `mcp-abap-adt --set rw --profile full`, `mcp-abap-adt-http --set rw --profile full`, `mcp-abap-adt --set ro --profile full`, `mcp-abap-adt-http --set ro --profile full`, `mcp-abap-adt-compact --set rw --profile full`, `mcp-abap-adt-compact-http --set rw --profile full`, `mcp-abap-adt-compact --set ro --profile full`, `mcp-abap-adt-compact-http --set ro --profile full`, `mcp-abap-adt --set rw --profile tiny`, `mcp-abap-adt-http --set rw --profile tiny`, `mcp-abap-adt --set ro --profile tiny`, `mcp-abap-adt-http --set ro --profile tiny`
 
 No prompt is listed.
 

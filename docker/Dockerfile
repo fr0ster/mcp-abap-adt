@@ -7,9 +7,11 @@
 # VARIANT is the package's name without its scope, and the image runs that
 # package's binary:
 #
-#   stdio (destinations, logins):  core (mcp-abap-adt), compact, core-ro (mcp-abap-adt-ro), compact-ro,
-#                                  tiny, tiny-ro
-#   Streamable HTTP (x-sap-*):     http, compact-http, http-ro, compact-http-ro, tiny-http, tiny-http-ro
+#   stdio (destinations, logins):  core (mcp-abap-adt), compact
+#   Streamable HTTP (x-sap-*):     http, compact-http
+#
+# What a container serves is its arguments: --set=ro|rw (default ro) and
+# --profile=tiny|full (default tiny), or MCP_SET and MCP_PROFILE.
 #
 # Only @mcp-abap-adt/<VARIANT> is installed, with what it depends on.
 # MCP_ABAP_ADT_VERSION is that package's version (default `latest`).
@@ -60,9 +62,8 @@ WORKDIR /opt/mcp-abap-adt
 RUN set -eu; \
   case "$VARIANT" in \
     core) bin=mcp-abap-adt ;; \
-    core-ro) bin=mcp-abap-adt-ro ;; \
-    compact|compact-ro|http|http-ro|compact-http|compact-http-ro|tiny|tiny-ro|tiny-http|tiny-http-ro) bin="mcp-abap-adt-$VARIANT" ;; \
-    *) echo "VARIANT=$VARIANT is not a server variant: core, compact, core-ro, compact-ro, tiny, tiny-ro, http, compact-http, http-ro, compact-http-ro, tiny-http, tiny-http-ro" >&2; exit 1 ;; \
+    compact|http|compact-http) bin="mcp-abap-adt-$VARIANT" ;; \
+    *) echo "VARIANT=$VARIANT is not a server variant: core, compact, http, compact-http" >&2; exit 1 ;; \
   esac; \
   npm init -y > /dev/null; \
   case "$PACKAGE_SOURCE" in \
@@ -124,35 +125,11 @@ ENTRYPOINT ["mcp-abap-adt"]
 FROM stdio AS compact
 ENTRYPOINT ["mcp-abap-adt-compact"]
 
-FROM stdio AS core-ro
-ENTRYPOINT ["mcp-abap-adt-ro"]
-
-FROM stdio AS compact-ro
-ENTRYPOINT ["mcp-abap-adt-compact-ro"]
-
-FROM stdio AS tiny
-ENTRYPOINT ["mcp-abap-adt-tiny"]
-
-FROM stdio AS tiny-ro
-ENTRYPOINT ["mcp-abap-adt-tiny-ro"]
-
 FROM streamable-http AS http
 ENTRYPOINT ["mcp-abap-adt-http"]
 
 FROM streamable-http AS compact-http
 ENTRYPOINT ["mcp-abap-adt-compact-http"]
-
-FROM streamable-http AS http-ro
-ENTRYPOINT ["mcp-abap-adt-http-ro"]
-
-FROM streamable-http AS compact-http-ro
-ENTRYPOINT ["mcp-abap-adt-compact-http-ro"]
-
-FROM streamable-http AS tiny-http
-ENTRYPOINT ["mcp-abap-adt-tiny-http"]
-
-FROM streamable-http AS tiny-http-ro
-ENTRYPOINT ["mcp-abap-adt-tiny-http-ro"]
 
 # The image is the stage VARIANT names.
 FROM ${VARIANT}

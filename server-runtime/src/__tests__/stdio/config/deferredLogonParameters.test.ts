@@ -17,7 +17,7 @@ import {
   generateYamlConfigTemplate,
   ParameterRefusal,
 } from '@mcp-abap-adt/lib/config';
-import { fullToolSet } from '@mcp-abap-adt/lib/tool-set';
+import { coreToolSets } from '@mcp-abap-adt/lib/tool-set';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { load as loadYaml } from 'js-yaml';
 import {
@@ -106,7 +106,7 @@ describe('--deferred-logon: its forms and their precedence', () => {
   });
 
   it('--help names the parameter and the variable', () => {
-    const help = coreHelp({ toolSet: fullToolSet });
+    const help = coreHelp({ toolSet: coreToolSets });
     assert.equal(help.includes('--deferred-logon'), true);
     assert.equal(help.includes('MCP_DEFERRED_LOGON'), true);
   });
@@ -211,7 +211,7 @@ describe('--restore-session: its forms and their precedence (with --deferred-log
   });
 
   it('--help names the parameter and the variable', () => {
-    const help = coreHelp({ toolSet: fullToolSet });
+    const help = coreHelp({ toolSet: coreToolSets });
     assert.equal(help.includes('--restore-session'), true);
     assert.equal(help.includes('MCP_RESTORE_SESSION'), true);
   });
@@ -273,7 +273,7 @@ describe('--restore-session without --deferred-logon is refused', () => {
       process.env = {};
       await main(
         {
-          toolSet: fullToolSet,
+          toolSet: coreToolSets,
           program: 'mcp-abap-adt',
           version: '0.0.0-test',
           packageName: '@mcp-abap-adt/core',

@@ -428,7 +428,7 @@ function loadToolsFromHandlers() {
 }
 
 /**
- * The tools a read-only binary serves (`mcp-abap-adt-ro`, `-http-ro`):
+ * The tools `mcp-abap-adt` and `-http` serve with `--set ro`:
  * `fullReadOnlyToolSet` of the build on stdio, in the set's
  * order, each with the parameters it takes there, filed under the
  * read-only level.
@@ -655,7 +655,7 @@ function catalogPrompt(listed, key, name) {
 
 /** The prompt catalog: its subgroups, as the core stdio binary lists them on \`onprem\`, and the four \`client\` values. */
 function catalogSection(listed) {
-  const key = 'onprem mcp-abap-adt';
+  const key = 'onprem mcp-abap-adt --set rw --profile full';
   const names = (listed.listings[key] || []).filter(
     (name) => !OPERATION_PROMPTS.includes(name),
   );
@@ -691,10 +691,12 @@ function catalogSection(listed) {
 
 function generatePromptsMarkdown(listed) {
   const binaries = [
-    ...new Set(Object.keys(listed.listings).map((key) => key.split(' ')[1])),
+    ...new Set(
+      Object.keys(listed.listings).map((key) => key.slice(key.indexOf(' ') + 1)),
+    ),
   ];
   let md = `# MCP Prompts - MCP ABAP ADT Server\n\n`;
-  md += `Generated from the prompts every binary lists (\`tests/fixtures/tools/listed-prompts.json\`, by \`npm run docs:tools\`), not from docs.\n\n`;
+  md += `Generated from the prompts every binary lists under each set and profile (\`tests/fixtures/tools/listed-prompts.json\`, by \`npm run docs:tools\`), not from docs.\n\n`;
   md += `## What a prompt is\n\n`;
   md += `A prompt is a ready-made request the MCP client offers the user. Claude Code, in [its own words](https://code.claude.com/docs/en/mcp.md#use-mcp-prompts-as-commands), "lists each MCP prompt as \`/servername:promptname (MCP)\`. Typing \`/mcp__servername__promptname\` also runs it." For a server named \`abap\`, \`get\` is listed as \`/abap:get (MCP)\`, and \`/mcp__abap__get class ZCL_DEMO\` runs it. Other clients show prompts in their own pickers. The server answers with an instruction that names the tools to call, in order, with the arguments filled from the values the user gave. The model follows the instruction with the tools the same binary serves.\n\n`;
   md += `Nine operation prompts: \`create\`, \`get\`, \`update\`, \`delete\`, \`activate\`, \`check\`, \`unit_test\`, \`where_used\`, \`transport\`. They are listed only with \`--tool-prompts=on\` (\`MCP_TOOL_PROMPTS=true\`, YAML \`tool-prompts.enabled: true\`; lib: \`BaseMcpServer\`'s \`toolPrompts: true\`): off by default since 26.6.0, a binary lists only the prompts that run a script or are tailored to a use case — the prompt catalog — and \`prompts/get\` answers an operation prompt as an unknown prompt. The listings below show them as \`--tool-prompts=on\` lists them. The object prompts take \`object_type\` and \`name\` (a function module also takes \`function_group\`, except in \`unit_test\`, whose run names the module alone and covers the ABAP Unit tests of its whole function group); \`object_type\`, \`transport\`'s \`action\` and \`where_used\`'s \`container\` complete in lower case and are accepted in any case. Each binary lists the prompts its tools serve, and the \`object_type\` values its tools serve on the system kind. The guides' prompt catalog follows them ([The prompt catalog](#the-prompt-catalog)).\n\n`;
@@ -813,10 +815,12 @@ function stateHandleRule(surface) {
 /**
  * The Streamable HTTP section of a page: what the set's HTTP binary serves
  * beside its stdio set — taken from `streamableHttpSurface` of the build,
- * the registration the HTTP server uses.
+ * the registration the HTTP server uses. `choice`: what the page's set is
+ * chosen with, said after each command (` --set ro`).
  */
-function httpSectionMarkdown(surface) {
-  const { stdio, http } = surface.binaries;
+function httpSectionMarkdown(surface, choice = '') {
+  const stdio = `${surface.binaries.stdio}${choice}`;
+  const http = `${surface.binaries.http}${choice}`;
   const without =
     surface.stdioOnly.length === 0
       ? ''
@@ -880,14 +884,14 @@ function generateMarkdown(tools, surface, listedPrompts) {
   md += `- Session tools: ${summary.session}\n\n`;
 
   md += `## Handler Sets\n\n`;
-  md += `The binary fixes its tool set (19.0.0); there is no \`--exposition\`.\n\n`;
-  md += `- \`readonly\` -> [Read-Only Group](#read-only-group): \`mcp-abap-adt\` (and \`-http\`). The read-only binaries (\`mcp-abap-adt-ro\`, \`-http-ro\`) serve a set of their own, listed exactly in [AVAILABLE_TOOLS_READONLY.md](AVAILABLE_TOOLS_READONLY.md): this group, the system and search tools, the debugger, the class, program and unit-test runs, profiling, the background-run tools, and on stdio the leftover-session list and logoff; nothing that creates, changes, activates, deletes or transports a development object\n`;
-  md += `- \`high\` -> [High-Level Group](#high-level-group): \`mcp-abap-adt\`, \`-http\`\n`;
-  md += `- \`debug\` -> [Debug Group](#debug-group): \`mcp-abap-adt\`, \`-http\`, under \`--set ro\` and \`--set rw\` alike, and the \`-ro\` binaries\n`;
+  md += `\`--set\` (\`ro\`, the default, or \`rw\`) chooses the tools served, \`--profile\` (\`tiny\`, the default, or \`full\`) what the model sees of them. There is no \`--exposition\` (19.0.0).\n\n`;
+  md += `- \`readonly\` -> [Read-Only Group](#read-only-group): \`mcp-abap-adt\` (and \`-http\`), under \`--set ro\` and \`--set rw\`. The set \`ro\` is listed exactly in [AVAILABLE_TOOLS_READONLY.md](AVAILABLE_TOOLS_READONLY.md): this group, the system and search tools, the debugger, the class, program and unit-test runs, profiling, the background-run tools, and on stdio the leftover-session list and logoff; nothing that creates, changes, activates, deletes or transports a development object\n`;
+  md += `- \`high\` -> [High-Level Group](#high-level-group): \`mcp-abap-adt\`, \`-http\`, under \`--set rw\`\n`;
+  md += `- \`debug\` -> [Debug Group](#debug-group): \`mcp-abap-adt\`, \`-http\`, under \`--set ro\` and \`--set rw\` alike\n`;
   md += `- every stdio binary -> [Session Group](#session-group) (leftover SAP sessions of an ended process: list and logoff). No http binary serves them: such a server holds the sessions of many users and writes no session file\n`;
-  md += `- every Streamable HTTP binary (\`-http\`, \`-http-ro\`, \`-tiny-http\`, \`-tiny-http-ro\`) -> [${HTTP_HEADING}](#${anchorFromHeading(HTTP_HEADING)}): the optional \`state_handle\` argument on every tool, and the long session (${surface.sessionTools.map((tool) => `\`${tool.name}\``).join(', ')}). No stdio binary serves these\n`;
+  md += `- every Streamable HTTP binary (\`mcp-abap-adt-http\`) -> [${HTTP_HEADING}](#${anchorFromHeading(HTTP_HEADING)}): the optional \`state_handle\` argument on every tool, and the long session (${surface.sessionTools.map((tool) => `\`${tool.name}\``).join(', ')}). No stdio binary serves these\n`;
   md += `- read envelopes (collect independent read calls under an \`envelope_handle\`, send them together, get every result by its number; see [BATCH_MODE.md](BATCH_MODE.md#envelopes-in-the-core-binaries)): \`CreateReadEnvelope\`, \`ExecuteReadEnvelope\`, \`DiscardReadEnvelope\` and \`ListReadEnvelopes\`, in every binary on this page; each read an envelope admits declares the optional \`envelope_handle\` and its description ends with one sentence about it. Compact batch mode (\`HandlerBatch\`) is the compact binaries'. The debugger batch of the full binaries is in the [Debug Group](#debug-group): \`DebugBatchBegin\`, \`DebugBatchEnd\`, and \`DebugBatchAnswers\`, which reads its answers\n`;
-  md += `- compact -> [the compact package](../../compact/README.md): \`mcp-abap-adt-compact\` and \`mcp-abap-adt-compact-ro\` (and \`-compact-http\`, with its \`-ro\`)\n\n`;
+  md += `- compact -> [the compact package](../../compact/README.md): \`mcp-abap-adt-compact\` (and \`-compact-http\`)\n\n`;
 
   if (tools.some((tool) => tool.hasStructuredOutput))
     md += `${STRUCTURED_ANSWER_GUIDE}\n\n`;
@@ -1097,13 +1101,16 @@ function generateEnvironmentMarkdown(tools, envName, envLabel, envDescription) {
   return md;
 }
 
+/** What the read-only page's set is chosen with. */
+const READ_ONLY_CHOICE = ' --set ro';
+
 /** What the read-only page lists, said on the page. */
 const READ_ONLY_PAGE_INTRO =
-  "Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there — taken from `fullReadOnlyToolSet`, the set the read-only binaries use. `mcp-abap-adt-http-ro` serves them without `ListLeftoverSessions` and `LogoffLeftoverSession`, which are stdio's only, with what its [Streamable HTTP section](#streamable-http-binaries) adds. They are the tools of `mcp-abap-adt` under `--set ro`. Nothing here creates, changes, activates, deletes or transports a development object; the class, program and unit-test runs, profiling and the debugger are here, and what a program writes when it runs is the program's, under the SAP user's authorizations. The leftover-session logoff only tells SAP to end a session, and SAP frees its locks. No resume tool; the background-run tools serve the long tools called with `background: true`; without it a long tool answers its result in the call. The read envelopes are served here (`CreateReadEnvelope`, `ExecuteReadEnvelope`, `DiscardReadEnvelope`, `ListReadEnvelopes`, [BATCH_MODE.md](BATCH_MODE.md#envelopes-in-the-core-binaries)); compact batch mode (`HandlerBatch`) is the compact binaries'. `mcp-abap-adt` serves these and more: [all tools](AVAILABLE_TOOLS.md).";
+  "Exactly the tools `mcp-abap-adt --set ro` serves, with the parameters they take there — taken from `fullReadOnlyToolSet`, the set itself; the profile `full` shows the model all of them, `tiny` its scripts. `mcp-abap-adt-http --set ro` serves them without `ListLeftoverSessions` and `LogoffLeftoverSession`, which are stdio's only, with what its [Streamable HTTP section](#streamable-http-binaries) adds. Nothing here creates, changes, activates, deletes or transports a development object; the class, program and unit-test runs, profiling and the debugger are here, and what a program writes when it runs is the program's, under the SAP user's authorizations. The leftover-session logoff only tells SAP to end a session, and SAP frees its locks. No resume tool; the background-run tools serve the long tools called with `background: true`; without it a long tool answers its result in the call. The read envelopes are served here (`CreateReadEnvelope`, `ExecuteReadEnvelope`, `DiscardReadEnvelope`, `ListReadEnvelopes`, [BATCH_MODE.md](BATCH_MODE.md#envelopes-in-the-core-binaries)); compact batch mode (`HandlerBatch`) is the compact binaries'. `mcp-abap-adt --set rw` serves these and more: [all tools](AVAILABLE_TOOLS.md).";
 
 /** What the high-level page says beside its tools. */
 const HIGH_PAGE_INTRO =
-  'The high-level tools of `mcp-abap-adt` and `-http`.';
+  'The high-level tools of `mcp-abap-adt` and `-http`, served with `--set rw`.';
 
 function main() {
   console.log('🔍 Reading the built tool sets...');
@@ -1125,7 +1132,7 @@ function main() {
       readOnlySetTools(),
       'readonly',
       READ_ONLY_PAGE_INTRO,
-      httpSectionMarkdown(surfaces.readonly),
+      httpSectionMarkdown(surfaces.readonly, READ_ONLY_CHOICE),
       httpNavigationMarkdown(surfaces.readonly),
       listedPrompts,
     ),

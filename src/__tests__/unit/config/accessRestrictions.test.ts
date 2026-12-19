@@ -18,11 +18,8 @@ import {
   parseDeniedEntry,
   parseScriptOnlyEntry,
 } from '../../../lib/access/deniedActions';
-import { SCRIPT_MODEL_CEILING } from '../../../lib/access/toolAccess';
 import {
   ACCESS_RESTRICTION_ROWS,
-  accessRestrictionRows,
-  accessRestrictionsRemoved,
   DENY_ACTIONS_ROW,
   readAccessRestrictions,
   SCRIPT_ONLY_ACTIONS_ROW,
@@ -396,44 +393,18 @@ describe('--script-only-actions', () => {
 });
 
 describe('a literal dotted YAML key `restrictions.script-only-actions`', () => {
-  const tableOf = (ceiling: ReadonlySet<string> | undefined) => ({
-    program: 'test',
-    rows: accessRestrictionRows(ceiling),
-    removed: accessRestrictionsRemoved(ceiling),
-  });
-  const literal = { 'restrictions.script-only-actions': [] };
-  const unknown =
-    'Config file key "restrictions.script-only-actions" is not a parameter of this binary';
-
-  it('is refused under a model ceiling, not taken for the nested key nor skipped', () => {
-    assert.ok(
-      validateYamlParameters(tableOf(SCRIPT_MODEL_CEILING), literal).some(
-        (error) => error.startsWith(unknown),
-      ),
+  it('is an unknown key, not taken for the nested one', () => {
+    const errors = validateYamlParameters(
+      { program: 'test', rows: ACCESS_RESTRICTION_ROWS, removed: [] },
+      { 'restrictions.script-only-actions': [] },
     );
-  });
-
-  it('is an unknown key without a ceiling, as before', () => {
-    assert.ok(
-      validateYamlParameters(tableOf(undefined), literal).some((error) =>
-        error.startsWith(unknown),
-      ),
-    );
-  });
-
-  it('the nested key is still refused in its own words under a ceiling', () => {
-    const errors = validateYamlParameters(tableOf(SCRIPT_MODEL_CEILING), {
-      restrictions: { 'script-only-actions': [] },
-    });
     assert.ok(
       errors.some((error) =>
-        error.startsWith('restrictions.script-only-actions (config file): '),
+        error.startsWith(
+          'Config file key "restrictions.script-only-actions" is not a parameter of this binary',
+        ),
       ),
       errors.join('\n'),
-    );
-    assert.equal(
-      errors.some((error) => error.startsWith(unknown)),
-      false,
     );
   });
 });

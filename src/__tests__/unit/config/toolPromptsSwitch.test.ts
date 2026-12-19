@@ -30,7 +30,7 @@ import { StdioServer } from '../../../../server-runtime/src/stdio/StdioServer';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { toolPromptsRefusal } from '../../../lib/config';
 import type { YamlConfig } from '../../../lib/config/yamlConfig';
-import { fullToolSet, registryOf } from '../../../lib/toolSet';
+import { coreToolSets, fullToolSet, registryOf } from '../../../lib/toolSet';
 import { surfaceOf } from '../../helpers/servedSurface';
 
 afterEach(() => {
@@ -160,7 +160,7 @@ describe('a malformed --tool-prompts refuses the start', () => {
     const exits: number[] = [];
     const server = await httpMain(
       {
-        toolSet: fullToolSet,
+        toolSet: coreToolSets,
         program: 'mcp-abap-adt-http',
         version: '0.0.0',
         packageName: '@mcp-abap-adt/http',

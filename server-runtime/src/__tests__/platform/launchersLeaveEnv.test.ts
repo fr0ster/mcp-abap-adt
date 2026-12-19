@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { afterEach, it } from 'node:test';
 import { format } from 'node:util';
-import { fullToolSet } from '@mcp-abap-adt/lib/tool-set';
+import { coreToolSets } from '@mcp-abap-adt/lib/tool-set';
 import { main as httpMain } from '../../http/launcher';
 
 const savedEnv = process.env;
@@ -52,7 +52,7 @@ for (const [program, main, port] of [
       const lines: string[] = [];
       const server = await main(
         {
-          toolSet: fullToolSet,
+          toolSet: coreToolSets,
           program,
           version: '0.0.0',
           packageName: '@mcp-abap-adt/test',

@@ -35,14 +35,6 @@ const PACKAGES = [
   'http/src',
   'background-runs-memory/src',
   'responsible-rules/src',
-  'core-ro/src',
-  'http-ro/src',
-  'tiny/src',
-  'tiny-ro/src',
-  'tiny-http/src',
-  'tiny-http-ro/src',
-  'compact-ro/src',
-  'compact-http-ro/src',
 ];
 const ADT_CLIENTS = 'node_modules/@mcp-abap-adt/adt-clients/dist';
 

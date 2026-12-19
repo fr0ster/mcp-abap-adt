@@ -19,10 +19,11 @@ import fsModule, { type PathLike } from 'node:fs';
 import { sep } from 'node:path';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { ScriptRunOwner } from '@mcp-abap-adt/lib/embeddable';
-import { fullToolSet } from '@mcp-abap-adt/lib/tool-set';
+import { coreToolSets } from '@mcp-abap-adt/lib/tool-set';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import * as launchModule from '../../../../script-runs/src/launch';
+import { everyTool } from '../../../../src/__tests__/helpers/everyTool';
 import { resetProcessLatchForTests } from '../../../../src/lib/activeTools';
 import { main as httpMain } from '../../http/launcher';
 import {
@@ -122,9 +123,9 @@ describe('stdio: the launcher’s script runs', () => {
       },
     );
     await launch(
-      readCoreConfig([], process.env, null),
+      everyTool(readCoreConfig([], process.env, null)),
       {
-        toolSet: fullToolSet,
+        toolSet: coreToolSets,
         program: 'mcp-abap-adt',
         version: '0.0.0',
         packageName: '@mcp-abap-adt/core',
@@ -178,9 +179,9 @@ describe('stdio: the launcher’s script runs', () => {
     });
     await assert.rejects(
       launch(
-        readCoreConfig([], process.env, null),
+        everyTool(readCoreConfig([], process.env, null)),
         {
-          toolSet: fullToolSet,
+          toolSet: coreToolSets,
           program: 'mcp-abap-adt',
           version: '0.0.0',
           packageName: '@mcp-abap-adt/core',
@@ -301,7 +302,7 @@ for (const [name, main, program, where, instanceOf] of LISTENERS) {
       });
       const server = await main(
         {
-          toolSet: fullToolSet,
+          toolSet: coreToolSets,
           program,
           version: '0.0.0',
           packageName: `@mcp-abap-adt/${name}`,

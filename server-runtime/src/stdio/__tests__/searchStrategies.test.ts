@@ -18,13 +18,14 @@ import {
   substringLineMatch,
 } from '@mcp-abap-adt/lib/embeddable';
 import type { HandlerContext } from '@mcp-abap-adt/lib/handlers';
-import { fullToolSet } from '@mcp-abap-adt/lib/tool-set';
+import { coreToolSets } from '@mcp-abap-adt/lib/tool-set';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import {
   type AdtStandIn,
   adtStandIn,
 } from '../../../../src/__tests__/helpers/adtStandIn';
+import { everyTool } from '../../../../src/__tests__/helpers/everyTool';
 import * as searchSourceHandler from '../../../../src/handlers/system/readonly/handleSearchSource';
 import { resetProcessLatchForTests } from '../../../../src/lib/activeTools';
 import { readCoreConfig } from '../config/coreParameters';
@@ -88,18 +89,20 @@ for (const { argv: boundArgv, bound } of BOUND_CASES) {
       stdin: new EventEmitter(),
     });
     await launch(
-      readCoreConfig(
-        [
-          `--env-path=${envFile}`,
-          `--auth-broker-path=${root}`,
-          '--system-type=onprem',
-          ...boundArgv,
-        ],
-        process.env,
-        null,
+      everyTool(
+        readCoreConfig(
+          [
+            `--env-path=${envFile}`,
+            `--auth-broker-path=${root}`,
+            '--system-type=onprem',
+            ...boundArgv,
+          ],
+          process.env,
+          null,
+        ),
       ),
       {
-        toolSet: fullToolSet,
+        toolSet: coreToolSets,
         program: 'mcp-abap-adt',
         version: '0.0.0-test',
         packageName: '@mcp-abap-adt/core',

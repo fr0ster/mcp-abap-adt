@@ -1,7 +1,6 @@
 /**
  * tiny's model tools are named from one place, the ceiling constants of lib
- * (`SCRIPT_MODEL_CEILING`, `SCRIPT_MODEL_CEILING_HTTP`): the help's TOOLS
- * line names exactly the ceiling's tools the set serves, and the image
+ * (`SCRIPT_MODEL_CEILING`, `SCRIPT_MODEL_CEILING_HTTP`): the image
  * checker's literal list (`scripts/ci/check-images.mjs`, `TINY_MODEL_*`,
  * which runs against images and does not import lib) equals them.
  *
@@ -23,19 +22,18 @@ import { InstanceBatch } from '../../../lib/batch/InstanceBatch';
 import { noConnectionContext } from '../../../lib/handlers/registry/expositionRegistry';
 import { ResourceHandlersGroup } from '../../../lib/resources/group';
 import { GUIDE_TOOL_NAMES } from '../../../lib/resources/guideTools';
-import {
-  registryOf,
-  type ServedTransport,
-  type ToolSet,
-  tinyHttpReadOnlyToolSet,
-  tinyHttpToolSet,
-  tinyReadOnlyToolSet,
-  tinyToolSet,
-} from '../../../lib/toolSet';
+import type { ServedTransport, ToolSet } from '../../../lib/toolSet';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
 import { clientTransport } from '../../helpers/clientTransport';
 import { scriptRunsOf } from '../../helpers/listingScriptRuns';
 import { repositoryRoot } from '../../helpers/repoRoot';
+import {
+  registryOf,
+  tinyHttpReadOnlyToolSet,
+  tinyHttpToolSet,
+  tinyReadOnlyToolSet,
+  tinyToolSet,
+} from '../../helpers/tinySets';
 
 const REPO = repositoryRoot(__dirname);
 
@@ -49,63 +47,6 @@ function servedModel(set: ToolSet, transport: ServedTransport): string[] {
   );
   return [...new Set(names)].sort();
 }
-
-const SETS = [
-  ['tiny', tinyToolSet, 'stdio'],
-  ['tiny-ro', tinyReadOnlyToolSet, 'stdio'],
-  ['tiny-http', tinyHttpToolSet, 'http'],
-  ['tiny-http-ro', tinyHttpReadOnlyToolSet, 'http'],
-] as const;
-
-const RUNS = 'RunScript, RunScripts, StopScript, GetScriptRun';
-const RESOURCES =
-  'ListResources, ReadResource, WriteResource, WriteScript, DiscardResource';
-
-describe("tiny's help names the ceiling's tools the set serves", () => {
-  it('stdio: the script runs and the resources', () => {
-    for (const set of [tinyToolSet, tinyReadOnlyToolSet]) {
-      assert.ok(
-        set
-          .toolsHelp('stdio')
-          .includes(
-            `the model's tools, fixed: the script runs (${RUNS}) and the resources (${RESOURCES}); no allow or deny list adds or removes one`,
-          ),
-        set.toolsHelp('stdio'),
-      );
-    }
-  });
-
-  it('Streamable HTTP: and the long session', () => {
-    for (const set of [tinyHttpToolSet, tinyHttpReadOnlyToolSet]) {
-      assert.ok(
-        set
-          .toolsHelp('http')
-          .includes(
-            `the model's tools, fixed: the script runs (${RUNS}) and the resources (${RESOURCES}), and the long session (SessionOpen, SessionClose); no allow or deny list adds or removes one`,
-          ),
-        set.toolsHelp('http'),
-      );
-    }
-  });
-
-  it('every name the help gives is one the set serves, and none is left out', () => {
-    for (const [name, set, transport] of SETS) {
-      const line = set
-        .toolsHelp(transport)
-        .split('\n')
-        .find((text) => text.includes("the model's tools, fixed"));
-      assert.ok(line !== undefined, name);
-      const named = servedModel(set, transport).filter((tool) =>
-        line.includes(tool),
-      );
-      assert.deepEqual(named, servedModel(set, transport), name);
-      assert.equal(
-        servedModel(set, transport).length,
-        transport === 'stdio' ? 9 : 11,
-      );
-    }
-  });
-});
 
 /** The quoted names of `text`, in order: `'A', 'B'` → `['A', 'B']`. */
 function quotedNames(text: string): string[] {
@@ -128,6 +69,7 @@ describe("the image checker's literal tiny lists", () => {
     const end = source.indexOf('];', start);
     const body = source.slice(start + 'const TINY_MODEL_STDIO = ['.length, end);
     const stdio = quotedNames(body.split('\n').join(','));
+    assert.equal(stdio.length, 9);
     assert.deepEqual([...stdio].sort(), servedModel(tinyToolSet, 'stdio'));
     assert.deepEqual(
       [...stdio].sort(),
@@ -141,6 +83,7 @@ describe("the image checker's literal tiny lists", () => {
       source.slice(httpStart + 'http: [...TINY_MODEL_STDIO,'.length, httpEnd),
     );
     const http = [...stdio, ...added].sort();
+    assert.equal(http.length, 11);
     assert.deepEqual(http, servedModel(tinyHttpToolSet, 'http'));
     assert.deepEqual(http, servedModel(tinyHttpReadOnlyToolSet, 'http'));
   });
@@ -214,8 +157,15 @@ async function listedWith(
   }
 }
 
+const SETS = [
+  ['tiny', tinyToolSet, 'stdio'],
+  ['tiny with the set ro', tinyReadOnlyToolSet, 'stdio'],
+  ['tiny over HTTP', tinyHttpToolSet, 'http'],
+  ['tiny over HTTP with the set ro', tinyHttpReadOnlyToolSet, 'http'],
+] as const satisfies readonly (readonly [string, ToolSet, ServedTransport])[];
+
 /**
- * The image checker expects of a tiny image its model and, with the guides
+ * The image checker expects of an image started under tiny its model and, with the guides
  * on, the image's own GUIDE_TOOL_NAMES; with MCP_GUIDES=false its model
  * alone. Here, on the sets the images serve: what the checker expects is
  * what a tiny server lists.

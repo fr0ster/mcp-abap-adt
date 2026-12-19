@@ -19,7 +19,6 @@ import {
   compactReadOnlyEntries,
 } from '@mcp-abap-adt/compact-readonly-entries';
 import { compactToolSet as compactHttpSet } from '../../../../compact-http/src/launcher';
-import { readOnlyToolSet as compactHttpRoSet } from '../../../../compact-http-ro/src/launcher';
 import { compactModifyEntries } from '../../../../compact-modify/src/group';
 import { compactAbapGitEntries } from '../../../lib/compact/abapGit/group';
 import { compactBackgroundRunEntries } from '../../../lib/compact/backgroundRuns/group';
@@ -39,6 +38,7 @@ import {
   type ToolSet,
 } from '../../../lib/toolSet';
 import { jsonAt, listedJson } from '../../helpers/listedJson';
+import { compactReadOnlyToolSet as compactHttpRoSet } from '../../helpers/readOnlySets';
 import { repositoryRoot } from '../../helpers/repoRoot';
 
 const generator = require(
@@ -129,11 +129,12 @@ describe('the full tool pages (npm run docs:tools)', () => {
     assert.ok(ALL.includes(section));
   });
 
-  it('AVAILABLE_TOOLS_READONLY.md carries the section of mcp-abap-adt-http-ro', () => {
+  it('AVAILABLE_TOOLS_READONLY.md carries the section of mcp-abap-adt-http --set ro', () => {
     const section = generator.httpSectionMarkdown(
       streamableHttpSurface(fullReadOnlyToolSet, { dataTools: true }),
+      ' --set ro',
     );
-    assert.ok(section.includes('mcp-abap-adt-http-ro'));
+    assert.ok(section.includes('`mcp-abap-adt-http --set ro`'));
     assert.ok(READONLY.includes(section));
   });
 
@@ -185,7 +186,7 @@ describe('the full tool pages (npm run docs:tools)', () => {
 });
 
 describe('the compact tool page (compact docs:tools)', () => {
-  it('carries the Streamable HTTP section of -compact-http and -compact-http-ro, as generated now', () => {
+  it('carries the Streamable HTTP section of -compact-http, its two sets in one, as generated now', () => {
     const section = compactGenerator.httpSection([
       streamableHttpSurface(compactHttpSet, { dataTools: true }),
       streamableHttpSurface(compactHttpRoSet, { dataTools: true }),
@@ -194,7 +195,6 @@ describe('the compact tool page (compact docs:tools)', () => {
     assert.ok(section.includes(STATE_HANDLE_ARGUMENT_WORDS));
     assert.ok(section.includes('HandlerSession'));
     assert.ok(section.includes('mcp-abap-adt-compact-http'));
-    assert.ok(section.includes('mcp-abap-adt-compact-http-ro'));
     assert.ok(COMPACT.includes(section));
   });
 

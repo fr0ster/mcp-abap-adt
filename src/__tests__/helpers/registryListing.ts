@@ -35,7 +35,8 @@ import {
 } from '../../lib/resources/providerView';
 import { isScriptRunTool } from '../../lib/scriptRuns/tools';
 import { statedCodeRuns, statedSystemKind } from '../../lib/systemKind';
-import { SERVED_BINARIES, type SystemType } from './servedTools';
+import { SERVED_STARTS, type SystemType } from './servedTools';
+import { profileOf } from './tinySets';
 
 /** One tool one binary lists on one declared system type. */
 export interface RegistryTool {
@@ -55,13 +56,13 @@ export function registryListing(): readonly RegistryTool[] {
   const tools: RegistryTool[] = [];
   const providers = launcherResourceProviders({});
   for (const systemType of SYSTEM_TYPES) {
-    for (const { transport, toolSet, bin } of SERVED_BINARIES) {
+    for (const { transport, toolSet, bin } of SERVED_STARTS) {
       const context = noConnectionContext();
       const groups = [
         ...toolSet.groups(context, transport, { dataTools: true }),
         new ResourceHandlersGroup(context),
       ];
-      const ceiling = toolSet.modelCeiling;
+      const ceiling = profileOf(toolSet)?.modelCeiling;
       const names = new Set<string>();
       // The providers' view: the model's tools (under the ceiling) and a
       // script's (every listed tool, where the set serves script runs).

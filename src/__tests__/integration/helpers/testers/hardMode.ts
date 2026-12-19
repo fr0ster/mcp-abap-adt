@@ -14,10 +14,9 @@
  *   `mcp-abap-adt-http` (`http/`);
  * - compact set: stdio `mcp-abap-adt-compact` (`compact/`), Streamable HTTP
  *   `mcp-abap-adt-compact-http` (`compact-http/`);
- * - tiny sets: stdio `mcp-abap-adt-tiny` (`tiny/`) and `mcp-abap-adt-tiny-ro`
- *   (`tiny-ro/`), Streamable HTTP `mcp-abap-adt-tiny-http` (`tiny-http/`) and
- *   `mcp-abap-adt-tiny-http-ro` (`tiny-http-ro/`): the model sees the script
- *   and resource tools alone, so a tool is reached through a script.
+ * - tiny: the full set's binaries with `--profile=tiny`, `--set=rw` (`tiny`) or
+ *   `--set=ro` (`tiny-ro`): the model sees the script and resource tools
+ *   alone, so a tool is reached through a script.
  * A checkout has none of its own packages installed by name, so a child
  * resolves its siblings through `NODE_PATH` (`siblingModules`): a directory
  * of this process under the OS temp directory whose `@mcp-abap-adt/<name>`
@@ -172,7 +171,7 @@ export function getHardModeConfig(
 // ---------------------------------------------------------------------------
 // The binaries
 
-/** Which tools a launched server serves: the full binaries, the compact ones or a tiny one. */
+/** Which tools a launched server serves: the full set, the compact one, or the full one under the profile tiny (`tiny-ro`: with the set ro). */
 export type HardModeSet = 'full' | 'compact' | 'tiny' | 'tiny-ro';
 
 /** The transports hard mode launches. */
@@ -186,14 +185,14 @@ const BINARIES: Record<
   stdio: {
     full: { dir: 'server', command: 'mcp-abap-adt' },
     compact: { dir: 'compact', command: 'mcp-abap-adt-compact' },
-    tiny: { dir: 'tiny', command: 'mcp-abap-adt-tiny' },
-    'tiny-ro': { dir: 'tiny-ro', command: 'mcp-abap-adt-tiny-ro' },
+    tiny: { dir: 'server', command: 'mcp-abap-adt' },
+    'tiny-ro': { dir: 'server', command: 'mcp-abap-adt' },
   },
   http: {
     full: { dir: 'http', command: 'mcp-abap-adt-http' },
     compact: { dir: 'compact-http', command: 'mcp-abap-adt-compact-http' },
-    tiny: { dir: 'tiny-http', command: 'mcp-abap-adt-tiny-http' },
-    'tiny-ro': { dir: 'tiny-http-ro', command: 'mcp-abap-adt-tiny-http-ro' },
+    tiny: { dir: 'http', command: 'mcp-abap-adt-http' },
+    'tiny-ro': { dir: 'http', command: 'mcp-abap-adt-http' },
   },
 };
 
@@ -702,12 +701,13 @@ async function served(
  */
 const DATA_TOOLS_FLAG = '--enable-data-tools';
 
-/**
- * The set and the profile of the binaries that take them: every tool, as the
- * suites call them by name. The tiny binaries are fixed to theirs.
- */
-const choiceOf = (set: HardModeSet): readonly string[] =>
-  set === 'full' || set === 'compact' ? ['--set=rw', '--profile=full'] : [];
+/** The set and the profile each start names; under `full` every tool, as the suites call them by name. */
+const CHOICES: Readonly<Record<HardModeSet, readonly string[]>> = {
+  full: ['--set=rw', '--profile=full'],
+  compact: ['--set=rw', '--profile=full'],
+  tiny: ['--set=rw', '--profile=tiny'],
+  'tiny-ro': ['--set=ro', '--profile=tiny'],
+};
 
 /** What a stdio child is started with besides its kind: its destination arguments. */
 export interface StdioLaunch {
@@ -726,7 +726,7 @@ async function startStdio(spec: StdioLaunch): Promise<LaunchedServer> {
     [
       `--system-type=${spec.kind}`,
       DATA_TOOLS_FLAG,
-      ...choiceOf(spec.set),
+      ...CHOICES[spec.set],
       ...spec.args,
     ],
     childEnvironment(),
@@ -760,7 +760,7 @@ async function startHttp(spec: HttpLaunch): Promise<LaunchedServer> {
     [
       `--system-type=${spec.kind}`,
       DATA_TOOLS_FLAG,
-      ...choiceOf(spec.set),
+      ...CHOICES[spec.set],
       '--host=127.0.0.1',
       // Port 0: the server announces the port the system chose.
       '--port=0',

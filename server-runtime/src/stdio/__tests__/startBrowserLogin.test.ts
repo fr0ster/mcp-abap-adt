@@ -19,7 +19,7 @@ import * as path from 'node:path';
 import { afterEach, beforeEach, it, mock } from 'node:test';
 import { format } from 'node:util';
 import { browserCallbackStrategy } from '@mcp-abap-adt/auth-providers';
-import { fullToolSet } from '@mcp-abap-adt/lib/tool-set';
+import { coreToolSets } from '@mcp-abap-adt/lib/tool-set';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import {
   type AdtStandIn,
@@ -29,6 +29,7 @@ import {
   assertMatchObject,
   rejectionOf,
 } from '../../../../src/__tests__/helpers/assertions';
+import { everyTool } from '../../../../src/__tests__/helpers/everyTool';
 import { resetProcessLatchForTests } from '../../../../src/lib/activeTools';
 import { readCoreConfig } from '../config/coreParameters';
 import { launch } from '../launcher.js';
@@ -129,9 +130,9 @@ for (const [event] of [['end'], ['close']] satisfies ReadonlyArray<
       });
       t.mock.method(process.stderr, 'write', () => true);
       const launched = launch(
-        config,
+        everyTool(config),
         {
-          toolSet: fullToolSet,
+          toolSet: coreToolSets,
           program: 'mcp-abap-adt',
           version: '0.0.0-test',
           packageName: '@mcp-abap-adt/core',

@@ -15,7 +15,7 @@ import {
   substringLineMatch,
 } from '@mcp-abap-adt/lib/embeddable';
 import type { HandlerContext } from '@mcp-abap-adt/lib/handlers';
-import { fullToolSet } from '@mcp-abap-adt/lib/tool-set';
+import { coreToolSets } from '@mcp-abap-adt/lib/tool-set';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import {
@@ -80,7 +80,7 @@ for (const { argv: boundArgv, bound, lineBreak } of BOUND_CASES) {
     const port = await freePort();
     const server = await main(
       {
-        toolSet: fullToolSet,
+        toolSet: coreToolSets,
         program: 'mcp-abap-adt-http',
         version: '0.0.0',
         packageName: '@mcp-abap-adt/http',
@@ -90,6 +90,7 @@ for (const { argv: boundArgv, bound, lineBreak } of BOUND_CASES) {
           '--host=127.0.0.1',
           `--port=${port}`,
           '--system-type=onprem',
+          '--profile=full',
           ...boundArgv,
         ],
         stdout: () => {},

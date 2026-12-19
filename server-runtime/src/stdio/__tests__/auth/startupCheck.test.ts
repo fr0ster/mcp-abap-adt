@@ -17,7 +17,8 @@ import {
   mock,
 } from 'node:test';
 import type { BrokerCallOptions } from '@mcp-abap-adt/auth-broker';
-import { fullToolSet } from '@mcp-abap-adt/lib/tool-set';
+import { coreToolSets } from '@mcp-abap-adt/lib/tool-set';
+import { everyTool } from '../../../../../src/__tests__/helpers/everyTool';
 import { AuthBrokerFactory } from '../../auth/brokerFactory';
 import { readCoreConfig } from '../../config/coreParameters';
 import { launch } from '../../launcher';
@@ -33,7 +34,7 @@ import {
 
 /** The launcher's options as `mcp-abap-adt` passes them. */
 const TEST_OPTIONS = {
-  toolSet: fullToolSet,
+  toolSet: coreToolSets,
   program: 'mcp-abap-adt',
   version: '0.0.0-test',
   packageName: '@mcp-abap-adt/core',
@@ -95,7 +96,7 @@ async function run(argv: string[], platform = 'linux') {
   const processLike = Object.assign(new EventEmitter(), {
     stdin: new EventEmitter(),
   });
-  await launch(config, TEST_OPTIONS, {
+  await launch(everyTool(config), TEST_OPTIONS, {
     browserStrategy: recordingLogins().browserStrategy,
     stderr: (line) => stderr.push(line),
     exit: (code) => exits.push(code),

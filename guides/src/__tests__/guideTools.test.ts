@@ -9,17 +9,16 @@
  */
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
-import {
-  fullToolSet,
-  registryOf,
-  type ToolSet,
-  tinyToolSet,
-} from '@mcp-abap-adt/lib/tool-set';
+import { fullToolSet, type ToolSet } from '@mcp-abap-adt/lib/tool-set';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { scriptLibraryProvider } from '../../../script-library/src/provider';
 import { InMemoryScriptRuns } from '../../../script-runs/src/InMemoryScriptRuns';
 import { MemoryResourceStore } from '../../../server-runtime/src/resourceStore';
+import {
+  registryOf,
+  tinyToolSet,
+} from '../../../src/__tests__/helpers/tinySets';
 import { ProviderServer } from '../../../src/__tests__/unit/resources/providerStand';
 import { fakeRunner } from '../../../src/__tests__/unit/scriptRuns/runHarness';
 import {

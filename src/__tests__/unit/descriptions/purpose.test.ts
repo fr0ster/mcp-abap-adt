@@ -27,7 +27,7 @@ import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
 import {
   type Listing,
   listBinaries,
-  SERVED_BINARIES,
+  SERVED_STARTS,
 } from '../../helpers/servedTools';
 import {
   detailFaults,
@@ -395,7 +395,7 @@ describe('every served tool is assembled', () => {
   });
 
   it('reads every binary of the full, read-only, compact and tiny sets, each serving tools', () => {
-    for (const { bin } of SERVED_BINARIES) {
+    for (const { bin } of SERVED_STARTS) {
       for (const systemType of ['onprem', 'cloud'] as const) {
         const listing = listings.find(
           (each) => each.bin === bin && each.systemType === systemType,

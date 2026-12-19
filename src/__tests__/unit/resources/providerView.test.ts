@@ -38,10 +38,9 @@ import { scriptEligible } from '../../../lib/scriptRuns/eligibility';
 import {
   compactToolSetOf,
   fullToolSet,
-  registryOf,
   type ToolSet,
-  tinyToolSet,
 } from '../../../lib/toolSet';
+import { registryOf, tinyToolSet } from '../../helpers/tinySets';
 import { clientOf } from '../backgroundRuns/harness';
 import { sapConnection, stand } from '../scriptRuns/runHarness';
 import {

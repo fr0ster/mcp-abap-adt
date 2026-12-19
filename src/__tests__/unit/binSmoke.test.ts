@@ -92,7 +92,7 @@ describe('the published bins start from an installed package', () => {
       rmSync(workdir, { recursive: true, force: true });
   });
 
-  it('answers --version and --help from each of the twelve bins, each with its own package', {
+  it('answers --version and --help from each of the four bins, each with its own package', {
     skip:
       process.env.SKIP_BIN_SMOKE === 'true'
         ? 'skipped by SKIP_BIN_SMOKE'
@@ -100,7 +100,7 @@ describe('the published bins start from an installed package', () => {
   }, () => {
     workdir = mkdtempSync(join(tmpdir(), 'mcp-bin-smoke-'));
 
-    // Pack all twenty-one, because each depends on the others by version and the
+    // Pack all thirteen, because each depends on the others by version and the
     // versions being released are not on the registry yet. Every bin is a
     // chance to ship a launcher that cannot find its own manifest.
     installPackedRelease(workdir, [...RELEASE_DIRS]);
@@ -119,7 +119,7 @@ describe('the published bins start from an installed package', () => {
       'mcp-abap-adt-compact.js',
     );
 
-    // The twelve bins: each answers ITS package's version — a launcher that
+    // The four bins: each answers ITS package's version — a launcher that
     // reports a sibling's manifest reads as the truth — and its own help,
     // whose USAGE names it.
     for (const [pkg, binName, manifest] of [
@@ -127,14 +127,6 @@ describe('the published bins start from an installed package', () => {
       ['http', 'mcp-abap-adt-http', 'http'],
       ['compact', 'mcp-abap-adt-compact', 'compact'],
       ['compact-http', 'mcp-abap-adt-compact-http', 'compact-http'],
-      ['core-ro', 'mcp-abap-adt-ro', 'core-ro'],
-      ['http-ro', 'mcp-abap-adt-http-ro', 'http-ro'],
-      ['compact-ro', 'mcp-abap-adt-compact-ro', 'compact-ro'],
-      ['compact-http-ro', 'mcp-abap-adt-compact-http-ro', 'compact-http-ro'],
-      ['tiny', 'mcp-abap-adt-tiny', 'tiny'],
-      ['tiny-ro', 'mcp-abap-adt-tiny-ro', 'tiny-ro'],
-      ['tiny-http', 'mcp-abap-adt-tiny-http', 'tiny-http'],
-      ['tiny-http-ro', 'mcp-abap-adt-tiny-http-ro', 'tiny-http-ro'],
     ] as const) {
       const installed = installedFile(workdir, pkg, 'bin', `${binName}.js`);
       assert.equal(existsSync(installed), true);
@@ -173,20 +165,5 @@ describe('the published bins start from an installed package', () => {
       serverInfoVersion(compactBin, workdir),
       version('compact/package.json'),
     );
-    // The stdio -ro and tiny bins too: each its own package's version.
-    for (const [pkg, binName] of [
-      ['core-ro', 'mcp-abap-adt-ro'],
-      ['compact-ro', 'mcp-abap-adt-compact-ro'],
-      ['tiny', 'mcp-abap-adt-tiny'],
-      ['tiny-ro', 'mcp-abap-adt-tiny-ro'],
-    ] as const) {
-      assert.equal(
-        serverInfoVersion(
-          installedFile(workdir, pkg, 'bin', `${binName}.js`),
-          workdir,
-        ),
-        version(`${pkg}/package.json`),
-      );
-    }
   });
 });

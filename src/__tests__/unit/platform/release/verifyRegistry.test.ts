@@ -234,7 +234,7 @@ describe('npm run release:verify', () => {
 
   it('says "not visible yet" for a version npm answers E404, exits 2 and installs nothing', () => {
     const run = verify({
-      hidden: ['@mcp-abap-adt/core', '@mcp-abap-adt/compact-http-ro'],
+      hidden: ['@mcp-abap-adt/core', '@mcp-abap-adt/compact-http'],
     });
     assert.equal(run.status, 2, run.stderr);
     assert.ok(
@@ -243,7 +243,7 @@ describe('npm run release:verify', () => {
       ),
       run.stderr,
     );
-    assert.ok(run.stderr.includes(`@mcp-abap-adt/compact-http-ro@${VERSION}`));
+    assert.ok(run.stderr.includes(`@mcp-abap-adt/compact-http@${VERSION}`));
     assert.deepEqual(installs(run.calls), []);
   });
 

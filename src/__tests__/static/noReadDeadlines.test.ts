@@ -34,14 +34,6 @@ const PACKAGES = [
   'server/src',
   'server-runtime/src',
   'http/src',
-  'core-ro/src',
-  'http-ro/src',
-  'tiny/src',
-  'tiny-ro/src',
-  'tiny-http/src',
-  'tiny-http-ro/src',
-  'compact-ro/src',
-  'compact-http-ro/src',
 ];
 
 /** The reads that took a fixed deadline before, file by file. */

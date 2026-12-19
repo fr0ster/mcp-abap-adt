@@ -1219,7 +1219,7 @@ export function openEnvelopesOf(value: number, name: string): number {
 /**
  * `--batch-open-envelopes` / `MCP_BATCH_OPEN_ENVELOPES` / YAML
  * `batch.openEnvelopes`: the consumer's bound on the envelopes one long
- * session holds open (the core and core-ro binaries' read envelopes). No default:
+ * session holds open (the core binaries' read envelopes). No default:
  * not given (or blank), the server sets no bound. In every binary's table.
  */
 export const BATCH_OPEN_ENVELOPES_ROW: Parameter = {
@@ -1231,7 +1231,7 @@ export const BATCH_OPEN_ENVELOPES_ROW: Parameter = {
   parse: parseOpenEnvelopes,
   valueHint: '=<envelopes>',
   section: 'BATCH MODE',
-  help: 'The most envelopes one long session holds open at once (the core and core-ro binaries: CreateReadEnvelope collects read calls under an envelope_handle, sent together by ExecuteReadEnvelope). A create at the bound is refused, and nothing is evicted: execute or discard one first. A positive whole number. Default (not given or blank): no bound.',
+  help: 'The most envelopes one long session holds open at once (the core binaries: CreateReadEnvelope collects read calls under an envelope_handle, sent together by ExecuteReadEnvelope). A create at the bound is refused, and nothing is evicted: execute or discard one first. A positive whole number. Default (not given or blank): no bound.',
 };
 
 export const READ_BUFFER_CLI = '--read-buffer';

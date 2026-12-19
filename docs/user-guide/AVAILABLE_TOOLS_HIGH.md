@@ -2,7 +2,7 @@
 
 Generated from the tool definitions the server builds (not from docs).
 
-The high-level tools of `mcp-abap-adt` and `-http`.
+The high-level tools of `mcp-abap-adt` and `-http`, served with `--set rw`.
 
 - Level: High-Level
 - Total tools: 206

@@ -11,13 +11,5 @@
   "server",
   "http",
   "compact",
-  "compact-http",
-  "core-ro",
-  "http-ro",
-  "tiny",
-  "tiny-ro",
-  "tiny-http",
-  "tiny-http-ro",
-  "compact-ro",
-  "compact-http-ro"
+  "compact-http"
 ]

@@ -12,7 +12,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, it, mock } from 'node:test';
 import { format } from 'node:util';
-import { fullToolSet } from '@mcp-abap-adt/lib/tool-set';
+import { coreToolSets } from '@mcp-abap-adt/lib/tool-set';
 import { main } from '../launcher';
 import type { StreamableHttpServer } from '../StreamableHttpServer';
 
@@ -54,7 +54,7 @@ async function answerType(
   const lines: string[] = [];
   running = await main(
     {
-      toolSet: fullToolSet,
+      toolSet: coreToolSets,
       program: 'mcp-abap-adt-http',
       version: '0.0.0',
       packageName: '@mcp-abap-adt/http',

@@ -7,15 +7,13 @@
  */
 
 import {
-  accessRestrictionRows,
-  accessRestrictionsRemoved,
+  ACCESS_RESTRICTION_ROWS,
   BATCH_KEEP_RAW_PARTS_ROW,
   BATCH_OPEN_ENVELOPES_ROW,
   BATCH_PARTS_PER_ENVELOPE_ROW,
   CONF_ROW,
   DESTINATION_OPTIONS_REMOVED,
   ENABLE_DATA_TOOLS_ROW,
-  FIXED_PAIR,
   flagValue,
   GUIDES_ROW,
   type IServerConfig,
@@ -63,12 +61,7 @@ import {
 } from '@mcp-abap-adt/lib/config';
 import type { ProtocolOption } from '@mcp-abap-adt/lib/embeddable';
 import { incompleteDnsRebindingWords } from '@mcp-abap-adt/lib/http-transport';
-import {
-  coreToolSets,
-  isToolSets,
-  type ToolSet,
-  type ToolSets,
-} from '@mcp-abap-adt/lib/tool-set';
+import { coreToolSets, type ToolSets } from '@mcp-abap-adt/lib/tool-set';
 import { SYSTEM_TYPE_ROW, SYSTEM_TYPES } from '@mcp-abap-adt/responsible-rules';
 
 const HTTP = 'STREAMABLE HTTP';
@@ -147,20 +140,15 @@ export const HTTP_ROWS: readonly Parameter[] = [
 ];
 
 /**
- * http's table for a tool set: its rows, the shared rows, and what it
- * refuses — the set's removed `--exposition` among them, naming the http
- * binary its words asked for. `mcp-abap-adt-http-ro`, `mcp-abap-adt-compact-http`,
- * `mcp-abap-adt-compact-http-ro`, `mcp-abap-adt-tiny-http` and
- * `mcp-abap-adt-tiny-http-ro` are this table with their own set (a tiny
- * set's ceiling also refuses a script-only list) and without `--set` and
- * `--profile`: those are a family's (`ToolSets`), whose start chooses both.
+ * http's table for a family's sets: its rows, the shared rows, and what it
+ * refuses — the family's removed `--exposition` among them, naming the http
+ * binary its words asked for. `mcp-abap-adt-compact-http` is this table
+ * with compact's sets.
  */
 export function httpParameters(
-  toolSet: ToolSet | ToolSets,
+  toolSet: ToolSets,
   program = 'mcp-abap-adt-http',
 ): ParameterTable {
-  const chosen = isToolSets(toolSet);
-  const modelCeiling = chosen ? undefined : toolSet.modelCeiling;
   return {
     program,
     rows: [
@@ -181,7 +169,8 @@ export function httpParameters(
       SCRIPT_LIBRARY_ROW,
       GUIDES_ROW,
       TOOL_PROMPTS_ROW,
-      ...(chosen ? [SET_ROW, PROFILE_ROW] : []),
+      SET_ROW,
+      PROFILE_ROW,
       READ_ONLY_HINT_ROW,
       BATCH_OPEN_ENVELOPES_ROW,
       ENABLE_DATA_TOOLS_ROW,
@@ -190,20 +179,16 @@ export function httpParameters(
       SESSION_KEEP_ALIVE_ROW,
       PROTOCOL_ROW,
       SHUTDOWN_TIMEOUT_ROW,
-      // Under a model ceiling, no script-only row.
-      ...accessRestrictionRows(modelCeiling),
+      ...ACCESS_RESTRICTION_ROWS,
     ],
     removed: [
-      ...(chosen ? [] : [FIXED_PAIR]),
       toolSet.expositionRemoved('http'),
       transportRemoved('http'),
       DESTINATION_OPTIONS_REMOVED,
       SSE_OPTIONS_REMOVED,
-      // Under a model ceiling, a script-only list in any form.
-      ...accessRestrictionsRemoved(modelCeiling),
     ],
     // YAML `profiles`: the config file's own tool profiles.
-    mappings: chosen ? [PROFILES_MAPPING] : [],
+    mappings: [PROFILES_MAPPING],
   };
 }
 
@@ -242,7 +227,7 @@ export function readHttpConfig(
   argv: readonly string[],
   env: NodeJS.ProcessEnv,
   yaml: YamlConfig | null = null,
-  toolSet: ToolSet | ToolSets = coreToolSets,
+  toolSet: ToolSets = coreToolSets,
 ): HttpConfig {
   const table = httpParameters(toolSet);
   const values = readParameters(table, argv, env, yaml);

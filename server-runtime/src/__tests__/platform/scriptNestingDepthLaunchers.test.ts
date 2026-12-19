@@ -15,7 +15,8 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { afterEach, describe, it, mock } from 'node:test';
 import { ScriptRunOwner } from '@mcp-abap-adt/lib/embeddable';
-import { fullToolSet } from '@mcp-abap-adt/lib/tool-set';
+import { coreToolSets } from '@mcp-abap-adt/lib/tool-set';
+import { everyTool } from '../../../../src/__tests__/helpers/everyTool';
 import { readHttpConfig } from '../../http/config/httpParameters';
 import {
   type HttpLauncherDeps,
@@ -96,9 +97,9 @@ const stdio: Launched = async (argv, env, yaml) => {
     platform: 'linux',
   };
   await launchStdio(
-    readCoreConfig([...argv], process.env, yaml),
+    everyTool(readCoreConfig([...argv], process.env, yaml)),
     {
-      toolSet: fullToolSet,
+      toolSet: coreToolSets,
       program: 'mcp-abap-adt',
       version: '0.0.0',
       packageName: '@mcp-abap-adt/core',
@@ -115,13 +116,15 @@ const http: Launched = async (argv, env, yaml) => {
   cleanEnv(env);
   const exits: number[] = [];
   const server = await launchHttp(
-    readHttpConfig(
-      ['--host=127.0.0.1', '--port=0', ...argv],
-      process.env,
-      yaml,
+    everyTool(
+      readHttpConfig(
+        ['--host=127.0.0.1', '--port=0', ...argv],
+        process.env,
+        yaml,
+      ),
     ),
     {
-      toolSet: fullToolSet,
+      toolSet: coreToolSets,
       program: 'mcp-abap-adt-http',
       version: '0.0.0',
       packageName: '@mcp-abap-adt/http',

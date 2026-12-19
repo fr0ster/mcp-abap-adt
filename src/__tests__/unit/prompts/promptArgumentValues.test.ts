@@ -34,6 +34,7 @@ import {
   type PromptListing,
   promptsOf,
 } from '../../helpers/servedTools';
+import { profileOf } from '../../helpers/tinySets';
 
 /** The argument a user picks from, per prompt. */
 const picked = (prompt: string): 'action' | 'object_type' =>
@@ -214,7 +215,7 @@ describe('a closed prompt argument lists its completion values in its descriptio
       assert.ok(prompts.length > 0, `${systemType} ${bin} lists prompts`);
       // A tiny binary lists the catalog's scripts prompts alone: its
       // model sees RunScript and no tool an operation or tools prompt calls.
-      if (toolSet.modelCeiling !== undefined) {
+      if (profileOf(toolSet) !== undefined) {
         assert.ok(
           prompts.every(({ prompt }) => CLOSED[prompt.name] === undefined),
           `${systemType} ${bin}`,

@@ -14,13 +14,10 @@ import type {
   ProviderView,
   ResourceProvider,
 } from '@mcp-abap-adt/lib/embeddable';
-import {
-  fullReadOnlyToolSet,
-  fullToolSet,
-  tinyToolSet,
-} from '@mcp-abap-adt/lib/tool-set';
+import { fullReadOnlyToolSet, fullToolSet } from '@mcp-abap-adt/lib/tool-set';
 import { scriptLibraryProvider } from '../../../script-library/src/provider';
 import { SHIPPED_USE_TEXTS } from '../../../script-library/src/shipped';
+import { tinyToolSet } from '../../../src/__tests__/helpers/tinySets';
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
 import {
   GUIDE_PREFIX,

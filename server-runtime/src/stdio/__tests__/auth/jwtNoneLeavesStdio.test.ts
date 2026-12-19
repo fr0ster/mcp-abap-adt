@@ -12,11 +12,12 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { afterEach, beforeEach, it, type Mock, mock } from 'node:test';
-import { fullToolSet } from '@mcp-abap-adt/lib/tool-set';
+import { coreToolSets } from '@mcp-abap-adt/lib/tool-set';
 import {
   type AdtStandIn,
   adtStandIn,
 } from '../../../../../src/__tests__/helpers/adtStandIn';
+import { everyTool } from '../../../../../src/__tests__/helpers/everyTool';
 // Every broker the factory builds is counted; nothing else changes.
 import { authBroker as authBrokerModule } from '../../../../../src/__tests__/helpers/packageFiles';
 import { killScenarioChildren } from '../../../../../src/__tests__/helpers/scenarioOutput';
@@ -37,7 +38,7 @@ import { childStart } from '../helpers/launcherStdout';
 
 /** The launcher's options as `mcp-abap-adt` passes them. */
 const TEST_OPTIONS = {
-  toolSet: fullToolSet,
+  toolSet: coreToolSets,
   program: 'mcp-abap-adt',
   version: '0.0.0-test',
   packageName: '@mcp-abap-adt/core',
@@ -121,7 +122,7 @@ it('a jwt / none --env file stops the start: destination_refused, its words and 
   const config = readCoreConfig(process.argv.slice(2), process.env);
   const stderr: string[] = [];
   const exits: number[] = [];
-  await launch(config, TEST_OPTIONS, {
+  await launch(everyTool(config), TEST_OPTIONS, {
     browserStrategy: recordingLogins().browserStrategy,
     stderr: (line) => stderr.push(line),
     exit: (code) => exits.push(code),

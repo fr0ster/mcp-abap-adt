@@ -657,9 +657,9 @@ one envelope cannot hold a request built from another's answer. Each is refused
 
 <!-- batch-handlers:start -->
 
-96 entries, rendered from `tools/batch-handlers.json`. A tool that is not listed is refused in batch mode. A `-ro` binary serves an entry when it serves the tool.
+96 entries, rendered from `tools/batch-handlers.json`. A tool that is not listed is refused in batch mode. A set serves an entry when it serves the tool.
 
-### Compact sets (`mcp-abap-adt-compact`, `-compact-http`, and their `-ro` binaries for the reads)
+### Compact sets (`mcp-abap-adt-compact`, `-compact-http`; with `--set ro` the reads)
 
 | Tool | Recorded | Sends |
 |---|---|---|
@@ -713,7 +713,7 @@ one envelope cannot hold a request built from another's answer. Each is refused
 | `HandlerUpdate` | when lock_handle is given and object_type is PACKAGE and the connection is HTTP | PUT /sap/bc/adt/packages/{name}?lockHandle=…[&corrNr=…], the metadata document as given; over RFC the package lock is held in an ABAP session of its own, outside the batch |
 | `HandlerValidate` | every call | POST the type's validation endpoint (…/validation?objname=…, /cts/transportchecks for a service binding) |
 
-### Core sets (`mcp-abap-adt`, `-http`, and their `-ro` binaries): envelopes
+### Core sets (`mcp-abap-adt`, `-http`): envelopes
 
 | Tool | Recorded | Sends |
 |---|---|---|

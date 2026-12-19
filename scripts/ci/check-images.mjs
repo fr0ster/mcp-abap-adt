@@ -12,12 +12,15 @@
 // Streamable HTTP images: /mcp/health answers 200 and the image's own
 // HEALTHCHECK passes; a tools/list and a tools/call with x-sap-* basic
 // credentials answer, and the call reaches an ADT stand-in
-// (scripts/ci/adt-stand-in.mjs) with exactly that credential. A -ro image
-// lists no write tool, and its write sibling does (the rule bites). A tiny
-// image lists exactly its model's tools (TINY_MODEL) and, with the guides on
+// (scripts/ci/adt-stand-in.mjs) with exactly that credential.
+//
+// Each image is started once per set and profile (STARTS). With --set=ro it
+// lists no write tool, and with --set=rw it does (the rule bites). Under the
+// profile tiny — what a start that names nothing gets, with the set ro — it
+// lists exactly tiny's model tools (TINY_MODEL), the profile switch and, with the guides on
 // (the default), the guide tools its own @mcp-abap-adt/lib names
-// (GUIDE_TOOL_NAMES, read from the image); with MCP_GUIDES=false it lists
-// its model's tools alone. On Streamable HTTP
+// (GUIDE_TOOL_NAMES, read from the image); with MCP_GUIDES=false tiny's
+// model tools alone. On Streamable HTTP
 // its call is a long session: SessionOpen, RunScripts in it with the returned
 // state_handle — one script that searches through the stand-in, its item
 // finished with the script's result — and SessionClose answering closed: true.
@@ -40,25 +43,17 @@ const repo = path.resolve(
 const VARIANTS = {
   core: { dir: 'server', transport: 'stdio' },
   compact: { dir: 'compact', transport: 'stdio' },
-  'core-ro': { dir: 'core-ro', transport: 'stdio' },
-  'compact-ro': { dir: 'compact-ro', transport: 'stdio' },
   http: { dir: 'http', transport: 'http' },
   'compact-http': { dir: 'compact-http', transport: 'http' },
-  'http-ro': { dir: 'http-ro', transport: 'http' },
-  'compact-http-ro': { dir: 'compact-http-ro', transport: 'http' },
-  tiny: { dir: 'tiny', transport: 'stdio' },
-  'tiny-ro': { dir: 'tiny-ro', transport: 'stdio' },
-  'tiny-http': { dir: 'tiny-http', transport: 'http' },
-  'tiny-http-ro': { dir: 'tiny-http-ro', transport: 'http' },
 };
 
 /**
- * What the model of a tiny image sees, by transport: lib's model ceiling
+ * What the model sees under the profile tiny, by transport: lib's model ceiling
  * (SCRIPT_MODEL_CEILING) as the core sets serve it — the script runs and the
  * resources —, on Streamable HTTP with the long session (SCRIPT_MODEL_CEILING_HTTP).
  * A literal list, since the checker does not import lib; a unit test
  * (src/__tests__/unit/toolSet/tinyModelTools.test.ts) keeps it equal to what
- * each tiny set serves.
+ * each core set serves under it.
  */
 const TINY_MODEL_STDIO = [
   'DiscardResource',
@@ -75,14 +70,31 @@ const TINY_MODEL = {
   stdio: TINY_MODEL_STDIO,
   http: [...TINY_MODEL_STDIO, 'SessionClose', 'SessionOpen'].sort(),
 };
-const isTiny = (variant) => variant.startsWith('tiny');
+
+/** Served beside them, by whatever start has another profile to switch to. */
+const PROFILE_SWITCH = 'UseProfile';
+
 /**
- * The variants that take --set and --profile start with every tool; the -ro
- * and tiny ones are fixed to theirs.
+ * The starts each image is checked with: the whole set, the read-only one,
+ * and — on core's images, whose tiny model the list above is — tiny over
+ * both sets, the read-only one as the default of a start that names nothing.
+ *
+ * @typedef {{ name: string, args: string[], tiny: boolean, writes: boolean }} Start
  */
-const CHOOSES = new Set(['core', 'compact', 'http', 'compact-http']);
-const choiceOf = (variant) =>
-  CHOOSES.has(variant) ? ['--set=rw', '--profile=full'] : [];
+const WHOLE = [
+  { args: ['--set=rw', '--profile=full'], tiny: false, writes: true },
+  { args: ['--set=ro', '--profile=full'], tiny: false, writes: false },
+];
+const TINY = [
+  { args: [], tiny: true, writes: false },
+  { args: ['--set=rw', '--profile=tiny'], tiny: true, writes: true },
+];
+/** @returns {Start[]} */
+const startsOf = (variant) =>
+  [...WHOLE, ...(variant.startsWith('compact') ? [] : TINY)].map((start) => ({
+    ...start,
+    name: `${variant} ${start.args.join(' ') || '(no set, no profile)'}`,
+  }));
 
 /**
  * The guide tools the image's server adds to every set with the guides on:
@@ -200,7 +212,7 @@ function check(variant, label, ok, detail) {
   results.push({ variant, label, ok });
 }
 
-/** Writes tools: change an object, a transport or a variable (the -ro sets serve none). */
+/** Write tools: change an object or a transport (the set ro serves none; running and debugging code is in it). */
 const WRITE_VERBS = [
   'Create',
   'Update',
@@ -219,10 +231,7 @@ function isWriteTool(name) {
   if (READ_ONLY_BY_NAME.has(name)) return false;
   let rest = name.startsWith('Handler') ? name.slice('Handler'.length) : name;
   if (rest.startsWith('Transport')) rest = rest.slice('Transport'.length);
-  return (
-    WRITE_VERBS.some((verb) => rest.startsWith(verb)) ||
-    rest === 'DebugSetVariable'
-  );
+  return WRITE_VERBS.some((verb) => rest.startsWith(verb));
 }
 
 /**
@@ -281,24 +290,25 @@ function checkProvenance(variant, image) {
 }
 
 /**
- * `guides`: the guide tools a tiny image serves on top of its model —
+ * `guides`: the guide tools a start under tiny serves on top of its model —
  * GUIDE_TOOL_NAMES with the guides on, none with MCP_GUIDES=false.
  */
-function checkToolList(variant, names, guides) {
+function checkToolList(variant, start, names, guides) {
   check(
-    variant,
+    start.name,
     'tools/list answers',
     names.length > 0,
     `${names.length} tools`,
   );
-  if (isTiny(variant)) {
+  if (start.tiny) {
     const expected = [
+      PROFILE_SWITCH,
       ...TINY_MODEL[VARIANTS[variant].transport],
       ...guides,
     ].sort();
     const listed = [...names].sort();
     check(
-      variant,
+      start.name,
       guides.length > 0
         ? "lists exactly the tiny model's tools and the guide tools"
         : "with MCP_GUIDES=false lists exactly the tiny model's tools",
@@ -309,17 +319,17 @@ function checkToolList(variant, names, guides) {
     return;
   }
   const writes = names.filter(isWriteTool);
-  if (variant.endsWith('-ro'))
+  if (!start.writes)
     check(
-      variant,
+      start.name,
       'lists no write tool',
       writes.length === 0,
       writes.join(' '),
     );
   else
     check(
-      variant,
-      'lists write tools (the -ro check bites)',
+      start.name,
+      'lists write tools (the --set=ro check bites)',
       writes.length > 0,
       `${writes.length}`,
     );
@@ -483,13 +493,13 @@ function answerDocument(variant, tool, message) {
   }
 }
 
-/** The script a tiny image's RunScripts runs: a search through the stand-in. */
+/** The script RunScripts runs under tiny: a search through the stand-in. */
 const TINY_SCRIPT = `const answer = await mcp.call('SearchObject', { object_name: 'ZIMAGE_CHECK*' });
 return answer.isError ? 'refused' : 'searched';`;
 const TINY_RESULT = 'searched';
 
 /**
- * A tiny Streamable HTTP image's call: SessionOpen, RunScripts with the
+ * A Streamable HTTP image's call under tiny: SessionOpen, RunScripts with the
  * returned state_handle, SessionClose. Answers RunScripts' message.
  */
 async function tinySessionCall(variant, post) {
@@ -557,13 +567,14 @@ async function tinySessionCall(variant, post) {
 }
 
 /** Streamable HTTP: health, the image's HEALTHCHECK, tools/list and a call against the stand-in. */
-async function checkListener(variant, image) {
+async function checkListener(variant, start, at, image) {
+  const name = start.name;
   if (!networkMade) {
     docker(['network', 'create', network]);
     networkMade = true;
   }
-  const adt = `${network}-adt-${variant}`;
-  const server = `${network}-${variant}`;
+  const adt = `${network}-adt-${variant}-${at}`;
+  const server = `${network}-${variant}-${at}`;
   containers.add(adt);
   docker([
     'run',
@@ -598,13 +609,13 @@ async function checkListener(variant, image) {
     '-p',
     `127.0.0.1::${inner}`,
     image,
-    ...choiceOf(variant),
+    ...start.args,
   ]);
   const base = `http://127.0.0.1:${publishedPort(server, inner)}`;
   const adtBase = `http://127.0.0.1:${publishedPort(adt, 8080)}`;
 
   check(
-    variant,
+    name,
     `/mcp/health on ${inner} answers 200`,
     (await untilHealthy(`${base}/mcp/health`)) === 200,
   );
@@ -625,7 +636,7 @@ async function checkListener(variant, image) {
     }
   } catch {}
   check(
-    variant,
+    name,
     "the image's HEALTHCHECK passes",
     healthy,
     JSON.stringify(test?.[0]),
@@ -651,12 +662,12 @@ async function checkListener(variant, image) {
       signal: AbortSignal.timeout(60_000),
     });
   const list = await rpcAnswer(await post(toolsList), 2);
-  if (isTiny(variant)) {
-    call = await tinySessionCall(variant, post);
+  if (start.tiny) {
+    call = await tinySessionCall(name, post);
   } else {
     const res = await post(callOf(variant));
     check(
-      variant,
+      name,
       'tools/call with x-sap-* answers 200',
       res.status === 200,
       `${res.status}`,
@@ -665,10 +676,11 @@ async function checkListener(variant, image) {
   }
   checkToolList(
     variant,
+    start,
     (list?.result?.tools ?? []).map((tool) => tool.name),
-    isTiny(variant) ? guideToolNames(image) : [],
+    start.tiny ? guideToolNames(image) : [],
   );
-  if (isTiny(variant)) {
+  if (start.tiny) {
     const off = `${server}-guides-off`;
     containers.add(off);
     docker([
@@ -686,6 +698,7 @@ async function checkListener(variant, image) {
       '-p',
       `127.0.0.1::${inner}`,
       image,
+      ...start.args,
     ]);
     const offBase = `http://127.0.0.1:${publishedPort(off, inner)}`;
     await untilHealthy(`${offBase}/mcp/health`);
@@ -704,6 +717,7 @@ async function checkListener(variant, image) {
     );
     checkToolList(
       variant,
+      start,
       (offList?.result?.tools ?? []).map((tool) => tool.name),
       [],
     );
@@ -711,8 +725,8 @@ async function checkListener(variant, image) {
     containers.delete(off);
   }
   check(
-    variant,
-    `tools/call ${isTiny(variant) ? 'RunScripts' : callOf(variant).params.name} answers`,
+    name,
+    `tools/call ${start.tiny ? 'RunScripts' : callOf(variant).params.name} answers`,
     call?.result !== undefined,
     call?.error ? JSON.stringify(call.error) : undefined,
   );
@@ -723,7 +737,7 @@ async function checkListener(variant, image) {
     request.url.startsWith('/sap/bc/adt/'),
   );
   check(
-    variant,
+    name,
     'the call reached the ADT stand-in with the x-sap-* credential',
     adtRequests.some((request) =>
       request.url.startsWith('/sap/bc/adt/repository/informationsystem/search'),
@@ -740,9 +754,9 @@ async function checkListener(variant, image) {
       )
       .join(', '),
   );
-  for (const name of [server, adt]) {
-    docker(['rm', '-f', name]);
-    containers.delete(name);
+  for (const container of [server, adt]) {
+    docker(['rm', '-f', container]);
+    containers.delete(container);
   }
 }
 
@@ -788,27 +802,30 @@ try {
         answered === version,
         answered,
       );
-      if (transport === 'stdio') {
+      for (const [at, start] of startsOf(variant).entries()) {
+        if (transport === 'http') {
+          await checkListener(variant, start, at, image);
+          continue;
+        }
+        const container = `${network}-${variant}-${at}`;
         checkToolList(
           variant,
-          await stdioToolList(
-            image,
-            `${network}-${variant}`,
-            [],
-            choiceOf(variant),
-          ),
-          isTiny(variant) ? guideToolNames(image) : [],
+          start,
+          await stdioToolList(image, container, [], start.args),
+          start.tiny ? guideToolNames(image) : [],
         );
-        if (isTiny(variant))
+        if (start.tiny)
           checkToolList(
             variant,
-            await stdioToolList(image, `${network}-${variant}-guides-off`, [
-              'MCP_GUIDES=false',
-            ]),
+            start,
+            await stdioToolList(
+              image,
+              `${container}-guides-off`,
+              ['MCP_GUIDES=false'],
+              start.args,
+            ),
             [],
           );
-      } else {
-        await checkListener(variant, image);
       }
     } catch (error) {
       check(
@@ -833,10 +850,13 @@ try {
 
 console.log('\n== summary');
 for (const variant of variants) {
-  const own = results.filter((result) => result.variant === variant);
+  const own = results.filter(
+    (result) =>
+      result.variant === variant || result.variant.startsWith(`${variant} `),
+  );
   const bad = own.filter((result) => !result.ok);
   console.log(
-    `${bad.length === 0 ? 'ok  ' : 'FAIL'} ${variant}: ${own.length - bad.length}/${own.length} checks${bad.length ? ` — failed: ${bad.map((r) => r.label).join('; ')}` : ''}`,
+    `${bad.length === 0 ? 'ok  ' : 'FAIL'} ${variant}: ${own.length - bad.length}/${own.length} checks${bad.length ? ` — failed: ${bad.map((r) => `${r.variant}: ${r.label}`).join('; ')}` : ''}`,
   );
 }
 process.exit(failed === 0 ? 0 : 1);

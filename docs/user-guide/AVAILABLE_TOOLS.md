@@ -12,15 +12,15 @@ Generated from the tool definitions the server builds (not from docs).
 
 ## Handler Sets
 
-The binary fixes its tool set (19.0.0); there is no `--exposition`.
+`--set` (`ro`, the default, or `rw`) chooses the tools served, `--profile` (`tiny`, the default, or `full`) what the model sees of them. There is no `--exposition` (19.0.0).
 
-- `readonly` -> [Read-Only Group](#read-only-group): `mcp-abap-adt` (and `-http`). The read-only binaries (`mcp-abap-adt-ro`, `-http-ro`) serve a set of their own, listed exactly in [AVAILABLE_TOOLS_READONLY.md](AVAILABLE_TOOLS_READONLY.md): this group, the system and search tools, the debugger, the class, program and unit-test runs, profiling, the background-run tools, and on stdio the leftover-session list and logoff; nothing that creates, changes, activates, deletes or transports a development object
-- `high` -> [High-Level Group](#high-level-group): `mcp-abap-adt`, `-http`
-- `debug` -> [Debug Group](#debug-group): `mcp-abap-adt`, `-http`, under `--set ro` and `--set rw` alike, and the `-ro` binaries
+- `readonly` -> [Read-Only Group](#read-only-group): `mcp-abap-adt` (and `-http`), under `--set ro` and `--set rw`. The set `ro` is listed exactly in [AVAILABLE_TOOLS_READONLY.md](AVAILABLE_TOOLS_READONLY.md): this group, the system and search tools, the debugger, the class, program and unit-test runs, profiling, the background-run tools, and on stdio the leftover-session list and logoff; nothing that creates, changes, activates, deletes or transports a development object
+- `high` -> [High-Level Group](#high-level-group): `mcp-abap-adt`, `-http`, under `--set rw`
+- `debug` -> [Debug Group](#debug-group): `mcp-abap-adt`, `-http`, under `--set ro` and `--set rw` alike
 - every stdio binary -> [Session Group](#session-group) (leftover SAP sessions of an ended process: list and logoff). No http binary serves them: such a server holds the sessions of many users and writes no session file
-- every Streamable HTTP binary (`-http`, `-http-ro`, `-tiny-http`, `-tiny-http-ro`) -> [Streamable HTTP Binaries](#streamable-http-binaries): the optional `state_handle` argument on every tool, and the long session (`SessionOpen`, `SessionClose`). No stdio binary serves these
+- every Streamable HTTP binary (`mcp-abap-adt-http`) -> [Streamable HTTP Binaries](#streamable-http-binaries): the optional `state_handle` argument on every tool, and the long session (`SessionOpen`, `SessionClose`). No stdio binary serves these
 - read envelopes (collect independent read calls under an `envelope_handle`, send them together, get every result by its number; see [BATCH_MODE.md](BATCH_MODE.md#envelopes-in-the-core-binaries)): `CreateReadEnvelope`, `ExecuteReadEnvelope`, `DiscardReadEnvelope` and `ListReadEnvelopes`, in every binary on this page; each read an envelope admits declares the optional `envelope_handle` and its description ends with one sentence about it. Compact batch mode (`HandlerBatch`) is the compact binaries'. The debugger batch of the full binaries is in the [Debug Group](#debug-group): `DebugBatchBegin`, `DebugBatchEnd`, and `DebugBatchAnswers`, which reads its answers
-- compact -> [the compact package](../../compact/README.md): `mcp-abap-adt-compact` and `mcp-abap-adt-compact-ro` (and `-compact-http`, with its `-ro`)
+- compact -> [the compact package](../../compact/README.md): `mcp-abap-adt-compact` (and `-compact-http`)
 
 ## Structured answers
 

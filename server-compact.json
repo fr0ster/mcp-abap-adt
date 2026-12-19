@@ -17,6 +17,19 @@
       },
       "environmentVariables": [
         {
+          "name": "MCP_SET",
+          "description": "The tools served (the same as --set): ro, the default, reads, checks and runs code and changes no development object; rw adds every tool that creates, changes, activates, deletes or transports. The whole tool set of the releases before 26.6.0: MCP_SET=rw with MCP_PROFILE=full.",
+          "format": "string",
+          "choices": ["ro", "rw"],
+          "default": "ro"
+        },
+        {
+          "name": "MCP_PROFILE",
+          "description": "What the model sees of the set (the same as --profile): tiny, the default, the script runs, the guides and the resources, while its scripts call every tool of the set; full, every tool of the set. A use-case profile's name, or one of the YAML file's, also selects a list.",
+          "format": "string",
+          "default": "tiny"
+        },
+        {
           "name": "MCP_ENV_PATH",
           "description": "Path to the .env file that states the destination (the same as the --env-path argument). The file states SAP_URL and SAP_AUTH_TYPE (basic, snc or jwt); a jwt file also states SAP_GRANT_TYPE (authorization_code or none). Without this or --mcp, the server starts in tool-inspection-only mode: nothing is read from the working directory, and SAP_* variables in the process environment alone form no destination.",
           "format": "string",

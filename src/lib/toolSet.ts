@@ -28,16 +28,14 @@
  * | Set | Binaries | Tools |
  * |---|---|---|
  * | {@link fullToolSet} | `mcp-abap-adt`, `-http` with `--set rw` | readonly (with system and search), high, debug, background runs, the debugger batch; on stdio the leftover-session list and logoff; on Streamable HTTP `SessionOpen`, `SessionClose` |
- * | {@link fullReadOnlyToolSet} | `mcp-abap-adt`, `-http` with `--set ro`; `mcp-abap-adt-ro`, `-http-ro` | readonly (with system and search), the debugger and its batch, the class, program and unit-test runs, background runs; on stdio the leftover-session list and logoff; on Streamable HTTP `SessionOpen`, `SessionClose` |
+ * | {@link fullReadOnlyToolSet} | `mcp-abap-adt`, `-http` with `--set ro` | readonly (with system and search), the debugger and its batch, the class, program and unit-test runs, background runs; on stdio the leftover-session list and logoff; on Streamable HTTP `SessionOpen`, `SessionClose` |
  * | `compactToolSetOf` | `mcp-abap-adt-compact`, `-compact-http` with `--set rw` | the compact readonly and modify halves, the compact debugger, background runs, `HandlerBatch`, `HandlerDebugBatch`; on stdio the leftover-session list and logoff; on Streamable HTTP `HandlerSession` |
- * | `compactReadOnlyToolSetOf` | `mcp-abap-adt-compact`, `-compact-http` with `--set ro`; `mcp-abap-adt-compact-ro`, `-compact-http-ro` | the compact readonly half, the compact debugger, the unit-test, class and program runs, background runs, `HandlerBatch`, `HandlerDebugBatch`; on stdio the leftover-session list and logoff; on Streamable HTTP `HandlerSession` |
+ * | `compactReadOnlyToolSetOf` | `mcp-abap-adt-compact`, `-compact-http` with `--set ro` | the compact readonly half, the compact debugger, the unit-test, class and program runs, background runs, `HandlerBatch`, `HandlerDebugBatch`; on stdio the leftover-session list and logoff; on Streamable HTTP `HandlerSession` |
  *
- * **The tiny sets** ({@link tinyToolSet}, {@link tinyReadOnlyToolSet} on
- * stdio; {@link tinyHttpToolSet}, {@link tinyHttpReadOnlyToolSet} on
- * Streamable HTTP) are core's and core-ro's sets under a fixed
- * model ceiling (`modelCeiling`): the model sees only the script-run and
- * resource tools — and on Streamable HTTP the long session — whatever allow
- * and deny say; scripts reach the set under allow / deny.
+ * **The profile `tiny`** (`--profile`, its default; {@link tinyProfileOptions})
+ * shows the model only the script-run, guide and resource tools of a set — and
+ * on Streamable HTTP the long session — whatever allow and deny say; scripts
+ * reach the set under allow / deny.
  *
  * **The leftover-session tools are stdio's**: the
  * runtime session files exist for stdio, where the process serves one user.
@@ -104,11 +102,11 @@ import {
 import type { RemovedParameter } from './config/authParameters';
 import {
   BINARIES,
-  type BinaryKind,
+  type BinaryFamily,
   binaryOf,
   expositionRemoved,
   type ServedTransport,
-  type TinyKind,
+  type ToolSetKind,
 } from './config/binaries';
 import type { ToolSetName } from './config/toolSetName';
 import { AbapGitHandlersGroup } from './handlers/groups/AbapGitHandlersGroup.js';
@@ -151,7 +149,6 @@ import { scriptEligible } from './scriptRuns/eligibility.js';
 import {
   accessBaseOf,
   isScriptRunTool,
-  SCRIPT_RUN_TOOL_NAMES,
   startsScriptRun,
 } from './scriptRuns/tools.js';
 import {
@@ -166,13 +163,12 @@ export { USE_PROFILE } from './access/profileSwitch';
 export {
   BINARIES,
   type Binary,
+  type BinaryFamily,
   type BinaryInventory,
-  type BinaryKind,
   binaryOf,
   expositionGoneWords,
   LOW_SET_GONE,
   type ServedTransport,
-  type TinyKind,
   type ToolSetKind,
 } from './config/binaries';
 export type { ToolSetName } from './config/toolSetName';
@@ -188,21 +184,8 @@ export {
  * which `--enable-data-tools` adds ({@link ServedTools}).
  */
 export interface ToolSet {
-  /** Which kind of binary serves this set. */
-  readonly kind: BinaryKind;
-  /**
-   * The model's tools by name, whatever allow, deny and script-only say: no
-   * list adds or removes one of them (`ToolAccessOptions.modelCeiling`). The
-   * launcher hands it to the server, and refuses a script-only list at its
-   * start. The tiny sets carry one; no other set does.
-   */
-  readonly modelCeiling?: ReadonlySet<string> | undefined;
-  /**
-   * The set this one is the profile `tiny` of (the tiny sets): the same
-   * groups with no ceiling. A launcher starts under `tiny` and lets the
-   * model switch within it.
-   */
-  readonly base?: ToolSet | undefined;
+  /** The family and the set: core's or compact's, `-ro` for the set `ro`. */
+  readonly kind: ToolSetKind;
   /**
    * Whether the set serves the background-run tools. The launcher hands the
    * server instance a background-run store only then; without one, a run
@@ -216,13 +199,6 @@ export interface ToolSet {
    * (`scriptRunOwner`).
    */
   readonly scriptRuns: boolean;
-  /** The TOOLS section of the `--help` of a binary serving `transport`. */
-  toolsHelp(transport: ServedTransport): string;
-  /**
-   * The removed `--exposition` (and YAML `exposition`) of a binary serving
-   * `transport`: any value stops the start, naming the binary to use instead.
-   */
-  expositionRemoved(transport: ServedTransport): RemovedParameter;
   /**
    * The groups of a binary serving `transport`, built against `context`, in
    * registration order: the leftover-session group on stdio only, the data
@@ -237,35 +213,28 @@ export interface ToolSet {
 
 /**
  * The two sets of a family (core's, compact's), `--set` choosing one: what
- * a launcher that takes `--set` and `--profile` is handed in place of one
- * {@link ToolSet}.
+ * a launcher is handed.
  */
 export interface ToolSets {
   readonly ro: ToolSet;
   readonly rw: ToolSet;
   /** The TOOLS section of the `--help` of a binary serving `transport`. */
   toolsHelp(transport: ServedTransport): string;
-  /** The removed `--exposition`, as {@link ToolSet.expositionRemoved}. */
+  /**
+   * The removed `--exposition` (and YAML `exposition`) of a binary serving
+   * `transport`: any value stops the start, naming the binary and the
+   * parameters to use instead.
+   */
   expositionRemoved(transport: ServedTransport): RemovedParameter;
 }
 
-/** Whether `served` is a family whose set and profile the start chooses. */
-export function isToolSets(served: ToolSet | ToolSets): served is ToolSets {
-  return 'rw' in served;
-}
+/** The family `set` is of. */
+const familyOf = (set: ToolSet): BinaryFamily =>
+  set.kind === 'compact' || set.kind === 'compact-ro' ? 'compact' : 'core';
 
 /** The set `set` is: what it may change on the system. */
 export function toolSetNameOf(set: ToolSet): ToolSetName {
-  switch (set.kind) {
-    case 'core-ro':
-    case 'compact-ro':
-    case 'tiny-ro':
-      return 'ro';
-    case 'core':
-    case 'compact':
-    case 'tiny':
-      return 'rw';
-  }
+  return set.kind === 'core-ro' || set.kind === 'compact-ro' ? 'ro' : 'rw';
 }
 
 /**
@@ -284,7 +253,7 @@ export interface ServedTools {
  * against a context with no connection yet, with what `served` adds, the
  * `denied` actions applied (`toolAccess(…).forModel`, as `withoutDenied`;
  * none by default). With a script-only list or a model ceiling
- * (`options`; its ceiling absent, the set's own `modelCeiling`), it carries the script
+ * (`options`), it carries the script
  * view beside the model's; without, none.
  * A group added to it later (`addHandlerGroup`) is taken through the same
  * decision, in each view.
@@ -297,8 +266,7 @@ export function registryOf(
   policy?: ToolActionPolicy,
   options?: ToolAccessOptions,
 ): CompositeHandlersRegistry {
-  const accessOptions = accessOptionsOf(toolSet, options);
-  const access = toolAccess(denied, policy, accessOptions);
+  const access = toolAccess(denied, policy, options);
   const groups = toolSet.groups(noConnectionContext(), transport, served);
   const filter = (groups: IHandlerGroup[]) => access.forModel(groups);
   const filterScript = (groups: IHandlerGroup[]) => access.forScripts(groups);
@@ -307,13 +275,10 @@ export function registryOf(
     // The decision's own predicate beside its filters: a server's provider
     // view answers per value from it.
     may: (caller, tool, value) => access.may(caller, tool, value),
-    ceiling: accessOptions?.modelCeiling !== undefined,
+    ceiling: options?.modelCeiling !== undefined,
     // The set's declared family: the compact kinds serve the compact
-    // names, every other kind (tiny included) the core ones.
-    setKind:
-      toolSet.kind === 'compact' || toolSet.kind === 'compact-ro'
-        ? 'compact'
-        : 'core',
+    // names, the others the core ones.
+    setKind: familyOf(toolSet),
     script: access.hasScriptView()
       ? {
           groups: filterScript(groups),
@@ -324,24 +289,10 @@ export function registryOf(
   });
 }
 
-/**
- * The access options a set is served under: an explicit ceiling replaces the
- * set's own, and an option with none (`{}`, `{ modelCeiling: undefined }`)
- * never erases it, so every caller of a ceiling-carrying set — launcher or
- * embedder — gets it.
- */
-function accessOptionsOf(
-  toolSet: ToolSet,
-  options: ToolAccessOptions | undefined,
-): ToolAccessOptions | undefined {
-  const modelCeiling = options?.modelCeiling ?? toolSet.modelCeiling;
-  return modelCeiling === undefined ? options : { ...options, modelCeiling };
-}
-
 /** What a Streamable HTTP binary of a set serves beside its stdio binary. */
 export interface StreamableHttpSurface {
   /** Which kind of binary serves the set. */
-  readonly kind: BinaryKind;
+  readonly kind: ToolSetKind;
   /** The set's binaries on each transport. */
   readonly binaries: {
     readonly stdio: string;
@@ -359,41 +310,37 @@ export interface StreamableHttpSurface {
   readonly stateHandleWords: string;
 }
 
-/**
- * The entries the model is offered of `toolSet` on `transport`: its groups,
- * under its model ceiling when it carries one.
- */
-const modelEntries = (
+/** The entries of `toolSet` on `transport`. */
+const entriesServed = (
   toolSet: ToolSet,
   transport: ServedTransport,
   served: ServedTools,
 ): HandlerEntry[] =>
-  toolAccess([], {}, { modelCeiling: toolSet.modelCeiling })
-    .forModel(toolSet.groups(noConnectionContext(), transport, served))
+  toolSet
+    .groups(noConnectionContext(), transport, served)
     .flatMap((group) => group.getHandlers());
 
 /**
  * The Streamable HTTP surface of `toolSet`, from the registration its server
- * uses: the set's groups on `http` against its groups on `stdio`, each under
- * the set's model ceiling, and the `state_handle` declaration the server adds
- * to every tool. What the tool pages render as their Streamable HTTP section.
+ * uses: the set's groups on `http` against its groups on `stdio`, and the
+ * `state_handle` declaration the server adds to every tool. What the tool pages render as their Streamable HTTP section.
  */
 export function streamableHttpSurface(
   toolSet: ToolSet,
   served: ServedTools,
 ): StreamableHttpSurface {
   const stdio = new Set(
-    modelEntries(toolSet, 'stdio', served).map(
+    entriesServed(toolSet, 'stdio', served).map(
       (entry) => entry.toolDefinition.name,
     ),
   );
-  const http = modelEntries(toolSet, 'http', served);
+  const http = entriesServed(toolSet, 'http', served);
   const httpNames = new Set(http.map((entry) => entry.toolDefinition.name));
   return {
     kind: toolSet.kind,
     binaries: {
-      stdio: BINARIES.stdio[toolSet.kind].bin,
-      http: BINARIES.http[toolSet.kind].bin,
+      stdio: BINARIES.stdio[familyOf(toolSet)].bin,
+      http: BINARIES.http[familyOf(toolSet)].bin,
     },
     sessionTools: http
       .filter((entry) => !stdio.has(entry.toolDefinition.name))
@@ -434,31 +381,10 @@ const leftoverLine = (
  * `npm i -g <pkg>`, then `<bin>`: how a help names another binary of
  * `transport`.
  */
-const install = (transport: ServedTransport, kind: BinaryKind): string => {
+const install = (transport: ServedTransport, kind: BinaryFamily): string => {
   const { bin, pkg } = binaryOf(transport, kind);
   return `npm i -g ${pkg}, then ${bin}`;
 };
-
-/** The TOOLS section: what this binary serves, and where the rest is. */
-function toolsSection(
-  transport: ServedTransport,
-  kind: BinaryKind,
-  served: readonly string[],
-  elsewhere: ReadonlyArray<readonly [string, BinaryKind]>,
-): string {
-  const { bin } = binaryOf(transport, kind);
-  return `
-TOOLS:
-  ${bin} serves one fixed tool set; the binary chooses it
-  (--exposition is gone in 19.0.0, and passing it stops the start), and one
-  flag adds the data tools:
-${served.map((line) => `    - ${line}`).join('\n')}
-
-${elsewhere.map(([what, other]) => `  ${what}: ${install(transport, other)}`).join('\n')}
-
-  For details: docs/user-guide/HANDLERS_MANAGEMENT.md
-`;
-}
 
 /**
  * The data-tools line of a set's TOOLS help: what they are and the flag that
@@ -475,10 +401,10 @@ const COMPACT_DATA_LINE = dataToolsLine('HandlerGetData');
  */
 function toolSetsSection(
   transport: ServedTransport,
-  kind: BinaryKind,
+  kind: BinaryFamily,
   ro: readonly string[],
   rw: readonly string[],
-  elsewhere: readonly [string, BinaryKind],
+  elsewhere: readonly [string, BinaryFamily],
 ): string {
   const { bin } = binaryOf(transport, kind);
   const listed = (lines: readonly string[]) =>
@@ -571,15 +497,6 @@ export const fullToolSet: ToolSet = {
   kind: 'core',
   backgroundRuns: true,
   scriptRuns: true,
-  toolsHelp: (transport) =>
-    toolsSection(transport, 'core', coreLines(transport), [
-      ['The readonly tools alone', 'core-ro'],
-      ['The compact tools (one per operation; the low set is gone)', 'compact'],
-    ]),
-  expositionRemoved: (transport) => expositionRemoved('core', transport),
-  // The writing groups first, so their names feed the readonly dedup; the
-  // background-run tools beside the run tools; every leftover-session tool
-  // on stdio.
   groups: (context, transport, served) => [
     ...expositionGroups(
       ['readonly', 'high', 'debug', ...(served.dataTools ? ['data'] : [])],
@@ -647,7 +564,7 @@ function coreReadGroups(
 
 /**
  * The object-oriented tool set of `mcp-abap-adt` and `mcp-abap-adt-http`
- * with `--set ro`, and of `mcp-abap-adt-ro` and `mcp-abap-adt-http-ro`: the
+ * with `--set ro`: the
  * reads (with system and search), the debugger, the class, program and
  * unit-test runs, profiling, and the background runs; on stdio the
  * leftover-session list and logoff. Nothing in it creates, changes, activates, deletes
@@ -659,12 +576,6 @@ export const fullReadOnlyToolSet: ToolSet = {
   kind: 'core-ro',
   backgroundRuns: true,
   scriptRuns: true,
-  toolsHelp: (transport) =>
-    toolsSection(transport, 'core-ro', coreReadOnlyLines(transport), [
-      ['The tools that change development objects', 'core'],
-      ['The compact tools that change no development object', 'compact-ro'],
-    ]),
-  expositionRemoved: (transport) => expositionRemoved('core', transport),
   groups: (context, transport, served) => {
     const debug = new DebugHandlersGroup(context);
     return [
@@ -697,146 +608,6 @@ export const coreToolSets: ToolSets = {
     ),
   expositionRemoved: (transport) => expositionRemoved('core', transport),
 };
-
-/**
- * The ceiling's tools the model of a tiny binary is served on `transport`, in
- * the ceiling's order: those `base`'s groups serve under it, and the
- * resource tools, which the launcher attaches beside the set.
- */
-function tinyModelTools(
-  base: ToolSet,
-  ceiling: ReadonlySet<string>,
-  transport: ServedTransport,
-): readonly string[] {
-  const served = new Set(
-    [
-      ...toolAccess([], {}, { modelCeiling: ceiling }).forModel(
-        base.groups(noConnectionContext(), transport, { dataTools: false }),
-      ),
-      new ResourceHandlersGroup(noConnectionContext()),
-    ].flatMap((group) =>
-      group.getHandlers().map((entry) => entry.toolDefinition.name),
-    ),
-  );
-  return [...ceiling].filter((name) => served.has(name));
-}
-
-/**
- * The TOOLS lines of a tiny binary: the model's tools (the ceiling's tools
- * the set serves, by kind: the script runs, the resources, and what the
- * ceiling adds beyond {@link SCRIPT_MODEL_CEILING} — the long session), and
- * what its scripts reach (`reach`, the set's tools).
- */
-function tinyLines(
-  base: ToolSet,
-  ceiling: ReadonlySet<string>,
-  transport: ServedTransport,
-  reach: string,
-): readonly string[] {
-  const model = tinyModelTools(base, ceiling, transport);
-  const runs = new Set(SCRIPT_RUN_TOOL_NAMES);
-  const named = (keep: (name: string) => boolean) =>
-    model.filter(keep).join(', ');
-  const session = named((name) => !SCRIPT_MODEL_CEILING.has(name));
-  return [
-    `the model's tools, fixed: the script runs (${named((name) => runs.has(name))}) and the resources (${named((name) => SCRIPT_MODEL_CEILING.has(name) && !runs.has(name))})${session === '' ? '' : `, and the long session (${session})`}; no allow or deny list adds or removes one`,
-    `scripts reach ${reach} under --deny-actions / --allow-actions / --default-action, as everywhere`,
-    DATA_LINE,
-  ];
-}
-
-/**
- * A tiny set: `base`'s groups, served to the model under `ceiling` alone
- * (the model's tools fixed, whatever the lists say), its scripts reaching
- * `base`'s tools under allow / deny.
- */
-function tinySetOf(
-  base: ToolSet,
-  kind: TinyKind,
-  ceiling: ReadonlySet<string>,
-  reach: string,
-  elsewhere: ReadonlyArray<readonly [string, BinaryKind]>,
-): ToolSet {
-  return {
-    kind,
-    backgroundRuns: base.backgroundRuns,
-    scriptRuns: base.scriptRuns,
-    modelCeiling: ceiling,
-    base,
-    toolsHelp: (transport) =>
-      toolsSection(
-        transport,
-        kind,
-        tinyLines(base, ceiling, transport, reach),
-        elsewhere,
-      ),
-    expositionRemoved: base.expositionRemoved,
-    groups: base.groups,
-  };
-}
-
-const TINY_REACH =
-  'the script-eligible tools of mcp-abap-adt: readonly (with system and search), high and the debugger — not the background-run tools';
-const TINY_RO_REACH =
-  'the script-eligible tools of mcp-abap-adt-ro: readonly (with system and search) and the debugger, not the background-run tools; the debugger and the class, program and unit-test runs; nothing that changes a development object';
-const TINY_ELSEWHERE: ReadonlyArray<readonly [string, BinaryKind]> = [
-  ['Every tool of the set to the model', 'core'],
-  ['The tiny binary that changes no development object', 'tiny-ro'],
-];
-const TINY_RO_ELSEWHERE: ReadonlyArray<readonly [string, BinaryKind]> = [
-  ['Every readonly tool to the model', 'core-ro'],
-  ['The tiny binary whose scripts also change development objects', 'tiny'],
-];
-
-/**
- * `mcp-abap-adt-tiny`'s set: {@link fullToolSet} under
- * `SCRIPT_MODEL_CEILING` — the model sees the script-run and resource tools
- * alone; scripts reach the core set.
- */
-export const tinyToolSet: ToolSet = tinySetOf(
-  fullToolSet,
-  'tiny',
-  SCRIPT_MODEL_CEILING,
-  TINY_REACH,
-  TINY_ELSEWHERE,
-);
-
-/**
- * `mcp-abap-adt-tiny-ro`'s set: {@link fullReadOnlyToolSet} under
- * `SCRIPT_MODEL_CEILING`; its scripts reach only the read-only set.
- */
-export const tinyReadOnlyToolSet: ToolSet = tinySetOf(
-  fullReadOnlyToolSet,
-  'tiny-ro',
-  SCRIPT_MODEL_CEILING,
-  TINY_RO_REACH,
-  TINY_RO_ELSEWHERE,
-);
-
-/**
- * `mcp-abap-adt-tiny-http`'s set: {@link fullToolSet} under
- * `SCRIPT_MODEL_CEILING_HTTP` — the script-run and resource tools and the
- * long session.
- */
-export const tinyHttpToolSet: ToolSet = tinySetOf(
-  fullToolSet,
-  'tiny',
-  SCRIPT_MODEL_CEILING_HTTP,
-  TINY_REACH,
-  TINY_ELSEWHERE,
-);
-
-/**
- * `mcp-abap-adt-tiny-http-ro`'s set: {@link fullReadOnlyToolSet} under
- * `SCRIPT_MODEL_CEILING_HTTP`.
- */
-export const tinyHttpReadOnlyToolSet: ToolSet = tinySetOf(
-  fullReadOnlyToolSet,
-  'tiny-ro',
-  SCRIPT_MODEL_CEILING_HTTP,
-  TINY_RO_REACH,
-  TINY_RO_ELSEWHERE,
-);
 
 /** The two halves of the compact facade, as their packages build them. */
 export interface CompactHalves {
@@ -920,12 +691,6 @@ export function compactToolSetOf(halves: Omit<CompactHalves, 'run'>): ToolSet {
     kind: 'compact',
     backgroundRuns: true,
     scriptRuns: true,
-    toolsHelp: (transport) =>
-      toolsSection(transport, 'compact', compactLines(transport), [
-        ['The compact tools that change no development object', 'compact-ro'],
-        ['The object-oriented tools (readonly, high, debug)', 'core'],
-      ]),
-    expositionRemoved: (transport) => expositionRemoved('compact', transport),
     groups: (context, transport, served) => [
       new CompactHandlersGroup(context, [
         halves.readOnly,
@@ -980,8 +745,8 @@ function compactReadGroups(
 }
 
 /**
- * The read-only compact tool set of `mcp-abap-adt-compact-ro` and
- * `-compact-http-ro`: the reads
+ * The compact tool set of `mcp-abap-adt-compact` and `-compact-http` with
+ * `--set ro`: the reads
  * (`compactReadOnlyEntries` of `@mcp-abap-adt/compact-readonly-entries`); on
  * stdio the leftover-session list and logoff; the background runs of its long reads;
  * the compact debugger and the runs (`compactRunEntries`). None of it changes
@@ -992,12 +757,6 @@ export function compactReadOnlyToolSetOf(half: CompactReadOnlyHalf): ToolSet {
     kind: 'compact-ro',
     backgroundRuns: true,
     scriptRuns: true,
-    toolsHelp: (transport) =>
-      toolsSection(transport, 'compact-ro', compactReadOnlyLines(transport), [
-        ['All compact tools', 'compact'],
-        ['The object-oriented readonly tools', 'core-ro'],
-      ]),
-    expositionRemoved: (transport) => expositionRemoved('compact', transport),
     groups: (context, transport, served) => [
       ...compactReadGroups(half, context, transport, served),
       ...(servesLeftoverSessions(transport)
@@ -1101,8 +860,8 @@ function servedToolCount(groups: readonly IHandlerGroup[]): number {
  * (it holds a resource store, which the server attaches outside the set's
  * groups), so an entry naming one of them matches something here; likewise
  * `guideTools`, the guide tools it adds from its providers.
- * `explicit`: the model ceiling, handed to `registryOf` and named on the
- * start line; its ceiling absent, the set's own `modelCeiling`.
+ * `options`: what the model is shown of the set, handed to `registryOf`; its
+ * ceiling is named on the start line.
  */
 export function restrictedStart(
   toolSet: ToolSet,
@@ -1110,10 +869,9 @@ export function restrictedStart(
   served: ServedTools,
   restrictions: AccessRestrictions = { deniedActions: [], lists: {} },
   resourceTools = false,
-  explicit?: ToolAccessOptions,
+  options?: ToolAccessOptions,
   guideTools = false,
 ): RestrictedStart {
-  const options = accessOptionsOf(toolSet, explicit);
   const access = toolAccess(restrictions.deniedActions, restrictions, options);
   const groups = [
     ...toolSet.groups(noConnectionContext(), transport, served),
@@ -1234,7 +992,7 @@ export interface SetViewHost {
 
 /**
  * The provider view of `toolSet` on `transport` before any restriction or
- * profile: what the set serves the model (under its own model ceiling) and
+ * profile: what the set serves the model and
  * a script (`scriptEligible`, where script runs are served), each tool
  * with its schema on the stated system kind, and the host's run bounds.
  * What a launcher derives the shipped tool profiles from (the guides'
@@ -1247,8 +1005,7 @@ export function setProviderView(
   served: ServedTools,
   host: SetViewHost,
 ): ProviderView {
-  const options = accessOptionsOf(toolSet, undefined);
-  const access = toolAccess([], {}, options);
+  const access = toolAccess([]);
   const systemKind = statedSystemKind(host.systemType);
   const groups = [
     ...toolSet.groups(noConnectionContext(), transport, served),
@@ -1277,16 +1034,13 @@ export function setProviderView(
     startsScriptRun(entry.toolDefinition.name),
   );
   return providerViewOf({
-    setKind:
-      toolSet.kind === 'compact' || toolSet.kind === 'compact-ro'
-        ? 'compact'
-        : 'core',
+    setKind: familyOf(toolSet),
     registered: {
       model: model.map(asViewTool),
       script: script.map(asViewTool),
     },
     may: (caller, tool, value) => access.may(caller, tool, value),
-    ceiling: options?.modelCeiling !== undefined,
+    ceiling: false,
     sessionKeys: runs ? host.sessionKeys : undefined,
     nestingDepth: runs ? host.nestingDepth : undefined,
     systemKind,
@@ -1318,11 +1072,7 @@ export function profileTools(
   profile: ToolAccessOptions,
   restrictions: AccessRestrictions = { deniedActions: [], lists: {} },
 ): ReadonlySet<string> {
-  const access = toolAccess(
-    restrictions.deniedActions,
-    restrictions,
-    accessOptionsOf(toolSet, profile),
-  );
+  const access = toolAccess(restrictions.deniedActions, restrictions, profile);
   const groups = [
     ...toolSet.groups(noConnectionContext(), transport, served),
     ...(beside.resourceTools

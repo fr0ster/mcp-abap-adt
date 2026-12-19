@@ -16,8 +16,9 @@ import {
   providerViewOf,
   type ViewTool,
 } from '@mcp-abap-adt/lib/embeddable';
-import { fullToolSet, tinyToolSet } from '@mcp-abap-adt/lib/tool-set';
+import { fullToolSet } from '@mcp-abap-adt/lib/tool-set';
 import { scriptLibraryProvider } from '../../../script-library/src/provider';
+import { tinyToolSet } from '../../../src/__tests__/helpers/tinySets';
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
 import { guidesProvider } from '../index';
 import { type Link, type Links, renderPage } from '../pages';

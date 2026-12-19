@@ -37,7 +37,8 @@ import type {
   IAuthorizationStrategy,
 } from '@mcp-abap-adt/interfaces-auth';
 import { readConfigFile } from '@mcp-abap-adt/lib/config';
-import { fullToolSet } from '@mcp-abap-adt/lib/tool-set';
+import { coreToolSets } from '@mcp-abap-adt/lib/tool-set';
+import { everyTool } from '../../../../src/__tests__/helpers/everyTool';
 import { AuthBrokerFactory, type LoginStrategyOptions } from '../auth';
 import { CORE_PARAMETERS, readCoreConfig } from '../config/coreParameters';
 import {
@@ -58,7 +59,7 @@ function present<T>(value: T | undefined): T {
 
 /** The launcher's options as `mcp-abap-adt` passes them. */
 const TEST_OPTIONS = {
-  toolSet: fullToolSet,
+  toolSet: coreToolSets,
   program: 'mcp-abap-adt',
   version: '0.0.0-test',
   packageName: '@mcp-abap-adt/core',
@@ -191,7 +192,7 @@ async function run(
   const processLike = Object.assign(new EventEmitter(), {
     stdin: new EventEmitter(),
   });
-  await launch(config, TEST_OPTIONS, {
+  await launch(everyTool(config), TEST_OPTIONS, {
     browserStrategy: browserStrategy ?? strategy.browserStrategy,
     stderr: (line) => stderr.push(line),
     exit: (code) => exits.push(code),
@@ -762,7 +763,7 @@ describe('factoryConfigFrom: the env file', () => {
     const file = path.join(root, 'conn.env');
     fs.writeFileSync(file, `${basicLines().join('\n')}\n`);
     const exits: number[] = [];
-    await launch({ envFilePath: file }, TEST_OPTIONS, {
+    await launch(everyTool({ envFilePath: file }), TEST_OPTIONS, {
       browserStrategy,
       stderr: () => {},
       exit: (code) => exits.push(code),

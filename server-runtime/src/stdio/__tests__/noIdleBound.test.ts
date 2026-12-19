@@ -14,8 +14,9 @@ import { format } from 'node:util';
 import { browserCallbackStrategy } from '@mcp-abap-adt/lib/auth';
 import { CompositeHandlersRegistry } from '@mcp-abap-adt/lib/handlers';
 import { NO_IDLE_BOUND, type StatePart } from '@mcp-abap-adt/lib/state';
-import { fullToolSet } from '@mcp-abap-adt/lib/tool-set';
+import { coreToolSets } from '@mcp-abap-adt/lib/tool-set';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { everyTool } from '../../../../src/__tests__/helpers/everyTool';
 import {
   getTimerCount,
   reset,
@@ -138,9 +139,9 @@ describe('stdio: the end of stdin ends the process', () => {
         // lists the tools of the stated system type's table.
         const config = readCoreConfig(['--system-type=onprem'], {}, null);
         await launch(
-          config,
+          everyTool(config),
           {
-            toolSet: fullToolSet,
+            toolSet: coreToolSets,
             program: 'mcp-abap-adt',
             version: '0.0.0-test',
             packageName: '@mcp-abap-adt/core',

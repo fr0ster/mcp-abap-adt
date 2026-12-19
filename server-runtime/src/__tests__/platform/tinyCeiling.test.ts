@@ -3,8 +3,7 @@
  * "Behaviour"): the model's `tools/list` is exactly the set's tools in
  * `SCRIPT_MODEL_CEILING` — plus `UseProfile`, and `SessionOpen` and
  * `SessionClose` on Streamable HTTP — and no allow / deny entry adds or removes one; scripts
- * see the set under the ordinary allow / deny decision; a script-only list
- * in any form stops the start; no set hints a run tool; core
+ * see the set under the ordinary allow / deny decision; no set hints a run tool; core
  * and core-ro, which carry no ceiling, are unchanged.
  *
  * Runs in `npm test`: stdio over an in-memory transport, Streamable HTTP on
@@ -22,12 +21,7 @@ import { after, afterEach, before, describe, it } from 'node:test';
 import {
   fullReadOnlyToolSet,
   fullToolSet,
-  streamableHttpSurface,
   type ToolSet,
-  tinyHttpReadOnlyToolSet,
-  tinyHttpToolSet,
-  tinyReadOnlyToolSet,
-  tinyToolSet,
 } from '@mcp-abap-adt/lib/tool-set';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
@@ -39,6 +33,13 @@ import {
   adtStandIn,
 } from '../../../../src/__tests__/helpers/adtStandIn';
 import { clientTransport } from '../../../../src/__tests__/helpers/clientTransport';
+import {
+  startOfSet,
+  tinyHttpReadOnlyToolSet,
+  tinyHttpToolSet,
+  tinyReadOnlyToolSet,
+  tinyToolSet,
+} from '../../../../src/__tests__/helpers/tinySets';
 import { readHttpConfig } from '../../http/config/httpParameters';
 import { main as httpMain, launch as launchHttp } from '../../http/launcher';
 import { readCoreConfig } from '../../stdio/config/coreParameters';
@@ -146,12 +147,12 @@ async function stdioClient(
   const stderr: string[] = [];
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   await launchStdio(
-    readCoreConfig([...argv], process.env, null, toolSet),
+    readCoreConfig([...startOfSet(toolSet).argv, ...argv], process.env, null),
     {
-      toolSet,
-      program: 'mcp-abap-adt-tiny',
+      toolSet: startOfSet(toolSet).toolSet,
+      program: 'mcp-abap-adt',
       version: '0.0.0',
-      packageName: '@mcp-abap-adt/tiny',
+      packageName: '@mcp-abap-adt/core',
     },
     {
       browserStrategy: () => {
@@ -217,16 +218,15 @@ async function httpServed(
   const exits: number[] = [];
   const server = await launchHttp(
     readHttpConfig(
-      ['--host=127.0.0.1', '--port=0', ...argv],
+      ['--host=127.0.0.1', '--port=0', ...startOfSet(toolSet).argv, ...argv],
       process.env,
       null,
-      toolSet,
     ),
     {
-      toolSet,
-      program: 'mcp-abap-adt-tiny-http',
+      toolSet: startOfSet(toolSet).toolSet,
+      program: 'mcp-abap-adt-http',
       version: '0.0.0',
-      packageName: '@mcp-abap-adt/tiny-http',
+      packageName: '@mcp-abap-adt/http',
     },
     {
       stderr: () => {},
@@ -400,21 +400,6 @@ describe('tiny over Streamable HTTP: the ceiling and the long session', () => {
       await served.close();
     }
   });
-
-  it('streamableHttpSurface of tiny-http: the long session, nothing stdio-only', () => {
-    const surface = streamableHttpSurface(tinyHttpToolSet, {
-      dataTools: false,
-    });
-    assert.deepEqual(
-      surface.sessionTools.map((tool) => tool.name),
-      ['SessionOpen', 'SessionClose'],
-    );
-    assert.deepEqual(surface.stdioOnly, []);
-    assert.deepEqual(surface.binaries, {
-      stdio: 'mcp-abap-adt-tiny',
-      http: 'mcp-abap-adt-tiny-http',
-    });
-  });
 });
 
 describe('tiny-http: scripts see the set under allow / deny', {
@@ -541,145 +526,6 @@ describe('core and core-ro carry no ceiling: unchanged', () => {
       await served.close();
     }
   });
-});
-
-/** The edges of a `main`: what it wrote and how it exited. */
-function edges(argv: string[]) {
-  const stderr: string[] = [];
-  const exits: number[] = [];
-  return {
-    stderr,
-    exits,
-    edges: {
-      argv,
-      stdout: () => {},
-      stderr: (line: string) => stderr.push(line),
-      exit: (code: number) => exits.push(code),
-      processLike: processLike(),
-    },
-  };
-}
-
-/**
- * The diagnostic a script-only list gets on tiny, naming the form it was
- * given in (a config file's refusal lists it under the file).
- */
-const refusedFor = (form: string) => (line: string) =>
-  line.startsWith('[MCP] ') &&
-  line.includes(
-    `${form}: the model sees only the script and resource tools of this binary, so a script-only list has no meaning here`,
-  );
-
-const MAINS = [
-  [
-    'stdio',
-    (argv: string[], e: ReturnType<typeof edges>['edges']) =>
-      stdioMain(
-        {
-          toolSet: tinyToolSet,
-          program: 'mcp-abap-adt-tiny',
-          version: '0.0.0',
-          packageName: '@mcp-abap-adt/tiny',
-        },
-        { ...e, argv },
-      ),
-  ],
-  [
-    'Streamable HTTP',
-    (argv: string[], e: ReturnType<typeof edges>['edges']) =>
-      httpMain(
-        {
-          toolSet: tinyHttpToolSet,
-          program: 'mcp-abap-adt-tiny-http',
-          version: '0.0.0',
-          packageName: '@mcp-abap-adt/tiny-http',
-        },
-        { ...e, argv: ['--host=127.0.0.1', '--port=0', ...argv] },
-      ),
-  ],
-] as const;
-
-describe('tiny: a script-only list stops the start', () => {
-  let dir = '';
-  before(async () => {
-    dir = await mkdtemp(join(tmpdir(), 'tiny-ceiling-'));
-  });
-  after(async () => {
-    await rm(dir, { recursive: true, force: true });
-  });
-
-  for (const [transport, run] of MAINS) {
-    const FORMS: ReadonlyArray<
-      readonly [string, () => Promise<string[]>, NodeJS.ProcessEnv, string]
-    > = [
-      [
-        'CLI',
-        async () => ['--script-only-actions=GetClass'],
-        {},
-        '--script-only-actions',
-      ],
-      [
-        'environment',
-        async () => [],
-        { MCP_SCRIPT_ONLY_ACTIONS: 'GetClass' },
-        'MCP_SCRIPT_ONLY_ACTIONS',
-      ],
-      [
-        'YAML',
-        async () => {
-          const file = join(dir, `${transport}-list.yaml`);
-          await writeFile(
-            file,
-            'restrictions:\n  script-only-actions:\n    - GetClass\n',
-          );
-          return [`--conf=${file}`];
-        },
-        {},
-        'restrictions.script-only-actions (config file)',
-      ],
-      [
-        'YAML []',
-        async () => {
-          const file = join(dir, `${transport}-empty.yaml`);
-          await writeFile(file, 'restrictions:\n  script-only-actions: []\n');
-          return [`--conf=${file}`];
-        },
-        {},
-        'restrictions.script-only-actions (config file)',
-      ],
-    ];
-    for (const [form, argvOf, env, named] of FORMS) {
-      it(`${transport}, ${form}: exit 1 with the diagnostic`, async () => {
-        cleanEnv(env);
-        const argv = await argvOf();
-        const e = edges(argv);
-        await run(argv, e.edges);
-        assert.deepEqual(e.exits, [1]);
-        assert.ok(e.stderr.some(refusedFor(named)), e.stderr.join('\n'));
-      });
-    }
-
-    it(`${transport}: --help does not offer --script-only-actions`, async () => {
-      cleanEnv();
-      const e = edges(['--help']);
-      await run(['--help'], e.edges);
-      assert.deepEqual(e.exits, [0]);
-      const help = e.stderr.join('\n');
-      assert.ok(help.includes('--deny-actions'));
-      assert.equal(help.includes('script-only'), false);
-    });
-
-    it(`${transport}: the --conf template does not offer it`, async () => {
-      cleanEnv();
-      const file = join(dir, `${transport}-template.yaml`);
-      const e = edges([`--conf=${file}`]);
-      await run([`--conf=${file}`], e.edges);
-      assert.deepEqual(e.exits, [0]);
-      const template = await readFile(file, 'utf8');
-      assert.ok(template.includes('deny-actions'));
-      assert.equal(template.includes('script-only'), false);
-    });
-  }
 });
 
 describe('tiny-ro over stdio: scripts see the read-only set', {

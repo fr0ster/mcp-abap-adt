@@ -40,6 +40,7 @@ import {
   killedProcessSession,
   runtimeFiles,
 } from '../../../../src/__tests__/helpers/leftoverSession';
+import { startOfSet } from '../../../../src/__tests__/helpers/tinySets';
 import {
   latch,
   resetProcessLatchForTests,
@@ -156,7 +157,8 @@ async function start(
       ? []
       : [`--system-type=${options.kind ?? 'onprem'}`]),
   ];
-  const config = readCoreConfig(args, process.env, null);
+  const { toolSet, argv } = startOfSet(options.toolSet ?? fullToolSet);
+  const config = readCoreConfig([...args, ...argv], process.env, null);
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   let opened = 0;
   const open = serverSide.start.bind(serverSide);
@@ -178,7 +180,7 @@ async function start(
   const launched = launch(
     config,
     {
-      toolSet: options.toolSet ?? fullToolSet,
+      toolSet,
       program: 'mcp-abap-adt',
       version: '0.0.0-test',
       packageName: '@mcp-abap-adt/core',
@@ -736,7 +738,7 @@ for (const [_case, answer] of [
 
 for (const [_bin, toolSet] of [
   ['mcp-abap-adt', fullToolSet],
-  ['mcp-abap-adt-ro', fullReadOnlyToolSet],
+  ['mcp-abap-adt --set ro', fullReadOnlyToolSet],
 ] satisfies ReadonlyArray<[string, ToolSet]>) {
   it(
     format(

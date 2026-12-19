@@ -2,8 +2,8 @@
  * Full and compact behave alike on every transport: the tool set is the only input of a launcher that differs.
  *
  * One parametrised suite runs the same scenario on stdio and Streamable HTTP,
- * each through two of the four `main`s — the full one as its bin calls
- * it (`fullToolSet`), the compact one through its own package's launcher
+ * each through both `main`s — the full one as its bin calls
+ * it (`coreToolSets`), the compact one through its own package's launcher
  * (`compact`, `compact-http`) — and asserts that everything
  * observed is equal except the tool list:
  *
@@ -54,33 +54,16 @@ import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
 import { load } from 'js-yaml';
 import * as compactStdio from '../../../compact/src/launcher';
 import * as compactHttp from '../../../compact-http/src/launcher';
-import * as compactHttpRo from '../../../compact-http-ro/src/launcher';
-import * as compactRo from '../../../compact-ro/src/launcher';
-import * as coreRo from '../../../core-ro/src/launcher';
 import { HTTP_PACKAGE, HTTP_VERSION } from '../../../http/src/httpVersion';
-import * as httpRo from '../../../http-ro/src/launcher';
 import { CORE_PACKAGE, CORE_VERSION } from '../../../server/src/coreVersion';
 import { main as httpMain } from '../../../server-runtime/src/http/launcher';
-import {
-  launcherSet,
-  launcherStart,
-} from '../../../server-runtime/src/profiles';
 import { main as coreMain } from '../../../server-runtime/src/stdio/launcher';
-import * as tiny from '../../../tiny/src/launcher';
-import * as tinyHttp from '../../../tiny-http/src/launcher';
-import * as tinyHttpRo from '../../../tiny-http-ro/src/launcher';
-import * as tinyRo from '../../../tiny-ro/src/launcher';
 import { activeTools, resetProcessLatchForTests } from '../../lib/activeTools';
 import {
   CREDENTIALS_REQUIRED_WORDS,
   DESTINATIONS_ONLY_STDIO_WORDS,
 } from '../../lib/httpTransport';
-import {
-  coreToolSets,
-  fullToolSet,
-  type ToolSet,
-  type ToolSets,
-} from '../../lib/toolSet';
+import { BINARIES, coreToolSets, type ToolSets } from '../../lib/toolSet';
 import {
   type AdtStandIn,
   adtStandIn,
@@ -110,88 +93,78 @@ interface Edges {
 interface Launcher {
   /** The binary's `main`, given the edges. */
   main: (edges: Edges) => Promise<unknown>;
-  toolSet: ToolSet;
-  /** The family of a binary that takes `--set` and `--profile`; absent, the binary is fixed to `toolSet`. */
-  sets?: ToolSets;
+  /** The family the binary serves, and the set its start chooses. */
+  sets: ToolSets;
+  set: 'ro' | 'rw';
   program: string;
 }
 
-/** A start of a family's binary that serves every tool of its set `rw`. */
-const everyTool = (edges: Edges): Edges => ({
-  ...edges,
-  argv: ['--set=rw', '--profile=full', ...edges.argv],
+/** `main` started with its set `set` whole. */
+const whole =
+  (main: (edges: Edges) => Promise<unknown>, set: 'ro' | 'rw') =>
+  (edges: Edges): Promise<unknown> =>
+    main({ ...edges, argv: [`--set=${set}`, '--profile=full', ...edges.argv] });
+
+/** A binary's two starts under `--profile full`: `--set rw`, and `--set ro`. */
+const startsOf = (
+  program: string,
+  sets: ToolSets,
+  main: (edges: Edges) => Promise<unknown>,
+): { rw: Launcher; ro: Launcher } => ({
+  rw: { main: whole(main, 'rw'), sets, set: 'rw', program },
+  ro: { main: whole(main, 'ro'), sets, set: 'ro', program },
 });
 
-/**
- * The eight launchers: the full ones as their bins call them, the
- * others through their own packages.
- */
+const CORE = {
+  stdio: startsOf('mcp-abap-adt', coreToolSets, (edges) =>
+    coreMain(
+      {
+        toolSet: coreToolSets,
+        program: 'mcp-abap-adt',
+        version: CORE_VERSION,
+        packageName: CORE_PACKAGE,
+      },
+      edges,
+    ),
+  ),
+  http: startsOf('mcp-abap-adt-http', coreToolSets, (edges) =>
+    httpMain(
+      {
+        toolSet: coreToolSets,
+        program: 'mcp-abap-adt-http',
+        version: HTTP_VERSION,
+        packageName: HTTP_PACKAGE,
+      },
+      edges,
+    ),
+  ),
+};
+const COMPACT = {
+  stdio: startsOf(
+    'mcp-abap-adt-compact',
+    compactStdio.compactToolSets,
+    (edges) => compactStdio.main(edges),
+  ),
+  http: startsOf(
+    'mcp-abap-adt-compact-http',
+    compactHttp.compactToolSets,
+    (edges) => compactHttp.main(edges),
+  ),
+};
+
+/** The eight starts: each binary with each of its sets. */
 const LAUNCHERS: Record<TransportName, Record<SetName, Launcher>> = {
   stdio: {
-    full: {
-      main: (edges) =>
-        coreMain(
-          {
-            toolSet: coreToolSets,
-            program: 'mcp-abap-adt',
-            version: CORE_VERSION,
-            packageName: CORE_PACKAGE,
-          },
-          everyTool(edges),
-        ),
-      toolSet: fullToolSet,
-      sets: coreToolSets,
-      program: 'mcp-abap-adt',
-    },
-    'full-ro': {
-      main: (edges) => coreRo.main(edges),
-      toolSet: coreRo.readOnlyToolSet,
-      program: 'mcp-abap-adt-ro',
-    },
-    compact: {
-      main: (edges) => compactStdio.main(everyTool(edges)),
-      toolSet: compactStdio.compactToolSet,
-      sets: compactStdio.compactToolSets,
-      program: 'mcp-abap-adt-compact',
-    },
-    'compact-ro': {
-      main: (edges) => compactRo.main(edges),
-      toolSet: compactRo.readOnlyToolSet,
-      program: 'mcp-abap-adt-compact-ro',
-    },
+    full: CORE.stdio.rw,
+    'full-ro': CORE.stdio.ro,
+    compact: COMPACT.stdio.rw,
+    'compact-ro': COMPACT.stdio.ro,
   },
   http: {
-    full: {
-      main: (edges) =>
-        httpMain(
-          {
-            toolSet: coreToolSets,
-            program: 'mcp-abap-adt-http',
-            version: HTTP_VERSION,
-            packageName: HTTP_PACKAGE,
-          },
-          everyTool(edges),
-        ),
-      toolSet: fullToolSet,
-      sets: coreToolSets,
-      program: 'mcp-abap-adt-http',
-    },
-    'full-ro': {
-      main: (edges) => httpRo.main(edges),
-      toolSet: httpRo.readOnlyToolSet,
-      program: 'mcp-abap-adt-http-ro',
-    },
-    compact: {
-      main: (edges) => compactHttp.main(everyTool(edges)),
-      toolSet: compactHttp.compactToolSet,
-      sets: compactHttp.compactToolSets,
-      program: 'mcp-abap-adt-compact-http',
-    },
-    'compact-ro': {
-      main: (edges) => compactHttpRo.main(edges),
-      toolSet: compactHttpRo.readOnlyToolSet,
-      program: 'mcp-abap-adt-compact-http-ro',
-    },
+    full: CORE.http.rw,
+    'full-ro': CORE.http.ro,
+    compact: COMPACT.http.rw,
+    'compact-ro': COMPACT.http.ro,
   },
 };
 
@@ -380,21 +353,6 @@ function announcedPort(): number {
 }
 
 /**
- * `help` without the rows of `--set` and `--profile`, which only a family's
- * binary has: the lines from theirs to the next option's.
- */
-function withoutChoice(help: string): string {
-  const lines = help.split('\n');
-  const from = lines.findIndex((line) => line.trimStart().startsWith('--set='));
-  if (from === -1) return help;
-  const to = lines.findIndex((line) =>
-    line.trimStart().startsWith('--read-only-hint-actions'),
-  );
-  assert.ok(to > from, 'the rows of --set and --profile');
-  return [...lines.slice(0, from), ...lines.slice(to)].join('\n');
-}
-
-/**
  * The help, with what is the binary's own — its name and its TOOLS section —
  * set aside.
  */
@@ -404,8 +362,9 @@ async function helpOf(
 ): Promise<string> {
   const { stderr, exits } = await run(launcher, ['--help']);
   assert.deepStrictEqual(exits, [0]);
-  return withoutChoice(stderr.join('\n'))
-    .split((launcher.sets ?? launcher.toolSet).toolsHelp(transportName))
+  return stderr
+    .join('\n')
+    .split(launcher.sets.toolsHelp(transportName))
     .join('<tools section>')
     .split(`USAGE:\n  ${launcher.program} [options]`)
     .join('USAGE:\n  <program> [options]')
@@ -422,10 +381,7 @@ async function templateOf(
   const values = load(fs.readFileSync(file, 'utf8')) as Record<string, unknown>;
   fs.rmSync(file);
   assert.equal(values.exposition, undefined);
-  // A family's alone.
-  assert.equal('set' in values, launcher.sets !== undefined);
-  delete values.set;
-  delete values.profile;
+  assert.ok('set' in values && 'profile' in values);
   return { exits, values };
 }
 
@@ -676,47 +632,16 @@ async function serveHttp(launcher: Launcher, set: SetName) {
   };
 }
 
-/**
- * The tools a launcher serves beside its registry's, derived as the
- * launchers derive them (`launcherStart`, as `stdio/launcher.ts` and
- * `http/launcher.ts` call it: the set, its transport, no restriction, no
- * start profile): `UseProfile` where the switch offers any profile.
- */
-function launcherAdditions(
-  launcher: Launcher,
-  transportName: TransportName,
-): string[] {
-  const start = launcherStart(
-    {},
-    launcher.toolSet,
-    launcherSet(launcher.toolSet, undefined),
-    transportName,
-    { dataTools: false },
-    {
-      resourceTools: true,
-      scriptRuns: true,
-      sessionKeys: 16,
-      nestingDepth: 1,
-      systemType: 'onprem',
-    },
-    undefined,
-  );
-  assert.ok(!('refusal' in start));
-  return start.profileSwitch === undefined ? [] : ['UseProfile'];
-}
-
 async function observe(transportName: TransportName, set: SetName) {
   const launcher = LAUNCHERS[transportName][set];
   const served =
     transportName === 'stdio'
       ? await serveStdio(launcher, set)
       : await serveHttp(launcher, set);
-  // The registry's tools: the tools the launcher adds beside them are
-  // checked, then left out, so the counts below are the registry's.
-  const added = launcherAdditions(launcher, transportName);
-  for (const name of added) assert.ok(served.tools.includes(name), name);
+  // Under `full` the launcher adds no tool beside the registry's.
+  assert.ok(!served.tools.includes('UseProfile'));
   return {
-    tools: served.tools.filter((name) => !added.includes(name)),
+    tools: served.tools,
     observed: {
       help: await helpOf(launcher, transportName),
       template: await templateOf(launcher),
@@ -758,7 +683,7 @@ for (const transportName of [
   'http',
 ] satisfies ReadonlyArray<TransportName>) {
   describe(
-    format('%s: the four binaries differ only in their tools', transportName),
+    format('%s: the four starts differ only in their tools', transportName),
     () => {
       it('observes the same behaviour through the four launchers', async () => {
         const full = await observe(transportName, 'full');
@@ -1090,25 +1015,16 @@ const BINARIES_OF: Record<
   Record<SetName, { bin: string; pkg: string }>
 > = {
   stdio: {
-    full: { bin: 'mcp-abap-adt', pkg: '@mcp-abap-adt/core' },
-    'full-ro': { bin: 'mcp-abap-adt-ro', pkg: '@mcp-abap-adt/core-ro' },
-    compact: { bin: 'mcp-abap-adt-compact', pkg: '@mcp-abap-adt/compact' },
-    'compact-ro': {
-      bin: 'mcp-abap-adt-compact-ro',
-      pkg: '@mcp-abap-adt/compact-ro',
-    },
+    full: BINARIES.stdio.core,
+    'full-ro': BINARIES.stdio.core,
+    compact: BINARIES.stdio.compact,
+    'compact-ro': BINARIES.stdio.compact,
   },
   http: {
-    full: { bin: 'mcp-abap-adt-http', pkg: '@mcp-abap-adt/http' },
-    'full-ro': { bin: 'mcp-abap-adt-http-ro', pkg: '@mcp-abap-adt/http-ro' },
-    compact: {
-      bin: 'mcp-abap-adt-compact-http',
-      pkg: '@mcp-abap-adt/compact-http',
-    },
-    'compact-ro': {
-      bin: 'mcp-abap-adt-compact-http-ro',
-      pkg: '@mcp-abap-adt/compact-http-ro',
-    },
+    full: BINARIES.http.core,
+    'full-ro': BINARIES.http.core,
+    compact: BINARIES.http.compact,
+    'compact-ro': BINARIES.http.compact,
   },
 };
 
@@ -1117,7 +1033,7 @@ const GONE =
 
 /**
  * The binary fixes the tool set: `--exposition` and the config file's
- * `exposition` stop each of the eight binaries with the sentence of the
+ * `exposition` stop each of the eight starts with the sentence of the
  * word, naming the binary of its own transport — through the binary, not
  * only the table.
  */
@@ -1210,19 +1126,12 @@ for (const transportName of [
           const help = (await run(launcher, ['--help'])).stderr.join('\n');
           assert.ok(
             help.includes(
-              `\nTOOLS:\n  ${b[set].bin} serves one ${launcher.sets === undefined ? 'fixed tool set' : 'set of tools, chosen by --set'}`,
+              `\nTOOLS:\n  ${b[set].bin} serves one set of tools, chosen by --set`,
             ),
           );
           assert.ok(!help.includes('--exposition='));
-          // A -ro binary names its family's; a family's, the other family's.
-          const pair: SetName =
-            set === 'full'
-              ? 'compact'
-              : set === 'full-ro'
-                ? 'full'
-                : set === 'compact'
-                  ? 'full'
-                  : 'compact';
+          // A binary names the other family's.
+          const pair: SetName = familyOf(set) === 'full' ? 'compact' : 'full';
           assert.ok(
             help.includes(`npm i -g ${b[pair].pkg}, then ${b[pair].bin}\n`),
           );
@@ -1238,110 +1147,9 @@ for (const transportName of [
   );
 }
 
-type TinySet = 'tiny' | 'tiny-ro';
-
 /**
- * The four tiny launchers, through their own packages: two per transport.
- */
-const TINY_LAUNCHERS: Record<
-  TransportName,
-  Record<TinySet, Launcher & { pkg: string }>
-> = {
-  stdio: {
-    tiny: {
-      main: (edges) => tiny.main(edges),
-      toolSet: tiny.toolSet,
-      program: 'mcp-abap-adt-tiny',
-      pkg: '@mcp-abap-adt/tiny',
-    },
-    'tiny-ro': {
-      main: (edges) => tinyRo.main(edges),
-      toolSet: tinyRo.toolSet,
-      program: 'mcp-abap-adt-tiny-ro',
-      pkg: '@mcp-abap-adt/tiny-ro',
-    },
-  },
-  http: {
-    tiny: {
-      main: (edges) => tinyHttp.main(edges),
-      toolSet: tinyHttp.toolSet,
-      program: 'mcp-abap-adt-tiny-http',
-      pkg: '@mcp-abap-adt/tiny-http',
-    },
-    'tiny-ro': {
-      main: (edges) => tinyHttpRo.main(edges),
-      toolSet: tinyHttpRo.toolSet,
-      program: 'mcp-abap-adt-tiny-http-ro',
-      pkg: '@mcp-abap-adt/tiny-http-ro',
-    },
-  },
-};
-
-/**
- * A tiny binary's help names its own tools, the other tiny binary and the
- * set's own binary of its transport, and no binary of another transport;
- * `--exposition` stops it with the sentence the other binaries of its
- * transport say.
- */
-for (const transportName of [
-  'stdio',
-  'http',
-] satisfies ReadonlyArray<TransportName>) {
-  describe(
-    format(
-      '%s: each tiny binary’s help names its own tools and binaries of its transport alone',
-      transportName,
-    ),
-    () => {
-      const b = BINARIES_OF[transportName];
-      const tinies = TINY_LAUNCHERS[transportName];
-      const named = (set: SetName) => `\`${b[set].bin}\` (\`${b[set].pkg}\`)`;
-
-      for (const set of ['tiny', 'tiny-ro'] satisfies ReadonlyArray<TinySet>) {
-        it(format('%s', set), async () => {
-          const launcher = tinies[set];
-          const help = (await run(launcher, ['--help'])).stderr.join('\n');
-          assert.ok(
-            help.includes(
-              `\nTOOLS:\n  ${launcher.program} serves one fixed tool set`,
-            ),
-          );
-          assert.ok(!help.includes('--exposition='));
-          const pair = tinies[set === 'tiny' ? 'tiny-ro' : 'tiny'];
-          assert.ok(
-            help.includes(`npm i -g ${pair.pkg}, then ${pair.program}\n`),
-          );
-          const own = b[set === 'tiny' ? 'full' : 'full-ro'];
-          assert.ok(help.includes(`npm i -g ${own.pkg}, then ${own.bin}\n`));
-          for (const other of ['stdio', 'http'] as const) {
-            if (other === transportName) continue;
-            for (const binary of Object.values(BINARIES_OF[other])) {
-              assert.ok(!help.includes(`npm i -g ${binary.pkg},`));
-            }
-          }
-          const otherTinies =
-            TINY_LAUNCHERS[transportName === 'stdio' ? 'http' : 'stdio'];
-          for (const binary of Object.values(otherTinies)) {
-            assert.ok(!help.includes(`npm i -g ${binary.pkg},`));
-          }
-          assert.deepStrictEqual(
-            await refusalOf(launcher, ['--exposition=readonly']),
-            {
-              stderr: [
-                `[MCP] --exposition ${GONE}; the readonly tools (with system and search), beside the runs and the debugger, are served by ${named('full')} with --profile full`,
-              ],
-              exits: [1],
-            },
-          );
-        });
-      }
-    },
-  );
-}
-
-/**
- * Running code is in both sets (the owner, 2026-12-19): a `-ro` binary's run
- * tool offers `background` and starts a run, as the write binary's does. On each
+ * Running code is in both sets (the owner, 2026-12-19): the run tool of `ro`
+ * offers `background` and starts a run, as that of `rw` does. On each
  * transport, through the binary. On Streamable HTTP a background run is
  * state of a long session (spec §1.2): the calls run inside one opened
  * first (`SessionOpen`); without one, `background: true` is refused

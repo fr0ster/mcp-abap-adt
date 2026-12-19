@@ -56,7 +56,8 @@ import type {
   IAuthorizationStrategy,
 } from '@mcp-abap-adt/interfaces-auth';
 import { readConfigFile } from '@mcp-abap-adt/lib/config';
-import { fullToolSet } from '@mcp-abap-adt/lib/tool-set';
+import { coreToolSets } from '@mcp-abap-adt/lib/tool-set';
+import { everyTool } from '../../../../../src/__tests__/helpers/everyTool';
 import type { LoginStrategyOptions } from '../../auth';
 import { CORE_PARAMETERS, readCoreConfig } from '../../config/coreParameters';
 import { launch } from '../../launcher.js';
@@ -64,7 +65,7 @@ import { StdioServer } from '../../StdioServer.js';
 
 const REDIRECT = 'http://localhost:61001/callback';
 const TEST_OPTIONS = {
-  toolSet: fullToolSet,
+  toolSet: coreToolSets,
   program: 'mcp-abap-adt',
   version: '0.0.0-test',
   packageName: '@mcp-abap-adt/core',
@@ -101,7 +102,7 @@ async function main(): Promise<void> {
   );
   const stderr: string[] = [];
   const exits: number[] = [];
-  await launch(config, TEST_OPTIONS, {
+  await launch(everyTool(config), TEST_OPTIONS, {
     browserStrategy:
       mode === 'login' ? browserCallbackStrategy : recordingStrategy(),
     stderr: (line) => stderr.push(line),

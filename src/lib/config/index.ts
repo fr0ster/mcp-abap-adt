@@ -31,14 +31,10 @@ export {
   ALLOWED_PACKAGES_ROW,
   ALLOWED_REQUESTS_ROW,
   ALLOWED_TABLES_ROW,
-  accessRestrictionRows,
-  accessRestrictionsRemoved,
   DEFAULT_ACTION_ROW,
   DENIED_TABLES_ROW,
   DENY_ACTIONS_ROW,
   readAccessRestrictions,
-  SCRIPT_ONLY_UNDER_CEILING,
-  SCRIPT_ONLY_UNDER_CEILING_WORDS,
 } from './accessRestrictions.js';
 export {
   BATCH_KEEP_RAW_PARTS_CLI,
@@ -164,15 +160,14 @@ export { readBatchKeepRawParts } from './batchKeepRawParts.js';
 export {
   BINARIES,
   type Binary,
+  type BinaryFamily,
   type BinaryInventory,
-  type BinaryKind,
   binaryOf,
   decidingWord,
   expositionGoneWords,
   expositionRemoved,
   LOW_SET_GONE,
   type ServedTransport,
-  type TinyKind,
   type ToolSetKind,
 } from './binaries.js';
 export type { HandlerSet, IServerConfig, TlsConfig } from './IServerConfig.js';
@@ -241,7 +236,6 @@ export {
 export { readStateIdleMinutes } from './stateIdleMinutes.js';
 export {
   DEFAULT_SET,
-  FIXED_PAIR,
   SET_CLI,
   SET_ENV,
   SET_NAMES,

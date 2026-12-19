@@ -31,8 +31,9 @@ import { launch as launchHttp } from '../../../../server-runtime/src/http/launch
 import { readCoreConfig } from '../../../../server-runtime/src/stdio/config/coreParameters';
 import { launch as launchStdio } from '../../../../server-runtime/src/stdio/launcher';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
-import { fullToolSet } from '../../../lib/toolSet';
+import { coreToolSets } from '../../../lib/toolSet';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
+import { everyTool } from '../../helpers/everyTool';
 
 const OPERATIONS = [
   'create',
@@ -114,9 +115,9 @@ async function stdioPrompts(flag: boolean): Promise<string[]> {
   const edges = processLike();
   mock.method(process.stderr, 'write', () => true);
   await launchStdio(
-    config,
+    everyTool(config),
     {
-      toolSet: fullToolSet,
+      toolSet: coreToolSets,
       program: 'mcp-abap-adt',
       version: '0.0.0-test',
       packageName: '@mcp-abap-adt/core',
@@ -161,9 +162,9 @@ async function httpPrompts(flag: boolean): Promise<string[]> {
   );
   const exits: number[] = [];
   const server = await launchHttp(
-    config,
+    everyTool(config),
     {
-      toolSet: fullToolSet,
+      toolSet: coreToolSets,
       program: 'mcp-abap-adt-http',
       version: '0.0.0-test',
       packageName: '@mcp-abap-adt/http',

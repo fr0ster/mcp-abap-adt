@@ -34,7 +34,7 @@ import { EMPTIED_INCLUDE_TYPES } from '../../../lib/compact/compactSchemas';
 import type { ServedTransport } from '../../../lib/config/binaries';
 import { abapPrompts } from '../../../lib/prompts/prompts';
 import { statedSystemKind } from '../../../lib/systemKind';
-import { BINARIES, type ToolSetKind } from '../../../lib/toolSet';
+import type { ToolSetKind } from '../../../lib/toolSet';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
 import { renderListedPrompts } from '../../helpers/fixtureRenderings';
 import {
@@ -54,8 +54,10 @@ import {
   listBinaryPrompts,
   type PromptListing,
   promptsOf,
+  startOf,
   toolSets,
 } from '../../helpers/servedTools';
+import { profileOf } from '../../helpers/tinySets';
 
 const FIXTURES = path.join(
   repositoryRoot(__dirname),
@@ -149,7 +151,7 @@ async function answeredBy(
     }
   }
   return {
-    listing: `${systemType} ${BINARIES[binary.transport][binary.kind].bin}`,
+    listing: `${systemType} ${startOf(binary.transport, toolSets[binary.transport][binary.kind])}`,
     systemType,
     transport: binary.transport,
     kind: binary.kind,
@@ -223,7 +225,7 @@ describe('the prompts each binary lists and answers (WRITE_LISTED_PROMPTS=1 rewr
         // A tiny binary's model sees no tool an operation prompt's steps
         // call, nor a tools prompt's; it sees RunScript, which the
         // catalog's scripts prompts run.
-        else if (toolSet.modelCeiling !== undefined) {
+        else if (profileOf(toolSet) !== undefined) {
           assert.ok(prompts.length > 0, `${systemType} ${bin}`);
           for (const { prompt } of prompts) {
             assert.ok(

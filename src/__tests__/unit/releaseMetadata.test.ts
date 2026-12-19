@@ -13,6 +13,12 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, it } from 'node:test';
 import { format } from 'node:util';
+import {
+  DEFAULT_PROFILE,
+  FULL_PROFILE,
+  PROFILE_ENV,
+} from '../../lib/config/profiles';
+import { DEFAULT_SET, SET_ENV, SET_NAMES } from '../../lib/config/toolSetName';
 import { repositoryRoot } from '../helpers/repoRoot';
 
 const root = repositoryRoot(__dirname);
@@ -33,20 +39,12 @@ const manifests = {
   'compact-readonly-entries': json('compact-readonly-entries/package.json'),
   'compact-modify': json('compact-modify/package.json'),
   'server-runtime': json('server-runtime/package.json'),
-  'core-ro': json('core-ro/package.json'),
-  'http-ro': json('http-ro/package.json'),
-  tiny: json('tiny/package.json'),
-  'tiny-ro': json('tiny-ro/package.json'),
-  'tiny-http': json('tiny-http/package.json'),
-  'tiny-http-ro': json('tiny-http-ro/package.json'),
-  'compact-ro': json('compact-ro/package.json'),
-  'compact-http-ro': json('compact-http-ro/package.json'),
 };
 const version: string = manifests.lib.version;
 const major = version.split('.')[0];
 
 describe('release metadata names the version npm will carry', () => {
-  it('the twenty-one packages are released together', () => {
+  it('the thirteen packages are released together', () => {
     for (const [name, manifest] of Object.entries(manifests)) {
       assert.equal(`${name} ${manifest.version}`, `${name} ${version}`);
     }
@@ -100,7 +98,7 @@ describe('release metadata names the version npm will carry', () => {
     assert.equal(peers, 11);
   });
 
-  // The runtime is a library of the twelve servers, not a server: it carries
+  // The runtime is a library of the four servers, not a server: it carries
   // no binary and has no MCP Registry entry of its own.
   it('server-runtime has no registry entry: no binary, no mcpName, no server*.json naming it', () => {
     const runtime = manifests['server-runtime'];
@@ -120,7 +118,7 @@ describe('release metadata names the version npm will carry', () => {
   // The MCP Registry: one entry per server package, published separately
   // (`mcp-publisher publish <file>`) — a different tool list or transport is
   // a different server. The entry names the package's transport: stdio for
-  // the six destination servers, Streamable HTTP for the six listeners,
+  // the two destination servers, Streamable HTTP for the two listeners,
   // which take their credentials from x-sap-* headers.
   const entries: Array<
     [
@@ -136,20 +134,8 @@ describe('release metadata names the version npm will carry', () => {
   > = [
     ['server.json', manifests.core, 'stdio'],
     ['server-compact.json', manifests.compact, 'stdio'],
-    ['server-ro.json', manifests['core-ro'], 'stdio'],
-    ['server-compact-ro.json', manifests['compact-ro'], 'stdio'],
-    ['server-tiny.json', manifests.tiny, 'stdio'],
-    ['server-tiny-ro.json', manifests['tiny-ro'], 'stdio'],
     ['server-http.json', manifests.http, 'streamable-http'],
     ['server-compact-http.json', manifests['compact-http'], 'streamable-http'],
-    ['server-http-ro.json', manifests['http-ro'], 'streamable-http'],
-    [
-      'server-compact-http-ro.json',
-      manifests['compact-http-ro'],
-      'streamable-http',
-    ],
-    ['server-tiny-http.json', manifests['tiny-http'], 'streamable-http'],
-    ['server-tiny-http-ro.json', manifests['tiny-http-ro'], 'streamable-http'],
   ];
 
   // HTTP+SSE was removed in 26.6.0 (owner, 2026-12-15): no released
@@ -252,6 +238,27 @@ describe('release metadata names the version npm will carry', () => {
         );
         assert.equal(systemType?.isRequired, true);
         assert.equal(systemType?.default, undefined);
+      });
+
+      it('describes the set and the profile, with the defaults a start has and how to get the whole set', () => {
+        const variables: {
+          name: string;
+          description: string;
+          default?: string;
+          choices?: string[];
+        }[] = entry.packages[0].environmentVariables;
+        const set = variables.find((each) => each.name === SET_ENV);
+        const profile = variables.find((each) => each.name === PROFILE_ENV);
+        assert.deepEqual(
+          { default: set?.default, choices: set?.choices },
+          { default: DEFAULT_SET, choices: [...SET_NAMES] },
+        );
+        assert.equal(profile?.default, DEFAULT_PROFILE);
+        assert.ok(
+          set?.description.includes(
+            `${SET_ENV}=rw with ${PROFILE_ENV}=${FULL_PROFILE}`,
+          ),
+        );
       });
 
       it('has a description the registry accepts (at most 100 characters)', () => {

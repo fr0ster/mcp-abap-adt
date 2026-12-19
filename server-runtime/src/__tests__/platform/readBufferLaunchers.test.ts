@@ -11,7 +11,8 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { afterEach, describe, it, mock } from 'node:test';
 import type { InstanceReadBuffer } from '@mcp-abap-adt/lib/embeddable';
-import { fullToolSet } from '@mcp-abap-adt/lib/tool-set';
+import { coreToolSets } from '@mcp-abap-adt/lib/tool-set';
+import { everyTool } from '../../../../src/__tests__/helpers/everyTool';
 import { main as httpMain } from '../../http/launcher';
 import { readCoreConfig } from '../../stdio/config/coreParameters';
 import { launch } from '../../stdio/launcher';
@@ -75,7 +76,7 @@ for (const [name, main, program, packageName, where] of LISTENERS) {
       cleanEnv();
       const run = edges([...where, ...extra]);
       const server = await main(
-        { toolSet: fullToolSet, program, version: '0.0.0', packageName },
+        { toolSet: coreToolSets, program, version: '0.0.0', packageName },
         run.edges,
       );
       return { server, ...run };
@@ -145,9 +146,9 @@ describe('stdio: the launcher’s read buffer', () => {
     );
     const config = readCoreConfig(argv, process.env, null);
     await launch(
-      config,
+      everyTool(config),
       {
-        toolSet: fullToolSet,
+        toolSet: coreToolSets,
         program: 'mcp-abap-adt',
         version: '0.0.0',
         packageName: '@mcp-abap-adt/core',

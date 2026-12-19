@@ -18,7 +18,7 @@ import net from 'node:net';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import type { LauncherEdges, LibInstance } from '@mcp-abap-adt/lib/config';
-import { fullToolSet } from '@mcp-abap-adt/lib/tool-set';
+import { coreToolSets } from '@mcp-abap-adt/lib/tool-set';
 import { repositoryRoot } from '../../../../src/__tests__/helpers/repoRoot';
 import { main as httpMain } from '../../http/launcher';
 import { main as stdioMain } from '../../stdio/launcher';
@@ -84,7 +84,7 @@ for (const [name, main] of TRANSPORTS) {
       const { edges, record } = recordingEdges(['--version']);
       const result = await main(
         {
-          toolSet: fullToolSet,
+          toolSet: coreToolSets,
           program: 'mcp-abap-adt-test',
           version: '9.9.9',
           packageName: '@mcp-abap-adt/test-package',
@@ -104,7 +104,7 @@ for (const [name, main] of TRANSPORTS) {
       const { edges, record } = recordingEdges(['--version']);
       await main(
         {
-          toolSet: fullToolSet,
+          toolSet: coreToolSets,
           program: 'mcp-abap-adt-test',
           version: '9.9.9',
           packageName: '@mcp-abap-adt/test-package',
@@ -120,7 +120,7 @@ for (const [name, main] of TRANSPORTS) {
 }
 
 /**
- * Each binary names ITS package: the ten wrappers are called here; the
+ * Each binary names ITS package: the two wrappers are called here; the
  * two plain bins (`server`, `http`) pass their version module's
  * name, checked against their own manifest.
  *
@@ -139,17 +139,6 @@ describe('each binary passes its own package name', () => {
   > = [
     ['compact', require('../../../../compact/src/launcher').main],
     ['compact-http', require('../../../../compact-http/src/launcher').main],
-    ['core-ro', require('../../../../core-ro/src/launcher').main],
-    ['http-ro', require('../../../../http-ro/src/launcher').main],
-    ['compact-ro', require('../../../../compact-ro/src/launcher').main],
-    [
-      'compact-http-ro',
-      require('../../../../compact-http-ro/src/launcher').main,
-    ],
-    ['tiny', require('../../../../tiny/src/launcher').main],
-    ['tiny-ro', require('../../../../tiny-ro/src/launcher').main],
-    ['tiny-http', require('../../../../tiny-http/src/launcher').main],
-    ['tiny-http-ro', require('../../../../tiny-http-ro/src/launcher').main],
   ];
 
   for (const [dir, main] of wrappers) {
@@ -198,7 +187,7 @@ describe("the old launcher paths: 19.1.0's options, the path's own package", () 
       string,
       (
         options: {
-          toolSet: typeof fullToolSet;
+          toolSet: typeof coreToolSets;
           program: string;
           version: string;
           packageName?: string;
@@ -225,7 +214,7 @@ describe("the old launcher paths: 19.1.0's options, the path's own package", () 
       const { edges, record } = recordingEdges(['--version']);
       await main(
         {
-          toolSet: fullToolSet,
+          toolSet: coreToolSets,
           program: 'mcp-abap-adt-test',
           version: '9.9.9',
         },
@@ -248,7 +237,7 @@ describe("the old launcher paths: 19.1.0's options, the path's own package", () 
       const { edges, record } = recordingEdges(['--version']);
       await main(
         {
-          toolSet: fullToolSet,
+          toolSet: coreToolSets,
           program: 'mcp-abap-adt-test',
           version: '9.9.9',
           packageName: '@mcp-abap-adt/test-package',

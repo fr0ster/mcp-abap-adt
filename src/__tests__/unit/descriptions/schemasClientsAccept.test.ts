@@ -23,7 +23,7 @@ import {
   tinyHttpToolSet,
   tinyReadOnlyToolSet,
   tinyToolSet,
-} from '../../../lib/toolSet';
+} from '../../helpers/tinySets';
 import { SETS, SYSTEM_TYPES, servedCatalog, TRANSPORTS } from './catalog';
 
 /** Every place under `node` a client's validator refuses, by its path. */

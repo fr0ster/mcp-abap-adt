@@ -178,7 +178,7 @@ ships); an embedder's own `IHandlerGroup` that is not one passes both views unto
 restricting it is the embedder's.
 
 **The model ceiling.** `ToolAccessOptions.modelCeiling` (a `ReadonlySet<string>`, also
-a `HandlerExporter` option, the sixth parameter of `restrictedStart` and `ToolSet.modelCeiling`)
+a `HandlerExporter` option, and the sixth parameter of `restrictedStart`)
 fixes the model's tools by name: the model sees the ceiling's tools the server serves, whatever
 allow, deny and script-only say. **No list reaches a ceiling tool**, for every caller: no entry adds
 one to the model's list or removes one from it — an exact deny of `RunScripts` (or
@@ -186,11 +186,9 @@ one to the model's list or removes one from it — an exact deny of `RunScripts`
 `HandlerScriptRun` keeps `HandlerScriptRuns`). The lists then decide only what scripts may call,
 as the ordinary allow / deny decision. Lib exports `SCRIPT_MODEL_CEILING` (the script-run tools and
 `ListResources`, `ReadResource`, `WriteResource`, `WriteScript`, `DiscardResource`) and
-`SCRIPT_MODEL_CEILING_HTTP` (the same with `SessionOpen`, `SessionClose`); the tiny tool sets
-(`tinyToolSet`, `tinyReadOnlyToolSet`, `tinyHttpToolSet`, `tinyHttpReadOnlyToolSet`) carry them, and
-the stdio and Streamable HTTP launchers hand a set's ceiling to `restrictedStart` and refuse a
-script-only list (any form, a YAML `[]` included) at the start of a set that has one. The
-profile `tiny` (`--profile`, its default) is such a ceiling; no other flag, variable or YAML key gives one. An embedder parses its entries with
+`SCRIPT_MODEL_CEILING_HTTP` (the same with `SessionOpen`, `SessionClose`); the
+profile `tiny` (`--profile`, its default) is such a ceiling over any set: `tinyProfileOptions(transport)`
+answers the options that carry it, and the launchers hand them to `restrictedStart`; no other flag, variable or YAML key gives one. An embedder parses its entries with
 `parseScriptOnlyEntry`, which refuses an exact script-run tool name. See [Access restrictions](../../../docs/user-guide/ACCESS_RESTRICTIONS.md#script-only-actions).
 
 ### Held state

@@ -18,7 +18,7 @@ import { main as httpMain } from '../../../../server-runtime/src/http/launcher';
 import { readCoreConfig } from '../../../../server-runtime/src/stdio/config/coreParameters';
 import { scriptLibraryRefusal } from '../../../lib/config';
 import type { YamlConfig } from '../../../lib/config/yamlConfig';
-import { fullToolSet } from '../../../lib/toolSet';
+import { coreToolSets } from '../../../lib/toolSet';
 
 type Reader = (
   argv: readonly string[],
@@ -123,7 +123,7 @@ describe('a malformed --script-library refuses the start', () => {
     const exits: number[] = [];
     const server = await httpMain(
       {
-        toolSet: fullToolSet,
+        toolSet: coreToolSets,
         program: 'mcp-abap-adt-http',
         version: '0.0.0',
         packageName: '@mcp-abap-adt/http',

@@ -36,7 +36,7 @@ import { readCoreConfig } from '../../../../server-runtime/src/stdio/config/core
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { guidesRefusal } from '../../../lib/config';
 import type { YamlConfig } from '../../../lib/config/yamlConfig';
-import { fullToolSet, registryOf } from '../../../lib/toolSet';
+import { coreToolSets, fullToolSet, registryOf } from '../../../lib/toolSet';
 import { repositoryRoot } from '../../helpers/repoRoot';
 import {
   bodiesOf,
@@ -148,7 +148,7 @@ describe('a malformed --guides refuses the start', () => {
     const exits: number[] = [];
     const server = await httpMain(
       {
-        toolSet: fullToolSet,
+        toolSet: coreToolSets,
         program: 'mcp-abap-adt-http',
         version: '0.0.0',
         packageName: '@mcp-abap-adt/http',

@@ -12,7 +12,6 @@ import { InMemoryBackgroundRuns } from '@mcp-abap-adt/background-runs-memory';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { compactToolSet } from '../../../../compact/src/launcher';
-import { readOnlyToolSet as compactRoSet } from '../../../../compact-ro/src/launcher';
 import { StdioServer } from '../../../../server-runtime/src/stdio/StdioServer';
 import { envelopedDescription } from '../../../embeddable/BaseMcpServer';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
@@ -22,6 +21,7 @@ import type { ToolDefinition } from '../../../lib/handlers/interfaces';
 import { fullToolSet, registryOf, type ToolSet } from '../../../lib/toolSet';
 import { servedDefinition } from '../../../lib/variantToolSet';
 import { PROJECTED_ARGUMENTS } from '../../helpers/projectedArguments';
+import { compactReadOnlyToolSet as compactRoSet } from '../../helpers/readOnlySets';
 
 const SETS: Readonly<Record<string, ToolSet>> = {
   core: fullToolSet,

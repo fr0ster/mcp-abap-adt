@@ -9,8 +9,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { compactToolSet } from '../../../../compact/src/launcher';
-import { readOnlyToolSet as compactReadOnlyToolSet } from '../../../../compact-ro/src/launcher';
-import { readOnlyToolSet as coreReadOnlyToolSet } from '../../../../core-ro/src/launcher';
 import type { ToolDefinition } from '../../../lib/handlers/interfaces';
 import { noConnectionContext } from '../../../lib/handlers/registry/expositionRegistry';
 import {
@@ -23,6 +21,10 @@ import type { ObjectOperation } from '../../../lib/prompts/types';
 import type { AbapSystemKind } from '../../../lib/systemKind';
 import { fullToolSet, type ToolSet } from '../../../lib/toolSet';
 import { promptSourceFor } from '../../helpers/promptSources';
+import {
+  compactReadOnlyToolSet,
+  coreReadOnlyToolSet,
+} from '../../helpers/readOnlySets';
 
 const OPERATIONS: readonly ObjectOperation[] = [
   'create',

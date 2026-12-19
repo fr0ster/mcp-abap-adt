@@ -1,6 +1,7 @@
 /**
- * The tools every binary serves, read as a client reads them (`tools/list`):
- * each of the twelve binaries' servers — stdio over an in-memory transport,
+ * The tools every start serves, read as a client reads them (`tools/list`):
+ * the four binaries, each with `--set ro` and `rw` under `--profile full`,
+ * and core's two under `tiny`, twelve servers — stdio over an in-memory transport,
  * Streamable HTTP over real HTTP — per declared
  * system type (`SAP_SYSTEM_TYPE`, which a launcher requires).
  *
@@ -9,9 +10,9 @@
  * required keys from (the on-premise and cloud variants, the two system
  * kinds a live run reaches).
  *
- * A tiny binary's server is started as every other, from its own set
- * (`registryOf` applies the set's model ceiling, as its launcher does), so
- * what it lists is the ceiling's tools alone.
+ * A server under `tiny` is started as every other, its registry built as the
+ * launcher builds it (`tinySets.ts`), so what it lists is the profile's tools
+ * alone.
  */
 
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -19,33 +20,31 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { Prompt, Tool } from '@modelcontextprotocol/sdk/types.js';
 import { InMemoryBackgroundRuns } from '../../../background-runs-memory/src/InMemoryBackgroundRuns';
-import { compactToolSet as compactStdioSet } from '../../../compact/src/launcher';
-import { compactToolSet as compactHttpSet } from '../../../compact-http/src/launcher';
-import { readOnlyToolSet as compactHttpRoSet } from '../../../compact-http-ro/src/launcher';
-import { readOnlyToolSet as compactRoSet } from '../../../compact-ro/src/launcher';
-import { readOnlyToolSet as coreRoSet } from '../../../core-ro/src/launcher';
-import { readOnlyToolSet as httpRoSet } from '../../../http-ro/src/launcher';
+import { compactToolSets as compactStdioSets } from '../../../compact/src/launcher';
+import { compactToolSets as compactHttpSets } from '../../../compact-http/src/launcher';
 import { StreamableHttpServer } from '../../../server-runtime/src/http/StreamableHttpServer';
 import { launcherResourceProviders } from '../../../server-runtime/src/resourceProviders';
 import { StdioServer } from '../../../server-runtime/src/stdio/StdioServer';
-import { toolSet as tinyStdioSet } from '../../../tiny/src/launcher';
-import { toolSet as tinyHttpSet } from '../../../tiny-http/src/launcher';
-import { toolSet as tinyHttpRoSet } from '../../../tiny-http-ro/src/launcher';
-import { toolSet as tinyRoSet } from '../../../tiny-ro/src/launcher';
 import { resetProcessLatchForTests } from '../../lib/activeTools';
 import { InstanceBatch } from '../../lib/batch/InstanceBatch';
-import type { BinaryKind, TinyKind } from '../../lib/config/binaries';
 import {
   BINARIES,
-  fullToolSet,
-  registryOf,
+  coreToolSets,
   type ServedTransport,
   type ToolSet,
   type ToolSetKind,
+  toolSetNameOf,
 } from '../../lib/toolSet';
 import { type AdtStandIn, adtStandIn } from './adtStandIn';
 import { clientTransport } from './clientTransport';
 import { scriptRunsOf } from './listingScriptRuns';
+import {
+  registryOf,
+  tinyHttpReadOnlyToolSet,
+  tinyHttpToolSet,
+  tinyReadOnlyToolSet,
+  tinyToolSet,
+} from './tinySets';
 
 /** The system kinds a live run reaches: the on-premise system and the BTP trial. */
 export type SystemKind = 'onprem' | 'cloud';
@@ -82,63 +81,74 @@ export const KINDS: readonly ToolSetKind[] = [
   'compact-ro',
 ];
 
-/** Each binary's own tool set, as its command hands it to `main`. */
+/** Each family's two sets, as its binary hands them to `main`. */
 export const toolSets: Record<ServedTransport, Record<ToolSetKind, ToolSet>> = {
   stdio: {
-    core: fullToolSet,
-    'core-ro': coreRoSet,
-    compact: compactStdioSet,
-    'compact-ro': compactRoSet,
+    core: coreToolSets.rw,
+    'core-ro': coreToolSets.ro,
+    compact: compactStdioSets.rw,
+    'compact-ro': compactStdioSets.ro,
   },
   http: {
-    core: fullToolSet,
-    'core-ro': httpRoSet,
-    compact: compactHttpSet,
-    'compact-ro': compactHttpRoSet,
+    core: coreToolSets.rw,
+    'core-ro': coreToolSets.ro,
+    compact: compactHttpSets.rw,
+    'compact-ro': compactHttpSets.ro,
   },
 };
 
-/** The transports a tiny binary is served on: both. */
-export const TINY_TRANSPORTS: readonly ServedTransport[] = ['stdio', 'http'];
-export const TINY_KINDS: readonly TinyKind[] = ['tiny', 'tiny-ro'];
-
-/** Each tiny binary's own tool set, as its command hands it to `main`. */
-export const tinyToolSets: Record<
-  ServedTransport,
-  Record<TinyKind, ToolSet>
-> = {
-  stdio: { tiny: tinyStdioSet, 'tiny-ro': tinyRoSet },
-  http: { tiny: tinyHttpSet, 'tiny-ro': tinyHttpRoSet },
+/** Core's two sets under the profile `tiny`, per transport. */
+const TINY_SETS: Readonly<Record<ServedTransport, readonly ToolSet[]>> = {
+  stdio: [tinyToolSet, tinyReadOnlyToolSet],
+  http: [tinyHttpToolSet, tinyHttpReadOnlyToolSet],
 };
 
-/** One binary as the listings start it: its transport, kind, set and command. */
-export interface ServedBinary {
+/** One start the listings make: its transport, set and profile. */
+export interface ServedStart {
   readonly transport: ServedTransport;
-  readonly kind: BinaryKind;
+  readonly kind: ToolSetKind;
+  readonly profile: 'full' | 'tiny';
   readonly toolSet: ToolSet;
+  /** The command with its set and profile: what a listing is named by. */
   readonly bin: string;
 }
 
-/**
- * Every binary the listings start: the four kinds on the two transports,
- * then the two tiny kinds on both.
- */
-export const SERVED_BINARIES: readonly ServedBinary[] = [
+/** The command that serves `toolSet` on `transport` under `profile`. */
+export function startOf(
+  transport: ServedTransport,
+  toolSet: ToolSet,
+  profile: 'full' | 'tiny' = 'full',
+): string {
+  const family = toolSet.kind.startsWith('compact') ? 'compact' : 'core';
+  return `${BINARIES[transport][family].bin} --set ${toolSetNameOf(toolSet)} --profile ${profile}`;
+}
+
+/** Every start the listings make: the four sets whole, then core's two under `tiny`, on both transports. */
+export const SERVED_STARTS: readonly ServedStart[] = [
   ...KINDS.flatMap((kind) =>
     TRANSPORTS.map((transport) => ({
       transport,
       kind,
+      profile: 'full' as const,
       toolSet: toolSets[transport][kind],
-      bin: BINARIES[transport][kind].bin,
+      bin: startOf(transport, toolSets[transport][kind]),
     })),
   ),
-  ...TINY_KINDS.flatMap((kind) =>
-    TINY_TRANSPORTS.map((transport) => ({
-      transport,
-      kind,
-      toolSet: tinyToolSets[transport][kind],
-      bin: BINARIES[transport][kind].bin,
-    })),
+  ...([0, 1] as const).flatMap((at) =>
+    TRANSPORTS.flatMap((transport) => {
+      const toolSet = TINY_SETS[transport][at];
+      return toolSet === undefined
+        ? []
+        : [
+            {
+              transport,
+              kind: toolSet.kind,
+              profile: 'tiny' as const,
+              toolSet,
+              bin: startOf(transport, toolSet, 'tiny'),
+            },
+          ];
+    }),
   ),
 ];
 
@@ -310,7 +320,7 @@ export async function toolSetClient(
 }
 
 /**
- * The listing of every binary ({@link SERVED_BINARIES}) on each of
+ * The listing of every binary ({@link SERVED_STARTS}) on each of
  * `systemTypes`, each declared through `SAP_SYSTEM_TYPE` as a launcher reads
  * it. The caller restores `SAP_SYSTEM_TYPE` afterwards.
  */
@@ -321,7 +331,7 @@ export async function listBinaries(
   const listings: Listing[] = [];
   for (const systemType of systemTypes) {
     process.env.SAP_SYSTEM_TYPE = systemType;
-    for (const { transport, toolSet, bin } of SERVED_BINARIES) {
+    for (const { transport, toolSet, bin } of SERVED_STARTS) {
       const tools =
         transport === 'stdio'
           ? await stdioTools(toolSet)
@@ -353,7 +363,8 @@ export interface PromptListing {
   readonly systemType: DeclaredType;
   readonly bin: string;
   readonly transport: ServedTransport;
-  readonly kind: BinaryKind;
+  readonly kind: ToolSetKind;
+  readonly profile: 'full' | 'tiny';
   /** The binary's own tool set, the one its server was started with. */
   readonly toolSet: ToolSet;
   readonly prompts: readonly ListedPrompt[];
@@ -380,7 +391,7 @@ export async function promptsOf(client: Client): Promise<ListedPrompt[]> {
 }
 
 /**
- * The prompts of every binary ({@link SERVED_BINARIES}) on each of
+ * The prompts of every binary ({@link SERVED_STARTS}) on each of
  * `systemTypes`, each declared as a launcher reads it, read as a
  * client reads them: `prompts/list`, and `completion/complete` with an empty
  * value for every argument of every prompt. The caller restores
@@ -393,7 +404,7 @@ export async function listBinaryPrompts(
   const listings: PromptListing[] = [];
   for (const systemType of systemTypes) {
     declare(systemType);
-    for (const { transport, kind, toolSet, bin } of SERVED_BINARIES) {
+    for (const { transport, kind, profile, toolSet, bin } of SERVED_STARTS) {
       const { client, close } = await toolSetClient(
         transport,
         toolSet,
@@ -405,6 +416,7 @@ export async function listBinaryPrompts(
           bin,
           transport,
           kind,
+          profile,
           toolSet,
           prompts: await promptsOf(client),
         });
@@ -419,7 +431,7 @@ export async function listBinaryPrompts(
 const SYSTEM_KINDS: readonly SystemKind[] = ['onprem', 'cloud'];
 
 /**
- * `tools/list` of all twelve binaries on both variants, `onprem` and
+ * `tools/list` of all twelve starts on both variants, `onprem` and
  * `cloud`: one entry per tool, binary and variant. Restores
  * `SAP_SYSTEM_TYPE` and the process latch as it found them. Each server
  * has its launcher's resource providers, so the guide tools they bring are

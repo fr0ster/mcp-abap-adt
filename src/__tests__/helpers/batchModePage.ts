@@ -13,8 +13,8 @@ export const PAGE_END = '<!-- batch-handlers:end -->';
 
 const SET_TITLES = {
   compact:
-    'Compact sets (`mcp-abap-adt-compact`, `-compact-http`, and their `-ro` binaries for the reads)',
-  core: 'Core sets (`mcp-abap-adt`, `-http`, and their `-ro` binaries): envelopes',
+    'Compact sets (`mcp-abap-adt-compact`, `-compact-http`; with `--set ro` the reads)',
+  core: 'Core sets (`mcp-abap-adt`, `-http`): envelopes',
 } as const;
 
 const cell = (text: string) => text.replace(/\|/g, '\\|');
@@ -23,7 +23,7 @@ const cell = (text: string) => text.replace(/\|/g, '\\|');
 export function renderEligibility(): string {
   const entries = batchEntries();
   const lines: string[] = [
-    `${entries.length} entries, rendered from \`tools/batch-handlers.json\`. A tool that is not listed is refused in batch mode. A \`-ro\` binary serves an entry when it serves the tool.`,
+    `${entries.length} entries, rendered from \`tools/batch-handlers.json\`. A tool that is not listed is refused in batch mode. A set serves an entry when it serves the tool.`,
     '',
   ];
   for (const set of BATCH_SETS) {

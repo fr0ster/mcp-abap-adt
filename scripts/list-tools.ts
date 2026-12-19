@@ -33,11 +33,9 @@ import {
   compactToolSetOf,
   fullReadOnlyToolSet,
   fullToolSet,
+  type ToolAccessOptions,
   type ToolSet,
-  tinyHttpReadOnlyToolSet,
-  tinyHttpToolSet,
-  tinyReadOnlyToolSet,
-  tinyToolSet,
+  tinyProfileOptions,
 } from '../src/lib/toolSet.js';
 
 // Groups only read `connection` when a handler runs; listing never runs one,
@@ -103,17 +101,19 @@ const rows = Object.entries(groups).flatMap(([group, instance]) =>
 
 console.log(JSON.stringify(rows, null, 2));
 
-// What each kind of binary lists (the binary fixes the tool set; there
-// is no exposition). The sets of `@mcp-abap-adt/lib/tool-set`, each tool
+// What each set lists, and core's two under the profile tiny (there is no
+// exposition). The sets of `@mcp-abap-adt/lib/tool-set`, each tool
 // with the group that registers it, in registration order, on the
 // transports its binaries serve, with the resource tools the launcher
-// attaches; a set with a model ceiling (tiny) lists what the ceiling leaves
+// attaches; tiny lists what its ceiling leaves
 // the model (9 on stdio, 11 on Streamable HTTP). Collected and
 // dumped as JSON to stderr at the end (stdout carries only the rows JSON
 // above, so `list-tools.ts > /tmp/tools.json` stays parseable).
 type Transport = 'stdio' | 'http';
 const EVERY_TRANSPORT: readonly Transport[] = ['stdio', 'http'];
-const SETS: ReadonlyArray<readonly [string, ToolSet, readonly Transport[]]> = [
+const SETS: ReadonlyArray<
+  readonly [string, ToolSet, readonly Transport[], ToolAccessOptions?]
+> = [
   ['core', fullToolSet, EVERY_TRANSPORT],
   ['core-ro', fullReadOnlyToolSet, EVERY_TRANSPORT],
   [
@@ -134,23 +134,23 @@ const SETS: ReadonlyArray<readonly [string, ToolSet, readonly Transport[]]> = [
     }),
     EVERY_TRANSPORT,
   ],
-  ['tiny', tinyToolSet, ['stdio']],
-  ['tiny-ro', tinyReadOnlyToolSet, ['stdio']],
-  ['tiny-http', tinyHttpToolSet, ['http']],
-  ['tiny-http-ro', tinyHttpReadOnlyToolSet, ['http']],
+  ...EVERY_TRANSPORT.flatMap((transport) => {
+    const tiny = tinyProfileOptions(transport);
+    return [
+      ['core tiny', fullToolSet, [transport], tiny],
+      ['core-ro tiny', fullReadOnlyToolSet, [transport], tiny],
+    ] as const;
+  }),
 ];
 
 const visibilityBySet: Record<string, { group: string; name: string }[]> = {};
 // Per transport: the leftover-session tools are stdio's only.
 for (const transport of EVERY_TRANSPORT) {
-  for (const [kind, set, transports] of SETS) {
+  for (const [kind, set, transports, profile] of SETS) {
     if (!transports.includes(transport)) continue;
     // With the data tools served: what a binary lists with --enable-data-tools.
-    // The set's model ceiling, as registryOf applies it: no list given, so
-    // the model's view is what the ceiling leaves.
-    const access = toolAccess([], undefined, {
-      modelCeiling: set.modelCeiling,
-    });
+    // No list given: the model's view is the set's, or what tiny shows.
+    const access = toolAccess([], undefined, profile);
     // The resource tools, which the launcher attaches beside every set (its
     // script runs have an owner): counted with the set's own.
     const visible = access

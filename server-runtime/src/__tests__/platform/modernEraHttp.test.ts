@@ -22,11 +22,12 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
-import { fullToolSet } from '@mcp-abap-adt/lib/tool-set';
+import { coreToolSets } from '@mcp-abap-adt/lib/tool-set';
 import {
   type AdtStandIn,
   adtStandIn,
 } from '../../../../src/__tests__/helpers/adtStandIn';
+import { everyTool } from '../../../../src/__tests__/helpers/everyTool';
 import { resetProcessLatchForTests } from '../../../../src/lib/activeTools';
 import {
   errorOfPosted,
@@ -78,13 +79,15 @@ async function served() {
   const said: string[] = [];
   const processLike = new EventEmitter();
   const server = await launch(
-    readHttpConfig(
-      ['--system-type=onprem', '--host=127.0.0.1', '--port=0'],
-      process.env,
-      null,
+    everyTool(
+      readHttpConfig(
+        ['--system-type=onprem', '--host=127.0.0.1', '--port=0'],
+        process.env,
+        null,
+      ),
     ),
     {
-      toolSet: fullToolSet,
+      toolSet: coreToolSets,
       program: 'mcp-abap-adt-http',
       version: '0.0.0-test',
       packageName: '@mcp-abap-adt/http',

@@ -33,9 +33,14 @@ import {
   withLibrarySection,
 } from '../../../lib/description';
 import { parseScriptHeader } from '../../../lib/scriptHeader';
-import { registryOf, type ToolSet } from '../../../lib/toolSet';
+import type { ToolSet } from '../../../lib/toolSet';
 import { scriptRunsOf } from '../../helpers/listingScriptRuns';
-import { tinyToolSets, toolSets } from '../../helpers/servedTools';
+import { toolSets } from '../../helpers/servedTools';
+import {
+  registryOf,
+  tinyReadOnlyToolSet,
+  tinyToolSet,
+} from '../../helpers/tinySets';
 
 /** A header for the renderer's own cases: modes, an enum, nested members, alternatives. */
 const FIXTURE = `/**
@@ -197,13 +202,13 @@ const BINARIES: readonly {
   },
   {
     name: 'tiny',
-    toolSet: tinyToolSets.stdio.tiny,
+    toolSet: tinyToolSet,
     set: 'core',
     runTools: ['RunScript', 'RunScripts'],
   },
   {
     name: 'tiny-ro',
-    toolSet: tinyToolSets.stdio['tiny-ro'],
+    toolSet: tinyReadOnlyToolSet,
     set: 'core',
     runTools: ['RunScript', 'RunScripts'],
   },

@@ -33,6 +33,7 @@ import {
   adtStandIn,
 } from '../../../../src/__tests__/helpers/adtStandIn';
 import { clientTransport } from '../../../../src/__tests__/helpers/clientTransport';
+import { startOfSet } from '../../../../src/__tests__/helpers/tinySets';
 import { readHttpConfig } from '../../http/config/httpParameters';
 import {
   type HttpLauncherDeps,
@@ -145,9 +146,9 @@ async function stdio(
   const exits: number[] = [];
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   await launchStdio(
-    readCoreConfig([...argv], process.env, yaml),
+    readCoreConfig([...startOfSet(toolSet).argv, ...argv], process.env, yaml),
     {
-      toolSet,
+      toolSet: startOfSet(toolSet).toolSet,
       program: 'mcp-abap-adt',
       version: '0.0.0',
       packageName: '@mcp-abap-adt/core',
@@ -168,12 +169,12 @@ async function http(
   const exits: number[] = [];
   const server = await launchHttp(
     readHttpConfig(
-      ['--host=127.0.0.1', '--port=0', ...argv],
+      ['--host=127.0.0.1', '--port=0', ...startOfSet(toolSet).argv, ...argv],
       process.env,
       yaml,
     ),
     {
-      toolSet,
+      toolSet: startOfSet(toolSet).toolSet,
       program: 'mcp-abap-adt-http',
       version: '0.0.0',
       packageName: '@mcp-abap-adt/http',

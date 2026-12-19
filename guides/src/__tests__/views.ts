@@ -20,17 +20,19 @@ import {
   compactToolSetOf,
   fullReadOnlyToolSet,
   fullToolSet,
-  registryOf,
   type ToolProfile,
   type ToolSet,
-  tinyHttpReadOnlyToolSet,
-  tinyHttpToolSet,
-  tinyReadOnlyToolSet,
-  tinyToolSet,
 } from '@mcp-abap-adt/lib/tool-set';
 import { InMemoryBackgroundRuns } from '../../../background-runs-memory/src/InMemoryBackgroundRuns';
 import { InMemoryScriptRuns } from '../../../script-runs/src/InMemoryScriptRuns';
 import { MemoryResourceStore } from '../../../server-runtime/src/resourceStore';
+import {
+  registryOf,
+  tinyHttpReadOnlyToolSet,
+  tinyHttpToolSet,
+  tinyReadOnlyToolSet,
+  tinyToolSet,
+} from '../../../src/__tests__/helpers/tinySets';
 import { ProviderServer } from '../../../src/__tests__/unit/resources/providerStand';
 import { fakeRunner } from '../../../src/__tests__/unit/scriptRuns/runHarness';
 import {
@@ -52,7 +54,7 @@ export const compactReadOnlySet: ToolSet = compactReadOnlyToolSetOf({
   run: compactRunEntries,
 });
 
-/** Every tool set lib exports, by its binary kind. */
+/** Core's and compact's two sets whole, and core's two under the profile `tiny`. */
 export const TOOL_SETS: Readonly<Record<string, ToolSet>> = {
   core: fullToolSet,
   'core-ro': fullReadOnlyToolSet,

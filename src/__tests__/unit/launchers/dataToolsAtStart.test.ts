@@ -39,6 +39,7 @@ import {
 import { answerArm, answerEnvelope } from '../../../lib/structuredAnswers';
 import { fullToolSet, type ToolSet } from '../../../lib/toolSet';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
+import { startOfSet } from '../../helpers/tinySets';
 
 const FULL_DATA = ['GetSqlQuery', 'GetTableContents'];
 const COMPACT_DATA = ['HandlerGetData'];
@@ -177,6 +178,7 @@ async function stdioNames(
       `--env-path=${envFile}`,
       `--auth-broker-path=${root}`,
       '--system-type=onprem',
+      ...startOfSet(toolSet).argv,
       ...(flag ? [FLAG] : []),
       ...(structured === undefined
         ? []
@@ -193,7 +195,9 @@ async function stdioNames(
   await launchStdio(
     config,
     {
-      toolSet: structured === undefined ? toolSet : withStructuredTool(toolSet),
+      toolSet: startOfSet(
+        structured === undefined ? toolSet : withStructuredTool(toolSet),
+      ).toolSet,
       program: 'mcp-abap-adt',
       version: '0.0.0-test',
       packageName: '@mcp-abap-adt/core',
@@ -242,6 +246,7 @@ async function httpNames(
   const config = readHttpConfig(
     [
       '--system-type=onprem',
+      ...startOfSet(toolSet).argv,
       '--host=127.0.0.1',
       `--port=0`,
       ...(flag ? [FLAG] : []),
@@ -256,7 +261,9 @@ async function httpNames(
   const server = await launchHttp(
     config,
     {
-      toolSet: structured === undefined ? toolSet : withStructuredTool(toolSet),
+      toolSet: startOfSet(
+        structured === undefined ? toolSet : withStructuredTool(toolSet),
+      ).toolSet,
       program: 'mcp-abap-adt-http',
       version: '0.0.0-test',
       packageName: '@mcp-abap-adt/http',

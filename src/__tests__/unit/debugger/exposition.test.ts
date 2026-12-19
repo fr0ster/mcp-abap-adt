@@ -3,7 +3,11 @@ import { describe, it } from 'node:test';
 import { DebugHandlersGroup } from '../../../lib/handlers/groups/DebugHandlersGroup';
 import { HandlerExporter } from '../../../lib/handlers/HandlerExporter';
 import { noConnectionContext } from '../../../lib/handlers/registry/expositionRegistry';
-import { fullReadOnlyToolSet, fullToolSet } from '../../../lib/toolSet';
+import {
+  coreToolSets,
+  fullReadOnlyToolSet,
+  fullToolSet,
+} from '../../../lib/toolSet';
 
 describe('the debug set', () => {
   it('is a handler set of its own', () => {
@@ -64,13 +68,8 @@ describe('the debug set', () => {
 
     it('the help names it, with what a breakpoint catches', () => {
       assert.match(
-        fullToolSet.toolsHelp('stdio'),
+        coreToolSets.toolsHelp('stdio'),
         /debug: the debugger tools; a breakpoint or a listener catches every request of the connected SAP user/,
-      );
-      assert.ok(
-        fullReadOnlyToolSet
-          .toolsHelp('stdio')
-          .includes('debug: the debugger tools'),
       );
     });
   });

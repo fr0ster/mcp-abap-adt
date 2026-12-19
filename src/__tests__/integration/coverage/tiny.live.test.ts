@@ -1,20 +1,20 @@
 /**
- * The tiny binaries, live, on premise: each binary is started as a child
+ * The profile `tiny`, live, on premise: each binary is started as a child
  * from the build (`npm run build` first) through the live harness's guarded
  * launches (`testers/hardMode.ts`: `launchStdio`, `launchHttp` — the parent
  * logs on with the same credential first, and every answer is read for a
  * credential refusal), and its model reaches SAP only through scripts:
  *
- * - `mcp-abap-adt-tiny` over stdio: `tools/list` is the stdio ceiling — the
+ * - `mcp-abap-adt --set rw --profile tiny`: `tools/list` is the stdio ceiling — the
  *   script and resource tools, nothing else —, and one `RunScripts` call of
  *   two scripts, each reading another shared class (`GetClass`) through
  *   `mcp.call` on a session key of its own, answers two `finished` runs in
  *   input order, each its own class's source and not the other's;
- * - `mcp-abap-adt-tiny-http` over Streamable HTTP: `tools/list` is the HTTP
+ * - `mcp-abap-adt-http --set rw --profile tiny`: `tools/list` is the HTTP
  *   ceiling — the stdio one with `SessionOpen` and `SessionClose` —, and
  *   `SessionOpen`, a `RunScripts` call of the same two reads carrying its
  *   `state_handle`, then `SessionClose` with it, answering `closed: true`;
- * - `mcp-abap-adt-tiny-ro` over stdio: a script's read of a shared class
+ * - `mcp-abap-adt --set ro --profile tiny`: a script's read of a shared class
  *   answers its source, and its `CreateClass` of a name read free before is
  *   refused at admission (`Tool CreateClass not found`: the read-only set
  *   has no such tool, so nothing is sent) — the name reads free after it.
@@ -338,7 +338,7 @@ liveSuite(['onprem'], 'tiny over stdio', () => {
   });
 });
 
-liveSuite(['onprem'], 'tiny-http over Streamable HTTP', () => {
+liveSuite(['onprem'], 'tiny over Streamable HTTP', () => {
   const server = launched(() => startHttp('tiny'));
 
   it('tools/list is the HTTP ceiling: the stdio one with SessionOpen and SessionClose', async () => {
@@ -380,7 +380,7 @@ liveSuite(['onprem'], 'tiny-http over Streamable HTTP', () => {
   });
 });
 
-liveSuite(['onprem'], 'tiny-ro over stdio', () => {
+liveSuite(['onprem'], 'tiny with --set ro over stdio', () => {
   const server = launched(() => startStdio('tiny-ro'));
 
   it("a script's read answers the shared class; its CreateClass is refused at admission and the name stays free", async () => {

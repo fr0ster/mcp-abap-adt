@@ -11,12 +11,9 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 import type { ProviderView } from '@mcp-abap-adt/lib/embeddable';
-import {
-  fullReadOnlyToolSet,
-  fullToolSet,
-  tinyToolSet,
-} from '@mcp-abap-adt/lib/tool-set';
+import { fullReadOnlyToolSet, fullToolSet } from '@mcp-abap-adt/lib/tool-set';
 import { scriptLibraryProvider } from '../../../script-library/src/provider';
+import { tinyToolSet } from '../../../src/__tests__/helpers/tinySets';
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
 import { guidesProvider } from '../index';
 import { compactReadOnlySet, compactSet, type Served, viewOf } from './views';

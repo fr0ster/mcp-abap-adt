@@ -67,7 +67,6 @@ import {
   type Result,
 } from '@modelcontextprotocol/sdk/types.js';
 import { InMemoryBackgroundRuns } from '../../../../background-runs-memory/src/InMemoryBackgroundRuns';
-import { readOnlyToolSet as compactReadOnlyToolSet } from '../../../../compact-ro/src/launcher';
 import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
 import type {
   BackgroundRunAnswer,
@@ -87,6 +86,7 @@ import {
   registryOf,
   type ToolSet,
 } from '../../../lib/toolSet';
+import { compactReadOnlyToolSet } from '../../helpers/readOnlySets';
 import type { SystemKind } from '../../helpers/servedTools';
 import { toolAnswer } from '../../helpers/toolAnswer';
 import { getTestDestination } from '../helpers/authHelpers';

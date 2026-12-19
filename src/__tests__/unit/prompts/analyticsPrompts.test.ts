@@ -30,7 +30,6 @@ import { guidesProvider } from '../../../../guides/src/index';
 import { scriptLibraryProvider } from '../../../../script-library/src/provider';
 import { launcherResourceProviders } from '../../../../server-runtime/src/resourceProviders';
 import { StdioServer } from '../../../../server-runtime/src/stdio/StdioServer';
-import { toolSet as tinyToolSet } from '../../../../tiny/src/launcher';
 import { parseDeniedEntry } from '../../../lib/access/deniedActions';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import {
@@ -44,14 +43,11 @@ import {
 import { renderInstruction } from '../../../lib/prompts/instruction';
 import { promptKitOf } from '../../../lib/prompts/kit';
 import { parseScriptHeader } from '../../../lib/scriptHeader/header';
-import {
-  fullToolSet,
-  restrictedStart,
-  type ToolSet,
-} from '../../../lib/toolSet';
+import { fullToolSet, type ToolSet } from '../../../lib/toolSet';
 import { listingScriptRunOwner } from '../../helpers/listingScriptRuns';
 import { toolsNamed } from '../../helpers/promptArguments';
 import { repositoryRoot } from '../../helpers/repoRoot';
+import { restrictedStart, tinyToolSet } from '../../helpers/tinySets';
 import { ProviderServer } from '../resources/providerStand';
 
 const SCRIPTS = [

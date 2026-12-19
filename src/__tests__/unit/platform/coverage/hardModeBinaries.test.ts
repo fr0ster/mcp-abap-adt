@@ -22,20 +22,20 @@ import * as path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import { scriptRunsSupported } from '../../../../../script-runs/src/launch';
-import {
-  launcherSet,
-  launcherStart,
-} from '../../../../../server-runtime/src/profiles';
+import { launcherStart } from '../../../../../server-runtime/src/profiles';
+import { coreToolSets, toolSetNameOf } from '../../../../lib/toolSet';
 import {
   type AdtStandIn,
   adtStandIn,
   basicOf,
 } from '../../../helpers/adtStandIn';
 import {
-  SERVED_BINARIES,
+  SERVED_STARTS,
   type ServedTool,
   type SystemKind,
   servedTools,
+  startOf,
+  toolSets,
 } from '../../../helpers/servedTools';
 import { assertEquals } from '../../../integration/helpers/liveAssert';
 import { endTestConnection } from '../../../integration/helpers/openConnections';
@@ -54,16 +54,16 @@ const PASSWORD = 'hard-password';
 /** The binary each transport and set start, as `servedTools()` names it. */
 const COMMANDS: Record<'stdio' | 'http', Record<HardModeSet, string>> = {
   stdio: {
-    full: 'mcp-abap-adt',
-    compact: 'mcp-abap-adt-compact',
-    tiny: 'mcp-abap-adt-tiny',
-    'tiny-ro': 'mcp-abap-adt-tiny-ro',
+    full: startOf('stdio', coreToolSets.rw),
+    compact: startOf('stdio', toolSets.stdio.compact),
+    tiny: startOf('stdio', coreToolSets.rw, 'tiny'),
+    'tiny-ro': startOf('stdio', coreToolSets.ro, 'tiny'),
   },
   http: {
-    full: 'mcp-abap-adt-http',
-    compact: 'mcp-abap-adt-compact-http',
-    tiny: 'mcp-abap-adt-tiny-http',
-    'tiny-ro': 'mcp-abap-adt-tiny-http-ro',
+    full: startOf('http', coreToolSets.rw),
+    compact: startOf('http', toolSets.http.compact),
+    tiny: startOf('http', coreToolSets.rw, 'tiny'),
+    'tiny-ro': startOf('http', coreToolSets.ro, 'tiny'),
   },
 };
 
@@ -128,18 +128,17 @@ function projection(command: string, kind: SystemKind): Map<string, unknown> {
 /**
  * The tools a launcher serves beside its registry's, derived as the
  * launchers derive them (`launcherStart`, as `stdio/launcher.ts`
- * and `http/launcher.ts` call it: the set, its transport, no restriction,
- * no start profile): `UseProfile` where the switch offers any profile. The
+ * and `http/launcher.ts` call it: the set, the profile, its transport, no
+ * restriction): `UseProfile` where the switch offers any profile. The
  * in-process listings (`servedTools()`) start no launcher, so they hold
  * none of these.
  */
 function launcherAdditions(command: string, kind: SystemKind): Set<string> {
-  const binary = SERVED_BINARIES.find((each) => each.bin === command);
+  const binary = SERVED_STARTS.find((each) => each.bin === command);
   assert.ok(binary !== undefined, command);
   const start = launcherStart(
-    {},
+    { set: toolSetNameOf(binary.toolSet), profile: binary.profile },
     binary.toolSet,
-    launcherSet(binary.toolSet, undefined),
     binary.transport,
     { dataTools: false },
     {

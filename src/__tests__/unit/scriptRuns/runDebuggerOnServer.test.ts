@@ -45,12 +45,8 @@ import {
   scriptExcludedWords,
 } from '../../../lib/scriptRuns/exclusions';
 import { ScriptRunOwner } from '../../../lib/scriptRuns/owner';
-import {
-  fullToolSet,
-  registryOf,
-  type ToolSet,
-  tinyToolSet,
-} from '../../../lib/toolSet';
+import { fullToolSet, type ToolSet } from '../../../lib/toolSet';
+import { registryOf, tinyToolSet } from '../../helpers/tinySets';
 import { fakeWorld, LISTEN_NOTHING } from '../debugger/fakes';
 import {
   type FakeChild,

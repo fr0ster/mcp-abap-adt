@@ -18,7 +18,7 @@ import * as path from 'node:path';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { HttpTransport } from '@mcp-abap-adt/connection';
 import { runtimeDirectory } from '@mcp-abap-adt/lib/embeddable';
-import { fullToolSet } from '@mcp-abap-adt/lib/tool-set';
+import { coreToolSets, fullToolSet } from '@mcp-abap-adt/lib/tool-set';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import {
@@ -26,6 +26,7 @@ import {
   adtStandIn,
   isLogoff,
 } from '../../../../src/__tests__/helpers/adtStandIn';
+import { everyTool } from '../../../../src/__tests__/helpers/everyTool';
 import {
   killedProcessSession,
   runtimeFiles,
@@ -203,9 +204,9 @@ async function start(
   // exit (the shutdown's) is only recorded.
   let starting = true;
   await launch(
-    config,
+    everyTool(config),
     {
-      toolSet: fullToolSet,
+      toolSet: coreToolSets,
       program: 'mcp-abap-adt',
       version: '0.0.0-test',
       packageName: '@mcp-abap-adt/core',
@@ -333,9 +334,9 @@ describe('the deferred start', () => {
     const exits: number[] = [];
     const stderr: string[] = [];
     await launch(
-      config,
+      everyTool(config),
       {
-        toolSet: fullToolSet,
+        toolSet: coreToolSets,
         program: 'mcp-abap-adt',
         version: '0.0.0-test',
         packageName: '@mcp-abap-adt/core',

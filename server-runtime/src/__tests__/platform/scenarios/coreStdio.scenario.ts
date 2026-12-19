@@ -4,11 +4,11 @@
  * set, on this process's own stdin, stdout, arguments and environment. The
  * test owns this process's streams as an MCP client does.
  */
-import { fullToolSet } from '@mcp-abap-adt/lib/tool-set';
+import { coreToolSets } from '@mcp-abap-adt/lib/tool-set';
 import { main } from '../../../stdio/launcher';
 
 void main({
-  toolSet: fullToolSet,
+  toolSet: coreToolSets,
   program: 'mcp-abap-adt',
   version: '0.0.0-test',
   packageName: '@mcp-abap-adt/core',

@@ -7,8 +7,7 @@
  */
 
 import {
-  accessRestrictionRows,
-  accessRestrictionsRemoved,
+  ACCESS_RESTRICTION_ROWS,
   BATCH_KEEP_RAW_PARTS_ROW,
   BATCH_OPEN_ENVELOPES_ROW,
   BATCH_PARTS_PER_ENVELOPE_ROW,
@@ -17,7 +16,6 @@ import {
   DESTINATION_KEYS,
   type DestinationKey,
   ENABLE_DATA_TOOLS_ROW,
-  FIXED_PAIR,
   flagValue,
   GUIDES_ROW,
   HTTP_OPTIONS_REMOVED,
@@ -65,12 +63,7 @@ import {
   type YamlConfig,
 } from '@mcp-abap-adt/lib/config';
 import type { ProtocolOption } from '@mcp-abap-adt/lib/embeddable';
-import {
-  coreToolSets,
-  isToolSets,
-  type ToolSet,
-  type ToolSets,
-} from '@mcp-abap-adt/lib/tool-set';
+import { coreToolSets, type ToolSets } from '@mcp-abap-adt/lib/tool-set';
 import { SYSTEM_TYPE_ROW, SYSTEM_TYPES } from '@mcp-abap-adt/responsible-rules';
 import {
   STDIO_MESSAGE_LIMIT,
@@ -425,20 +418,15 @@ const AUTH_BROKER_REMOVED = {
 };
 
 /**
- * core's table for a tool set: its rows, the shared rows, and what it
- * refuses — the set's removed `--exposition` among them, naming the stdio
- * binary its words asked for. `mcp-abap-adt-ro`, `mcp-abap-adt-compact`,
- * `mcp-abap-adt-compact-ro`, `mcp-abap-adt-tiny` and `mcp-abap-adt-tiny-ro`
- * are this table with their own set (a tiny set's ceiling also refuses a
- * script-only list) and without `--set` and `--profile`: those are a
- * family's (`ToolSets`), whose start chooses both.
+ * core's table for a family's sets: its rows, the shared rows, and what it
+ * refuses — the family's removed `--exposition` among them, naming the stdio
+ * binary its words asked for. `mcp-abap-adt-compact` is this table with
+ * compact's sets.
  */
 export function coreParameters(
-  toolSet: ToolSet | ToolSets,
+  toolSet: ToolSets,
   program = 'mcp-abap-adt',
 ): ParameterTable {
-  const chosen = isToolSets(toolSet);
-  const modelCeiling = chosen ? undefined : toolSet.modelCeiling;
   return {
     program,
     rows: [
@@ -460,7 +448,8 @@ export function coreParameters(
       SCRIPT_LIBRARY_ROW,
       GUIDES_ROW,
       TOOL_PROMPTS_ROW,
-      ...(chosen ? [SET_ROW, PROFILE_ROW] : []),
+      SET_ROW,
+      PROFILE_ROW,
       READ_ONLY_HINT_ROW,
       BATCH_OPEN_ENVELOPES_ROW,
       ENABLE_DATA_TOOLS_ROW,
@@ -470,11 +459,9 @@ export function coreParameters(
       PROTOCOL_ROW,
       SHUTDOWN_TIMEOUT_ROW,
       STDIO_MESSAGE_LIMIT_ROW,
-      // Under a model ceiling, no script-only row.
-      ...accessRestrictionRows(modelCeiling),
+      ...ACCESS_RESTRICTION_ROWS,
     ],
     removed: [
-      ...(chosen ? [] : [FIXED_PAIR]),
       toolSet.expositionRemoved('stdio'),
       transportRemoved('stdio'),
       ALLOW_DESTINATION_HEADER_REMOVED,
@@ -483,11 +470,9 @@ export function coreParameters(
       SSE_OPTIONS_REMOVED,
       HTTP_OPTIONS_REMOVED,
       TLS_OPTIONS_REMOVED,
-      // Under a model ceiling, a script-only list in any form.
-      ...accessRestrictionsRemoved(modelCeiling),
     ],
     // YAML `profiles`: the config file's own tool profiles.
-    mappings: chosen ? [PROFILES_MAPPING] : [],
+    mappings: [PROFILES_MAPPING],
   };
 }
 
@@ -613,7 +598,7 @@ export function readCoreConfig(
   argv: readonly string[],
   env: NodeJS.ProcessEnv,
   yaml: YamlConfig | null = null,
-  toolSet: ToolSet | ToolSets = coreToolSets,
+  toolSet: ToolSets = coreToolSets,
 ): CoreConfig {
   const table = coreParameters(toolSet);
   const values = readParameters(table, argv, env, yaml);

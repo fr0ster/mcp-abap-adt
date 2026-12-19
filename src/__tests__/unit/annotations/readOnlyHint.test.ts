@@ -38,6 +38,7 @@ import { clientTransport } from '../../helpers/clientTransport';
 import { scriptRunsOf } from '../../helpers/listingScriptRuns';
 import { toolSets } from '../../helpers/servedTools';
 import { TestMcpServer } from '../../helpers/TestMcpServer';
+import { startOfSet } from '../../helpers/tinySets';
 import { stand } from '../scriptRuns/runHarness';
 
 type Listed = readonly Tool[];
@@ -240,9 +241,13 @@ describe('readOnlyHint: CLI, environment, YAML and the lib option give one listi
     const exits: number[] = [];
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
     await launch(
-      readCoreConfig(argv, process.env, yaml),
+      readCoreConfig(
+        [...startOfSet(toolSets.stdio[kind]).argv, ...argv],
+        process.env,
+        yaml,
+      ),
       {
-        toolSet: toolSets.stdio[kind],
+        toolSet: startOfSet(toolSets.stdio[kind]).toolSet,
         program: 'mcp-abap-adt',
         version: '0.0.0',
         packageName: '@mcp-abap-adt/core',

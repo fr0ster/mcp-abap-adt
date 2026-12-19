@@ -9,6 +9,10 @@
 #   stdio — a named destination from ./service-keys and ./sessions:
 #     docker compose -f docker/docker-compose.yml run --rm -T core --mcp=<name>
 #
+# What a service serves is its arguments: --set=ro|rw (default ro) and
+# --profile=tiny|full (default tiny). MCP_SET and MCP_PROFILE, set in the shell
+# or in docker/.env, reach every service.
+#
 # The system type is required and never guessed: set SAP_SYSTEM_TYPE (onprem,
 # cloud or legacy) in the shell or in docker/.env; it is passed to every
 # service as it is.
@@ -29,6 +33,8 @@ x-stdio: &stdio
   stdin_open: true
   environment:
     - SAP_SYSTEM_TYPE
+    - MCP_SET
+    - MCP_PROFILE
   volumes:
     - ./service-keys:/app/service-keys:ro
     - ./sessions:/app/sessions
@@ -42,6 +48,8 @@ x-http: &http
     - "127.0.0.1:3000:3000"
   environment:
     - SAP_SYSTEM_TYPE
+    - MCP_SET
+    - MCP_PROFILE
   logging: *logging
 
 services:
@@ -57,30 +65,6 @@ services:
     build: { <<: *build, args: { VARIANT: compact, MCP_ABAP_ADT_VERSION: "${MCP_ABAP_ADT_VERSION:-latest}" } }
     image: mcp-abap-adt/compact
 
-  core-ro:
-    <<: *stdio
-    profiles: ["core-ro"]
-    build: { <<: *build, args: { VARIANT: core-ro, MCP_ABAP_ADT_VERSION: "${MCP_ABAP_ADT_VERSION:-latest}" } }
-    image: mcp-abap-adt/core-ro
-
-  compact-ro:
-    <<: *stdio
-    profiles: ["compact-ro"]
-    build: { <<: *build, args: { VARIANT: compact-ro, MCP_ABAP_ADT_VERSION: "${MCP_ABAP_ADT_VERSION:-latest}" } }
-    image: mcp-abap-adt/compact-ro
-
-  tiny:
-    <<: *stdio
-    profiles: ["tiny"]
-    build: { <<: *build, args: { VARIANT: tiny, MCP_ABAP_ADT_VERSION: "${MCP_ABAP_ADT_VERSION:-latest}" } }
-    image: mcp-abap-adt/tiny
-
-  tiny-ro:
-    <<: *stdio
-    profiles: ["tiny-ro"]
-    build: { <<: *build, args: { VARIANT: tiny-ro, MCP_ABAP_ADT_VERSION: "${MCP_ABAP_ADT_VERSION:-latest}" } }
-    image: mcp-abap-adt/tiny-ro
-
   http:
     <<: *http
     profiles: ["http"]
@@ -92,27 +76,3 @@ services:
     profiles: ["compact-http"]
     build: { <<: *build, args: { VARIANT: compact-http, MCP_ABAP_ADT_VERSION: "${MCP_ABAP_ADT_VERSION:-latest}" } }
     image: mcp-abap-adt/compact-http
-
-  http-ro:
-    <<: *http
-    profiles: ["http-ro"]
-    build: { <<: *build, args: { VARIANT: http-ro, MCP_ABAP_ADT_VERSION: "${MCP_ABAP_ADT_VERSION:-latest}" } }
-    image: mcp-abap-adt/http-ro
-
-  compact-http-ro:
-    <<: *http
-    profiles: ["compact-http-ro"]
-    build: { <<: *build, args: { VARIANT: compact-http-ro, MCP_ABAP_ADT_VERSION: "${MCP_ABAP_ADT_VERSION:-latest}" } }
-    image: mcp-abap-adt/compact-http-ro
-
-  tiny-http:
-    <<: *http
-    profiles: ["tiny-http"]
-    build: { <<: *build, args: { VARIANT: tiny-http, MCP_ABAP_ADT_VERSION: "${MCP_ABAP_ADT_VERSION:-latest}" } }
-    image: mcp-abap-adt/tiny-http
-
-  tiny-http-ro:
-    <<: *http
-    profiles: ["tiny-http-ro"]
-    build: { <<: *build, args: { VARIANT: tiny-http-ro, MCP_ABAP_ADT_VERSION: "${MCP_ABAP_ADT_VERSION:-latest}" } }
-    image: mcp-abap-adt/tiny-http-ro

@@ -281,12 +281,11 @@ EXAMPLES:
 
 /**
  * core's help: its own table (no HTTP option), the set's TOOLS
- * section, the environment. A sibling command (`mcp-abap-adt-ro`,
- * `mcp-abap-adt-compact`, `mcp-abap-adt-compact-ro`) passes its own set and
+ * section, the environment. `mcp-abap-adt-compact` passes compact's sets and its own
  * name.
  */
 export function coreHelp(
-  options: { toolSet?: ToolSet | ToolSets; program?: string } = {},
+  options: { toolSet?: ToolSets; program?: string } = {},
 ): string {
   const toolSet = options.toolSet ?? coreToolSets;
   const program = options.program ?? 'mcp-abap-adt';
@@ -305,16 +304,15 @@ export function coreHelp(
  * launcher does — options, the destination, credentials, cancellation,
  * failures, shutdown — is stdio's, the same for any tool set:
  * `mcp-abap-adt` passes `coreToolSets`, `mcp-abap-adt-compact` compact's two
- * sets, and each `-ro` and tiny command the one set it is fixed to.
+ * sets.
  */
 export interface LauncherOptions {
   /**
    * The tools served: a family's two sets, of which `--set` chooses one and
-   * `--profile` what the model sees; or one set, which fixes both — `full`,
-   * or `tiny` for a tiny set — and takes neither parameter. The data tools
-   * join either with `--enable-data-tools`.
+   * `--profile` what the model sees. The data tools join either with
+   * `--enable-data-tools`.
    */
-  toolSet: ToolSet | ToolSets;
+  toolSet: ToolSets;
   /** The command's own name: USAGE in `--help`, the `--conf` template's header. */
   program: string;
   /** The version `--version` and `initialize` report: the command's own package's. */
@@ -917,7 +915,6 @@ async function launchStdio(
   // cannot carry out, or one that leaves the set no tool stops the start.
   const start = launcherStart(
     config,
-    options.toolSet,
     toolSet,
     'stdio',
     { dataTools: config.enableDataTools === true },

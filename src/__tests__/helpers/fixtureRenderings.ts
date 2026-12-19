@@ -8,28 +8,25 @@
 import { InMemoryBackgroundRuns } from '@mcp-abap-adt/background-runs-memory';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { compactToolSet as compactStdioSet } from '../../../compact/src/launcher';
-import { compactToolSet as compactHttpSet } from '../../../compact-http/src/launcher';
-import { readOnlyToolSet as compactHttpRoSet } from '../../../compact-http-ro/src/launcher';
-import { readOnlyToolSet as compactRoSet } from '../../../compact-ro/src/launcher';
-import { readOnlyToolSet as coreRoSet } from '../../../core-ro/src/launcher';
-import { readOnlyToolSet as httpRoSet } from '../../../http-ro/src/launcher';
 import { StreamableHttpServer } from '../../../server-runtime/src/http/StreamableHttpServer';
 import { StdioServer } from '../../../server-runtime/src/stdio/StdioServer';
 import type { SapEnvironment } from '../../lib/handlers/interfaces';
 import { TOOL_SEARCH_META_KEY } from '../../lib/toolSearch';
 import {
-  BINARIES,
-  fullToolSet,
   registryOf,
   type ServedTransport,
-  type ToolSet,
   type ToolSetKind,
 } from '../../lib/toolSet';
 import type { AdtStandIn } from './adtStandIn';
 import { scriptRunsOf } from './listingScriptRuns';
 import { argumentSchema, PROJECTED_ARGUMENTS } from './projectedArguments';
-import type { ListedTool, Listing, PromptListing } from './servedTools';
+import {
+  type ListedTool,
+  type Listing,
+  type PromptListing,
+  startOf,
+  toolSets,
+} from './servedTools';
 
 // ---- what every binary lists, grouped by tool ----
 
@@ -142,12 +139,7 @@ export function renderListedPrompts(
 
 // ---- variant-surface.json ----
 
-const VARIANT_SETS: Readonly<Record<ToolSetKind, ToolSet>> = {
-  core: fullToolSet,
-  'core-ro': coreRoSet,
-  compact: compactStdioSet,
-  'compact-ro': compactRoSet,
-};
+const VARIANT_SETS = toolSets.stdio;
 
 /** What one kind of binary registers for a variant. */
 export interface KindSurface {
@@ -282,22 +274,6 @@ export const SESSION_TOOLS: Record<ToolSetKind, readonly string[]> = {
   'core-ro': ['SessionOpen', 'SessionClose'],
   compact: ['HandlerSession'],
   'compact-ro': ['HandlerSession'],
-};
-
-/** Each binary's own tool set, as its command hands it to `main`. */
-const toolSets: Record<ServedTransport, Record<ToolSetKind, ToolSet>> = {
-  stdio: {
-    core: fullToolSet,
-    'core-ro': coreRoSet,
-    compact: compactStdioSet,
-    'compact-ro': compactRoSet,
-  },
-  http: {
-    core: fullToolSet,
-    'core-ro': httpRoSet,
-    compact: compactHttpSet,
-    'compact-ro': compactHttpRoSet,
-  },
 };
 
 const sapHeaders = (url: string) => ({
@@ -449,7 +425,7 @@ async function httpSurface(
 }
 
 export const binOf = (transport: ServedTransport, kind: ToolSetKind) =>
-  BINARIES[transport][kind].bin;
+  startOf(transport, toolSets[transport][kind]);
 
 /** Every binary's surface on each transport, as the transport test reads them. */
 export async function transportSurfaces(

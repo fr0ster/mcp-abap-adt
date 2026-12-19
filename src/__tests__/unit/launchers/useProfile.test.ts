@@ -771,7 +771,6 @@ describe('the UseProfile description names no route a switch removes', () => {
 function coreSwitch() {
   const start = launcherStart(
     {},
-    coreToolSets,
     fullToolSet,
     'stdio',
     { dataTools: false },

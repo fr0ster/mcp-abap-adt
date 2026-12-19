@@ -27,7 +27,6 @@ import {
 import {
   coreToolSets,
   restrictedStart,
-  type ToolSet,
   type ToolSets,
 } from '@mcp-abap-adt/lib/tool-set';
 import { listenerSystemTypeRequiredWords } from '@mcp-abap-adt/responsible-rules';
@@ -47,17 +46,15 @@ import { StreamableHttpServer } from './StreamableHttpServer.js';
  * its own name, its own version and its own npm package — nothing else. Everything the
  * launcher does is http's, the same for any tool set:
  * `mcp-abap-adt-http` passes `coreToolSets`, `mcp-abap-adt-compact-http`
- * compact's two sets, and each `-ro` and tiny command the one set it is
- * fixed to.
+ * compact's two sets.
  */
 export interface HttpLauncherOptions {
   /**
    * The tools served: a family's two sets, of which `--set` chooses one and
-   * `--profile` what the model sees; or one set, which fixes both — `full`,
-   * or `tiny` for a tiny set — and takes neither parameter. The data tools
-   * join either with `--enable-data-tools`.
+   * `--profile` what the model sees. The data tools join either with
+   * `--enable-data-tools`.
    */
-  toolSet: ToolSet | ToolSets;
+  toolSet: ToolSets;
   /** The command's own name: USAGE in `--help`, the `--conf` template's header. */
   program: string;
   /** The version `--version` and `initialize` report: the command's own package's. */
@@ -109,7 +106,7 @@ CREDENTIALS (each request's headers; nothing is stored, shared or cached):
 
 /** http's help: its own table, the set's TOOLS section, the headers. */
 export function httpHelp(
-  options: { toolSet?: ToolSet | ToolSets; program?: string } = {},
+  options: { toolSet?: ToolSets; program?: string } = {},
 ): string {
   const toolSet = options.toolSet ?? coreToolSets;
   const program = options.program ?? 'mcp-abap-adt-http';
@@ -194,7 +191,6 @@ export async function launch(
   // cannot carry out, or one that leaves the set no tool stops the start.
   const start = launcherStart(
     config,
-    options.toolSet,
     toolSet,
     'http',
     { dataTools: config.enableDataTools === true },

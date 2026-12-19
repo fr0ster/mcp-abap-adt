@@ -11,9 +11,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { describe, it } from 'node:test';
-import { compactToolSet } from '../../../../compact/src/launcher';
-import { readOnlyToolSet as compactRoSet } from '../../../../compact-ro/src/launcher';
-import { readOnlyToolSet as coreRoSet } from '../../../../core-ro/src/launcher';
+import { compactToolSets } from '../../../../compact/src/launcher';
 import {
   HTTP_PARAMETERS,
   readHttpConfig,
@@ -34,11 +32,11 @@ import {
 } from '../../../lib/config';
 import {
   BINARIES as BINARY_NAMES,
-  type ToolSetKind,
+  type BinaryFamily,
 } from '../../../lib/config/binaries';
 import type { YamlConfig } from '../../../lib/config/yamlConfig';
 import { generateYamlConfigTemplate } from '../../../lib/config/yamlConfig';
-import { fullToolSet, type ToolSet } from '../../../lib/toolSet';
+import { coreToolSets, type ToolSets } from '../../../lib/toolSet';
 
 const CLI = '--enable-data-tools';
 const ENV = 'MCP_ENABLE_DATA_TOOLS';
@@ -189,21 +187,19 @@ function occurrences(text: string, part: string): number {
 const CITATION = 'SAP API Policy FAQ v1.3 (June 2026), Q33';
 const DECISION = "Whether to turn this on is the customer's decision.";
 
-const SETS: ReadonlyArray<readonly [ToolSetKind, ToolSet, readonly string[]]> =
-  [
-    ['core', fullToolSet, ['GetSqlQuery', 'GetTableContents']],
-    ['core-ro', coreRoSet, ['GetSqlQuery', 'GetTableContents']],
-    ['compact', compactToolSet, ['HandlerGetData']],
-    ['compact-ro', compactRoSet, ['HandlerGetData']],
-  ];
-
+const FAMILIES: ReadonlyArray<
+  readonly [BinaryFamily, ToolSets, readonly string[]]
+> = [
+  ['core', coreToolSets, ['GetSqlQuery', 'GetTableContents']],
+  ['compact', compactToolSets, ['HandlerGetData']],
+];
 const HELPS = {
   stdio: coreHelp,
   http: httpHelp,
 } as const;
 
 describe('every binary help states the data tools once, and why', () => {
-  for (const [kind, toolSet, data] of SETS) {
+  for (const [kind, toolSet, data] of FAMILIES) {
     for (const transport of ['stdio', 'http'] as const) {
       const program = BINARY_NAMES[transport][kind].bin;
       it(`${program}`, () => {

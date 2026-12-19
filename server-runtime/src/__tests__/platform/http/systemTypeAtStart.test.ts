@@ -11,7 +11,7 @@ import { EventEmitter } from 'node:events';
 import { createServer } from 'node:net';
 import { afterEach, it } from 'node:test';
 import { format } from 'node:util';
-import { fullToolSet } from '@mcp-abap-adt/lib/tool-set';
+import { coreToolSets } from '@mcp-abap-adt/lib/tool-set';
 import { listenerSystemTypeRequiredWords } from '@mcp-abap-adt/responsible-rules';
 import { main } from '../../../http/launcher';
 
@@ -48,7 +48,7 @@ async function start(argv: string[], env: NodeJS.ProcessEnv) {
   const exits: number[] = [];
   const server = await main(
     {
-      toolSet: fullToolSet,
+      toolSet: coreToolSets,
       program: 'mcp-abap-adt-http',
       version: '0.0.0',
       packageName: '@mcp-abap-adt/http',

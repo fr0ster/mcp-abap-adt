@@ -15,7 +15,6 @@ import { InMemoryBackgroundRuns } from '@mcp-abap-adt/background-runs-memory';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { compactToolSet } from '../../../../compact/src/launcher';
-import { readOnlyToolSet as compactRoSet } from '../../../../compact-ro/src/launcher';
 import { StdioServer } from '../../../../server-runtime/src/stdio/StdioServer';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import {
@@ -50,6 +49,7 @@ import {
   COMPACT_VALIDATE_TAKES,
 } from '../../../lib/compact/compactSchemas';
 import { registryOf, type ToolSet } from '../../../lib/toolSet';
+import { compactReadOnlyToolSet as compactRoSet } from '../../helpers/readOnlySets';
 
 /** One tool's takes, read as plain lists. */
 interface Takes {

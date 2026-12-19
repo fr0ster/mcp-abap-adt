@@ -31,12 +31,13 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { browserCallbackStrategy } from '@mcp-abap-adt/lib/auth';
-import { fullToolSet } from '@mcp-abap-adt/lib/tool-set';
+import { coreToolSets } from '@mcp-abap-adt/lib/tool-set';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import {
   type AdtStandIn,
   adtStandIn,
 } from '../../../../src/__tests__/helpers/adtStandIn';
+import { everyTool } from '../../../../src/__tests__/helpers/everyTool';
 import { repositoryRoot } from '../../../../src/__tests__/helpers/repoRoot';
 import { resetProcessLatchForTests } from '../../../../src/lib/activeTools';
 import { RawClient } from '../../protocol/__tests__/rawClient';
@@ -265,17 +266,19 @@ async function peer() {
   const client = new RawClient(clientSide);
   await client.start();
   await launch(
-    readCoreConfig(
-      [
-        `--env-path=${envFile}`,
-        `--auth-broker-path=${runtime}`,
-        '--system-type=onprem',
-      ],
-      process.env,
-      null,
+    everyTool(
+      readCoreConfig(
+        [
+          `--env-path=${envFile}`,
+          `--auth-broker-path=${runtime}`,
+          '--system-type=onprem',
+        ],
+        process.env,
+        null,
+      ),
     ),
     {
-      toolSet: fullToolSet,
+      toolSet: coreToolSets,
       program: 'mcp-abap-adt',
       version: '0.0.0-test',
       packageName: '@mcp-abap-adt/core',

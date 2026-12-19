@@ -12,7 +12,6 @@ import assert from 'node:assert/strict';
 import { afterEach, describe, it, mock } from 'node:test';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import { compactToolSet } from '../../../../compact/src/launcher';
-import { readOnlyToolSet as compactReadOnlyToolSet } from '../../../../compact-ro/src/launcher';
 import * as checkedArguments from '../../../lib/access/checkedArguments';
 import { accessChecksFor } from '../../../lib/access/packageTreeAccessChecks';
 import { readAccessRestrictions } from '../../../lib/config/accessRestrictions';
@@ -25,6 +24,7 @@ import {
 } from '../../../lib/toolSet';
 import { SAMPLE_CALLS } from '../../helpers/batchEntryCases';
 import { inProcessServer } from '../../helpers/pinServer';
+import { compactReadOnlyToolSet } from '../../helpers/readOnlySets';
 
 afterEach(() => {
   mock.restoreAll();

@@ -32,7 +32,6 @@ import {
 } from '@mcp-abap-adt/lib/config';
 import {
   type AccessRestrictions,
-  isToolSets,
   keptAgainstLists,
   profileSwitchOf,
   profileTools,
@@ -62,16 +61,12 @@ export interface LauncherProfileSettings {
   readonly guides?: boolean | undefined;
 }
 
-/**
- * The one set a start serves: the family's that `--set` names, or the set
- * the command is fixed to — a tiny set's whole set, `tiny` being its
- * profile.
- */
+/** The one set a start serves: the one `--set` names. */
 export function launcherSet(
-  tools: ToolSet | ToolSets,
+  tools: ToolSets,
   set: ToolSetName | undefined,
 ): ToolSet {
-  return isToolSets(tools) ? tools[set ?? DEFAULT_SET] : (tools.base ?? tools);
+  return tools[set ?? DEFAULT_SET];
 }
 
 /** What a start serves the model within its set; or why it does not start. */
@@ -137,13 +132,10 @@ function startLineOf(
 
 /**
  * What a start serves of `set` ({@link launcherSet}) on `transport` under
- * `settings` and `restrictions`. `tools`: what the command was handed — a
- * family reads the profile from the settings; one set is fixed to `full`,
- * or to `tiny` where it carries the ceiling.
+ * `settings` and `restrictions`.
  */
 export function launcherStart(
   settings: LauncherProfileSettings,
-  tools: ToolSet | ToolSets,
   set: ToolSet,
   transport: ServedTransport,
   served: ServedTools,
@@ -160,16 +152,11 @@ export function launcherStart(
     }
   }
   const setName = toolSetNameOf(set);
-  const chosen = isToolSets(tools);
-  const name = chosen
-    ? (settings.profile ?? DEFAULT_PROFILE)
-    : tools.base === undefined
-      ? FULL_PROFILE
-      : TINY_PROFILE;
+  const name = settings.profile ?? DEFAULT_PROFILE;
   const startLine = startLineOf(
     setName,
     name,
-    chosen && settings.set === undefined && settings.profile === undefined,
+    settings.set === undefined && settings.profile === undefined,
   );
   if (name === FULL_PROFILE) {
     return {

@@ -18,18 +18,11 @@ an environment is inherited, so one shell profile or one `EnvironmentFile` can s
 | `mcp-abap-adt-http` | `@mcp-abap-adt/http` | Streamable HTTP | each request's `x-sap-*` headers only |
 | `mcp-abap-adt-compact` | `@mcp-abap-adt/compact` | stdio | as `mcp-abap-adt`, with the compact tool set |
 | `mcp-abap-adt-compact-http` | `@mcp-abap-adt/compact-http` | Streamable HTTP | as `mcp-abap-adt-http`, with the compact tool set |
-| `mcp-abap-adt-ro` | `@mcp-abap-adt/core-ro` | stdio | as `mcp-abap-adt`, with the read-only tool set |
-| `mcp-abap-adt-http-ro` | `@mcp-abap-adt/http-ro` | Streamable HTTP | as `mcp-abap-adt-http`, with the read-only tool set |
-| `mcp-abap-adt-tiny` | `@mcp-abap-adt/tiny` | stdio | as `mcp-abap-adt`, with the core tools for scripts; the model sees the script runs and resources only (no `--exposition`, no `--script-only-actions`) |
-| `mcp-abap-adt-tiny-ro` | `@mcp-abap-adt/tiny-ro` | stdio | as `mcp-abap-adt`, with the read-only tools for scripts; the same fixed model list |
-| `mcp-abap-adt-tiny-http` | `@mcp-abap-adt/tiny-http` | Streamable HTTP | as `mcp-abap-adt-http`, with the core tools for scripts; the model sees the script runs, resources and the long session tools only |
-| `mcp-abap-adt-tiny-http-ro` | `@mcp-abap-adt/tiny-http-ro` | Streamable HTTP | as `mcp-abap-adt-http`, with the read-only tools for scripts; the same fixed model list |
-| `mcp-abap-adt-compact-ro` | `@mcp-abap-adt/compact-ro` | stdio | as `mcp-abap-adt`, with the read-only compact tool set |
-| `mcp-abap-adt-compact-http-ro` | `@mcp-abap-adt/compact-http-ro` | Streamable HTTP | as `mcp-abap-adt-http`, with the read-only compact tool set |
 
-**The binary fixes the tool set** (19.0.0): every binary's table is its transport's, the same for
-the four tool sets — its help differs only in its name and its TOOLS section. There is no
-`--exposition`; see [`--exposition` is gone](#handler-exposition).
+**Two parameters choose the tools**, the same in every binary: `--set` (`ro` or `rw`: may development objects be
+changed) and `--profile` (`tiny`, `full` or a task: what the model sees). A start without them is
+`--set ro --profile tiny`. [How the set, the profile and the restrictions work together](ACCESS_RESTRICTIONS.md#three-layers-set-profile-restrictions).
+There is no `--exposition`; see [`--exposition` is gone](#handler-exposition).
 
 Each binary's `--help` lists exactly its own table; `--version` prints its version.
 
@@ -55,7 +48,7 @@ These rows are lib's shared rows: each binary's table holds them, with the same 
 | `--resource-max-mb=<megabytes>` | `MCP_RESOURCE_MAX_MB` | `resources.max-mb` | a whole number from 4 to 1431655765 | The largest text and description one resource (`WriteResource`) may hold together, in MiB; a larger write is refused `resource_too_large`, naming the bound and this setting. Default (not given or empty): `4`. The bound can be raised, not lowered; any other value is refused at startup, the value not repeated (`Invalid <form>: must be a whole number of megabytes from 4 to 1431655765`). New in 26.5.1. See [Resources for scripts](SCRIPT_RUNS.md#resources-for-scripts) |
 | `--guides=<on\|off>` | `MCP_GUIDES` | `guides.enabled` | `on`, `off`, `true`, `false` | Whether the guides are served (`mcp-abap://guide/…`: what to call and how, found and read through `ListResources`, `ReadResource`, `FindGuide`, `ReadGuide` and `FindTool`). `on` (default, not given or empty): served. `off` or `false`: nothing of them is listed, read or found — no guide tool, no guide resource, a guide URI answers `resource_not_available`, and the server's instructions, tool descriptions and prompts do not point to a guide. In any case. Independent of `--script-library`: the library is served either way. Any other value is refused at startup in fixed words (`Invalid --guides: must be on, off, true or false`), the value not repeated. New in 26.6.0, for the release-gate matrix's guides-off arm. See [Guides and the script library](GUIDES_AND_LIBRARY.md#on-our-binaries) |
 | `--tool-prompts=<on\|off>` | `MCP_TOOL_PROMPTS` | `tool-prompts.enabled` | `on`, `off`, `true`, `false` | Whether the operation prompts are listed: `create`, `get`, `update`, `delete`, `activate`, `check`, `unit_test`, `where_used` and `transport`, each the start of one tool's work. `off` (default, not given or empty): only the prompts that run a script or are tailored to a use case are listed (the guides' prompt catalog), and `prompts/get` answers an operation prompt as an unknown prompt; with `--guides=off` as well, no prompt is listed and no `prompts` capability is declared. `on` or `true`: listed before the catalog, as before 26.6.0. In any case. Independent of `--guides`. Any other value is refused at startup in fixed words (`Invalid --tool-prompts: must be on, off, true or false`), the value not repeated. New in 26.6.0. See [MCP Prompts](PROMPTS.md) |
-| `--set=<ro\|rw>` | `MCP_SET` | `set` | `ro`, `rw` | Whether development objects may be changed, by the model, its scripts and its background runs alike. `ro` (default, not given or empty): reads, the debugger, class and program runs, unit tests, profiling and ATC; no development object changes. It is no promise that no data changes: what a program writes when it runs is the program's, under the SAP user's own authorizations. `rw`: development objects are also created, changed, activated, deleted and transported. Fixed while the server runs: `UseProfile` never changes it. Any other value is refused at startup. The `-ro` and tiny commands are fixed to one set and profile and refuse `--set` and `--profile`. New in 26.6.0 |
+| `--set=<ro\|rw>` | `MCP_SET` | `set` | `ro`, `rw` | Whether development objects may be changed, by the model, its scripts and its background runs alike. `ro` (default, not given or empty): reads, the debugger, class and program runs, unit tests, profiling and ATC; no development object changes. It is no promise that no data changes: what a program writes when it runs is the program's, under the SAP user's own authorizations. `rw`: development objects are also created, changed, activated, deleted and transported. Fixed while the server runs: `UseProfile` never changes it. Any other value is refused at startup. New in 26.6.0 |
 | `--profile=<name>` | `MCP_PROFILE` | `profile` | `tiny`, `full`, a task's name or one of `profiles` | What the model sees within the set (`--set`) and `restrictions`; scripts reach the whole set under any profile. `tiny` (default, not given or empty): script runs, guides, resources and `UseProfile`, which switches the profile. `full`: every tool of the set and no switching; a long tool list makes it harder for a model to choose, so prefer `tiny` or a task. A task (twelve, for example `analytics/understand-development`): the tools its guide's steps name, with the supporting guide, resource and run tools. Or a custom YAML `profiles` entry. An unknown name, a task the set cannot carry out (`development/change-activate`, `development/create-rap` under `--set ro`), a profile that leaves the model no tool, or a custom profile using a shipped name stops startup (`Tool profile "<name>": <reason>; the server did not start`). New in 26.6.0. See [Tool profiles](ACCESS_RESTRICTIONS.md#tool-profiles) |
 | `--script-library=<on\|off>` | `MCP_SCRIPT_LIBRARY` | `script-library.enabled` | `on`, `off`, `true`, `false` | Whether the script library is served (`mcp-abap://library/…`: ready scripts the model runs by their URI, and a catalog per group listed by `ListResources`). `on` (default, not given or empty): served. `off` or `false`: nothing of it is listed, read or run — a read or a run of a library URI answers `resource_not_available`. In any case. The guides are served either way (`--guides` hides them). Any other value is refused at startup in fixed words (`Invalid --script-library: must be on, off, true or false`), the value not repeated. New in 26.6.0. See [Guides and the script library](GUIDES_AND_LIBRARY.md#on-our-binaries) |
 | `--script-nesting-depth=<levels>` | `MCP_SCRIPT_NESTING_DEPTH` | `script-runs.nesting-depth` | a whole number of at least 0 | How many levels of scripts a script may start below the run the model started, with `RunScript` (compact `HandlerScriptRun`) in wait mode. `1` (default, not given or empty): a script may run scripts and those may not; `0`: no script runs a script. A call beyond it is refused `script_nesting_depth`, naming the depth in effect. Any other value is refused at startup, the value not repeated. New in 26.6.0. See [A script runs scripts](SCRIPT_RUNS.md#a-script-runs-scripts) |
@@ -565,43 +558,35 @@ mcp-abap-adt-http --system-type=<onprem|cloud> \
 
 ```bash
 mcp-abap-adt-http --host=0.0.0.0 --port=8080 --system-type=<onprem|cloud>
-mcp-abap-adt-http-ro --host=0.0.0.0 --port=8080 --system-type=<onprem|cloud> # the readonly tools alone
+mcp-abap-adt-http --host=0.0.0.0 --port=8080 --system-type=<onprem|cloud> --set=rw --profile=full # every tool
 ```
 
 ## Handler Exposition
 
-**`--exposition` is gone (19.0.0): the binary fixes its tool set.** Install the package whose
-binary serves the tools you want:
-
-| Kind | Binaries | Tools |
-|---|---|---|
-| core | `mcp-abap-adt`, `mcp-abap-adt-http` | readonly (with system and search), high, debug, background runs, script runs; on stdio the leftover-session list and logoff |
-| core-ro | `mcp-abap-adt-ro`, `mcp-abap-adt-http-ro` | readonly (with system and search), the debugger, the class, program and unit-test runs, background runs, script runs over those tools; on stdio the leftover-session list and logoff; nothing that changes a development object |
-| compact | `mcp-abap-adt-compact`, `-compact-http` | the 31 compact tools, the four debugger tools, background runs, script runs; on stdio the leftover-session list and logoff |
-| tiny, tiny-ro | `mcp-abap-adt-tiny`, `-tiny-ro` (stdio), `-tiny-http`, `-tiny-http-ro` (Streamable HTTP) | the model: the script runs and resources (over HTTP also `SessionOpen`, `SessionClose`); scripts: the core tools (tiny) or the read-only tools (tiny-ro) under allow and deny — [Script runs](SCRIPT_RUNS.md#the-tiny-binaries) |
-| compact-ro | `mcp-abap-adt-compact-ro`, `-compact-http-ro` | the 18 compact tools that change nothing, the debugger, the run tools, background runs, script runs over those tools; on stdio the leftover-session list and logoff |
+**`--exposition` is gone (19.0.0).** The binary chooses the family of tools, core or compact, and the transport;
+`--set` and `--profile` choose the tools. What each set serves: [Handlers Management](HANDLERS_MANAGEMENT.md).
 
 `--exposition` in either spelling, with any value or none, and the YAML key `exposition`, stop
 every binary before anything is read, with one sentence per word naming the binary of the same
-transport that serves what the word asked for — for example, on `mcp-abap-adt-http`:
+transport and the parameters that serve what the word asked for — for example, on `mcp-abap-adt-http`:
 
 ```text
-[MCP] --exposition is gone (19.0.0): the binary fixes its tool set, so remove it; the readonly tools alone (with system and search) are served by `mcp-abap-adt-http-ro` (`@mcp-abap-adt/http-ro`)
+[MCP] --exposition is gone (19.0.0): --set and --profile choose the tools, so remove it; the readonly tools (with system and search), beside the runs and the debugger, are served by `mcp-abap-adt-http` (`@mcp-abap-adt/http`) with --profile full
 ```
 
-`low` keeps that sentence in the full binaries: *"the low set is gone from mcp-abap-adt / -http ; use mcp-abap-adt-compact (or -compact-http)"*; a compact binary, which already
+`low` keeps that sentence in the full binaries: *"the low set is gone from mcp-abap-adt / -http; use mcp-abap-adt-compact (or -compact-http)"*; a compact binary, which already
 serves the low set's analogue, says to remove the flag. Every word and its sentence:
 [Handlers Management](HANDLERS_MANAGEMENT.md#--exposition-is-gone).
 
-The debugger is served by every write binary, always: in user mode a breakpoint or a listener
+The debugger is in both sets: in user mode a breakpoint or a listener
 catches every request of the request user (the connected SAP user unless another is named). Where
-that must not be possible, run a `-ro` binary. See [Debugger](DEBUGGER.md).
+that must not be possible, deny its tools (`--deny-actions='Debug*,AmdpDebug*'`, compact
+`--deny-actions='HandlerDebug*'`). See [Debugger](DEBUGGER.md).
 
 ## Held State
 
 **--state-idle-minutes=\<minutes\>** (env `MCP_STATE_IDLE_MINUTES`, YAML `state-idle-minutes`), on
-the HTTP binaries (`mcp-abap-adt-http` and its compact and `-ro`
-variants). stdio has none (see below).
+the HTTP binaries (`mcp-abap-adt-http` and `mcp-abap-adt-compact-http`). stdio has none (see below).
 
 State an instance holds between tool calls — a debug session: breakpoints, the listener, a
 stopped debuggee — ends after this many minutes without a tool call on that instance: a complete
@@ -624,7 +609,7 @@ itself, so SAP's own session timeout never ends an abandoned debug session.
 mcp-abap-adt-http --state-idle-minutes=60 --system-type=<onprem|cloud>
 ```
 
-**stdio (`mcp-abap-adt` and its compact and `-ro` variants) has no idle bound.** The stdio
+**stdio (`mcp-abap-adt` and `mcp-abap-adt-compact`) has no idle bound.** The stdio
 server's life and its state are governed only by the LLM client that started it: held state ends
 by its stop tool (`DebugStop`, `DebugBatchEnd`, `HandlerBatch` `end`, …), the client closing stdin (the server then shuts down
 and logs off), the backend's answer, or the process's shutdown — never on the server's clock.

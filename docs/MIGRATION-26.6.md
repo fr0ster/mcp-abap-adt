@@ -1,25 +1,143 @@
 # Migrating to 26.6.0
 
-26.6.0 removes the HTTP+SSE transport and adds the MCP 2026-07-28 era, with script runs as tasks. **The removal is
-breaking**: the four SSE binaries and their packages are gone, and `@mcp-abap-adt/server-runtime/sse` no longer
-resolves. Streamable HTTP, which every client of the SSE servers can speak, takes their place.
+Two changes in 26.6.0 are breaking, and the first one touches every installation:
+
+- **What a start serves is chosen by two parameters**, `--set` and `--profile`, and a start without them serves less
+  than before: see [Start parameters](#start-parameters-the-set-and-the-profile).
+- **The HTTP+SSE transport is removed**, with its four commands: see
+  [From SSE to Streamable HTTP](#from-sse-to-streamable-http).
+
+The release also adds the MCP 2026-07-28 era and script runs as tasks.
+
+## Start parameters: the set and the profile
+
+Until 26.5 the command you installed fixed the list of tools. Now four commands remain, and two parameters choose what
+each of them serves.
+
+| Parameter | Values | What it decides |
+| --- | --- | --- |
+| `--set` (`MCP_SET`, YAML `set`) | `ro` (default), `rw` | whether development objects may be changed |
+| `--profile` (`MCP_PROFILE`, YAML `profile`) | `tiny` (default), `full`, a task, a profile of your own | which tools the model sees |
+
+### A start without parameters
+
+`mcp-abap-adt --mcp=<destination>` now means `--set ro --profile tiny`:
+
+- The server changes no development object. It reads, runs and debugs code.
+- The model sees a short list: the script tools, the resources, the guides and `UseProfile`, which switches to a task's
+  tools. It reaches the other tools of the set from a script.
+
+The server says so at its start:
+
+```
+[MCP] Tool set: ro; tool profile: tiny (the defaults, neither being given; every tool as before 26.6: --set rw --profile full)
+```
+
+**To get every former tool back**, start with both parameters:
+
+```bash
+mcp-abap-adt --set rw --profile full --mcp=<destination>
+```
+
+In a shared environment set `MCP_SET=rw` and `MCP_PROFILE=full`; in a config file write `set: rw` and `profile: full`.
+A long tool list makes it harder for a model to choose. Try `--set rw` with the default profile, or with a task, before
+you settle on `full`.
+
+### Each former command and its replacement
+
+| Former command (package) | New command line (package) |
+| --- | --- |
+| `mcp-abap-adt` (`@mcp-abap-adt/core`) | `mcp-abap-adt --set rw --profile full` (the same package) |
+| `mcp-abap-adt-http` (`@mcp-abap-adt/http`) | `mcp-abap-adt-http --set rw --profile full` (the same package) |
+| `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`) | `mcp-abap-adt-compact --set rw --profile full` (the same package) |
+| `mcp-abap-adt-compact-http` (`@mcp-abap-adt/compact-http`) | `mcp-abap-adt-compact-http --set rw --profile full` (the same package) |
+| `mcp-abap-adt-ro` (`@mcp-abap-adt/core-ro`) | `mcp-abap-adt --set ro --profile full` (`@mcp-abap-adt/core`) |
+| `mcp-abap-adt-http-ro` (`@mcp-abap-adt/http-ro`) | `mcp-abap-adt-http --set ro --profile full` (`@mcp-abap-adt/http`) |
+| `mcp-abap-adt-compact-ro` (`@mcp-abap-adt/compact-ro`) | `mcp-abap-adt-compact --set ro --profile full` (`@mcp-abap-adt/compact`) |
+| `mcp-abap-adt-compact-http-ro` (`@mcp-abap-adt/compact-http-ro`) | `mcp-abap-adt-compact-http --set ro --profile full` (`@mcp-abap-adt/compact-http`) |
+| `mcp-abap-adt-tiny` (`@mcp-abap-adt/tiny`) | `mcp-abap-adt --set rw` (`@mcp-abap-adt/core`) |
+| `mcp-abap-adt-tiny-http` (`@mcp-abap-adt/tiny-http`) | `mcp-abap-adt-http --set rw` (`@mcp-abap-adt/http`) |
+| `mcp-abap-adt-tiny-ro` (`@mcp-abap-adt/tiny-ro`) | `mcp-abap-adt` (`@mcp-abap-adt/core`) |
+| `mcp-abap-adt-tiny-http-ro` (`@mcp-abap-adt/tiny-http-ro`) | `mcp-abap-adt-http` (`@mcp-abap-adt/http`) |
+
+The four `tiny` packages were in no release; their rows are for whoever built them from the repository. Every other
+parameter stays as it was. An installed `-ro` package keeps working at its last version and gets no new one. To move,
+uninstall it and install its replacement:
+
+```bash
+npm uninstall -g @mcp-abap-adt/core-ro
+npm install -g @mcp-abap-adt/core
+```
+
+### Three independent layers
+
+| Layer | Decides | Set by |
+| --- | --- | --- |
+| **Set**: `ro`, `rw` | what may change development objects, for the model and its scripts | the start; nothing changes it while the server runs |
+| **Profile**: `tiny`, `full`, a task | what the model sees | the start; `UseProfile` switches it |
+| **Restrictions**: allow, deny, script-only | what the administrator takes away | the start |
+
+Two consequences for an existing configuration:
+
+- **An allow list written for the former full list needs `--profile full`** to mean the same for the model. Under `tiny`
+  the model's list is fixed, and the lists decide only what its scripts may call.
+- **A task can need the other set.** `development/change-activate` and `development/create-rap` change development
+  objects: they need `--set rw` and stop the start under `ro`.
+
+How the layers work together: [Access restrictions](user-guide/ACCESS_RESTRICTIONS.md#three-layers-set-profile-restrictions).
+
+### `ro` runs code: for who used a `-ro` package
+
+The former `-ro` commands served no tool that runs code. `--set ro` does: it starts classes, programs, unit tests and
+profiling, it debugs, and over stdio it logs off the sessions an ended server left. SAP divides the two the same way: a
+system closed for development still runs its programs.
+
+So `ro` means that the server changes no development object. It is **no promise that data stays unchanged**. What a
+program writes when it runs is decided by the authorizations of the SAP user and by the program's own checks.
+
+To serve exactly what the `-ro` command served, deny the added tools.
+
+For `mcp-abap-adt-ro` (over HTTP the same line with `mcp-abap-adt-http`):
+
+```bash
+mcp-abap-adt --set ro --profile full --deny-actions='Debug*,AmdpDebug*,RuntimeRunClass,RuntimeRunProgram,RuntimeCreateProfilerTraceParameters,RunUnitTest,RunCdsUnitTest,RunProgramUnitTest,RunFunctionGroupUnitTest,RunFunctionModuleUnitTest,RunAbapUnit,LogoffLeftoverSession'
+```
+
+For `mcp-abap-adt-compact-ro` (over HTTP the same line with `mcp-abap-adt-compact-http`):
+
+```bash
+mcp-abap-adt-compact --set ro --profile full --deny-actions='HandlerDebug*,HandlerUnitTestRun,HandlerProfileRun,HandlerProfileSchedule,HandlerLeftoverSessionLogoff'
+```
+
+- The names are written out because a shorter pattern takes too much: `Run*` would also deny `RunATC` and `RunScript`,
+  which the `-ro` command served, and `Runtime*` the reads of dumps and traces.
+- Over HTTP the session logoff is not served at all. The entry that names it matches nothing there, and the start line
+  says so.
+- The lists hold for scripts too. With them and without `--profile full`, the model works through scripts, and the
+  scripts run no code in SAP.
+- Where a deny list is not enough, take the authorization from the SAP user. It stays the boundary.
 
 ## From SSE to Streamable HTTP
 
-Run the Streamable HTTP twin of the binary you ran. The tool sets are the same.
+Streamable HTTP, which every client of the SSE servers can speak, takes the place of SSE. The four SSE commands and
+their packages are gone, and `@mcp-abap-adt/server-runtime/sse` no longer resolves. Run the Streamable HTTP command with
+the parameters that give the tools you had.
 
-| Removed binary (package) | Use instead (package) |
+| Removed command (package) | Use instead (package) |
 | --- | --- |
-| `mcp-abap-adt-sse` (`@mcp-abap-adt/sse`) | `mcp-abap-adt-http` (`@mcp-abap-adt/http`) |
-| `mcp-abap-adt-sse-ro` (`@mcp-abap-adt/sse-ro`) | `mcp-abap-adt-http-ro` (`@mcp-abap-adt/http-ro`) |
-| `mcp-abap-adt-compact-sse` (`@mcp-abap-adt/compact-sse`) | `mcp-abap-adt-compact-http` (`@mcp-abap-adt/compact-http`) |
-| `mcp-abap-adt-compact-sse-ro` (`@mcp-abap-adt/compact-sse-ro`) | `mcp-abap-adt-compact-http-ro` (`@mcp-abap-adt/compact-http-ro`) |
+| `mcp-abap-adt-sse` (`@mcp-abap-adt/sse`) | `mcp-abap-adt-http --set rw --profile full` (`@mcp-abap-adt/http`) |
+| `mcp-abap-adt-sse-ro` (`@mcp-abap-adt/sse-ro`) | `mcp-abap-adt-http --set ro --profile full` (`@mcp-abap-adt/http`) |
+| `mcp-abap-adt-compact-sse` (`@mcp-abap-adt/compact-sse`) | `mcp-abap-adt-compact-http --set rw --profile full` (`@mcp-abap-adt/compact-http`) |
+| `mcp-abap-adt-compact-sse-ro` (`@mcp-abap-adt/compact-sse-ro`) | `mcp-abap-adt-compact-http --set ro --profile full` (`@mcp-abap-adt/compact-http`) |
+
+For the two `-ro` rows, `--set ro` also runs code and debugs:
+[the deny list that gives the former set](#ro-runs-code-for-who-used-a--ro-package).
 
 A start that still passes an `--sse-*` option, or an `sse:` key in the YAML file, is refused with
 `SSE was removed in 26.6.0; use mcp-abap-adt-http`. That sentence names the full binary in every binary; for a compact
-server the twin is `mcp-abap-adt-compact-http` (or `-compact-http-ro`), as in the table. Streamable HTTP's `--host`, `--port` and `--path`
+server it is `mcp-abap-adt-compact-http`, as in the table. Streamable HTTP's `--host`, `--port` and `--path`
 (also spelled `--http-host`, `--http-port`, `--http-path`) take the place of `--sse-host`, `--sse-port` and `--sse-path`; `--http-allowed-hosts`, `--http-allowed-origins` and `--http-enable-dns-protection` replace the `--sse-*` forms: see [CLI options](user-guide/CLI_OPTIONS.md).
-The TLS options (`--tls-cert`, `--tls-key`, `--tls-ca`) are the same. The `MCP_SSE_*` environment variables and the `sse:` YAML section are not read any more: `MCP_HTTP_*` and `http:` take their place (`MCP_SSE_PORT` is `MCP_HTTP_PORT`, default 3000 instead of 3001; `MCP_SSE_ALLOWED_HOSTS` is `MCP_HTTP_ALLOWED_HOSTS`, and so on). An image built from `VARIANT=sse` (or `compact-sse`, `sse-ro`, `compact-sse-ro`) becomes `VARIANT=http` (`compact-http`, `http-ro`, `compact-http-ro`), publishing `3000`.
+The TLS options (`--tls-cert`, `--tls-key`, `--tls-ca`) are the same. The `MCP_SSE_*` environment variables and the `sse:` YAML section are not read any more: `MCP_HTTP_*` and `http:` take their place (`MCP_SSE_PORT` is `MCP_HTTP_PORT`, default 3000 instead of 3001; `MCP_SSE_ALLOWED_HOSTS` is `MCP_HTTP_ALLOWED_HOSTS`, and so on). An image built from `VARIANT=sse` or `sse-ro` becomes `VARIANT=http`, one built from `compact-sse` or `compact-sse-ro` becomes `VARIANT=compact-http`, publishing `3000`; the set and the profile are the arguments of the container, or its `MCP_SET` and `MCP_PROFILE`.
 
 ### What the client changes
 
@@ -47,7 +165,7 @@ Removed, with no replacement under the same name:
   on your own transport.
 - The packages `@mcp-abap-adt/sse`, `@mcp-abap-adt/sse-ro`, `@mcp-abap-adt/compact-sse` and
   `@mcp-abap-adt/compact-sse-ro` (their `launcher`, `index`, `SSE_PACKAGE` and `SSE_VERSION`) are not published
-  any more. With this release their last versions on npm are deprecated, each naming its twin.
+  any more. Their last versions on npm are deprecated, each naming its replacement.
 - `@mcp-abap-adt/lib/config` (`binaries.ts`): `ServedTransport` is `'stdio' | 'http'`; `BinaryInventory.sse` and
   `BINARIES.sse` are gone; `binaryOf(transport, kind)` returns `Binary`, no longer `Binary | undefined`. The words
   of `LOW_SET_GONE` name the `-http` binaries only.
@@ -107,10 +225,9 @@ until you turn them back on.
 
 ## Tool profiles (new)
 
-Tool profiles first ship in 26.6.0. Existing installations have nothing to migrate. To select a task's
-tools and guidance, set `--profile <name>` (`MCP_PROFILE`, YAML `profile`), for example
-`--profile analytics/understand-development`. Choose from twelve shipped task profiles or define your
-own with YAML `profiles`. The binary's set and launch restrictions still apply. See
+Beside `tiny` and `full`, `--profile` takes the name of a task, for example
+`--profile analytics/understand-development`: the model then sees the tools that task's guide names. Twelve tasks are
+shipped, and YAML `profiles` holds your own. The set and the restrictions still apply. See
 [Tool profiles](user-guide/ACCESS_RESTRICTIONS.md#tool-profiles).
 
 - **The instructions name no run where none is served**: a server whose model is not served the run tool (`RunScript`,
@@ -130,18 +247,18 @@ call `GetClass` alone. A list written to keep scripts from the model (`--deny-ac
 
 ## Switching the profile at run time (new)
 
-Nothing to migrate. Every binary serves the tool `UseProfile { name }` and the prompt `choose-profile` where the
-restrictions allow a profile: the model switches its own tool list to any profile the restrictions allow (and the
-binary's set: tiny's ceiling, `-ro`); `--profile` only names where it starts, never a bound. A profile, at start or switched, decides the model's
-list alone: scripts keep the launch's view (`restrictions` and the binary's set), and a profile has no
+Nothing to migrate. Under every profile but `full` the server serves the tool `UseProfile { name }` and the prompt
+`choose-profile`: the model switches its own tool list to `tiny` or to any task the set can carry out and the
+restrictions leave a tool. `--profile` names where it starts, never a bound. A switch never changes the set. A profile,
+at start or switched, decides the model's list alone: scripts keep the set and the restrictions, and a profile has no
 `script-only-actions` (a YAML profile naming one is refused). On stdio the switch is the server instance's; on
 Streamable HTTP the long session's (`state_handle`). A client that does not reload its tool list after
 `notifications/tools/list_changed` keeps the start's tools: start it with `--profile <name>` instead. See
 [Switching the profile at run time](user-guide/ACCESS_RESTRICTIONS.md#switching-the-profile-at-run-time-useprofile)
 and [which clients follow a switch](user-guide/CLIENT_CONFIGURATION.md#which-clients-follow-a-profile-switch).
 
-- **Exact tool lists grow by one**: a test or a consumer that pins the list of a start gets `UseProfile` beside it,
-  and the prompt list `choose-profile`.
+- **Exact tool lists**: a test or a consumer that pins the list of a start finds `UseProfile` in it, and
+  `choose-profile` in the prompt list, under every profile but `full`.
 - **Embedders** on `BaseMcpServer` get it only by passing `profileSwitch`; without it nothing changes.
 
 ## Source parts answer terse by default

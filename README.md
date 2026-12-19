@@ -10,8 +10,8 @@ changes and ask it to run them again. That is how work on one task carries forwa
 ## What it does
 
 What you can do, grouped by what you want; each item links to its page. Where it matters, an item
-names its binaries and systems: `-ro` is a read-only binary, compact a binary of the compact tool
-set, onprem an ECC or S/4HANA system, cloud SAP BTP ABAP Cloud. What is **new in 25.0.0**, **new in 26.0.0** or **new in 26.1.0** is marked.
+names its set and systems: `--set ro` (the default) changes no development object, `--set rw` does, compact is the
+compact tool set, onprem an ECC or S/4HANA system, cloud SAP BTP ABAP Cloud. What is **new in 25.0.0**, **new in 26.0.0** or **new in 26.1.0** is marked.
 
 **Analyse code and its impact**
 - **Where-used and impact analysis**: find every object that uses a class, table, CDS view, function module or text element before you change it — [GetWhereUsed](docs/user-guide/AVAILABLE_TOOLS.md#read-only-system).
@@ -38,26 +38,26 @@ set, onprem an ECC or S/4HANA system, cloud SAP BTP ABAP Cloud. What is **new in
 - **Syntax checks**: check an object before activation — the `Check*` tools, compact `HandlerCheckRun`.
 
 **Transports**
-- **Transport requests**: create requests and tasks, list a user's requests, read a request's objects and action log, add, remove and move objects, sort and compress a task — [Transport tools](docs/user-guide/AVAILABLE_TOOLS.md#high-level-transport); the read half in every binary, `-ro` included.
+- **Transport requests**: create requests and tasks, list a user's requests, read a request's objects and action log, add, remove and move objects, sort and compress a task — [Transport tools](docs/user-guide/AVAILABLE_TOOLS.md#high-level-transport); the read half under `--set ro` too.
 
 **Debug and runtime**
-- **ABAP and AMDP debugger**: breakpoints, stack, variables, watchpoints, steps and memory snapshots, a session kept between calls — [Debugger](docs/user-guide/DEBUGGER.md); the full and compact write binaries, no `-ro` one.
+- **ABAP and AMDP debugger**: breakpoints, stack, variables, watchpoints, steps and memory snapshots, a session kept between calls — [Debugger](docs/user-guide/DEBUGGER.md).
 - **Run and profile**: run a class (and a program, onprem), with a profiler trace if asked, and read the traces — `RuntimeRunClass`, `RuntimeRunProgram`, the `Runtime*Profiler*` tools.
 - **Dumps and feeds**: read short dumps, system messages and (onprem) the gateway error log — `RuntimeListFeeds`, `RuntimeGetDumpById`.
 
 **Govern and secure**
 - **Access restrictions**: allow or deny tools and actions (`--allow-actions`, `--deny-actions`, `--default-action`), hide tools from the model but not from scripts (`--script-only-actions`), and allow only listed packages, transport requests or tables (`--allowed-packages`, `--allowed-requests`, `--allowed-tables` / `--denied-tables`), set at start in every binary — [Access restrictions](docs/user-guide/ACCESS_RESTRICTIONS.md).
-- **Read-only binaries**: `mcp-abap-adt-ro`, `-http-ro` and the compact `-ro` two serve nothing that changes the system, and (**new in 25.0.0**) every read `mcp-abap-adt` serves — [Handler sets](docs/user-guide/HANDLERS_MANAGEMENT.md).
+- **Set and profile** (**new in 26.6.0**): `--set ro|rw` says whether the server may change development objects, `--profile` which tools the model sees; without them a start is `ro` and `tiny` — [Three layers](docs/user-guide/ACCESS_RESTRICTIONS.md#three-layers-set-profile-restrictions).
 - **Data tools off by default**: freestyle SQL and table preview (`GetSqlQuery`, `GetTableContents`, compact `HandlerGetData`) are not listed unless the server is started with `--enable-data-tools` — [The data tools](#the-data-tools-off-unless-enabled).
 - **SAP authorization stays the boundary**: every call runs as the connected SAP user, and the restrictions only take away — [Security](SECURITY.md).
 
 **Work with agents**
-- **MCP prompts**: with the guides, the prompt catalog — a prompt per use case and workaround, with the tools or as one script run, the tiny binaries the script runs alone — that a client shows as slash commands; with `--tool-prompts=on` (off by default since 26.6.0) also nine operation prompts — `create`, `get`, `update`, `delete`, `activate`, `check`, `unit_test`, `where_used`, `transport` — each answering the tools to call in order, every binary on onprem and cloud (the `-ro` ones `get`, `check`, `where_used`, `transport`) — [MCP Prompts](docs/user-guide/PROMPTS.md).
+- **MCP prompts**: with the guides, the prompt catalog — a prompt per use case and workaround, with the tools or as one script run, under the profile `tiny` the script runs alone — that a client shows as slash commands; with `--tool-prompts=on` (off by default since 26.6.0) also nine operation prompts — `create`, `get`, `update`, `delete`, `activate`, `check`, `unit_test`, `where_used`, `transport` — each answering the tools to call in order, on onprem and cloud — [MCP Prompts](docs/user-guide/PROMPTS.md).
 - **Guides and the script library** (new in 26.6.0): every binary serves guides on what to call and how (`mcp-abap://guide/…`) and a library of ready scripts the model runs by their URI (`mcp-abap://library/…`), found through `ListResources` and the server's instructions; `--script-library=off` hides the library and `--guides=off` the guides — [Guides and the script library](docs/user-guide/GUIDES_AND_LIBRARY.md).
-- **Tool profiles** (new in 26.6.0) select the tools named in a task guide's steps and the tools that support its routes. Start with `--profile analytics/understand-development`, for example. The binary and launch restrictions govern what scripts can call. [Tool profiles](docs/user-guide/ACCESS_RESTRICTIONS.md#tool-profiles).
+- **Tool profiles** (new in 26.6.0) select the tools named in a task guide's steps and the tools that support its routes. Start with `--profile analytics/understand-development`, for example. The set and the access lists govern what scripts can call. [Tool profiles](docs/user-guide/ACCESS_RESTRICTIONS.md#tool-profiles).
 - **Terse answers**: every tool answers what the next call needs — TSV for a list, every row answered — and `detail` (`terse`, `medium`, `full`, `raw`) chooses the reading before the call — [Answers](#answers).
-- **Batch mode**: record independent calls and send them to SAP together in one ADT batch request (compact binaries, `-ro` included) — [Batch Mode](docs/user-guide/BATCH_MODE.md).
-- **Read envelopes** (**new in 25.0.0**): collect independent read calls under an `envelope_handle` and send them to SAP together (core binaries, `-ro` included) — [Envelopes in the core binaries](docs/user-guide/BATCH_MODE.md#envelopes-in-the-core-binaries).
+- **Batch mode**: record independent calls and send them to SAP together in one ADT batch request (compact binaries) — [Batch Mode](docs/user-guide/BATCH_MODE.md).
+- **Read envelopes** (**new in 25.0.0**): collect independent read calls under an `envelope_handle` and send them to SAP together (core binaries) — [Envelopes in the core binaries](docs/user-guide/BATCH_MODE.md#envelopes-in-the-core-binaries).
 - **Background long reads**: where-used, search, package walks and other long reads answer their result in the call by default; with `background: true` they answer a handle at once and are read or cancelled later, in every binary — [Background runs](docs/user-guide/README.md#background-runs-of-the-long-reads).
 - **Tool search texts**: every tool carries keywords for BM25 and a sentence for vector search beside its description — [Tool Search](docs/user-guide/TOOL_SEARCH.md).
 - **The long session**: every call runs in a long session, and every piece of state a call creates (a lock, a read envelope, a debug session, a session resource, a script or background run) is that session's — on stdio the process, over Streamable HTTP the session `SessionOpen` (compact `HandlerSession`) opens, named by its `state_handle` — [Held state and the long session](http/README.md#held-state-and-the-long-session).
@@ -158,7 +158,7 @@ such as `CheckClass` in the same MCP call after SAP returns a CSRF 403 and the
 connector detects session replacement. See
 [Syntax checks after session loss](docs/user-guide/AUTHENTICATION.md#syntax-checks-after-session-loss).
 
-Coming from 26.5? See the [26.6 migration note](docs/MIGRATION-26.6.md) — the HTTP+SSE transport and its four packages are removed (use `mcp-abap-adt-http` and its siblings, one `POST` endpoint, state in a long session), the MCP 2026-07-28 era is served on stdio and Streamable HTTP (`--protocol legacy` keeps 26.5's wire), and `RunScript` can be a task.
+Coming from 26.5? See the [26.6 migration note](docs/MIGRATION-26.6.md) — **a start without parameters serves less than before: `--set rw --profile full` gives every former tool back**; the `-ro` packages became `--set ro`; the HTTP+SSE transport and its four packages are removed (use `mcp-abap-adt-http` or `mcp-abap-adt-compact-http`, one `POST` endpoint, state in a long session), the MCP 2026-07-28 era is served on stdio and Streamable HTTP (`--protocol legacy` keeps 26.5's wire), and `RunScript` can be a task.
 
 Coming from 26.5.0? See the [26.5 migration note](docs/MIGRATION-26.5.md) — breaking changes delivered in the 26.5.1 patch by the owner's decision: over Streamable HTTP a call that creates state (a lock, an envelope, a debug session, a resource, a run) needs `SessionOpen` and its `state_handle`; runs and session resources belong to the long session, not to the SAP user; resources on disk are global; the resource, script-run and background-run store contracts take a session key; `RuntimeRunClass` loses its trace search; the read buffer has no default bound.
 Coming from 25.x? See the [26.0 migration note](docs/MIGRATION-26.0.md) — compact `HandlerGet` no longer reads an outline or source parts: use `HandlerGetPartial`.
@@ -192,16 +192,11 @@ the obligations of a server that service never runs.
 | [`@mcp-abap-adt/guides`](https://www.npmjs.com/package/@mcp-abap-adt/guides) | Apache-2.0 | The guides (`mcp-abap://guide/…`): one resource provider serving an index by layer, the script hint, the tool-search index, tool hints by object class, use cases and workaround guides, each following the server's access configuration. See [Guides and the script library](docs/user-guide/GUIDES_AND_LIBRARY.md#the-guides). |
 | [`@mcp-abap-adt/script-library`](https://www.npmjs.com/package/@mcp-abap-adt/script-library) | Apache-2.0 | The script library (`mcp-abap://library/…`): one resource provider serving ready scripts in a core and a compact version, run by their URI, and one catalog per group; a script is shown only where every tool it calls is a script's on that server. See [its README](script-library/README.md). |
 | [`@mcp-abap-adt/responsible-rules`](https://www.npmjs.com/package/@mcp-abap-adt/responsible-rules) | Apache-2.0 | The rules that name a call's responsible, user and system from `systeminformation` (`SystemContextRules` of the library), and the system type the binaries require. Every server package passes them; the library applies none, so an embedder opts in. |
-| [`@mcp-abap-adt/core-ro`](https://www.npmjs.com/package/@mcp-abap-adt/core-ro), [`http-ro`](https://www.npmjs.com/package/@mcp-abap-adt/http-ro) | AGPL-3.0-only | The read-only servers, `mcp-abap-adt-ro`, and `mcp-abap-adt-http-ro`: `core`'s and `http`'s launcher with the readonly tools (with system and search), the background runs of the long reads, batch mode and, on stdio, the leftover-session list — nothing that changes the system: no high, run, trace-schedule, debugger, leftover-session logoff or resume tool. |
-| [`@mcp-abap-adt/compact-ro`](https://www.npmjs.com/package/@mcp-abap-adt/compact-ro), [`compact-http-ro`](https://www.npmjs.com/package/@mcp-abap-adt/compact-http-ro) | AGPL-3.0-only | The read-only compact servers, `mcp-abap-adt-compact-ro` and `-compact-http-ro`, serve compact reads, background-run tools for long reads, `HandlerBatch` and, on stdio, the leftover-session list. `HandlerGetData` requires `--enable-data-tools`. |
-| [`@mcp-abap-adt/tiny`](https://www.npmjs.com/package/@mcp-abap-adt/tiny), [`tiny-ro`](https://www.npmjs.com/package/@mcp-abap-adt/tiny-ro), [`tiny-http`](https://www.npmjs.com/package/@mcp-abap-adt/tiny-http), [`tiny-http-ro`](https://www.npmjs.com/package/@mcp-abap-adt/tiny-http-ro) | AGPL-3.0-only | The tiny servers, `mcp-abap-adt-tiny`, `-tiny-ro` (stdio) and `-tiny-http`, `-tiny-http-ro` (Streamable HTTP), give scripts access to the core or core-ro tools. The model's list centers on script runs, resources and guides, with session tools over HTTP. Shipped profiles keep that list. `--script-only-actions` stops startup. See [Script runs](docs/user-guide/SCRIPT_RUNS.md#the-tiny-binaries). |
 | [`@mcp-abap-adt/compact-readonly-entries`](https://www.npmjs.com/package/@mcp-abap-adt/compact-readonly-entries), [`compact-modify`](https://www.npmjs.com/package/@mcp-abap-adt/compact-modify) | Apache-2.0 | The compact tools as libraries, split into the half that changes nothing and the half that writes (`compact-readonly-entries` was `compact-readonly` before 19.0.0). |
 
-Twenty-one packages, twelve binaries: six kinds of binary — core, core-ro, compact, compact-ro, tiny and tiny-ro — on
-stdio and on Streamable HTTP. **The binary fixes the tool set** (19.0.0; there is no `--exposition`): install the
-one for your transport and the tools you want to run a server — `@mcp-abap-adt/core`, or `http` (readonly, high, the debugger), their `-ro` packages (the readonly tools alone), `compact`,
-or `compact-http`, or their `-ro` packages (the compact tools that change nothing), or `tiny`,
-`tiny-http` (the model sees the script runs and resources only) and their `-ro` packages.
+Thirteen packages, four binaries: core and compact, each on stdio and on Streamable HTTP. Install the one for your
+transport and the tools you want. What it then serves is chosen at the start, by the
+[set and the profile](#the-set-and-the-profile).
 Install `@mcp-abap-adt/lib` to embed the tools in your own application. Every binary and its
 tools: [Handler sets](docs/user-guide/HANDLERS_MANAGEMENT.md).
 
@@ -221,10 +216,22 @@ mcp-abap-adt --mcp=TRIAL --system-type=cloud # stdio (@mcp-abap-adt/core): one d
 mcp-abap-adt-http --system-type=<onprem|cloud> # Streamable HTTP (@mcp-abap-adt/http): x-sap-* headers per request
 mcp-abap-adt-compact --mcp=TRIAL --system-type=cloud # the compact tool set over stdio (@mcp-abap-adt/compact)
 mcp-abap-adt-compact-http --system-type=<onprem|cloud> # ... over Streamable HTTP (@mcp-abap-adt/compact-http)
-mcp-abap-adt-ro --mcp=TRIAL --system-type=cloud # the readonly tools alone over stdio (@mcp-abap-adt/core-ro)
-mcp-abap-adt-compact-ro --mcp=TRIAL --system-type=cloud # the compact tools that change nothing (@mcp-abap-adt/compact-ro)
-                                       # (and -http-ro, -compact-http-ro)
 ```
+
+#### The set and the profile
+
+Two parameters say what a start serves. Without them it is `--set ro --profile tiny`: the server changes no development
+object, and the model works through scripts.
+
+```bash
+mcp-abap-adt --mcp=TRIAL --system-type=cloud --set rw                               # development objects may be changed
+mcp-abap-adt --mcp=TRIAL --system-type=cloud --profile analytics/change-impact      # the tools of one task
+mcp-abap-adt --mcp=TRIAL --system-type=cloud --set rw --profile full                # every tool in the model's list
+```
+
+`ro` runs and debugs code; what a program writes is decided by the SAP user's authorizations. How the set, the profile
+and the access lists work together:
+[Three layers](docs/user-guide/ACCESS_RESTRICTIONS.md#three-layers-set-profile-restrictions).
 
 ### 2. Embeddable Server (For Integration)
 Embed MCP server into existing applications (e.g., SAP CAP/CDS, Express).
@@ -267,7 +274,7 @@ The guides provide twelve task pages with matching profiles.
   and prepare a transport.
 - **Support** — debug running code, diagnose an incident, and trace and profile a run.
 
-See the [profile names, scopes and availability by binary](docs/user-guide/ACCESS_RESTRICTIONS.md#tool-profiles).
+See the [profile names, scopes and availability](docs/user-guide/ACCESS_RESTRICTIONS.md#tool-profiles).
 
 ## Target Users
 
@@ -298,8 +305,7 @@ however long the read takes (from 24.0.0 to 26.5.14 it answered a `run_handle`).
 true` answers a `run_handle` at once, and the result is read with `GetBackgroundRun` (compact
 `HandlerBackgroundRunGet`). `DiscardBackgroundRun` (compact `HandlerBackgroundRunDiscard`) on a
 running read cancels it: its session is logged off, and nothing was changed. No tool takes a
-`timeout`: a read ends when SAP answers or when you cancel it. Once Get answers a finished or cancelled read, that read is gone: a Get response lost on the way cannot be recovered, `ListBackgroundRuns` no longer shows it, and the read must be started again. Every binary serves the background-run tools, the `-ro` ones included (their runs are reads
-alone). A server without background runs (an embedder without a store) lists a long tool without
+`timeout`: a read ends when SAP answers or when you cancel it. Once Get answers a finished or cancelled read, that read is gone: a Get response lost on the way cannot be recovered, `ListBackgroundRuns` no longer shows it, and the read must be started again. Every binary serves the background-run tools. A server without background runs (an embedder without a store) lists a long tool without
 `background` and answers its read in the call.
 See [MIGRATION-24.0](docs/MIGRATION-24.0.md#callers-of-the-long-tools-background-by-default-no-timeout).
 
@@ -314,7 +320,7 @@ where-used edges is one script. By default the call answers once the run ended, 
 result and `console.log` lines; with `wait: false` it answers a handle at once, `GetScriptRun`
 (`HandlerScriptGet`) reads the run, and `StopScript` (`HandlerScriptStop`) stops it or discards
 it once ended. A script goes through the model's admission, tool policy and
-access lists, in a view of its own (script-only actions and the tiny binaries open tools to scripts
+access lists, in a view of its own (script-only actions and a profile leave tools to scripts
 that the model does not see), and never calls the session-bound, batch, debugger-batch or
 background-run tools. It may run scripts itself (`RunScript`, to a nesting
 depth, default 1) and use the debugger, which it owns for the run's length — [Script
@@ -401,15 +407,15 @@ is `detail: 'medium'`).
 ### Batch mode
 
 Calls none of whose requests depends on another's answer can be recorded and sent together, in
-one ADT batch envelope, instead of one request each. Batch mode is the compact binaries' (the
-`-ro` ones included, on every transport), one tool, `HandlerBatch`: `action: 'begin'` switches
+one ADT batch envelope, instead of one request each. Batch mode is the compact binaries',
+on every transport, one tool, `HandlerBatch`: `action: 'begin'` switches
 the server into batch mode, every such call is then recorded, answers nothing and takes the next
 number (from 1, in the order made), `action: 'end'` sends them all and leaves batch mode whatever
 happens, and `action: 'answers'` reads each call's answer by its number — the answer the tool
 gives outside batch mode for what SAP answered. The full binaries serve no batch mode; their
 debugger batch reads its answers with `DebugBatchAnswers`.
 
-The core binaries (the `-ro` ones included) batch reads by an explicit handle instead:
+The core binaries batch reads by an explicit handle instead:
 `CreateReadEnvelope` answers an `envelope_handle`; a read called with it is recorded under the
 next number and sends nothing; `ExecuteReadEnvelope` sends every recorded read together and
 answers each by its number; `DiscardReadEnvelope` and `ListReadEnvelopes` end or list the open
@@ -493,9 +499,8 @@ listed ([CLI options](docs/user-guide/CLI_OPTIONS.md)):
 `object_type`, `transport`'s `action` and `where_used`'s `container` complete in lower case and
 are accepted in any case. A function module also takes `function_group` (not in `unit_test`: a
 run names the module alone and covers the ABAP Unit tests of its whole function group); given
-for another type, it is refused, not dropped. Each binary lists the prompts its tools serve, with the `object_type` values
-its tools serve on the system kind: the read-only binaries list `get`, `where_used` and
-`transport` (and, compact, `check`); a denied tool or value removes its `object_type` values,
+for another type, it is refused, not dropped. Each start lists the prompts its tools serve, with the `object_type` values
+its tools serve on the system kind; a denied tool or value removes its `object_type` values,
 and a prompt with none left is not listed. [PROMPTS.md](docs/user-guide/PROMPTS.md) lists the
 prompts and values per binary and kind.
 
@@ -503,7 +508,7 @@ With the guides, the prompt catalog follows the nine (or stands alone, the defau
 tools prompt (`analytics-change-impact`: the steps with the tools the model calls) and, where the
 page has a library script, a scripts prompt (`analytics-change-impact-script`: one run of the
 script, its `client` argument picking how the long run is launched), and one prompt per analytics
-script (`analytics-corpus`, …), each listed only where what it needs is served. Tiny offers the
+script (`analytics-corpus`, …), each listed only where what it needs is served. The profile `tiny` offers the
 catalog's scripts prompts. Where profile switching is available, the catalog also offers
 `choose-profile`. With `--guides off`, operation prompts still follow `--tool-prompts`. See
 [The prompt catalog](docs/user-guide/PROMPTS.md#the-prompt-catalog).
@@ -604,14 +609,14 @@ A family on one system kind says so; the rest are onprem and cloud.
 **🚚 Transports**: `CreateTransport`, `CreateTransportTask`, `GetTransport`, `ListTransports` (a user's requests), `ReadTransportObjects`, `ReadTransportActionLog`, `AddTransportObject`, `RemoveTransportObject`, `MoveTransportObjects`, `SortAndCompressTransportTask`
 
 **Debug and runtime**:
-- **🐞 Debugger** (in `mcp-abap-adt`, `-http` and the compact write binaries; in no `-ro` binary): ABAP and AMDP — breakpoints (line, exception, statement, message; a line breakpoint may carry a condition), a background run of a class or report caught at them, another user's requests and terminal mode, stack, variables, watchpoints, steps, leaving a debuggee running, the debugger settings, memory sizes and snapshots (`Debug*`, `AmdpDebug*`, `MemorySnapshot*`). A debug session is named by a `state_handle` and survives between tool calls on every transport. In user mode a breakpoint catches every request of the request user (the connected SAP user unless another is named): where that must not be possible, install a `-ro` binary. See [Debugger](docs/user-guide/DEBUGGER.md)
-- **▶️ Runs and profiling**: `RuntimeRunClass`, `RuntimeRunProgram` (onprem), each optionally under a profiler trace, and `RuntimeCreateProfilerTraceParameters` (none of the three in a `-ro` binary); the trace reads `RuntimeListProfilerTraceFiles`, `RuntimeGetProfilerTraceData`, `RuntimeAnalyzeProfilerTrace`
+- **🐞 Debugger** (in both sets): ABAP and AMDP — breakpoints (line, exception, statement, message; a line breakpoint may carry a condition), a background run of a class or report caught at them, another user's requests and terminal mode, stack, variables, watchpoints, steps, leaving a debuggee running, the debugger settings, memory sizes and snapshots (`Debug*`, `AmdpDebug*`, `MemorySnapshot*`). A debug session is named by a `state_handle` and survives between tool calls on every transport. In user mode a breakpoint catches every request of the request user (the connected SAP user unless another is named): where that must not be possible, deny the debugger. See [Debugger](docs/user-guide/DEBUGGER.md)
+- **▶️ Runs and profiling**: `RuntimeRunClass`, `RuntimeRunProgram` (onprem), each optionally under a profiler trace, and `RuntimeCreateProfilerTraceParameters`; the trace reads `RuntimeListProfilerTraceFiles`, `RuntimeGetProfilerTraceData`, `RuntimeAnalyzeProfilerTrace`
 - **📡 Dumps and feeds**: `RuntimeListFeeds` (dumps — filtered by user, runtime error, exception, object, package or component, and read past SAP's 100 entries per request — system messages, gateway errors), `RuntimeGetDumpById`, `RuntimeListSystemMessages` (SM02), `RuntimeGetGatewayErrorLog` (onprem)
 
 **Server and sessions**:
 - **⏳ Background runs**: `GetBackgroundRun`, `ListBackgroundRuns`, `DiscardBackgroundRun` — a long read called with `background: true` answers a `run_handle` at once (see [Long reads answer in the call](#long-reads-answer-in-the-call)); a class or program run may go on in the background too
-- **🔗 Long session**: on stdio the process is the long session; over Streamable HTTP (`mcp-abap-adt-http`, `-compact-http` and their `-ro`) `SessionOpen` / `SessionClose` (compact: `HandlerSession`) open and close one, every tool takes an optional `state_handle` argument that routes the call to it, and a call that would create state (a lock, a batch, a debug session, a read envelope, a resource, a run) without one is refused `long_session_required`, nothing sent; the session keeps one instance and its SAP session for a run of calls and logs it off at the close, or at the idle bound. See [`@mcp-abap-adt/http`](http/README.md#held-state-and-the-long-session)
-- **🧹 Leftover sessions** (stdio binaries): `ListLeftoverSessions`, and in the write binaries `LogoffLeftoverSession` — the SAP sessions an ended process left
+- **🔗 Long session**: on stdio the process is the long session; over Streamable HTTP (`mcp-abap-adt-http`, `-compact-http`) `SessionOpen` / `SessionClose` (compact: `HandlerSession`) open and close one, every tool takes an optional `state_handle` argument that routes the call to it, and a call that would create state (a lock, a batch, a debug session, a read envelope, a resource, a run) without one is refused `long_session_required`, nothing sent; the session keeps one instance and its SAP session for a run of calls and logs it off at the close, or at the idle bound. See [`@mcp-abap-adt/http`](http/README.md#held-state-and-the-long-session)
+- **🧹 Leftover sessions** (stdio binaries): `ListLeftoverSessions`, `LogoffLeftoverSession` — the SAP sessions an ended process left
 - **📦 Batch mode** (compact binaries): `HandlerBatch` — see [Batch mode](#batch-mode)
 - **💬 MCP prompts**: nine prompts beside the tools — see [Prompts](#prompts)
 - **🛡️ Access restrictions**: `--allow-actions`, `--deny-actions`, `--default-action`, `--script-only-actions`, package, request and table lists — see [Access restrictions](#access-restrictions)
@@ -627,7 +632,7 @@ The abapGit tools drive the abapGit service SAP serves through ADT (`/sap/bc/adt
 ABAP Cloud SAP's own, on premise the open-source abapGit ADT backend installed in the system. Each
 operation is offered where that system's abapGit serves it:
 
-| Operation | Full tool | Compact | On premise | ABAP Cloud | In `-ro` |
+| Operation | Full tool | Compact | On premise | ABAP Cloud | Under `--set ro` |
 |---|---|---|---|---|---|
 | List the linked repositories (key, package, branch, remote URL; on cloud the run state and its log key) | `ListAbapGitRepos` | `HandlerAbapGitGet` `repos` | yes | yes | yes |
 | Check a remote before linking: access mode and branches | `CheckAbapGitExternalRepo` | `HandlerAbapGitGet` `external_repo` | yes | yes | yes |
@@ -732,7 +737,7 @@ operation is offered where that system's abapGit serves it:
   repository list shows for that repository.
 - **On premise, `CheckAbapGitRepo` meets SAP's fault.** The on-premise backend answers the check
   with SAP's runtime error `SYNTAX_ERROR` (measured); the call returns SAP's answer as it is.
-- **Reads in `-ro`, writes outside it.** `GetAbapGitBranchInfo` is a write: SAP links the
+- **Reads under `--set ro`, writes under `--set rw` alone.** `GetAbapGitBranchInfo` is a write: SAP links the
   repository, reads the branch and removes the link, and commits. Each tool and each compact
   action can be denied with `--deny-actions` (`HandlerAbapGit.push`).
 - The abapGit tools need the MCP server's admission (the repository-list read, the endpoint
@@ -753,8 +758,8 @@ operation is offered where that system's abapGit serves it:
 - **[MCP Prompts](docs/user-guide/PROMPTS.md)** - The nine prompts (`create`, `get`, `update`, `delete`, `activate`, `check`, `unit_test`, `where_used`, `transport`) per binary and kind, their `object_type` values, how a client shows them, the refusal
 - **[Tool Search](docs/user-guide/TOOL_SEARCH.md)** - The three texts each listed tool carries — `description` for the model, `keywords` for BM25, `semantic` for vector search — and where a client reads them
 - **[abapGit](#abapgit-the-git-loop-on-a-package)** - The git loop on a package: the tools per system, any git host over HTTPS, approved endpoints per transport ([credentials](docs/user-guide/AUTHENTICATION.md#abapgit-remotes-approved-endpoints)), long runs, what an import writes, the refusal under [access restrictions](docs/user-guide/ACCESS_RESTRICTIONS.md#abapgit)
-- **[Debugger](docs/user-guide/DEBUGGER.md)** - The `debug` set of the write binaries: debug sessions and their handle, the SAP ids, what keeps a session alive on each transport, what ends it
-- **[Handlers Management](docs/user-guide/HANDLERS_MANAGEMENT.md)** - The sixteen binaries and the tools each serves
+- **[Debugger](docs/user-guide/DEBUGGER.md)** - Debug sessions and their handle, the SAP ids, what keeps a session alive on each transport, what ends it
+- **[Handlers Management](docs/user-guide/HANDLERS_MANAGEMENT.md)** - The four binaries and the tools each serves in either set
 - **Configurator**: `@mcp-abap-adt/configurator` (repo: [`mcp-abap-adt-conf`](https://github.com/fr0ster/mcp-abap-adt-conf)) provides the `mcp-conf` CLI to auto-configure clients
 - **Tools by level**
   - [Read-Only Tools](docs/user-guide/AVAILABLE_TOOLS_READONLY.md)
@@ -826,13 +831,12 @@ mcp-abap-adt --env=trial --system-type=cloud
 mcp-abap-adt --env-path=/path/to/my.env --system-type=<onprem|cloud>
 
 
-# The compact servers take their full counterpart's options; the binary fixes the tools
+# The compact servers take their full counterpart's options
 mcp-abap-adt-compact --env-path=/path/to/my.env --system-type=<onprem|cloud> # npm install -g @mcp-abap-adt/compact
 mcp-abap-adt-compact-http --port=8080 --system-type=<onprem|cloud> # npm install -g @mcp-abap-adt/compact-http
 
-# The read-only servers: the same options, the tools that change nothing
-mcp-abap-adt-ro --env-path=/path/to/my.env --system-type=<onprem|cloud> # npm install -g @mcp-abap-adt/core-ro
-mcp-abap-adt-compact-http-ro --port=8080 --system-type=<onprem|cloud> # npm install -g @mcp-abap-adt/compact-http-ro
+# Every server: the set (ro by default) and the profile (tiny by default)
+mcp-abap-adt --env-path=/path/to/my.env --system-type=<onprem|cloud> --set rw --profile full
 ```
 
 ### Development Mode
@@ -984,8 +988,8 @@ unactivated change, and whose.
 
 `GetSqlQuery` (a freestyle ABAP SQL `SELECT`) and `GetTableContents` (the rows of a table or CDS
 view), and their compact form `HandlerGetData`, read business data through ADT's data preview.
-From 24.0.0 every binary — full, `-ro`, compact and compact `-ro`, over stdio and Streamable HTTP
-— leaves them out unless it is started with the flag, in any of its three forms (the CLI
+From 24.0.0 every binary, under either set, over stdio and Streamable HTTP,
+leaves them out unless it is started with the flag, in any of its three forms (the CLI
 wins over the environment, which wins over the configuration file):
 
 - `--enable-data-tools` (or `--enable-data-tools=false`),
@@ -1032,7 +1036,7 @@ Other tools can reach business data too and are served as before; reviewing them
 later task: the debugger's variable reads and its AMDP table preview (`DebugGetVariables`,
 `AmdpDebugGetTable`, compact `HandlerDebugMaintain` `getVariables` / `getDataPreview`), memory
 snapshots, short dumps (`RuntimeGetDumpById`, `HandlerDumpView`), the gateway error log, profiler
-traces, and the runs of a class or a program (not in any `-ro` binary).
+traces, and the runs of a class or a program.
 
 **Examples:**
 ```bash
@@ -1104,9 +1108,9 @@ package you install.
 | Packages | Licence | |
 |---|---|---|
 | `@mcp-abap-adt/lib`, `background-runs-memory`, `script-runs`, `guides`, `script-library`, `responsible-rules`, `compact-readonly-entries`, `compact-modify` | Apache-2.0 | [`LICENSE`](LICENSE), [`NOTICE`](NOTICE); each package's own `LICENSE` |
-| `@mcp-abap-adt/server-runtime`, `core`, `http`, `compact`, `compact-http`, the four `tiny` packages and the four `-ro` packages | AGPL-3.0-only | [`server/LICENSE`](server/LICENSE); each package's own `LICENSE` |
+| `@mcp-abap-adt/server-runtime`, `core`, `http`, `compact`, `compact-http` | AGPL-3.0-only | [`server/LICENSE`](server/LICENSE); each package's own `LICENSE` |
 
-All twenty-five are published from this repository with one command, in dependency
+All thirteen are published from this repository with one command, in dependency
 order ([Release](docs/deployment/RELEASE.md)):
 
 ```bash

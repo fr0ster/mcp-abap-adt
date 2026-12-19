@@ -491,6 +491,67 @@ describe('each pair against the binary it replaces', () => {
   }
 });
 
+// --------------------------------------------- the former -ro, by deny list --
+
+/**
+ * The deny list `docs/MIGRATION-26.6.md` prints for who used `command`'s
+ * `-ro` twin, read from the page: the quoted `--deny-actions` of the one
+ * command line that starts with `command --set ro --profile full`.
+ */
+function documentedDenyList(command: string): string {
+  const start = `${command} --set ro --profile full --deny-actions='`;
+  const lines = fs
+    .readFileSync(
+      path.join(repositoryRoot(__dirname), 'docs/MIGRATION-26.6.md'),
+      'utf8',
+    )
+    .split('\n')
+    .filter((line) => line.startsWith(start));
+  assert.equal(lines.length, 1, `${command}: one line with its deny list`);
+  const list = lines[0]?.slice(start.length) ?? '';
+  assert.ok(list.endsWith("'"), list);
+  return list.slice(0, -1);
+}
+
+describe('the deny list of the migration guide gives the former -ro', () => {
+  for (const [family, command] of [
+    ['core', 'mcp-abap-adt'],
+    ['compact', 'mcp-abap-adt-compact'],
+  ] as const) {
+    for (const transport of TRANSPORTS) {
+      for (const system of SYSTEMS) {
+        it(`${family} (${transport}, ${system}): its tools, its scripts' tools and its prompts`, async () => {
+          const was = former(`${family}-ro`, transport, system);
+          const now = await surface(transport, system, FAMILIES[family], [
+            '--set=ro',
+            '--profile=full',
+            `--deny-actions=${documentedDenyList(command)}`,
+          ]);
+          assert.deepEqual(now.tools, without(was.tools, ['UseProfile']));
+          assert.deepEqual(now.scriptTools, was.scriptTools);
+          assert.deepEqual(
+            now.prompts,
+            without(was.prompts, ['choose-profile']),
+          );
+        });
+      }
+    }
+
+    it(`${family}: every entry names a tool ro added, and nothing the former -ro served`, () => {
+      const added = runtimeOf(former(family, 'stdio', 'onprem').tools);
+      const was = former(`${family}-ro`, 'stdio', 'onprem').tools;
+      for (const entry of documentedDenyList(command).split(',')) {
+        const names = (name: string) =>
+          entry.endsWith('*')
+            ? name.startsWith(entry.slice(0, -1))
+            : name === entry;
+        assert.ok(added.some(names), entry);
+        assert.deepEqual(was.filter(names), [], entry);
+      }
+    });
+  }
+});
+
 // -------------------------------------------------------------- parameters --
 
 /** The names `UseProfile` takes. */

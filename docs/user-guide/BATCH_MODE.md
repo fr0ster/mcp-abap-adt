@@ -10,8 +10,8 @@ Two forms serve it, on stdio and Streamable HTTP:
 
 | Binaries | Tools |
 |---|---|
-| `mcp-abap-adt-compact`, `-compact-http`, and their `-ro` binaries | `HandlerBatch` with `action: 'begin' \| 'end' \| 'answers'` — batch mode, below |
-| `mcp-abap-adt`, `-http`, and their `-ro` binaries | `CreateReadEnvelope`, `ExecuteReadEnvelope`, `DiscardReadEnvelope`, `ListReadEnvelopes` — read envelopes, [Envelopes in the core binaries](#envelopes-in-the-core-binaries) |
+| `mcp-abap-adt-compact`, `-compact-http` | `HandlerBatch` with `action: 'begin' \| 'end' \| 'answers'` — batch mode, below |
+| `mcp-abap-adt`, `-http` | `CreateReadEnvelope`, `ExecuteReadEnvelope`, `DiscardReadEnvelope`, `ListReadEnvelopes` — read envelopes, [Envelopes in the core binaries](#envelopes-in-the-core-binaries) |
 
 `number` / `numbers` go with `HandlerBatch` `answers` alone. The core binaries' tools carry no
 batch-mode sentence; the reads an envelope admits carry the envelope sentence instead.
@@ -82,7 +82,7 @@ with it. A `HandlerBatch` `end` after the idle bound is refused `batch_mode_off`
 
 ## Envelopes in the core binaries
 
-The core binaries (`mcp-abap-adt`, `-http`, and their `-ro` binaries) batch reads by an
+The core binaries (`mcp-abap-adt`, `-http`) batch reads by an
 explicit handle instead of a mode. Nothing switches into recording: a read is recorded only when
 the call names an envelope.
 

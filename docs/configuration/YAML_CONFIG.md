@@ -71,12 +71,9 @@ mcp-abap-adt-http --conf=http.yaml --port=8080 --system-type=<onprem|cloud>
 
 `transport` is gone: the key, with any value, stops every binary naming the binary to run.
 
-`exposition` is gone (19.0.0): **the binary fixes its tool set**, so a config file states no tools.
-The key, with any value, stops every binary with the sentence of its word, naming the binary of the
-same transport that serves what it asked for — `exposition (config file) is gone (19.0.0): the
-binary fixes its tool set, so remove it; …`. Install the binary you want instead (`mcp-abap-adt`,
-`mcp-abap-adt-ro`, `mcp-abap-adt-compact`, `mcp-abap-adt-compact-ro`, or their `-http`
-siblings): [Handlers Management](../user-guide/HANDLERS_MANAGEMENT.md#--exposition-is-gone).
+`exposition` is gone (19.0.0): `set` and `profile` choose the tools. The key, with any value, stops every binary with
+the sentence of its word — `exposition (config file) is gone (19.0.0): --set and --profile choose the tools, so remove
+it; …`: [Handlers Management](../user-guide/HANDLERS_MANAGEMENT.md#--exposition-is-gone).
 Each binary's template (`--conf=<new file>`) writes no `exposition`.
 
 ## `mcp-abap-adt` (stdio)
@@ -198,7 +195,7 @@ whole number, at least 30 and at most 35791 (the longest a timer can hold); defa
 flight pauses it; a listener's own background re-poll does not count. On `mcp-abap-adt-http` it
 bounds each pooled instance's state.
 
-stdio (`mcp-abap-adt` and its compact and `-ro` variants) has no idle bound: the stdio server's
+stdio (`mcp-abap-adt` and `mcp-abap-adt-compact`) has no idle bound: the stdio server's
 life and its state are governed only by the client that started it. In its file or on its command
 line, `state-idle-minutes` stops the start (removed in 20.1.1). `MCP_STATE_IDLE_MINUTES` is the HTTP binaries' variable and is not read by stdio: an inherited one changes nothing, and stdio starts with no bound.
 

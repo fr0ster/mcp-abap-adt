@@ -280,8 +280,9 @@ const exporter = new HandlerExporter({
 
 `includeSystem` brings the system reads together with the runs (`RuntimeRunClass`,
 `RuntimeRunProgram` and the profiler's), which run code in the system, so a server that must
-change nothing leaves it off; the `-ro` binaries' set (`fullReadOnlyToolSet` of
-`@mcp-abap-adt/lib/tool-set`) serves the system reads without the runs.
+run no code leaves it off. The binaries' `--set ro` (`fullReadOnlyToolSet` of
+`@mcp-abap-adt/lib/tool-set`) is wider: it serves the runs and the debugger, and no tool that changes a development
+object.
 
 ## Inspecting Handlers
 

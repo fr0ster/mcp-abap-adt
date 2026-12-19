@@ -22,8 +22,8 @@ up —; any failure ends it with exit `1`. Coming from 18.x:
 Streamable HTTP is a package of its own, serving credentials from each request's
 `x-sap-*` headers: [`@mcp-abap-adt/http`](https://www.npmjs.com/package/@mcp-abap-adt/http)
 (`mcp-abap-adt-http`). There is no `--transport` option: it, and any option of those binaries, stops
-this one naming the binary to run. Only the stdio servers (this one, `compact`, `core-ro`,
-`compact-ro`) load `@mcp-abap-adt/auth-broker` and `@mcp-abap-adt/auth-stores`.
+this one naming the binary to run. Only the stdio servers (this one and
+`compact`) load `@mcp-abap-adt/auth-broker` and `@mcp-abap-adt/auth-stores`.
 
 It connects to the ABAP system over **HTTP** (basic or JWT), **RFC** (basic) or **SNC**
 (passwordless, over RFC). HTTP needs nothing more. **RFC and SNC need the SAP NW RFC library when the server
@@ -37,11 +37,10 @@ RFC and SNC: [RFC Setup](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/
 From 17.0.0 the HTTPS server certificate is verified — see the
 [migration note](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/MIGRATION-17.0.md).
 
-**The binary fixes the tool set (19.0.0).** `mcp-abap-adt` serves readonly (with system and search),
-high, the debugger, the leftover sessions (list, logoff) and background runs; the readonly
-tools alone are [`@mcp-abap-adt/core-ro`](https://www.npmjs.com/package/@mcp-abap-adt/core-ro) (`mcp-abap-adt-ro`). There is no
-`--exposition`: passing it, or a config file's `exposition`, stops the start with a sentence naming
-the binary to install instead.
+**The set and the profile.** `--set ro` (the default) changes no development object, `--set rw` does; `--profile` says
+what the model sees, `tiny` when not given. Every tool in the model's list: `--set rw --profile full`. See
+[Three layers](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/ACCESS_RESTRICTIONS.md#three-layers-set-profile-restrictions). There is no `--exposition`: passing it, or a config file's `exposition`, stops the start with a sentence naming
+the parameters to use instead.
 
 **No low set (19.0.0).** `--exposition=…,low` stops the start with this sentence: *"the low set is gone from mcp-abap-adt / -http; use mcp-abap-adt-compact (or -compact-http)"*. Its single-step operations are compact's — see [MIGRATION-19.0](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/MIGRATION-19.0.md#the-low-set-leaves-the-full-binaries).
 
@@ -57,8 +56,8 @@ version. Its exports are unchanged, as re-exports: `@mcp-abap-adt/core` of
 one), `@mcp-abap-adt/core/launcher` of `server-runtime/stdio` (its `main` and `launch` take
 19.1.0's options, `{ toolSet, program, version }`: `packageName` — required on
 `server-runtime/stdio` — is optional here and defaults to `@mcp-abap-adt/core`),
-`@mcp-abap-adt/core/auth` of `server-runtime/auth`. No other server package depends on this one: `compact`, `core-ro` and
-`compact-ro` run the same launcher from `server-runtime`, so each server is installed on its own.
+`@mcp-abap-adt/core/auth` of `server-runtime/auth`. No other server package depends on this one: `compact`
+runs the same launcher from `server-runtime`, so each server is installed on its own.
 
 ## Licence
 

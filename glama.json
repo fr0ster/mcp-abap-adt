@@ -1,6 +1,6 @@
 {
   "$schema": "https://glama.ai/mcp/schemas/server.json",
   "name": "mcp-abap-adt",
-  "description": "MCP server for ABAP ADT in SAP ECC/S/4HANA (on-premise) and SAP BTP ABAP Cloud systems: CRUD of ABAP, DDIC, CDS and RAP objects, where-used, ATC, unit tests, transports, the ABAP and AMDP debugger, abapGit, MCP prompts, QuickJS scripts, reusable resources and per-tool allow and deny rules, the data tools off by default. Sixteen binaries, from twenty-five packages: the full, compact and read-only tool sets, and the tiny ones (the model sees only the script runs and resources, scripts reach the rest), over stdio (destinations and logins; SAP over HTTP, RFC or SNC) or Streamable HTTP; credentials from x-sap-* headers",
+  "description": "MCP server for ABAP ADT in SAP ECC/S/4HANA (on-premise) and SAP BTP ABAP Cloud systems: CRUD of ABAP, DDIC, CDS and RAP objects, where-used, ATC, unit tests, transports, the ABAP and AMDP debugger, abapGit, MCP prompts, QuickJS scripts, reusable resources and per-tool allow and deny rules, the data tools off by default. Four binaries, from thirteen packages: the core and the compact tools, each over stdio (destinations and logins; SAP over HTTP, RFC or SNC) or Streamable HTTP; credentials from x-sap-* headers. --set ro (the default) changes no development object and runs code, --set rw changes them too; --profile chooses what the model sees: scripts, guides and resources (tiny, the default), a task's tools, or every tool (full)",
   "maintainers": ["fr0ster"]
 }

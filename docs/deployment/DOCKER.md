@@ -8,22 +8,19 @@ package and runs its binary.
 |---|---|---|---|---|
 | `core` | `@mcp-abap-adt/core` | `mcp-abap-adt` | stdio | a destination: `--mcp=<name>` or `--env-path=<file>` |
 | `compact` | `@mcp-abap-adt/compact` | `mcp-abap-adt-compact` | stdio | the same |
-| `core-ro` | `@mcp-abap-adt/core-ro` | `mcp-abap-adt-ro` | stdio | the same |
-| `compact-ro` | `@mcp-abap-adt/compact-ro` | `mcp-abap-adt-compact-ro` | stdio | the same |
-| `tiny` | `@mcp-abap-adt/tiny` | `mcp-abap-adt-tiny` | stdio | the same |
-| `tiny-ro` | `@mcp-abap-adt/tiny-ro` | `mcp-abap-adt-tiny-ro` | stdio | the same |
 | `http` | `@mcp-abap-adt/http` | `mcp-abap-adt-http` | Streamable HTTP, port `3000` | each request's `x-sap-*` headers |
 | `compact-http` | `@mcp-abap-adt/compact-http` | `mcp-abap-adt-compact-http` | Streamable HTTP, port `3000` | the same |
-| `http-ro` | `@mcp-abap-adt/http-ro` | `mcp-abap-adt-http-ro` | Streamable HTTP, port `3000` | the same |
-| `compact-http-ro` | `@mcp-abap-adt/compact-http-ro` | `mcp-abap-adt-compact-http-ro` | Streamable HTTP, port `3000` | the same |
-| `tiny-http` | `@mcp-abap-adt/tiny-http` | `mcp-abap-adt-tiny-http` | Streamable HTTP, port `3000` | the same |
-| `tiny-http-ro` | `@mcp-abap-adt/tiny-http-ro` | `mcp-abap-adt-tiny-http-ro` | Streamable HTTP, port `3000` | the same |
 
-The `-ro` variants serve the read-only tool sets: no tool that creates, changes, activates, locks
-or deletes anything. The `tiny` variants show the model only the script runs and the resources (on
-Streamable HTTP also `SessionOpen` and `SessionClose`, the long session a script there runs in);
-their scripts reach the core set (`tiny`, `tiny-http`) or the read-only one (`tiny-ro`,
-`tiny-http-ro`) under the access restrictions.
+**What a container serves is chosen at its start**, as with the installed command: `--set=ro|rw` and
+`--profile=tiny|full` or a task as arguments, or `MCP_SET` and `MCP_PROFILE` as variables. Without them it is
+`ro` and `tiny`: no development object is changed, and the model works through scripts. Every tool in the model's list:
+
+```bash
+docker run -d -p 127.0.0.1:3000:3000 -e SAP_SYSTEM_TYPE=onprem mcp-abap-adt-http --set=rw --profile=full
+```
+
+How the two work together with the access restrictions:
+[Three layers](../user-guide/ACCESS_RESTRICTIONS.md#three-layers-set-profile-restrictions).
 
 ## What works in a container
 
@@ -152,14 +149,16 @@ The process environment of the container is the server's process environment; se
 | Variable | Variants | Meaning |
 |---|---|---|
 | `SAP_SYSTEM_TYPE` | all | `onprem`, `cloud` or `legacy`. Required; no image sets it. |
+| `MCP_SET` | all | `ro` (default) or `rw`: whether development objects may be changed. |
+| `MCP_PROFILE` | all | `tiny` (default), `full` or a task's name: what the model sees. |
 | `MCP_HTTP_HOST`, `MCP_HTTP_PORT` | Streamable HTTP | Listen address and port. The images set `0.0.0.0` and `3000`; the binary's own default host, `127.0.0.1`, is unreachable from outside a container. |
 | `MCP_ENABLE_DATA_TOOLS` | all | `true` serves the data tools (`GetSqlQuery`, `GetTableContents`, compact `HandlerGetData`); no image sets it, so they are off. Whether to turn it on is the customer's decision (SAP API Policy FAQ v1.3, Q33: see the [README](../../README.md#the-data-tools-off-unless-enabled)). |
 | `SAP_SQL_LINE_BREAK` | all | `crlf` or `lf`: how the data tools send an SQL statement's line breaks. No image sets it, so `crlf` is sent; set `lf` only for a system that needs it (see the [README](../../README.md#the-data-tools-off-unless-enabled)). stdio also reads it from the destination's `.env`. |
 | `AUTH_BROKER_PATH` | stdio | Base directory of `service-keys/` and `sessions/` (one directory). The images set `/app`. |
 | `NODE_EXTRA_CA_CERTS`, `TLS_REJECT_UNAUTHORIZED` | all | See [TLS](#tls). |
-| `SAP_RESPONSIBLE`, `SAP_MASTER_SYSTEM` | writing variants | Responsible person and master system of created objects, when no header (HTTP) or destination states them. |
+| `SAP_RESPONSIBLE`, `SAP_MASTER_SYSTEM` | all, with `MCP_SET=rw` | Responsible person and master system of created objects, when no header (HTTP) or destination states them. |
 
-Change the published port together with `MCP_HTTP_PORT` / `MCP_SSE_PORT`; the health check reads
+Change the published port together with `MCP_HTTP_PORT`; the health check reads
 the same variable.
 
 ### Sessions (stdio)

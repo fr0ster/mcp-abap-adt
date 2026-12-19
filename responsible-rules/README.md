@@ -7,7 +7,7 @@ connection is created; and the system type the binaries require.
 
 lib applies no rule of its own: it keeps the mechanism (the `systeminformation` reader, the
 resolver hook, the per-destination store, the main flow). The launchers of `mcp-abap-adt` and
-`mcp-abap-adt-http` (and the compact and `-ro` binaries through them) pass
+`mcp-abap-adt-http` (and the compact binaries through them) pass
 these rules; an embedder gets them only when it passes them too.
 
 ```ts

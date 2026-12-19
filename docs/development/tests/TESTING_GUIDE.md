@@ -78,7 +78,7 @@ Every test runs on Node's own runner, `node:test`, through `tools/run-tests.mjs`
 is a directory walk (`walkSources`, `tools/node-test-list.mjs`, plain string code, no glob):
 every `….test.ts` under a `__tests__` directory of the test roots — the root `src` and every
 package's `src` (`server-runtime`, `server`, `http`, `background-runs-memory`,
-`responsible-rules`, the compact packages and the four `-ro` packages) — skipping
+`responsible-rules`, the compact packages) — skipping
 `node_modules`, `dist`, `.test-build` and `__fixtures__`. Sibling packages resolve to their
 compiled sources through the package-name table, `tsconfig.paths.json` (each name and its source
 entry), which `tsconfig.test.json` and `tsconfig.node-test.json` extend and the resolve hook
@@ -331,7 +331,7 @@ runner's unit selection to it, so the unit run reaches no outside service.
 `@mcp-abap-adt/lib` in every install layout: global (a wrapper with its former base, in one command
 or in two, either order), local (hoisted, and `--install-strategy=nested`), a runtime at a later
 patch than the binary, and an embedder's `compact-readonly-entries` with `lib`. It packs the
-twenty-five packages once and serves the tarballs from a loopback registry
+thirteen packages once and serves the tarballs from a loopback registry
 (`src/__tests__/helpers/tarballRegistry.ts`), which passes every other package request on to
 registry.npmjs.org — so it **needs the network**, as `binSmoke.test.ts` does, and never fetches a
 package of the release from the registry.

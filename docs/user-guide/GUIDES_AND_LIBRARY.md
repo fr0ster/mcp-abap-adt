@@ -58,10 +58,10 @@ hints and workarounds it builds on instead of saying what they say.
   built, that its structure is known before it is read, that what must be understood is read whole
   and a single unit where the question is about that unit, what to activate together, the usual
   pitfalls; it gives no order of calls, and which tool a step takes is the use case's — followed
-  by the tools this server allows for it, computed when the hint is read. On core and tiny a tool
+  by the tools this server allows for it, computed when the hint is read. On core a tool
   with something to add comes with its advice line (what it answers and how large, its pitfalls),
   and a tool with nothing to add is named alone in the closing "Also in this group" line; a tool
-  only a script reaches (on tiny, every SAP tool) is shown with its call: `mcp.call('GetClass', { class_name })`. On compact a group lists the
+  only a script reaches (under the profile `tiny`, every SAP tool) is shown with its call: `mcp.call('GetClass', { class_name })`. On compact a group lists the
   `Handler*` tools with that group's values of their dispatch field — `HandlerGet` in
   `program-include` with `PROGRAM`, `INCLUDE` and `PROGRAM_TEXT_ELEMENTS` —, their other dispatch
   fields whole (`HandlerLock`'s `lock` and `unlock`), and an example of the arguments: the least
@@ -96,7 +96,7 @@ hints and workarounds it builds on instead of saying what they say.
   the library script `workaround/read-version-history.js` does it in one run), and a class
   enhancement's code, which ADT does not serve (`class-enhancement`: its …E, …EIMP and …EMnnn
   includes found in `TRDIR` and read with `READ REPORT`, by the enhancement or by the class it
-  enhances; `workaround/read-class-enhancement.js`). It needs a class to be created and run, so a read-only binary serves none. Where a
+  enhances; `workaround/read-class-enhancement.js`). It needs a class to be created and run, so `--set ro` serves none. Where a
   tool already covers the work — a table read (the data hints name the SQL read, customizing kept
   in plain tables included), short dumps, text elements, system messages, the SAP Gateway error
   log — there is no workaround; the tool hint names it. The data tools are off by default, though,
@@ -148,7 +148,7 @@ Workarounds and `support/script-generation` are available as guides outside the 
 ## The guide tools: FindGuide, ReadGuide, FindTool
 
 Where guide providers are registered (every binary of ours), the server also serves three tools that
-make the guidance visible in `tools/list`, on core, compact and tiny alike (on tiny in the model's
+make the guidance visible in `tools/list`, on core and compact, under every profile (under `tiny` in the model's
 ceiling, beside the resource tools). They are registered after every other tool, once the server's
 view is built, so each schema lists only what this server serves; allow and deny apply as for any
 tool.
@@ -176,18 +176,20 @@ in the server instructions and the index, not in a tool's description. The three
 rules every tool's description keeps (one sentence of the function, at most 160 characters, opening
 with the verb of its action) and carry search texts in `tools/tool-search.json`, as every tool does.
 
-### Tool schema pages on tiny
+<a id="tool-schema-pages-on-tiny"></a>
 
-Where the model does not see a tool's schema — on tiny, every tool only scripts call — the guides
+### Tool schema pages
+
+Where the model does not see a tool's schema — under the profile `tiny`, every tool only scripts call — the guides
 serve `mcp-abap://guide/tool/<name>`, generated from the tool as registered: the advice line, its
 call from a script, its arguments (type, required, values, description) and, where the tool has an
-output schema, its result fields. The tiny tool hints link each tool's page; core and compact have
-no such pages, since their model lists the schemas itself.
+output schema, its result fields. The tool hints link each tool's page. A tool the model
+sees has no such page, since its schema is in the model's list.
 
 A call from a script is shown with arguments the tool takes as shown: a tool that takes one of two
 forms (one object or a list, a script by URI or as text, a write naming at least one thing) has an
 example of one form (`guides/src/scriptExamples.ts`), a compact tool its first example; any other
-tool its required arguments. A unit test runs every shown call of the core, tiny and compact sets
+tool its required arguments. A unit test runs every shown call of both families, under `tiny` and `full`,
 through the tool's registered schema and its own rules.
 
 ## The script library
@@ -199,7 +201,7 @@ the compact binaries), so their code never enters its context.
 | URI | What it holds |
 |---|---|
 | `mcp-abap://library/<group>` | The group's catalog, generated from the scripts' headers: its use text and, for each script this server lets the caller run, its URI, its interface on one line, what it does, its args with their types, what it returns (or that it returns nothing), the tools it calls and an example run. |
-| `mcp-abap://library/<group>/<name>.js` | A script, in the server's set: core and tiny get its core version, compact its compact one. Run it by this URI. It is listed with its interface on one line as its description. |
+| `mcp-abap://library/<group>/<name>.js` | A script, in the server's family: core gets its core version, compact its compact one. Run it by this URI. It is listed with its interface on one line as its description. |
 
 `ListResources({ query: "library" })` lists each catalog and then each script of its group, the
 script described by its interface on one line, `name(args: types) → { answer's fields } — what it
@@ -231,7 +233,7 @@ an array's items spelled out, an enum's values), `?` after an optional one, the 
 
 The tool list is what a model always has in its context; listed there, a script is called right
 without a catalog or resource read. The section costs about 7,400 characters on each of the two
-run tools with the shipped library (core, tiny and compact alike). The description rules hold the
+run tools with the shipped library (core and compact alike). The description rules hold the
 hand-written purpose and notes; the section is the headers' own text, kept out of those rules and
 checked against the headers instead.
 
@@ -992,8 +994,7 @@ text; or, for a text asked for by its full key, `{ …, missing }`.
 
 ## On our binaries
 
-Every binary of this repository — stdio and Streamable HTTP; core, compact and tiny, their
-`-ro` ones included — registers the guides and the script library, unless the operator hides
+Every binary of this repository — stdio and Streamable HTTP, core and compact, under either set — registers the guides and the script library, unless the operator hides
 either:
 
 | CLI | Environment | YAML | Values |
@@ -1037,14 +1038,14 @@ part of a name; under it a subgroup — **tools** (the model calls each tool its
 operations (lib, every registration)    create, get, update, delete, activate, check,
                                         unit_test, where_used, transport
 core | compact
-├─ tools        <group>-<page>          core and compact; none on tiny
+├─ tools        <group>-<page>          not under the profile `tiny`
 │  ├─ analytics    understand-development, change-impact, data-and-customizing,
 │  │               authorization-analysis, quality-and-readiness
 │  ├─ development  change-activate, create-rap, run-code, prepare-transport
 │  ├─ support      debug, diagnose-incident, trace-profile
 │  └─ workaround   helper-class, run-sequence, customizing, logs, texts,
 │                  field-catalog, transport-keys, version-history, class-enhancement
-└─ scripts      <group>-<page>-script   core, compact and tiny
+└─ scripts      <group>-<page>-script   under every profile
    ├─ analytics    understand-development, change-impact
    │               (each its composing script), and the seven per-script prompts
    │               analytics-corpus, -impact, -development, -call-graph,
@@ -1054,8 +1055,8 @@ core | compact
                    class-enhancement
 ```
 
-Full core and full compact, on `onprem` with the library and a nesting depth of 1, list 37 catalog prompts
-(21 tools, 16 scripts); tiny lists the 16 scripts prompts. The names: the group as a prefix, the
+Core and compact with `--set rw --profile full`, on `onprem` with the library and a nesting depth of 1, list 37 catalog prompts
+(21 tools, 16 scripts); the profile `tiny` lists the 16 scripts prompts. The names: the group as a prefix, the
 guide page's name, `-script` for the scripts subgroup — one name across guides, library and
 prompts. The usage-list branch of `analytics/change-impact` is separate from the `where_used` operation. The seven per-script prompts
 keep the name of their script. Development and support have no library script, and neither have the
@@ -1087,10 +1088,9 @@ and no library script for something the server does not serve:
   `transport-keys` or `version-history` prompt (function modules checked on premise only), and no
   `class-enhancement` prompt (`TRDIR` and `READ REPORT`, checked on premise only); their
   scripts carry `@kind onprem`);
-- **a `-ro` set**: no workaround prompt (a helper class is written);
-- **tiny**: no tools prompt; a page's tool step is worded as a call inside a script of the model's
-  own (tiny's scripts reach the whole core set, tiny-ro's the core-ro set, unless the access lists
-  narrow it).
+- **`--set ro`**: no workaround prompt (a helper class is written);
+- **the profile `tiny`**: no tools prompt; a page's tool step is worded as a call inside a script of the model's
+  own (its scripts reach the whole set, unless the access lists narrow it).
 
 `client` (claude, codex, antigravity, other) shapes only the scripts prompts' launch paragraph (on
 `support-script-generation-script`, its script-run paragraph). See

@@ -53,7 +53,7 @@ group's catalog." (`HandlerScriptRun`'s on compact.)
 Everything is decided from the server's `ProviderView` when it is asked:
 
 - **The set.** A script exists in a core and a compact version (`scripts/<group>/core/` and
-  `scripts/<group>/compact/`). A server is served the version of its own set — core and tiny take
+  `scripts/<group>/compact/`). A server is served the version of its own family — core takes
   core, compact takes compact — under the one URI, so the model sees one URI per script.
 - **Visible.** A script is visible when all of these hold:
   - code runs on the system (`view.codeRuns`): not on a legacy system, where nothing runs code

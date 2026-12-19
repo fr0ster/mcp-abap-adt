@@ -19,6 +19,24 @@ headers").
 
 For stdio, the client starts the server itself: `mcp-abap-adt` (or `mcp-abap-adt-compact`, or `npx -y @mcp-abap-adt/core`) with `--env-path=<file>` or `--mcp=<destination>`. Configurations for the full and compact server, RFC/SNC and a company CA: [Cline configuration](../installation/CLINE_CONFIGURATION.md) and [examples](../installation/examples/README.md).
 
+**Which tools the client gets** is chosen in the same arguments. Without a word of it the server starts with
+`--set ro --profile tiny`: it changes no development object, and the model works through scripts. Add `--set rw` to let
+it change them, and `--profile full` or a task's name for another list, for example:
+
+```json
+{
+  "mcpServers": {
+    "abap": {
+      "command": "mcp-abap-adt",
+      "args": ["--mcp=<destination>", "--system-type=onprem", "--set=rw", "--profile=development/change-activate"]
+    }
+  }
+}
+```
+
+An HTTP server's set and profile are its own start parameters, the same for every client. How they work together with
+the access lists: [Three layers](ACCESS_RESTRICTIONS.md#three-layers-set-profile-restrictions).
+
 ### Methods That Require SAP Configuration
 
 **Only `tools/call` requires SAP configuration** - all other MCP methods work without SAP connection:
@@ -89,8 +107,8 @@ When using HTTP transport, a request can carry its own connection. The headers s
 the `state_handle` of an open long session. State — a lock, a batch, a debug session, a read
 envelope, a resource, a script or background run — is created only inside a long session: open
 one (`SessionOpen`; compact `HandlerSession` `action: 'open'`) and send its `state_handle` as the
-`state_handle` argument of every call — every tool of `mcp-abap-adt-http`, `-http-ro`,
-`-compact-http`, `-compact-http-ro`, `-tiny-http` and `-tiny-http-ro` declares that optional argument — or in the
+`state_handle` argument of every call — every tool of `mcp-abap-adt-http` and
+`-compact-http` declares that optional argument — or in the
 `x-mcp-state-handle` header. A call that would create state without it is refused
 `long_session_required`, nothing sent (since 26.5.1); a long read without it runs in the call. The
 long session keeps one SAP session for its calls; close it (`SessionClose`; `action: 'close'`),
@@ -381,7 +399,7 @@ SAP_SYSTEM_TYPE=onprem
 # SAP_RESPONSIBLE=<user>
 # SAP_MASTER_SYSTEM=<system id>
 
-# Debugger ids (optional; the write binaries serve the debugger): random per instance when absent;
+# Debugger ids (optional): random per instance when absent;
 # the x-sap-debug-* headers win over these
 # SAP_DEBUG_TERMINAL_ID=<terminal id>
 # SAP_DEBUG_IDE_ID=<IDE id>
@@ -402,7 +420,7 @@ The `SAP_SYSTEM_TYPE` environment variable controls which tools are available an
 
 **On `legacy`:** no tool declares that environment, so a server started with `SAP_SYSTEM_TYPE=legacy` offers none. Support for legacy systems is parked on the `parked/legacy-support` branch until it can be tried against a live one — it was declared on 142 tools and had never been run against such a system, which is a claim rather than a fact.
 
-**Without it** `mcp-abap-adt` does not start a destination (exit `1`, naming the parameter), `mcp-abap-adt-http` (and its `-ro` and compact binaries) do not start (exit `1` before anything listens; no request header states the kind), A value other than the three is refused the same way. `HandlerExporter` requires none (see below). Inspection-only stdio (no destination) needs it too: it lists the tools of that kind's table, and without it the start is refused (exit `1`) — there is no default.
+**Without it** `mcp-abap-adt` does not start a destination (exit `1`, naming the parameter), `mcp-abap-adt-http` and `mcp-abap-adt-compact-http` do not start (exit `1` before anything listens; no request header states the kind). A value other than the three is refused the same way. `HandlerExporter` requires none (see below). Inspection-only stdio (no destination) needs it too: it lists the tools of that kind's table, and without it the start is refused (exit `1`) — there is no default.
 
 You can also set this via CLI: `--system-type=onprem`, or YAML `system-type: onprem`. Precedence: the CLI flag, then the environment — which the `--env` / `--env-path` `.env` value joins, never over one already set — then YAML.
 

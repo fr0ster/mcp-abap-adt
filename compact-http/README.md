@@ -1,15 +1,15 @@
 # @mcp-abap-adt/compact-http
 
 The compact MCP server for SAP ABAP ADT over **Streamable HTTP**: one tool per operation, the object in
-`object_type` — 31 tools instead of hundreds, for a host that cannot build a retrieval pipeline
+`object_type` — a short list instead of hundreds of tools, for a host that cannot build a retrieval pipeline
 of its own.
 
 It is [`@mcp-abap-adt/http`](https://www.npmjs.com/package/@mcp-abap-adt/http)'s launcher — the one in
 [`@mcp-abap-adt/server-runtime`](https://www.npmjs.com/package/@mcp-abap-adt/server-runtime) — with the
 compact tool set and nothing else: the same options, the same credentials, the same failures and
-shutdown as `mcp-abap-adt-http`; only the tools differ. The 18 that change nothing alone are
-[`@mcp-abap-adt/compact-http-ro`](https://www.npmjs.com/package/@mcp-abap-adt/compact-http-ro)
-(`mcp-abap-adt-compact-http-ro`): the binary fixes the tool set (19.0.0). stdio is
+shutdown as `mcp-abap-adt-http`; only the tools differ.
+`--set ro` (the default) changes no development object, `--set rw` does; `--profile` says what the model sees, `tiny`
+when not given: [Three layers](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/ACCESS_RESTRICTIONS.md#three-layers-set-profile-restrictions). stdio is
 [`@mcp-abap-adt/compact`](https://www.npmjs.com/package/@mcp-abap-adt/compact). It depends on no other server package
 (not on `@mcp-abap-adt/http`, not on `@mcp-abap-adt/core`) and serves no destination and no login;
 `@mcp-abap-adt/auth-broker` and `auth-stores` come with `server-runtime` but are never loaded.
@@ -18,7 +18,8 @@ shutdown as `mcp-abap-adt-http`; only the tools differ. The 18 that change nothi
 
 ```bash
 npm install -g @mcp-abap-adt/compact-http
-mcp-abap-adt-compact-http --host=127.0.0.1 --port=3000 --system-type=onprem # all 31, the debugger tools, background runs
+mcp-abap-adt-compact-http --host=127.0.0.1 --port=3000 --system-type=onprem # --set ro --profile tiny, the defaults
+mcp-abap-adt-compact-http --port=3000 --system-type=onprem --set rw --profile full   # every compact tool in the model's list
 mcp-abap-adt-compact-http --help                     # every option, from this binary's table
 ```
 
@@ -51,20 +52,20 @@ timer of the server's. Close without a handle, or with an unknown one, answers `
 available`. A session never closed ends at the idle bound (`--state-idle-minutes`, default 30)
 between two calls: its state ends and every SAP session of the instance is logged off. The end of a session also discards its session resources and stops its runs. There is no list tool: the model keeps its handles.
 The handle is a bearer secret — the server does not identify the caller. `HandlerSession` changes
-nothing in the system, so `mcp-abap-adt-compact-http-ro` serves it too; in batch mode it runs at
+nothing in the system, so both sets serve it; in batch mode it runs at
 once and is never recorded — open leaves the batch open, close drops it.
 
-**The tools are fixed by the binary**: all 31, the four debugger tools (`HandlerDebugBreakpoints`,
-`HandlerDebugSession`, `HandlerDebugStep`, `HandlerDebugMaintain`), the debugger batch (`HandlerDebugBatch`), the background-run tools, `HandlerBatch` and the long session (`HandlerSession`) — 40; `HandlerGetData`, one of the 31, only with `--enable-data-tools` (41). `--exposition` (`ro`, `rw`, `debug`, any word) and a config file's
-`exposition` stop the start, naming the binary to install instead
-(`mcp-abap-adt-compact-http-ro` for `ro`). No leftover-session tool and no runtime session file: one server holds the sessions of many
-users, so those are the stdio binaries' (`mcp-abap-adt-compact`, `mcp-abap-adt-compact-ro`); resuming
+**What it serves.** `--set rw` serves every compact tool, the debugger and its batch, the background-run tools,
+`HandlerBatch` and the long session (`HandlerSession`); `--set ro` leaves out those that change a development object.
+`HandlerGetData` comes only with `--enable-data-tools`. There is no `--exposition`: it, or a config file's `exposition`,
+stops the start with a sentence naming the parameters to use. No leftover-session tool and no runtime session file: one
+server holds the sessions of many users, so those are `mcp-abap-adt-compact`'s; resuming
 a SAP session here is yours to do if you hold what it takes, otherwise SAP ends it on its own
 timeout: [MIGRATION-19.0](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/MIGRATION-19.0.md#stdio-leftover-sap-sessions-of-a-killed-process). `HandlerProfileRun` takes `background: true`: the call answers at once with a `run_handle` and
 the run goes on in an ABAP session of its own; `HandlerBackgroundRunGet`,
 `HandlerBackgroundRunList` and `HandlerBackgroundRunDiscard` read, list and remove the long
 session's own runs (a `background: true` needs one): [Background runs](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/README.md#background-runs-of-a-class-or-a-program). A breakpoint catches every request of the connected SAP user; where that must not be
-possible, install `mcp-abap-adt-compact-http-ro`: [Debugger](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/DEBUGGER.md).
+possible, deny it (`--deny-actions='HandlerDebug*'`): [Debugger](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/DEBUGGER.md).
 
 ## Licence
 

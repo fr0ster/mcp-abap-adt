@@ -43,7 +43,7 @@ import {
 ```
 
 The table is `tools/tool-search.json` in the package: one entry per tool of
-every set (the full set, the `-ro` sets and the compact sets).
+every set (core and compact, `ro` and `rw`).
 
 ## Texts per system type
 
@@ -121,13 +121,13 @@ its top K, its own words — is the client's. The tests check the texts, not a r
 `toolSearchTable.test.ts` holds an entry for every served tool and none for another, each with
 keywords and a semantic sentence, and `descriptionsFunctional.test.ts` holds every `description` to its rules:
 no negation, no other tool of its set named, `[read-only]` on every tool that
-changes nothing in the system, the meaning of the `-ro` binaries — reads, checks,
+changes nothing in the system — reads, checks,
 the ATC run and its readers, the debugger's reads and the batch tools included;
 a repository change, a run of code (a test, class or program run), a trace
 scheduled, a debug session opened, changed or ended and a session logoff carry
 none — a tool's tag is the one its typed flag gives (`[read-only]`,
 `[low-level]` or `[debug]`), written by the description builder —, a first sentence no other tool of its set shares, and no vague subject
-("an ABAP object") in it; and a `-ro` set serves only marked tools.
+("an ABAP object") in it. The mark is not the set: `--set ro` also serves tools that run code and debug, and those carry none.
 
 Structured answer contracts are discovered from public tool definitions (or MCP
 `tools/list` when `--structured-content` is enabled), not through search metadata.

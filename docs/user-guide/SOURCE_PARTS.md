@@ -218,11 +218,10 @@ anything is sent; `range_outside` names the element's line count.
 
 ## Changing a part
 
-`UpdateSourcePart` (every full write set) and compact `HandlerUpdatePartial`
-(every compact write set) change part of the source of a class (its main
+`UpdateSourcePart` (core) and compact `HandlerUpdatePartial`, both served under `--set rw` alone,
+change part of the source of a class (its main
 source or a local include), an interface, a program or a program include (on
-premise only), a function group's include or a function module. Neither is in
-a `-ro` binary. On a stated legacy system they are refused before anything is
+premise only), a function group's include or a function module. On a stated legacy system they are refused before anything is
 sent (`not_served_on_legacy`).
 
 The model sends what it read back with the change:

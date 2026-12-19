@@ -1,7 +1,7 @@
 # Access restrictions
 
 An administrator narrows what the model can do through a server with start-time settings. The
-binary stays the ceiling: a setting only takes away; it never adds a tool. A setting that is not
+set (`--set`) stays the ceiling: a setting only takes away; it never adds a tool. A setting that is not
 given restricts nothing — with none of them, every tool, answer and listed schema is as without
 this feature, and SAP's authorization decides what is allowed.
 
@@ -9,6 +9,62 @@ The checks are **formal**: they read the call's own arguments (the tool, its dis
 the package, request and table it names). They do not analyse code or document text; a class
 written to read what is denied, or to create objects elsewhere, is a matter for SAP's
 authorization, which remains the boundary (see [SECURITY.md](../../SECURITY.md)).
+
+## Three layers: set, profile, restrictions
+
+Three independent layers decide which tools a server serves and to whom. Each is chosen at the start.
+
+| Layer | Parameter | Question it answers | Holds for |
+|---|---|---|---|
+| **Set** | `--set ro` (default) or `rw` | May the server change development objects? | the model, its scripts and its background runs |
+| **Profile** | `--profile tiny` (default), `full`, a task or your own | Which tools does the model see? | the model alone |
+| **Restrictions** | `--allow-actions`, `--deny-actions`, `--default-action`, `--script-only-actions`, and the lists of packages, requests and tables | What does the administrator take away? | the model and its scripts, with one exception under `tiny` |
+
+**The set.** `rw` serves every tool. `ro` serves every tool but those that create, change, activate, delete or
+transport development objects. It reads, and it also runs code: class and program runs, unit tests, profiling, the
+debugger, ATC, and the logoff of the sessions an ended server left. SAP divides the two the same way: a system closed
+for development still runs its programs. `ro` is no promise that data stays unchanged. What a program writes is decided
+by the authorizations of the SAP user and by the program's own checks. Nothing changes the set while the server runs.
+
+**The profile.** It chooses what the model sees within the set:
+
+- `tiny` — the script tools, the resources, the guides and `UseProfile`. The model works through scripts.
+- `full` — every tool of the set, and no `UseProfile`. A long list makes it harder for a model to choose, so prefer
+  `tiny` or a task.
+- a task, such as `support/debug` — the tools its guide names ([Tool profiles](#tool-profiles)).
+
+`UseProfile` switches the profile at run time, never the set. A script is never limited by the profile: it reaches the
+tools of the set that a script may call, under every profile.
+
+**The restrictions.** They take tools, values, packages, requests and tables away. What a list leaves holds for scripts
+under every profile. For the model it depends on the profile:
+
+| | What the model sees | What its scripts may call |
+|---|---|---|
+| `--profile tiny` | its fixed list, whatever the lists say | the set, narrowed by the lists |
+| `--profile full` | the set, narrowed by the lists | the set, narrowed by the lists |
+| a task or your own | the profile's tools, narrowed by the lists | the set, narrowed by the lists |
+
+Script-only actions are the one way to open to scripts what the model does not get
+([below](#script-only-actions)).
+
+Examples:
+
+```bash
+# The model works through scripts; nothing changes development objects
+mcp-abap-adt --mcp=<destination>
+
+# The same, and its scripts may also change them, but not delete
+mcp-abap-adt --set rw --deny-actions='Delete*' --mcp=<destination>
+
+# The model sees two tools and nothing else; no scripts
+mcp-abap-adt --profile full --allow-actions=GetClass,GetProgram --mcp=<destination>
+
+# A debugging session with the tools of that task
+mcp-abap-adt --profile support/debug --mcp=<destination>
+```
+
+SAP's authorization of the connected user stays the boundary under all three.
 
 ## The settings
 
@@ -29,11 +85,8 @@ authorization, which remains the boundary (see [SECURITY.md](../../SECURITY.md))
   which gives an empty allowlist.
 - **A malformed entry stops the start** (`[MCP] <words>`, exit `1`), as do denied tables and
   allowed tables configured together. An empty entry or a stray separator is malformed.
-- Every binary accepts every setting: an entry that touches nothing in that binary changes
-  nothing, so one configuration fits all sixteen — except `script-only-actions`, which the four
-  [tiny binaries](#the-tiny-binaries) refuse at start in every form: a shared environment that sets
-  `MCP_SCRIPT_ONLY_ACTIONS` for the other binaries stops a tiny start too, so leave it out of the
-  environment a tiny binary inherits. The http servers take them as start parameters of the
+- Every binary accepts every setting, under every set and profile: an entry that touches nothing there changes
+  nothing, so one configuration fits all four. The http servers take them as start parameters of the
   process; every instance of a pooled server gets the same ones.
 
 ```yaml
@@ -62,8 +115,8 @@ restrictions:
   allow-actions: [GetProgram, RunScript, GetScriptRun, StopScript]
 ```
 
-This exposes the four named tools on a full binary that serves them. A `-ro` binary stays within
-its read-only set. SAP authorization and the package, request and table checks still apply.
+Under `--profile full` this exposes the four named tools to the model. `--set ro` stays the bound: an entry that
+names a tool only `rw` has adds nothing. SAP authorization and the package, request and table checks still apply.
 Use `allow-actions: [HandlerGet.PROGRAM]` on a compact binary to expose only program reads
 through `HandlerGet`. To read a function group's enhancements, use `object_type: "FUNCTION_GROUP"`
 and grant `HandlerGet.FUNCTION_GROUP`. Compact refuses `SAPL<group>` as a `PROGRAM` enhancement
@@ -294,9 +347,9 @@ Allow, deny and script-only then decide what scripts may call. `SCRIPT_MODEL_CEI
 is the eight script-run tools (`RunScript`, `RunScripts`, `StopScript`, `GetScriptRun`,
 `HandlerScriptRun`, `HandlerScriptRuns`, `HandlerScriptStop`, `HandlerScriptGet`) plus
 `ListResources`, `ReadResource`, `WriteResource`, `WriteScript` and `DiscardResource`;
-`SCRIPT_MODEL_CEILING_HTTP` adds `SessionOpen` and `SessionClose`. The profile `tiny`,
-the default of `--profile`, is served under them, and the four [tiny binaries](#the-tiny-binaries) carry them (a
-`ToolSet`'s `modelCeiling`, which `registryOf` and `restrictedStart` apply by default).
+`SCRIPT_MODEL_CEILING_HTTP` adds `SessionOpen` and `SessionClose` (compact `HandlerSession`). The profile `tiny`,
+the default of `--profile`, is served under them: `tinyProfileOptions(transport)` of `@mcp-abap-adt/lib/tool-set`
+answers the options that carry the ceiling.
 With the ceiling and the first example's list, the model sees `RunScript`, `RunScripts`,
 `StopScript` and `GetScriptRun`, and scripts reach what the lists leave them.
 
@@ -421,9 +474,9 @@ does not see it and cannot call it. No call checks a deny list.
 ## Allowed packages, allowed requests
 
 Checked once per call, at the handler's start, before the call's own requests are sent (a subtree
-entry first reads the package tree, below). Only the tools a `-ro` binary does not serve are checked:
-no read is, `CheckPackage` and `ValidateServiceBinding` among them, whatever package they name. A
-write call that names a package (`package_name`; with
+entry first reads the package tree, below). Every tool that is not a read is checked, in both sets: the writes, the runs, the debugger.
+No read is, `CheckPackage` and `ValidateServiceBinding` among them, whatever package they name. A
+checked call that names a package (`package_name`; with
 `object_type` `PACKAGE`, the `object_name` of a lock or an unlock; on a package create, the parent
 `super_package`; the `target.name` of a unit run whose `target.kind` is `package`: `RunAbapUnit`,
 compact `HandlerUnitTestRun`; the `name` of each `objects[]` entry an activation reads as a package,
@@ -440,8 +493,7 @@ list. A call that names several is refused whole when one is outside.
   the server reads the given parent before the create, and a parent that cannot be read refuses
   the call `package_tree_unreadable`. Without a list nothing is read.
 
-- Only the tools a binary's `-ro` twin does not serve are checked: **reads are not checked**
-  (`GetPackage`, `GetTransport`, `HandlerGet`).
+- **Reads are not checked** (`GetPackage`, `GetTransport`, `HandlerGet`).
 - An argument not given, or blank, is not checked: the call runs, and SAP may refuse it. The
   server makes no call to SAP to find an object's package or request — but for the package-tree
   read below, and the abapGit repository list, which an abapGit call addressed by
@@ -603,15 +655,15 @@ It names list counts, any explicit default action, the package-tree read when a 
 is configured, and the deny entries that match nothing in this binary. The script-only clause
 counts its entries, names those that match nothing and counts the tools it closed for everyone
 (the tools no script may call); each part appears only when there is something to say. A model
-ceiling (the profile `tiny`, a tiny binary or an embedder's) adds `model ceiling <n>`: how many of the
+ceiling (the profile `tiny`, or an embedder's) adds `model ceiling <n>`: how many of the
 ceiling's tools the model is served (9 on stdio, 11 on Streamable HTTP).
 
 ## Script runs
 
 A script ([Script runs](SCRIPT_RUNS.md), new in 26.2.0) reaches nothing the model could not,
-except what [script-only actions](#script-only-actions) open to it — or, under a model ceiling
-([the tiny binaries](#the-tiny-binaries)), the set's script-eligible tools the model cannot call;
-there a script-only list is refused. Its
+except what [script-only actions](#script-only-actions) open to it, and what a profile hides from
+the model: a script reaches the set's script-eligible tools under every profile
+([`tiny`](#the-profile-tiny)). Its
 calls go through **the same admission** as a model's call — one function on both paths: the
 session's effective tool set (with the tool policy already applied), the
 raw abapGit refusals, the schema, the allowed packages, requests and tables, the abapGit
@@ -665,29 +717,25 @@ entry and no `tiny` profile keeps `ReadResource` in one of them. A `RunScript` *
 `script_uri` answers `resource_not_available`. Writing or discarding a resource
 affects the MCP host's store only.
 
-## The tiny binaries
+## The profile `tiny`
 
-`mcp-abap-adt-tiny`, `-tiny-ro` (stdio) and `-tiny-http`, `-tiny-http-ro` (Streamable HTTP) serve the core or
-core-ro tools to **scripts**, and to the model only a fixed list: the script runs and the resources
-(`DiscardResource`, `GetScriptRun`, `ListResources`, `ReadResource`, `RunScript`, `RunScripts`, `StopScript`,
-`WriteResource`, `WriteScript`; over Streamable HTTP also `SessionOpen` and `SessionClose`). That list is the
-set's model ceiling ([above](#in-code-an-embedder-or-a-hub)), so allow and deny mean something else here:
+`--profile tiny` is the default. The model's list is fixed: the script tools (`RunScript`, `RunScripts`, `GetScriptRun`,
+`StopScript`; compact `HandlerScriptRun`, `HandlerScriptRuns`, `HandlerScriptGet`, `HandlerScriptStop`), the resources
+(`ListResources`, `ReadResource`, `WriteResource`, `WriteScript`, `DiscardResource`), the guide tools (`FindGuide`,
+`ReadGuide`, `FindTool`) and `UseProfile`. Over Streamable HTTP it also has the long session (`SessionOpen`,
+`SessionClose`; compact `HandlerSession`). Allow, deny and script-only entries mean something else here:
 
-- **They decide what scripts may call**, with the usual syntax and precedence. With nothing set, every
-  script-eligible tool of the core (or core-ro) set is open to scripts; a deny entry closes a tool for scripts;
-  an exact allow opens one even under a deny pattern (`deny-actions: ['*']` with `allow-actions: [GetClass]`:
-  scripts reach `GetClass` and nothing else).
-- **They never add a tool to the model's list or take one from it.** `deny-actions: [RunScripts]`,
-  `RunScript*` or `*` leave the model's list as it is; a tool outside the list (`GetClass`) is not callable
-  by the model whatever the lists say.
-- **`--script-only-actions` stops the start** (`MCP_SCRIPT_ONLY_ACTIONS`, `restrictions.script-only-actions`,
-  an empty YAML list included): the model sees only the ceiling, so hiding tools from it has no meaning. The
-  start ends with `[MCP] …` and exit `1`; the tiny binaries' help and config template do not offer the option.
-  The variable counts even when the environment is shared with other binaries: a `MCP_SCRIPT_ONLY_ACTIONS`
-  set there for core stops a tiny start.
-- Scripts on `-tiny-ro` and `-tiny-http-ro` reach the core-ro tools: none that changes a development object.
+- **They decide what scripts may call**, with the usual syntax and precedence. With nothing set, every script-eligible
+  tool of the set is open to scripts. A deny entry closes a tool for scripts. An exact allow opens one even under a deny
+  pattern: with `deny-actions: ['*']` and `allow-actions: [GetClass]`, scripts reach `GetClass` and nothing else.
+- **They never add a tool to the model's list or take one from it.** A tool outside the list (`GetClass`) is not
+  callable by the model whatever the lists say. When a deny or script-only entry names one of the fixed tools, the start
+  log says once which tools stay and that `--profile full` lets the lists decide them too.
+- **A switch follows the lists again.** After `UseProfile` to a task the lists narrow that task's tools; back in `tiny`
+  the fixed list is served.
 
 ```yaml
+set: rw
 restrictions:
   deny-actions:
     - Delete*
@@ -695,9 +743,8 @@ restrictions:
     - DeleteClass
 ```
 
-Model sees (`mcp-abap-adt-tiny`, stdio): the nine tools above, exactly. Scripts reach: every script-eligible core
-tool except the `Delete*` tools other than `DeleteClass`. See
-[Script runs](SCRIPT_RUNS.md#the-tiny-binaries).
+The model sees its fixed list. Scripts reach every script-eligible tool except the `Delete*` tools other than
+`DeleteClass`. How scripts work there: [Script runs](SCRIPT_RUNS.md#scripts-under-the-profile-tiny).
 
 ## Tool profiles
 
@@ -711,18 +758,13 @@ See [Switching the profile at run time](#switching-the-profile-at-run-time-usepr
 | The config file's own profiles | — | — | `profiles` |
 
 **A profile applies to the model's list**, at a start with `--profile` and after `UseProfile` alike.
-A script's view follows the launch's `restrictions` and the binary's set, including the read-only
-set on a `-ro` binary.
+A script's view follows the set and the launch's `restrictions`, never the profile.
 
 **It only narrows.** The model's list is (set ∩ profile) under the ordinary restrictions: a tool, a value or a row is
-the model's where the binary's set, the profile and `restrictions` all serve it. A tool `deny-actions` names stays denied, an
+the model's where the set, the profile and `restrictions` all serve it. A tool `deny-actions` names stays denied, an
 `allow-actions` list beside a profile serves what both allow (never the union), and the package, request and table
 lists still apply. **Under `tiny` the model's list is fixed**: no list adds a tool to it or
-takes one from it. There the lists decide which tools of the set a script may call: `--allow-actions=GetClass` gives the
-model its scripts, guides and resources, and its scripts `GetClass` alone. When a deny or script-only entry names one of
-the fixed tools, the start log says once which tools stay. `--profile full` lets the lists decide the model's tools too.
-After a switch from `tiny` to a task the lists narrow that task's tools, and back in `tiny` the fixed list is served
-again. A script is never limited by the profile, only by the set and the lists. No list reaches `UseProfile`.
+takes one from it; see [The profile `tiny`](#the-profile-tiny). No list reaches `UseProfile`.
 
 A profile is a name and two lists in the grammar of their `restrictions` lists — `allow-actions` (exact tools and
 `Tool.value` actions) and `deny-actions`; nothing named is denied. A `script-only-actions` key in a profile is refused:
@@ -772,7 +814,7 @@ the set serves them; none for a config-file profile); the operation prompts stil
 server's instructions start from the profile's page.
 
 **Refused at start** (`[MCP] Tool profile "<name>": <reason>; the server did not start`, exit `1`), with no fallback:
-an unknown name; a profile that leaves the binary's set no tool; a config-file profile named like a shipped one. A
+an unknown name; a task the set cannot carry out; a profile that leaves the model no tool; a config-file profile named like a shipped one. A
 malformed entry of a config-file profile is refused like any config-file value, naming its key
 (`profiles.<name>.allow-actions (config file)`).
 
@@ -782,24 +824,23 @@ scriptOnly }, form)` from `@mcp-abap-adt/lib/handlers`) applies one the same way
 
 ### Switching the profile at run time (`UseProfile`)
 
-New in 26.6.0 (owner-approved design 2026-12-16). Every binary — core, compact, tiny, their read-only and Streamable
-HTTP twins — serves the tool `UseProfile { name }` beside the session and store tools, and the prompt
-[`choose-profile`](PROMPTS.md#choose-profile) beside it, wherever the restrictions allow a profile at all. Its
+New in 26.6.0. Under every profile but `full`, every binary serves the tool `UseProfile { name }` beside the session
+and store tools, and the prompt [`choose-profile`](PROMPTS.md#choose-profile) beside it, wherever the restrictions leave
+a profile a tool. It offers `tiny` and the tasks the set can carry out, never `full`. Its
 description tells the model to switch to the profile the user named and, when the user has yet to name one, to agree
 one with the user first (the `choose-profile` prompt, where served).
 
-- **`--profile` is only the start; the restrictions are the bound** (owner, 2026-12-16). The bound is what the set
-  serves the model under `restrictions` alone — the set's own ceiling kept (tiny's model ceiling, a `-ro` binary's
-  read-only set), never the start's `--profile`. A profile is offered (in `UseProfile`'s `name` enum, and in
-  `choose-profile`) where the restrictions leave it a tool, with or without a start profile: started small
-  (`--profile development/run-code`), the model switches up to `analytics/understand-development`. A denied tool stays
-  closed whatever the profile, and each profile's tools carry the narrowing a start with it gives them.
+- **`--profile` is only the start; the set and the restrictions are the bound.** A switch never changes the set. A
+  profile is offered (in `UseProfile`'s `name` enum, and in `choose-profile`) where the set can carry it out and the
+  restrictions leave it a tool. Started small (`--profile development/run-code`), the model switches up to
+  `analytics/understand-development`. A denied tool stays closed whatever the profile, and each profile's tools carry the
+  narrowing a start with it gives them.
 - **What a switch serves** is what a start with `--profile <name>` serves the model: the profile's tools with their
   narrowed schemas, the tools the server adds beside them, the guide tools (`FindTool`, `FindGuide`, `ReadGuide`) built
   from the view now, and the profile page's prompts (`choose-profile` stays). The `instructions` are sent once, at
   `initialize`, and stay as they were.
-- **Scripts keep the launch's view.** A script reaches every tool the launch's bound gives it — `restrictions` and the
-  binary's set, never a profile, the start's `--profile` included — and never `UseProfile`: a tool a profile hides
+- **Scripts keep the launch's view.** A script reaches every tool the set and the `restrictions` give it — never
+  limited by a profile, the start's `--profile` included — and never `UseProfile`: a tool a profile hides
   from the model is still called from a script (`FindTool` shows its call).
 - **One notification per switch:** `notifications/tools/list_changed` once where the tool list changed, and
   `notifications/prompts/list_changed` once where the prompts did; nothing for a switch to the profile served now.
@@ -815,12 +856,10 @@ one with the user first (the `choose-profile` prompt, where served).
   session's) is answered `state is not available`, alike. Another long session, and a request without a handle, keep
   the start's tools. On HTTP a client sees the switched list only on requests that carry the long session's handle
   (`x-mcp-state-handle` on `tools/list` and on its `subscriptions/listen`); one that sends no header keeps listing the
-  start's tools — and no client measured sends it (2026-12-16: Claude Code and Codex keep their list and refuse the
-  added tools themselves; agy reaches them through its generic `call_mcp_tool` with the `state_handle`). So on HTTP
+  start's tools ([Which clients follow a switch](CLIENT_CONFIGURATION.md#which-clients-follow-a-profile-switch)). So on HTTP
   the tool's description says that the client's own list stays as it was, and its answer and `choose-profile`
   (computed at the switch) say that the switched tools are reached by calls carrying the long session's `state_handle` (a script's `mcp.call` where the
   model has the run tool, or a client that calls tools by name), and otherwise `--profile <name>` at the start.
-  ([Which clients follow a switch](CLIENT_CONFIGURATION.md#which-clients-follow-a-profile-switch).)
 
 Which clients reload their tools after a switch: [Client configuration](CLIENT_CONFIGURATION.md#which-clients-follow-a-profile-switch).
 

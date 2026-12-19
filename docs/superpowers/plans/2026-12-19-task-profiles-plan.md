@@ -95,7 +95,7 @@ Task 0 first. Tasks 1 to 5 (pages) and tasks 6 to 9 (store) touch different file
 
 **Produces:**
 ```ts
-interface OwnProfile { name: string; purpose?: string; tools: 'core' | 'compact'; allow: readonly string[]; deny: readonly string[]; guide?: string }
+interface OwnProfile { name: string; purpose?: string; tools: 'core' | 'compact'; allow: readonly string[]; guide?: string }
 interface OwnUseCase { title: string; profiles: readonly string[]; text: string }
 interface PlacedUseCase { place: string; uri: string; useCase: OwnUseCase }
 interface PlacedProfile { place: string; profile: OwnProfile }
@@ -111,6 +111,8 @@ function storedOwn(store: IResourceStore, key: SessionKey | undefined, rules: Pr
 - [ ] Implement; commit.
 
 ### Task 8: Start and switch
+- [ ] `deny-actions` goes from own profiles (code, docs, tests); in a profile it is an unknown key and so a fault.
+
 **Files:** `server-runtime/src/profiles.ts`, `scriptRuns.ts`, both launchers, `src/lib/toolSet.ts`, `src/lib/access/profileSwitch.ts`, `src/embeddable/BaseMcpServer.ts`, `src/lib/config/profiles.ts`, tests.
 
 **Produces:** `ToolProfileSwitch` whose names, profile and purpose are asked with the session key and answered as promises; `UseProfile.name` a string.
@@ -120,13 +122,14 @@ function storedOwn(store: IResourceStore, key: SessionKey | undefined, rules: Pr
 
 ### Task 9: Use cases and own guides in the guide tools
 **Files:** `guides/src/provider.ts`, `render.ts`, `src/lib/access/profileSwitch.ts`, `src/lib/resources/guideTools.ts`, `BaseMcpServer.ts`, tests.
-- [ ] Failing tests: `UseProfile`'s answer lists the profile's use cases, own ones included; a `FindGuide` match of a use case names its profiles; a use case read under another profile opens with the line naming its own, and without `UseProfile` where none is served; under its own profile there is no such line.
+- [ ] Failing tests: `UseProfile`'s answer lists the profile's use cases, own ones included; `FindGuide` answers the use cases of the profile in use first, the others apart with their profiles; the index asks to name the use case taken; a use case read under another profile opens with the line naming its own, and without `UseProfile` where none is served; under its own profile there is no such line.
 - [ ] Failing tests: an own use case stands in the index of each profile it names, marked as the user's own; `FindGuide` finds a stored guide by its description, marked as the user's own; `ReadGuide` reads it; another session's is not available; with guides off `ReadResource` reads it; on HTTP outside a long session the global ones only.
 - [ ] Implement; commit.
 
 ### Task 10: Every walk offline
 **Files:** create `guides/src/__tests__/walks/` (one file per group) and `walks.test.ts`.
 - [ ] For each of the 43 use cases its calls with arguments, core and compact. The test checks that each is served under its profile and that the arguments fit the registered schema; a script step's calls are checked against the script's tools.
+- [ ] The choice, controller with Codex: three wordings per use case, the index alone; the misleading lines are rewritten and asked again.
 - [ ] It lists served tools no walk uses; the list goes to the controller. Commit.
 
 ### Task 11: Documents

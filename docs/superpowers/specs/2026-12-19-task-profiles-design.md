@@ -66,10 +66,17 @@ to debugging, a slow program to a trace and back, a RAP application to an AMDP. 
 no new prompts. Texts stay generated at build time and selected at run time.
 
 **How the model meets them.** Started with a profile, the instructions name its index page. After a switch the answer of
-`UseProfile` lists the profile's use cases, title and URI, so the model goes on without a search. `FindGuide` finds the
-use cases of every group and names each one's profiles. A use case read under a profile it does not belong to opens with
+`UseProfile` lists the profile's use cases, title and URI, so the model goes on without a search. The user chose the
+profile, so it leads: `FindGuide` answers the use cases of the profile in use first and those of other profiles apart,
+each with its profile. A use case read under a profile it does not belong to opens with
 one line: the profile it is done under, and `UseProfile` where it is served. Today such a page only words its steps as
 script calls and names no profile.
+
+**A wrong choice** costs a detour, not the work: a use case closes no tool, every step's tool is in the profile. To make
+it rare, the line of a use case in the index says when to take it and, where another is near (slow program and profile
+an execution, wrong result and debug an execution), when to take that one instead. The index asks the model to name the
+use case it took in one line before it starts, so the user can correct it, and to ask when two fit. A prompt of a use
+case is the user's own choice and leaves none to the model.
 
 **A profile is the union of the tools its pages' steps name.** A step marked for a script names its tools without
 granting them. The appendix is what that union must give; a difference is reviewed, never silently accepted.
@@ -100,7 +107,8 @@ resources in memory and global ones in `MCP_RESOURCE_DIR`; an embedder may give 
 - **A guide** is Markdown text. Its `description` is its line in `FindGuide`, which finds it beside the shipped pages;
   `ReadGuide` reads it, so its `uri` is a string, no longer a fixed list. With guides off, `ReadResource` reads it.
 - **A profile** is a YAML document: `name`, `purpose`, `tools` (`core` or `compact`), `allow-actions`, optional
-  `deny-actions`, optional `guide` (a URI). `tools` is needed because one store may serve both families, whose tool
+  `guide` (a URI). It has no `deny-actions`: a profile is the list of what it shows, and what is forbidden stands in the
+  restrictions. `tools` is needed because one store may serve both families, whose tool
   names differ; a server offers only the profiles of its own.
 - **An own use case** (owner) is information: it ties a task to the profiles it is done under and to its guidance. It
   grants nothing; tools come from the profile alone. It is a guide whose text opens with a YAML header between `---`
@@ -153,9 +161,11 @@ answer names what holds it.
 1. Offline: every call of every page's walk is served under its profile and fits the tool's schema, core and compact.
 2. Own profiles, use cases and guides: write, list, use, discard, each fault at write and at start; stdio and Streamable HTTP; our
    store and a test store standing for an embedder's.
-3. Live, on premise, without a model: one walk per use case that can be reproduced there; writing walks create and
+3. The choice: fresh models get a task in a user's words and the index of the profile alone, and name the use case. Each
+   use case is asked in several wordings, the near pairs on purpose. A line that misleads is rewritten and asked again.
+4. Live, on premise, without a model: one walk per use case that can be reproduced there; writing walks create and
    remove their own objects. The cloud cases are not run before January 2027, and the PR says so.
-4. With a model: the 24 runs on hold, after the owner's word.
+5. With a model: the 24 runs on hold, after the owner's word.
 
 ## Left to the builder
 

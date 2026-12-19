@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax.
 
-**Goal:** `analysis`, `development` and `support` replace the twelve task profiles, each the union of its use-case pages; users keep their own profiles and guides in the resource store.
+**Goal:** `analysis`, `development` and `support` replace the twelve task profiles, each generated from its use cases; users keep their own profiles and guides in the resource store.
 
-**Architecture:** `guides/src/useCases.ts` holds one page per use case; `guides/src/profiles.ts` derives one profile per group from all its pages. The resource store gains the kinds `guide` and `profile`; one library module parses and judges an own profile, whoever calls it: the write, the start, the switch. `UseProfile` and the guide tools read the store at the call.
+**Architecture:** `guides/src/useCases/` holds each use case as data: the task and its calls on core and compact. Clusters (`guides/src/clusters/`) are the tools of no use apart; a call brings its cluster whole. The build generates the profiles, the task words of `FindTool` and the offline walks from it. The twelve pages go; no guide of a use case is shipped. The resource store gains the kinds `guide` and `profile`; one library module parses and judges an own profile, whoever calls it: the write, the start, the switch. `UseProfile` and the guide tools read the store at the call.
 
 **Tech Stack:** TypeScript, node:test, zod, the repository's `yaml` dependency.
 
@@ -15,8 +15,11 @@
 ## Global Constraints
 
 - Profile names exactly `analysis`, `development`, `support`, `tiny` (default), `full`. Script group `analytics` becomes `analysis`.
-- Guide URIs `mcp-abap://guide/usecase/<group>/<use case>`; index `mcp-abap://guide/usecase/<group>`.
-- A step marked for a script grants the script tools, not the tools it names.
+- Use cases are never shown to the model as something to choose.
+- A call marked as a script's is not in the profile; scripts reach it themselves.
+- A profile's tools are listed nowhere by hand.
+- 26.6.0 ships no guide of a use case. A recorded misuse is closed in the code; a guide comes in a later patch, only for what code cannot close. The guide tools, own guides, the pages by object class, the workarounds and the scripts guide stay.
+- A profile holds a cluster whole or not at all, core and compact, `ro` and `rw`.
 - `analysis` grants only `[read-only]` tools. Scripts are never limited by a profile.
 - Kinds: `transfer`, `script`, `checkpoint`, `guide`, `profile`. No new tool.
 - Any faulty user profile stops the start, selected or not; all faults in one message, each with its place. Shipped profiles are checked at build.
@@ -36,7 +39,7 @@
 
 ## Order
 
-Task 0 first. Tasks 1 to 5 (pages) and tasks 6 to 9 (store) touch different files and run as two lines at once; 10 to 12 follow both.
+Task 0 first. Tasks 1 to 5 (use cases, guides) and tasks 6 to 9 (store) touch different files and run as two lines at once; 10 to 12 follow both.
 
 ---
 
@@ -55,29 +58,36 @@ Task 0 first. Tasks 1 to 5 (pages) and tasks 6 to 9 (store) touch different file
 - [ ] Group index pages, one line per page, generated at build; the start instructions and `UseProfile`'s answer name them.
 - [ ] Tests pass; commit.
 
-### Task 2: Pages of `analysis` (14)
-**Files:** `guides/src/useCases.ts` split into `guides/src/useCases/{analysis,development,support}.ts`; `promptRows.ts`, `prompts.ts`, tests, fixtures.
-- [ ] The split alone, no text changed, its own commit.
-- [ ] Failing test: the group's pages are exactly the spec's 14; core and compact profiles equal the appendix.
-- [ ] Pages, reusing the texts of the five `analytics` pages; each says what usually follows and whether that needs a switch. Prompts move to their use case.
-- [ ] Every difference from the appendix is listed in the report with its reason; the controller decides. Commit.
+### Task 2: Use cases as data, profiles from them
+**Files:** create `guides/src/useCases/{types,analysis,development,support}.ts`, `guides/src/clusters/{types,core,compact}.ts`; the present `useCases.ts` is kept as `formerPages.ts` until task 4 has emptied it; `guides/src/profiles.ts`, `makePieces.ts`, tests, fixture `shippedProfiles.ts`.
 
-### Task 3: Pages of `development` (19)
-**Files:** `guides/src/useCases/development.ts`, prompts, tests, fixtures.
-- [ ] As task 2, against the spec's 19 and the appendix. The debugger steps stand on the pages that run what was written.
-- [ ] The limits of spec section 3 are said where the work meets them. Deleting and abapGit are script steps.
-- [ ] Commit.
+**Produces:**
+```ts
+interface UseCaseCall { tool: string; args: JsonObject; inScript?: true; when?: string }
+// `when`: the variant of the goal a call belongs to
+interface UseCase { name: string; title: string; group: 'analysis' | 'development' | 'support'; task: string; core: readonly UseCaseCall[]; compact: readonly UseCaseCall[] }
+// a compact member is `Tool.value`; `writes`: the part `ro` leaves out
+interface ToolCluster { name: string; members: readonly string[]; writes?: readonly string[] }
+```
+- [ ] The renaming alone, its own commit.
+- [ ] Every tool of both families is in one cluster or named as standing alone; a test fails for a new tool in neither, and for one in two clusters.
+- [ ] Failing tests: a call brings its cluster whole, compact by tool and value; the build fails for a profile with a part of a cluster, naming profile, cluster and the missing members; members no use case calls are listed; a script's call grants nothing; `ro` drops writing tools; `pieces:generate` fails naming use case and tool for an unknown tool; under `ro` `development` keeps unit tests, ATC, the debugger and the reading tools.
+- [ ] Implement, with the 14 of `analysis`; its profiles equal the appendix. Differences go to the report with the reason; the controller decides. Commit.
 
-### Task 4: Pages of `support` (10) and the workaround page
-**Files:** `guides/src/useCases/support.ts`, `workarounds.ts`, prompts, tests, fixtures.
-- [ ] As task 2, against the spec's 10 and the appendix. AMDP debugging and memory growth are script steps.
-- [ ] Handovers: dump to debugging; slow program to trace and back; dump to its fix in `development`.
-- [ ] Workaround pages and scripts unchanged, still readable, no profile. Commit.
+### Task 3: The 19 of `development`
+**Files:** `guides/src/useCases/development.ts`, tests, fixtures.
+- [ ] As the last step of task 2, against the appendix. The debugger's calls stand in the use cases that run what was written. Commit.
+
+### Task 4: The 10 of `support`; the twelve pages go
+**Files:** `guides/src/useCases/support.ts`, `formerPages.ts`, `provider.ts`, `toolFacets.ts`, tests, fixtures.
+- [ ] As task 3, for support. `formerPages.ts` is empty and goes; the report lists each sentence of the twelve pages that says what no tool's description says; the controller decides whether it goes to the tool or is dropped.
+- [ ] Failing tests: no page and no index of a use case is listed, found, read or linked; the start instructions and `UseProfile`'s answer name the profile and its purpose, and a guide only where an own profile gives one; a prompt states its use case's goal; `FindTool` finds tools by a use case's words; a page by object class, a workaround and the scripts guide link to nothing that is gone.
+- [ ] Implement; workaround pages and scripts unchanged. Commit.
 
 ### Task 5: The old names go; the build check
 **Files:** every file `git grep` finds outside `docs/superpowers`, `CHANGELOG.md` and ADT fixtures; `script-library/scripts/analytics` moves to `scripts/analysis`; `guides/src/makePieces.ts`; `FindTool`'s use cases.
 - [ ] Failing test: none of the twelve names and no `analytics/` path is in the sources, the generated pieces or the user documents.
-- [ ] Failing test: `pieces:generate` ends with an error that names page, step and tool when a page names a tool its family does not have.
+- [ ] Failing test: `pieces:generate` ends with an error that names page, step and tool when a guide names a tool its family does not have.
 - [ ] Implement, regenerate, re-record `guides-on.json`; commit.
 
 ### Task 6: The kinds `guide` and `profile`
@@ -94,10 +104,10 @@ Task 0 first. Tasks 1 to 5 (pages) and tasks 6 to 9 (store) touch different file
 
 **Produces:**
 ```ts
-interface OwnProfile { name: string; purpose?: string; tools: 'core' | 'compact'; allow: readonly string[]; deny: readonly string[]; guide?: string }
+interface OwnProfile { name: string; purpose?: string; tools: 'core' | 'compact'; allow: readonly string[]; guide?: string }
 interface PlacedProfile { place: string; profile: OwnProfile }
 function parseOwnProfile(text: string): OwnProfile | { faults: readonly string[] }
-function storedProfiles(store: IResourceStore, key: SessionKey | undefined, rules: ProfileRules): Promise<{ profiles: readonly PlacedProfile[]; faults: readonly string[] }>
+function storedOwn(store: IResourceStore, key: SessionKey | undefined, rules: ProfileRules): Promise<{ profiles: readonly PlacedProfile[]; faults: readonly string[] }>
 ```
 `ProfileRules` holds the family, the judgement of an entry, the taken names and the reading of a guide.
 - [ ] Failing tests, each fault of the spec alone and all together; another family's profile is neither offered nor a fault; a global profile naming a session's guide is refused.
@@ -113,14 +123,13 @@ function storedProfiles(store: IResourceStore, key: SessionKey | undefined, rule
 - [ ] Implement; commit.
 
 ### Task 9: Own guides in the guide tools
-**Files:** `src/lib/resources/guideTools.ts`, `BaseMcpServer.ts`, tests.
+**Files:** `guides/src/provider.ts`, `render.ts`, `src/lib/access/profileSwitch.ts`, `src/lib/resources/guideTools.ts`, `BaseMcpServer.ts`, tests.
 - [ ] Failing tests: `FindGuide` finds a stored guide by its description, marked as the user's own; `ReadGuide` reads it; another session's is not available; with guides off `ReadResource` reads it; on HTTP outside a long session the global ones only.
 - [ ] Implement; commit.
 
 ### Task 10: Every walk offline
-**Files:** create `guides/src/__tests__/walks/` (one file per group) and `walks.test.ts`.
-- [ ] For each of the 43 use cases its calls with arguments, core and compact. The test checks that each is served under its profile and that the arguments fit the registered schema; a script step's calls are checked against the script's tools.
-- [ ] It lists served tools no walk uses; the list goes to the controller. Commit.
+**Files:** create `guides/src/__tests__/walks.test.ts`.
+- [ ] From the use-case data: each call is served under its profile, its arguments fit the registered schema; a script's call is checked against the script's tools. Core and compact, `rw`, and under `ro` the reading ones. Commit.
 
 ### Task 11: Documents
 **Files:** `README.md`, `docs/MIGRATION-26.6.md`, `CHANGELOG.md`, `docs/user-guide/{ACCESS_RESTRICTIONS,CLI_OPTIONS,CLIENT_CONFIGURATION,DEBUGGER,GUIDES_AND_LIBRARY,HANDLERS_MANAGEMENT,PROMPTS,SCRIPT_RUNS}.md`, `docs/configuration/YAML_CONFIG.md`, `docs/installation/PORTABLE.md`, `src/embeddable/docs/ARCHITECTURE.md`, `guides/README.md`.
@@ -129,7 +138,7 @@ function storedProfiles(store: IResourceStore, key: SessionKey | undefined, rule
 
 ### Task 12: Live, on premise
 **Files:** create `src/__tests__/integration/coverage/useCases.live.test.ts`.
-- [ ] The walks through the built server started with the profile, one process at a time, core then compact; writing walks remove their objects; the cleanup is verified.
+- [ ] The calls of the use-case data through the built server started with the profile, one process at a time, core then compact; writing walks remove their objects; the cleanup is verified.
 - [ ] Own profile and guide: write, switch, restart, use. A walk the system cannot show is named with the reason, never counted as run. The cloud cases are not run.
 
 ## Final

@@ -33,8 +33,10 @@ import {
 import {
   type AccessRestrictions,
   isToolSets,
+  keptAgainstLists,
   profileSwitchOf,
-  profileToolCount,
+  profileTools,
+  type ServedBeside,
   type ServedTools,
   type ServedTransport,
   type SetViewHost,
@@ -77,8 +79,8 @@ export type LauncherStart =
   | {
       /** The access options of the profile: `tiny`'s ceiling, a task's or a custom profile, none for `full`. */
       readonly options: ToolAccessOptions | undefined;
-      /** The start log's line: the set and the profile in force. */
-      readonly startLine: string;
+      /** The start log's lines: the set and the profile in force; under `tiny`, the tools kept although a list names them. */
+      readonly startLines: readonly string[];
       /** The provider prompts listed: the profile page's (none for a custom profile); `undefined`: all. */
       readonly prompts: ReadonlySet<string> | undefined;
       /** The guide page the instructions start from: a task's; none else. */
@@ -104,7 +106,19 @@ const SHIPPED_NAMES: readonly string[] = [
 
 /** `tiny`'s line in the `choose-profile` prompt. */
 const TINY_PURPOSE =
-  'Scripts, guides and resources: the model works through scripts, which reach every tool of this server.';
+  'Scripts, guides and resources: the model works through scripts, which reach the tools of this server its access lists leave them.';
+
+/** The same where this server runs no script. */
+const TINY_WITHOUT_RUNS = 'The guides alone: this server runs no scripts.';
+
+/** The start log's line for the tools `tiny` keeps although an access list names them. */
+function fixedToolsLine(names: readonly string[]): readonly string[] {
+  return names.length === 0
+    ? []
+    : [
+        `[MCP] The profile ${TINY_PROFILE} keeps its own tools; the access lists naming ${names.join(', ')} hold for scripts alone. To let them decide the model's tools too: --profile ${FULL_PROFILE}`,
+      ];
+}
 
 /** The way back to what a start without parameters served before 26.6. */
 const FORMER_TOOLS = '--set rw --profile full';
@@ -160,7 +174,7 @@ export function launcherStart(
   if (name === FULL_PROFILE) {
     return {
       options: undefined,
-      startLine,
+      startLines: [startLine],
       prompts: undefined,
       startPage: undefined,
       profileSwitch: undefined,
@@ -195,42 +209,41 @@ export function launcherStart(
   if (options === undefined) {
     return refused(name, 'it leaves this tool set no tool');
   }
-  const own = custom.get(name);
-  const beside = {
+  const beside: ServedBeside = {
     resourceTools: host.resourceTools,
     guideTools: settings.guides !== false,
+    scriptRuns: host.scriptRuns,
   };
-  if (
-    own !== undefined &&
-    profileToolCount(set, transport, served, beside, { profile: own }) === 0
-  ) {
+  // Empty by itself: no access list stops a start.
+  if (profileTools(set, transport, served, beside, options).size === 0) {
     return refused(name, 'it leaves this tool set no tool');
   }
-  if (
-    profileToolCount(set, transport, served, beside, options, restrictions) ===
-    0
-  ) {
-    return refused(
-      name,
-      `the access restrictions leave the model no tool of it; allow or stop denying one, or start with --profile ${FULL_PROFILE}`,
-    );
-  }
+  const lists = restrictions ?? { deniedActions: [], lists: {} };
+  const fixed =
+    name === TINY_PROFILE
+      ? keptAgainstLists(set, transport, served, beside, options, lists)
+      : [];
   return {
     options,
-    startLine,
+    startLines: [startLine, ...fixedToolsLine(fixed)],
     prompts: promptsOf(name),
     startPage: profilePageUri(name),
     profileSwitch: profileSwitchOf(
       set,
       transport,
       served,
-      restrictions ?? { deniedActions: [], lists: {} },
+      beside,
+      lists,
       name,
       profiles,
       {
         prompts: promptsOf,
         purpose: (each) =>
-          each === TINY_PROFILE ? TINY_PURPOSE : profilePurpose(each),
+          each !== TINY_PROFILE
+            ? profilePurpose(each)
+            : host.scriptRuns
+              ? TINY_PURPOSE
+              : TINY_WITHOUT_RUNS,
       },
     ),
   };

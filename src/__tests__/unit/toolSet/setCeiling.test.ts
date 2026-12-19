@@ -31,7 +31,7 @@ const namesOf = (groups: readonly IHandlerGroup[]): string[] =>
 const RUN_TOOLS = ['GetScriptRun', 'RunScript', 'RunScripts', 'StopScript'];
 
 describe("a set's model ceiling, with no option given", () => {
-  it('registryOf(tinyToolSet) serves the ceiling alone, a deny of RunScripts taking it out', () => {
+  it('registryOf(tinyToolSet) serves the ceiling alone, a deny of RunScripts included', () => {
     for (const set of [tinyToolSet, tinyReadOnlyToolSet]) {
       assert.deepEqual(
         namesOf(registryOf(set, 'stdio', served).getHandlerGroups()),
@@ -43,7 +43,7 @@ describe("a set's model ceiling, with no option given", () => {
             parseDeniedEntry('RunScripts', 'deny'),
           ]).getHandlerGroups(),
         ),
-        RUN_TOOLS.filter((name) => name !== 'RunScripts'),
+        RUN_TOOLS,
       );
     }
   });

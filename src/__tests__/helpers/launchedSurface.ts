@@ -46,7 +46,11 @@ export function watchViews(): () => void {
 
 /** The surface `client` reads of the instance that serves it. */
 export async function surfaceOf(client: Client): Promise<LaunchedSurface> {
-  const { tools } = await client.listTools();
+  // A server with no tool at all does not declare the capability.
+  const tools =
+    client.getServerCapabilities()?.tools === undefined
+      ? []
+      : (await client.listTools()).tools;
   const prompts =
     client.getServerCapabilities()?.prompts === undefined
       ? []

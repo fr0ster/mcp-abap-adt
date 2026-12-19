@@ -36,8 +36,8 @@
  * stdio; {@link tinyHttpToolSet}, {@link tinyHttpReadOnlyToolSet} on
  * Streamable HTTP) are core's and core-ro's sets under a fixed
  * model ceiling (`modelCeiling`): the model sees only the script-run and
- * resource tools — and on Streamable HTTP the long session — under allow and
- * deny; scripts reach the set under allow / deny.
+ * resource tools — and on Streamable HTTP the long session — whatever allow
+ * and deny say; scripts reach the set under allow / deny.
  *
  * **The leftover-session tools are stdio's**: the
  * runtime session files exist for stdio, where the process serves one user.
@@ -65,7 +65,11 @@ import './instance.js';
 import type { IAccessChecks } from './access/accessChecks';
 import type { AccessRestrictions } from './access/accessLists';
 import { COMPACT_READ_ONLY_TOOL_NAMES } from './access/compactReadOnlyTools';
-import type { DeniedActions, ToolActionPolicy } from './access/deniedActions';
+import {
+  type DeniedActions,
+  namesText,
+  type ToolActionPolicy,
+} from './access/deniedActions';
 import { accessChecksFor } from './access/packageTreeAccessChecks';
 import type {
   SwitchedProfile,
@@ -144,7 +148,12 @@ import {
   viewToolOf,
 } from './resources/providerView';
 import { scriptEligible } from './scriptRuns/eligibility.js';
-import { SCRIPT_RUN_TOOL_NAMES, startsScriptRun } from './scriptRuns/tools.js';
+import {
+  accessBaseOf,
+  isScriptRunTool,
+  SCRIPT_RUN_TOOL_NAMES,
+  startsScriptRun,
+} from './scriptRuns/tools.js';
 import {
   STATE_HANDLE_ARGUMENT_WORDS,
   withStateHandle,
@@ -182,8 +191,8 @@ export interface ToolSet {
   /** Which kind of binary serves this set. */
   readonly kind: BinaryKind;
   /**
-   * The only tools the model may see, by name; the lists narrow within them
-   * (`ToolAccessOptions.modelCeiling`). The
+   * The model's tools by name, whatever allow, deny and script-only say: no
+   * list adds or removes one of them (`ToolAccessOptions.modelCeiling`). The
    * launcher hands it to the server, and refuses a script-only list at its
    * start. The tiny sets carry one; no other set does.
    */
@@ -730,15 +739,15 @@ function tinyLines(
     model.filter(keep).join(', ');
   const session = named((name) => !SCRIPT_MODEL_CEILING.has(name));
   return [
-    `the model's tools: the script runs (${named((name) => runs.has(name))}) and the resources (${named((name) => SCRIPT_MODEL_CEILING.has(name) && !runs.has(name))})${session === '' ? '' : `, and the long session (${session})`}; --deny-actions and --allow-actions narrow them, and none adds one`,
+    `the model's tools, fixed: the script runs (${named((name) => runs.has(name))}) and the resources (${named((name) => SCRIPT_MODEL_CEILING.has(name) && !runs.has(name))})${session === '' ? '' : `, and the long session (${session})`}; no allow or deny list adds or removes one`,
     `scripts reach ${reach} under --deny-actions / --allow-actions / --default-action, as everywhere`,
     DATA_LINE,
   ];
 }
 
 /**
- * A tiny set: `base`'s groups, served to the model under `ceiling`
- * and the lists, its scripts reaching
+ * A tiny set: `base`'s groups, served to the model under `ceiling` alone
+ * (the model's tools fixed, whatever the lists say), its scripts reaching
  * `base`'s tools under allow / deny.
  */
 function tinySetOf(
@@ -1090,7 +1099,8 @@ function servedToolCount(groups: readonly IHandlerGroup[]): number {
  * `toolSet` on `transport` under `restrictions` (none: as without them).
  * `resourceTools`: the launcher serves the resource tools beside the set
  * (it holds a resource store, which the server attaches outside the set's
- * groups), so an entry naming one of them matches something here.
+ * groups), so an entry naming one of them matches something here; likewise
+ * `guideTools`, the guide tools it adds from its providers.
  * `explicit`: the model ceiling, handed to `registryOf` and named on the
  * start line; its ceiling absent, the set's own `modelCeiling`.
  */
@@ -1101,6 +1111,7 @@ export function restrictedStart(
   restrictions: AccessRestrictions = { deniedActions: [], lists: {} },
   resourceTools = false,
   explicit?: ToolAccessOptions,
+  guideTools = false,
 ): RestrictedStart {
   const options = accessOptionsOf(toolSet, explicit);
   const access = toolAccess(restrictions.deniedActions, restrictions, options);
@@ -1114,6 +1125,16 @@ export function restrictedStart(
     restrictions.lists.allowedPackages?.some(
       (entry) => entry.kind === 'subtree',
     ) === true;
+  const nothing = access.unmatched(groups);
+  const unmatched = guideTools
+    ? {
+        denied: withoutGuideTools(nothing.denied, restrictions.deniedActions),
+        scriptOnly: withoutGuideTools(
+          nothing.scriptOnly,
+          restrictions.scriptOnlyActions ?? [],
+        ),
+      }
+    : nothing;
   return {
     registry: registryOf(
       toolSet,
@@ -1124,7 +1145,7 @@ export function restrictedStart(
       options,
     ),
     accessChecks: accessChecksFor(restrictions.lists),
-    startLine: accessStartLine(restrictions, access.unmatched(groups), tree, {
+    startLine: accessStartLine(restrictions, unmatched, tree, {
       closedForEveryone: access.closedForEveryone(groups),
       ceiling:
         options?.modelCeiling === undefined
@@ -1136,6 +1157,65 @@ export function restrictedStart(
       requests: (restrictions.lists.allowedRequests?.length ?? 0) > 0,
     },
   };
+}
+
+/** The entries of `texts` (of `list`) that name no guide tool either. */
+function withoutGuideTools(
+  texts: readonly string[],
+  list: DeniedActions,
+): readonly string[] {
+  const guides = new Set(
+    list
+      .filter(
+        (entry) =>
+          entry.value === undefined &&
+          GUIDE_TOOL_NAMES.some((name) =>
+            namesText(entry.tool, entry.toolIsPrefix, name),
+          ),
+      )
+      .map((entry) => entry.text),
+  );
+  return texts.filter((text) => !guides.has(text));
+}
+
+/**
+ * The tools `options`' ceiling keeps for the model although the lists name
+ * them — a deny or a script-only entry, exact or by a prefix — and would
+ * close them without the ceiling; by name, sorted. What a launcher says
+ * once at a start under `tiny`.
+ */
+export function keptAgainstLists(
+  toolSet: ToolSet,
+  transport: ServedTransport,
+  served: ServedTools,
+  beside: ServedBeside,
+  options: ToolAccessOptions,
+  restrictions: AccessRestrictions,
+): readonly string[] {
+  const kept = toolAccess([], {}, options);
+  const listed = toolAccess(restrictions.deniedActions, restrictions);
+  const entries = [
+    ...restrictions.deniedActions,
+    ...(restrictions.scriptOnlyActions ?? []),
+  ];
+  const named = (name: string) =>
+    entries.some((entry) => namesText(entry.tool, entry.toolIsPrefix, name));
+  const names = new Set([
+    ...[
+      ...toolSet.groups(noConnectionContext(), transport, served),
+      ...(beside.resourceTools
+        ? [new ResourceHandlersGroup(noConnectionContext())]
+        : []),
+    ].flatMap((group) =>
+      group.getHandlers().map((entry) => entry.toolDefinition.name),
+    ),
+    ...(beside.guideTools ? GUIDE_TOOL_NAMES : []),
+  ]);
+  return [...names]
+    .filter((name) => beside.scriptRuns || !isScriptRunTool(name))
+    .filter((name) => kept.may('model', name) && !listed.may('model', name))
+    .filter((name) => named(name) || named(accessBaseOf(name) ?? name))
+    .sort();
 }
 
 /** What a host serves beside a set that a provider view reads: the owner's bounds and the stated system. */
@@ -1214,21 +1294,30 @@ export function setProviderView(
   });
 }
 
+/** What a host serves the model beside the set's own groups. */
+export interface ServedBeside {
+  readonly resourceTools: boolean;
+  readonly guideTools: boolean;
+  /** Whether script runs are served: without an owner of them no run tool is listed. */
+  readonly scriptRuns: boolean;
+}
+
 /**
- * How many tools of `toolSet` on `transport` (the resource tools with
- * `resourceTools`, the guide tools with `guideTools`) the model is served
- * under `profile` and `restrictions`: `0` leaves the model no tool, which a
- * launcher refuses at its start. A script's view is the launch's, never the
+ * The tools of `toolSet` on `transport`, by name (the resource tools with
+ * `resourceTools`, the guide tools with `guideTools`, the script runs only
+ * with `scriptRuns`) the model is served under `profile` and `restrictions`.
+ * None without restrictions is a profile empty by itself, which a launcher
+ * refuses at its start. A script's view is the launch's, never the
  * profile's (owner, 2026-12-16): it counts nothing here.
  */
-export function profileToolCount(
+export function profileTools(
   toolSet: ToolSet,
   transport: ServedTransport,
   served: ServedTools,
-  beside: { readonly resourceTools: boolean; readonly guideTools: boolean },
+  beside: ServedBeside,
   profile: ToolAccessOptions,
   restrictions: AccessRestrictions = { deniedActions: [], lists: {} },
-): number {
+): ReadonlySet<string> {
   const access = toolAccess(
     restrictions.deniedActions,
     restrictions,
@@ -1243,7 +1332,14 @@ export function profileToolCount(
   const guides = beside.guideTools
     ? GUIDE_TOOL_NAMES.filter((name) => access.may('model', name))
     : [];
-  return servedToolCount(access.forModel(groups)) + guides.length;
+  return new Set([
+    ...access
+      .forModel(groups)
+      .flatMap((group) => group.getHandlers())
+      .map((entry) => entry.toolDefinition.name)
+      .filter((name) => beside.scriptRuns || !isScriptRunTool(name)),
+    ...guides,
+  ]);
 }
 
 /**
@@ -1269,15 +1365,18 @@ export function tinyProfileOptions(
  * profile, so a model started small switches up to any profile the
  * restrictions allow. The set is `toolSet` whatever the profile: no switch
  * changes it. A profile of `profiles` — each the options a start with it is
- * served under — is offered where the restrictions leave it a tool of the
- * set; the start's own is always offered, so the model can switch back. Its groups and access decision are those of a start with it
- * under the same restrictions, so a switch never reaches past them. `pages`: each profile's page's prompts
+ * served under — is offered where the restrictions leave it a tool
+ * (`profileTools`; `tiny` keeps its own whatever they say); the start's
+ * own is always offered, so the model can switch back. Its groups and access
+ * decision are those of a start with it under the same restrictions, so a
+ * switch never reaches past them. `pages`: each profile's page's prompts
  * (`undefined`: all the providers offer) and one-line purpose.
  */
 export function profileSwitchOf(
   toolSet: ToolSet,
   transport: ServedTransport,
   served: ServedTools,
+  beside: ServedBeside,
   restrictions: AccessRestrictions,
   start: string | undefined,
   profiles: ReadonlyMap<string, ToolAccessOptions>,
@@ -1296,10 +1395,17 @@ export function profileSwitchOf(
       restrictions,
       options,
     );
-    const named = registry.getHandlerGroups();
-    if (servedToolCount(named) === 0 && name !== start) continue;
+    const tools = profileTools(
+      toolSet,
+      transport,
+      served,
+      beside,
+      options,
+      restrictions,
+    );
+    if (tools.size === 0 && name !== start) continue;
     offered.set(name, {
-      groups: named,
+      groups: registry.getHandlerGroups(),
       filterImplicit: (implicit) =>
         registry.filterImplicitGroups?.(implicit) ?? implicit,
       may: registry.accessMay(),

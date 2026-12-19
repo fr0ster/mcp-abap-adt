@@ -4,8 +4,8 @@
  * `RunScript`'s, `HandlerScriptRun`'s — whatever produced it (deny, allow,
  * a pattern, the rules beside a script-only list), unless its own name is
  * listed exactly: an exact deny closes it alone, an exact allow opens it
- * even while the base is closed. Under a model
- * ceiling the lists decide as they do without one.
+ * even while the base is closed. Under a model ceiling no list reaches a
+ * ceiling tool: a ceiling naming the base keeps both, whatever deny says.
  * A script-only list cannot name either exactly: refused at startup as
  * `RunScript` is.
  *
@@ -231,32 +231,18 @@ for (const { base, alias, prefix, ownPrefix } of PAIRS) {
         assert.equal(SCRIPT_MODEL_CEILING.has(alias), true);
       });
 
-      it('every list gives the verdict it gives without the ceiling', () => {
-        const LISTS: readonly Lists[] = [
-          {},
-          ...[[base], [alias], [ownPrefix], [prefix], ['*']].flatMap((deny) => [
-            { deny },
-            { deny, scriptOnly: ['GetClass'] },
-            { deny, allow: [alias] },
-          ]),
-          { allow: ['GetClass'] },
-          { allow: [base] },
-          { defaultAction: 'deny' },
-          { defaultAction: 'deny', scriptOnly: ['GetClass'] },
-        ];
-        for (const lists of LISTS) {
-          const whole = accessOf(lists);
-          const ceiled = accessOf({
-            ...lists,
-            modelCeiling: SCRIPT_MODEL_CEILING,
-          });
-          for (const name of [base, alias]) {
-            assert.equal(
-              open(ceiled, name),
-              open(whole, name),
-              `${JSON.stringify(lists)}: ${name}`,
-            );
-          }
+      it('no list reaches either: nothing, the base, the plural, its own prefix or * denied, both kept', () => {
+        for (const deny of [
+          [],
+          [base],
+          [alias],
+          [ownPrefix],
+          [prefix],
+          ['*'],
+        ]) {
+          const access = accessOf({ deny, modelCeiling: SCRIPT_MODEL_CEILING });
+          assert.equal(open(access, base), true, `${deny}: ${base}`);
+          assert.equal(open(access, alias), true, `${deny}: ${alias}`);
         }
       });
 
@@ -265,11 +251,11 @@ for (const { base, alias, prefix, ownPrefix } of PAIRS) {
         assert.equal(open(access, alias), true);
       });
 
-      it(`an embedder's ceiling naming ${base}: deny ${alias} removes it alone`, () => {
+      it(`an embedder's ceiling naming ${base}: deny ${alias} no longer removes it`, () => {
         for (const deny of [[alias], [ownPrefix]]) {
           const access = accessOf({ deny, modelCeiling: new Set([base]) });
           assert.equal(open(access, base), true, `${deny}: ${base}`);
-          assert.equal(open(access, alias), false, `${deny}: ${alias}`);
+          assert.equal(open(access, alias), true, `${deny}: ${alias}`);
         }
       });
     });

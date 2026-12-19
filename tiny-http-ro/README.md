@@ -8,7 +8,7 @@ It is [`@mcp-abap-adt/http`](https://www.npmjs.com/package/@mcp-abap-adt/http)'s
 
 ## The tools
 
-**The model's list:** `RunScript`, `RunScripts`, `StopScript`, `GetScriptRun`, `ListResources`, `ReadResource`, `WriteResource`, `WriteScript`, `DiscardResource`, and the long session `SessionOpen` and `SessionClose`. `--deny-actions` and `--allow-actions` narrow it; no entry adds a tool to it.
+**The model's list is fixed:** `RunScript`, `RunScripts`, `StopScript`, `GetScriptRun`, `ListResources`, `ReadResource`, `WriteResource`, `WriteScript`, `DiscardResource`, and the long session `SessionOpen` and `SessionClose`. No `--allow-actions` or `--deny-actions` entry adds a tool to it or removes one from it.
 
 **Scripts reach the set:** the tools of [`mcp-abap-adt-http-ro`](https://www.npmjs.com/package/@mcp-abap-adt/http-ro) — its script-eligible tools: the readonly tools (with system and search), not the background-run tools; nothing that changes the system, so a script's write is refused. `--allow-actions`, `--deny-actions` and `--default-action` decide which of them a script may call, with the usual syntax and precedence.
 

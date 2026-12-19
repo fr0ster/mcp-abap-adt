@@ -20,7 +20,7 @@ HTTP, each `-ro` binary a package of its own:
 | tiny | `mcp-abap-adt-tiny` (`@mcp-abap-adt/tiny`) | `mcp-abap-adt-tiny-http` (`@mcp-abap-adt/tiny-http`) | the script runs and the resources: `DiscardResource`, `GetScriptRun`, `ListResources`, `ReadResource`, `RunScript`, `RunScripts`, `StopScript`, `WriteResource`, `WriteScript`; over HTTP also `SessionOpen`, `SessionClose` | the script-eligible tools of the core set, under allow and deny |
 | tiny-ro | `mcp-abap-adt-tiny-ro` (`@mcp-abap-adt/tiny-ro`) | `mcp-abap-adt-tiny-http-ro` (`@mcp-abap-adt/tiny-http-ro`) | the same | the script-eligible tools of the core-ro set: a script cannot write to SAP |
 
-The model's list is a model ceiling: the allow and deny lists narrow it and add no tool to it, and
+The model's list is a fixed model ceiling: no allow or deny list adds a tool to it or removes one, and
 `--script-only-actions` stops the start; of the prompts, only the prompt catalog's scripts prompts are listed. See
 [Access restrictions](ACCESS_RESTRICTIONS.md#the-tiny-binaries) and
 [Script runs](SCRIPT_RUNS.md#the-tiny-binaries).
@@ -370,7 +370,7 @@ the compact tool set of `@mcp-abap-adt/lib/tool-set` on every transport.
 - `HandlerExporter` applies `deniedActions`, `allowedActions` and `defaultAction` to every entry,
   registration and registry it hands out. It also takes `scriptOnlyActions` (tools hidden from the
   model and callable from scripts; parse entries with `parseScriptOnlyEntry`) and `modelCeiling`
-  (lib only: the only tools the model may see, by name; the lists narrow within them). The model view is what it hands
+  (lib only: the model's tools by name, whatever the lists say). The model view is what it hands
   out and registers; the script view is what a run's map holds. `toolAccess(denied, policy,
   options)` answers both questions ([Script-only actions](ACCESS_RESTRICTIONS.md#script-only-actions)). `accessChecks` applies the call-time restrictions. It also takes `scriptRuns` (26.3.0),
   which adds `RunScript`, `RunScripts` (26.6.0), `StopScript` and `GetScriptRun` to every path it serves, with the same tool policy as the other tools but beside a script-only list, where only an exact deny or a stated `defaultAction: 'deny'` closes them. `RunScripts` follows `RunScript`'s verdict, unless an entry names the plural and not its base: an exact `deny: RunScripts` or a deny pattern matching only the plural closes it alone, and an exact `allow: RunScripts` opens it while `RunScript` is closed ([The script-run tools](ACCESS_RESTRICTIONS.md#the-script-run-tools), [Script runs](SCRIPT_RUNS.md#channels-an-embedder-serves));

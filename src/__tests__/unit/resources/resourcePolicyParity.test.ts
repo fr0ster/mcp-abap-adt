@@ -223,9 +223,16 @@ describe('script_uri per view', () => {
     assert.equal(await offersScriptUri(['ReadResource'], {}), false);
   });
 
-  it('under a ceiling as without one: deny: ReadResource does not', async () => {
-    const ceiling = { modelCeiling: SCRIPT_MODEL_CEILING };
-    assert.equal(await offersScriptUri([], {}, ceiling), true);
-    assert.equal(await offersScriptUri(['ReadResource'], {}, ceiling), false);
+  it('a ceiling with deny: * does', async () => {
+    assert.equal(
+      await offersScriptUri(
+        ['*'],
+        {},
+        {
+          modelCeiling: SCRIPT_MODEL_CEILING,
+        },
+      ),
+      true,
+    );
   });
 });

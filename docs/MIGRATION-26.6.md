@@ -120,13 +120,13 @@ own with YAML `profiles`. The binary's set and launch restrictions still apply. 
   `instructionsFor(setKind, providers, scope)` and `ResourceProvider.instructionLines(setKind, scope)` take the scope
   (a provider's own `instructionLines` gets it as a second argument it may ignore).
 
-## Access lists reach the script tools under `tiny`
+## Access lists and the default profile `tiny`
 
-`--deny-actions`, `--allow-actions`, `--default-action` and `--script-only-actions` narrow the model's tools under the
-profile `tiny` as under every other. Before 26.6 a tiny binary kept its script and resource tools whatever the lists
-said. A tiny configuration with `deny-actions: ['*']`, or with an allow list that names only tools for scripts, now has
-to allow the model's own tools by name as well (`RunScript`, `StopScript`, `GetScriptRun`, …), or the server does not
-start. An embedder's `modelCeiling` follows the same rule.
+`--deny-actions`, `--allow-actions`, `--default-action` and `--script-only-actions` decide what a script may call under
+every profile. They narrow the model's own tools under every profile but `tiny`, whose list is fixed. A start of
+`mcp-abap-adt --allow-actions=GetClass` therefore serves the model its scripts, guides and resources, and lets a script
+call `GetClass` alone. A list written to keep scripts from the model (`--deny-actions=RunScript`) needs
+`--profile full` or a task; the start log names the tools `tiny` keeps.
 
 ## Switching the profile at run time (new)
 

@@ -38,17 +38,18 @@ import { readHttpConfig } from '../../../../server-runtime/src/http/config/httpP
 import { launch as launchHttp } from '../../../../server-runtime/src/http/launcher';
 import { readCoreConfig } from '../../../../server-runtime/src/stdio/config/coreParameters';
 import { launch as launchStdio } from '../../../../server-runtime/src/stdio/launcher';
-import { SCRIPT_MODEL_CEILING_HTTP } from '../../../lib/access/toolAccess';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { ParameterRefusal } from '../../../lib/config/authParameters';
 import type { YamlConfig } from '../../../lib/config/yamlConfig';
 import {
   compactToolSetsOf,
   coreToolSets,
+  profileTools,
   type ToolSet,
   type ToolSets,
   tinyHttpReadOnlyToolSet,
   tinyHttpToolSet,
+  tinyProfileOptions,
   tinyReadOnlyToolSet,
   tinyToolSet,
 } from '../../../lib/toolSet';
@@ -59,7 +60,9 @@ import {
   surfaceOf,
   watchViews,
 } from '../../helpers/launchedSurface';
+import { askedOf } from '../../helpers/promptTools';
 import { repositoryRoot } from '../../helpers/repoRoot';
+import { promptsOf } from '../../helpers/servedTools';
 
 const compactToolSets = compactToolSetsOf({
   readOnly: compactReadOnlyEntries,
@@ -718,171 +721,277 @@ function ordered(value: unknown): unknown {
   );
 }
 
+/** A digest of `value` by its content. */
+const digestOf = (value: unknown): string =>
+  createHash('sha256')
+    .update(JSON.stringify(ordered(value)))
+    .digest('hex')
+    .slice(0, 16);
+
+const Digests = z.record(z.string(), z.string());
+
 /**
- * `former`: each definition as the binaries before `--set` listed it, never
- * rewritten. `since`: the tools whose definition was changed, added (no
- * `former`) or removed (`null`) on purpose afterwards, with today's digest.
+ * `former`: each definition of rw + full as the binaries before `--set`
+ * listed it, never rewritten. `since`: the tools whose definition was
+ * changed, added (no `former`) or removed (`null`) on purpose afterwards,
+ * with today's digest. `pairs`: every pair's definitions today, with the data
+ * tools and the output schemas, which are off by default. `prompts`: the
+ * texts each pair's prompts answer, for every value of their closed argument.
  */
 const Definitions = z.object({
-  former: z.record(z.string(), z.string()),
+  former: Digests,
   since: z.record(z.string(), z.string().nullable()),
+  pairs: Digests,
+  prompts: Digests,
 });
+const DEFINITIONS = path.join(repositoryRoot(__dirname), DEFINITIONS_FILE);
+const recordedDefinitions = () =>
+  Definitions.parse(JSON.parse(fs.readFileSync(DEFINITIONS, 'utf8')));
 
-describe("the definitions of rw + full (WRITE_RW_DEFINITIONS=1 rewrites the fixture's since)", () => {
-  it('each tool is listed as before --set, or as changed on purpose since, on both transports and every system', async () => {
-    const digests: Record<string, string> = {};
+/** The recorded part `name` against `now`; with `WRITE_RW_DEFINITIONS=1` it is written. */
+function againstRecord(
+  name: 'since' | 'pairs' | 'prompts',
+  now: Readonly<Record<string, string | null>>,
+): void {
+  const recorded = recordedDefinitions();
+  if (process.env.WRITE_RW_DEFINITIONS === '1') {
+    assert.equal(process.env.CI, undefined, 'refused under CI');
+    fs.writeFileSync(
+      DEFINITIONS,
+      `${JSON.stringify({ ...recorded, [name]: ordered(now) }, undefined, 2)}\n`,
+    );
+    return;
+  }
+  const was = recorded[name];
+  assert.deepEqual(
+    joined(Object.keys(now), Object.keys(was)).filter(
+      (each) => now[each] !== was[each],
+    ),
+    [],
+    `${name}: changed, came or went`,
+  );
+}
+
+/** What `read` takes of each start of a pair, by name and start. */
+async function eachStart(
+  family: 'core' | 'compact',
+  argv: readonly string[],
+  transports: readonly Transport[],
+  read: (client: Client) => Promise<ReadonlyMap<string, unknown>>,
+): Promise<ReadonlyMap<string, Record<string, unknown>>> {
+  const found = new Map<string, Record<string, unknown>>();
+  for (const transport of transports) {
+    for (const system of SYSTEMS) {
+      const started = await start(transport, FAMILIES[family], [
+        `--system-type=${system}`,
+        ...argv,
+      ]);
+      try {
+        for (const [name, value] of await read(served(started))) {
+          const each = found.get(name) ?? {};
+          each[`${transport} ${system}`] = value;
+          found.set(name, each);
+        }
+      } finally {
+        await started.stop();
+      }
+    }
+  }
+  return found;
+}
+
+const toolsOf = async (client: Client): Promise<ReadonlyMap<string, unknown>> =>
+  new Map((await client.listTools()).tools.map((tool) => [tool.name, tool]));
+
+/** Every text a client can be answered, by prompt and value. */
+async function textsOf(client: Client): Promise<ReadonlyMap<string, unknown>> {
+  const texts = new Map<string, unknown>();
+  if (client.getServerCapabilities()?.prompts === undefined) return texts;
+  for (const listed of await promptsOf(client)) {
+    const { name } = listed.prompt;
+    const answers: unknown[] = [listed.prompt];
+    for (const { args } of askedOf(listed)) {
+      answers.push(
+        (await client.getPrompt({ name, arguments: args })).messages,
+      );
+    }
+    texts.set(name, answers);
+  }
+  return texts;
+}
+
+describe('the definitions and prompts of every pair (WRITE_RW_DEFINITIONS=1 rewrites the fixture, but its former)', () => {
+  it('rw + full: each tool is listed as before --set, or as changed on purpose since', async () => {
+    const { former: was } = recordedDefinitions();
+    const now: Record<string, string> = {};
     for (const family of ['core', 'compact'] as const) {
-      const listed = new Map<string, Record<string, unknown>>();
-      for (const transport of TRANSPORTS) {
-        for (const system of SYSTEMS) {
-          const started = await start(transport, FAMILIES[family], [
-            `--system-type=${system}`,
-            '--set=rw',
-            '--profile=full',
-          ]);
-          try {
-            const { tools } = await served(started).listTools();
-            for (const tool of tools) {
-              const each = listed.get(tool.name) ?? {};
-              each[`${transport} ${system}`] = tool;
-              listed.set(tool.name, each);
-            }
-          } finally {
-            await started.stop();
+      const listed = await eachStart(
+        family,
+        ['--set=rw', '--profile=full'],
+        TRANSPORTS,
+        toolsOf,
+      );
+      for (const [name, each] of listed) {
+        now[`${family} ${name}`] = digestOf(each);
+      }
+    }
+    const since: Record<string, string | null> = {};
+    for (const name of joined(Object.keys(now), Object.keys(was))) {
+      if (now[name] !== was[name]) since[name] = now[name] ?? null;
+    }
+    againstRecord('since', since);
+  });
+
+  it('every pair, with the data tools and the output schemas', async () => {
+    const now: Record<string, string> = {};
+    for (const family of ['core', 'compact'] as const) {
+      const pairs = new Map<string, Record<string, unknown>>();
+      for (const set of ['ro', 'rw']) {
+        for (const profile of ['tiny', 'full']) {
+          const listed = await eachStart(
+            family,
+            [
+              `--set=${set}`,
+              `--profile=${profile}`,
+              '--enable-data-tools',
+              '--structured-content',
+            ],
+            TRANSPORTS,
+            toolsOf,
+          );
+          for (const [name, each] of listed) {
+            const of = pairs.get(name) ?? {};
+            of[`${set} ${profile}`] = each;
+            pairs.set(name, of);
           }
         }
       }
-      for (const [name, each] of listed) {
-        digests[`${family} ${name}`] = createHash('sha256')
-          .update(JSON.stringify(ordered(each)))
-          .digest('hex')
-          .slice(0, 16);
+      for (const [name, each] of pairs) {
+        now[`${family} ${name}`] = digestOf(each);
       }
     }
-    const file = path.join(repositoryRoot(__dirname), DEFINITIONS_FILE);
-    const recorded = Definitions.parse(
-      JSON.parse(fs.readFileSync(file, 'utf8')),
-    );
-    const since: Record<string, string | null> = {};
-    for (const name of joined(
-      Object.keys(digests),
-      Object.keys(recorded.former),
-    )) {
-      const now = digests[name];
-      if (now !== recorded.former[name]) since[name] = now ?? null;
+    assert.ok('core GetSqlQuery' in now && 'compact HandlerGetData' in now);
+    againstRecord('pairs', now);
+  });
+
+  it('every pair’s prompts, their lists and their texts', async () => {
+    const now: Record<string, string> = {};
+    for (const family of ['core', 'compact'] as const) {
+      for (const set of ['ro', 'rw']) {
+        for (const profile of ['tiny', 'full']) {
+          const texts = await eachStart(
+            family,
+            [`--set=${set}`, `--profile=${profile}`, '--tool-prompts=on'],
+            ['stdio'],
+            textsOf,
+          );
+          for (const [name, each] of texts) {
+            now[`${family} ${set} ${profile} ${name}`] = digestOf(each);
+          }
+        }
+      }
     }
-    if (process.env.WRITE_RW_DEFINITIONS === '1') {
-      assert.equal(process.env.CI, undefined, 'refused under CI');
-      fs.writeFileSync(
-        file,
-        `${JSON.stringify({ former: recorded.former, since }, undefined, 2)}\n`,
-      );
-      return;
-    }
-    assert.deepEqual(
-      since,
-      recorded.since,
-      'a tool definition changed, came or went',
-    );
+    assert.ok(Object.keys(now).length > 100);
+    againstRecord('prompts', now);
   });
 });
 
 // --------------------------------------------------------------- the lists --
 
-/** The tools of `tiny` a set serves the model, `UseProfile` aside. */
-const ofTiny = (names: readonly string[]): string[] =>
-  names.filter((name) => SCRIPT_MODEL_CEILING_HTTP.has(name)).sort();
+/** The start log's line on the tools `tiny` keeps; `undefined`: none. */
+const keptLine = (started: Started): string | undefined =>
+  started.stderr.find((line) => line.includes('keeps its own tools'));
 
-describe('the access lists under tiny are those under full', () => {
+describe('under tiny the model’s list is fixed and the lists decide what scripts may call', () => {
   for (const family of ['core', 'compact'] as const) {
-    const [run, runs, read, session] =
+    const [run, runs, session, read, other] =
       family === 'core'
-        ? ['RunScript', 'RunScripts', 'GetScriptRun', 'SessionOpen']
+        ? ['RunScript', 'RunScripts', 'SessionOpen', 'GetClass', 'GetProgram']
         : [
             'HandlerScriptRun',
             'HandlerScriptRuns',
-            'HandlerScriptGet',
             'HandlerSession',
+            'HandlerGet',
+            'HandlerGetPartial',
           ];
-    /** Lists, the tools of `tiny` they close, and some they leave. */
+    /** Lists; the fixed tools they name and would close, or every one. */
     const LISTS: ReadonlyArray<
-      readonly [readonly string[], readonly string[], readonly string[]]
+      readonly [readonly string[], readonly string[] | 'every one']
     > = [
+      [[`--allow-actions=${read}`], []],
+      [['--default-action=deny'], []],
+      [['--default-action=deny', `--allow-actions=${read}`], []],
+      [['--deny-actions=*'], 'every one'],
+      [['--deny-actions=*', `--allow-actions=${read}`], 'every one'],
       [
-        [`--deny-actions=${run},${runs},WriteResource`],
-        [run, runs, 'WriteResource'],
-        ['WriteScript', 'ReadGuide', read],
+        [`--deny-actions=${run},WriteResource,FindGuide`],
+        ['FindGuide', run, runs, 'WriteResource'],
       ],
       [
         [`--deny-actions=${run}*,Write*`],
         [run, runs, 'WriteResource', 'WriteScript'],
-        ['ReadResource', read],
       ],
       [
-        ['--deny-actions=FindGuide,ReadGuide,FindTool'],
-        ['FindGuide', 'ReadGuide', 'FindTool'],
-        [run, runs],
+        [`--script-only-actions=ReadResource,FindTool,${read}`],
+        ['FindTool', 'ReadResource'],
       ],
-      [
-        [
-          '--default-action=deny',
-          `--allow-actions=${read},ReadResource,FindGuide,${session}`,
-        ],
-        [run, runs, 'WriteResource', 'WriteScript', 'ReadGuide', 'FindTool'],
-        [read, 'ReadResource', 'FindGuide'],
-      ],
-      [
-        ['--script-only-actions=ReadResource,FindTool'],
-        ['ReadResource', 'FindTool'],
-        [run, runs, 'WriteScript'],
-      ],
-      [
-        [
-          `--deny-actions=${run}*`,
-          '--script-only-actions=ReadResource,FindTool',
-        ],
-        ['ReadResource', 'FindTool'],
-        [run, runs],
-      ],
+      [[`--deny-actions=${read}`], []],
     ];
     for (const transport of TRANSPORTS) {
-      it(`${family}, ${transport}: a default start, a switch back to tiny and full agree`, async () => {
-        for (const [argv, closed, open] of LISTS) {
+      it(`${family}, ${transport}: every list leaves tiny’s tools; scripts, and a task switched to, follow it`, async () => {
+        const of = (argv: readonly string[]) =>
+          start(transport, FAMILIES[family], [
+            '--system-type=onprem',
+            ...(transport === 'stdio' ? [`--env-path=${envFile}`] : []),
+            ...argv,
+          ]);
+        /** A start's surface and its line on the kept tools, the start ended. */
+        const seen = async (argv: readonly string[]) => {
+          const started = await of(argv);
+          try {
+            return {
+              names: namesOf(await surfaceOf(served(started))),
+              line: keptLine(started),
+            };
+          } finally {
+            await started.stop();
+          }
+        };
+        const plain = await seen([]);
+        const fixed = plain.names.tools;
+        assert.equal(plain.line, undefined);
+        for (const [argv, named] of LISTS) {
           const label = argv.join(' ');
-          const of = (profile: readonly string[]) =>
-            start(transport, FAMILIES[family], [
-              '--system-type=onprem',
-              ...(transport === 'stdio' ? [`--env-path=${envFile}`] : []),
-              ...argv,
-              ...profile,
-            ]);
-          const whole = await of(['--profile=full']);
-          const full = namesOf(await surfaceOf(served(whole)));
-          await whole.stop();
-          const started = await of([]);
+          const { names: full, line: fullLine } = await seen([
+            ...argv,
+            '--profile=full',
+          ]);
+          assert.equal(fullLine, undefined, label);
+          const started = await of(argv);
           try {
             const client = served(started);
             const tiny = namesOf(await surfaceOf(client));
-            assert.deepEqual(ofTiny(tiny.tools), ofTiny(full.tools), label);
+            assert.deepEqual(tiny.tools, fixed, label);
+            // A script: the set and the lists, never the profile.
             assert.deepEqual(tiny.scriptTools, full.scriptTools, label);
-            for (const name of closed) {
-              assert.equal(
-                tiny.tools.includes(name),
-                false,
-                `${label}: ${name}`,
+            const names =
+              named === 'every one' ? without(fixed, ['UseProfile']) : named;
+            const line = keptLine(started);
+            if (names.length === 0) assert.equal(line, undefined, label);
+            else {
+              assert.ok(line !== undefined, label);
+              assert.ok(
+                line.includes(` naming ${[...names].sort().join(', ')} hold `),
+                line,
               );
-              assert.equal(
-                (await callOf(client, name, {})).isError,
-                true,
-                name,
+              assert.ok(line.includes('--profile full'));
+              // What full then closes to the model.
+              assert.deepEqual(
+                full.tools.filter((name) => names.includes(name)),
+                [],
+                label,
               );
             }
-            for (const name of open) {
-              assert.ok(tiny.tools.includes(name), `${label}: ${name}`);
-            }
-            // Only where a list leaves a task its tools is there a switch away.
-            const names = await offered(client);
-            assert.ok(names.includes('tiny'), label);
             const opened =
               transport === 'stdio'
                 ? {}
@@ -899,8 +1008,10 @@ describe('the access lists under tiny are those under full', () => {
                         ).text,
                       ),
                     );
+            const offers = await offered(client);
+            assert.ok(offers.includes('tiny'), label);
             for (const name of [
-              ...names.filter((each) => each !== 'tiny').slice(0, 1),
+              ...offers.filter((each) => each !== 'tiny'),
               'tiny',
             ]) {
               const answer = await callOf(client, 'UseProfile', {
@@ -911,13 +1022,15 @@ describe('the access lists under tiny are those under full', () => {
               const { tools } = z
                 .object({ tools: z.array(z.string()) })
                 .parse(JSON.parse(answer.text));
-              assert.deepEqual(
-                tools.filter((each) => closed.includes(each)),
-                [],
-                `${label}: switched to ${name}`,
-              );
+              assert.ok(tools.includes('UseProfile'), `${label}: ${name}`);
               if (name === 'tiny') {
-                assert.deepEqual(ofTiny(tools), ofTiny(full.tools), label);
+                assert.deepEqual([...tools].sort(), fixed, label);
+              } else {
+                assert.deepEqual(
+                  without(tools, [...full.tools, 'UseProfile']),
+                  [],
+                  `${label}: ${name} follows the lists`,
+                );
               }
             }
           } finally {
@@ -925,42 +1038,133 @@ describe('the access lists under tiny are those under full', () => {
           }
         }
       });
+    }
 
-      it(`${family}, ${transport}: lists that leave the model no tool of the profile stop the start`, async () => {
-        for (const argv of [
-          ['--deny-actions=*'],
-          ['--default-action=deny'],
-          [`--allow-actions=${family === 'core' ? 'GetClass' : 'HandlerGet'}`],
-        ]) {
-          const refused = await start(transport, FAMILIES[family], [
-            '--system-type=onprem',
-            ...argv,
-          ]);
-          await refused.stop();
-          assert.deepEqual(refused.exits, [1], argv.join(' '));
-          assert.ok(
-            refused.stderr.some(
-              (line) =>
-                line.includes('Tool profile "tiny": the access restrictions') &&
-                line.includes('--profile full'),
-            ),
-            refused.stderr.join('\n'),
-          );
-        }
-        // A guide tool alone is a tool.
-        const started = await start(transport, FAMILIES[family], [
+    it(`${family}: --allow-actions=${read} alone starts, and a script calls that tool and no other`, {
+      skip: scriptRunsSupported()
+        ? false
+        : 'the running Node cannot launch the runner',
+    }, async () => {
+      for (const argv of [
+        [`--allow-actions=${read}`],
+        ['--deny-actions=*', `--allow-actions=${read}`],
+        ['--default-action=deny', `--allow-actions=${read}`],
+      ]) {
+        const started = await start('stdio', FAMILIES[family], [
           '--system-type=onprem',
-          '--allow-actions=FindGuide',
+          `--env-path=${envFile}`,
+          ...argv,
         ]);
         try {
-          const { tools } = await served(started).listTools();
-          assert.ok(tools.some((tool) => tool.name === 'FindGuide'));
+          const client = served(started);
+          const before = standIn.requests.length;
+          const script = await callOf(client, run, {
+            script: probe([
+              [
+                read,
+                family === 'core'
+                  ? { class_name: 'ZCL_LIST_OPEN' }
+                  : { object_type: 'CLASS', object_name: 'ZCL_LIST_OPEN' },
+              ],
+              [
+                other,
+                family === 'core'
+                  ? { program_name: 'ZLIST_CLOSED' }
+                  : { object_type: 'PROGRAM', object_name: 'ZLIST_CLOSED' },
+              ],
+              [run, { script: 'return 1' }],
+            ]),
+          });
+          assert.equal(script.isError, false, script.text);
+          const { result } = z
+            .object({ result: Outcome })
+            .parse(JSON.parse(script.text));
+          const outcome = new Map(result);
+          const sent = (name: string) =>
+            standIn.requests
+              .slice(before)
+              .some((request) => request.url.toUpperCase().includes(name));
+          assert.ok(sent('ZCL_LIST_OPEN'), script.text);
+          assert.equal(sent('ZLIST_CLOSED'), false, script.text);
+          assert.ok(outcome.get(other)?.includes('not found'), script.text);
+          assert.ok(outcome.get(run)?.includes('not found'), script.text);
         } finally {
           await started.stop();
         }
-      });
-    }
+      }
+    });
   }
+
+  it('a guide tool alone keeps a task or a custom profile on offer, and tiny always', async () => {
+    const started = await start(
+      'stdio',
+      coreToolSets,
+      [
+        '--system-type=onprem',
+        '--profile=support/debug',
+        '--allow-actions=DebugGetStack,ReadGuide',
+      ],
+      { profiles: { guides: { 'allow-actions': ['ReadGuide'] } } },
+    );
+    try {
+      const names = await offered(served(started));
+      for (const name of ['tiny', 'guides', 'support/debug']) {
+        assert.ok(names.includes(name), name);
+      }
+    } finally {
+      await started.stop();
+    }
+  });
+
+  it('Streamable HTTP: a deny of SessionOpen leaves tiny its long session, so a switch still works', async () => {
+    const started = await start('http', coreToolSets, [
+      '--system-type=onprem',
+      '--deny-actions=Session*',
+    ]);
+    try {
+      const client = served(started);
+      const opened = await callOf(client, 'SessionOpen', {});
+      const { state_handle } = z
+        .object({ state_handle: z.string() })
+        .parse(JSON.parse(opened.text));
+      const answer = await callOf(client, 'UseProfile', {
+        name: 'support/debug',
+        state_handle,
+      });
+      assert.equal(answer.isError, false, answer.text);
+    } finally {
+      await started.stop();
+    }
+  });
+
+  it('the start line counts a guide tool as served; no list reaches UseProfile', async () => {
+    const started = await start('stdio', coreToolSets, [
+      '--system-type=onprem',
+      '--profile=full',
+      '--deny-actions=FindGuide,UseProfile,GetNothing',
+    ]);
+    await started.stop();
+    assert.ok(
+      started.stderr.some((line) =>
+        line.includes('(matching nothing here: UseProfile, GetNothing)'),
+      ),
+      started.stderr.join('\n'),
+    );
+  });
+
+  it('tiny is empty by itself where neither scripts nor guides are served', () => {
+    const toolsOf = (scriptRuns: boolean, guideTools: boolean) =>
+      profileTools(
+        coreToolSets.ro,
+        'stdio',
+        { dataTools: false },
+        { resourceTools: false, guideTools, scriptRuns },
+        tinyProfileOptions('stdio'),
+      ).size;
+    assert.equal(toolsOf(false, false), 0);
+    assert.ok(toolsOf(true, false) > 0);
+    assert.ok(toolsOf(false, true) > 0);
+  });
 });
 
 // ---------------------------------------------------------------- FindTool --

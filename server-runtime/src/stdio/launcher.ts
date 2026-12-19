@@ -946,6 +946,7 @@ async function launchStdio(
     scriptRuns !== undefined,
     // What the model sees of the set: the profile's options.
     start.options,
+    config.guides !== false,
   );
   const handlersRegistry = restricted.registry;
 
@@ -1075,7 +1076,7 @@ async function launchStdio(
 
   // The start line, once the start's checks passed.
   deps.stderr(restricted.startLine);
-  deps.stderr(start.startLine);
+  for (const line of start.startLines) deps.stderr(line);
   const server = new StdioServer(
     handlersRegistry,
     destination ? factory : undefined,

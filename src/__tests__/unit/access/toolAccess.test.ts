@@ -338,32 +338,19 @@ describe('toolAccess', () => {
     assert.equal(row21.closedForEveryone(groups), 0);
   });
 
-  it('the model ceiling: the lists narrow within it, and add nothing to it', () => {
+  it('the model ceiling', () => {
     const groups = fixture(plain('ReadResource'));
     const modelCeiling = new Set(['ReadResource']);
-    const none = accessOf({ modelCeiling });
-    assert.deepEqual(namesOf(none.forModel(groups)), ['ReadResource']);
-    for (const lists of [
-      { deny: ['*'] },
-      { deny: ['ReadResource'] },
-      { defaultAction: 'deny' },
-      { allow: ['GetClass'] },
-      { scriptOnly: ['ReadResource'] },
-    ] satisfies readonly Lists[]) {
-      const access = accessOf({ ...lists, modelCeiling });
-      const named = JSON.stringify(lists);
-      assert.deepEqual(namesOf(access.forModel(groups)), [], named);
-      assert.equal(access.may('model', 'ReadResource'), false, named);
-      assert.equal(access.may('model', 'GetClass'), false, named);
-    }
-    const kept = accessOf({
-      deny: ['*'],
-      allow: ['ReadResource', 'GetClass'],
-      modelCeiling,
-    });
-    assert.deepEqual(namesOf(kept.forModel(groups)), ['ReadResource']);
-    assert.equal(kept.may('model', 'GetClass'), false);
-    assert.equal(kept.may('script', 'GetClass'), true);
+    const denyAll = accessOf({ deny: ['*'], modelCeiling });
+    assert.deepEqual(namesOf(denyAll.forModel(groups)), ['ReadResource']);
+    assert.deepEqual(namesOf(denyAll.forScripts(groups)), []);
+    assert.equal(denyAll.may('model', 'ReadResource'), true);
+    assert.equal(denyAll.may('script', 'ReadResource'), false);
+    const allowOne = accessOf({ allow: ['GetClass'], modelCeiling });
+    assert.deepEqual(namesOf(allowOne.forModel(groups)), ['ReadResource']);
+    assert.deepEqual(namesOf(allowOne.forScripts(groups)), ['GetClass']);
+    assert.equal(allowOne.may('model', 'GetClass'), false);
+    assert.equal(allowOne.may('script', 'GetClass'), true);
   });
 
   it('SCRIPT_MODEL_CEILING', () => {
@@ -738,7 +725,8 @@ describe('toolAccess', () => {
       }).closedForEveryone(groups),
       0,
     );
-    // A ceiling changes nothing: the count is the lists' doing.
+    // Under a ceiling the lists do not reach the model: the script-only
+    // names alone are counted, a deny beside them or not.
     const modelCeiling = new Set(['GetClass']);
     assert.equal(
       accessOf({
@@ -746,12 +734,6 @@ describe('toolAccess', () => {
         deny: ['SessionTool'],
         modelCeiling,
       }).closedForEveryone(groups),
-      0,
-    );
-    assert.equal(
-      accessOf({ scriptOnly: ['SessionTool'], modelCeiling }).closedForEveryone(
-        groups,
-      ),
       1,
     );
     assert.equal(
@@ -817,7 +799,7 @@ describe('toolAccess', () => {
       modelCeiling: new Set(['ReadResource']),
     }).forModel(groups);
     assert.equal(model[0], own);
-    assert.deepEqual(namesOf(model), ['OwnTool']);
+    assert.deepEqual(namesOf(model), ['OwnTool', 'ReadResource']);
   });
 
   it('unmatched names both lists', () => {

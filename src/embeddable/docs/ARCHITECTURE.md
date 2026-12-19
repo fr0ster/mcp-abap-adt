@@ -189,8 +189,8 @@ as the ordinary allow / deny decision. Lib exports `SCRIPT_MODEL_CEILING` (the s
 `SCRIPT_MODEL_CEILING_HTTP` (the same with `SessionOpen`, `SessionClose`); the tiny tool sets
 (`tinyToolSet`, `tinyReadOnlyToolSet`, `tinyHttpToolSet`, `tinyHttpReadOnlyToolSet`) carry them, and
 the stdio and Streamable HTTP launchers hand a set's ceiling to `restrictedStart` and refuse a
-script-only list (any form, a YAML `[]` included) at the start of a set that has one. No flag,
-variable or YAML key reads a ceiling. An embedder parses its entries with
+script-only list (any form, a YAML `[]` included) at the start of a set that has one. The
+profile `tiny` (`--profile`, its default) is such a ceiling; no other flag, variable or YAML key gives one. An embedder parses its entries with
 `parseScriptOnlyEntry`, which refuses an exact script-run tool name. See [Access restrictions](../../../docs/user-guide/ACCESS_RESTRICTIONS.md#script-only-actions).
 
 ### Held state

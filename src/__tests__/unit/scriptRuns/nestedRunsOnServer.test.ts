@@ -27,7 +27,6 @@ import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
 import {
   type DeniedActions,
   parseDeniedEntry,
-  parseScriptOnlyEntry,
 } from '../../../lib/access/deniedActions';
 import type { ToolAccessOptions } from '../../../lib/access/toolAccess';
 import {
@@ -97,7 +96,6 @@ class NestingServer extends BaseMcpServer {
 
 interface Options {
   readonly denied?: readonly string[];
-  readonly scriptOnly?: readonly string[];
   readonly access?: ToolAccessOptions;
   readonly scriptNestingDepth?: number;
   /** `false`: the host connects a transport per request (Streamable HTTP). */
@@ -132,11 +130,7 @@ async function stand(set: ToolSet, options: Options = {}) {
       'stdio',
       { dataTools: false },
       denied,
-      {
-        scriptOnlyActions: (options.scriptOnly ?? []).map((entry) =>
-          parseScriptOnlyEntry(entry, 'test'),
-        ),
-      },
+      undefined,
       options.access,
     ),
     owner,
@@ -244,12 +238,9 @@ describe('tiny: the model starts a run, the run starts scripts by its own view',
   });
 
   it('the script view denies the run tools: the model still starts a run, and that run is refused a nested start', async () => {
-    const s = await stand(tinyToolSet, {
-      denied: ['RunScript*'],
-      scriptOnly: ['GetClass'],
-    });
+    const s = await stand(tinyToolSet, { denied: ['RunScript'] });
     try {
-      // Beside a script-only list a deny pattern leaves the model both.
+      // No list reaches a ceiling tool: the model keeps both.
       const names = await listed(s);
       assert.ok(names.includes('RunScript'));
       assert.ok(names.includes('RunScripts'));
@@ -285,20 +276,24 @@ describe('tiny: the model starts a run, the run starts scripts by its own view',
 });
 
 describe('a sub-run sees its parent’s script view, never the model’s', () => {
-  it('a denied tool is refused to the model, in the run and in its sub-run; one outside the ceiling reaches', async () => {
-    // The ceiling names GetClass; the deny closes it for the model and for
-    // scripts.
+  it('a tool the model may call and scripts may not is refused in the run and in its sub-run', async () => {
+    // The ceiling names GetClass for the model; the deny closes it for
+    // scripts (no list reaches a ceiling tool).
     const s = await stand(fullToolSet, {
       denied: ['GetClass'],
       access: { modelCeiling: new Set(['RunScript', 'GetClass']) },
     });
     try {
-      assert.deepEqual(await listed(s), ['RunScript', 'RunScripts']);
+      assert.deepEqual(await listed(s), [
+        'GetClass',
+        'RunScript',
+        'RunScripts',
+      ]);
       const direct = await s.client.callTool({
         name: 'GetClass',
         arguments: { class_name: 'ZCL_ONE' },
       });
-      assert.equal(direct.isError, true);
+      assert.notEqual(direct.isError, true);
       const call = s.client.callTool({
         name: 'RunScript',
         arguments: { script: 'top' },

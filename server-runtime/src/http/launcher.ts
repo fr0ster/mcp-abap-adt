@@ -225,9 +225,10 @@ export async function launch(
     scriptRuns !== undefined,
     // What the model sees of the set: the profile's options.
     start.options,
+    config.guides !== false,
   );
   deps.stderr(restricted.startLine);
-  deps.stderr(start.startLine);
+  for (const line of start.startLines) deps.stderr(line);
   const server = new StreamableHttpServer(restricted.registry, {
     // The kind resolved here, passed explicitly: nothing is written into
     // the process environment.

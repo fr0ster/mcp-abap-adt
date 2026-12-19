@@ -163,7 +163,8 @@ leaves the model these tools.
 - With no script-only list, deny and the default reach them as for any tool.
 
 **`RunScripts` (`HandlerScriptRuns`) takes `RunScript`'s verdict (`HandlerScriptRun`'s)**, whatever produced it
-(deny, allow, script-only, a pattern), unless an entry names the plural and not its base:
+(deny, allow, script-only, a pattern), unless an entry names the plural and not its base. Under the profile
+`tiny` no list reaches the model's tools, so there the plural is never closed for it:
 
 - an exact `deny: RunScripts`, or a deny pattern that matches only the plural (`RunScripts*`), closes it alone;
 - an exact `allow: RunScripts` opens it while `RunScript` is closed (allow entries are exact names);
@@ -175,8 +176,8 @@ allow the parallel call: `deny: RunScript` and `allow: RunScripts`. See [`RunScr
 **A script's own calls.** From a script only `RunScript` / `HandlerScriptRun` in wait mode is callable
 among these tools ([A script runs scripts](SCRIPT_RUNS.md#a-script-runs-scripts)); `RunScripts`,
 `StopScript`, `GetScriptRun` and the compact forms of the three are refused to it. For the script
-the tool follows the script view like any other (deny, allow, script-only patterns). `deny: RunScript` closes both the
-model's run and a script's nested start, under the profile `tiny` as under `full`. The nesting depth
+the tool follows the script view like any other (deny, allow, script-only patterns). Under the profile `tiny`
+`deny: RunScript` closes the script's nested start and leaves the model's run. The nesting depth
 (`--script-nesting-depth`, default 1) bounds how deep scripts start scripts and is not an access list.
 
 ### Examples
@@ -285,13 +286,11 @@ the tools of groups that extend `BaseHandlerGroup` (every group lib ships). An e
 while `may` answers for its tools as the lists say: restricting such a group is the embedder's.
 
 **The model ceiling.** `modelCeiling` (a `ReadonlySet<string>` of tool names, passed in
-`ToolAccessOptions` or to `HandlerExporter`, or carried by a `ToolSet`) names the only tools the model may
-see; it is what the profile `tiny` is. No setting widens it, and **the lists narrow within it exactly as they do
-without it** (26.6.0; before, no list reached a ceiling tool): an exact deny or a deny pattern removes a tool,
-`default-action: deny` keeps what is allowed, and a script-only list works [as described
-above](#the-script-run-tools). A ceiling that names `RunScript` still keeps `RunScripts` (and `HandlerScriptRun` keeps
+`ToolAccessOptions` or to `HandlerExporter`, or carried by a `ToolSet`) fixes the model's tools; it is
+what the profile `tiny` is. The model sees the ceiling's tools that the server serves, whatever allow, deny and
+script-only say: **no list reaches a ceiling tool**, by name or by pattern, and no setting widens the list. A ceiling that names `RunScript` still keeps `RunScripts` (and `HandlerScriptRun` keeps
 `HandlerScriptRuns`) as its base tool's companion. A tool the server does not serve is not added.
-Scripts are not bound by it. `SCRIPT_MODEL_CEILING`
+Allow, deny and script-only then decide what scripts may call. `SCRIPT_MODEL_CEILING`
 is the eight script-run tools (`RunScript`, `RunScripts`, `StopScript`, `GetScriptRun`,
 `HandlerScriptRun`, `HandlerScriptRuns`, `HandlerScriptStop`, `HandlerScriptGet`) plus
 `ListResources`, `ReadResource`, `WriteResource`, `WriteScript` and `DiscardResource`;
@@ -605,7 +604,7 @@ is configured, and the deny entries that match nothing in this binary. The scrip
 counts its entries, names those that match nothing and counts the tools it closed for everyone
 (the tools no script may call); each part appears only when there is something to say. A model
 ceiling (the profile `tiny`, a tiny binary or an embedder's) adds `model ceiling <n>`: how many of the
-ceiling's tools the lists leave the model (with no list 9 on stdio, 11 on Streamable HTTP).
+ceiling's tools the model is served (9 on stdio, 11 on Streamable HTTP).
 
 ## Script runs
 
@@ -640,7 +639,8 @@ process, so a run keeps them for its life; changing them takes a restart, which 
 **Both action lists accept the script tool names**: `RunScript`, `GetScriptRun`,
 `StopScript`, and in the compact binaries `HandlerScriptRun`, `HandlerScriptGet`,
 `HandlerScriptStop`. Denying `RunScript` (`HandlerScriptRun`) keeps scripts out of the server under every
-profile, `tiny` included; the other two then have nothing to read or stop. The names are new in 26.2.0, so no deny list
+profile but `tiny`, whose own tools no list removes; the other two then have nothing to read or stop. To run without
+scripts, start with `--profile full` or a task. The names are new in 26.2.0, so no deny list
 written before names them, except through a prefix (`Run*` denies `RunScript`, `Get*`
 `GetScriptRun`). Beside a script-only list a deny pattern (`Run*`, `Get*`, `*`) leaves the
 script-run tools open: only an exact deny entry or a stated `default-action: deny` closes them
@@ -659,25 +659,27 @@ call stating `background: true`: the three reach the same verdict, except for sc
 actions, which a script reaches and the model does not. A `RunScript` **the model calls** takes
 `script_uri` while either view keeps `ReadResource`, the model's or a script's: a deny of
 `ReadResource` prevents the model from starting a script by `script_uri` only when no script-only
-entry keeps `ReadResource` in one of them. A `RunScript` **a script calls**
-(a nested start) takes `script_uri` only while the script view keeps `ReadResource`. Writing or discarding a resource
+entry and no `tiny` profile keeps `ReadResource` in one of them. A `RunScript` **a script calls**
+(a nested start) takes `script_uri` only while the script view keeps `ReadResource`: under
+`tiny` with `ReadResource` denied the model still starts a saved script, and that script's own `RunScript` with
+`script_uri` answers `resource_not_available`. Writing or discarding a resource
 affects the MCP host's store only.
 
 ## The tiny binaries
 
 `mcp-abap-adt-tiny`, `-tiny-ro` (stdio) and `-tiny-http`, `-tiny-http-ro` (Streamable HTTP) serve the core or
-core-ro tools to **scripts**, and to the model only a short list: the script runs and the resources
+core-ro tools to **scripts**, and to the model only a fixed list: the script runs and the resources
 (`DiscardResource`, `GetScriptRun`, `ListResources`, `ReadResource`, `RunScript`, `RunScripts`, `StopScript`,
 `WriteResource`, `WriteScript`; over Streamable HTTP also `SessionOpen` and `SessionClose`). That list is the
-set's model ceiling ([above](#in-code-an-embedder-or-a-hub)), and allow and deny narrow it as they narrow every profile:
+set's model ceiling ([above](#in-code-an-embedder-or-a-hub)), so allow and deny mean something else here:
 
 - **They decide what scripts may call**, with the usual syntax and precedence. With nothing set, every
   script-eligible tool of the core (or core-ro) set is open to scripts; a deny entry closes a tool for scripts;
   an exact allow opens one even under a deny pattern (`deny-actions: ['*']` with `allow-actions: [GetClass]`:
   scripts reach `GetClass` and nothing else).
-- **They take tools from the model's list and never add one to it** (26.6.0; before, they left it as it was).
-  `deny-actions: [RunScripts]` removes that tool, `RunScript*` both run tools; a tool outside the list
-  (`GetClass`) is not callable by the model whatever the lists say.
+- **They never add a tool to the model's list or take one from it.** `deny-actions: [RunScripts]`,
+  `RunScript*` or `*` leave the model's list as it is; a tool outside the list (`GetClass`) is not callable
+  by the model whatever the lists say.
 - **`--script-only-actions` stops the start** (`MCP_SCRIPT_ONLY_ACTIONS`, `restrictions.script-only-actions`,
   an empty YAML list included): the model sees only the ceiling, so hiding tools from it has no meaning. The
   start ends with `[MCP] …` and exit `1`; the tiny binaries' help and config template do not offer the option.
@@ -715,8 +717,12 @@ set on a `-ro` binary.
 **It only narrows.** The model's list is (set ∩ profile) under the ordinary restrictions: a tool, a value or a row is
 the model's where the binary's set, the profile and `restrictions` all serve it. A tool `deny-actions` names stays denied, an
 `allow-actions` list beside a profile serves what both allow (never the union), and the package, request and table
-lists still apply. If the restrictions leave the model no tool of the profile, the
-server does not start.
+lists still apply. **Under `tiny` the model's list is fixed**: no list adds a tool to it or
+takes one from it. There the lists decide which tools of the set a script may call: `--allow-actions=GetClass` gives the
+model its scripts, guides and resources, and its scripts `GetClass` alone. When a deny or script-only entry names one of
+the fixed tools, the start log says once which tools stay. `--profile full` lets the lists decide the model's tools too.
+After a switch from `tiny` to a task the lists narrow that task's tools, and back in `tiny` the fixed list is served
+again. A script is never limited by the profile, only by the set and the lists. No list reaches `UseProfile`.
 
 A profile is a name and two lists in the grammar of their `restrictions` lists — `allow-actions` (exact tools and
 `Tool.value` actions) and `deny-actions`; nothing named is denied. A `script-only-actions` key in a profile is refused:

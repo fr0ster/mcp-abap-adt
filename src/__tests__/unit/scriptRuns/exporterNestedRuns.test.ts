@@ -25,10 +25,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { MemoryResourceStore } from '../../../../server-runtime/src/resourceStore';
-import {
-  parseDeniedEntry,
-  parseScriptOnlyEntry,
-} from '../../../lib/access/deniedActions';
+import { parseDeniedEntry } from '../../../lib/access/deniedActions';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { scriptNestingDepthWords } from '../../../lib/auth/serverRefusal';
 import { noopLogger } from '../../../lib/handlerLogger';
@@ -508,12 +505,11 @@ describe("a sub-run's saved script on the exporter's own paths", () => {
 });
 
 describe('the model may start runs and scripts may not', () => {
-  // Beside a script-only list a deny pattern leaves the model its run tools
-  // and closes them for scripts (ACCESS_RESTRICTIONS.md, the script-run tools).
+  // The ceiling keeps the run tools for the model whatever the lists say;
+  // the deny is the script view's.
   const policy: Partial<HandlerExporterOptions> = {
     modelCeiling: new Set(['RunScript', 'GetScriptRun', 'StopScript']),
-    deniedActions: [parseDeniedEntry('RunScript*', 'test')],
-    scriptOnlyActions: [parseScriptOnlyEntry('GetInterface', 'test')],
+    deniedActions: [parseDeniedEntry('RunScript', 'test')],
   };
 
   for (const path of PATHS) {
@@ -556,7 +552,7 @@ describe('the model may start runs and scripts may not', () => {
     });
   }
 
-  it('without the lists the same ceiling leaves scripts their run tools', async () => {
+  it('without the deny the same ceiling leaves scripts their run tools', async () => {
     for (const path of PATHS) {
       const s = standOf();
       const on = await channel(path, s, recording().tools, {

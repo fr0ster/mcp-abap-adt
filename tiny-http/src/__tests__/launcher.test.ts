@@ -70,7 +70,7 @@ describe('mcp-abap-adt-tiny-http', () => {
         '\nTOOLS:\n  mcp-abap-adt-tiny-http serves one fixed tool set',
       ),
     );
-    assert.ok(help.includes("the model's tools: "));
+    assert.ok(help.includes("the model's tools, fixed"));
     assert.ok(!help.includes('--exposition=<'));
     assert.ok(!help.includes('--script-only-actions'));
   });

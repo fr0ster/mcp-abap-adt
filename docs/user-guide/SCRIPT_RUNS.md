@@ -671,8 +671,8 @@ reaches no debugger, as the exporter serves none to the model.
 **The script's view of the tool policy.** A script reaches what the tool policy leaves the
 script, which differs from the model's view by the [script-only
 actions](ACCESS_RESTRICTIONS.md#script-only-actions): a tool in that list is hidden from the
-model and callable by a script, even under a deny. Under the profile `tiny` the model sees only
-that profile's tools, under the same lists, and a script reaches the set's script-eligible tools. A script never calls the script tools that stay the model's, whatever the lists say.
+model and callable by a script, even under a deny. Under the profile `tiny` the model's
+list is fixed whatever the lists say, and a script reaches the set's script-eligible tools under them. A script never calls the script tools that stay the model's, whatever the lists say.
 
 Such a call is refused to the script, nothing sent. On a callable tool the argument
 **`background`** is refused too, and so is **`state_handle`**, except on a debugger tool, where it
@@ -747,11 +747,11 @@ what the engine requires of its host (see [Requirements and limits](#requirement
 working **through scripts**. The model is given only the script runs and the resources, and a script reaches
 the set's script-eligible tools (not the background-run tools; the debugger tools are in the core set, the `-ro` sets serve none).
 
-- **The model's list is short.** On stdio: `DiscardResource`, `GetScriptRun`, `ListResources`, `ReadResource`,
+- **The model's list is fixed.** On stdio: `DiscardResource`, `GetScriptRun`, `ListResources`, `ReadResource`,
   `RunScript`, `RunScripts`, `StopScript`, `WriteResource`, `WriteScript`. Streamable HTTP adds `SessionOpen` and
   `SessionClose`, since state (a script, a resource) lives only inside a long session there. No ADT tool is
-  listed, so the model cannot call one directly. The allow and deny lists narrow this list
-  as they narrow any other (26.6.0), and no entry adds a tool to it
+  listed, so the model cannot call one directly. **No allow or deny list changes this list**: a deny entry
+  naming `RunScripts`, `RunScript*` or `*` removes nothing from it, an allow entry adds nothing
   ([Access restrictions](ACCESS_RESTRICTIONS.md#the-tiny-binaries)).
 - **Scripts reach the set.** A script calls, with `mcp.call`, the script-eligible tools of the core set (tiny) or
   the core-ro set (tiny-ro) — the exclusions of [Which tools a script may call](#which-tools-a-script-may-call)

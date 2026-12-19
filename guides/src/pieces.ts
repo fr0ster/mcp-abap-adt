@@ -7,10 +7,10 @@
  * serves (`select.ts`) and writes none.
  */
 import type { AbapSystemKind, Caller } from '@mcp-abap-adt/lib/embeddable';
+import type { UseCaseGroup } from './formerPages.js';
 import type { ToolGroup } from './groups.js';
 import type { PromptSet, PromptSubgroup } from './promptRows.js';
 import type { DispatchField } from './render.js';
-import type { UseCaseGroup } from './useCases.js';
 
 /** A tool a piece needs, with what its registered schema must offer. */
 export interface ToolNeed {

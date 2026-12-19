@@ -3,9 +3,10 @@
  * prompts' pieces are made from (`makePieces.ts`); `prompts.ts` says what
  * each subgroup is and picks the prompts a view serves.
  */
+
+import type { UseCaseGroup } from './formerPages.js';
 import type { Link, Step } from './pages.js';
 import { PACKAGE_CONTENTS, TRANSPORT_OBJECTS } from './pageTools.js';
-import type { UseCaseGroup } from './useCases.js';
 
 /** Whose tools a prompt's steps call: the model's own, or a library script's. */
 export type PromptSubgroup = 'tools' | 'scripts';

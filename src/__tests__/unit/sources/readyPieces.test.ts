@@ -88,7 +88,7 @@ const WORDING = [
   'groups',
   'promptRows',
   'scriptExamples',
-  'useCases',
+  'formerPages',
   'workarounds',
 ].map((name) => `guides/src/${name}.ts`);
 

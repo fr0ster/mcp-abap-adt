@@ -1,5 +1,5 @@
 /**
- * The guides' pieces, made from their sources: the pages (`useCases.ts`,
+ * The guides' pieces, made from their sources: the pages (`formerPages.ts`,
  * `workarounds.ts`), the hints (`groups.ts`, `coreGroups.ts`,
  * `compactGroups.ts`), the advice, the examples, the prompt rows and the
  * client hints. What `npm run pieces:generate` writes into
@@ -18,6 +18,7 @@ import {
 } from './compactExamples.js';
 import { COMPACT_GROUP_TOOLS } from './compactGroups.js';
 import { CORE_GROUP_TOOLS } from './coreGroups.js';
+import { USE_CASE_GROUPS, USE_CASE_INDEXES, USE_CASES } from './formerPages.js';
 import { TOOL_GROUPS, TOOL_HINTS, type ToolGroup } from './groups.js';
 import {
   GUIDE_PREFIX,
@@ -60,7 +61,6 @@ import {
   objectsOf,
   SYSTEM_ACTIONS,
 } from './toolFacets.js';
-import { USE_CASE_GROUPS, USE_CASE_INDEXES, USE_CASES } from './useCases.js';
 import { WORKAROUNDS } from './workarounds.js';
 
 /** The words of `text` on `set`. */

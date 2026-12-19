@@ -19,6 +19,12 @@ export {
 export { COMPACT_GROUP_TOOLS, type GroupTool } from './compactGroups.js';
 export { CORE_GROUP_TOOLS } from './coreGroups.js';
 export {
+  USE_CASE_GROUPS,
+  USE_CASES,
+  type UseCase,
+  type UseCaseGroup,
+} from './formerPages.js';
+export {
   type HintText,
   TOOL_GROUPS,
   TOOL_HINTS,
@@ -46,10 +52,4 @@ export {
 } from './promptRows.js';
 export { providedPrompts } from './prompts.js';
 export { type GuidesOptions, guidesProvider } from './provider.js';
-export {
-  USE_CASE_GROUPS,
-  USE_CASES,
-  type UseCase,
-  type UseCaseGroup,
-} from './useCases.js';
 export { WORKAROUNDS } from './workarounds.js';

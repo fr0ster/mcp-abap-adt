@@ -13,19 +13,19 @@ import {
   type ResourceProvider,
   toolFields,
 } from '@mcp-abap-adt/lib/embeddable';
-import { GUIDE_PIECES } from './guidePieces.js';
-import { GUIDE_PREFIX, libraryUri, needsOf, toolNeed } from './needs.js';
-import type { Link, Page, ToolNames } from './pages.js';
-import { PROMPT_ROWS, type PromptRow, promptName } from './promptRows.js';
-import { linksOf } from './provider.js';
-import { allServed, type Links, pageServed, toolServed } from './select.js';
 import {
   USE_CASE_GROUPS,
   USE_CASE_INDEXES,
   USE_CASES,
   type UseCase,
   type UseCaseGroup,
-} from './useCases.js';
+} from './formerPages.js';
+import { GUIDE_PIECES } from './guidePieces.js';
+import { GUIDE_PREFIX, libraryUri, needsOf, toolNeed } from './needs.js';
+import type { Link, Page, ToolNames } from './pages.js';
+import { PROMPT_ROWS, type PromptRow, promptName } from './promptRows.js';
+import { linksOf } from './provider.js';
+import { allServed, type Links, pageServed, toolServed } from './select.js';
 import { WORKAROUNDS } from './workarounds.js';
 
 /** A profile's allow list in the grammar of `allow-actions`. */

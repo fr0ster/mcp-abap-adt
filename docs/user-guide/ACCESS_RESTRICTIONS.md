@@ -829,7 +829,12 @@ profiles:
 profile: my-reads
 ```
 
-**Your own profile serves exactly what it lists**, and `UseProfile` beside it. The server adds no script, guide or
+**On compact a value brings the calls that name none.** A profile that holds any value of `HandlerGet` also serves its
+parts that name no object (the result of an activation run, by `run_id`). In `objects` and `object_adt_type`
+`HandlerActivate` takes the ADT codes of the values the profile holds (`HandlerActivate.CLASS` opens `CLAS/OC`) and the
+codes the profile names itself, no others. `restrictions` still decide: an `allow-actions` list there opens only what it names.
+
+**Your own profile serves exactly what it lists** beside that, and `UseProfile` beside it. The server adds no script, guide or
 resource tool: list the ones the model should have. Without the script tools the model runs no scripts. Two profiles
 to start from, each for the config file of its own binary:
 

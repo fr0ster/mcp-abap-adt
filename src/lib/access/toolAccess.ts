@@ -187,13 +187,16 @@ function wholeView(): PreparedView {
     exactDenied: new Set(),
     denyList: [],
     scriptOnlyGiven: false,
+    profile: false,
   });
 }
 
 /**
  * The model's view of `profile`: an allow list with `default-action: deny`
  * stated — the restriction lists' own decision (§5.1), so a profile reads
- * as `restrictions` do. A script's view has
+ * as `restrictions` do, but that a value of a tool brings the parts that
+ * name no object (`Narrowing.unnamed`) and the value's own ADT code
+ * (`Narrowing.codeOf`). A script's view has
  * none: a profile decides the model's list alone (owner, 2026-12-16).
  */
 function profileView(
@@ -211,6 +214,7 @@ function profileView(
     whole,
     allowedValues: values,
     scriptOnlyGiven: false,
+    profile: true,
   });
 }
 
@@ -257,6 +261,7 @@ export function toolAccess(
       // Beside a script-only list the script-run tools follow §5.4 alone, so
       // no script-only entry reaches them.
       scriptOnlyGiven,
+      profile: false,
     },
     profile,
   );
@@ -272,6 +277,7 @@ export function toolAccess(
       exactDenied,
       denyList: denied,
       scriptOnlyGiven: false,
+      profile: false,
     },
     profile,
   );
@@ -291,6 +297,7 @@ export function toolAccess(
       exactDenied,
       denyList: denied,
       scriptOnlyGiven: false,
+      profile: false,
     },
     // No profile: a script's view is the launch's bound.
   );

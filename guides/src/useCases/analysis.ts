@@ -1,10 +1,11 @@
 /**
  * The use cases of `analysis`: the goals of somebody who reads a system and
- * changes nothing. A name in an argument is an example; a value in angle
- * brackets comes from an earlier answer.
+ * changes nothing. The calls say which tools a goal needs, each with one
+ * example its handler takes; which kinds it covers stands in `task`, and the
+ * model decides how to go. A name in an argument is an example; a value in
+ * angle brackets comes from an earlier answer.
  */
 import {
-  COMPACT_ACTIVATE_ROUTES,
   COMPACT_SOURCE_PART_ADT_TYPES,
   type TableMainOf,
 } from '@mcp-abap-adt/lib/compact-shared';
@@ -12,38 +13,42 @@ import type { UseCase } from './types.js';
 
 /** The codes of a class and of a program, as an outline and an include list take them. */
 const { CLASS, PROGRAM } = COMPACT_SOURCE_PART_ADT_TYPES;
-/** The code of a behavior definition, as the where-used list takes it. */
-const { BEHAVIOR_DEFINITION } = COMPACT_ACTIVATE_ROUTES;
 
-// The main types a search by name is narrowed to.
+/** The main type a search for an enhancement spot is narrowed to. */
 const SPOTS: TableMainOf<'ENHS/XSB'> = 'ENHS';
-const BINDINGS: TableMainOf<'SRVB/SVB'> = 'SRVB';
 
 export const ANALYSIS_USE_CASES: readonly UseCase[] = [
   {
-    name: 'explain-code',
-    title: 'Explain unfamiliar code',
+    name: 'explain-development',
+    title: 'Explain a development',
     group: 'analysis',
-    task: 'Explain what a report, a transaction, a class or a function module does: who starts it, what it reads and writes, the flow, and what it calls. A transaction is followed to its program.',
+    task: 'Explain a development, whatever it is: a report, a transaction, a class, a function module, a BAdI with its implementations, an enhancement (a source code plug-in or a class enhancement), a CDS view, a RAP application or an OData service. Say who uses it, what it reads and writes, its flow and what it calls; of a service, its entities, the views and the behavior behind them, the code that implements it and its URL. A transaction leads to its program on premise where table data may be read; elsewhere name the program. Which BAdI implementation is active is not read. The source of a plug-in and of a class enhancement is read on premise only.',
     arguments: [
       {
         name: 'object',
         description:
-          'The report, transaction, class or function module to explain, by its type and name.',
+          'What to explain, by its type and name: a program, a class, a BAdI, an enhancement, a view, a service binding or another object.',
         required: true,
       },
       {
-        name: 'question',
-        description: 'What you want to know about it in particular.',
+        name: 'purpose',
+        description:
+          'What you want to know, in your own words: how the total is computed, who uses it. Not given, the whole task is answered.',
         required: false,
       },
     ],
     core: [
-      { tool: 'SearchObject', args: { object_name: 'ZDEMO*' } },
+      {
+        tool: 'SearchObject',
+        args: {
+          object_name: 'ZDEMO*',
+        },
+      },
       {
         tool: 'GetTransaction',
-        args: { transaction_name: 'ZDEMO' },
-        when: 'a transaction',
+        args: {
+          transaction_name: 'ZDEMO',
+        },
       },
       {
         tool: 'GetSqlQuery',
@@ -51,111 +56,227 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           sql_query: "SELECT tcode, pgmna FROM tstc WHERE tcode = 'ZDEMO'",
           row_number: 1,
         },
-        when: 'a transaction',
+        when: 'a transaction, where table data may be read',
         system: 'onprem',
       },
       {
         tool: 'GetPackageTree',
-        args: { package_name: 'ZDEMO' },
-        when: 'a transaction',
+        args: {
+          package_name: 'ZDEMO',
+        },
       },
       {
         tool: 'GetObjectOutline',
-        args: { object_type: PROGRAM, object_name: 'ZDEMO' },
-        when: 'a report',
+        args: {
+          object_type: PROGRAM,
+          object_name: 'ZDEMO',
+        },
       },
       {
         tool: 'GetIncludesList',
-        args: { object_name: 'ZDEMO', object_type: PROGRAM },
-        when: 'a report',
+        args: {
+          object_name: 'ZDEMO',
+          object_type: PROGRAM,
+        },
       },
-      { tool: 'GetProgram', args: { program_name: 'ZDEMO' }, when: 'a report' },
+      {
+        tool: 'GetProgram',
+        args: {
+          program_name: 'ZDEMO',
+        },
+      },
       {
         tool: 'GetInclude',
-        args: { include_name: 'ZDEMO_F01' },
-        when: 'a report',
+        args: {
+          include_name: 'ZDEMO_F01',
+        },
       },
       {
         tool: 'GetTextElements',
-        args: { object_kind: 'program', object_name: 'ZDEMO' },
-        when: 'a report',
-      },
-      {
-        tool: 'GetObjectOutline',
-        args: { object_type: CLASS, object_name: 'ZCL_DEMO', view: 'parts' },
-        when: 'a class',
+        args: {
+          object_kind: 'program',
+          object_name: 'ZDEMO',
+        },
       },
       {
         tool: 'GetSourcePart',
         args: {
           object_type: CLASS,
           object_name: 'ZCL_DEMO',
-          targets: [{ ref: '<ref from the outline>' }],
+          targets: [
+            {
+              ref: '<ref from the outline>',
+            },
+          ],
         },
-        when: 'a class',
       },
-      { tool: 'GetClass', args: { class_name: 'ZCL_DEMO' }, when: 'a class' },
+      {
+        tool: 'GetClass',
+        args: {
+          class_name: 'ZCL_DEMO',
+        },
+      },
       {
         tool: 'GetLocalDefinitions',
-        args: { class_name: 'ZCL_DEMO' },
-        when: 'a class',
+        args: {
+          class_name: 'ZCL_DEMO',
+        },
       },
       {
         tool: 'GetLocalTypes',
-        args: { class_name: 'ZCL_DEMO' },
-        when: 'a class',
+        args: {
+          class_name: 'ZCL_DEMO',
+        },
       },
       {
         tool: 'GetLocalTestClass',
-        args: { class_name: 'ZCL_DEMO' },
-        when: 'a class',
+        args: {
+          class_name: 'ZCL_DEMO',
+        },
       },
       {
         tool: 'GetInterface',
-        args: { interface_name: 'ZIF_DEMO' },
-        when: 'a class',
+        args: {
+          interface_name: 'ZIF_DEMO',
+        },
       },
       {
         tool: 'GetFunctionModule',
-        args: { function_module_name: 'Z_DEMO' },
-        when: 'a function module',
+        args: {
+          function_module_name: 'Z_DEMO',
+        },
       },
       {
         tool: 'GetFunctionGroup',
-        args: { function_group_name: 'ZDEMO' },
-        when: 'a function module',
+        args: {
+          function_group_name: 'ZDEMO',
+        },
       },
       {
         tool: 'GetFunctionInclude',
-        args: { function_group_name: 'ZDEMO', include_name: 'LZDEMOTOP' },
-        when: 'a function module',
-      },
-      { tool: 'GetDdicFields', args: { object_name: 'ZDEMO_TAB' } },
-      {
-        tool: 'GetWhereUsed',
-        args: { object_name: 'ZDEMO', object_type: 'program' },
-        when: 'a report',
+        args: {
+          function_group_name: 'ZDEMO',
+          include_name: 'LZDEMOTOP',
+        },
       },
       {
-        tool: 'GetWhereUsed',
-        args: { object_name: 'ZCL_DEMO', object_type: 'class' },
-        when: 'a class',
+        tool: 'GetDdicFields',
+        args: {
+          object_name: 'ZDEMO_TAB',
+        },
       },
       {
         tool: 'GetWhereUsed',
-        args: { object_name: 'ZDEMO|Z_DEMO', object_type: 'function' },
-        when: 'a function module',
+        args: {
+          object_name: 'ZDEMO',
+          object_type: 'program',
+        },
+      },
+      {
+        tool: 'GetServiceBinding',
+        args: {
+          service_binding_name: 'ZUI_DEMO_O4',
+        },
+      },
+      {
+        tool: 'GetServiceBindingPreviewUrl',
+        args: {
+          service_binding_name: 'ZUI_DEMO_O4',
+        },
+      },
+      {
+        tool: 'GetServiceDefinition',
+        args: {
+          service_definition_name: 'ZUI_DEMO',
+        },
+      },
+      {
+        tool: 'GetDdl',
+        args: {
+          ddl_name: 'ZC_DEMO',
+        },
+      },
+      {
+        tool: 'GetMetadataExtension',
+        args: {
+          metadata_extension_name: 'ZC_DEMO',
+        },
+      },
+      {
+        tool: 'GetBehaviorDefinition',
+        args: {
+          behavior_definition_name: 'ZC_DEMO',
+        },
+      },
+      {
+        tool: 'GetTable',
+        args: {
+          table_name: 'ZDEMO_TAB',
+        },
+      },
+      {
+        tool: 'GetEnhancements',
+        args: {
+          object_name: 'ZDEMO',
+          object_type: 'program',
+          include_nested: true,
+        },
+      },
+      {
+        tool: 'GetEnhancementImpl',
+        args: {
+          enhancement_spot: 'enhoxhh',
+          enhancement_name: 'ZDEMO_ENH',
+        },
+        when: 'a source code plug-in',
+        system: 'onprem',
+      },
+      {
+        tool: 'GetObjectVersions',
+        args: {
+          object_type: 'enhancement',
+          object_name: 'ZDEMO_CLASS_ENH',
+        },
+        when: 'a class enhancement',
+        system: 'onprem',
+      },
+      {
+        tool: 'GetObjectVersionSource',
+        args: {
+          object_type: 'include',
+          content_uri: '<content_uri from the list>',
+        },
+        when: 'a class enhancement',
+        system: 'onprem',
+      },
+      {
+        tool: 'SearchSource',
+        args: {
+          query: 'GET BADI',
+          packages: ['ZDEMO'],
+        },
+      },
+      {
+        tool: 'GetEnhancementSpot',
+        args: {
+          enhancement_spot: 'ZDEMO_SPOT',
+        },
       },
     ],
     compact: [
       {
         tool: 'HandlerSystem',
-        args: { action: 'search_object', object_name: 'ZDEMO*' },
+        args: {
+          action: 'search_object',
+          object_name: 'ZDEMO*',
+        },
       },
       {
         tool: 'HandlerRepository',
-        args: { action: 'transaction', transaction_name: 'ZDEMO' },
-        when: 'a transaction',
+        args: {
+          action: 'transaction',
+          transaction_name: 'ZDEMO',
+        },
       },
       {
         tool: 'HandlerGetData',
@@ -163,13 +284,15 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           sql_query: "SELECT tcode, pgmna FROM tstc WHERE tcode = 'ZDEMO'",
           max_rows: 1,
         },
-        when: 'a transaction',
+        when: 'a transaction, where table data may be read',
         system: 'onprem',
       },
       {
         tool: 'HandlerSystem',
-        args: { action: 'package_tree', package_name: 'ZDEMO' },
-        when: 'a transaction',
+        args: {
+          action: 'package_tree',
+          package_name: 'ZDEMO',
+        },
       },
       {
         tool: 'HandlerRepository',
@@ -178,77 +301,78 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           object_type: PROGRAM,
           object_name: 'ZDEMO',
         },
-        when: 'a report',
-      },
-      {
-        tool: 'HandlerGetPartial',
-        args: { object_type: 'PROGRAM', object_name: 'ZDEMO', list: 'EVENTS' },
-        when: 'a report',
       },
       {
         tool: 'HandlerGetPartial',
         args: {
           object_type: 'PROGRAM',
           object_name: 'ZDEMO',
-          read: 'FORM_BODY',
-          name: 'GET_DATA',
+          list: 'EVENTS',
         },
-        when: 'a report',
       },
       {
         tool: 'HandlerGet',
-        args: { object_type: 'PROGRAM', program_name: 'ZDEMO' },
-        when: 'a report',
+        args: {
+          object_type: 'PROGRAM',
+          program_name: 'ZDEMO',
+        },
       },
       {
         tool: 'HandlerGet',
-        args: { object_type: 'INCLUDE', include_name: 'ZDEMO_F01' },
-        when: 'a report',
+        args: {
+          object_type: 'INCLUDE',
+          include_name: 'ZDEMO_F01',
+        },
       },
       {
         tool: 'HandlerGet',
-        args: { object_type: 'PROGRAM_TEXT_ELEMENTS', object_name: 'ZDEMO' },
-        when: 'a report',
-      },
-      {
-        tool: 'HandlerGetPartial',
-        args: { object_type: 'CLASS', object_name: 'ZCL_DEMO', view: 'parts' },
-        when: 'a class',
+        args: {
+          object_type: 'PROGRAM_TEXT_ELEMENTS',
+          object_name: 'ZDEMO',
+        },
       },
       {
         tool: 'HandlerGetPartial',
         args: {
           object_type: 'CLASS',
           object_name: 'ZCL_DEMO',
-          read: 'METHOD_BODY',
-          name: 'RUN',
+          view: 'parts',
         },
-        when: 'a class',
       },
       {
         tool: 'HandlerGet',
-        args: { object_type: 'CLASS', class_name: 'ZCL_DEMO' },
-        when: 'a class',
+        args: {
+          object_type: 'CLASS',
+          class_name: 'ZCL_DEMO',
+        },
       },
       {
         tool: 'HandlerGet',
-        args: { object_type: 'LOCAL_DEFINITIONS', class_name: 'ZCL_DEMO' },
-        when: 'a class',
+        args: {
+          object_type: 'LOCAL_DEFINITIONS',
+          class_name: 'ZCL_DEMO',
+        },
       },
       {
         tool: 'HandlerGet',
-        args: { object_type: 'LOCAL_TYPES', class_name: 'ZCL_DEMO' },
-        when: 'a class',
+        args: {
+          object_type: 'LOCAL_TYPES',
+          class_name: 'ZCL_DEMO',
+        },
       },
       {
         tool: 'HandlerGet',
-        args: { object_type: 'LOCAL_TEST_CLASS', class_name: 'ZCL_DEMO' },
-        when: 'a class',
+        args: {
+          object_type: 'LOCAL_TEST_CLASS',
+          class_name: 'ZCL_DEMO',
+        },
       },
       {
         tool: 'HandlerGet',
-        args: { object_type: 'INTERFACE', interface_name: 'ZIF_DEMO' },
-        when: 'a class',
+        args: {
+          object_type: 'INTERFACE',
+          interface_name: 'ZIF_DEMO',
+        },
       },
       {
         tool: 'HandlerGet',
@@ -256,7 +380,6 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           object_type: 'FUNCTION_MODULE',
           function_module_name: 'ZDEMO|Z_DEMO',
         },
-        when: 'a function module',
       },
       {
         tool: 'HandlerGetPartial',
@@ -265,21 +388,21 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           object_name: 'ZDEMO',
           view: 'index',
         },
-        when: 'a function module',
       },
       {
         tool: 'HandlerGet',
-        args: { object_type: 'FUNCTION_GROUP', function_group_name: 'ZDEMO' },
-        when: 'a function module',
+        args: {
+          object_type: 'FUNCTION_GROUP',
+          function_group_name: 'ZDEMO',
+        },
       },
       {
         tool: 'HandlerGet',
-        args: { object_type: 'INCLUDE', include_name: 'LZDEMOTOP' },
-        when: 'a function module',
-      },
-      {
-        tool: 'HandlerGet',
-        args: { object_type: 'TABLE', table_name: 'ZDEMO_TAB', part: 'fields' },
+        args: {
+          object_type: 'TABLE',
+          table_name: 'ZDEMO_TAB',
+          part: 'fields',
+        },
       },
       {
         tool: 'HandlerSystem',
@@ -288,79 +411,319 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           object_name: 'ZDEMO',
           object_type: 'program',
         },
-        when: 'a report',
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'SERVICE_BINDING',
+          service_binding_name: 'ZUI_DEMO_O4',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'SERVICE_DEFINITION',
+          service_definition_name: 'ZUI_DEMO',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'DDL',
+          ddl_name: 'ZC_DEMO',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'METADATA_EXTENSION',
+          metadata_extension_name: 'ZC_DEMO',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'BEHAVIOR_DEFINITION',
+          behavior_definition_name: 'ZC_DEMO',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'ENHANCEMENT_IMPLEMENTATION',
+          enhancement_name: 'ZDEMO_ENH',
+        },
+        when: 'a source code plug-in',
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerVersionHistory',
+        args: {
+          action: 'list',
+          object_type: 'enhancement',
+          object_name: 'ZDEMO_CLASS_ENH',
+        },
+        when: 'a class enhancement',
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerVersionHistory',
+        args: {
+          action: 'source',
+          object_type: 'include',
+          content_uri: '<content_uri from the list>',
+        },
+        when: 'a class enhancement',
+        system: 'onprem',
       },
       {
         tool: 'HandlerSystem',
         args: {
-          action: 'where_used',
-          object_name: 'ZCL_DEMO',
-          object_type: 'class',
+          action: 'search_source',
+          query: 'GET BADI',
+          packages: ['ZDEMO'],
         },
-        when: 'a class',
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerGet',
         args: {
-          action: 'where_used',
-          object_name: 'ZDEMO|Z_DEMO',
-          object_type: 'function',
+          object_type: 'ENHANCEMENT_SPOT',
+          enhancement_spot: 'ZDEMO_SPOT',
         },
-        when: 'a function module',
       },
     ],
   },
   {
-    name: 'assess-change-impact',
-    title: 'Assess the impact of a change',
+    name: 'examine-change',
+    title: 'Examine a change',
     group: 'analysis',
-    task: 'Say what a planned change of an object, a method or a field affects: its users and the users of those, the lines that use it, the enhancements inside it, whether somebody holds an unactivated change of it, and whether an open transport of a developer you name carries it.',
+    task: "Examine a change that is made, saved or only planned: of one object, of one object between two versions or since a date, or of a whole transport. Say why it was made, as far as the transport's text, its author and the versions tell; what it differs in; whether it is free of syntax errors; and what it has affected or will affect: the users of the object and the users of those, the lines that use it, the enhancements inside it, a change of it nobody has activated yet, an open transport of a developer you name. It covers a class, an interface, a program, an include, a function module, a CDS view, a behavior definition, a table or a structure; a program's saved change and the history of an include are read on premise only. A planned change is checked as a source that is not stored: of a class, a CDS view or a structure, and on the core tools of a table too; of the other kinds only the stored source is checked. A stored ATC result is named with its date: it may be older than the change and may not name the object it covered. No test is run.",
     arguments: [
       {
         name: 'object',
-        description: 'The object to change, by its type and name.',
-        required: true,
+        description:
+          'The object the change is of, by its type and name, with the one method, routine or field if it is only that. With no version and no planned change given, its saved change is examined.',
+        required: false,
       },
       {
-        name: 'part',
-        description: 'The one method, routine or field that changes.',
+        name: 'transport',
+        description:
+          'The number of the request or task; or a developer, whose requests are listed and looked through: of the released ones those of the last 14 days.',
+        required: false,
+      },
+      {
+        name: 'from',
+        description:
+          'For the object: the older version, or the date since which its changes are shown.',
+        required: false,
+      },
+      {
+        name: 'to',
+        description:
+          'For the object: the newer version or date; without it, the newest version in the list.',
         required: false,
       },
       {
         name: 'change',
-        description: 'What you plan to change.',
+        description: 'The planned change, in words or as the new source.',
         required: false,
       },
       {
-        name: 'package',
+        name: 'purpose',
         description:
-          'The package whose source is searched for calls the list of users does not show.',
-        required: false,
-      },
-      {
-        name: 'developer',
-        description:
-          'A developer whose open transports are looked through for the object.',
+          'What you want to know, in your own words: why it was made, who is affected. Not given, the whole task is answered.',
         required: false,
       },
     ],
+    oneOf: ['object', 'transport'],
     core: [
       {
-        tool: 'GetWhereUsed',
-        args: { object_name: 'ZCL_DEMO', object_type: 'class' },
+        tool: 'GetObjectDraft',
+        args: {
+          object_type: 'CLASS',
+          object_name: 'ZCL_DEMO',
+        },
+      },
+      {
+        tool: 'GetClass',
+        args: {
+          class_name: 'ZCL_DEMO',
+          version: 'active',
+        },
+      },
+      {
+        tool: 'CheckClass',
+        args: {
+          class_name: 'ZCL_DEMO',
+          source_code: '<the whole planned source of the class>',
+        },
+        when: 'a planned change',
       },
       {
         tool: 'GetWhereUsed',
         args: {
           object_name: 'ZCL_DEMO',
           object_type: 'class',
-          in_object: { object_type: PROGRAM, object_name: 'ZDEMO' },
         },
       },
       {
-        tool: 'GetWhereUsed',
-        args: { object_name: 'ZDEMO', object_type: 'program' },
-        when: 'the users of a user',
+        tool: 'GetInterface',
+        args: {
+          interface_name: 'ZIF_DEMO',
+          version: 'active',
+        },
+      },
+      {
+        tool: 'CheckInterface',
+        args: {
+          interface_name: 'ZIF_DEMO',
+          version: 'inactive',
+        },
+      },
+      {
+        tool: 'GetProgram',
+        args: {
+          program_name: 'ZDEMO',
+          version: 'active',
+        },
+      },
+      {
+        tool: 'CheckProgram',
+        args: {
+          program_name: 'ZDEMO',
+          version: 'inactive',
+        },
+      },
+      {
+        tool: 'GetFunctionModule',
+        args: {
+          function_module_name: 'Z_DEMO',
+          function_group_name: 'ZDEMO',
+          version: 'active',
+        },
+      },
+      {
+        tool: 'CheckFunctionModule',
+        args: {
+          function_module_name: 'Z_DEMO',
+          function_group_name: 'ZDEMO',
+          version: 'inactive',
+        },
+      },
+      {
+        tool: 'GetDdl',
+        args: {
+          ddl_name: 'ZI_DEMO',
+          version: 'active',
+        },
+      },
+      {
+        tool: 'CheckDdl',
+        args: {
+          ddl_name: 'ZI_DEMO',
+          version: 'inactive',
+        },
+      },
+      {
+        tool: 'GetBehaviorDefinition',
+        args: {
+          behavior_definition_name: 'ZI_DEMO',
+          version: 'active',
+        },
+      },
+      {
+        tool: 'CheckBehaviorDefinition',
+        args: {
+          name: 'ZI_DEMO',
+          version: 'inactive',
+        },
+      },
+      {
+        tool: 'GetTable',
+        args: {
+          table_name: 'ZDEMO_TAB',
+          version: 'active',
+        },
+      },
+      {
+        tool: 'CheckTable',
+        args: {
+          table_name: 'ZDEMO_TAB',
+          version: 'inactive',
+        },
+      },
+      {
+        tool: 'GetStructure',
+        args: {
+          structure_name: 'ZDEMO_S',
+          version: 'active',
+        },
+      },
+      {
+        tool: 'CheckStructure',
+        args: {
+          structure_name: 'ZDEMO_S',
+          version: 'inactive',
+        },
+      },
+      {
+        tool: 'ListATCResults',
+        args: {
+          created_by: '*',
+        },
+      },
+      {
+        tool: 'GetATCResult',
+        args: {
+          display_id: '<display_id from the list>',
+        },
+      },
+      {
+        tool: 'ListTransports',
+        args: {
+          user: 'DEVELOPER',
+          modifiable_only: false,
+        },
+      },
+      {
+        tool: 'GetTransport',
+        args: {
+          transport_number: 'DEVK900001',
+        },
+      },
+      {
+        tool: 'ReadTransportObjects',
+        args: {
+          transport_number: 'DEVK900001',
+        },
+      },
+      {
+        tool: 'ReadTransportActionLog',
+        args: {
+          transport_number: 'DEVK900001',
+        },
+      },
+      {
+        tool: 'GetObjectVersions',
+        args: {
+          object_type: 'class',
+          object_name: 'ZCL_DEMO',
+        },
+      },
+      {
+        tool: 'GetObjectVersionDiff',
+        args: {
+          object_type: 'class',
+          content_uri_from: '<older content_uri from the list>',
+          content_uri_to: '<newer content_uri from the list>',
+        },
+      },
+      {
+        tool: 'GetObjectVersionSource',
+        args: {
+          object_type: 'class',
+          content_uri: '<content_uri from the list>',
+        },
       },
       {
         tool: 'GetObjectOutline',
@@ -370,35 +733,25 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           view: 'parts',
           element_name: 'RUN',
         },
-        when: 'a method',
       },
       {
         tool: 'GetSourcePart',
         args: {
           object_type: CLASS,
           object_name: 'ZCL_DEMO',
-          targets: [{ ref: '<ref from the outline>' }],
+          targets: [
+            {
+              ref: '<ref from the outline>',
+            },
+          ],
         },
-        when: 'a method',
       },
       {
         tool: 'SearchSource',
-        args: { query: 'run(', packages: ['ZDEMO'] },
-        when: 'a method',
-      },
-      {
-        tool: 'GetObjectOutline',
-        args: { object_type: PROGRAM, object_name: 'ZDEMO', view: 'parts' },
-        when: 'a program',
-      },
-      {
-        tool: 'GetSourcePart',
         args: {
-          object_type: PROGRAM,
-          object_name: 'ZDEMO',
-          targets: [{ ref: '<ref from the outline>' }],
+          query: 'run(',
+          packages: ['ZDEMO'],
         },
-        when: 'a program',
       },
       {
         tool: 'GetEnhancements',
@@ -407,48 +760,39 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           object_type: 'program',
           include_nested: true,
         },
-        when: 'a program',
       },
       {
         tool: 'GetDataElement',
-        args: { data_element_name: 'ZDEMO_DTEL' },
-        when: 'a field or a data element',
+        args: {
+          data_element_name: 'ZDEMO_DTEL',
+        },
       },
       {
         tool: 'GetDdicFields',
-        args: { object_name: 'ZDEMO_TAB' },
-        when: 'a field or a data element',
-      },
-      {
-        tool: 'GetWhereUsed',
         args: {
-          objects: [
-            { object_name: 'ZDEMO_TAB', object_type: 'table' },
-            { object_name: 'ZDEMO_DTEL', object_type: 'dataelement' },
-          ],
+          object_name: 'ZDEMO_TAB',
         },
-        when: 'a field or a data element',
-      },
-      {
-        tool: 'SearchSource',
-        args: { query: 'amount', packages: ['ZDEMO'] },
-        when: 'a field or a data element',
-      },
-      {
-        tool: 'GetObjectDraft',
-        args: { object_type: 'CLASS', object_name: 'ZCL_DEMO' },
-      },
-      {
-        tool: 'ListTransports',
-        args: { user: 'DEVELOPER', modifiable_only: true },
-      },
-      {
-        tool: 'ReadTransportObjects',
-        args: { transport_number: 'DEVK900001' },
       },
     ],
     compact: [
       {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'CLASS',
+          class_name: 'ZCL_DEMO',
+          part: 'draft',
+        },
+      },
+      {
+        tool: 'HandlerCheckRun',
+        args: {
+          object_type: 'CLASS',
+          object_name: 'ZCL_DEMO',
+          source_code: '<the whole planned source of the class>',
+        },
+        when: 'a planned change',
+      },
+      {
         tool: 'HandlerSystem',
         args: {
           action: 'where_used',
@@ -457,61 +801,20 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerGet',
         args: {
-          action: 'where_used',
-          object_name: 'ZCL_DEMO',
-          object_type: 'class',
-          in_object: { object_type: PROGRAM, object_name: 'ZDEMO' },
+          object_type: 'INTERFACE',
+          interface_name: 'ZIF_DEMO',
+          version: 'active',
         },
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerCheckRun',
         args: {
-          action: 'where_used',
-          object_name: 'ZDEMO',
-          object_type: 'program',
+          object_type: 'INTERFACE',
+          object_name: 'ZIF_DEMO',
+          version: 'inactive',
         },
-        when: 'the users of a user',
-      },
-      {
-        tool: 'HandlerGetPartial',
-        args: {
-          object_type: 'CLASS',
-          object_name: 'ZCL_DEMO',
-          list: 'METHODS',
-        },
-        when: 'a method',
-      },
-      {
-        tool: 'HandlerGetPartial',
-        args: {
-          object_type: 'CLASS',
-          object_name: 'ZCL_DEMO',
-          read: 'METHOD_BODY',
-          name: 'RUN',
-        },
-        when: 'a method',
-      },
-      {
-        tool: 'HandlerSystem',
-        args: { action: 'search_source', query: 'run(', packages: ['ZDEMO'] },
-        when: 'a method',
-      },
-      {
-        tool: 'HandlerGetPartial',
-        args: { object_type: 'PROGRAM', object_name: 'ZDEMO', list: 'FORMS' },
-        when: 'a program',
-      },
-      {
-        tool: 'HandlerGetPartial',
-        args: {
-          object_type: 'PROGRAM',
-          object_name: 'ZDEMO',
-          read: 'FORM_BODY',
-          name: 'GET_DATA',
-        },
-        when: 'a program',
       },
       {
         tool: 'HandlerGet',
@@ -521,57 +824,238 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           part: 'enhancements',
           include_nested: true,
         },
-        when: 'a program',
+      },
+      {
+        tool: 'HandlerCheckRun',
+        args: {
+          object_type: 'PROGRAM',
+          object_name: 'ZDEMO',
+          version: 'inactive',
+        },
       },
       {
         tool: 'HandlerGet',
-        args: { object_type: 'DATA_ELEMENT', data_element_name: 'ZDEMO_DTEL' },
-        when: 'a field or a data element',
+        args: {
+          object_type: 'FUNCTION_MODULE',
+          function_module_name: 'Z_DEMO',
+          function_group_name: 'ZDEMO',
+          version: 'active',
+        },
+      },
+      {
+        tool: 'HandlerCheckRun',
+        args: {
+          object_type: 'FUNCTION_MODULE',
+          object_name: 'ZDEMO|Z_DEMO',
+          version: 'inactive',
+        },
       },
       {
         tool: 'HandlerGet',
-        args: { object_type: 'TABLE', table_name: 'ZDEMO_TAB', part: 'fields' },
-        when: 'a field or a data element',
+        args: {
+          object_type: 'DDL',
+          ddl_name: 'ZI_DEMO',
+          version: 'active',
+        },
+      },
+      {
+        tool: 'HandlerCheckRun',
+        args: {
+          object_type: 'DDL',
+          object_name: 'ZI_DEMO',
+          version: 'inactive',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'BEHAVIOR_DEFINITION',
+          behavior_definition_name: 'ZI_DEMO',
+          version: 'active',
+        },
+      },
+      {
+        tool: 'HandlerCheckRun',
+        args: {
+          object_type: 'BEHAVIOR_DEFINITION',
+          object_name: 'ZI_DEMO',
+          version: 'inactive',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'TABLE',
+          table_name: 'ZDEMO_TAB',
+          part: 'fields',
+        },
+      },
+      {
+        tool: 'HandlerCheckRun',
+        args: {
+          object_type: 'TABLE',
+          object_name: 'ZDEMO_TAB',
+          version: 'inactive',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'STRUCTURE',
+          structure_name: 'ZDEMO_S',
+          version: 'active',
+        },
+      },
+      {
+        tool: 'HandlerCheckRun',
+        args: {
+          object_type: 'STRUCTURE',
+          object_name: 'ZDEMO_S',
+          version: 'inactive',
+        },
       },
       {
         tool: 'HandlerSystem',
         args: {
-          action: 'where_used',
-          objects: [
-            { object_name: 'ZDEMO_TAB', object_type: 'table' },
-            { object_name: 'ZDEMO_DTEL', object_type: 'dataelement' },
-          ],
+          action: 'atc_results',
+          created_by: '*',
         },
-        when: 'a field or a data element',
       },
       {
         tool: 'HandlerSystem',
-        args: { action: 'search_source', query: 'amount', packages: ['ZDEMO'] },
-        when: 'a field or a data element',
-      },
-      {
-        tool: 'HandlerGet',
-        args: { object_type: 'CLASS', class_name: 'ZCL_DEMO', part: 'draft' },
+        args: {
+          action: 'atc_result',
+          display_id: '<display_id from the list>',
+        },
       },
       {
         tool: 'HandlerSystem',
         args: {
           action: 'transports',
           user: 'DEVELOPER',
-          modifiable_only: true,
+          modifiable_only: false,
         },
       },
       {
         tool: 'HandlerGet',
-        args: { object_type: 'TRANSPORT', transport_number: 'DEVK900001' },
+        args: {
+          object_type: 'TRANSPORT',
+          transport_number: 'DEVK900001',
+        },
+      },
+      {
+        tool: 'HandlerVersionHistory',
+        args: {
+          action: 'list',
+          object_type: 'class',
+          object_name: 'ZCL_DEMO',
+        },
+      },
+      {
+        tool: 'HandlerVersionHistory',
+        args: {
+          action: 'list',
+          object_type: 'interface',
+          object_name: 'ZIF_DEMO',
+        },
+      },
+      {
+        tool: 'HandlerVersionHistory',
+        args: {
+          action: 'list',
+          object_type: 'program',
+          object_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'HandlerVersionHistory',
+        args: {
+          action: 'list',
+          object_type: 'include',
+          object_name: 'ZDEMO_F01',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerVersionHistory',
+        args: {
+          action: 'list',
+          object_type: 'function_module',
+          object_name: 'Z_DEMO',
+          function_group_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'HandlerVersionHistory',
+        args: {
+          action: 'list',
+          object_type: 'ddl',
+          object_name: 'ZI_DEMO',
+        },
+      },
+      {
+        tool: 'HandlerVersionHistory',
+        args: {
+          action: 'list',
+          object_type: 'behavior_definition',
+          object_name: 'ZI_DEMO',
+        },
+      },
+      {
+        tool: 'HandlerVersionHistory',
+        args: {
+          action: 'list',
+          object_type: 'table',
+          object_name: 'ZDEMO_TAB',
+        },
+      },
+      {
+        tool: 'HandlerVersionHistory',
+        args: {
+          action: 'list',
+          object_type: 'structure',
+          object_name: 'ZDEMO_S',
+        },
+      },
+      {
+        tool: 'HandlerGetPartial',
+        args: {
+          object_type: 'CLASS',
+          object_name: 'ZCL_DEMO',
+          list: 'METHODS',
+        },
+      },
+      {
+        tool: 'HandlerSystem',
+        args: {
+          action: 'search_source',
+          query: 'run(',
+          packages: ['ZDEMO'],
+        },
+      },
+      {
+        tool: 'HandlerGetPartial',
+        args: {
+          object_type: 'PROGRAM',
+          object_name: 'ZDEMO',
+          list: 'FORMS',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'DATA_ELEMENT',
+          data_element_name: 'ZDEMO_DTEL',
+        },
       },
     ],
   },
+
   {
     name: 'write-specification',
     title: 'Write a specification',
     group: 'analysis',
-    task: 'Write the functional or technical specification of an existing development: its purpose, selection, data, rules, messages, outputs and the source code plug-ins inside it.',
+    task: 'Write the functional or technical specification of an existing development: its purpose, selection, data, rules, messages, outputs and the source code plug-ins inside it, their source on premise only. A transaction leads to its program on premise where table data may be read; elsewhere name the program.',
     arguments: [
       {
         name: 'object',
@@ -599,34 +1083,102 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
     core: [
       {
         tool: 'GetPackageTree',
-        args: { package_name: 'ZDEMO' },
-        when: 'a package',
+        args: {
+          package_name: 'ZDEMO',
+        },
       },
       {
         tool: 'ReadTransportObjects',
-        args: { transport_number: 'DEVK900001' },
-        when: 'a transport',
+        args: {
+          transport_number: 'DEVK900001',
+        },
       },
-      { tool: 'GetProgram', args: { program_name: 'ZDEMO' } },
+      {
+        tool: 'GetProgram',
+        args: {
+          program_name: 'ZDEMO',
+        },
+      },
       {
         tool: 'GetIncludesList',
-        args: { object_name: 'ZDEMO', object_type: PROGRAM },
+        args: {
+          object_name: 'ZDEMO',
+          object_type: PROGRAM,
+        },
       },
-      { tool: 'GetInclude', args: { include_name: 'ZDEMO_F01' } },
-      { tool: 'GetClass', args: { class_name: 'ZCL_DEMO' } },
-      { tool: 'GetFunctionModule', args: { function_module_name: 'Z_DEMO' } },
+      {
+        tool: 'GetInclude',
+        args: {
+          include_name: 'ZDEMO_F01',
+        },
+      },
+      {
+        tool: 'GetClass',
+        args: {
+          class_name: 'ZCL_DEMO',
+        },
+      },
+      {
+        tool: 'GetFunctionModule',
+        args: {
+          function_module_name: 'Z_DEMO',
+        },
+      },
       {
         tool: 'GetTextElements',
-        args: { object_kind: 'program', object_name: 'ZDEMO' },
+        args: {
+          object_kind: 'program',
+          object_name: 'ZDEMO',
+        },
       },
-      { tool: 'GetMessageClass', args: { message_class_name: 'ZDEMO' } },
-      { tool: 'GetTable', args: { table_name: 'ZDEMO_TAB' } },
-      { tool: 'GetStructure', args: { structure_name: 'ZDEMO_S' } },
-      { tool: 'GetTableType', args: { table_type_name: 'ZDEMO_TT' } },
-      { tool: 'GetDataElement', args: { data_element_name: 'ZDEMO_DTEL' } },
-      { tool: 'GetDomain', args: { domain_name: 'ZDEMO_DOM' } },
-      { tool: 'GetDdicFields', args: { object_name: 'ZDEMO_TAB' } },
-      { tool: 'GetDdl', args: { ddl_name: 'ZI_DEMO' } },
+      {
+        tool: 'GetMessageClass',
+        args: {
+          message_class_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'GetTable',
+        args: {
+          table_name: 'ZDEMO_TAB',
+        },
+      },
+      {
+        tool: 'GetStructure',
+        args: {
+          structure_name: 'ZDEMO_S',
+        },
+      },
+      {
+        tool: 'GetTableType',
+        args: {
+          table_type_name: 'ZDEMO_TT',
+        },
+      },
+      {
+        tool: 'GetDataElement',
+        args: {
+          data_element_name: 'ZDEMO_DTEL',
+        },
+      },
+      {
+        tool: 'GetDomain',
+        args: {
+          domain_name: 'ZDEMO_DOM',
+        },
+      },
+      {
+        tool: 'GetDdicFields',
+        args: {
+          object_name: 'ZDEMO_TAB',
+        },
+      },
+      {
+        tool: 'GetDdl',
+        args: {
+          ddl_name: 'ZI_DEMO',
+        },
+      },
       {
         tool: 'GetEnhancements',
         args: {
@@ -637,14 +1189,18 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
       },
       {
         tool: 'GetEnhancementImpl',
-        args: { enhancement_spot: 'enhoxhh', enhancement_name: 'ZDEMO_ENH' },
+        args: {
+          enhancement_spot: 'enhoxhh',
+          enhancement_name: 'ZDEMO_ENH',
+        },
         when: 'a source code plug-in',
         system: 'onprem',
       },
       {
         tool: 'GetTransaction',
-        args: { transaction_name: 'ZDEMO' },
-        when: 'a transaction',
+        args: {
+          transaction_name: 'ZDEMO',
+        },
       },
       {
         tool: 'GetSqlQuery',
@@ -652,33 +1208,38 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           sql_query: "SELECT tcode, pgmna FROM tstc WHERE tcode = 'ZDEMO'",
           row_number: 1,
         },
-        when: 'a transaction',
+        when: 'a transaction, where table data may be read',
         system: 'onprem',
       },
       {
-        tool: 'GetPackageTree',
-        args: { package_name: 'ZDEMO' },
-        when: 'a transaction',
-      },
-      {
         tool: 'GetWhereUsed',
-        args: { object_name: 'ZDEMO', object_type: 'program' },
+        args: {
+          object_name: 'ZDEMO',
+          object_type: 'program',
+        },
       },
     ],
     compact: [
       {
         tool: 'HandlerSystem',
-        args: { action: 'package_tree', package_name: 'ZDEMO' },
-        when: 'a package',
+        args: {
+          action: 'package_tree',
+          package_name: 'ZDEMO',
+        },
       },
       {
         tool: 'HandlerGet',
-        args: { object_type: 'TRANSPORT', transport_number: 'DEVK900001' },
-        when: 'a transport',
+        args: {
+          object_type: 'TRANSPORT',
+          transport_number: 'DEVK900001',
+        },
       },
       {
         tool: 'HandlerGet',
-        args: { object_type: 'PROGRAM', program_name: 'ZDEMO' },
+        args: {
+          object_type: 'PROGRAM',
+          program_name: 'ZDEMO',
+        },
       },
       {
         tool: 'HandlerRepository',
@@ -690,11 +1251,17 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
       },
       {
         tool: 'HandlerGet',
-        args: { object_type: 'INCLUDE', include_name: 'ZDEMO_F01' },
+        args: {
+          object_type: 'INCLUDE',
+          include_name: 'ZDEMO_F01',
+        },
       },
       {
         tool: 'HandlerGet',
-        args: { object_type: 'CLASS', class_name: 'ZCL_DEMO' },
+        args: {
+          object_type: 'CLASS',
+          class_name: 'ZCL_DEMO',
+        },
       },
       {
         tool: 'HandlerGet',
@@ -705,44 +1272,58 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
       },
       {
         tool: 'HandlerGet',
-        args: { object_type: 'PROGRAM_TEXT_ELEMENTS', object_name: 'ZDEMO' },
+        args: {
+          object_type: 'PROGRAM_TEXT_ELEMENTS',
+          object_name: 'ZDEMO',
+        },
       },
-      {
-        tool: 'HandlerGet',
-        args: { object_type: 'MESSAGE_CLASS', message_class_name: 'ZDEMO' },
-      },
-      {
-        tool: 'HandlerGet',
-        args: { object_type: 'TABLE', table_name: 'ZDEMO_TAB' },
-      },
-      {
-        tool: 'HandlerGet',
-        args: { object_type: 'TABLE', table_name: 'ZDEMO_TAB', part: 'fields' },
-      },
-      {
-        tool: 'HandlerGet',
-        args: { object_type: 'STRUCTURE', structure_name: 'ZDEMO_S' },
-      },
-      {
-        tool: 'HandlerGet',
-        args: { object_type: 'TABLE_TYPE', table_type_name: 'ZDEMO_TT' },
-      },
-      {
-        tool: 'HandlerGet',
-        args: { object_type: 'DATA_ELEMENT', data_element_name: 'ZDEMO_DTEL' },
-      },
-      {
-        tool: 'HandlerGet',
-        args: { object_type: 'DOMAIN', domain_name: 'ZDEMO_DOM' },
-      },
-      { tool: 'HandlerGet', args: { object_type: 'DDL', ddl_name: 'ZI_DEMO' } },
       {
         tool: 'HandlerGet',
         args: {
-          object_type: 'PROGRAM',
-          program_name: 'ZDEMO',
-          part: 'enhancements',
-          include_nested: true,
+          object_type: 'MESSAGE_CLASS',
+          message_class_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'TABLE',
+          table_name: 'ZDEMO_TAB',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'STRUCTURE',
+          structure_name: 'ZDEMO_S',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'TABLE_TYPE',
+          table_type_name: 'ZDEMO_TT',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'DATA_ELEMENT',
+          data_element_name: 'ZDEMO_DTEL',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'DOMAIN',
+          domain_name: 'ZDEMO_DOM',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'DDL',
+          ddl_name: 'ZI_DEMO',
         },
       },
       {
@@ -756,8 +1337,10 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
       },
       {
         tool: 'HandlerRepository',
-        args: { action: 'transaction', transaction_name: 'ZDEMO' },
-        when: 'a transaction',
+        args: {
+          action: 'transaction',
+          transaction_name: 'ZDEMO',
+        },
       },
       {
         tool: 'HandlerGetData',
@@ -765,391 +1348,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           sql_query: "SELECT tcode, pgmna FROM tstc WHERE tcode = 'ZDEMO'",
           max_rows: 1,
         },
-        when: 'a transaction',
-        system: 'onprem',
-      },
-      {
-        tool: 'HandlerSystem',
-        args: { action: 'package_tree', package_name: 'ZDEMO' },
-        when: 'a transaction',
-      },
-      {
-        tool: 'HandlerSystem',
-        args: {
-          action: 'where_used',
-          object_name: 'ZDEMO',
-          object_type: 'program',
-        },
-      },
-    ],
-  },
-  {
-    name: 'review-change',
-    title: 'Review a change before activation',
-    group: 'analysis',
-    task: 'Review a saved, not activated change of a class, an interface, a program, a function module, a CDS view, a behavior definition, a table or a structure (a program on premise only): what differs from the active version, whether it is free of syntax errors and whom it affects. Name the findings of a stored ATC result of the object too, with its date: it may be older than the change and not cover it.',
-    arguments: [
-      {
-        name: 'object',
-        description:
-          'The object whose saved change is reviewed, by its type and name.',
-        required: true,
-      },
-      {
-        name: 'purpose',
-        description: 'What the change is meant to do.',
-        required: false,
-      },
-    ],
-    core: [
-      {
-        tool: 'GetObjectDraft',
-        args: { object_type: 'CLASS', object_name: 'ZCL_DEMO' },
-        when: 'a class',
-      },
-      {
-        tool: 'GetClass',
-        args: { class_name: 'ZCL_DEMO', version: 'active' },
-        when: 'a class',
-      },
-      {
-        tool: 'GetClass',
-        args: { class_name: 'ZCL_DEMO', version: 'inactive' },
-        when: 'a class',
-      },
-      {
-        tool: 'CheckClass',
-        args: { class_name: 'ZCL_DEMO', version: 'inactive' },
-        when: 'a class',
-      },
-      {
-        tool: 'GetWhereUsed',
-        args: { object_name: 'ZCL_DEMO', object_type: 'class' },
-        when: 'a class',
-      },
-      {
-        tool: 'GetObjectDraft',
-        args: { object_type: 'INTERFACE', object_name: 'ZIF_DEMO' },
-        when: 'an interface',
-      },
-      {
-        tool: 'GetInterface',
-        args: { interface_name: 'ZIF_DEMO', version: 'active' },
-        when: 'an interface',
-      },
-      {
-        tool: 'GetInterface',
-        args: { interface_name: 'ZIF_DEMO', version: 'inactive' },
-        when: 'an interface',
-      },
-      {
-        tool: 'CheckInterface',
-        args: { interface_name: 'ZIF_DEMO', version: 'inactive' },
-        when: 'an interface',
-      },
-      {
-        tool: 'GetWhereUsed',
-        args: { object_name: 'ZIF_DEMO', object_type: 'interface' },
-        when: 'an interface',
-      },
-      {
-        tool: 'GetObjectDraft',
-        args: { object_type: 'PROGRAM', object_name: 'ZDEMO' },
-        when: 'a program',
-        system: 'onprem',
-      },
-      {
-        tool: 'GetProgram',
-        args: { program_name: 'ZDEMO', version: 'active' },
-        when: 'a program',
-        system: 'onprem',
-      },
-      {
-        tool: 'GetProgram',
-        args: { program_name: 'ZDEMO', version: 'inactive' },
-        when: 'a program',
-        system: 'onprem',
-      },
-      {
-        tool: 'CheckProgram',
-        args: { program_name: 'ZDEMO', version: 'inactive' },
-        when: 'a program',
-        system: 'onprem',
-      },
-      {
-        tool: 'GetWhereUsed',
-        args: { object_name: 'ZDEMO', object_type: 'program' },
-        when: 'a program',
-        system: 'onprem',
-      },
-      {
-        tool: 'GetObjectDraft',
-        args: {
-          object_type: 'FUNCTION_MODULE',
-          object_name: 'Z_DEMO',
-          function_group_name: 'ZDEMO',
-        },
-        when: 'a function module',
-      },
-      {
-        tool: 'GetFunctionModule',
-        args: {
-          function_module_name: 'Z_DEMO',
-          function_group_name: 'ZDEMO',
-          version: 'active',
-        },
-        when: 'a function module',
-      },
-      {
-        tool: 'GetFunctionModule',
-        args: {
-          function_module_name: 'Z_DEMO',
-          function_group_name: 'ZDEMO',
-          version: 'inactive',
-        },
-        when: 'a function module',
-      },
-      {
-        tool: 'CheckFunctionModule',
-        args: {
-          function_module_name: 'Z_DEMO',
-          function_group_name: 'ZDEMO',
-          version: 'inactive',
-        },
-        when: 'a function module',
-      },
-      {
-        tool: 'GetWhereUsed',
-        args: { object_name: 'ZDEMO|Z_DEMO', object_type: 'function' },
-        when: 'a function module',
-      },
-      {
-        tool: 'GetObjectDraft',
-        args: { object_type: 'DDL', object_name: 'ZI_DEMO' },
-        when: 'a CDS view',
-      },
-      {
-        tool: 'GetDdl',
-        args: { ddl_name: 'ZI_DEMO', version: 'active' },
-        when: 'a CDS view',
-      },
-      {
-        tool: 'GetDdl',
-        args: { ddl_name: 'ZI_DEMO', version: 'inactive' },
-        when: 'a CDS view',
-      },
-      {
-        tool: 'CheckDdl',
-        args: { ddl_name: 'ZI_DEMO', version: 'inactive' },
-        when: 'a CDS view',
-      },
-      {
-        tool: 'GetWhereUsed',
-        args: { object_name: 'ZI_DEMO', object_type: 'view' },
-        when: 'a CDS view',
-      },
-      {
-        tool: 'GetObjectDraft',
-        args: { object_type: 'BEHAVIOR_DEFINITION', object_name: 'ZI_DEMO' },
-        when: 'a behavior definition',
-      },
-      {
-        tool: 'GetBehaviorDefinition',
-        args: { behavior_definition_name: 'ZI_DEMO', version: 'active' },
-        when: 'a behavior definition',
-      },
-      {
-        tool: 'GetBehaviorDefinition',
-        args: { behavior_definition_name: 'ZI_DEMO', version: 'inactive' },
-        when: 'a behavior definition',
-      },
-      {
-        tool: 'CheckBehaviorDefinition',
-        args: { name: 'ZI_DEMO', version: 'inactive' },
-        when: 'a behavior definition',
-      },
-      {
-        tool: 'GetWhereUsed',
-        args: { object_name: 'ZI_DEMO', object_type: BEHAVIOR_DEFINITION },
-        when: 'a behavior definition',
-      },
-      {
-        tool: 'GetObjectDraft',
-        args: { object_type: 'TABLE', object_name: 'ZDEMO_TAB' },
-        when: 'a table',
-      },
-      {
-        tool: 'GetTable',
-        args: { table_name: 'ZDEMO_TAB', version: 'active' },
-        when: 'a table',
-      },
-      {
-        tool: 'GetTable',
-        args: { table_name: 'ZDEMO_TAB', version: 'inactive' },
-        when: 'a table',
-      },
-      {
-        tool: 'CheckTable',
-        args: { table_name: 'ZDEMO_TAB', version: 'inactive' },
-        when: 'a table',
-      },
-      {
-        tool: 'GetWhereUsed',
-        args: { object_name: 'ZDEMO_TAB', object_type: 'table' },
-        when: 'a table',
-      },
-      {
-        tool: 'GetObjectDraft',
-        args: { object_type: 'STRUCTURE', object_name: 'ZDEMO_S' },
-        when: 'a structure',
-      },
-      {
-        tool: 'GetStructure',
-        args: { structure_name: 'ZDEMO_S', version: 'active' },
-        when: 'a structure',
-      },
-      {
-        tool: 'GetStructure',
-        args: { structure_name: 'ZDEMO_S', version: 'inactive' },
-        when: 'a structure',
-      },
-      {
-        tool: 'CheckStructure',
-        args: { structure_name: 'ZDEMO_S', version: 'inactive' },
-        when: 'a structure',
-      },
-      {
-        tool: 'GetWhereUsed',
-        args: { object_name: 'ZDEMO_S', object_type: 'structure' },
-        when: 'a structure',
-      },
-      { tool: 'ListATCResults', args: { created_by: '*' } },
-      {
-        tool: 'GetATCResult',
-        args: { display_id: '<display_id from the list>' },
-      },
-    ],
-    compact: [
-      {
-        tool: 'HandlerGet',
-        args: { object_type: 'CLASS', class_name: 'ZCL_DEMO', part: 'draft' },
-        when: 'a class',
-      },
-      {
-        tool: 'HandlerGet',
-        args: {
-          object_type: 'CLASS',
-          class_name: 'ZCL_DEMO',
-          version: 'active',
-        },
-        when: 'a class',
-      },
-      {
-        tool: 'HandlerGet',
-        args: {
-          object_type: 'CLASS',
-          class_name: 'ZCL_DEMO',
-          version: 'inactive',
-        },
-        when: 'a class',
-      },
-      {
-        tool: 'HandlerCheckRun',
-        args: {
-          object_type: 'CLASS',
-          object_name: 'ZCL_DEMO',
-          version: 'inactive',
-        },
-        when: 'a class',
-      },
-      {
-        tool: 'HandlerSystem',
-        args: {
-          action: 'where_used',
-          object_name: 'ZCL_DEMO',
-          object_type: 'class',
-        },
-        when: 'a class',
-      },
-      {
-        tool: 'HandlerGet',
-        args: {
-          object_type: 'INTERFACE',
-          interface_name: 'ZIF_DEMO',
-          part: 'draft',
-        },
-        when: 'an interface',
-      },
-      {
-        tool: 'HandlerGet',
-        args: {
-          object_type: 'INTERFACE',
-          interface_name: 'ZIF_DEMO',
-          version: 'active',
-        },
-        when: 'an interface',
-      },
-      {
-        tool: 'HandlerGet',
-        args: {
-          object_type: 'INTERFACE',
-          interface_name: 'ZIF_DEMO',
-          version: 'inactive',
-        },
-        when: 'an interface',
-      },
-      {
-        tool: 'HandlerCheckRun',
-        args: {
-          object_type: 'INTERFACE',
-          object_name: 'ZIF_DEMO',
-          version: 'inactive',
-        },
-        when: 'an interface',
-      },
-      {
-        tool: 'HandlerSystem',
-        args: {
-          action: 'where_used',
-          object_name: 'ZIF_DEMO',
-          object_type: 'interface',
-        },
-        when: 'an interface',
-      },
-      {
-        tool: 'HandlerGet',
-        args: { object_type: 'PROGRAM', program_name: 'ZDEMO', part: 'draft' },
-        when: 'a program',
-        system: 'onprem',
-      },
-      {
-        tool: 'HandlerGet',
-        args: {
-          object_type: 'PROGRAM',
-          program_name: 'ZDEMO',
-          version: 'active',
-        },
-        when: 'a program',
-        system: 'onprem',
-      },
-      {
-        tool: 'HandlerGet',
-        args: {
-          object_type: 'PROGRAM',
-          program_name: 'ZDEMO',
-          version: 'inactive',
-        },
-        when: 'a program',
-        system: 'onprem',
-      },
-      {
-        tool: 'HandlerCheckRun',
-        args: {
-          object_type: 'PROGRAM',
-          object_name: 'ZDEMO',
-          version: 'inactive',
-        },
-        when: 'a program',
+        when: 'a transaction, where table data may be read',
         system: 'onprem',
       },
       {
@@ -1158,231 +1357,6 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           action: 'where_used',
           object_name: 'ZDEMO',
           object_type: 'program',
-        },
-        when: 'a program',
-        system: 'onprem',
-      },
-      {
-        tool: 'HandlerGet',
-        args: {
-          object_type: 'FUNCTION_MODULE',
-          function_module_name: 'Z_DEMO',
-          function_group_name: 'ZDEMO',
-          part: 'draft',
-        },
-        when: 'a function module',
-      },
-      {
-        tool: 'HandlerGet',
-        args: {
-          object_type: 'FUNCTION_MODULE',
-          function_module_name: 'Z_DEMO',
-          function_group_name: 'ZDEMO',
-          version: 'active',
-        },
-        when: 'a function module',
-      },
-      {
-        tool: 'HandlerGet',
-        args: {
-          object_type: 'FUNCTION_MODULE',
-          function_module_name: 'Z_DEMO',
-          function_group_name: 'ZDEMO',
-          version: 'inactive',
-        },
-        when: 'a function module',
-      },
-      {
-        tool: 'HandlerCheckRun',
-        args: {
-          object_type: 'FUNCTION_MODULE',
-          object_name: 'ZDEMO|Z_DEMO',
-          version: 'inactive',
-        },
-        when: 'a function module',
-      },
-      {
-        tool: 'HandlerSystem',
-        args: {
-          action: 'where_used',
-          object_name: 'ZDEMO|Z_DEMO',
-          object_type: 'function',
-        },
-        when: 'a function module',
-      },
-      {
-        tool: 'HandlerGet',
-        args: { object_type: 'DDL', ddl_name: 'ZI_DEMO', part: 'draft' },
-        when: 'a CDS view',
-      },
-      {
-        tool: 'HandlerGet',
-        args: { object_type: 'DDL', ddl_name: 'ZI_DEMO', version: 'active' },
-        when: 'a CDS view',
-      },
-      {
-        tool: 'HandlerGet',
-        args: { object_type: 'DDL', ddl_name: 'ZI_DEMO', version: 'inactive' },
-        when: 'a CDS view',
-      },
-      {
-        tool: 'HandlerCheckRun',
-        args: {
-          object_type: 'DDL',
-          object_name: 'ZI_DEMO',
-          version: 'inactive',
-        },
-        when: 'a CDS view',
-      },
-      {
-        tool: 'HandlerSystem',
-        args: {
-          action: 'where_used',
-          object_name: 'ZI_DEMO',
-          object_type: 'view',
-        },
-        when: 'a CDS view',
-      },
-      {
-        tool: 'HandlerGet',
-        args: {
-          object_type: 'BEHAVIOR_DEFINITION',
-          behavior_definition_name: 'ZI_DEMO',
-          part: 'draft',
-        },
-        when: 'a behavior definition',
-      },
-      {
-        tool: 'HandlerGet',
-        args: {
-          object_type: 'BEHAVIOR_DEFINITION',
-          behavior_definition_name: 'ZI_DEMO',
-          version: 'active',
-        },
-        when: 'a behavior definition',
-      },
-      {
-        tool: 'HandlerGet',
-        args: {
-          object_type: 'BEHAVIOR_DEFINITION',
-          behavior_definition_name: 'ZI_DEMO',
-          version: 'inactive',
-        },
-        when: 'a behavior definition',
-      },
-      {
-        tool: 'HandlerCheckRun',
-        args: {
-          object_type: 'BEHAVIOR_DEFINITION',
-          object_name: 'ZI_DEMO',
-          version: 'inactive',
-        },
-        when: 'a behavior definition',
-      },
-      {
-        tool: 'HandlerSystem',
-        args: {
-          action: 'where_used',
-          object_name: 'ZI_DEMO',
-          object_type: BEHAVIOR_DEFINITION,
-        },
-        when: 'a behavior definition',
-      },
-      {
-        tool: 'HandlerGet',
-        args: { object_type: 'TABLE', table_name: 'ZDEMO_TAB', part: 'draft' },
-        when: 'a table',
-      },
-      {
-        tool: 'HandlerGet',
-        args: {
-          object_type: 'TABLE',
-          table_name: 'ZDEMO_TAB',
-          version: 'active',
-        },
-        when: 'a table',
-      },
-      {
-        tool: 'HandlerGet',
-        args: {
-          object_type: 'TABLE',
-          table_name: 'ZDEMO_TAB',
-          version: 'inactive',
-        },
-        when: 'a table',
-      },
-      {
-        tool: 'HandlerCheckRun',
-        args: {
-          object_type: 'TABLE',
-          object_name: 'ZDEMO_TAB',
-          version: 'inactive',
-        },
-        when: 'a table',
-      },
-      {
-        tool: 'HandlerSystem',
-        args: {
-          action: 'where_used',
-          object_name: 'ZDEMO_TAB',
-          object_type: 'table',
-        },
-        when: 'a table',
-      },
-      {
-        tool: 'HandlerGet',
-        args: {
-          object_type: 'STRUCTURE',
-          structure_name: 'ZDEMO_S',
-          part: 'draft',
-        },
-        when: 'a structure',
-      },
-      {
-        tool: 'HandlerGet',
-        args: {
-          object_type: 'STRUCTURE',
-          structure_name: 'ZDEMO_S',
-          version: 'active',
-        },
-        when: 'a structure',
-      },
-      {
-        tool: 'HandlerGet',
-        args: {
-          object_type: 'STRUCTURE',
-          structure_name: 'ZDEMO_S',
-          version: 'inactive',
-        },
-        when: 'a structure',
-      },
-      {
-        tool: 'HandlerCheckRun',
-        args: {
-          object_type: 'STRUCTURE',
-          object_name: 'ZDEMO_S',
-          version: 'inactive',
-        },
-        when: 'a structure',
-      },
-      {
-        tool: 'HandlerSystem',
-        args: {
-          action: 'where_used',
-          object_name: 'ZDEMO_S',
-          object_type: 'structure',
-        },
-        when: 'a structure',
-      },
-      {
-        tool: 'HandlerSystem',
-        args: { action: 'atc_results', created_by: '*' },
-      },
-      {
-        tool: 'HandlerSystem',
-        args: {
-          action: 'atc_result',
-          display_id: '<display_id from the list>',
         },
       },
     ],
@@ -1418,73 +1392,81 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
             "SELECT arbgb, msgnr, text FROM t100 WHERE sprsl = 'E' AND text LIKE '%not allowed%'",
           row_number: 20,
         },
-        when: 'known by the text of a message alone',
+        when: 'the text of a message alone',
         system: 'onprem',
       },
       {
         tool: 'GetMessageClass',
-        args: { message_class_name: 'ZDEMO' },
-        when: 'known by a message',
+        args: {
+          message_class_name: 'ZDEMO',
+        },
       },
       {
         tool: 'SearchSource',
-        args: { query: '001', query2: 'zdemo', packages: ['ZDEMO'] },
-        when: 'known by a message',
+        args: {
+          query: '001',
+          query2: 'zdemo',
+          packages: ['ZDEMO'],
+        },
       },
       {
         tool: 'GetDataElement',
-        args: { data_element_name: 'ZDEMO_STATUS' },
-        when: 'known by a status',
+        args: {
+          data_element_name: 'ZDEMO_STATUS',
+        },
       },
       {
         tool: 'GetDomain',
-        args: { domain_name: 'ZDEMO_STATUS' },
-        when: 'known by a status',
-      },
-      {
-        tool: 'SearchSource',
-        args: { query: 'status', query2: "'A'", packages: ['ZDEMO'] },
-        when: 'known by a status',
+        args: {
+          domain_name: 'ZDEMO_STATUS',
+        },
       },
       {
         tool: 'SearchObject',
-        args: { object_name: 'ZDEMO*', object_type: 'table' },
-        when: 'known by a customizing table',
+        args: {
+          object_name: 'ZDEMO*',
+          object_type: 'table',
+        },
       },
       {
         tool: 'GetWhereUsed',
-        args: { object_name: 'ZDEMO_TAB', object_type: 'table' },
-        when: 'known by a customizing table',
-      },
-      {
-        tool: 'GetSqlQuery',
-        args: { sql_query: 'SELECT * FROM zdemo_tab', row_number: 20 },
-        when: 'known by a customizing table',
-      },
-      {
-        tool: 'SearchObject',
-        args: { object_name: '*DISCOUNT*' },
-        when: 'known by a term',
-      },
-      {
-        tool: 'SearchSource',
-        args: { query: 'discount', packages: ['ZDEMO'] },
-        when: 'known by a term',
+        args: {
+          object_name: 'ZDEMO_TAB',
+          object_type: 'table',
+        },
       },
       {
         tool: 'GetObjectOutline',
-        args: { object_type: CLASS, object_name: 'ZCL_DEMO', view: 'parts' },
+        args: {
+          object_type: CLASS,
+          object_name: 'ZCL_DEMO',
+          view: 'parts',
+        },
       },
       {
         tool: 'GetSourcePart',
         args: {
           object_type: CLASS,
           object_name: 'ZCL_DEMO',
-          targets: [{ ref: '<ref from the outline>' }],
+          targets: [
+            {
+              ref: '<ref from the outline>',
+            },
+          ],
         },
       },
-      { tool: 'GetFunctionModule', args: { function_module_name: 'Z_DEMO' } },
-      { tool: 'GetInclude', args: { include_name: 'ZDEMO_F01' } },
+      {
+        tool: 'GetFunctionModule',
+        args: {
+          function_module_name: 'Z_DEMO',
+        },
+      },
+      {
+        tool: 'GetInclude',
+        args: {
+          include_name: 'ZDEMO_F01',
+        },
+      },
     ],
     compact: [
       {
@@ -1494,13 +1476,15 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
             "SELECT arbgb, msgnr, text FROM t100 WHERE sprsl = 'E' AND text LIKE '%not allowed%'",
           max_rows: 20,
         },
-        when: 'known by the text of a message alone',
+        when: 'the text of a message alone',
         system: 'onprem',
       },
       {
         tool: 'HandlerGet',
-        args: { object_type: 'MESSAGE_CLASS', message_class_name: 'ZDEMO' },
-        when: 'known by a message',
+        args: {
+          object_type: 'MESSAGE_CLASS',
+          message_class_name: 'ZDEMO',
+        },
       },
       {
         tool: 'HandlerSystem',
@@ -1510,7 +1494,6 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           query2: 'zdemo',
           packages: ['ZDEMO'],
         },
-        when: 'known by a message',
       },
       {
         tool: 'HandlerGet',
@@ -1518,22 +1501,13 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           object_type: 'DATA_ELEMENT',
           data_element_name: 'ZDEMO_STATUS',
         },
-        when: 'known by a status',
       },
       {
         tool: 'HandlerGet',
-        args: { object_type: 'DOMAIN', domain_name: 'ZDEMO_STATUS' },
-        when: 'known by a status',
-      },
-      {
-        tool: 'HandlerSystem',
         args: {
-          action: 'search_source',
-          query: 'status',
-          query2: "'A'",
-          packages: ['ZDEMO'],
+          object_type: 'DOMAIN',
+          domain_name: 'ZDEMO_STATUS',
         },
-        when: 'known by a status',
       },
       {
         tool: 'HandlerSystem',
@@ -1542,7 +1516,6 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           object_name: 'ZDEMO*',
           object_type: 'table',
         },
-        when: 'known by a customizing table',
       },
       {
         tool: 'HandlerSystem',
@@ -1551,26 +1524,6 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           object_name: 'ZDEMO_TAB',
           object_type: 'table',
         },
-        when: 'known by a customizing table',
-      },
-      {
-        tool: 'HandlerGetData',
-        args: { sql_query: 'SELECT * FROM zdemo_tab', max_rows: 20 },
-        when: 'known by a customizing table',
-      },
-      {
-        tool: 'HandlerSystem',
-        args: { action: 'search_object', object_name: '*DISCOUNT*' },
-        when: 'known by a term',
-      },
-      {
-        tool: 'HandlerSystem',
-        args: {
-          action: 'search_source',
-          query: 'discount',
-          packages: ['ZDEMO'],
-        },
-        when: 'known by a term',
       },
       {
         tool: 'HandlerGetPartial',
@@ -1578,15 +1531,6 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           object_type: 'CLASS',
           object_name: 'ZCL_DEMO',
           list: 'METHODS',
-        },
-      },
-      {
-        tool: 'HandlerGetPartial',
-        args: {
-          object_type: 'CLASS',
-          object_name: 'ZCL_DEMO',
-          read: 'METHOD_BODY',
-          name: 'RUN',
         },
       },
       {
@@ -1600,7 +1544,10 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
       },
       {
         tool: 'HandlerGet',
-        args: { object_type: 'INCLUDE', include_name: 'ZDEMO_F01' },
+        args: {
+          object_type: 'INCLUDE',
+          include_name: 'ZDEMO_F01',
+        },
       },
     ],
   },
@@ -1608,7 +1555,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
     name: 'find-enhancements',
     title: 'Find the enhancements and BAdIs of a process',
     group: 'analysis',
-    task: 'List the customer code inside a standard process, starting at its transaction or program: the source code plug-ins, the enhancements of the classes it uses, the BAdIs it calls and the classes that implement their interfaces. Whether a BAdI implementation is active is not read. The code of plug-ins and of class enhancements is read on premise only.',
+    task: 'List the customer code inside a standard process, starting at its transaction or program: the source code plug-ins, the enhancements of the classes it uses, the BAdIs it calls and the classes that implement their interfaces. A transaction leads to its program on premise where table data may be read; elsewhere name the program. Which BAdI implementation is active is not read. The source of a plug-in and of a class enhancement is read on premise only.',
     arguments: [
       {
         name: 'process',
@@ -1630,8 +1577,9 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
     core: [
       {
         tool: 'GetTransaction',
-        args: { transaction_name: 'ZDEMO' },
-        when: 'a transaction',
+        args: {
+          transaction_name: 'ZDEMO',
+        },
       },
       {
         tool: 'GetSqlQuery',
@@ -1639,17 +1587,21 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           sql_query: "SELECT tcode, pgmna FROM tstc WHERE tcode = 'ZDEMO'",
           row_number: 1,
         },
-        when: 'a transaction',
+        when: 'a transaction, where table data may be read',
         system: 'onprem',
       },
       {
         tool: 'GetPackageTree',
-        args: { package_name: 'ZDEMO' },
-        when: 'a transaction',
+        args: {
+          package_name: 'ZDEMO',
+        },
       },
       {
         tool: 'GetIncludesList',
-        args: { object_name: 'ZDEMO', object_type: PROGRAM },
+        args: {
+          object_name: 'ZDEMO',
+          object_type: PROGRAM,
+        },
       },
       {
         tool: 'GetEnhancements',
@@ -1661,19 +1613,27 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
       },
       {
         tool: 'GetEnhancementImpl',
-        args: { enhancement_spot: 'enhoxhh', enhancement_name: 'ZDEMO_ENH' },
+        args: {
+          enhancement_spot: 'enhoxhh',
+          enhancement_name: 'ZDEMO_ENH',
+        },
         when: 'a source code plug-in',
         system: 'onprem',
       },
       {
         tool: 'GetWhereUsed',
-        args: { object_name: 'ZCL_DEMO', object_type: 'class' },
-        when: 'an enhanced class',
+        args: {
+          object_name: 'ZCL_DEMO',
+          object_type: 'class',
+        },
       },
       {
         tool: 'GetObjectVersions',
-        args: { object_type: 'enhancement', object_name: 'ZDEMO_CLASS_ENH' },
-        when: 'an enhanced class',
+        args: {
+          object_type: 'enhancement',
+          object_name: 'ZDEMO_CLASS_ENH',
+        },
+        when: 'a class enhancement',
         system: 'onprem',
       },
       {
@@ -1682,41 +1642,49 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           object_type: 'include',
           content_uri: '<content_uri from the list>',
         },
-        when: 'an enhanced class',
+        when: 'a class enhancement',
         system: 'onprem',
       },
       {
         tool: 'SearchSource',
-        args: { query: 'GET BADI', packages: ['ZDEMO'] },
-        when: 'a BAdI',
+        args: {
+          query: 'GET BADI',
+          packages: ['ZDEMO'],
+        },
       },
       {
         tool: 'SearchObject',
-        args: { object_name: 'ZDEMO_SPOT*', object_type: SPOTS },
-        when: 'a BAdI',
+        args: {
+          object_name: 'ZDEMO_SPOT*',
+          object_type: SPOTS,
+        },
       },
       {
         tool: 'GetEnhancementSpot',
-        args: { enhancement_spot: 'ZDEMO_SPOT' },
-        when: 'a BAdI',
+        args: {
+          enhancement_spot: 'ZDEMO_SPOT',
+        },
       },
       {
         tool: 'GetInterface',
-        args: { interface_name: 'ZIF_EX_DEMO' },
-        when: 'a BAdI',
+        args: {
+          interface_name: 'ZIF_EX_DEMO',
+        },
       },
       {
-        tool: 'GetWhereUsed',
-        args: { object_name: 'ZIF_EX_DEMO', object_type: 'interface' },
-        when: 'a BAdI',
+        tool: 'GetClass',
+        args: {
+          class_name: 'ZCL_IM_DEMO',
+        },
       },
-      { tool: 'GetClass', args: { class_name: 'ZCL_IM_DEMO' }, when: 'a BAdI' },
     ],
     compact: [
       {
         tool: 'HandlerRepository',
-        args: { action: 'transaction', transaction_name: 'ZDEMO' },
-        when: 'a transaction',
+        args: {
+          action: 'transaction',
+          transaction_name: 'ZDEMO',
+        },
       },
       {
         tool: 'HandlerGetData',
@@ -1724,13 +1692,15 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           sql_query: "SELECT tcode, pgmna FROM tstc WHERE tcode = 'ZDEMO'",
           max_rows: 1,
         },
-        when: 'a transaction',
+        when: 'a transaction, where table data may be read',
         system: 'onprem',
       },
       {
         tool: 'HandlerSystem',
-        args: { action: 'package_tree', package_name: 'ZDEMO' },
-        when: 'a transaction',
+        args: {
+          action: 'package_tree',
+          package_name: 'ZDEMO',
+        },
       },
       {
         tool: 'HandlerRepository',
@@ -1773,7 +1743,6 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           object_name: 'ZCL_DEMO',
           object_type: 'class',
         },
-        when: 'an enhanced class',
       },
       {
         tool: 'HandlerVersionHistory',
@@ -1782,7 +1751,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           object_type: 'enhancement',
           object_name: 'ZDEMO_CLASS_ENH',
         },
-        when: 'an enhanced class',
+        when: 'a class enhancement',
         system: 'onprem',
       },
       {
@@ -1792,7 +1761,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           object_type: 'include',
           content_uri: '<content_uri from the list>',
         },
-        when: 'an enhanced class',
+        when: 'a class enhancement',
         system: 'onprem',
       },
       {
@@ -1802,7 +1771,6 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           query: 'GET BADI',
           packages: ['ZDEMO'],
         },
-        when: 'a BAdI',
       },
       {
         tool: 'HandlerSystem',
@@ -1811,7 +1779,6 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           object_name: 'ZDEMO_SPOT*',
           object_type: SPOTS,
         },
-        when: 'a BAdI',
       },
       {
         tool: 'HandlerGet',
@@ -1819,26 +1786,20 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           object_type: 'ENHANCEMENT_SPOT',
           enhancement_spot: 'ZDEMO_SPOT',
         },
-        when: 'a BAdI',
       },
       {
         tool: 'HandlerGet',
-        args: { object_type: 'INTERFACE', interface_name: 'ZIF_EX_DEMO' },
-        when: 'a BAdI',
-      },
-      {
-        tool: 'HandlerSystem',
         args: {
-          action: 'where_used',
-          object_name: 'ZIF_EX_DEMO',
-          object_type: 'interface',
+          object_type: 'INTERFACE',
+          interface_name: 'ZIF_EX_DEMO',
         },
-        when: 'a BAdI',
       },
       {
         tool: 'HandlerGet',
-        args: { object_type: 'CLASS', class_name: 'ZCL_IM_DEMO' },
-        when: 'a BAdI',
+        args: {
+          object_type: 'CLASS',
+          class_name: 'ZCL_IM_DEMO',
+        },
       },
     ],
   },
@@ -1862,55 +1823,106 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
       },
     ],
     core: [
-      { tool: 'GetDdicFields', args: { object_name: 'ZDEMO_TAB' } },
-      { tool: 'GetTable', args: { table_name: 'ZDEMO_TAB' } },
-      { tool: 'GetStructure', args: { structure_name: 'ZDEMO_S' } },
-      { tool: 'GetDataElement', args: { data_element_name: 'ZDEMO_DTEL' } },
-      { tool: 'GetDomain', args: { domain_name: 'ZDEMO_DOM' } },
+      {
+        tool: 'GetDdicFields',
+        args: {
+          object_name: 'ZDEMO_TAB',
+        },
+      },
+      {
+        tool: 'GetTable',
+        args: {
+          table_name: 'ZDEMO_TAB',
+        },
+      },
+      {
+        tool: 'GetStructure',
+        args: {
+          structure_name: 'ZDEMO_S',
+        },
+      },
+      {
+        tool: 'GetDataElement',
+        args: {
+          data_element_name: 'ZDEMO_DTEL',
+        },
+      },
+      {
+        tool: 'GetDomain',
+        args: {
+          domain_name: 'ZDEMO_DOM',
+        },
+      },
       {
         tool: 'GetWhereUsed',
-        args: { object_name: 'ZDEMO_TAB', object_type: 'table' },
+        args: {
+          object_name: 'ZDEMO_TAB',
+          object_type: 'table',
+        },
       },
-      { tool: 'GetDdl', args: { ddl_name: 'ZI_DEMO' } },
       {
-        tool: 'GetWhereUsed',
-        args: { object_name: 'ZI_DEMO', object_type: 'view' },
+        tool: 'GetDdl',
+        args: {
+          ddl_name: 'ZI_DEMO',
+        },
       },
-      { tool: 'SearchSource', args: { query: 'amount', packages: ['ZDEMO'] } },
       {
         tool: 'SearchSource',
-        args: { query: 'TotalAmount', packages: ['ZDEMO'] },
-        when: 'another name in a view',
+        args: {
+          query: 'amount',
+          packages: ['ZDEMO'],
+        },
       },
       {
         tool: 'GetObjectOutline',
-        args: { object_type: CLASS, object_name: 'ZCL_DEMO', view: 'parts' },
+        args: {
+          object_type: CLASS,
+          object_name: 'ZCL_DEMO',
+          view: 'parts',
+        },
       },
       {
         tool: 'GetSourcePart',
         args: {
           object_type: CLASS,
           object_name: 'ZCL_DEMO',
-          targets: [{ ref: '<ref from the outline>' }],
+          targets: [
+            {
+              ref: '<ref from the outline>',
+            },
+          ],
         },
       },
     ],
     compact: [
       {
         tool: 'HandlerGet',
-        args: { object_type: 'TABLE', table_name: 'ZDEMO_TAB', part: 'fields' },
+        args: {
+          object_type: 'TABLE',
+          table_name: 'ZDEMO_TAB',
+          part: 'fields',
+        },
       },
       {
         tool: 'HandlerGet',
-        args: { object_type: 'STRUCTURE', structure_name: 'ZDEMO_S' },
+        args: {
+          object_type: 'STRUCTURE',
+          structure_name: 'ZDEMO_S',
+        },
       },
       {
         tool: 'HandlerGet',
-        args: { object_type: 'DATA_ELEMENT', data_element_name: 'ZDEMO_DTEL' },
+        args: {
+          object_type: 'DATA_ELEMENT',
+          data_element_name: 'ZDEMO_DTEL',
+        },
       },
       {
         tool: 'HandlerGet',
-        args: { object_type: 'DOMAIN', domain_name: 'ZDEMO_DOM' },
+        args: {
+          object_type: 'DOMAIN',
+          domain_name: 'ZDEMO_DOM',
+        },
       },
       {
         tool: 'HandlerSystem',
@@ -1920,27 +1932,20 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           object_type: 'table',
         },
       },
-      { tool: 'HandlerGet', args: { object_type: 'DDL', ddl_name: 'ZI_DEMO' } },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerGet',
         args: {
-          action: 'where_used',
-          object_name: 'ZI_DEMO',
-          object_type: 'view',
+          object_type: 'DDL',
+          ddl_name: 'ZI_DEMO',
         },
-      },
-      {
-        tool: 'HandlerSystem',
-        args: { action: 'search_source', query: 'amount', packages: ['ZDEMO'] },
       },
       {
         tool: 'HandlerSystem',
         args: {
           action: 'search_source',
-          query: 'TotalAmount',
+          query: 'amount',
           packages: ['ZDEMO'],
         },
-        when: 'another name in a view',
       },
       {
         tool: 'HandlerGetPartial',
@@ -1948,15 +1953,6 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           object_type: 'CLASS',
           object_name: 'ZCL_DEMO',
           list: 'METHODS',
-        },
-      },
-      {
-        tool: 'HandlerGetPartial',
-        args: {
-          object_type: 'CLASS',
-          object_name: 'ZCL_DEMO',
-          read: 'METHOD_BODY',
-          name: 'RUN',
         },
       },
     ],
@@ -1988,84 +1984,80 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
     core: [
       {
         tool: 'SearchObject',
-        args: { object_name: '*DEMO*', object_type: 'class' },
-        when: 'a class',
-      },
-      {
-        tool: 'SearchObject',
-        args: { object_name: '*DEMO*', object_type: 'interface' },
-        when: 'an interface',
-      },
-      {
-        tool: 'SearchObject',
-        args: { object_name: '*DEMO*', object_type: 'function' },
-        when: 'a function module',
-      },
-      {
-        tool: 'SearchObject',
-        args: { object_name: '*DEMO*', object_type: 'view' },
-        when: 'a CDS view',
+        args: {
+          object_name: '*DEMO*',
+          object_type: 'class',
+        },
       },
       {
         tool: 'GetPackageTree',
-        args: { package_name: 'ZDEMO', include_descriptions: true },
-      },
-      {
-        tool: 'GetObjectOutline',
-        args: { object_type: CLASS, object_name: 'ZCL_DEMO', view: 'parts' },
-        when: 'a class',
-      },
-      { tool: 'GetClass', args: { class_name: 'ZCL_DEMO' }, when: 'a class' },
-      {
-        tool: 'GetInterface',
-        args: { interface_name: 'ZIF_DEMO' },
-        when: 'an interface',
-      },
-      {
-        tool: 'GetFunctionModule',
-        args: { function_module_name: 'Z_DEMO' },
-        when: 'a function module',
-      },
-      { tool: 'GetDdl', args: { ddl_name: 'ZI_DEMO' }, when: 'a CDS view' },
-      { tool: 'GetStructure', args: { structure_name: 'ZDEMO_S' } },
-      { tool: 'GetTableType', args: { table_type_name: 'ZDEMO_TT' } },
-      {
-        tool: 'GetWhereUsed',
-        args: { object_name: 'ZCL_DEMO', object_type: 'class' },
-        when: 'a class',
-      },
-      {
-        tool: 'GetWhereUsed',
-        args: { object_name: 'ZIF_DEMO', object_type: 'interface' },
-        when: 'an interface',
-      },
-      {
-        tool: 'GetWhereUsed',
-        args: { object_name: 'ZDEMO|Z_DEMO', object_type: 'function' },
-        when: 'a function module',
-      },
-      {
-        tool: 'GetWhereUsed',
-        args: { object_name: 'ZI_DEMO', object_type: 'view' },
-        when: 'a CDS view',
+        args: {
+          package_name: 'ZDEMO',
+          include_descriptions: true,
+        },
       },
       {
         tool: 'GetObjectOutline',
         args: {
           object_type: CLASS,
-          object_name: 'ZCL_DEMO_USER',
+          object_name: 'ZCL_DEMO',
           view: 'parts',
         },
-        when: 'an example of its use',
+      },
+      {
+        tool: 'GetClass',
+        args: {
+          class_name: 'ZCL_DEMO',
+        },
+      },
+      {
+        tool: 'GetInterface',
+        args: {
+          interface_name: 'ZIF_DEMO',
+        },
+      },
+      {
+        tool: 'GetFunctionModule',
+        args: {
+          function_module_name: 'Z_DEMO',
+        },
+      },
+      {
+        tool: 'GetDdl',
+        args: {
+          ddl_name: 'ZI_DEMO',
+        },
+      },
+      {
+        tool: 'GetStructure',
+        args: {
+          structure_name: 'ZDEMO_S',
+        },
+      },
+      {
+        tool: 'GetTableType',
+        args: {
+          table_type_name: 'ZDEMO_TT',
+        },
+      },
+      {
+        tool: 'GetWhereUsed',
+        args: {
+          object_name: 'ZCL_DEMO',
+          object_type: 'class',
+        },
       },
       {
         tool: 'GetSourcePart',
         args: {
           object_type: CLASS,
           object_name: 'ZCL_DEMO_USER',
-          targets: [{ ref: '<ref from the outline>' }],
+          targets: [
+            {
+              ref: '<ref from the outline>',
+            },
+          ],
         },
-        when: 'an example of its use',
       },
     ],
     compact: [
@@ -2076,34 +2068,6 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           object_name: '*DEMO*',
           object_type: 'class',
         },
-        when: 'a class',
-      },
-      {
-        tool: 'HandlerSystem',
-        args: {
-          action: 'search_object',
-          object_name: '*DEMO*',
-          object_type: 'interface',
-        },
-        when: 'an interface',
-      },
-      {
-        tool: 'HandlerSystem',
-        args: {
-          action: 'search_object',
-          object_name: '*DEMO*',
-          object_type: 'function',
-        },
-        when: 'a function module',
-      },
-      {
-        tool: 'HandlerSystem',
-        args: {
-          action: 'search_object',
-          object_name: '*DEMO*',
-          object_type: 'view',
-        },
-        when: 'a CDS view',
       },
       {
         tool: 'HandlerSystem',
@@ -2120,12 +2084,13 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           object_name: 'ZCL_DEMO',
           read: 'CLASS_DEFINITION',
         },
-        when: 'a class',
       },
       {
         tool: 'HandlerGet',
-        args: { object_type: 'INTERFACE', interface_name: 'ZIF_DEMO' },
-        when: 'an interface',
+        args: {
+          object_type: 'INTERFACE',
+          interface_name: 'ZIF_DEMO',
+        },
       },
       {
         tool: 'HandlerGetPartial',
@@ -2135,20 +2100,27 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           read: 'FUNCTION_MODULE_SIGNATURE',
           function_group_name: 'ZDEMO',
         },
-        when: 'a function module',
       },
       {
         tool: 'HandlerGet',
-        args: { object_type: 'DDL', ddl_name: 'ZI_DEMO' },
-        when: 'a CDS view',
+        args: {
+          object_type: 'DDL',
+          ddl_name: 'ZI_DEMO',
+        },
       },
       {
         tool: 'HandlerGet',
-        args: { object_type: 'STRUCTURE', structure_name: 'ZDEMO_S' },
+        args: {
+          object_type: 'STRUCTURE',
+          structure_name: 'ZDEMO_S',
+        },
       },
       {
         tool: 'HandlerGet',
-        args: { object_type: 'TABLE_TYPE', table_type_name: 'ZDEMO_TT' },
+        args: {
+          object_type: 'TABLE_TYPE',
+          table_type_name: 'ZDEMO_TT',
+        },
       },
       {
         tool: 'HandlerSystem',
@@ -2157,1052 +2129,6 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           object_name: 'ZCL_DEMO',
           object_type: 'class',
         },
-        when: 'a class',
-      },
-      {
-        tool: 'HandlerSystem',
-        args: {
-          action: 'where_used',
-          object_name: 'ZIF_DEMO',
-          object_type: 'interface',
-        },
-        when: 'an interface',
-      },
-      {
-        tool: 'HandlerSystem',
-        args: {
-          action: 'where_used',
-          object_name: 'ZDEMO|Z_DEMO',
-          object_type: 'function',
-        },
-        when: 'a function module',
-      },
-      {
-        tool: 'HandlerSystem',
-        args: {
-          action: 'where_used',
-          object_name: 'ZI_DEMO',
-          object_type: 'view',
-        },
-        when: 'a CDS view',
-      },
-      {
-        tool: 'HandlerGetPartial',
-        args: {
-          object_type: 'CLASS',
-          object_name: 'ZCL_DEMO_USER',
-          list: 'METHODS',
-        },
-        when: 'an example of its use',
-      },
-      {
-        tool: 'HandlerGetPartial',
-        args: {
-          object_type: 'CLASS',
-          object_name: 'ZCL_DEMO_USER',
-          read: 'METHOD_BODY',
-          name: 'RUN',
-        },
-        when: 'an example of its use',
-      },
-    ],
-  },
-  {
-    name: 'check-transport',
-    title: "Check a transport's contents",
-    group: 'analysis',
-    task: 'Say what a transport carries, whether it is released, what its log says, whether an object in it still has an unactivated change, and what its version changed in each class, interface, program, include, function module, CDS view, behavior definition, table or structure it holds. The history of an include is read on premise only.',
-    arguments: [
-      {
-        name: 'transport',
-        description: 'The number of the request or task.',
-        required: false,
-      },
-      {
-        name: 'developer',
-        description:
-          'The developer whose requests are listed, when you do not know the number. Of the released ones the last 14 days are found.',
-        required: false,
-      },
-    ],
-    oneOf: ['transport', 'developer'],
-    core: [
-      {
-        tool: 'ListTransports',
-        args: { user: 'DEVELOPER', modifiable_only: false },
-      },
-      { tool: 'GetTransport', args: { transport_number: 'DEVK900001' } },
-      {
-        tool: 'ReadTransportObjects',
-        args: { transport_number: 'DEVK900001' },
-      },
-      {
-        tool: 'ReadTransportActionLog',
-        args: { transport_number: 'DEVK900001' },
-      },
-      {
-        tool: 'GetObjectDraft',
-        args: { object_type: 'CLASS', object_name: 'ZCL_DEMO' },
-      },
-      {
-        tool: 'GetObjectVersions',
-        args: { object_type: 'class', object_name: 'ZCL_DEMO' },
-        when: 'a class',
-      },
-      {
-        tool: 'GetObjectVersionDiff',
-        args: {
-          object_type: 'class',
-          content_uri_from: '<older content_uri from the list>',
-          content_uri_to: '<newer content_uri from the list>',
-        },
-        when: 'a class',
-      },
-      {
-        tool: 'GetObjectVersions',
-        args: { object_type: 'interface', object_name: 'ZIF_DEMO' },
-        when: 'an interface',
-      },
-      {
-        tool: 'GetObjectVersionDiff',
-        args: {
-          object_type: 'interface',
-          content_uri_from: '<older content_uri from the list>',
-          content_uri_to: '<newer content_uri from the list>',
-        },
-        when: 'an interface',
-      },
-      {
-        tool: 'GetObjectVersions',
-        args: { object_type: 'program', object_name: 'ZDEMO' },
-        when: 'a report',
-      },
-      {
-        tool: 'GetObjectVersionDiff',
-        args: {
-          object_type: 'program',
-          content_uri_from: '<older content_uri from the list>',
-          content_uri_to: '<newer content_uri from the list>',
-        },
-        when: 'a report',
-      },
-      {
-        tool: 'GetObjectVersions',
-        args: { object_type: 'include', object_name: 'ZDEMO_F01' },
-        when: 'an include',
-        system: 'onprem',
-      },
-      {
-        tool: 'GetObjectVersionDiff',
-        args: {
-          object_type: 'include',
-          content_uri_from: '<older content_uri from the list>',
-          content_uri_to: '<newer content_uri from the list>',
-        },
-        when: 'an include',
-        system: 'onprem',
-      },
-      {
-        tool: 'GetObjectVersions',
-        args: {
-          object_type: 'function_module',
-          object_name: 'Z_DEMO',
-          function_group_name: 'ZDEMO',
-        },
-        when: 'a function module',
-      },
-      {
-        tool: 'GetObjectVersionDiff',
-        args: {
-          object_type: 'function_module',
-          content_uri_from: '<older content_uri from the list>',
-          content_uri_to: '<newer content_uri from the list>',
-        },
-        when: 'a function module',
-      },
-      {
-        tool: 'GetObjectVersions',
-        args: { object_type: 'ddl', object_name: 'ZI_DEMO' },
-        when: 'a CDS view',
-      },
-      {
-        tool: 'GetObjectVersionDiff',
-        args: {
-          object_type: 'ddl',
-          content_uri_from: '<older content_uri from the list>',
-          content_uri_to: '<newer content_uri from the list>',
-        },
-        when: 'a CDS view',
-      },
-      {
-        tool: 'GetObjectVersions',
-        args: { object_type: 'behavior_definition', object_name: 'ZI_DEMO' },
-        when: 'a behavior definition',
-      },
-      {
-        tool: 'GetObjectVersionDiff',
-        args: {
-          object_type: 'behavior_definition',
-          content_uri_from: '<older content_uri from the list>',
-          content_uri_to: '<newer content_uri from the list>',
-        },
-        when: 'a behavior definition',
-      },
-      {
-        tool: 'GetObjectVersions',
-        args: { object_type: 'table', object_name: 'ZDEMO_TAB' },
-        when: 'a table',
-      },
-      {
-        tool: 'GetObjectVersionDiff',
-        args: {
-          object_type: 'table',
-          content_uri_from: '<older content_uri from the list>',
-          content_uri_to: '<newer content_uri from the list>',
-        },
-        when: 'a table',
-      },
-      {
-        tool: 'GetObjectVersions',
-        args: { object_type: 'structure', object_name: 'ZDEMO_S' },
-        when: 'a structure',
-      },
-      {
-        tool: 'GetObjectVersionDiff',
-        args: {
-          object_type: 'structure',
-          content_uri_from: '<older content_uri from the list>',
-          content_uri_to: '<newer content_uri from the list>',
-        },
-        when: 'a structure',
-      },
-    ],
-    compact: [
-      {
-        tool: 'HandlerSystem',
-        args: {
-          action: 'transports',
-          user: 'DEVELOPER',
-          modifiable_only: false,
-        },
-      },
-      {
-        tool: 'HandlerGet',
-        args: {
-          object_type: 'TRANSPORT',
-          transport_number: 'DEVK900001',
-          part: 'metadata',
-        },
-      },
-      {
-        tool: 'HandlerGet',
-        args: { object_type: 'TRANSPORT', transport_number: 'DEVK900001' },
-      },
-      {
-        tool: 'HandlerGet',
-        args: {
-          object_type: 'TRANSPORT',
-          transport_number: 'DEVK900001',
-          part: 'action_log',
-        },
-      },
-      {
-        tool: 'HandlerGet',
-        args: { object_type: 'CLASS', class_name: 'ZCL_DEMO', part: 'draft' },
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: { action: 'list', object_type: 'class', object_name: 'ZCL_DEMO' },
-        when: 'a class',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'diff',
-          object_type: 'class',
-          content_uri_from: '<older content_uri from the list>',
-          content_uri_to: '<newer content_uri from the list>',
-        },
-        when: 'a class',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'list',
-          object_type: 'interface',
-          object_name: 'ZIF_DEMO',
-        },
-        when: 'an interface',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'diff',
-          object_type: 'interface',
-          content_uri_from: '<older content_uri from the list>',
-          content_uri_to: '<newer content_uri from the list>',
-        },
-        when: 'an interface',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: { action: 'list', object_type: 'program', object_name: 'ZDEMO' },
-        when: 'a report',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'diff',
-          object_type: 'program',
-          content_uri_from: '<older content_uri from the list>',
-          content_uri_to: '<newer content_uri from the list>',
-        },
-        when: 'a report',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'list',
-          object_type: 'include',
-          object_name: 'ZDEMO_F01',
-        },
-        when: 'an include',
-        system: 'onprem',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'diff',
-          object_type: 'include',
-          content_uri_from: '<older content_uri from the list>',
-          content_uri_to: '<newer content_uri from the list>',
-        },
-        when: 'an include',
-        system: 'onprem',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'list',
-          object_type: 'function_module',
-          object_name: 'Z_DEMO',
-          function_group_name: 'ZDEMO',
-        },
-        when: 'a function module',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'diff',
-          object_type: 'function_module',
-          content_uri_from: '<older content_uri from the list>',
-          content_uri_to: '<newer content_uri from the list>',
-        },
-        when: 'a function module',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: { action: 'list', object_type: 'ddl', object_name: 'ZI_DEMO' },
-        when: 'a CDS view',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'diff',
-          object_type: 'ddl',
-          content_uri_from: '<older content_uri from the list>',
-          content_uri_to: '<newer content_uri from the list>',
-        },
-        when: 'a CDS view',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'list',
-          object_type: 'behavior_definition',
-          object_name: 'ZI_DEMO',
-        },
-        when: 'a behavior definition',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'diff',
-          object_type: 'behavior_definition',
-          content_uri_from: '<older content_uri from the list>',
-          content_uri_to: '<newer content_uri from the list>',
-        },
-        when: 'a behavior definition',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'list',
-          object_type: 'table',
-          object_name: 'ZDEMO_TAB',
-        },
-        when: 'a table',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'diff',
-          object_type: 'table',
-          content_uri_from: '<older content_uri from the list>',
-          content_uri_to: '<newer content_uri from the list>',
-        },
-        when: 'a table',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'list',
-          object_type: 'structure',
-          object_name: 'ZDEMO_S',
-        },
-        when: 'a structure',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'diff',
-          object_type: 'structure',
-          content_uri_from: '<older content_uri from the list>',
-          content_uri_to: '<newer content_uri from the list>',
-        },
-        when: 'a structure',
-      },
-    ],
-  },
-  {
-    name: 'compare-versions',
-    title: 'What changed between versions',
-    group: 'analysis',
-    task: 'Say what changed in a class, an interface, a program, an include, a function module, a CDS view, a behavior definition, a table or a structure between two versions, or since a date, when, and with which transport. The history of an include is read on premise only.',
-    arguments: [
-      {
-        name: 'object',
-        description: 'The object, by its type and name.',
-        required: true,
-      },
-      {
-        name: 'from',
-        description:
-          'The older version or the date to start from; without it, the version before the last.',
-        required: false,
-      },
-      {
-        name: 'to',
-        description:
-          'The newer version or date; without it, the active version.',
-        required: false,
-      },
-    ],
-    core: [
-      {
-        tool: 'GetObjectVersions',
-        args: { object_type: 'class', object_name: 'ZCL_DEMO' },
-        when: 'a class',
-      },
-      {
-        tool: 'GetObjectVersionDiff',
-        args: {
-          object_type: 'class',
-          content_uri_from: '<older content_uri from the list>',
-          content_uri_to: '<newer content_uri from the list>',
-        },
-        when: 'a class',
-      },
-      {
-        tool: 'GetObjectVersions',
-        args: { object_type: 'interface', object_name: 'ZIF_DEMO' },
-        when: 'an interface',
-      },
-      {
-        tool: 'GetObjectVersionDiff',
-        args: {
-          object_type: 'interface',
-          content_uri_from: '<older content_uri from the list>',
-          content_uri_to: '<newer content_uri from the list>',
-        },
-        when: 'an interface',
-      },
-      {
-        tool: 'GetObjectVersions',
-        args: { object_type: 'program', object_name: 'ZDEMO' },
-        when: 'a report',
-      },
-      {
-        tool: 'GetObjectVersionDiff',
-        args: {
-          object_type: 'program',
-          content_uri_from: '<older content_uri from the list>',
-          content_uri_to: '<newer content_uri from the list>',
-        },
-        when: 'a report',
-      },
-      {
-        tool: 'GetObjectVersions',
-        args: { object_type: 'include', object_name: 'ZDEMO_F01' },
-        when: 'an include',
-        system: 'onprem',
-      },
-      {
-        tool: 'GetObjectVersionDiff',
-        args: {
-          object_type: 'include',
-          content_uri_from: '<older content_uri from the list>',
-          content_uri_to: '<newer content_uri from the list>',
-        },
-        when: 'an include',
-        system: 'onprem',
-      },
-      {
-        tool: 'GetObjectVersions',
-        args: {
-          object_type: 'function_module',
-          object_name: 'Z_DEMO',
-          function_group_name: 'ZDEMO',
-        },
-        when: 'a function module',
-      },
-      {
-        tool: 'GetObjectVersionDiff',
-        args: {
-          object_type: 'function_module',
-          content_uri_from: '<older content_uri from the list>',
-          content_uri_to: '<newer content_uri from the list>',
-        },
-        when: 'a function module',
-      },
-      {
-        tool: 'GetObjectVersions',
-        args: { object_type: 'ddl', object_name: 'ZI_DEMO' },
-        when: 'a CDS view',
-      },
-      {
-        tool: 'GetObjectVersionDiff',
-        args: {
-          object_type: 'ddl',
-          content_uri_from: '<older content_uri from the list>',
-          content_uri_to: '<newer content_uri from the list>',
-        },
-        when: 'a CDS view',
-      },
-      {
-        tool: 'GetObjectVersions',
-        args: { object_type: 'behavior_definition', object_name: 'ZI_DEMO' },
-        when: 'a behavior definition',
-      },
-      {
-        tool: 'GetObjectVersionDiff',
-        args: {
-          object_type: 'behavior_definition',
-          content_uri_from: '<older content_uri from the list>',
-          content_uri_to: '<newer content_uri from the list>',
-        },
-        when: 'a behavior definition',
-      },
-      {
-        tool: 'GetObjectVersions',
-        args: { object_type: 'table', object_name: 'ZDEMO_TAB' },
-        when: 'a table',
-      },
-      {
-        tool: 'GetObjectVersionDiff',
-        args: {
-          object_type: 'table',
-          content_uri_from: '<older content_uri from the list>',
-          content_uri_to: '<newer content_uri from the list>',
-        },
-        when: 'a table',
-      },
-      {
-        tool: 'GetObjectVersions',
-        args: { object_type: 'structure', object_name: 'ZDEMO_S' },
-        when: 'a structure',
-      },
-      {
-        tool: 'GetObjectVersionDiff',
-        args: {
-          object_type: 'structure',
-          content_uri_from: '<older content_uri from the list>',
-          content_uri_to: '<newer content_uri from the list>',
-        },
-        when: 'a structure',
-      },
-      {
-        tool: 'GetObjectVersionSource',
-        args: {
-          object_type: 'class',
-          content_uri: '<content_uri from the list>',
-        },
-        when: 'a class',
-      },
-      {
-        tool: 'GetObjectVersionSource',
-        args: {
-          object_type: 'interface',
-          content_uri: '<content_uri from the list>',
-        },
-        when: 'an interface',
-      },
-      {
-        tool: 'GetObjectVersionSource',
-        args: {
-          object_type: 'program',
-          content_uri: '<content_uri from the list>',
-        },
-        when: 'a report',
-      },
-      {
-        tool: 'GetObjectVersionSource',
-        args: {
-          object_type: 'include',
-          content_uri: '<content_uri from the list>',
-        },
-        when: 'an include',
-        system: 'onprem',
-      },
-      {
-        tool: 'GetObjectVersionSource',
-        args: {
-          object_type: 'function_module',
-          content_uri: '<content_uri from the list>',
-        },
-        when: 'a function module',
-      },
-      {
-        tool: 'GetObjectVersionSource',
-        args: {
-          object_type: 'ddl',
-          content_uri: '<content_uri from the list>',
-        },
-        when: 'a CDS view',
-      },
-      {
-        tool: 'GetObjectVersionSource',
-        args: {
-          object_type: 'behavior_definition',
-          content_uri: '<content_uri from the list>',
-        },
-        when: 'a behavior definition',
-      },
-      {
-        tool: 'GetObjectVersionSource',
-        args: {
-          object_type: 'table',
-          content_uri: '<content_uri from the list>',
-        },
-        when: 'a table',
-      },
-      {
-        tool: 'GetObjectVersionSource',
-        args: {
-          object_type: 'structure',
-          content_uri: '<content_uri from the list>',
-        },
-        when: 'a structure',
-      },
-      { tool: 'GetTransport', args: { transport_number: 'DEVK900001' } },
-      {
-        tool: 'ReadTransportObjects',
-        args: { transport_number: 'DEVK900001' },
-      },
-    ],
-    compact: [
-      {
-        tool: 'HandlerVersionHistory',
-        args: { action: 'list', object_type: 'class', object_name: 'ZCL_DEMO' },
-        when: 'a class',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'diff',
-          object_type: 'class',
-          content_uri_from: '<older content_uri from the list>',
-          content_uri_to: '<newer content_uri from the list>',
-        },
-        when: 'a class',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'list',
-          object_type: 'interface',
-          object_name: 'ZIF_DEMO',
-        },
-        when: 'an interface',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'diff',
-          object_type: 'interface',
-          content_uri_from: '<older content_uri from the list>',
-          content_uri_to: '<newer content_uri from the list>',
-        },
-        when: 'an interface',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: { action: 'list', object_type: 'program', object_name: 'ZDEMO' },
-        when: 'a report',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'diff',
-          object_type: 'program',
-          content_uri_from: '<older content_uri from the list>',
-          content_uri_to: '<newer content_uri from the list>',
-        },
-        when: 'a report',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'list',
-          object_type: 'include',
-          object_name: 'ZDEMO_F01',
-        },
-        when: 'an include',
-        system: 'onprem',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'diff',
-          object_type: 'include',
-          content_uri_from: '<older content_uri from the list>',
-          content_uri_to: '<newer content_uri from the list>',
-        },
-        when: 'an include',
-        system: 'onprem',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'list',
-          object_type: 'function_module',
-          object_name: 'Z_DEMO',
-          function_group_name: 'ZDEMO',
-        },
-        when: 'a function module',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'diff',
-          object_type: 'function_module',
-          content_uri_from: '<older content_uri from the list>',
-          content_uri_to: '<newer content_uri from the list>',
-        },
-        when: 'a function module',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: { action: 'list', object_type: 'ddl', object_name: 'ZI_DEMO' },
-        when: 'a CDS view',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'diff',
-          object_type: 'ddl',
-          content_uri_from: '<older content_uri from the list>',
-          content_uri_to: '<newer content_uri from the list>',
-        },
-        when: 'a CDS view',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'list',
-          object_type: 'behavior_definition',
-          object_name: 'ZI_DEMO',
-        },
-        when: 'a behavior definition',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'diff',
-          object_type: 'behavior_definition',
-          content_uri_from: '<older content_uri from the list>',
-          content_uri_to: '<newer content_uri from the list>',
-        },
-        when: 'a behavior definition',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'list',
-          object_type: 'table',
-          object_name: 'ZDEMO_TAB',
-        },
-        when: 'a table',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'diff',
-          object_type: 'table',
-          content_uri_from: '<older content_uri from the list>',
-          content_uri_to: '<newer content_uri from the list>',
-        },
-        when: 'a table',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'list',
-          object_type: 'structure',
-          object_name: 'ZDEMO_S',
-        },
-        when: 'a structure',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'diff',
-          object_type: 'structure',
-          content_uri_from: '<older content_uri from the list>',
-          content_uri_to: '<newer content_uri from the list>',
-        },
-        when: 'a structure',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'source',
-          object_type: 'class',
-          content_uri: '<content_uri from the list>',
-        },
-        when: 'a class',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'source',
-          object_type: 'interface',
-          content_uri: '<content_uri from the list>',
-        },
-        when: 'an interface',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'source',
-          object_type: 'program',
-          content_uri: '<content_uri from the list>',
-        },
-        when: 'a report',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'source',
-          object_type: 'include',
-          content_uri: '<content_uri from the list>',
-        },
-        when: 'an include',
-        system: 'onprem',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'source',
-          object_type: 'function_module',
-          content_uri: '<content_uri from the list>',
-        },
-        when: 'a function module',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'source',
-          object_type: 'ddl',
-          content_uri: '<content_uri from the list>',
-        },
-        when: 'a CDS view',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'source',
-          object_type: 'behavior_definition',
-          content_uri: '<content_uri from the list>',
-        },
-        when: 'a behavior definition',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'source',
-          object_type: 'table',
-          content_uri: '<content_uri from the list>',
-        },
-        when: 'a table',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'source',
-          object_type: 'structure',
-          content_uri: '<content_uri from the list>',
-        },
-        when: 'a structure',
-      },
-      {
-        tool: 'HandlerGet',
-        args: {
-          object_type: 'TRANSPORT',
-          transport_number: 'DEVK900001',
-          part: 'metadata',
-        },
-      },
-      {
-        tool: 'HandlerGet',
-        args: { object_type: 'TRANSPORT', transport_number: 'DEVK900001' },
-      },
-    ],
-  },
-  {
-    name: 'explain-service',
-    title: 'Explain a RAP application or OData service',
-    group: 'analysis',
-    task: 'Explain a RAP application or an OData service from its binding down: the exposed entities, the projections and the views behind them, the behavior, the code that implements it, and its URL.',
-    arguments: [
-      {
-        name: 'service',
-        description:
-          'The service binding, or the name of the application or business object.',
-        required: true,
-      },
-      {
-        name: 'question',
-        description: 'What you want to know about it in particular.',
-        required: false,
-      },
-    ],
-    core: [
-      {
-        tool: 'SearchObject',
-        args: { object_name: 'ZUI_DEMO*', object_type: BINDINGS },
-      },
-      {
-        tool: 'GetServiceBinding',
-        args: { service_binding_name: 'ZUI_DEMO_O4' },
-      },
-      {
-        tool: 'GetServiceBindingPreviewUrl',
-        args: { service_binding_name: 'ZUI_DEMO_O4' },
-      },
-      {
-        tool: 'GetServiceDefinition',
-        args: { service_definition_name: 'ZUI_DEMO' },
-      },
-      { tool: 'GetDdl', args: { ddl_name: 'ZC_DEMO' }, when: 'the projection' },
-      {
-        tool: 'GetDdl',
-        args: { ddl_name: 'ZI_DEMO' },
-        when: 'the view behind it',
-      },
-      {
-        tool: 'GetMetadataExtension',
-        args: { metadata_extension_name: 'ZC_DEMO' },
-      },
-      {
-        tool: 'GetBehaviorDefinition',
-        args: { behavior_definition_name: 'ZC_DEMO' },
-        when: 'the projection',
-      },
-      {
-        tool: 'GetBehaviorDefinition',
-        args: { behavior_definition_name: 'ZI_DEMO' },
-        when: 'the view behind it',
-      },
-      { tool: 'GetClass', args: { class_name: 'ZBP_I_DEMO' } },
-      { tool: 'GetLocalTypes', args: { class_name: 'ZBP_I_DEMO' } },
-      { tool: 'GetTable', args: { table_name: 'ZDEMO_TAB' } },
-    ],
-    compact: [
-      {
-        tool: 'HandlerSystem',
-        args: {
-          action: 'search_object',
-          object_name: 'ZUI_DEMO*',
-          object_type: BINDINGS,
-        },
-      },
-      {
-        tool: 'HandlerGet',
-        args: {
-          object_type: 'SERVICE_BINDING',
-          service_binding_name: 'ZUI_DEMO_O4',
-        },
-      },
-      {
-        tool: 'HandlerGet',
-        args: {
-          object_type: 'SERVICE_BINDING',
-          service_binding_name: 'ZUI_DEMO_O4',
-          part: 'urls',
-        },
-      },
-      {
-        tool: 'HandlerGet',
-        args: {
-          object_type: 'SERVICE_DEFINITION',
-          service_definition_name: 'ZUI_DEMO',
-        },
-      },
-      {
-        tool: 'HandlerGet',
-        args: { object_type: 'DDL', ddl_name: 'ZC_DEMO' },
-        when: 'the projection',
-      },
-      {
-        tool: 'HandlerGet',
-        args: { object_type: 'DDL', ddl_name: 'ZI_DEMO' },
-        when: 'the view behind it',
-      },
-      {
-        tool: 'HandlerGet',
-        args: {
-          object_type: 'METADATA_EXTENSION',
-          metadata_extension_name: 'ZC_DEMO',
-        },
-      },
-      {
-        tool: 'HandlerGet',
-        args: {
-          object_type: 'BEHAVIOR_DEFINITION',
-          behavior_definition_name: 'ZC_DEMO',
-        },
-        when: 'the projection',
-      },
-      {
-        tool: 'HandlerGet',
-        args: {
-          object_type: 'BEHAVIOR_DEFINITION',
-          behavior_definition_name: 'ZI_DEMO',
-        },
-        when: 'the view behind it',
-      },
-      {
-        tool: 'HandlerGet',
-        args: { object_type: 'CLASS', class_name: 'ZBP_I_DEMO' },
-      },
-      {
-        tool: 'HandlerGet',
-        args: { object_type: 'LOCAL_TYPES', class_name: 'ZBP_I_DEMO' },
-      },
-      {
-        tool: 'HandlerGet',
-        args: { object_type: 'TABLE', table_name: 'ZDEMO_TAB' },
       },
     ],
   },
@@ -3210,7 +2136,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
     name: 'package-overview',
     title: 'Overview of a package',
     group: 'analysis',
-    task: 'Describe a package: its subpackages and objects, its transactions, reports and services, the main tables and classes, who uses them, and which function modules, classes and tables of other packages its source names.',
+    task: 'Describe a package: its subpackages and objects, its transactions, reports and services, the main tables and classes and who uses them, and what of other packages the search of its source finds.',
     arguments: [
       {
         name: 'package',
@@ -3218,61 +2144,84 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         required: true,
       },
       {
-        name: 'question',
-        description: 'What you want to know about it in particular.',
+        name: 'purpose',
+        description:
+          'What you want to know, in your own words: what it is for, who uses its tables. Not given, the whole task is answered.',
         required: false,
       },
     ],
     core: [
       {
         tool: 'GetPackageTree',
-        args: { package_name: 'ZDEMO', include_descriptions: true },
+        args: {
+          package_name: 'ZDEMO',
+          include_descriptions: true,
+        },
       },
       {
         tool: 'GetObjectOutline',
-        args: { object_type: CLASS, object_name: 'ZCL_DEMO' },
+        args: {
+          object_type: CLASS,
+          object_name: 'ZCL_DEMO',
+        },
       },
-      { tool: 'GetProgram', args: { program_name: 'ZDEMO' } },
-      { tool: 'GetFunctionGroup', args: { function_group_name: 'ZDEMO' } },
-      { tool: 'GetTable', args: { table_name: 'ZDEMO_TAB' } },
-      { tool: 'GetDdl', args: { ddl_name: 'ZI_DEMO' } },
+      {
+        tool: 'GetProgram',
+        args: {
+          program_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'GetFunctionGroup',
+        args: {
+          function_group_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'GetTable',
+        args: {
+          table_name: 'ZDEMO_TAB',
+        },
+      },
+      {
+        tool: 'GetDdl',
+        args: {
+          ddl_name: 'ZI_DEMO',
+        },
+      },
       {
         tool: 'GetServiceBinding',
-        args: { service_binding_name: 'ZUI_DEMO_O4' },
+        args: {
+          service_binding_name: 'ZUI_DEMO_O4',
+        },
       },
       {
         tool: 'GetWhereUsed',
         args: {
           objects: [
-            { object_name: 'ZCL_DEMO', object_type: 'class' },
-            { object_name: 'ZDEMO_TAB', object_type: 'table' },
+            {
+              object_name: 'ZCL_DEMO',
+              object_type: 'class',
+            },
+            {
+              object_name: 'ZDEMO_TAB',
+              object_type: 'table',
+            },
           ],
         },
       },
       {
         tool: 'SearchSource',
-        args: { query: 'CALL FUNCTION', packages: ['ZDEMO'] },
-        when: 'what it uses',
-      },
-      {
-        tool: 'SearchSource',
-        args: { query: '=>', packages: ['ZDEMO'] },
-        when: 'what it uses',
-      },
-      {
-        tool: 'SearchSource',
-        args: { query: 'TYPE REF TO', packages: ['ZDEMO'] },
-        when: 'what it uses',
-      },
-      {
-        tool: 'SearchSource',
-        args: { query: ' FROM ', packages: ['ZDEMO'] },
-        when: 'what it uses',
+        args: {
+          query: 'CALL FUNCTION',
+          packages: ['ZDEMO'],
+        },
       },
       {
         tool: 'SearchObject',
-        args: { object_name: 'CL_OTHER' },
-        when: 'the package of a name it uses',
+        args: {
+          object_name: 'CL_OTHER',
+        },
       },
     ],
     compact: [
@@ -3286,11 +2235,18 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
       },
       {
         tool: 'HandlerGetPartial',
-        args: { object_type: 'CLASS', object_name: 'ZCL_DEMO', view: 'kinds' },
+        args: {
+          object_type: 'CLASS',
+          object_name: 'ZCL_DEMO',
+          view: 'kinds',
+        },
       },
       {
         tool: 'HandlerGet',
-        args: { object_type: 'PROGRAM', program_name: 'ZDEMO' },
+        args: {
+          object_type: 'PROGRAM',
+          program_name: 'ZDEMO',
+        },
       },
       {
         tool: 'HandlerGetPartial',
@@ -3302,9 +2258,18 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
       },
       {
         tool: 'HandlerGet',
-        args: { object_type: 'TABLE', table_name: 'ZDEMO_TAB' },
+        args: {
+          object_type: 'TABLE',
+          table_name: 'ZDEMO_TAB',
+        },
       },
-      { tool: 'HandlerGet', args: { object_type: 'DDL', ddl_name: 'ZI_DEMO' } },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'DDL',
+          ddl_name: 'ZI_DEMO',
+        },
+      },
       {
         tool: 'HandlerGet',
         args: {
@@ -3317,8 +2282,14 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         args: {
           action: 'where_used',
           objects: [
-            { object_name: 'ZCL_DEMO', object_type: 'class' },
-            { object_name: 'ZDEMO_TAB', object_type: 'table' },
+            {
+              object_name: 'ZCL_DEMO',
+              object_type: 'class',
+            },
+            {
+              object_name: 'ZDEMO_TAB',
+              object_type: 'table',
+            },
           ],
         },
       },
@@ -3329,31 +2300,13 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           query: 'CALL FUNCTION',
           packages: ['ZDEMO'],
         },
-        when: 'what it uses',
-      },
-      {
-        tool: 'HandlerSystem',
-        args: { action: 'search_source', query: '=>', packages: ['ZDEMO'] },
-        when: 'what it uses',
       },
       {
         tool: 'HandlerSystem',
         args: {
-          action: 'search_source',
-          query: 'TYPE REF TO',
-          packages: ['ZDEMO'],
+          action: 'search_object',
+          object_name: 'CL_OTHER',
         },
-        when: 'what it uses',
-      },
-      {
-        tool: 'HandlerSystem',
-        args: { action: 'search_source', query: ' FROM ', packages: ['ZDEMO'] },
-        when: 'what it uses',
-      },
-      {
-        tool: 'HandlerSystem',
-        args: { action: 'search_object', object_name: 'CL_OTHER' },
-        when: 'the package of a name it uses',
       },
     ],
   },
@@ -3361,7 +2314,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
     name: 'find-authorization-checks',
     title: 'Which authorizations the code checks',
     group: 'analysis',
-    task: 'List the authorization objects and values a transaction, a report, a class, a function module or a CDS view checks, with the line of each check and what happens when it fails. For a CDS view the access control is read that names it, whatever its own name.',
+    task: 'List the authorization objects and values a transaction, a report, a class, a function module or a CDS view checks, with the line of each check and what happens when it fails. A transaction leads to its program on premise where table data may be read; elsewhere name the program. The access control of a CDS view is found among the users of the view or in its package.',
     arguments: [
       {
         name: 'scope',
@@ -3378,8 +2331,9 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
     core: [
       {
         tool: 'GetTransaction',
-        args: { transaction_name: 'ZDEMO' },
-        when: 'a transaction',
+        args: {
+          transaction_name: 'ZDEMO',
+        },
       },
       {
         tool: 'GetSqlQuery',
@@ -3387,51 +2341,80 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           sql_query: "SELECT tcode, pgmna FROM tstc WHERE tcode = 'ZDEMO'",
           row_number: 1,
         },
-        when: 'a transaction',
+        when: 'a transaction, where table data may be read',
         system: 'onprem',
       },
       {
         tool: 'GetPackageTree',
-        args: { package_name: 'ZDEMO' },
-        when: 'a transaction',
+        args: {
+          package_name: 'ZDEMO',
+        },
       },
       {
         tool: 'SearchSource',
-        args: { query: 'AUTHORITY-CHECK', packages: ['ZDEMO'] },
+        args: {
+          query: 'AUTHORITY-CHECK',
+          packages: ['ZDEMO'],
+        },
       },
       {
         tool: 'GetIncludesList',
-        args: { object_name: 'ZDEMO', object_type: PROGRAM },
+        args: {
+          object_name: 'ZDEMO',
+          object_type: PROGRAM,
+        },
       },
-      { tool: 'GetInclude', args: { include_name: 'ZDEMO_F01' } },
+      {
+        tool: 'GetInclude',
+        args: {
+          include_name: 'ZDEMO_F01',
+        },
+      },
       {
         tool: 'GetObjectOutline',
-        args: { object_type: CLASS, object_name: 'ZCL_DEMO', view: 'parts' },
+        args: {
+          object_type: CLASS,
+          object_name: 'ZCL_DEMO',
+          view: 'parts',
+        },
       },
       {
         tool: 'GetSourcePart',
         args: {
           object_type: CLASS,
           object_name: 'ZCL_DEMO',
-          targets: [{ ref: '<ref from the outline>' }],
+          targets: [
+            {
+              ref: '<ref from the outline>',
+            },
+          ],
         },
       },
-      { tool: 'GetFunctionModule', args: { function_module_name: 'Z_DEMO' } },
-      { tool: 'GetDdl', args: { ddl_name: 'ZI_DEMO' }, when: 'a CDS view' },
       {
-        tool: 'GetWhereUsed',
-        args: { object_name: 'ZI_DEMO', object_type: 'view' },
-        when: 'a CDS view',
+        tool: 'GetFunctionModule',
+        args: {
+          function_module_name: 'Z_DEMO',
+        },
       },
       {
-        tool: 'GetPackageTree',
-        args: { package_name: 'ZDEMO' },
-        when: 'a CDS view',
+        tool: 'GetDdl',
+        args: {
+          ddl_name: 'ZI_DEMO',
+        },
+      },
+      {
+        tool: 'GetWhereUsed',
+        args: {
+          object_name: 'ZI_DEMO',
+          object_type: 'view',
+        },
       },
       {
         tool: 'GetObjectVersions',
-        args: { object_type: 'access_control', object_name: 'ZDEMO_ACCESS' },
-        when: 'a CDS view',
+        args: {
+          object_type: 'access_control',
+          object_name: 'ZDEMO_ACCESS',
+        },
       },
       {
         tool: 'GetObjectVersionSource',
@@ -3439,14 +2422,15 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           object_type: 'access_control',
           content_uri: '<content_uri from the list>',
         },
-        when: 'a CDS view',
       },
     ],
     compact: [
       {
         tool: 'HandlerRepository',
-        args: { action: 'transaction', transaction_name: 'ZDEMO' },
-        when: 'a transaction',
+        args: {
+          action: 'transaction',
+          transaction_name: 'ZDEMO',
+        },
       },
       {
         tool: 'HandlerGetData',
@@ -3454,13 +2438,15 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           sql_query: "SELECT tcode, pgmna FROM tstc WHERE tcode = 'ZDEMO'",
           max_rows: 1,
         },
-        when: 'a transaction',
+        when: 'a transaction, where table data may be read',
         system: 'onprem',
       },
       {
         tool: 'HandlerSystem',
-        args: { action: 'package_tree', package_name: 'ZDEMO' },
-        when: 'a transaction',
+        args: {
+          action: 'package_tree',
+          package_name: 'ZDEMO',
+        },
       },
       {
         tool: 'HandlerSystem',
@@ -3480,14 +2466,9 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
       },
       {
         tool: 'HandlerGet',
-        args: { object_type: 'INCLUDE', include_name: 'ZDEMO_F01' },
-      },
-      {
-        tool: 'HandlerGetPartial',
         args: {
-          object_type: 'CLASS',
-          object_name: 'ZCL_DEMO',
-          list: 'METHODS',
+          object_type: 'INCLUDE',
+          include_name: 'ZDEMO_F01',
         },
       },
       {
@@ -3495,8 +2476,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         args: {
           object_type: 'CLASS',
           object_name: 'ZCL_DEMO',
-          read: 'METHOD_BODY',
-          name: 'RUN',
+          list: 'METHODS',
         },
       },
       {
@@ -3508,8 +2488,10 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
       },
       {
         tool: 'HandlerGet',
-        args: { object_type: 'DDL', ddl_name: 'ZI_DEMO' },
-        when: 'a CDS view',
+        args: {
+          object_type: 'DDL',
+          ddl_name: 'ZI_DEMO',
+        },
       },
       {
         tool: 'HandlerSystem',
@@ -3518,12 +2500,6 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           object_name: 'ZI_DEMO',
           object_type: 'view',
         },
-        when: 'a CDS view',
-      },
-      {
-        tool: 'HandlerSystem',
-        args: { action: 'package_tree', package_name: 'ZDEMO' },
-        when: 'a CDS view',
       },
       {
         tool: 'HandlerVersionHistory',
@@ -3532,16 +2508,6 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           object_type: 'access_control',
           object_name: 'ZDEMO_ACCESS',
         },
-        when: 'a CDS view',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'source',
-          object_type: 'access_control',
-          content_uri: '<content_uri from the list>',
-        },
-        when: 'a CDS view',
       },
     ],
   },
@@ -3570,12 +2536,35 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
     core: [
       {
         tool: 'SearchObject',
-        args: { object_name: 'ZDEMO*', object_type: 'table' },
+        args: {
+          object_name: 'ZDEMO*',
+          object_type: 'table',
+        },
       },
-      { tool: 'GetDdicFields', args: { object_name: 'ZDEMO_TAB' } },
-      { tool: 'GetDataElement', args: { data_element_name: 'ZDEMO_DTEL' } },
-      { tool: 'GetDomain', args: { domain_name: 'ZDEMO_DOM' } },
-      { tool: 'GetDdl', args: { ddl_name: 'ZI_DEMO' }, when: 'a CDS view' },
+      {
+        tool: 'GetDdicFields',
+        args: {
+          object_name: 'ZDEMO_TAB',
+        },
+      },
+      {
+        tool: 'GetDataElement',
+        args: {
+          data_element_name: 'ZDEMO_DTEL',
+        },
+      },
+      {
+        tool: 'GetDomain',
+        args: {
+          domain_name: 'ZDEMO_DOM',
+        },
+      },
+      {
+        tool: 'GetDdl',
+        args: {
+          ddl_name: 'ZI_DEMO',
+        },
+      },
       {
         tool: 'GetSqlQuery',
         args: {
@@ -3583,26 +2572,6 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
             'SELECT status, COUNT( * ) AS cnt FROM zdemo_tab GROUP BY status',
           row_number: 100,
         },
-        when: 'a count',
-      },
-      {
-        tool: 'GetSqlQuery',
-        args: { sql_query: 'SELECT * FROM zdemo_tab', row_number: 10 },
-        when: 'a sample',
-      },
-      {
-        tool: 'GetSqlQuery',
-        args: { sql_query: 'SELECT * FROM zi_demo', row_number: 10 },
-        when: 'a CDS view',
-      },
-      {
-        tool: 'GetSqlQuery',
-        args: {
-          sql_query:
-            'SELECT a~id FROM zdemo_tab AS a LEFT OUTER JOIN zdemo_ref AS b ON b~id = a~ref_id WHERE b~id IS NULL',
-          row_number: 100,
-        },
-        when: 'rows compared',
       },
     ],
     compact: [
@@ -3616,20 +2585,32 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
       },
       {
         tool: 'HandlerGet',
-        args: { object_type: 'TABLE', table_name: 'ZDEMO_TAB', part: 'fields' },
+        args: {
+          object_type: 'TABLE',
+          table_name: 'ZDEMO_TAB',
+          part: 'fields',
+        },
       },
       {
         tool: 'HandlerGet',
-        args: { object_type: 'DATA_ELEMENT', data_element_name: 'ZDEMO_DTEL' },
+        args: {
+          object_type: 'DATA_ELEMENT',
+          data_element_name: 'ZDEMO_DTEL',
+        },
       },
       {
         tool: 'HandlerGet',
-        args: { object_type: 'DOMAIN', domain_name: 'ZDEMO_DOM' },
+        args: {
+          object_type: 'DOMAIN',
+          domain_name: 'ZDEMO_DOM',
+        },
       },
       {
         tool: 'HandlerGet',
-        args: { object_type: 'DDL', ddl_name: 'ZI_DEMO' },
-        when: 'a CDS view',
+        args: {
+          object_type: 'DDL',
+          ddl_name: 'ZI_DEMO',
+        },
       },
       {
         tool: 'HandlerGetData',
@@ -3638,26 +2619,6 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
             'SELECT status, COUNT( * ) AS cnt FROM zdemo_tab GROUP BY status',
           max_rows: 100,
         },
-        when: 'a count',
-      },
-      {
-        tool: 'HandlerGetData',
-        args: { sql_query: 'SELECT * FROM zdemo_tab', max_rows: 10 },
-        when: 'a sample',
-      },
-      {
-        tool: 'HandlerGetData',
-        args: { sql_query: 'SELECT * FROM zi_demo', max_rows: 10 },
-        when: 'a CDS view',
-      },
-      {
-        tool: 'HandlerGetData',
-        args: {
-          sql_query:
-            'SELECT a~id FROM zdemo_tab AS a LEFT OUTER JOIN zdemo_ref AS b ON b~id = a~ref_id WHERE b~id IS NULL',
-          max_rows: 100,
-        },
-        when: 'rows compared',
       },
     ],
   },

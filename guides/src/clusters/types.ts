@@ -38,4 +38,13 @@ export interface FamilyClusters {
    * profile.
    */
   readonly supportOnly: readonly string[];
+  /**
+   * The tools that start a run, with the tool that reads its result by the
+   * run id alone: a profile holds no value of the one without a value of
+   * the other.
+   */
+  readonly runs: readonly {
+    readonly starts: string;
+    readonly readBy: string;
+  }[];
 }

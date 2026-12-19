@@ -8,8 +8,10 @@
  */
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
+import { toolFields } from '@mcp-abap-adt/lib/embeddable';
 import { toolFamily } from '../../../scripts/lib/toolFamilies';
 import { registryOf } from '../../../src/__tests__/helpers/tinySets';
+import { toolProfileOf } from '../../../src/lib/access/toolProfile';
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
 import {
   argumentsRefusalOf,
@@ -19,9 +21,11 @@ import { COMPACT_CLUSTERS } from '../clusters/compact';
 import { CORE_CLUSTERS } from '../clusters/core';
 import type { FamilyClusters } from '../clusters/types';
 import {
+  checkCalls,
   checkClusters,
   checkWhole,
   type Family,
+  grantOf,
   makeProfile,
   makeProfiles,
   uncalledMembers,
@@ -102,6 +106,12 @@ function argumentFaults(
   });
 }
 
+/** A read of a table: what a compact profile that activates needs to read the run's result. */
+const READ_TABLE: UseCaseCall = {
+  tool: 'HandlerGet',
+  args: { object_type: 'TABLE', table_name: 'ZDEMO_TAB' },
+};
+
 /** What `run` fails with. */
 function failureOf(run: () => unknown): string {
   try {
@@ -135,10 +145,10 @@ describe('the committed profiles', () => {
 });
 
 describe('the shipped use cases', () => {
-  it('are the 14 of analysis, each with a name of its own and calls on both families', () => {
+  it('are the 10 of analysis, each with a name of its own and calls on both families', () => {
     assert.equal(
       SHIPPED_USE_CASES.filter(({ group }) => group === 'analysis').length,
-      14,
+      10,
     );
     assert.equal(
       new Set(SHIPPED_USE_CASES.map(({ name }) => name)).size,
@@ -150,9 +160,11 @@ describe('the shipped use cases', () => {
   });
 
   for (const { name } of FAMILIES) {
-    for (const transport of ['stdio', 'http'] as const) {
-      it(`${name}, ${transport}: every call's arguments pass its tool's registered schema on each kind of system it is for`, () => {
-        const set = TOOL_SETS[name];
+    for (const [served, transport] of [name, `${name}-ro`].flatMap((set) =>
+      (['stdio', 'http'] as const).map((each) => [set, each] as const),
+    )) {
+      it(`${served}, ${transport}: every call's arguments pass its tool's registered schema on each kind of system it is for`, () => {
+        const set = TOOL_SETS[served];
         assert.ok(set);
         const definitions = new Map<string, ToolDefinition>();
         for (const group of registryOf(set, transport, {
@@ -163,7 +175,10 @@ describe('the shipped use cases', () => {
           }
         }
         assert.deepEqual(
-          SHIPPED_USE_CASES.flatMap((useCase) =>
+          SHIPPED_USE_CASES.filter(
+            // The set ro serves the reads, and analysis is made of them.
+            ({ group }) => served === name || group === 'analysis',
+          ).flatMap((useCase) =>
             useCase[name].flatMap((call) =>
               argumentFaults(useCase, call, definitions.get(call.tool)),
             ),
@@ -220,55 +235,17 @@ describe('the shipped use cases', () => {
     }
   });
 
-  it('read the two versions, the draft, the check and the users of each kind they review', () => {
-    const review = SHIPPED_USE_CASES.find(
-      ({ name }) => name === 'review-change',
-    );
-    assert.ok(review);
-    for (const name of ['core', 'compact'] as const) {
-      const kinds = new Map<string, UseCaseCall[]>();
-      for (const call of review[name]) {
-        if (call.when === undefined) continue;
-        kinds.set(call.when, [...(kinds.get(call.when) ?? []), call]);
-      }
-      assert.deepEqual(
-        [...kinds.keys()].sort(),
-        [
-          'a CDS view',
-          'a behavior definition',
-          'a class',
-          'a function module',
-          'a program',
-          'a structure',
-          'a table',
-          'an interface',
-        ].sort(),
-      );
-      for (const [kind, calls] of kinds) {
-        assert.equal(calls.length, 5, `${name}: ${kind}`);
-        assert.deepEqual(
-          calls.map(({ args }) => args.version).filter(Boolean),
-          ['active', 'inactive', 'inactive'],
-          `${name}: ${kind}`,
+  it('call a tool once, and again on compact only with a value of its own', () => {
+    for (const { name: family, family: tools } of FAMILIES) {
+      for (const useCase of SHIPPED_USE_CASES) {
+        const grants = useCase[family].map((call) =>
+          grantOf(tools, useCase, call),
         );
-      }
-    }
-  });
-
-  it('compare versions of one kind with addresses of that kind', () => {
-    for (const useCase of SHIPPED_USE_CASES) {
-      for (const name of ['core', 'compact'] as const) {
-        const kinds = (matches: (call: UseCaseCall) => boolean) =>
-          useCase[name].filter(matches).map(({ args }) => args.object_type);
-        const listed = kinds(
-          ({ tool, args }) =>
-            tool === 'GetObjectVersions' || args.action === 'list',
+        assert.equal(
+          new Set(grants).size,
+          grants.length,
+          `${family}: ${useCase.name}`,
         );
-        const compared = kinds(
-          ({ tool, args }) =>
-            tool === 'GetObjectVersionDiff' || args.action === 'diff',
-        );
-        if (compared.length > 0) assert.deepEqual(compared, listed);
       }
     }
   });
@@ -423,10 +400,12 @@ describe('a cluster on each launch', () => {
           tool: 'HandlerUpdate',
           args: { object_type: 'TABLE_SETTINGS', table_name: 'ZDEMO_TAB' },
         },
+        READ_TABLE,
       ]),
       [
         'HandlerActivate.TABLE',
         'HandlerCheckRun.TABLE',
+        'HandlerGet.TABLE',
         'HandlerLock.TABLE',
         'HandlerLock.TABLE_SETTINGS',
         'HandlerUpdate.TABLE',
@@ -436,7 +415,53 @@ describe('a cluster on each launch', () => {
   });
 });
 
+describe('a legacy system', () => {
+  for (const { name, family } of FAMILIES) {
+    it(`${name}: is a launch, serving fewer tools, and a call missing there is no fault`, () => {
+      const legacy = family.launches.filter(
+        ({ systemType }) => systemType === 'legacy',
+      );
+      assert.equal(legacy.length, 4);
+      const read = name === 'core' ? 'GetClass' : 'HandlerGet.CLASS';
+      assert.ok(legacy.every(({ members }) => !members.has(read)));
+      checkCalls(family, SHIPPED_USE_CASES);
+    });
+
+    it(`${name}: a cluster served in part there is refused`, () => {
+      const cluster = { name: 'half', members: ['ReadResource'] };
+      const read = name === 'core' ? 'GetClass' : 'HandlerGet.CLASS';
+      assert.equal(
+        failureOf(() =>
+          checkWhole(
+            family,
+            {
+              clusters: [{ ...cluster, members: ['ReadResource', read] }],
+              alone: [],
+              supportOnly: [],
+              runs: [],
+            },
+            'analysis',
+            ['ReadResource', read],
+          ),
+        ),
+        `the profile analysis holds a part of the cluster half of ${name} on legacy stdio rw, legacy http rw, legacy stdio ro, legacy http ro; missing: ${read}`,
+      );
+    });
+  }
+});
+
 describe('a call on each launch', () => {
+  it('of analysis is asked under the set ro too', () => {
+    const activate: UseCaseCall = { tool: 'ActivateClass', args: {} };
+    assert.equal(
+      failureOf(() =>
+        checkCalls(CORE.family, [useCaseOf('analysis', 'core', [activate])]),
+      ),
+      'the use case a-test-goal calls ActivateClass, which is not served on onprem stdio ro, cloud stdio ro, onprem http ro, cloud http ro',
+    );
+    checkCalls(CORE.family, [useCaseOf('development', 'core', [activate])]);
+  });
+
   it('is refused where a kind of system does not serve it and it does not say so', () => {
     const lock: UseCaseCall = {
       tool: 'HandlerLock',
@@ -444,13 +469,71 @@ describe('a call on each launch', () => {
     };
     const made = (call: UseCaseCall) => () =>
       makeProfiles(COMPACT.family, COMPACT.clusters, [
-        useCaseOf('development', 'compact', [call]),
+        useCaseOf('development', 'compact', [call, READ_TABLE]),
       ]);
     assert.equal(
       failureOf(made(lock)),
       'the use case a-test-goal calls HandlerLock.PROGRAM, which is not served on cloud stdio rw, cloud http rw',
     );
     assert.ok(made({ ...lock, system: 'onprem' })());
+  });
+});
+
+describe('a compact call that names no value of its tool', () => {
+  const RESULT: UseCaseCall = {
+    tool: 'HandlerGet',
+    args: { part: 'activation_results', run_id: 'RUN1' },
+  };
+  const LIST: UseCaseCall = {
+    tool: 'HandlerActivate',
+    args: { objects: [{ name: 'ZDEMO_TAB', type: 'TABL/DT' }] },
+  };
+  const UPDATE: UseCaseCall = {
+    tool: 'HandlerUpdate',
+    args: { object_type: 'TABLE', table_name: 'ZDEMO_TAB' },
+  };
+
+  it('is accepted, and grants nothing beside the values the profile holds', () => {
+    assert.deepEqual(
+      madeOf(COMPACT, 'development', [UPDATE, READ_TABLE, LIST, RESULT]),
+      madeOf(COMPACT, 'development', [UPDATE, READ_TABLE]),
+    );
+    checkCalls(COMPACT.family, [
+      useCaseOf('development', 'compact', [LIST, RESULT]),
+    ]);
+  });
+
+  it('is refused where the profile holds no value of the tool', () => {
+    assert.equal(
+      failureOf(() => madeOf(COMPACT, 'development', [RESULT])),
+      'the use case a-test-goal calls HandlerGet with no value, and development holds no value of it',
+    );
+  });
+
+  it('an activation without the tool that reads its result is refused', () => {
+    assert.equal(
+      failureOf(() => madeOf(COMPACT, 'development', [UPDATE])),
+      'the profile development holds HandlerActivate and no value of HandlerGet, which reads its result',
+    );
+  });
+
+  it('a server serves both under a profile that holds a value of the tool', async () => {
+    const compact = TOOL_SETS.compact;
+    assert.ok(compact);
+    const view = await viewOf(compact, {
+      profile: toolProfileOf(
+        'mine',
+        { allow: ['HandlerGet.TABLE', 'HandlerActivate.TABLE'] },
+        'a test',
+      ),
+    });
+    for (const [tool, field] of [
+      ['HandlerGet', 'part'],
+      ['HandlerActivate', 'objects'],
+    ] as const) {
+      const listed = view.modelTools.get(tool);
+      assert.ok(listed && toolFields(listed).has(field), tool);
+    }
   });
 });
 
@@ -475,6 +558,22 @@ describe('interfering with a running program', () => {
           `the use case a-test-goal calls ${supportOnly[index]}, which development does not grant: to interfere with a running program belongs to support`,
         );
       }
+    });
+
+    it(`${of.name}: a script of development or analysis does not do it either`, () => {
+      const [call] = CALLS[of.name];
+      const [member] = of.clusters.supportOnly;
+      assert.ok(call && member);
+      for (const group of ['development', 'analysis'] as const) {
+        assert.equal(
+          failureOf(() => madeOf(of, group, [{ ...call, inScript: true }])),
+          `the use case a-test-goal calls ${member} in a script, which ${group} does not do: to interfere with a running program belongs to support`,
+        );
+      }
+      assert.deepEqual(
+        madeOf(of, 'support', [{ ...call, inScript: true }]),
+        [],
+      );
     });
 
     it(`${of.name}: no cluster brings it to development`, () => {
@@ -528,6 +627,7 @@ describe('making a profile', () => {
           tool: 'HandlerUpdate',
           args: { object_type: 'DDL', ddl_name: 'ZI_DEMO' },
         },
+        READ_TABLE,
         {
           tool: 'HandlerSystem',
           args: { action: 'search_object', object_name: 'Z*' },
@@ -536,6 +636,7 @@ describe('making a profile', () => {
       [
         'HandlerActivate.DDL',
         'HandlerCheckRun.DDL',
+        'HandlerGet.TABLE',
         'HandlerLock.DDL',
         'HandlerSystem.search_object',
         'HandlerUpdate.DDL',
@@ -618,7 +719,7 @@ describe('making a profile', () => {
       failureOf(() =>
         checkWhole(CORE.family, CORE.clusters, 'analysis', ['RunATC']),
       ),
-      'the profile analysis holds a part of the cluster run-atc of core on every launch; missing: GetATCRunStatus, GetATCFindings',
+      'the profile analysis holds a part of the cluster run-atc of core on onprem stdio rw, cloud stdio rw, onprem http rw, cloud http rw, onprem stdio ro, cloud stdio ro, onprem http ro, cloud http ro; missing: GetATCRunStatus, GetATCFindings',
     );
     // A lock without its write is no writing part of analysis to leave out.
     checkWhole(COMPACT.family, COMPACT.clusters, 'analysis', [
@@ -676,14 +777,14 @@ describe('making a profile', () => {
       );
     }
     for (const [args, words] of [
-      [{ object_type: 'NOTHING' }, '"NOTHING"'],
+      [{ action: 'nothing' }, '"nothing"'],
       [{}, 'missing'],
     ] as const) {
       assert.equal(
         failureOf(() =>
-          madeOf(COMPACT, 'analysis', [{ tool: 'HandlerGet', args }]),
+          madeOf(COMPACT, 'analysis', [{ tool: 'HandlerSystem', args }]),
         ),
-        `the use case a-test-goal calls HandlerGet with object_type ${words}, which compact has not`,
+        `the use case a-test-goal calls HandlerSystem with action ${words}, which compact has not`,
       );
     }
   });

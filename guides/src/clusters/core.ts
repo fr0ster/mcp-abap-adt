@@ -22,6 +22,7 @@ export const CORE_CLUSTERS: FamilyClusters = {
       name: 'change-program',
       members: ['UpdateProgram', 'CheckProgram'],
       writes: ['UpdateProgram'],
+      onprem: ['UpdateProgram'],
     },
     {
       name: 'change-function-module',
@@ -447,4 +448,5 @@ export const CORE_CLUSTERS: FamilyClusters = {
     'WriteScript',
   ],
   supportOnly: ['DebugSetVariable', 'DebugTerminate'],
+  runs: [],
 };

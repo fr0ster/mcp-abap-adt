@@ -19,6 +19,7 @@ import {
   toolFields,
 } from '@mcp-abap-adt/lib/embeddable';
 import type { FamilyClusters, ToolCluster } from './clusters/types.js';
+import { toolName } from './profileGrants.js';
 import type { ProfileTools } from './profiles.js';
 import {
   type SystemKind,
@@ -41,7 +42,8 @@ export interface FamilyTool {
 export interface Launch {
   readonly set: 'rw' | 'ro';
   readonly transport: 'stdio' | 'http';
-  readonly systemType: SystemKind;
+  /** A use case is written for the two kinds; a legacy system serves fewer tools, and a profile there drops the rest. */
+  readonly systemType: SystemKind | 'legacy';
   /** The members served, as a grant names them. */
   readonly members: ReadonlySet<string>;
 }
@@ -281,7 +283,17 @@ export function checkClusters(
   refuseFaults(faults);
 }
 
-/** What `call` is granted as; fails for a tool or a value the family has not. */
+/**
+ * The tools a call may name no value of: an activation's result is read by
+ * its run id, a list is activated by the ADT codes of its objects. A profile
+ * that holds a value of the tool serves the call.
+ */
+const SERVED_UNNAMED: readonly string[] = ['HandlerGet', 'HandlerActivate'];
+
+/**
+ * What `call` is granted as, the bare tool where it names no value and the
+ * tool serves that; fails for a tool or a value the family has not.
+ */
 export function grantOf(
   family: ToolFamily,
   useCase: UseCase,
@@ -295,6 +307,9 @@ export function grantOf(
   }
   if (tool.field === undefined) return call.tool;
   const value = call.args[tool.field];
+  if (value === undefined && SERVED_UNNAMED.includes(call.tool)) {
+    return call.tool;
+  }
   if (typeof value !== 'string' || !tool.values.includes(value)) {
     throw new Error(
       `the use case ${useCase.name} calls ${call.tool} with ${tool.field} ${JSON.stringify(value) ?? 'missing'}, which ${family.name} has not`,
@@ -303,10 +318,18 @@ export function grantOf(
   return `${call.tool}.${value}`;
 }
 
+/** Whether `members` hold `grant`, any value of a bare tool. */
+function holds(members: ReadonlySet<string>, grant: string): boolean {
+  return (
+    members.has(grant) ||
+    [...members].some((member) => toolName(member) === grant)
+  );
+}
+
 /**
  * Checks that every server serves what the use cases call: a call without
- * `system` on every launch of the whole set, one with it on that kind of
- * system.
+ * `system` on both kinds of system, one with it on that kind. The whole set
+ * is asked, and for `analysis`, which only reads, the set `ro` too.
  */
 export function checkCalls(
   family: ToolFamily,
@@ -318,9 +341,10 @@ export function checkCalls(
       const member = grantOf(family, useCase, call);
       const without = family.launches.filter(
         ({ set, systemType, members }) =>
-          set === 'rw' &&
+          (set === 'rw' || useCase.group === 'analysis') &&
+          systemType !== 'legacy' &&
           (call.system === undefined || call.system === systemType) &&
-          !members.has(member),
+          !holds(members, member),
       );
       if (without.length > 0) {
         faults.push(
@@ -340,6 +364,9 @@ function leftOut(
   return profile === 'development' ? [] : (cluster.writes ?? []);
 }
 
+/** Why a tool of `supportOnly` is no other profile's. */
+const INTERFERES = 'to interfere with a running program belongs to support';
+
 /** Why `profile` does not grant `member`; `undefined` where it may. */
 function refusalOf(
   family: ToolFamily,
@@ -355,9 +382,7 @@ function refusalOf(
         ? undefined
         : 'it changes no development object';
     case 'development':
-      return clusters.supportOnly.includes(member)
-        ? 'to interfere with a running program belongs to support'
-        : undefined;
+      return clusters.supportOnly.includes(member) ? INTERFERES : undefined;
   }
 }
 
@@ -399,11 +424,23 @@ export function makeProfile(
   const own = useCases.filter((useCase) => useCase.group === profile);
   if (own.length === 0) return undefined;
   const grants = new Set<string>();
+  const unnamed = new Map<string, string>();
   for (const useCase of own) {
     for (const call of useCase[family.name]) {
       const called = grantOf(family, useCase, call);
-      if (call.inScript === true) continue;
       const says = `the use case ${useCase.name} calls ${called}`;
+      if (call.inScript === true) {
+        if (profile !== 'support' && clusters.supportOnly.includes(called)) {
+          throw new Error(
+            `${says} in a script, which ${profile} does not do: ${INTERFERES}`,
+          );
+        }
+        continue;
+      }
+      if (family.tools.get(called)?.field !== undefined) {
+        unnamed.set(called, says);
+        continue;
+      }
       const refused = refusalOf(family, clusters, profile, called);
       if (refused !== undefined) {
         throw new Error(`${says}, which ${profile} does not grant: ${refused}`);
@@ -422,6 +459,20 @@ export function makeProfile(
         }
         grants.add(member);
       }
+    }
+  }
+  for (const [tool, says] of unnamed) {
+    if (!holds(grants, tool)) {
+      throw new Error(
+        `${says} with no value, and ${profile} holds no value of it`,
+      );
+    }
+  }
+  for (const { starts, readBy } of clusters.runs) {
+    if (holds(grants, starts) && !holds(grants, readBy)) {
+      throw new Error(
+        `the profile ${profile} holds ${starts} and no value of ${readBy}, which reads its result`,
+      );
     }
   }
   const sorted = [...grants].sort();

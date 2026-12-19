@@ -1,7 +1,7 @@
 # @mcp-abap-adt/compact
 
-The compact MCP server over **stdio** — the command that serves all 31, the four debugger tools, the
-leftover sessions, background runs and batch mode (`HandlerBatch`). The 18 that change nothing alone are
+The compact MCP server over **stdio** — the command that serves the compact tools, the four debugger tools, the
+leftover sessions, background runs and batch mode (`HandlerBatch`). The read-only tools are also served by
 [`@mcp-abap-adt/compact-ro`](https://www.npmjs.com/package/@mcp-abap-adt/compact-ro)
 (`mcp-abap-adt-compact-ro`): the binary fixes the tool set (19.0.0), there is no `--exposition`.
 Streamable HTTP is [`@mcp-abap-adt/compact-http`](https://www.npmjs.com/package/@mcp-abap-adt/compact-http)
@@ -12,7 +12,7 @@ Streamable HTTP is [`@mcp-abap-adt/compact-http`](https://www.npmjs.com/package/
 A different decomposition of the same ABAP ADT surface: the **operation** is the
 tool and the object moves into the arguments. Where the object-oriented surface has
 `CreateClass`, `CreateDomain`, `CreateDdl` and so on, compact has one
-`HandlerCreate` with `object_type`. Twenty-eight tool schemas instead of hundreds.
+`HandlerCreate` with `object_type`. A compact set of tool schemas.
 Each `object_type` enum, and each tool's description, is the declared system type's: its
 members are those the system type's ADT type table serves (22.0.0) — on cloud the writes offer
 no `PROGRAM` and no `INCLUDE` — and a member outside them is refused naming the list, before
@@ -23,6 +23,8 @@ for example.
 It exists for a host that **cannot build a retrieval pipeline of its own** — a small
 context, no tool-RAG, no way to select tools per request — and must still drive ABAP
 through MCP reliably. A consumer that does select per request has no use for it and should take `@mcp-abap-adt/lib` instead.
+
+Use `HandlerRepository` for repository trees, recursive includes, DDIC structure and type lookup, inactive objects, transactions and ADT types. Use `HandlerVersionHistory` for historical version lists, content and diffs. See [Compact repository reads](../docs/user-guide/COMPACT_REPOSITORY_READS.md).
 
 **The low set's analogue.** The low set left the full binaries in 19.0.0; its single-step operations are compact's: `HandlerCreate` (the create request alone — no validation, lock, write, check or activation; the object is created inactive with what the create carries; its schema lists only what the create sends; `UNIT_TEST` and `CDS_UNIT_TEST`, whose create is a chain, are refused — the full set serves `CreateUnitTest` and `CreateCdsUnitTest`), `HandlerLock`, `HandlerUpdate` with the `lock_handle` it answered (one request: the write alone, under your lock; `lock_handle` is required; for PACKAGE, DOMAIN, DATA_ELEMENT, FUNCTION_GROUP and TABLE_TYPE, and for INCLUDE with `part: 'metadata'`, `source_code` is the whole metadata document, sent as given — read it with `HandlerGet` part `metadata`, change it, pass all of it back; `part` is taken by INCLUDE alone, `source` when absent; for SERVICE_BINDING the write is its publication request), `HandlerLock` `action: unlock`, `HandlerDeletionCheck` (the one deletion check, SAP's verdict as it came), `HandlerDelete` (one request: the deletion request alone, with no lock held on the object; a class include and `UNIT_TEST` are written empty by one `PUT` under your class lock's `lock_handle`), `HandlerCheckRun`, `HandlerValidate`, `HandlerActivate` (one request: one object of a type the per-object activation maps answers its verdict; every other call starts an activation run and answers `{ run_id }`; on a system whose discovery offers no activation runs (SAP_BASIS 751, 7.40) that call answers SAP's refusal, and a group activation there is `ActivateObjects` of the full set or `ActivateObjectLow` of the low handlers group), and `HandlerGet` — one request per part: `source` the source alone, `metadata` the metadata document alone (PACKAGE, DOMAIN, DATA_ELEMENT, FUNCTION_GROUP and TABLE_TYPE have only `metadata`; a function module is named `GROUP|MODULE` or with `function_group_name`), and `object_structure` / `node_structure` / `virtual_folders` (a package's blank node structure is the empty listing with `blank`: an empty package, or no package of that name), and `activation_status` / `activation_results` (an activation run by its `run_id`: its status, then its messages — asking again until the status settles is yours), and `object_type` `UNIT_TEST` / `CDS_UNIT_TEST` (a unit-test run's result by its `run_id`, one request, as `HandlerUnitTestResult` / `HandlerCdsUnitTestResult` read it; the status is `HandlerUnitTestStatus` / `HandlerCdsUnitTestStatus`, asked until it says `FINISHED`). `HandlerDumpList` reads one page per call (`top` 1 to 100, `to`): its `next_to` is the `to` of SAP's next link, and following it is yours; that page starts at the boundary second, inclusive, so match entries by `dump_id`. **Keeping a lock from `HandlerLock` short is your job:** the server releases nothing on its own clock — unlock as soon as the write is done. A session may hold locks of several objects at once, and every other call runs meanwhile; a second lock of the same object is SAP's to refuse, and its refusal reaches you as it is. The tool-by-tool table: [MIGRATION-19.0](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/MIGRATION-19.0.md#the-low-set-leaves-the-full-binaries).
 
@@ -76,11 +78,11 @@ smaller install, and it is not a sandbox — code that deliberately reaches into
 
 ```bash
 npm install -g @mcp-abap-adt/compact
-mcp-abap-adt-compact --system-type=<onprem|cloud> # stdio: all 31, the debugger tools, leftover sessions, background runs
+mcp-abap-adt-compact --system-type=<onprem|cloud> # stdio: all 33, the debugger tools, leftover sessions, background runs
 mcp-abap-adt-compact --version
 
 npm install -g @mcp-abap-adt/compact-ro
-mcp-abap-adt-compact-ro --system-type=<onprem|cloud> # the 18 that change nothing, the leftover-session list
+mcp-abap-adt-compact-ro --system-type=<onprem|cloud> # read-only tools and the leftover-session list
 ```
 
 For partial source reads, `HandlerGetPartial` summarizes the object, browses
@@ -89,12 +91,12 @@ its elements, and retrieves selected code. See [Source Parts](../docs/user-guide
 the lock `HandlerLock` took (`FUNCTION_INCLUDE` for a function group's include).
 See [Changing a part](../docs/user-guide/SOURCE_PARTS.md#compact-handlerupdatepartial).
 
-**The binary fixes the tool set.** `mcp-abap-adt-compact` serves all 31 tools (every access, which
+**The binary fixes the tool set.** `mcp-abap-adt-compact` serves the compact tools (every access, which
 is what a local server gives), the four debugger tools, the debugger batch (`HandlerDebugBatch`),
-the leftover-session list and logoff, the background-run tools and `HandlerBatch` — 41; `HandlerGetData`, one of the 31, only with `--enable-data-tools` (42). `mcp-abap-adt-compact-ro` serves the 18 tools that change nothing — the reads, searches,
+the leftover-session list and logoff, the background-run tools and `HandlerBatch`. `mcp-abap-adt-compact-ro` serves the read-only tools — the reads, searches,
 where-used, checks and validations, the unit-test status and result reads, the profiler list and
 view, the dump list and view, the service-binding type list, the abapGit reads (`HandlerAbapGitGet`) — with the background-run tools, `HandlerBatch` and the
-leftover-session list — 22, `HandlerGetData` (one of the 18) only with `--enable-data-tools` (23); its tool list is exactly these, so a client calls only them. `--exposition`
+leftover-session list. `HandlerGetData` requires `--enable-data-tools`. `--exposition`
 (`ro`, `rw`, `debug`, any word) and a config file's `exposition` stop the start with a sentence
 naming the binary to install instead, e.g. *--exposition is gone (19.0.0): the binary fixes its tool
 set, so remove it; the compact tools that change nothing are served by `mcp-abap-adt-compact-ro`

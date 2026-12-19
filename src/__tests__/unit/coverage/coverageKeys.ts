@@ -126,7 +126,9 @@ export function keyOf(tool: string, args: ToolArgs): CoverageKey {
       ? declaredDimensions(tool).filter((dimension) => dimension !== 'action')
       : tool === 'FindTool'
         ? []
-        : declaredDimensions(tool);
+        : tool === 'HandlerRepository' || tool === 'HandlerVersionHistory'
+          ? (['action'] as const)
+          : declaredDimensions(tool);
   return keyFrom(tool, dimensions, (dimension) => {
     const value = args[dimension];
     return typeof value === 'string' ? value : undefined;
@@ -201,6 +203,13 @@ const TABLES: Readonly<
   >
 > = {
   HandlerGet: handlerGetKeys,
+  // These tools route by action; the version kind is part of the address.
+  HandlerRepository: (_variant, enums) =>
+    (enums.get('action') ?? []).map((action) => `HandlerRepository#${action}`),
+  HandlerVersionHistory: (_variant, enums) =>
+    (enums.get('action') ?? []).map(
+      (action) => `HandlerVersionHistory#${action}`,
+    ),
   HandlerUpdate: (_variant, enums) => handlerUpdateKeys(enums),
   // HandlerLock's two actions, lock and unlock, share one key per type.
   HandlerLock: (_variant, enums) =>

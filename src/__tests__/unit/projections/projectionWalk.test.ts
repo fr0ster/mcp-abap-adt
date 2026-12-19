@@ -56,6 +56,7 @@ import {
   TOOL_DEFINITION as HandlerValidate,
   handleHandlerValidate,
 } from '../../../../compact-readonly-entries/src/handlers/handleHandlerValidate';
+import { handleHandlerVersionHistory } from '../../../../compact-readonly-entries/src/handlers/handleHandlerVersionHistory';
 import { handleActivateObjects } from '../../../handlers/common/high/handleActivateObjects';
 import { handleGetObjectVersionDiff } from '../../../handlers/common/readonly/handleGetObjectVersionDiff';
 import { handleGetObjectVersionSource } from '../../../handlers/common/readonly/handleGetObjectVersionSource';
@@ -383,7 +384,17 @@ const versionContent = (kind: string, variant: ProjectionVariant) => {
     ([name]) => name === kind,
   );
   if (route === undefined) throw new Error(`${kind} has no route`);
-  return `${collectionOfApi(variant, route[1].api)}/zobj_a/source/main/versions/00001/content`;
+  const collection = collectionOfApi(variant, route[1].api);
+  const parent =
+    kind === 'function_module'
+      ? '/zgroup/fmodules'
+      : kind === 'enhancement'
+        ? '/enhoxhh'
+        : '';
+  const source = ['access_control', 'service_binding'].includes(kind)
+    ? ''
+    : '/source/main';
+  return `${collection}${parent}/zobj_a${source}/versions/20260101000000/00001/content`;
 };
 
 const codeRoutes = (codes: readonly string[]) =>
@@ -591,6 +602,19 @@ const WALKS: Readonly<Record<string, Walk>> = {
         objects: [{ object_type: value, object_name: 'ZOBJ_A' }],
       }),
     routes: routesOf(INCLUDES_PARENT_ROUTES),
+  }),
+  'HandlerVersionHistory.object_type': walk({
+    values: VERSIONED_KINDS,
+    send: (context, value) =>
+      handleHandlerVersionHistory(context, {
+        action: 'list',
+        object_type: value,
+        object_name: 'ZOBJ_A',
+        ...(value === 'function_module'
+          ? { function_group_name: 'ZFG_A' }
+          : {}),
+      }),
+    routes: routesOf(VERSIONED_ROUTES),
   }),
   'GetObjectVersions.object_type': walk({
     values: VERSIONED_KINDS,

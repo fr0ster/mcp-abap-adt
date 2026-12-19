@@ -261,6 +261,8 @@ export const ADMITTED: ReadonlySet<string> = new Set([
   'HandlerServiceBindingListTypes',
   'HandlerServiceBindingValidate',
   'HandlerSystem',
+  'HandlerRepository',
+  'HandlerVersionHistory',
   'HandlerTransportCreate',
   'HandlerTransportMoveObjects',
   'HandlerTransportSortAndCompress',

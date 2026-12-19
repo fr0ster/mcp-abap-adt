@@ -81,12 +81,12 @@
       {
         "name": "GetObjectVersionSource",
         "description": "[read-only] Reads an older version of the source code of an ABAP class (CLAS), program (PROG), function module (FUGR), CDS view (DDLS), enhancement or other versioned object from its version history. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "schema": "189d89ba8de3b018cca4ee075b16226a003ee13a09f8c43517268a98948e0571"
+        "schema": "798db939e34154065c9d42f7bb26e09004a7fd2a4bddaf4113f402f145278272"
       },
       {
         "name": "GetObjectVersionDiff",
         "description": "[read-only] Reads two versions of a class (CLAS), program (PROG), CDS view (DDLS) or other source object from its version history and compares them. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "schema": "5b62c99edd5fa9f7db7acd92f9353c945915df91f9745bf86ae0d65a081e3827"
+        "schema": "4748ae4f4107479e59841941e5b8110cd9ea6a5ac7f3142cd7ea8ab95f00c0f7"
       },
       {
         "name": "ListFunctionGroupIncludes",
@@ -1847,6 +1847,16 @@
         "schema": "e68f4872582baaaad30e726c9ed5eb5e207e2077f3d8c146eac3eb32c85493cc"
       },
       {
+        "name": "HandlerRepository",
+        "description": "[read-only] Reads the system’s inactive objects, transaction code properties, ADT types, known repository objects, nested includes (PROG) and DDIC types. Runs on an ABAP session of its own and answers its result in the call.",
+        "schema": "b02087b9babc115726b1ac65d0eb2b6c492d7682c895414a7866c634ed68230c"
+      },
+      {
+        "name": "HandlerVersionHistory",
+        "description": "[read-only] Lists an object’s historical versions, reads one version or compares two versions.",
+        "schema": "35cfa6a17f3437e836e8c50cc00ce017eae22b246e1ce158a4f78b19bc7dbcf6"
+      },
+      {
         "name": "HandlerValidate",
         "description": "[read-only] Validates the name of a new class (CLAS), validates the name of a new program (PROG), validates the name of a new include (PROG), validates the name of a new type group, validates the name of a new interface (INTF), validates the name of a new function group (FUGR), validates the name of a new function module (FUGR), validates the name of a new table (TABL), validates the name of a new structure (TABL), validates the name of a new table type (TTYP), validates the name of a new CDS view (DDLS), validates the name of a new domain (DOMA), validates the name of a new data element (DTEL), validates the name of a new package (DEVC), validates the name of a new behavior definition (BDEF), validates the name of a new behavior implementation (CLAS), validates the name of a new metadata extension (DDLX), validates the name of a new service binding (SRVB).",
         "schema": "cdff1b4235b8a95af494b0dbb743554714334b602f3cd1fddd0037ef394d367d"
@@ -2064,7 +2074,7 @@
       {
         "name": "FindTool",
         "description": "[read-only] Finds the tools this server serves by action, object, use case or a few words, with each tool's purpose and tool hint, and a script-only tool's call.",
-        "schema": "571b714316ae6daba2779aa188f5bab4bd27a9aabf21e52e7f71b44594693bb2"
+        "schema": "67058da337874608497ce938d1b44ca6bb07a160aceafe9f3bc7d457292faec8"
       }
     ],
     "resources": [

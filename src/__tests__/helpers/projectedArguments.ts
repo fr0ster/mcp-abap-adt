@@ -81,6 +81,7 @@ export const PROJECTED_ARGUMENTS: readonly ProjectedArgument[] = [
   each('GetIncludesList', 'object_type', true, INCLUDES_PARENTS),
   each('GetIncludesList', 'objects[].object_type', true, INCLUDES_PARENTS),
   each('GetObjectVersions', 'object_type', true, VERSIONED_KINDS),
+  each('HandlerVersionHistory', 'object_type', true, VERSIONED_KINDS),
   each(
     'GetObjectVersionSource',
     'object_type',

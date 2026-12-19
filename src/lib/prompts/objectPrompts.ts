@@ -21,6 +21,7 @@ import {
   type CompactRow,
   FULL_ROWS,
   type FullRow,
+  historyKindOf,
   lockTargetOf,
   PROMPT_OBJECT_TYPES,
   type PromptObjectType,
@@ -509,6 +510,28 @@ export function readStep(
   );
 }
 
+/** The optional history route of a compact get prompt's object row. */
+function historyNote(
+  source: PromptSource,
+  row: ServedRow,
+  named: ObjectName,
+): string[] {
+  if (row.family !== 'compact') return [];
+  const kind = historyKindOf(row.type, source.kind ?? 'onprem');
+  const version = listed(source, 'HandlerVersionHistory');
+  if (kind === undefined || version === undefined) return [];
+  const args = {
+    action: 'list',
+    object_type: kind,
+    object_name: named.name,
+    ...(named.group === undefined ? {} : { function_group_name: named.group }),
+  };
+  if (!version.inputSchema.safeParse(args).success) return [];
+  return [
+    `For historical versions, call HandlerVersionHistory with ${JSON.stringify(args)}.`,
+  ];
+}
+
 /** `get`: the type's read. */
 export function getPrompt(source: PromptSource): AbapPrompt | undefined {
   const rows = servedRows(source, FULL_ROWS.get, COMPACT_ROWS.get);
@@ -517,8 +540,17 @@ export function getPrompt(source: PromptSource): AbapPrompt | undefined {
     'Reads an ABAP object of object_type named name.',
     rows,
     {},
-    (row, named) =>
-      oneCall(headline('Get', row.type, named.name), row, readStep(row, named)),
+    (row, named) => {
+      const base = oneCall(
+        headline('Get', row.type, named.name),
+        row,
+        readStep(row, named),
+      );
+      return {
+        ...base,
+        notes: [...(base.notes ?? []), ...historyNote(source, row, named)],
+      };
+    },
   );
 }
 

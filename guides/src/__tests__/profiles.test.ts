@@ -260,11 +260,13 @@ describe('use-case routes under their shipped profiles', () => {
           'GetObjectVersions',
           'GetObjectVersionSource',
         ],
-        // Transport metadata and objects share a value. Compact has no version tools.
+        // Transport metadata and objects share a grant.
         compact: [
           'HandlerGet.TRANSPORT',
           'HandlerSystem.search_object',
           'HandlerGet.PACKAGE',
+          'HandlerVersionHistory.list',
+          'HandlerVersionHistory.source',
         ],
       },
       'development/run-code': {
@@ -308,6 +310,9 @@ describe('use-case routes under their shipped profiles', () => {
           'HandlerSystem.search_object',
           'HandlerSystem.where_used',
           'HandlerGet.DDL',
+          'HandlerRepository.include_tree',
+          'HandlerVersionHistory.list',
+          'HandlerVersionHistory.source',
         ],
       },
       'analytics/quality-and-readiness': {
@@ -377,6 +382,7 @@ describe('use-case routes under their shipped profiles', () => {
         '`HandlerGetPartial` `PROGRAM` list `FORMS`',
         '`HandlerGetPartial` `PROGRAM` list `EVENTS`',
         '`HandlerGetPartial` `CLASS` list `METHODS`',
+        '`HandlerRepository` `include_tree`',
       ],
     };
     for (const { set } of DIRECT_SETS) {

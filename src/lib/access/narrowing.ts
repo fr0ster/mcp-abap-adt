@@ -25,6 +25,7 @@ import {
   COMPACT_VALIDATE,
   type ProjectionVariant,
   TABLE_CODES,
+  VERSIONED_KINDS,
 } from '../adtProjections';
 import {
   ABAPGIT_GET_ON,
@@ -91,6 +92,13 @@ import {
   SESSION_ACTIONS,
 } from '../compact/longSession/handleHandlerSession';
 import {
+  repositoryActionsOn,
+  repositoryDefinitionFor,
+  VERSION_HISTORY_ACTIONS,
+  versionHistoryDefinitionFor,
+  versionHistoryKindOn,
+} from '../compact/repositoryReads';
+import {
   COMPACT_PARTIAL_TYPES,
   COMPACT_UPDATE_PARTIAL,
   handlerGetPartialDefinitionFor,
@@ -116,6 +124,11 @@ export interface Narrowing {
    * tool is left out.
    */
   readonly actions?: readonly string[];
+  servesPair?(
+    variant: ProjectionVariant,
+    type: string,
+    action: string,
+  ): boolean;
   /**
    * Its definition on `variant` with `values` left, `codes` left when a
    * code was removed (`undefined`: the code arguments as they are), and
@@ -127,6 +140,7 @@ export interface Narrowing {
     codes: readonly string[] | undefined,
     actions?: readonly string[] | undefined,
     allowUnnamed?: boolean,
+    allowsPair?: (type: string, action: string) => boolean,
   ): VariantToolDefinition;
 }
 
@@ -163,6 +177,24 @@ function fixed(
 }
 
 const NARROWING_LIST: readonly Narrowing[] = [
+  {
+    tool: 'HandlerRepository',
+    values: repositoryActionsOn,
+    definition: repositoryDefinitionFor,
+  },
+  {
+    tool: 'HandlerVersionHistory',
+    values: (variant) => VERSIONED_KINDS[variant],
+    actions: VERSION_HISTORY_ACTIONS,
+    servesPair: versionHistoryKindOn,
+    definition: (variant, values, _codes, actions, _allowUnnamed, allowsPair) =>
+      versionHistoryDefinitionFor(
+        variant,
+        values,
+        actions ?? VERSION_HISTORY_ACTIONS,
+        allowsPair,
+      ),
+  },
   {
     tool: 'HandlerActivate',
     values: (variant) => COMPACT_ACTIVATE[variant],

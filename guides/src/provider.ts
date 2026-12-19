@@ -19,6 +19,7 @@ import {
   COMPACT_SYSTEM_TAKES,
   PARTIAL_LISTS,
   PARTIAL_READS,
+  readArgumentsForAction,
 } from '@mcp-abap-adt/lib/compact-shared';
 import {
   GUIDE_TOOL_NAMES,
@@ -612,7 +613,9 @@ function compactRoutes(
 ): Route[] {
   if (view.setKind !== 'compact') return [];
   const fields =
-    name === 'HandlerSystem'
+    name === 'HandlerSystem' ||
+    name === 'HandlerRepository' ||
+    name === 'HandlerVersionHistory'
       ? ['action']
       : name === 'HandlerGet'
         ? ['part']
@@ -645,7 +648,11 @@ function compactRoutes(
               ? groupOfRoute(groups, name, field, value)
               : groupOfRoute(groups, name, 'object_type', type);
           const keys =
-            field === 'action' ? (systemArguments.get(value) ?? []) : [];
+            field === 'action'
+              ? name === 'HandlerSystem'
+                ? (systemArguments.get(value) ?? [])
+                : readArgumentsForAction(name, value, view.systemKind)
+              : [];
           routes.push({
             field,
             value,

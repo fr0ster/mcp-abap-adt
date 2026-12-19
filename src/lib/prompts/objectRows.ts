@@ -141,6 +141,7 @@ import {
   type COMPACT_LOCK,
   COMPACT_READ,
   COMPACT_UPDATE,
+  VERSIONED_KINDS,
 } from '../adtProjections.js';
 import {
   activateToken,
@@ -797,4 +798,14 @@ export function readTypeOf<T extends PromptObjectType>(
   type: T,
 ): ReadMember | T {
   return READ_AS_BY_TYPE[type] ?? type;
+}
+
+/** The version kind associated with a prompt's whole-object row. */
+export function historyKindOf(
+  type: PromptObjectType,
+  variant: keyof typeof VERSIONED_KINDS,
+) {
+  const kind =
+    type === 'ENHANCEMENT_IMPLEMENTATION' ? 'enhancement' : type.toLowerCase();
+  return VERSIONED_KINDS[variant].find((value) => value === kind);
 }

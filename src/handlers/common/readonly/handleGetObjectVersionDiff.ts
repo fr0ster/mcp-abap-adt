@@ -19,6 +19,7 @@ import {
 import { acceptedOf } from '../../../lib/adtTypeCode';
 import { answer } from '../../../lib/answer';
 import { adtClientOf, variantOf } from '../../../lib/clients';
+import { connectedSystemPath } from '../../../lib/connectedSystemPath';
 import {
   type DescriptionParts,
   purpose,
@@ -30,6 +31,7 @@ import { atStep, carryingFailure } from '../../../lib/strategies/step';
 import { return_error } from '../../../lib/utils';
 import { byVariant } from '../../../lib/variantDefinition';
 import {
+  checkVersionContentKind,
   type ResolvedVersionedObject,
   resolveVersionedObject,
   versionContentRefused,
@@ -169,12 +171,12 @@ function objectVersionDiffSchema(variant: ProjectionVariant) {
     content_uri_from: z
       .string()
       .describe(
-        "Opaque content_uri of the OLD/base version (from the object's version history).",
+        "Content address of the OLD/base version from the object's version history on the connected system.",
       ),
     content_uri_to: z
       .string()
       .describe(
-        "Opaque content_uri of the NEW/compare version (from the object's version history).",
+        "Content address of the NEW/compare version from the object's version history on the connected system.",
       ),
   });
 }
@@ -195,6 +197,8 @@ export async function handleGetObjectVersionDiff(
         ),
       );
     }
+    const from = connectedSystemPath(content_uri_from, 'content_uri_from');
+    const to = connectedSystemPath(content_uri_to, 'content_uri_to');
     const variant = variantOf(connection);
     const listOnly = acceptedOf(args.object_type, VERSION_LIST_KINDS[variant]);
     if (listOnly !== undefined) {
@@ -212,6 +216,8 @@ export async function handleGetObjectVersionDiff(
       );
     }
 
+    checkVersionContentKind(from, variant, object_type, 'content_uri_from');
+    checkVersionContentKind(to, variant, object_type, 'content_uri_to');
     const client = adtClientOf(connection, logger);
     // object_type only selects the client; each content_uri carries the full
     // object identity (same placeholder pattern as GetObjectVersionSource).

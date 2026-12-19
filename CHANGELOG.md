@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Compact repository reads and version history** (2026-12-19). `HandlerRepository` exposes repository walks, object descriptions, inactive objects, transaction properties and type information. `HandlerVersionHistory` lists, reads and compares historical versions, including enhancements. See [Compact repository reads](docs/user-guide/COMPACT_REPOSITORY_READS.md).
+
 - **`FindTool` finds compact modes** (2026-12-19): a query such as `FORM_BODY`, `node_structure` or `enable_only_types` matches the compact tool whose registered schema offers that mode. Its card names the mode in `route` and answers the advice and hint of the group the mode belongs to. A mode the access restrictions or the profile leave out is not found; one only a script may use is marked `script_only`. See [Guides and library](docs/user-guide/GUIDES_AND_LIBRARY.md).
 - Compact `HandlerGet` reads active enhancement bindings of programs, includes, classes and function groups, with optional multiple hosts or nested includes. It reads named source-code implementations and BAdI enhancement spot metadata. At terse detail, `structuredContent` carries the exact text answer. See [Enhancements in Compact](docs/user-guide/HANDLERS_MANAGEMENT.md#enhancements-in-compact). (2026-12-19)
 
@@ -205,6 +207,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `GetObjectVersionSource`, `GetObjectVersionDiff` and the version tools by kind take only a version address of the named kind on the connected system, and `RuntimeGetGatewayErrorLog`'s `error_url` only an address of the Gateway error log there. (2026-12-19)
 - Core and Compact enhancement reads report invalid ADT responses as failures at every detail level. Both recognize named plug-ins directly under the enhancements root, and a valid empty enhancements document still yields an empty result. An empty implementation-source response now yields an error that says the name may not exist. Invalid node structure bodies fail the enhancement walk. (2026-12-19)
 - Nested enhancement reads use the main program that listed each include. A batch retains separate results when two programs list the same include, and namespaced program contexts use an encoded URI segment. (2026-12-19)
 - Compact enhancement bindings use full detail when only `detailed: true` is supplied. Named enhancement reads validate name aliases and read options, accept explicit terse detail, and appear in the background description. Both surfaces accept nonnegative integer counts, and Compact requires a nested enhancement read when `max_includes` is supplied. (2026-12-19)

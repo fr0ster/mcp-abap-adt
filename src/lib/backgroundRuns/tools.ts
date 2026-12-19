@@ -83,6 +83,7 @@ const COMPACT_LONG_READS: ReadonlySet<string> = new Set([
   'HandlerProfileView',
   'HandlerGet',
   'HandlerSystem',
+  'HandlerRepository',
 ]);
 
 /** The tools that read and discard a run of `tool`: compact's for a compact tool. */

@@ -81,7 +81,7 @@ describe('mcp-abap-adt-compact-http-ro', () => {
       ),
     );
     const toolNames = shape(readOnlyToolSet).flatMap((g) => g.tools);
-    assert.equal(toolNames.length, 26);
+    assert.equal(toolNames.length, 28);
     assert.ok(toolNames.includes('HandlerGetPartial'));
     assert.ok(toolNames.includes('HandlerScriptRuns'));
     assert.ok(

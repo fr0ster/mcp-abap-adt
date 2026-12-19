@@ -48,6 +48,7 @@ export const LONG_TOOLS: readonly string[] = [
   'HandlerProfileView',
   'HandlerGet',
   'HandlerSystem',
+  'HandlerRepository',
 ];
 
 const LISTED = new Set(LONG_TOOLS);
@@ -74,6 +75,12 @@ const NOT_A_READ: Readonly<
     {
       argument: 'part',
       equals: ['ACTIVATION_STATUS', 'ACTIVATION_RESULTS', 'DRAFT'],
+    },
+  ],
+  HandlerRepository: [
+    {
+      argument: 'action',
+      equals: ['INACTIVE_OBJECTS', 'TRANSACTION', 'ADT_TYPES', 'TYPE_INFO'],
     },
   ],
 };

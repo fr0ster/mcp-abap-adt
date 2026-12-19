@@ -14,6 +14,7 @@ import {
 } from '../../../lib/adtProjections';
 import { acceptedOf } from '../../../lib/adtTypeCode';
 import { adtClientOf, variantOf } from '../../../lib/clients';
+import { connectedSystemPath } from '../../../lib/connectedSystemPath';
 import { toolDescription, versionSourceReader } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { asError } from '../../../lib/thrownValue';
@@ -24,6 +25,7 @@ import {
 } from '../../../lib/utils';
 import { byVariant } from '../../../lib/variantDefinition';
 import {
+  checkVersionContentKind,
   readVersionSource,
   resolveVersionedObject,
   versionContentRefused,
@@ -55,7 +57,7 @@ function objectVersionSourceSchema(variant: ProjectionVariant) {
     content_uri: z
       .string()
       .describe(
-        "Opaque content_uri of a version, from the object's version history.",
+        "Content address from the object's version history on the connected system.",
       ),
   });
 }
@@ -74,6 +76,7 @@ export async function handleGetObjectVersionSource(
         new Error('object_type and content_uri are required'),
       );
     }
+    const address = connectedSystemPath(content_uri, 'content_uri');
     const variant = variantOf(connection);
     const listOnly = acceptedOf(args.object_type, VERSION_LIST_KINDS[variant]);
     if (listOnly !== undefined) {
@@ -91,6 +94,7 @@ export async function handleGetObjectVersionSource(
       );
     }
 
+    checkVersionContentKind(address, variant, object_type, 'content_uri');
     const client = adtClientOf(connection, logger);
     // content_uri carries the full object identity; a placeholder name is only
     // needed to obtain the right IAdtObject instance.

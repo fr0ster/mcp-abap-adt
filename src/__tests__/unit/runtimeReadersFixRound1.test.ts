@@ -558,6 +558,33 @@ describe('RuntimeGetGatewayErrorLog', () => {
     assert.equal(result.content[0].text, HTML);
   });
 
+  for (const error_url of [
+    'https://other.example/sap/bc/adt/gw/errorlog/K/1',
+    '//other.example/sap/bc/adt/gw/errorlog/K/1',
+    '/\\other.example/sap/bc/adt/gw/errorlog/K/1',
+    '/sap/bc/adt/gw/errorlog/../../oo/classes/zcl_x/source/main',
+    '/sap/bc/adt/oo/classes/zcl_x/source/main',
+    '',
+  ]) {
+    it(`error_url ${JSON.stringify(error_url)} is refused, nothing read`, async () => {
+      const asked: string[] = [];
+      const ask = async (uri: string) => {
+        asked.push(uri);
+        return readThrough('gatewayErrorDetail', HTML);
+      };
+      feeds = { gatewayErrorDetail: ask, gatewayErrors: ask };
+
+      const result: any = await handleRuntimeGetGatewayErrorLog(
+        context as any,
+        { error_url },
+      );
+
+      assert.equal(result.isError, true);
+      assert.match(JSON.stringify(result), /error_url must be/);
+      assert.deepStrictEqual(asked, []);
+    });
+  }
+
   it('list branch answers count/errors at full', async () => {
     feeds = { gatewayErrors: async () => readThrough('gatewayErrors', FEED) };
 

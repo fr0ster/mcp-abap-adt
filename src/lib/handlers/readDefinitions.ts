@@ -7,6 +7,7 @@
  * part of the read barrel.
  */
 
+import type * as z from 'zod';
 import { TOOL_DEFINITION as GetATCFindings } from '../../handlers/atc/high/handleGetATCFindings.js';
 import { TOOL_DEFINITION as GetATCResult } from '../../handlers/atc/high/handleGetATCResult.js';
 import { TOOL_DEFINITION as ListATCResults } from '../../handlers/atc/high/handleListATCResults.js';
@@ -18,6 +19,9 @@ import { TOOL_DEFINITION as GetLocalMacros } from '../../handlers/class/high/han
 import { TOOL_DEFINITION as GetLocalTestClass } from '../../handlers/class/high/handleGetLocalTestClass.js';
 import { TOOL_DEFINITION as GetLocalTypes } from '../../handlers/class/high/handleGetLocalTypes.js';
 import { TOOL_DEFINITION as GetObjectDraft } from '../../handlers/common/readonly/handleGetObjectDraft.js';
+import { TOOL_DEFINITION as GetObjectVersionDiff } from '../../handlers/common/readonly/handleGetObjectVersionDiff.js';
+import { TOOL_DEFINITION as GetObjectVersionSource } from '../../handlers/common/readonly/handleGetObjectVersionSource.js';
+import { TOOL_DEFINITION as GetObjectVersions } from '../../handlers/common/readonly/handleGetObjectVersions.js';
 import { TOOL_DEFINITION as GetDataElement } from '../../handlers/data_element/high/handleGetDataElement.js';
 import { TOOL_DEFINITION as GetDdl } from '../../handlers/ddl/high/handleGetDdl.js';
 import { TOOL_DEFINITION as GetDomain } from '../../handlers/domain/high/handleGetDomain.js';
@@ -26,12 +30,14 @@ import { TOOL_DEFINITION as GetEnhancementSpot } from '../../handlers/enhancemen
 import { TOOL_DEFINITION as GetFunctionGroup } from '../../handlers/function_group/high/handleGetFunctionGroup.js';
 import { TOOL_DEFINITION as GetFunctionModule } from '../../handlers/function_module/high/handleGetFunctionModule.js';
 import { TOOL_DEFINITION as GetInclude } from '../../handlers/include/readonly/handleGetInclude.js';
+import { TOOL_DEFINITION as GetIncludesList } from '../../handlers/include/readonly/handleGetIncludesList.js';
 import { TOOL_DEFINITION as GetMainPrograms } from '../../handlers/include/readonly/handleGetMainPrograms.js';
 import { TOOL_DEFINITION as GetInterface } from '../../handlers/interface/high/handleGetInterface.js';
 import { TOOL_DEFINITION as GetMetadataExtension } from '../../handlers/metadata_extension/high/handleGetMetadataExtension.js';
 import { TOOL_DEFINITION as GetPackage } from '../../handlers/package/high/handleGetPackage.js';
 import { TOOL_DEFINITION as GetPackageContents } from '../../handlers/package/readonly/handleGetPackageContents.js';
 import { TOOL_DEFINITION as GetProgram } from '../../handlers/program/high/handleGetProgram.js';
+import { TOOL_DEFINITION as GetObjectsList } from '../../handlers/search/readonly/handleGetObjectsList.js';
 import { TOOL_DEFINITION as SearchObject } from '../../handlers/search/readonly/handleSearchObject.js';
 import { TOOL_DEFINITION as GetServiceBinding } from '../../handlers/service_binding/high/handleGetServiceBinding.js';
 import { TOOL_DEFINITION as ListServiceBindingTypes } from '../../handlers/service_binding/high/handleListServiceBindingTypes.js';
@@ -40,14 +46,20 @@ import { TOOL_DEFINITION as GetServiceDefinition } from '../../handlers/service_
 import { TOOL_DEFINITION as GetSourcePart } from '../../handlers/source/readonly/handleGetSourcePart.js';
 import { TOOL_DEFINITION as GetStructure } from '../../handlers/structure/high/handleGetStructure.js';
 import { TOOL_DEFINITION as GetDdicFields } from '../../handlers/structure/readonly/handleGetDdicFields.js';
+import { TOOL_DEFINITION as GetStructuresList } from '../../handlers/structure/readonly/handleGetStructuresList.js';
 import { TOOL_DEFINITION as GetPackageTree } from '../../handlers/system/high/handleGetPackageTree.js';
 import { TOOL_DEFINITION as GetNodeStructureLow } from '../../handlers/system/low/handleGetNodeStructure.js';
 import { TOOL_DEFINITION as GetVirtualFoldersLow } from '../../handlers/system/low/handleGetVirtualFolders.js';
+import { TOOL_DEFINITION as DescribeByList } from '../../handlers/system/readonly/handleDescribeByList.js';
 import { TOOL_DEFINITION as GetAbapKeywordDocumentation } from '../../handlers/system/readonly/handleGetAbapKeywordDocumentation.js';
+import { TOOL_DEFINITION as GetAdtTypes } from '../../handlers/system/readonly/handleGetAllTypes.js';
+import { TOOL_DEFINITION as GetInactiveObjects } from '../../handlers/system/readonly/handleGetInactiveObjects.js';
 import { TOOL_DEFINITION as GetObjectOutline } from '../../handlers/system/readonly/handleGetObjectOutline.js';
 import { TOOL_DEFINITION as GetObjectStructure } from '../../handlers/system/readonly/handleGetObjectStructure.js';
 import { TOOL_DEFINITION as GetServiceBindingPreviewUrl } from '../../handlers/system/readonly/handleGetServiceBindingPreviewUrl.js';
 import { TOOL_DEFINITION as GetSqlQuery } from '../../handlers/system/readonly/handleGetSqlQuery.js';
+import { TOOL_DEFINITION as GetTransaction } from '../../handlers/system/readonly/handleGetTransaction.js';
+import { TOOL_DEFINITION as GetTypeInfo } from '../../handlers/system/readonly/handleGetTypeInfo.js';
 import { TOOL_DEFINITION as GetWhereUsed } from '../../handlers/system/readonly/handleGetWhereUsed.js';
 import { TOOL_DEFINITION as RuntimeAnalyzeProfilerTrace } from '../../handlers/system/readonly/handleRuntimeAnalyzeProfilerTrace.js';
 import { TOOL_DEFINITION as RuntimeGetDumpById } from '../../handlers/system/readonly/handleRuntimeGetDumpById.js';
@@ -68,8 +80,25 @@ import { TOOL_DEFINITION as GetCdsUnitTestResult } from '../../handlers/unit_tes
 import { TOOL_DEFINITION as GetCdsUnitTestStatus } from '../../handlers/unit_test/high/handleGetCdsUnitTestStatus.js';
 import { TOOL_DEFINITION as GetUnitTestResult } from '../../handlers/unit_test/high/handleGetUnitTestResult.js';
 import { TOOL_DEFINITION as GetUnitTestStatus } from '../../handlers/unit_test/high/handleGetUnitTestStatus.js';
+import type { ToolDefinition } from './interfaces.js';
+
+/** Share a tool's input type without exporting its private listing row types. */
+function readDefinition<S extends z.ZodObject>(definition: ToolDefinition<S>) {
+  return definition;
+}
 
 export const READ_DEFINITIONS = {
+  GetObjectVersions: readDefinition(GetObjectVersions),
+  GetObjectVersionSource: readDefinition(GetObjectVersionSource),
+  GetObjectVersionDiff: readDefinition(GetObjectVersionDiff),
+  GetIncludesList: readDefinition(GetIncludesList),
+  GetObjectsList: readDefinition(GetObjectsList),
+  GetStructuresList: readDefinition(GetStructuresList),
+  DescribeByList: readDefinition(DescribeByList),
+  GetAdtTypes: readDefinition(GetAdtTypes),
+  GetInactiveObjects: readDefinition(GetInactiveObjects),
+  GetTransaction: readDefinition(GetTransaction),
+  GetTypeInfo: readDefinition(GetTypeInfo),
   GetAbapKeywordDocumentation,
   GetBehaviorDefinition,
   GetBehaviorImplementation,

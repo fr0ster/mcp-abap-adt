@@ -9,6 +9,8 @@
  * angle brackets comes from an earlier answer; the names are examples.
  */
 
+import { COMPACT_SOURCE_PART_ADT_TYPES } from '@mcp-abap-adt/lib/compact-shared';
+
 /** An argument value as an example writes it. */
 export type ExampleValue =
   | string
@@ -41,6 +43,38 @@ export const COMPACT_EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
   HandlerGetData: [
     { object_name: 'ZDEMO_TAB', max_rows: 100 },
     { sql_query: 'SELECT * FROM zdemo_tab', max_rows: 100 },
+  ],
+  HandlerRepository: [
+    { action: 'inactive_objects' },
+    { action: 'transaction', transaction_name: 'ZDEMO' },
+    { action: 'adt_types' },
+    { action: 'describe', objects: [{ name: 'ZCL_DEMO', type: 'class' }] },
+    {
+      action: 'object_list',
+      parent_type: 'program',
+      parent_name: 'ZDEMO',
+    },
+    {
+      action: 'include_tree',
+      objects: [
+        {
+          object_type: COMPACT_SOURCE_PART_ADT_TYPES.PROGRAM,
+          object_name: 'ZDEMO',
+        },
+      ],
+    },
+    { action: 'structures', structure_name: 'ZDEMO' },
+    { action: 'type_info', type_name: 'ZDEMO' },
+  ],
+  HandlerVersionHistory: [
+    { action: 'list', object_type: 'enhancement', object_name: 'ZDEMO' },
+    { action: 'source', object_type: 'class', content_uri: '<content_uri>' },
+    {
+      action: 'diff',
+      object_type: 'class',
+      content_uri_from: '<base content_uri>',
+      content_uri_to: '<comparison content_uri>',
+    },
   ],
   HandlerSystem: [
     { action: 'search_object', object_name: 'ZCL_DEMO*' },

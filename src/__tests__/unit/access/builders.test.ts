@@ -62,6 +62,7 @@ function dispatchOf(tool: string): string {
     tool === 'HandlerDebugBatch' ||
     tool === 'HandlerSession' ||
     tool === 'HandlerSystem' ||
+    tool === 'HandlerRepository' ||
     tool === 'HandlerAbapGitGet' ||
     tool === 'HandlerAbapGit'
   ) {

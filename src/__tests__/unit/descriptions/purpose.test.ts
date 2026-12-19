@@ -322,10 +322,12 @@ const NO_ACTION: readonly string[] = [
   'HandlerDumpView',
   'DebugBatchAnswers',
   'HandlerProfileView',
+  'HandlerRepository',
   'HandlerSession',
   'HandlerSystem',
   'HandlerUnitTestResult',
   'HandlerUnitTestStatus',
+  'HandlerVersionHistory',
   'MemorySnapshotDelta',
 ];
 

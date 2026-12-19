@@ -7,6 +7,7 @@ import {
 } from '@mcp-abap-adt/adt-strategies';
 import * as z from 'zod';
 import { answer } from '../../../lib/answer';
+import { connectedSystemPath } from '../../../lib/connectedSystemPath';
 import { purpose, toolDescription } from '../../../lib/description';
 import {
   about,
@@ -34,6 +35,9 @@ import {
 } from '../../../lib/strategies/detail';
 import { ourFeeds } from '../../../lib/strategies/resultSets';
 import { return_error } from '../../../lib/utils';
+
+/** Where the details of the Gateway error log's errors are. */
+const GATEWAY_ERROR_LOG = '/sap/bc/adt/gw/errorlog/';
 
 /** The lists the listing writes: what the description states. */
 export const GATEWAY_ERRORS_LISTS: RowSchemas<{
@@ -166,12 +170,26 @@ export async function handleRuntimeGetGatewayErrorLog(
   // exported by name from `@mcp-abap-adt/adt-clients` to write a union with.
   const detailUri =
     args?.opid !== undefined && args.detail_kind !== undefined
-      ? `/sap/bc/adt/gw/errorlog/${encodeURIComponent(args.detail_kind)}/${encodeURIComponent(args.opid)}`
+      ? `${GATEWAY_ERROR_LOG}${encodeURIComponent(args.detail_kind)}/${encodeURIComponent(args.opid)}`
       : errorUrl;
   if (args?.opid !== undefined && args.detail_kind === undefined) {
     return return_error(
       new Error('detail_kind is required with opid: the list answers both'),
     );
+  }
+  if (errorUrl !== undefined) {
+    try {
+      const { pathname } = connectedSystemPath(errorUrl, 'error_url');
+      if (!pathname.startsWith(GATEWAY_ERROR_LOG)) {
+        return return_error(
+          new Error(
+            "error_url must be an error's detailUri from the Gateway error log.",
+          ),
+        );
+      }
+    } catch (error) {
+      return return_error(error);
+    }
   }
   if (detailUri !== undefined) {
     return answer(

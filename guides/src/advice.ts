@@ -311,6 +311,9 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
   HandlerActivate: {
     text: 'Give related objects in one call: they are activated together, in the order their dependencies need.',
   },
+  HandlerVersionHistory: {
+    text: 'List versions first. Use the content URIs from the list to read or compare versions. Use the repository kind the list gives for the version.',
+  },
   HandlerGetData: {
     text: 'With `sql_query`, select only the columns and rows you need: it returns less than a whole-row read.',
     property: 'sql_query',

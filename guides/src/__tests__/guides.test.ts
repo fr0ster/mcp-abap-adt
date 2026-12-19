@@ -191,9 +191,14 @@ describe('a tool hint on compact', () => {
         'HandlerSystem.search_source',
         'HandlerSystem.where_used',
         'HandlerSystem.keyword_documentation',
+        'HandlerRepository.inactive_objects',
+        'HandlerRepository.adt_types',
+        'HandlerRepository.describe',
+        'HandlerVersionHistory',
       ],
     });
     assert.ok(view.modelTools.has('HandlerSystem'));
+    assert.ok(view.modelTools.has('HandlerRepository'));
     assert.equal(listed(view).includes(uriOf(hintOf('search'))), false);
   });
 

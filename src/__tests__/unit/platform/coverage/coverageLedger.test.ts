@@ -123,7 +123,7 @@ describe('the coverage ledger guard', () => {
     // FindGuide, ReadGuide and FindTool (26.6.0), the launcher's guide
     // tools, every binary lists them: three more.
     // The eleven granular reads (26.6.0): eleven more.
-    assert.equal(new Set(served.map((tool) => tool.name)).size, 374);
+    assert.equal(new Set(served.map((tool) => tool.name)).size, 376);
     assertEquals(of(findings, 'served-mismatch'), []);
   });
 

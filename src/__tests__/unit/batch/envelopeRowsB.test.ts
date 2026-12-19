@@ -160,9 +160,9 @@ describe('group B reads in an envelope', () => {
     const recorded = await s.call('GetObjectVersionDiff', {
       object_type: 'class',
       content_uri_from:
-        '/sap/bc/adt/oo/classes/clas_a/includes/main/versions/00001/content',
+        '/sap/bc/adt/oo/classes/clas_a/source/main/versions/20260101000000/00001/content',
       content_uri_to:
-        '/sap/bc/adt/oo/classes/clas_a/includes/main/versions/00002/content',
+        '/sap/bc/adt/oo/classes/clas_a/source/main/versions/20260102000000/00002/content',
       envelope_handle: handle,
     });
     assert.equal(payloadOf(recorded).number, 1);

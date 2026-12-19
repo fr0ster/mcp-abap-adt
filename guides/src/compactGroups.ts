@@ -54,6 +54,10 @@ function system(actions: readonly string[]): GroupTool {
   return { tool: 'HandlerSystem', field: 'action', values: actions };
 }
 
+function repository(values: readonly string[]): GroupTool {
+  return { tool: 'HandlerRepository', field: 'action', values };
+}
+
 const UNIT_TESTS: readonly GroupTool[] = [
   { tool: 'HandlerUnitTestRun' },
   { tool: 'HandlerUnitTestStatus' },
@@ -88,6 +92,7 @@ export const COMPACT_GROUP_TOOLS: Readonly<
   ],
   'program-include': [
     ...objectTools(['PROGRAM', 'INCLUDE', 'PROGRAM_TEXT_ELEMENTS']),
+    repository(['transaction', 'include_tree']),
     ...ENHANCEMENTS,
     ...UNIT_TESTS,
     ATC,
@@ -110,6 +115,7 @@ export const COMPACT_GROUP_TOOLS: Readonly<
     { tool: 'HandlerGetData' },
   ],
   ddic: [
+    repository(['structures', 'type_info']),
     ...objectTools(
       [
         'DOMAIN',
@@ -140,6 +146,7 @@ export const COMPACT_GROUP_TOOLS: Readonly<
   package: [
     ...objectTools(['PACKAGE'], WHOLE_TOOLS),
     system(['package_tree']),
+    repository(['object_list']),
     { tool: 'HandlerAbapGitGet' },
     { tool: 'HandlerAbapGit' },
   ],
@@ -151,6 +158,12 @@ export const COMPACT_GROUP_TOOLS: Readonly<
     { tool: 'HandlerTransportSortAndCompress' },
   ],
   search: [
+    repository(['inactive_objects', 'adt_types', 'describe']),
+    {
+      tool: 'HandlerVersionHistory',
+      field: 'action',
+      values: ['list', 'source', 'diff'],
+    },
     system([
       'search_object',
       'search_source',

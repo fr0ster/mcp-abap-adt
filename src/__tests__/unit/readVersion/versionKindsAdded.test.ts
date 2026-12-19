@@ -83,24 +83,51 @@ describe('the version tools read the kinds added on 2026-12-14', () => {
   });
 
   const cases = [
-    ['transformation', 'getTransformation', { transformationName: 'ZXSLT_A' }],
-    ['access_control', 'getAccessControl', { accessControlName: 'ZXSLT_A' }],
+    [
+      'transformation',
+      'getTransformation',
+      { transformationName: 'ZXSLT_A' },
+      'xslt/transformations/zxslt_a/source/main',
+    ],
+    [
+      'access_control',
+      'getAccessControl',
+      { accessControlName: 'ZXSLT_A' },
+      'acm/dcl/sources/zxslt_a',
+    ],
     [
       'service_definition',
       'getServiceDefinition',
       { serviceDefinitionName: 'ZXSLT_A' },
+      'ddic/srvd/sources/zxslt_a/source/main',
     ],
     [
       'enhancement',
       'getEnhancement',
       { enhancementName: 'ZXSLT_A', enhancementType: 'enhoxhh' },
+      'enhancements/enhoxhh/zxslt_a/source/main',
     ],
-    ['include', 'getInclude', { includeName: 'ZXSLT_A' }],
-    ['function_group', 'getFunctionGroup', { functionGroupName: 'ZXSLT_A' }],
-    ['service_binding', 'getServiceBinding', { bindingName: 'ZXSLT_A' }],
+    [
+      'include',
+      'getInclude',
+      { includeName: 'ZXSLT_A' },
+      'programs/includes/zxslt_a/source/main',
+    ],
+    [
+      'function_group',
+      'getFunctionGroup',
+      { functionGroupName: 'ZXSLT_A' },
+      'functions/groups/zxslt_a/source/main',
+    ],
+    [
+      'service_binding',
+      'getServiceBinding',
+      { bindingName: 'ZXSLT_A' },
+      'businessservices/bindings/zxslt_a',
+    ],
   ] as const;
 
-  for (const [kind, accessor, identity] of cases) {
+  for (const [kind, accessor, identity, base] of cases) {
     it(`${kind}: ${accessor}().getVersions with its identity`, async () => {
       const result = await handleGetObjectVersions(ctx, {
         object_type: kind,
@@ -127,15 +154,13 @@ describe('the version tools read the kinds added on 2026-12-14', () => {
       getVersionSource.mock.mockImplementation(async () =>
         okResponse('SOURCE'),
       );
+      const contentUri = `/sap/bc/adt/${base}/versions/19700101000000/00000/content`;
       const result = await handleGetObjectVersionSource(ctx, {
         object_type: kind,
-        content_uri: FEED.versions[0].contentUri,
+        content_uri: contentUri,
       });
       assert.equal(result.isError, false, text(result));
-      assert.equal(
-        getVersionSource.mock.calls[0]?.arguments[0],
-        FEED.versions[0].contentUri,
-      );
+      assert.equal(getVersionSource.mock.calls[0]?.arguments[0], contentUri);
       assert.equal(JSON.parse(text(result)).source, 'SOURCE');
     });
   }

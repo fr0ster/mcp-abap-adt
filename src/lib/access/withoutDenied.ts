@@ -231,6 +231,7 @@ function leftOn(
   const all = narrowing.values(variant);
   const allActions = narrowing.actions;
   const allowsPair = (type: string, action: string) =>
+    (narrowing.servesPair?.(variant, type, action) ?? true) &&
     allows(selection, type, action) &&
     (narrowing.tool !== 'HandlerLock' ||
       action !== 'lock' ||
@@ -331,7 +332,11 @@ function leavesEverything(
     (actions === undefined ||
       (left.actions?.length === actions.length &&
         values.every((value) =>
-          actions.every((action) => left.allowsPair?.(value, action) === true),
+          actions.every(
+            (action) =>
+              narrowing.servesPair?.(variant, value, action) === false ||
+              left.allowsPair?.(value, action) === true,
+          ),
         )))
   );
 }
@@ -367,6 +372,7 @@ function narrowed(
       left.codes,
       left.actions,
       fallbackOf(selection),
+      left.allowsPair,
     );
     let inputSchema = withRulesOf(
       schemaOn(entry.toolDefinition, variant),
@@ -376,7 +382,11 @@ function narrowed(
         : [],
     );
     const allowsPair = left.allowsPair;
-    if (allowsPair !== undefined && selection.allowed.length > 0) {
+    if (
+      allowsPair !== undefined &&
+      narrowing.servesPair === undefined &&
+      selection.allowed.length > 0
+    ) {
       inputSchema = inputSchema.superRefine((value, ctx) => {
         if (
           typeof value.object_type === 'string' &&

@@ -117,6 +117,8 @@ function bare(name: string): string {
 /** The actions of a tool's name family; `[]` where none applies. */
 function familyActions(name: string): string[] {
   if (GUIDE_TOOLS.has(name)) return ['guide'];
+  if (name === 'HandlerRepository' || name === 'HandlerVersionHistory')
+    return ['read'];
   const tool = bare(name);
   if (tool.includes('UnitTest') || tool === 'RunAbapUnit') {
     for (const [verb, action] of [

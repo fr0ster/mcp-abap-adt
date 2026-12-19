@@ -5126,6 +5126,122 @@
     ],
     "semantic": "Check that a new service binding can be created with the given name, service definition and package."
   },
+  "HandlerRepository": {
+    "keywords": [
+      "list inactive objects",
+      "transaction code properties",
+      "ADT type codes",
+      "describe repository objects",
+      "composite object contents",
+      "recursive includes",
+      "structure appends",
+      "DDIC type lookup"
+    ],
+    "members": {
+      "inactive_objects": [
+        "list inactive objects"
+      ],
+      "transaction": [
+        "transaction code properties"
+      ],
+      "adt_types": [
+        "ADT type codes"
+      ],
+      "describe": [
+        "describe repository objects"
+      ],
+      "object_list": [
+        "composite object contents"
+      ],
+      "include_tree": [
+        "recursive includes"
+      ],
+      "structures": [
+        "structure appends"
+      ],
+      "type_info": [
+        "DDIC type lookup"
+      ]
+    },
+    "semantic": {
+      "before": "Use an action to ",
+      "items": [
+        {
+          "member": "inactive_objects",
+          "text": "list inactive repository objects"
+        },
+        {
+          "member": "transaction",
+          "text": "read transaction code properties"
+        },
+        {
+          "member": "adt_types",
+          "text": "discover ADT repository types"
+        },
+        {
+          "member": "describe",
+          "text": "describe repository objects by their known names"
+        },
+        {
+          "member": "object_list",
+          "text": "recursively list composite object contents"
+        },
+        {
+          "member": "include_tree",
+          "text": "walk source includes"
+        },
+        {
+          "member": "structures",
+          "text": "resolve nested DDIC includes and appends"
+        },
+        {
+          "member": "type_info",
+          "text": "look up a name across DDIC object types"
+        }
+      ],
+      "join": "and",
+      "serial": true,
+      "after": "."
+    }
+  },
+  "HandlerVersionHistory": {
+    "keywords": [
+      "version history",
+      "historical source",
+      "version comparison"
+    ],
+    "members": {
+      "list": [
+        "version history"
+      ],
+      "source": [
+        "historical source"
+      ],
+      "diff": [
+        "version comparison"
+      ]
+    },
+    "semantic": {
+      "before": "Use an action to ",
+      "items": [
+        {
+          "member": "list",
+          "text": "list an object's historical versions"
+        },
+        {
+          "member": "source",
+          "text": "read a historical version's source or metadata"
+        },
+        {
+          "member": "diff",
+          "text": "diff two historical versions"
+        }
+      ],
+      "join": "and",
+      "serial": true,
+      "after": "."
+    }
+  },
   "HandlerSystem": {
     "keywords": [
       "search source code",

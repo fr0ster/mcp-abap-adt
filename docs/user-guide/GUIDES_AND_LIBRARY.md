@@ -168,6 +168,7 @@ FindTool's facets come from what exists: a verb per tool family (read, search, w
 update, delete, lock, activate, check, test, run, trace, debug, transport, …), the tool hint groups,
 and on compact the values a tool's schema offers for its group; every served tool has at least one
 action and one object. The use-case facet returns the tools a use case names.
+Repository and version history actions appear in the tool hints for search, package, program and DDIC reads. See [Compact repository reads](COMPACT_REPOSITORY_READS.md).
 
 The output schemas are listed where the server sends structured content (`--structured-content`),
 as for every tool. The guidance (the instructions, the index, the scripts guide) points to the
@@ -332,8 +333,8 @@ development: `corpus` and `impact` take its URI as `development`.
 - **Around**, one or both: `root` (`{ type, name }`, as the corpus takes it) and `packages`; with
   `transports` and `namespace` (each optional). By default the packages are the root's main package
   (the top package above the root's package, below its structure package) with all subpackages,
-  the requests those of the root's version history (core; compact reads none — give them as
-  `transports`), the namespace the root's (`/NS/`, `Z`, `Y`; standard SAP has none). A standard
+  the requests those of the root's version history in the core script (`transports` supplies the
+  requests for the compact script), the namespace the root's (`/NS/`, `Z`, `Y`; standard SAP has none). A standard
   root (no namespace) has no package by default either: SAP's packages are no development, so
   without `packages` its development has no member.
 - **Members**, each with its kind and the requests that list it:

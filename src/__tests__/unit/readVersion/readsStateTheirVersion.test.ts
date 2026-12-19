@@ -36,6 +36,7 @@ import {
   type ReadVersion,
 } from '../../../lib/handlers/readVersion';
 import { resetSystemContextCache } from '../../../lib/systemContext';
+import { corpusBody } from '../../helpers/adtCorpus';
 import { SAMPLE_CALLS } from '../../helpers/batchEntryCases';
 import {
   type CountedRequest,
@@ -375,6 +376,18 @@ interface Sample {
 
 /** Sample calls for tools whose required arguments alone end before a read. */
 const SAMPLES: Readonly<Record<string, Sample>> = {
+  HandlerRepository: {
+    args: { action: 'structures', structure_name: 'ZMCP_SHR_STRU' },
+    body: corpusBody('read-metadata-structure--01-structures-zmcpshrstru'),
+  },
+  HandlerVersionHistory: {
+    args: {
+      action: 'source',
+      object_type: 'class',
+      content_uri:
+        '/sap/bc/adt/oo/classes/zcl_mcp_pin_ver/source/main/versions/20260101000000/00001/content',
+    },
+  },
   // A method by the outline's ref: no outline, its include's source read.
   GetSourcePart: {
     args: {
@@ -555,7 +568,7 @@ function unpacked(request: CountedRequest): CountedRequest[] {
 async function readsOf(
   tool: string,
   sample: Sample,
-): Promise<Array<{ read: string; versions: string[] }>> {
+): Promise<Array<{ read: string; versions: string[]; historical: boolean }>> {
   sample.prepare?.();
   const counting = countingConnection('document', sample.body);
   const context: HandlerContext = {
@@ -569,13 +582,23 @@ async function readsOf(
   } catch {
     // What it sent before the throw is what is checked.
   }
-  return counting.requests
-    .flatMap(unpacked)
-    .filter(isObjectRead)
-    .map((request) => ({
-      read: `${request.method} ${request.url}`,
-      versions: versionsOf(request),
-    }));
+  return counting.requests.flatMap(unpacked).flatMap((request) => {
+    const historical =
+      tool === 'HandlerVersionHistory' &&
+      request.method === 'GET' &&
+      request.url.endsWith('/content') &&
+      request.url.includes('/versions/');
+    if (!historical && !isObjectRead(request)) return [];
+    return [
+      {
+        read: `${request.method} ${request.url}`,
+        versions: historical
+          ? request.url.split('/').slice(-2, -1)
+          : versionsOf(request),
+        historical,
+      },
+    ];
+  });
 }
 
 /** The served tools, by name. */
@@ -604,13 +627,19 @@ function callsOf(tool: string, entry: HandlerEntry): Sample[] {
 function declaresReadVersion(entry: HandlerEntry): boolean {
   const version = entry.toolDefinition.inputSchema.shape.version;
   return (
-    version === READ_VERSION_FIELD || version === READ_VERSION_FIELD_UNDEFAULTED
+    (entry.toolDefinition.name === 'HandlerRepository' &&
+      version !== undefined) ||
+    version === READ_VERSION_FIELD ||
+    version === READ_VERSION_FIELD_UNDEFAULTED
   );
 }
 
 /** Whether a call of `tool` with `args` reads at the version it is given. */
 function takesVersion(entry: HandlerEntry, args: Record<string, unknown>) {
   if (!declaresReadVersion(entry)) return false;
+  if (entry.toolDefinition.name === 'HandlerRepository') {
+    return args.action === 'structures';
+  }
   if (entry.toolDefinition.name !== 'HandlerGet') return true;
   const member = args.object_type;
   const takes: Readonly<Record<string, readonly string[]>> =
@@ -639,21 +668,23 @@ describe('every read a served tool sends states its version', () => {
 
   for (const tool of [...tools.keys()].sort()) {
     it(
-      format(
-        '%s: every object read it sends names active, inactive or workingArea',
-        tool,
-      ),
+      format('%s: every object read it sends names its version', tool),
       async () => {
         const entry = tools.get(tool);
         if (entry === undefined) throw new Error(`no served tool ${tool}`);
         const unstated: string[] = [];
         let reads = 0;
         for (const sample of callsOf(tool, entry)) {
-          for (const { read, versions } of await readsOf(tool, sample)) {
+          for (const { read, versions, historical } of await readsOf(
+            tool,
+            sample,
+          )) {
             reads += 1;
             const named =
               versions.length === 1 &&
-              VERSIONS.some((version) => version === versions[0]);
+              (historical
+                ? /^\d+$/.test(versions[0] ?? '')
+                : VERSIONS.some((version) => version === versions[0]));
             if (!named) unstated.push(`${read} ${JSON.stringify(versions)}`);
           }
         }

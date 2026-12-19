@@ -1,6 +1,5 @@
 /**
- * The compact tools that change nothing — seventeen of the twenty-nine: the
- * sixteen of `compactReadOnlyEntries`, and the data tool `HandlerGetData`,
+ * The compact tools that change nothing — the eighteen of `compactReadOnlyEntries`, and the data tool `HandlerGetData`,
  * opt-in, of `compactDataEntries`.
  *
  * **Why a group of its own, and why it matters what it imports.** Compact is a
@@ -74,6 +73,10 @@ import {
   handleHandlerProfileView,
 } from './handlers/handleHandlerProfileView';
 import {
+  TOOL_DEFINITION as HandlerRepository_Tool,
+  handleHandlerRepository,
+} from './handlers/handleHandlerRepository';
+import {
   TOOL_DEFINITION as HandlerServiceBindingListTypes_Tool,
   handleHandlerServiceBindingListTypes,
 } from './handlers/handleHandlerServiceBindingListTypes';
@@ -97,6 +100,10 @@ import {
   TOOL_DEFINITION as HandlerValidate_Tool,
   handleHandlerValidate,
 } from './handlers/handleHandlerValidate';
+import {
+  TOOL_DEFINITION as HandlerVersionHistory_Tool,
+  handleHandlerVersionHistory,
+} from './handlers/handleHandlerVersionHistory';
 
 /**
  * The entries: each takes the call's context at the call, from whichever
@@ -107,6 +114,8 @@ export function compactReadOnlyEntries(): HandlerEntry[] {
     defineTool(HandlerGet_Tool, handleHandlerGet),
     defineTool(HandlerGetPartial_Tool, handleHandlerGetPartial),
     defineTool(HandlerSystem_Tool, handleHandlerSystem),
+    defineTool(HandlerRepository_Tool, handleHandlerRepository),
+    defineTool(HandlerVersionHistory_Tool, handleHandlerVersionHistory),
     defineTool(HandlerValidate_Tool, handleHandlerValidate),
     defineTool(HandlerCheckRun_Tool, handleHandlerCheckRun),
     defineTool(HandlerDeletionCheck_Tool, handleHandlerDeletionCheck),

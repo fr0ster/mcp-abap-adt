@@ -149,7 +149,8 @@ describe("lib's read and write handler barrels", () => {
     // eleven granular reads, for `HandlerGetPartial` `read` and `list` (90). The
     // enhancement reads, for `HandlerGet` part `enhancements`,
     // ENHANCEMENT_IMPLEMENTATION and ENHANCEMENT_SPOT (95).
-    assert.equal(read.length, 95);
+    // Compact repository and version history routes add eleven core reads.
+    assert.equal(read.length, 106);
     // 78 handlers plus TYPE_TO_FAMILY, the activation family map. 15.0.0
     // added the eight unit-test tools per carrier (report, function group,
     // module, CDS run) and the compact facade's run start. 19.0.0 deleted the

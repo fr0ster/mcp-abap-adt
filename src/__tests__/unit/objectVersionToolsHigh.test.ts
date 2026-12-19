@@ -20,6 +20,7 @@ import * as clients from '../../lib/clients';
 import { HighLevelHandlersGroup } from '../../lib/handlers/groups/HighLevelHandlersGroup';
 import { okResponse } from '../helpers/fakeClient';
 import { readsModuleIn } from '../helpers/functionModuleMetadata';
+import { stateSystemKind } from '../helpers/systemKind';
 
 const mockClassGetVersions = mock.fn<(...args: any[]) => any>();
 const mockTableGetVersions = mock.fn<(...args: any[]) => any>();
@@ -30,6 +31,7 @@ const mockGetTable = mock.fn<(...args: any[]) => any>();
 const mockGetFunctionModule = mock.fn<(...args: any[]) => any>();
 
 // The version tools take the declared variant's client, tagged with it.
+stateSystemKind('onprem');
 mock.method(clients, 'adtClientOf', () => ({
   variant: 'onprem',
   client: {
@@ -153,7 +155,7 @@ describe('per-object high-level version tools (#30)', () => {
 
     const result = await tool('GetTableVersionSource').handler(ctx, {
       content_uri:
-        '/sap/bc/adt/ddic/tables/zmy_table/source/main?version=00001',
+        '/sap/bc/adt/ddic/tables/zmy_table/source/main/versions/20260101000000/00001/content',
     });
 
     assert.equal(result.isError, false);
@@ -163,7 +165,7 @@ describe('per-object high-level version tools (#30)', () => {
           a.length === 2 &&
           isDeepStrictEqual(
             a[0],
-            '/sap/bc/adt/ddic/tables/zmy_table/source/main?version=00001',
+            '/sap/bc/adt/ddic/tables/zmy_table/source/main/versions/20260101000000/00001/content',
           ) &&
           typeof a[1]?.analyse === 'function',
       ),

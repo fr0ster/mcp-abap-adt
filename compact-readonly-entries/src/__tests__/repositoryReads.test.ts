@@ -1,0 +1,726 @@
+import assert from 'node:assert/strict';
+import { afterEach, beforeEach, describe, it } from 'node:test';
+import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
+import * as z from 'zod';
+import { corpusBody } from '../../../src/__tests__/helpers/adtCorpus';
+import { jsonAt, listedJson } from '../../../src/__tests__/helpers/listedJson';
+import { setSystemContext } from '../../../src/__tests__/helpers/processSystemContext';
+import { recordingConnection } from '../../../src/__tests__/helpers/recordingConnection';
+import {
+  parseAllowedEntry,
+  parseDeniedEntry,
+} from '../../../src/lib/access/deniedActions';
+import { withoutDenied } from '../../../src/lib/access/withoutDenied';
+import {
+  VERSION_SOURCE_KINDS,
+  type VersionSourceKind,
+} from '../../../src/lib/adtProjections';
+import {
+  createBatchAvailability,
+  NO_BATCH_ENDPOINT_STATUS,
+} from '../../../src/lib/batch/availability';
+import { ReadOnlyHandlersGroup } from '../../../src/lib/handlers/groups/ReadOnlyHandlersGroup';
+import { SearchHandlersGroup } from '../../../src/lib/handlers/groups/SearchHandlersGroup';
+import { SystemHandlersGroup } from '../../../src/lib/handlers/groups/SystemHandlersGroup';
+import type {
+  HandlerContext,
+  ToolArgs,
+} from '../../../src/lib/handlers/interfaces';
+import { withStateHandle } from '../../../src/lib/state/stateHandleArgument';
+import { resetSystemContextCache } from '../../../src/lib/systemContext';
+import { declareSystemKind } from '../../../src/lib/systemKind';
+import { CompactReadOnlyHandlersGroup } from '../group';
+
+const VARIANTS = ['onprem', 'cloud'] as const;
+
+const versionPath =
+  '/sap/bc/adt/enhancements/enhoxhh/zdemo/source/main/versions/';
+const from = `${versionPath}20260101000000/00001/content`;
+const to = `${versionPath}20260102000000/00002/content`;
+const versionFeed = (older: string, newer: string) =>
+  '<feed><entry><id>00001</id><content src="' +
+  older +
+  '"/></entry>' +
+  '<entry><id>00002</id><content src="' +
+  newer +
+  '"/></entry></feed>';
+const feed = versionFeed(from, to);
+
+/** Content paths from the core versions, versionKinds and typeGroup pins. */
+const PINNED_VERSION_PATHS = {
+  class: 'oo/classes/zcl_mcp_pin_ver/source/main',
+  program: 'programs/programs/zmcp_pin_ver/source/main',
+  interface: 'oo/interfaces/zif_mcp_pin_ver/source/main',
+  function_module:
+    'functions/groups/zmcp_shr_fgrp/fmodules/z_mcp_shr_fm/source/main',
+  table: 'ddic/tables/zmcp_pin_ver/source/main',
+  structure: 'ddic/structures/zmcp_pin_ver/source/main',
+  ddl: 'ddic/ddl/sources/zmcp_pin_ver/source/main',
+  behavior_definition: 'bo/behaviordefinitions/zmcp_pin_ver/source/main',
+  metadata_extension: 'ddic/ddlx/sources/zmcp_pin_ver/source/main',
+  type_group: 'ddic/typegroups/zpin/source/main',
+  transformation: 'xslt/transformations/zpin/source/main',
+  access_control: 'acm/dcl/sources/zpin',
+  service_definition: 'ddic/srvd/sources/zpin/source/main',
+  enhancement: 'enhancements/enhoxhh/zpin/source/main',
+  include: 'programs/includes/zpin/source/main',
+  function_group: 'functions/groups/zpin/source/main',
+  service_binding: 'businessservices/bindings/zpin',
+} satisfies Record<VersionSourceKind, string>;
+
+const versionList = z.object({
+  object_type: z.string(),
+  versions: z.array(z.object({ contentUri: z.string() })),
+});
+
+const historicalContent = (base: string) =>
+  [
+    `/sap/bc/adt/${base}/versions/20260101000000/00001/content`,
+    `/sap/bc/adt/${base}/versions/20260102000000/00002/content`,
+  ] as const;
+
+const REPOSITORY_CASES = [
+  ['inactive_objects', 'GetInactiveObjects', {}],
+  ['transaction', 'GetTransaction', { transaction_name: 'ZDEMO' }],
+  ['adt_types', 'GetAdtTypes', { max_item_count: 10 }],
+  [
+    'describe',
+    'DescribeByList',
+    { objects: [{ name: 'TEST_MCP_SHR_PKG', type: 'DEVC/K' }] },
+  ],
+  [
+    'object_list',
+    'GetObjectsList',
+    {
+      objects: [{ parent_type: 'PROG/P', parent_name: 'ZDEMO' }],
+      with_short_descriptions: false,
+    },
+  ],
+  [
+    'include_tree',
+    'GetIncludesList',
+    {
+      objects: [{ object_type: 'PROG/P', object_name: 'ZDEMO' }],
+    },
+  ],
+  [
+    'structures',
+    'GetStructuresList',
+    {
+      structure_names: ['ZMCP_SHR_STRU'],
+      include_extensions: false,
+    },
+  ],
+  [
+    'type_info',
+    'GetTypeInfo',
+    { type_name: 'ZMCP_SHR_DTEL', include_structure_fallback: false },
+  ],
+] as const satisfies ReadonlyArray<readonly [string, string, ToolArgs]>;
+
+function contextOf(
+  variant: (typeof VARIANTS)[number],
+  bodies: readonly (string | Partial<IAdtWireResponse>)[] = [],
+) {
+  const connection = recordingConnection(
+    bodies.map((body) => (typeof body === 'string' ? { data: body } : body)),
+  );
+  declareSystemKind(connection, variant);
+  const batchAvailability = createBatchAvailability();
+  batchAvailability.noteOuterStatus(NO_BATCH_ENDPOINT_STATUS);
+  return { connection, logger: undefined, batchAvailability };
+}
+
+function entryOf(context: HandlerContext, name: string) {
+  const groups = [
+    new CompactReadOnlyHandlersGroup(context),
+    new ReadOnlyHandlersGroup(context),
+    new SearchHandlersGroup(context),
+    new SystemHandlersGroup(context),
+  ];
+  const found = groups
+    .flatMap((group) => group.getHandlers())
+    .find((entry) => entry.toolDefinition.name === name);
+  assert.ok(found, name);
+  return found;
+}
+
+beforeEach(() => {
+  setSystemContext({ masterSystem: 'SYS', responsible: 'DEMO' });
+});
+
+afterEach(() => resetSystemContextCache());
+
+describe('Compact repository and version reads', () => {
+  it('publishes the supported repository actions and one shared detail enum', () => {
+    const context = contextOf('onprem');
+    const schema = entryOf(context, 'HandlerRepository').toolDefinition
+      .inputSchema;
+    assert.equal(schema.shape.parent_tech_name, undefined);
+    assert.equal(schema.safeParse({ action: 'object_info' }).success, false);
+    assert.equal(
+      schema.safeParse({
+        action: 'object_list',
+        parent_name: 'ZDEMO',
+        parent_type: 'package',
+      }).success,
+      false,
+    );
+    assert.deepEqual(jsonAt(listedJson(schema), 'detail').enum, [
+      'terse',
+      'medium',
+      'full',
+      'raw',
+    ]);
+    assert.match(schema.shape.parent_type?.description ?? '', /^object_list:/);
+    assert.match(schema.shape.action?.description ?? '', /transaction_name/);
+    assert.match(schema.shape.version?.description ?? '', /^structures:/);
+  });
+
+  it('uses the parent name for a single repository walk', async () => {
+    const body = corpusBody('read-object-tree-structure--01-nodestructure');
+    const core = contextOf('onprem', [body]);
+    const compact = contextOf('onprem', [body]);
+    const args = { parent_name: 'ZDEMO', parent_type: 'PROG/P' };
+    const expected = await entryOf(core, 'GetObjectsList').call(core, {
+      ...args,
+      parent_tech_name: args.parent_name,
+    });
+    const actual = await entryOf(compact, 'HandlerRepository').call(compact, {
+      action: 'object_list',
+      ...args,
+    });
+    assert.deepEqual(actual, expected);
+    assert.deepEqual(core.connection.requests, compact.connection.requests);
+    assert.ok(compact.connection.requests.length);
+  });
+
+  it('takes explicit terse for reads with a single output level', async () => {
+    const context = contextOf('onprem');
+    const cases = [
+      ['HandlerRepository', { action: 'type_info', type_name: 'ZPIN' }],
+      [
+        'HandlerVersionHistory',
+        {
+          action: 'source',
+          object_type: 'enhancement',
+          content_uri: from,
+        },
+      ],
+      [
+        'HandlerVersionHistory',
+        {
+          action: 'diff',
+          object_type: 'enhancement',
+          content_uri_from: from,
+          content_uri_to: to,
+        },
+      ],
+    ] as const;
+    for (const [tool, args] of cases) {
+      const entry = entryOf(context, tool);
+      assert.ok(
+        entry.toolDefinition.inputSchema.safeParse({ ...args, detail: 'terse' })
+          .success,
+      );
+      await assert.rejects(
+        entry.call(context, { ...args, detail: 'medium' }),
+        /detail.*terse/,
+      );
+    }
+  });
+
+  it('accepts only connected-system paths for version content', async () => {
+    const context = contextOf('onprem');
+    const source = entryOf(context, 'GetObjectVersionSource');
+    const diff = entryOf(context, 'GetObjectVersionDiff');
+    const compact = entryOf(context, 'HandlerVersionHistory');
+    for (const address of [
+      'https://example.invalid/version',
+      '//example.invalid/version',
+      'version',
+      '/version\\main',
+      '/version\n',
+      '/version%00',
+    ]) {
+      const args = { object_type: 'enhancement', content_uri: address };
+      for (const result of [
+        await source.call(context, args),
+        await compact.call(context, { action: 'source', ...args }),
+        await diff.call(context, {
+          object_type: 'enhancement',
+          content_uri_from: from,
+          content_uri_to: address,
+        }),
+      ]) {
+        assert.equal(result.isError, true);
+        assert.match(
+          result.content?.[0]?.text ?? '',
+          /path on the connected system/i,
+        );
+      }
+      assert.deepEqual(context.connection.requests, []);
+    }
+  });
+
+  it('requires version content from the named repository kind', async () => {
+    const context = contextOf('onprem');
+    const source = entryOf(context, 'GetObjectVersionSource');
+    const diff = entryOf(context, 'GetObjectVersionDiff');
+    const [group] = withoutDenied(
+      [new CompactReadOnlyHandlersGroup(context)],
+      [],
+      {
+        defaultAction: 'deny',
+        allowedActions: [
+          parseAllowedEntry('HandlerVersionHistory.program', 'allowed-actions'),
+        ],
+      },
+    );
+    const compact = group
+      ?.getHandlers()
+      .find(
+        ({ toolDefinition }) => toolDefinition.name === 'HandlerVersionHistory',
+      );
+    assert.ok(compact);
+    const program =
+      '/sap/bc/adt/programs/programs/zpin/source/main/versions/20260101000000/00001/content';
+    for (const content_uri of [
+      from,
+      '/sap/bc/adt/programs/programs/zpin/source/main',
+      '/sap/bc/adt/programs/programs/zpin/source/main/versions',
+    ]) {
+      const args = { object_type: 'program', content_uri };
+      for (const result of [
+        await source.call(context, args),
+        await compact.call(context, { action: 'source', ...args }),
+        await diff.call(context, {
+          object_type: 'program',
+          content_uri_from: content_uri,
+          content_uri_to: program,
+        }),
+      ]) {
+        assert.equal(result.isError, true);
+        assert.match(
+          result.content?.[0]?.text ?? '',
+          /version history for program/,
+        );
+      }
+      assert.deepEqual(context.connection.requests, []);
+    }
+  });
+
+  for (const variant of VARIANTS) {
+    for (const object_type of VERSION_SOURCE_KINDS[variant]) {
+      it(`${variant} ${object_type} version links read and compare`, async () => {
+        const [older, newer] = historicalContent(
+          PINNED_VERSION_PATHS[object_type],
+        );
+        const module = object_type === 'function_module';
+        const listing = contextOf(variant, [
+          ...(module
+            ? [
+                corpusBody(
+                  'read-metadata-function-module--01-fmodules-zmcpshrfm',
+                ),
+              ]
+            : []),
+          versionFeed(older, newer),
+        ]);
+        const listed = await entryOf(listing, 'GetObjectVersions').call(
+          listing,
+          {
+            object_type,
+            object_name: module ? 'ZMCP_SHR_FGRP|Z_MCP_SHR_FM' : 'ZPIN',
+            detail: 'full',
+          },
+        );
+        assert.equal(listed.isError, false, listed.content?.[0]?.text);
+        const { versions } = versionList.parse(
+          JSON.parse(listed.content?.[0]?.text ?? ''),
+        );
+        assert.deepEqual(
+          versions.map(({ contentUri }) => contentUri),
+          [older, newer],
+        );
+        const source = contextOf(variant, ['SOURCE']);
+        const diff = contextOf(variant, ['BEFORE', 'AFTER']);
+        const [first, second] = versions;
+        assert.ok(first && second);
+        const read = await entryOf(source, 'HandlerVersionHistory').call(
+          source,
+          {
+            action: 'source',
+            object_type,
+            content_uri: first.contentUri,
+          },
+        );
+        const compared = await entryOf(diff, 'GetObjectVersionDiff').call(
+          diff,
+          {
+            object_type,
+            content_uri_from: first.contentUri,
+            content_uri_to: second.contentUri,
+          },
+        );
+        assert.equal(read.isError, false, read.content?.[0]?.text);
+        assert.equal(compared.isError, false, compared.content?.[0]?.text);
+        assert.deepEqual(
+          source.connection.requests.map(({ url }) => url),
+          [older],
+        );
+        assert.deepEqual(
+          diff.connection.requests.map(({ url }) => url),
+          [older, newer],
+        );
+      });
+    }
+    for (const [action, name, args] of REPOSITORY_CASES) {
+      it(`${variant} repository ${action} uses the same read as ${name}`, async () => {
+        const fixtures: Partial<Record<string, string>> = {
+          inactive_objects:
+            'activation-group-alone-s4-2025--02-inactiveobjects',
+          adt_types:
+            variant === 'onprem'
+              ? 'system-description-s4-2025--07-typestructure'
+              : 'system-description-abap-cloud--07-typestructure',
+          describe: 'read-package-quick-search-mask--01-quick-search',
+          object_list: 'read-object-tree-structure--01-nodestructure',
+          structures: 'read-metadata-structure--01-structures-zmcpshrstru',
+          type_info: 'read-metadata-data-element--01-ddic-dataelements',
+        };
+        const recorded = fixtures[action];
+        const bodies = recorded === undefined ? [] : [corpusBody(recorded)];
+        const details =
+          name === 'GetTypeInfo'
+            ? [undefined]
+            : ['terse', 'medium', 'full', 'raw'];
+        for (const detail of details) {
+          const core = contextOf(variant, bodies);
+          const compact = contextOf(variant, bodies);
+          const given = {
+            ...args,
+            ...(detail === undefined ? {} : { detail }),
+          };
+          const expected = await entryOf(core, name).call(core, given);
+          const actual = await entryOf(compact, 'HandlerRepository').call(
+            compact,
+            { action, ...given },
+          );
+          assert.deepEqual(actual, expected, detail);
+          assert.ok(core.connection.requests.length > 0, detail);
+          assert.deepEqual(
+            compact.connection.requests,
+            core.connection.requests,
+            detail,
+          );
+        }
+      });
+    }
+
+    for (const [action, name, args, bodies] of [
+      ['list', 'GetObjectVersions', { object_name: 'ZDEMO' }, [feed]],
+      [
+        'source',
+        'GetObjectVersionSource',
+        { content_uri: from },
+        ['DATA old TYPE i.'],
+      ],
+      [
+        'diff',
+        'GetObjectVersionDiff',
+        {
+          content_uri_from: from,
+          content_uri_to: to,
+        },
+        ['DATA old TYPE i.', 'DATA new TYPE i.'],
+      ],
+    ] as const) {
+      it(`${variant} version ${action} answers the same content as ${name}`, async () => {
+        const core = contextOf(variant, bodies);
+        const compact = contextOf(variant, bodies);
+        const given = { object_type: 'enhancement', ...args };
+        const expected = await entryOf(core, name).call(core, given);
+        const actual = await entryOf(compact, 'HandlerVersionHistory').call(
+          compact,
+          {
+            action,
+            ...given,
+          },
+        );
+        assert.equal(actual.isError, false);
+        assert.deepEqual(actual, expected);
+        assert.ok(core.connection.requests.length > 0);
+        assert.deepEqual(compact.connection.requests, core.connection.requests);
+      });
+    }
+
+    it(`${variant} refuses arguments for another action, including nested fields`, async () => {
+      const context = contextOf(variant);
+      const repository = entryOf(context, 'HandlerRepository');
+      for (const [args, argument] of [
+        [
+          { action: 'transaction', transaction_name: 'ZDEMO', maxDepth: 1 },
+          /maxDepth.*does not apply/,
+        ],
+        [
+          { action: 'inactive_objects', unexpected: 'ZDEMO' },
+          /unexpected.*does not apply/,
+        ],
+        [
+          {
+            action: 'describe',
+            objects: [{ name: 'ZDEMO', object_name: 'OTHER' }],
+          },
+          /object_name.*does not apply/,
+        ],
+        [
+          {
+            action: 'include_tree',
+            object_type: 'PROG/P',
+            object_name: 'ZDEMO',
+            detailed: true,
+          },
+          /detailed.*does not apply/,
+        ],
+        [
+          { action: 'adt_types', validate_type: 'CLAS' },
+          /validate_type.*does not apply/,
+        ],
+        [
+          {
+            action: 'object_list',
+            parent_type: 'package',
+            parent_name: 'FIRST',
+            parent_tech_name: 'SECOND',
+          },
+          /parent_tech_name.*does not apply/,
+        ],
+      ] as const) {
+        await assert.rejects(repository.call(context, args), argument);
+      }
+      const version = entryOf(context, 'HandlerVersionHistory');
+      await assert.rejects(
+        version.call(context, {
+          action: 'list',
+          object_type: 'function_module',
+          object_name: 'GROUP_A|MODULE',
+          function_group_name: 'GROUP_B',
+        }),
+        /function_group_name.*GROUP_A/,
+      );
+      await assert.rejects(
+        version.call(context, {
+          action: 'list',
+          object_type: 'class',
+          object_name: 'ZDEMO',
+          function_group_name: 'GROUP_A',
+        }),
+        /function_group_name.*does not apply/,
+      );
+      assert.deepEqual(context.connection.requests, []);
+    });
+
+    it(`${variant} accepts false for an option that has no effect on the selected action`, async () => {
+      const core = contextOf(variant);
+      const compact = contextOf(variant);
+      assert.deepEqual(
+        await entryOf(compact, 'HandlerRepository').call(compact, {
+          action: 'inactive_objects',
+          enrich: false,
+          background: false,
+        }),
+        await entryOf(core, 'GetInactiveObjects').call(core, {}),
+      );
+      assert.deepEqual(compact.connection.requests, core.connection.requests);
+    });
+  }
+
+  it('uses the class enhancement fallback and lists the two includes in order', async () => {
+    const search =
+      '<adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core"><adtcore:objectReference adtcore:name="ZDEMO" adtcore:type="ENHO/XH" adtcore:uri="/sap/bc/adt/enhancements/enhoxh/zdemo"/></adtcore:objectReferences>';
+    const args = { object_type: 'enhancement', object_name: 'ZDEMO' };
+    const declarations = historicalContent(
+      `programs/includes/zdemo${'%3D'.repeat(25)}e/source/main`,
+    );
+    const implementations = historicalContent(
+      `programs/includes/zdemo${'%3D'.repeat(25)}eimp/source/main`,
+    );
+    const answers = [
+      { data: '', status: 404 },
+      search,
+      versionFeed(...declarations),
+      versionFeed(...implementations),
+    ];
+    for (const variant of VARIANTS) {
+      for (const detail of ['terse', 'medium', 'full', 'raw']) {
+        const compact = contextOf(variant, answers);
+        const core = contextOf(variant, answers);
+        const actual = await entryOf(compact, 'HandlerVersionHistory').call(
+          compact,
+          { action: 'list', detail, ...args },
+        );
+        assert.deepEqual(
+          actual,
+          await entryOf(core, 'GetObjectVersions').call(core, {
+            detail,
+            ...args,
+          }),
+        );
+        assert.deepEqual(compact.connection.requests, core.connection.requests);
+        assert.equal(actual.isError, variant === 'cloud');
+        assert.equal(
+          compact.connection.requests.length,
+          variant === 'cloud' ? 2 : 4,
+        );
+        if (variant === 'onprem') {
+          assert.match(
+            compact.connection.requests[2]?.url ?? '',
+            /(?:=|%3D)E\/source\/main\/versions$/i,
+          );
+          if (detail === 'full') {
+            const lists = z
+              .array(versionList)
+              .parse(JSON.parse(actual.content?.[0]?.text ?? ''));
+            assert.deepEqual(
+              lists.map(({ versions }) =>
+                versions.map(({ contentUri }) => contentUri),
+              ),
+              [[...declarations], [...implementations]],
+            );
+            for (const { object_type, versions } of lists) {
+              const [first, second] = versions;
+              assert.ok(first && second);
+              const read = contextOf(variant, ['BEFORE', 'AFTER']);
+              const result = await entryOf(read, 'HandlerVersionHistory').call(
+                read,
+                {
+                  action: 'diff',
+                  object_type,
+                  content_uri_from: first.contentUri,
+                  content_uri_to: second.contentUri,
+                },
+              );
+              assert.equal(result.isError, false, result.content?.[0]?.text);
+              assert.deepEqual(
+                read.connection.requests.map(({ url }) => url),
+                versions.map(({ contentUri }) => contentUri),
+              );
+            }
+          }
+          assert.match(
+            compact.connection.requests[3]?.url ?? '',
+            /(?:=|%3D)EIMP\/source\/main\/versions$/i,
+          );
+        }
+      }
+    }
+  });
+
+  it('preserves the explanatory content refusal for list-only kinds', async () => {
+    const core = contextOf('onprem');
+    const compact = contextOf('onprem');
+    const version = entryOf(compact, 'HandlerVersionHistory');
+    for (const object_type of ['domain', 'data_element']) {
+      const source = { object_type, content_uri: from };
+      const diff = { object_type, content_uri_from: from, content_uri_to: to };
+      assert.deepEqual(
+        await version.call(compact, { action: 'source', ...source }),
+        await entryOf(core, 'GetObjectVersionSource').call(core, source),
+      );
+      assert.deepEqual(
+        await version.call(compact, { action: 'diff', ...diff }),
+        await entryOf(core, 'GetObjectVersionDiff').call(core, diff),
+      );
+    }
+    assert.deepEqual(compact.connection.requests, []);
+    assert.deepEqual(core.connection.requests, []);
+  });
+
+  it('narrows version actions and kinds, including fields that no remaining pair uses', async () => {
+    const context = contextOf('onprem');
+    const [group] = withoutDenied(
+      [new CompactReadOnlyHandlersGroup(context)],
+      [],
+      {
+        defaultAction: 'deny',
+        allowedActions: [
+          parseAllowedEntry(
+            'HandlerVersionHistory.table_type',
+            'allowed-actions',
+          ),
+        ],
+      },
+    );
+    const entry = group
+      ?.getHandlers()
+      .find(
+        ({ toolDefinition }) => toolDefinition.name === 'HandlerVersionHistory',
+      );
+    assert.ok(entry);
+    const schema = entry.toolDefinition.inputSchema;
+    assert.deepEqual(Object.keys(schema.shape).sort(), [
+      'action',
+      'detail',
+      'object_name',
+      'object_type',
+    ]);
+    await assert.rejects(
+      entry.call(context, {
+        action: 'source',
+        object_type: 'table_type',
+        content_uri: from,
+      }),
+    );
+    await assert.rejects(
+      entry.call(context, {
+        action: 'list',
+        object_type: 'class',
+        object_name: 'ZDEMO',
+      }),
+    );
+    assert.deepEqual(context.connection.requests, []);
+  });
+
+  it('accepts the transport state handle when listed on a held session', () => {
+    const context = contextOf('onprem');
+    const repository = entryOf(context, 'HandlerRepository').toolDefinition;
+    const history = entryOf(context, 'HandlerVersionHistory').toolDefinition;
+    assert.ok(
+      withStateHandle(repository.inputSchema).safeParse({
+        action: 'inactive_objects',
+        state_handle: 'session',
+      }).success,
+    );
+    assert.ok(
+      withStateHandle(history.inputSchema).safeParse({
+        action: 'list',
+        object_type: 'enhancement',
+        object_name: 'ZDEMO',
+        state_handle: 'session',
+      }).success,
+    );
+  });
+
+  it('refuses a denied repository action before any request', async () => {
+    const context = contextOf('onprem');
+    const [group] = withoutDenied(
+      [new CompactReadOnlyHandlersGroup(context)],
+      [parseDeniedEntry('HandlerRepository.transaction', 'deny-actions')],
+    );
+    const entry = group
+      ?.getHandlers()
+      .find(
+        ({ toolDefinition }) => toolDefinition.name === 'HandlerRepository',
+      );
+    assert.ok(entry);
+    assert.ok(
+      !entry.toolDefinition.variants?.onprem.members?.includes('transaction'),
+    );
+    await assert.rejects(
+      entry.call(context, { action: 'transaction', transaction_name: 'ZDEMO' }),
+      /Invalid arguments for tool HandlerRepository/,
+    );
+    assert.deepEqual(context.connection.requests, []);
+  });
+});

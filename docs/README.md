@@ -4,6 +4,7 @@ This directory contains all documentation for the `mcp-abap-adt` project, organi
 
 ## Features, and where each is described
 
+- [Compact repository reads](user-guide/COMPACT_REPOSITORY_READS.md) - Browse repository objects and work with historical versions.
 - **Read and analyse**: where-used, object and source search, every object's source and metadata (type groups new in 25.0.0), outlines, versions and diffs, the ABAP keyword documentation (new in 25.0.0) — [Read-only tools](user-guide/AVAILABLE_TOOLS_READONLY.md)
 - **Develop and change**: create, update, delete, check and activate the ABAP, DDIC, CDS and RAP objects — [High-level tools](user-guide/AVAILABLE_TOOLS_HIGH.md)
 - **Test and quality**: ATC runs and results, ABAP Unit per class, program, function group, CDS view or package — [ATC](user-guide/AVAILABLE_TOOLS.md#high-level-atc), [Unit tests](user-guide/AVAILABLE_TOOLS.md#high-level-unit-test)

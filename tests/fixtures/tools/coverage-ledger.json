@@ -2021,6 +2021,62 @@
       "cloud": "src/__tests__/integration/coverage/dumpsProfiles.live.test.ts"
     }
   },
+  "HandlerRepository#adt_types": {
+    "unit": "src/__tests__/unit/pins/repositoryCompact.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts"
+    }
+  },
+  "HandlerRepository#describe": {
+    "unit": "src/__tests__/unit/pins/repositoryCompact.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts"
+    }
+  },
+  "HandlerRepository#inactive_objects": {
+    "unit": "src/__tests__/unit/pins/repositoryCompact.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts"
+    }
+  },
+  "HandlerRepository#include_tree": {
+    "unit": "src/__tests__/unit/pins/repositoryCompact.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts"
+    }
+  },
+  "HandlerRepository#object_list": {
+    "unit": "src/__tests__/unit/pins/repositoryCompact.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts"
+    }
+  },
+  "HandlerRepository#structures": {
+    "unit": "src/__tests__/unit/pins/repositoryCompact.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts"
+    }
+  },
+  "HandlerRepository#transaction": {
+    "unit": "src/__tests__/unit/pins/repositoryCompact.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts"
+    }
+  },
+  "HandlerRepository#type_info": {
+    "unit": "src/__tests__/unit/pins/repositoryCompact.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts"
+    }
+  },
   "HandlerScriptGet": {
     "unit": "src/__tests__/unit/pins/scriptRuns.pins.test.ts",
     "live": {
@@ -2250,6 +2306,27 @@
     "live": {
       "onprem": "src/__tests__/integration/coverage/typeGroups.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
+    }
+  },
+  "HandlerVersionHistory#diff": {
+    "unit": "src/__tests__/unit/pins/repositoryCompact.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/versionHistoryCompact.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/versionHistoryCompact.live.test.ts"
+    }
+  },
+  "HandlerVersionHistory#list": {
+    "unit": "src/__tests__/unit/pins/repositoryCompact.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/versionHistoryCompact.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/versionHistoryCompact.live.test.ts"
+    }
+  },
+  "HandlerVersionHistory#source": {
+    "unit": "src/__tests__/unit/pins/repositoryCompact.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/versionHistoryCompact.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/versionHistoryCompact.live.test.ts"
     }
   },
   "LinkAbapGitRepo": {

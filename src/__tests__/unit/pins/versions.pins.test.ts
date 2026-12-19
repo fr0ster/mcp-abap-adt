@@ -57,7 +57,7 @@ describe('onprem', () => {
       expected: [
         {
           method: 'GET',
-          url: VERSION_FEEDS.Class,
+          url: '/sap/bc/adt/oo/classes/zcl_mcp_pin_ver/includes/main/versions',
           headers: {
             Accept: 'application/atom+xml;type=feed',
           },
@@ -124,7 +124,7 @@ describe('onprem', () => {
       expected: [
         {
           method: 'GET',
-          url: VERSION_FEEDS.Program,
+          url: '/sap/bc/adt/programs/programs/zmcp_pin_ver/source/main/versions',
           headers: {
             Accept: 'application/atom+xml;type=feed',
           },
@@ -191,7 +191,7 @@ describe('onprem', () => {
       expected: [
         {
           method: 'GET',
-          url: VERSION_FEEDS.Interface,
+          url: '/sap/bc/adt/oo/interfaces/zif_mcp_pin_ver/source/main/versions',
           headers: {
             Accept: 'application/atom+xml;type=feed',
           },
@@ -270,7 +270,7 @@ describe('onprem', () => {
         },
         {
           method: 'GET',
-          url: VERSION_FEEDS.FunctionModule,
+          url: '/sap/bc/adt/functions/groups/zmcp_shr_fgrp/fmodules/z_mcp_shr_fm/source/main/versions',
           headers: {
             Accept: 'application/atom+xml;type=feed',
           },
@@ -337,7 +337,7 @@ describe('onprem', () => {
       expected: [
         {
           method: 'GET',
-          url: VERSION_FEEDS.Table,
+          url: '/sap/bc/adt/ddic/tables/zmcp_pin_ver/source/main/versions',
           headers: {
             Accept: 'application/atom+xml;type=feed',
           },
@@ -404,7 +404,7 @@ describe('onprem', () => {
       expected: [
         {
           method: 'GET',
-          url: VERSION_FEEDS.Structure,
+          url: '/sap/bc/adt/ddic/structures/zmcp_pin_ver/source/main/versions',
           headers: {
             Accept: 'application/atom+xml;type=feed',
           },
@@ -471,7 +471,7 @@ describe('onprem', () => {
       expected: [
         {
           method: 'GET',
-          url: VERSION_FEEDS.Ddl,
+          url: '/sap/bc/adt/ddic/ddl/sources/zmcp_pin_ver/versions',
           headers: {
             Accept: 'application/atom+xml;type=feed',
           },
@@ -538,7 +538,7 @@ describe('onprem', () => {
       expected: [
         {
           method: 'GET',
-          url: VERSION_FEEDS.BehaviorDefinition,
+          url: '/sap/bc/adt/bo/behaviordefinitions/zmcp_pin_ver/source/main/versions',
           headers: {
             Accept: 'application/atom+xml;type=feed',
           },
@@ -605,7 +605,7 @@ describe('onprem', () => {
       expected: [
         {
           method: 'GET',
-          url: VERSION_FEEDS.MetadataExtension,
+          url: '/sap/bc/adt/ddic/ddlx/sources/zmcp_pin_ver/source/main/versions',
           headers: {
             Accept: 'application/atom+xml;type=feed',
           },
@@ -672,7 +672,7 @@ describe('onprem', () => {
       expected: [
         {
           method: 'GET',
-          url: VERSION_FEEDS.TableType,
+          url: '/sap/bc/adt/ddic/tabletypes/zmcp_pin_ver/versions',
           headers: {
             Accept: 'application/atom+xml;type=feed',
           },
@@ -694,7 +694,7 @@ describe('cloud', () => {
       expected: [
         {
           method: 'GET',
-          url: VERSION_FEEDS.Class,
+          url: '/sap/bc/adt/oo/classes/zcl_mcp_pin_ver/includes/main/versions',
           headers: {
             Accept: 'application/atom+xml;type=feed',
           },
@@ -761,7 +761,7 @@ describe('cloud', () => {
       expected: [
         {
           method: 'GET',
-          url: VERSION_FEEDS.Program,
+          url: '/sap/bc/adt/programs/programs/zmcp_pin_ver/source/main/versions',
           headers: {
             Accept: 'application/atom+xml;type=feed',
           },
@@ -828,7 +828,7 @@ describe('cloud', () => {
       expected: [
         {
           method: 'GET',
-          url: VERSION_FEEDS.Interface,
+          url: '/sap/bc/adt/oo/interfaces/zif_mcp_pin_ver/source/main/versions',
           headers: {
             Accept: 'application/atom+xml;type=feed',
           },
@@ -907,7 +907,7 @@ describe('cloud', () => {
         },
         {
           method: 'GET',
-          url: VERSION_FEEDS.FunctionModule,
+          url: '/sap/bc/adt/functions/groups/zmcp_shr_fgrp/fmodules/z_mcp_shr_fm/source/main/versions',
           headers: {
             Accept: 'application/atom+xml;type=feed',
           },
@@ -974,7 +974,7 @@ describe('cloud', () => {
       expected: [
         {
           method: 'GET',
-          url: VERSION_FEEDS.Table,
+          url: '/sap/bc/adt/ddic/tables/zmcp_pin_ver/source/main/versions',
           headers: {
             Accept: 'application/atom+xml;type=feed',
           },
@@ -1041,7 +1041,7 @@ describe('cloud', () => {
       expected: [
         {
           method: 'GET',
-          url: VERSION_FEEDS.Structure,
+          url: '/sap/bc/adt/ddic/structures/zmcp_pin_ver/source/main/versions',
           headers: {
             Accept: 'application/atom+xml;type=feed',
           },
@@ -1108,7 +1108,7 @@ describe('cloud', () => {
       expected: [
         {
           method: 'GET',
-          url: VERSION_FEEDS.Ddl,
+          url: '/sap/bc/adt/ddic/ddl/sources/zmcp_pin_ver/versions',
           headers: {
             Accept: 'application/atom+xml;type=feed',
           },
@@ -1175,7 +1175,7 @@ describe('cloud', () => {
       expected: [
         {
           method: 'GET',
-          url: VERSION_FEEDS.BehaviorDefinition,
+          url: '/sap/bc/adt/bo/behaviordefinitions/zmcp_pin_ver/source/main/versions',
           headers: {
             Accept: 'application/atom+xml;type=feed',
           },
@@ -1242,7 +1242,7 @@ describe('cloud', () => {
       expected: [
         {
           method: 'GET',
-          url: VERSION_FEEDS.MetadataExtension,
+          url: '/sap/bc/adt/ddic/ddlx/sources/zmcp_pin_ver/source/main/versions',
           headers: {
             Accept: 'application/atom+xml;type=feed',
           },
@@ -1309,7 +1309,7 @@ describe('cloud', () => {
       expected: [
         {
           method: 'GET',
-          url: VERSION_FEEDS.TableType,
+          url: '/sap/bc/adt/ddic/tabletypes/zmcp_pin_ver/versions',
           headers: {
             Accept: 'application/atom+xml;type=feed',
           },

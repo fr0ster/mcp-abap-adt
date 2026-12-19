@@ -35,6 +35,10 @@ import {
   handleHandlerTransportMoveObjects,
 } from '../../handlers/handleHandlerTransportMoveObjects';
 import {
+  TOOL_DEFINITION as HandlerTransportObject,
+  handleHandlerTransportObject,
+} from '../../handlers/handleHandlerTransportObject';
+import {
   TOOL_DEFINITION as HandlerTransportSortAndCompress,
   handleHandlerTransportSortAndCompress,
 } from '../../handlers/handleHandlerTransportSortAndCompress';
@@ -65,6 +69,7 @@ export const pairings = [
   defineTool(HandlerProfileRun, handleHandlerProfileRun),
   defineTool(HandlerUpdate, handleHandlerUpdate),
   defineTool(HandlerTransportCreate, handleHandlerTransportCreate),
+  defineTool(HandlerTransportObject, handleHandlerTransportObject),
   defineTool(HandlerTransportMoveObjects, handleHandlerTransportMoveObjects),
   defineTool(
     HandlerTransportSortAndCompress,

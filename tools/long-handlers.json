@@ -147,6 +147,6 @@
     "tool": "HandlerSystem",
     "set": "compact",
     "handler": "compact-readonly-entries/src/handlers/handleHandlerSystem.ts#handleHandlerSystem",
-    "sends": "as the full tool its action names: search_source as SearchSource, search_object as SearchObject, where_used as GetWhereUsed, package_tree as GetPackageTree, transports as ListTransports, atc_findings as GetATCFindings, atc_results as ListATCResults, atc_result as GetATCResult; every action reads"
+    "sends": "as the full tool its action names: search_source as SearchSource, search_object as SearchObject, where_used as GetWhereUsed, package_tree as GetPackageTree, transports as ListTransports, atc_findings as GetATCFindings, atc_results as ListATCResults, atc_result as GetATCResult; background applies to these reads only — atc_run starts an ATC run and atc_status reads one by its id, as RunATC and GetATCRunStatus, each an ordinary call on the instance's connection, and refuses a background true"
   }
 ]

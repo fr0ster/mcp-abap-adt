@@ -495,6 +495,14 @@ const COMPACT: BatchEntryCase[] = [
     tool: 'HandlerGet',
     args: { part: 'virtual_folders', object_search_pattern: 'Z*' },
   },
+  {
+    tool: 'HandlerGet',
+    args: {
+      object_type: 'TRANSPORT',
+      part: 'action_log',
+      transport_number: TRANSPORT,
+    },
+  },
   ...['activation_status', 'activation_results'].map((part) => ({
     tool: 'HandlerGet',
     args: { part, run_id: 'RUN_A' },
@@ -524,6 +532,7 @@ const COMPACT: BatchEntryCase[] = [
       enable_all_types: false,
     },
   },
+  { tool: 'HandlerSystem', args: { action: 'atc_status', run_id: 'RUN_A' } },
   {
     tool: 'HandlerSystem',
     args: { action: 'atc_findings', worklist_id: 'WORKLIST_A' },
@@ -1037,6 +1046,25 @@ const WRITES: BatchEntryCase[] = [
   {
     tool: 'AddTransportObject',
     args: {
+      transport_number: TRANSPORT,
+      object_name: 'CLAS_A',
+      object_type: 'CLAS',
+    },
+  },
+  {
+    tool: 'HandlerTransportObject',
+    args: {
+      action: 'remove',
+      transport_number: TRANSPORT,
+      object_name: 'CLAS_A',
+      object_type: 'CLAS',
+      position: '000001',
+    },
+  },
+  {
+    tool: 'HandlerTransportObject',
+    args: {
+      action: 'add',
       transport_number: TRANSPORT,
       object_name: 'CLAS_A',
       object_type: 'CLAS',

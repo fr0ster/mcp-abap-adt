@@ -43,7 +43,7 @@ import {
   withInCallSchema,
 } from '../handlers/argumentRules';
 import { createArguments } from '../handlers/createArguments';
-import type { ToolDefinition } from '../handlers/interfaces';
+import type { ToolArgs, ToolDefinition } from '../handlers/interfaces';
 import { listedValues } from '../handlers/listedValues';
 import { READ_DEFINITIONS } from '../handlers/readDefinitions';
 import { READ_VERSION_FIELD } from '../handlers/readVersion';
@@ -694,10 +694,12 @@ function readPartFor(
   mainPrograms: readonly ReadMember[],
   draftTypes: readonly ReadMember[],
   enhancementHosts: readonly ReadMember[],
+  actionLog: readonly ReadMember[],
   scoped?: { readonly names: boolean; readonly codes: boolean },
 ) {
   const extra = [
     ...(enhancementHosts.length > 0 ? (['enhancements'] as const) : []),
+    ...(actionLog.length > 0 ? (['action_log'] as const) : []),
     ...(mainPrograms.length > 0 ? (['main_programs'] as const) : []),
     ...(draftTypes.length > 0 ? (['draft'] as const) : []),
   ];
@@ -725,6 +727,11 @@ function readPartFor(
       );
   }
   const words = [
+    ...(actionLog.length > 0
+      ? [
+          `action_log (${actionLog.join(', ')}): the events of a request or task, its objects added and taken out among them.`,
+        ]
+      : []),
     ...(enhancementHosts.length > 0
       ? [
           `enhancements (${enhancementHosts.join(', ')}): active plug-in bindings; supports multiple hosts and nested includes.`,
@@ -948,6 +955,7 @@ export function compactGetSchemaWithNamesFor<
       mainPrograms,
       draftTypes,
       members.filter(isEnhancementHost),
+      members.filter((member) => member === 'TRANSPORT'),
       allowUnnamed
         ? undefined
         : { names: members.length > 0, codes: codes?.length !== 0 },
@@ -980,6 +988,7 @@ export function compactGetSchemaWithoutNamesFor(
       [],
       mainPrograms,
       draftTypes,
+      [],
       [],
       allowUnnamed ? undefined : { names: false, codes: codes?.length !== 0 },
     ),
@@ -1790,24 +1799,265 @@ export const compactServiceBindingValidateSchema = z.object({
   description: z.string().optional().describe('Binding description.'),
 });
 
-export const compactTransportCreateSchema = z.object({
+/** `HandlerTransportCreate`'s actions: what it creates. */
+export const TRANSPORT_CREATE_ACTIONS = [
+  'create_request',
+  'create_task',
+] as const;
+type TransportCreateAction = (typeof TRANSPORT_CREATE_ACTIONS)[number];
+
+/** What only a request's create takes. */
+const TRANSPORT_REQUEST_ARGUMENTS = {
   transport_type: z
     .enum(['workbench', 'customizing'])
-    .default('workbench')
     .optional()
-    .describe('Transport type.'),
-  description: z.string().describe('Transport description.'),
-  target_system: z.string().optional().describe('Target system id.'),
-  owner: z.string().optional().describe('Transport owner user.'),
+    .describe('create_request: workbench (default) or customizing.'),
+  description: z
+    .string()
+    .describe('create_request, required: its description.'),
+  target_system: z
+    .string()
+    .optional()
+    .describe('create_request: target system id.'),
+  owner: z
+    .string()
+    .optional()
+    .describe(
+      'create_request: its owner, an SAP user id; default the current user.',
+    ),
+} as const;
+
+/** What only a task's create takes. */
+const TRANSPORT_TASK_ARGUMENTS = {
+  transport_number: z
+    .string()
+    .describe(
+      'create_task, required: number of the transport request it is created under, never of a task.',
+    ),
+  target_user: z
+    .string()
+    .describe(
+      'create_task, required: its owner, an SAP user id; none is assumed.',
+    ),
+} as const;
+
+/** What both creates take. */
+const TRANSPORT_CREATE_SHARED = {
   task_type: z
     .enum(['S', 'R', 'X'])
     .default('S')
     .optional()
     .describe(
-      "Type given to the request's task: S Development/Correction (default), R Repair, X Unclassified.",
+      "Type given to the task, the request's first one or the new one: S Development/Correction (default), R Repair, X Unclassified, which takes no objects on premise.",
     ),
   ...DETAIL_SHAPE,
-});
+} as const;
+
+/** `action` with `actions`, the request the default where it is offered. */
+function transportCreateActionField(actions: readonly TransportCreateAction[]) {
+  return actions.includes('create_request')
+    ? listedValues(actions)
+        .default('create_request')
+        .optional()
+        .describe(
+          actions.includes('create_task')
+            ? 'create_request (default): a transport request with its first task; create_task: one more task under a request.'
+            : 'create_request (default): a transport request with its first task.',
+        )
+    : listedValues(actions).describe(
+        'create_task: one more task under a request.',
+      );
+}
+
+/**
+ * Each create takes its own arguments: one it needs is required, the
+ * other's refused by name, before anything is sent.
+ */
+function transportCreateRule(
+  args: {
+    readonly action?: TransportCreateAction | undefined;
+    readonly description?: string | undefined;
+    readonly transport_number?: string | undefined;
+    readonly target_user?: string | undefined;
+  } & ToolArgs,
+  ctx: z.RefinementCtx,
+): void {
+  const action = args.action ?? 'create_request';
+  const other = action === 'create_request' ? 'create_task' : 'create_request';
+  const others = Object.keys(
+    action === 'create_request'
+      ? TRANSPORT_TASK_ARGUMENTS
+      : TRANSPORT_REQUEST_ARGUMENTS,
+  );
+  for (const name of others) {
+    if (args[name] === undefined) continue;
+    ctx.addIssue({
+      code: 'custom',
+      path: [name],
+      message: `${name} is an argument of action ${other}, not of ${action}${
+        name === 'owner' ? ": a task's owner is target_user" : ''
+      }`,
+    });
+  }
+  const required =
+    action === 'create_request'
+      ? (['description'] as const)
+      : (['transport_number', 'target_user'] as const);
+  for (const name of required) {
+    if (stated(args[name])) continue;
+    ctx.addIssue({
+      code: 'custom',
+      path: [name],
+      message: `${name} is required`,
+    });
+  }
+}
+
+/** `HandlerTransportCreate`'s schema with both actions. */
+export const compactTransportCreateSchema = createArguments(
+  'HandlerTransportCreate',
+  {
+    action: transportCreateActionField(TRANSPORT_CREATE_ACTIONS),
+    transport_type: TRANSPORT_REQUEST_ARGUMENTS.transport_type,
+    description: TRANSPORT_REQUEST_ARGUMENTS.description.optional(),
+    target_system: TRANSPORT_REQUEST_ARGUMENTS.target_system,
+    owner: TRANSPORT_REQUEST_ARGUMENTS.owner,
+    transport_number: TRANSPORT_TASK_ARGUMENTS.transport_number.optional(),
+    target_user: TRANSPORT_TASK_ARGUMENTS.target_user.optional(),
+    ...TRANSPORT_CREATE_SHARED,
+  },
+).superRefine(transportCreateRule);
+
+const TRANSPORT_CREATE_PAIRS: Readonly<Record<TransportCreateAction, string>> =
+  {
+    create_request:
+      'creates a workbench or customizing transport with its first task, of the type asked',
+    create_task:
+      'creates a task of the type asked under an existing transport, owned by the SAP user named',
+  };
+
+/** `HandlerTransportCreate`'s description, schema and members with `actions`. */
+export function handlerTransportCreateDefinition(
+  actions: readonly TransportCreateAction[],
+) {
+  const request = actions.includes('create_request');
+  return {
+    description: toolDescription({
+      purpose: pairsPurpose(
+        actions.map((action) => TRANSPORT_CREATE_PAIRS[action]),
+      ),
+    }),
+    inputSchema:
+      request && actions.includes('create_task')
+        ? compactTransportCreateSchema
+        : createArguments('HandlerTransportCreate', {
+            action: transportCreateActionField(actions),
+            ...(request
+              ? TRANSPORT_REQUEST_ARGUMENTS
+              : TRANSPORT_TASK_ARGUMENTS),
+            ...TRANSPORT_CREATE_SHARED,
+          }),
+    members: actions,
+  };
+}
+
+/** `HandlerTransportObject`'s actions on one entry of a task. */
+export const TRANSPORT_OBJECT_ACTIONS = ['add', 'remove'] as const;
+type TransportObjectAction = (typeof TRANSPORT_OBJECT_ACTIONS)[number];
+
+/** The words of a removal that names no position. */
+const POSITION_REQUIRED_WORDS = 'position is required';
+
+const TRANSPORT_OBJECT_ACTION_WORDS: Readonly<
+  Record<TransportObjectAction, string>
+> = {
+  add: 'add: record an existing object on the task',
+  remove: "remove: take the object's entry off the task",
+};
+
+/** `HandlerTransportObject`'s fields with `actions`, `position` as given. */
+function transportObjectFields(actions: readonly TransportObjectAction[]) {
+  return {
+    action: listedValues(actions).describe(
+      `${actions.map((action) => TRANSPORT_OBJECT_ACTION_WORDS[action]).join('; ')}.`,
+    ),
+    transport_number: z.string().describe('Number of the transport task.'),
+    object_name: z.string().describe('Object name.'),
+    object_type: z
+      .string()
+      .describe(
+        'Object-directory type — CLAS, FUGR, TABL, DOMA — not an ADT type code like CLAS/OC.',
+      ),
+    pgmid: z
+      .string()
+      .default('R3TR')
+      .optional()
+      .describe("Program id. Defaults to R3TR, a workbench object's."),
+    ...DETAIL_SHAPE,
+  } as const;
+}
+
+const ENTRY_POSITION_WORDS =
+  "remove, required: position of the object's entry in the task's object list.";
+
+/** A removal names its entry's position; an addition has none yet. */
+function transportObjectRule(
+  args: {
+    readonly action: TransportObjectAction;
+    readonly position?: string | undefined;
+  },
+  ctx: z.RefinementCtx,
+): void {
+  if ((args.action === 'remove') === stated(args.position)) return;
+  ctx.addIssue({
+    code: 'custom',
+    path: ['position'],
+    message:
+      args.action === 'remove'
+        ? POSITION_REQUIRED_WORDS
+        : 'position is an argument of action remove, not of add: an object not yet on the task has none',
+  });
+}
+
+/** `HandlerTransportObject`'s schema with both actions. */
+export const compactTransportObjectSchema = z
+  .object({
+    ...transportObjectFields(TRANSPORT_OBJECT_ACTIONS),
+    position: z.string().optional().describe(ENTRY_POSITION_WORDS),
+  })
+  .superRefine(transportObjectRule);
+
+const TRANSPORT_OBJECT_PAIRS: Readonly<Record<TransportObjectAction, string>> =
+  {
+    add: "adds an existing ABAP object to a transport task, so it travels with the task's transport",
+    remove:
+      "removes a named object from a transport task, at its position among the task's objects",
+  };
+
+/** `HandlerTransportObject`'s description, schema and members with `actions`. */
+export function handlerTransportObjectDefinition(
+  actions: readonly TransportObjectAction[],
+) {
+  const fields = transportObjectFields(actions);
+  return {
+    description: toolDescription({
+      purpose: pairsPurpose(
+        actions.map((action) => TRANSPORT_OBJECT_PAIRS[action]),
+      ),
+    }),
+    inputSchema: !actions.includes('remove')
+      ? z.object(fields)
+      : actions.includes('add')
+        ? compactTransportObjectSchema
+        : z.object({
+            ...fields,
+            position: requiredText(POSITION_REQUIRED_WORDS).describe(
+              ENTRY_POSITION_WORDS,
+            ),
+          }),
+    members: actions,
+  };
+}
 
 export const compactTransportSortAndCompressSchema = z.object({
   transport_number: z
@@ -2367,6 +2617,8 @@ export const SYSTEM_ACTIONS = [
   'where_used',
   'package_tree',
   'transports',
+  'atc_run',
+  'atc_status',
   'atc_findings',
   'atc_results',
   'atc_result',
@@ -2383,6 +2635,8 @@ export const SYSTEM_ACTION_TOOLS = {
   where_used: 'GetWhereUsed',
   package_tree: 'GetPackageTree',
   transports: 'ListTransports',
+  atc_run: 'RunATC',
+  atc_status: 'GetATCRunStatus',
   atc_findings: 'GetATCFindings',
   atc_results: 'ListATCResults',
   atc_result: 'GetATCResult',
@@ -2422,6 +2676,8 @@ const ACTION_WORDS: Readonly<Record<SystemAction, string>> = {
   where_used: 'where_used (the objects that use an object)',
   package_tree: 'package_tree (a package tree)',
   transports: 'transports (transport requests)',
+  atc_run: 'atc_run (start an ATC run)',
+  atc_status: 'atc_status (the status of an ATC run)',
   atc_findings: 'atc_findings (the findings of an ATC run)',
   atc_results: 'atc_results (the stored ATC results)',
   atc_result: 'atc_result (one stored ATC result)',
@@ -2439,10 +2695,11 @@ function systemProperties(
   variant: ProjectionVariant,
   actions: readonly SystemAction[],
 ) {
+  const atc = READ_DEFINITIONS.RunATC.variants[variant].inputSchema.shape;
   return {
     background: COMPACT_LONG_BACKGROUND_FIELD,
     action: listedValues(actions).describe(
-      `The read: ${actions.map((action) => ACTION_WORDS[action]).join(', ')}.`,
+      `The read or ATC run: ${actions.map((action) => ACTION_WORDS[action]).join(', ')}.`,
     ),
     query: z
       .string()
@@ -2771,6 +3028,26 @@ function systemProperties(
           transports: 'only modifiable (unreleased) requests (default true).',
         }),
       ),
+    atc_objects: atc.objects
+      .optional()
+      .describe(said(actions, { atc_run: atc.objects.description ?? '' })),
+    check_variant: atc.check_variant.describe(
+      said(actions, { atc_run: atc.check_variant.description ?? '' }),
+    ),
+    max_findings: atc.max_findings.describe(
+      said(actions, { atc_run: atc.max_findings.description ?? '' }),
+    ),
+    wait: z
+      .boolean()
+      .optional()
+      .describe(said(actions, { atc_run: atc.wait.description ?? '' })),
+    run_id: READ_DEFINITIONS.GetATCRunStatus.inputSchema.shape.run_id
+      .optional()
+      .describe(
+        said(actions, {
+          atc_status: 'run id an ATC run that did not wait answered.',
+        }),
+      ),
     worklist_id: z
       .string()
       .optional()
@@ -2863,6 +3140,8 @@ export const COMPACT_SYSTEM_TAKES = takesOf<SystemProperty, SystemAction>()({
       'detail',
     ],
     transports: ['user', 'modifiable_only', 'detail'],
+    atc_run: ['atc_objects', 'check_variant', 'max_findings', 'wait'],
+    atc_status: ['run_id'],
     atc_findings: ['worklist_id', 'detail'],
     atc_results: ['created_by', 'central_only', 'age_min', 'age_max', 'detail'],
     atc_result: ['display_id', 'detail'],
@@ -2910,10 +3189,24 @@ export function compactSystemSchemaFor(
  */
 function actionTargetRule(variant: ProjectionVariant | undefined) {
   return (
-    args: { action: SystemAction; background?: boolean | undefined },
+    args: ToolArgs & { readonly action: SystemAction },
     ctx: z.RefinementCtx,
   ): void => {
-    const { action, background: _background, ...given } = args;
+    const { action } = args;
+    const misplaced = misplacedAtcArguments(args);
+    for (const [name, message] of misplaced) {
+      ctx.addIssue({ code: 'custom', message, path: [name] });
+    }
+    if (misplaced.length > 0) return;
+    if (action === 'atc_run' && args.atc_objects === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'atc_objects is required: the objects to check',
+        path: ['atc_objects'],
+      });
+      return;
+    }
+    const given = systemTargetArgs(args);
     const definition: ToolDefinition =
       READ_DEFINITIONS[SYSTEM_ACTION_TOOLS[action]];
     const schema =
@@ -2927,10 +3220,69 @@ function actionTargetRule(variant: ProjectionVariant | undefined) {
       ctx.addIssue({
         code: 'custom',
         message: `${definition.name}: ${issue.message}`,
-        path: issue.path,
+        path:
+          action === 'atc_run' && issue.path[0] === 'objects'
+            ? ['atc_objects', ...issue.path.slice(1)]
+            : issue.path,
       });
     }
   };
+}
+
+/** The arguments only an ATC run or its status read takes. */
+const ATC_RUN_ARGUMENTS: readonly string[] = [
+  ...COMPACT_SYSTEM_TAKES.members.atc_run,
+  ...COMPACT_SYSTEM_TAKES.members.atc_status,
+];
+
+/**
+ * The arguments an ATC run or its status read cannot use, and those of
+ * theirs given to another action, each with the words refusing it. A
+ * `false` asks for nothing, and neither answers at more than one level, so
+ * `detail` terse passes.
+ */
+function misplacedAtcArguments(
+  args: ToolArgs & { readonly action: SystemAction },
+): ReadonlyArray<readonly [string, string]> {
+  const { action } = args;
+  const runs = action === 'atc_run' || action === 'atc_status';
+  const taken: readonly string[] = [
+    ...COMPACT_SYSTEM_TAKES.every,
+    ...COMPACT_SYSTEM_TAKES.members[action],
+  ];
+  const misplaced: Array<readonly [string, string]> = [];
+  for (const [name, value] of Object.entries(args)) {
+    if (value === undefined || value === false || taken.includes(name)) {
+      continue;
+    }
+    if (!runs && !ATC_RUN_ARGUMENTS.includes(name)) continue;
+    if (name === 'detail') {
+      if (value === 'terse') continue;
+      misplaced.push([name, `action ${action} answers at detail terse alone`]);
+      continue;
+    }
+    const instead =
+      action === 'atc_run' && name === 'objects'
+        ? ': its objects are given as atc_objects'
+        : '';
+    misplaced.push([
+      name,
+      `${name} is not an argument of action ${action}${instead}`,
+    ]);
+  }
+  return misplaced;
+}
+
+/**
+ * The arguments `args.action`'s full tool takes: the ATC run's objects have
+ * a shape of their own, so they are given as `atc_objects` and handed on as
+ * the `objects` that tool reads.
+ */
+export function systemTargetArgs(
+  args: ToolArgs & { readonly action: SystemAction },
+): ToolArgs {
+  const { action, background: _background, atc_objects, ...given } = args;
+  return action === 'atc_run' ? { ...given, objects: atc_objects } : given;
 }
 
 /** What each read gives, in the purpose's words. */
@@ -2941,6 +3293,8 @@ const SYSTEM_PAIRS: Readonly<Record<SystemAction, string>> = {
   where_used: 'finds where a repository object is used',
   package_tree: 'reads a package with its subpackages and their objects',
   transports: "reads a user's transports",
+  atc_run: 'runs ATC checks on objects and packages',
+  atc_status: 'reads the status of an ATC run',
   atc_findings: "reads an ATC run's findings",
   atc_results: 'reads the stored ATC results',
   atc_result: 'reads one stored ATC result with its findings',

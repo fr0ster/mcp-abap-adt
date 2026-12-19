@@ -424,7 +424,7 @@ the whole metadata document in `source_code` for PACKAGE, DOMAIN, DATA_ELEMENT, 
 the delete (`HandlerDelete`, the deletion request alone). A batch holds one kind of request — LOCK, UNLOCK or stateless, as its first
 recorded call decides — so each batch end sends one envelope; a call of another kind is refused
 `batch_other_kind`: record it in the next batch. A transport create (`HandlerTransportCreate`,
-`HandlerCreate` `object_type: 'TRANSPORT'`) types the new request's task from the create's answer
+`HandlerCreate` `object_type: 'TRANSPORT'`) types the task from the create's answer
 and is not recorded. Every tool's description in a compact binary ends with one sentence saying
 how it behaves in batch mode: recordable, recordable for the arguments it names, or run outside
 batch mode. Over Streamable HTTP, send the `state_handle` `HandlerBatch` `action: 'begin'` answers as the

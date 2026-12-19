@@ -3951,9 +3951,63 @@
       "create transport",
       "transport request",
       "workbench request",
-      "customizing request"
+      "customizing request",
+      "transport task to create",
+      "new task",
+      "task for a user"
     ],
-    "semantic": "Create a new transport request to record changes."
+    "members": {
+      "create_request": [
+        "new transport request",
+        "create transport",
+        "workbench request",
+        "customizing request"
+      ],
+      "create_task": ["transport task to create", "new task", "task for a user"]
+    },
+    "semantic": {
+      "before": "Create ",
+      "items": [
+        {
+          "member": "create_request",
+          "text": "a new transport request to record changes"
+        },
+        {
+          "member": "create_task",
+          "text": "a new task for a user under a transport request"
+        }
+      ],
+      "join": "or",
+      "after": "."
+    }
+  },
+  "HandlerTransportObject": {
+    "keywords": [
+      "transport entry",
+      "transport task",
+      "object list",
+      "add to transport",
+      "record on transport",
+      "assign to transport",
+      "remove from transport",
+      "take out of the transport"
+    ],
+    "members": {
+      "add": ["add to transport", "record on transport", "assign to transport"],
+      "remove": ["remove from transport", "take out of the transport"]
+    },
+    "semantic": {
+      "before": "For one object of a transport task: ",
+      "items": [
+        {
+          "member": "add",
+          "text": "add it, so it is transported with the task"
+        },
+        { "member": "remove", "text": "remove its entry" }
+      ],
+      "join": "or",
+      "after": "."
+    }
   },
   "HandlerTransportMoveObjects": {
     "keywords": [
@@ -5139,6 +5193,10 @@
       "package tree",
       "subpackages",
       "transport requests",
+      "run ATC",
+      "ABAP Test Cockpit",
+      "check variant",
+      "ATC run status",
       "ATC findings",
       "ATC results"
     ],
@@ -5148,6 +5206,8 @@
       "where_used": ["where used", "used by", "references"],
       "package_tree": ["package tree", "subpackages"],
       "transports": ["transport requests"],
+      "atc_run": ["run ATC", "ABAP Test Cockpit", "check variant"],
+      "atc_status": ["ATC run status"],
       "atc_findings": ["ATC findings"],
       "atc_results": ["ATC results"]
     },
@@ -5162,6 +5222,11 @@
         { "member": "where_used", "text": "list where an object is used" },
         { "member": "package_tree", "text": "show a package tree" },
         { "member": "transports", "text": "list transport requests" },
+        {
+          "member": "atc_run",
+          "text": "run ATC checks on objects and packages"
+        },
+        { "member": "atc_status", "text": "check an ATC run's status" },
         {
           "members": ["atc_findings", "atc_results", "atc_result"],
           "text": "read ATC findings and results"

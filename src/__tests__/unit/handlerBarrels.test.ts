@@ -148,8 +148,10 @@ describe("lib's read and write handler barrels", () => {
     // `HandlerGet` TABLE and STRUCTURE part `fields` (79). 26.6.0: the
     // eleven granular reads, for `HandlerGetPartial` `read` and `list` (90). The
     // enhancement reads, for `HandlerGet` part `enhancements`,
-    // ENHANCEMENT_IMPLEMENTATION and ENHANCEMENT_SPOT (95).
-    assert.equal(read.length, 95);
+    // ENHANCEMENT_IMPLEMENTATION and ENHANCEMENT_SPOT (95). The action log,
+    // for `HandlerGet` TRANSPORT part `action_log`, and the ATC run and its
+    // status, for `HandlerSystem` `atc_run` / `atc_status` (98).
+    assert.equal(read.length, 98);
     // 78 handlers plus TYPE_TO_FAMILY, the activation family map. 15.0.0
     // added the eight unit-test tools per carrier (report, function group,
     // module, CDS run) and the compact facade's run start. 19.0.0 deleted the
@@ -193,7 +195,10 @@ describe("lib's read and write handler barrels", () => {
     // `HandlerLock` PACKAGE (112). 26.6.0: the activation's objects with a
     // function module's group from the repository search, for compact
     // `HandlerActivate` (113).
-    assert.equal(write.length, 113);
+    // 26.6.0: the task create, the object added and the object removed, for
+    // compact's `HandlerTransportCreate` and `HandlerTransportObject`, and
+    // the critical section compact's transport writes hold (117).
+    assert.equal(write.length, 117);
   });
 
   it('share not one symbol', () => {
@@ -207,12 +212,15 @@ describe("lib's read and write handler barrels", () => {
     // A create/update/delete/activate/lock export in the read barrel is the
     // mistake this file exists to catch, whatever the symbol is called.
     assert.deepStrictEqual(
-      read.filter((name) =>
-        // `(?![a-z])` so `handleRuntimeListFeeds` is not read as a "Run": the
-        // verb has to end where the rule says it does.
-        /^handle(Create|Update|Delete|Activate|Lock|Unlock|Release|Publish|Run)(?![a-z])/.test(
-          name,
-        ),
+      read.filter(
+        (name) =>
+          // An ATC run reads and checks: the owner keeps it in the read sets.
+          name !== 'handleRunATC' &&
+          // `(?![a-z])` so `handleRuntimeListFeeds` is not read as a "Run": the
+          // verb has to end where the rule says it does.
+          /^handle(Create|Update|Delete|Activate|Lock|Unlock|Release|Publish|Run)(?![a-z])/.test(
+            name,
+          ),
       ),
       [],
     );

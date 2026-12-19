@@ -18,7 +18,9 @@ import '../instance.js';
 
 export { handleGetATCFindings } from '../../handlers/atc/high/handleGetATCFindings.js';
 export { handleGetATCResult } from '../../handlers/atc/high/handleGetATCResult.js';
+export { handleGetATCRunStatus } from '../../handlers/atc/high/handleGetATCRunStatus.js';
 export { handleListATCResults } from '../../handlers/atc/high/handleListATCResults.js';
+export { handleRunATC } from '../../handlers/atc/high/handleRunATC.js';
 export { handleGetBehaviorDefinition } from '../../handlers/behavior_definition/high/handleGetBehaviorDefinition.js';
 export { handleGetBehaviorImplementation } from '../../handlers/behavior_implementation/high/handleGetBehaviorImplementation.js';
 export { handleGetClass } from '../../handlers/class/high/handleGetClass.js';
@@ -120,6 +122,7 @@ export { handleGetTableType } from '../../handlers/table_type/high/handleGetTabl
 export { handleGetTextElements } from '../../handlers/text_elements/readonly/handleGetTextElements.js';
 export { handleGetTransport } from '../../handlers/transport/readonly/handleGetTransport.js';
 export { handleListTransports } from '../../handlers/transport/readonly/handleListTransports.js';
+export { handleReadTransportActionLog } from '../../handlers/transport/readonly/handleReadTransportActionLog.js';
 export { handleReadTransportObjects } from '../../handlers/transport/readonly/handleReadTransportObjects.js';
 export { handleGetTypeGroupPart } from '../../handlers/type_group/readonly/handleGetTypeGroup.js';
 export { handleGetCdsUnitTest } from '../../handlers/unit_test/high/handleGetCdsUnitTest.js';

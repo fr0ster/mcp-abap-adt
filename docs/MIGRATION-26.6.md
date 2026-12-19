@@ -164,3 +164,10 @@ Only with structured delivery on (`--structured-content`), and for direct calls 
   repeat its `code` and `message`; the outline `index` view's structured answer is its text's window (`includes`,
   an element's `include` an index into it), a `parts` element carries no record identity, and `GetObjectsByType`
   answers its terse text (`detail: "terse"`, `data.text`).
+
+## Compact `HandlerTransportCreate` refuses arguments it does not take (changed)
+
+An argument the tool does not declare was dropped without a word; now the call is refused and names it,
+as `CreateTransport` already did. Send only `action`, `transport_type`, `description`, `target_system`,
+`owner` and `task_type` (a request), or `action: "create_task"` with `transport_number`, `target_user`
+and `task_type` (a task). A call that sent a request's arguments alone works as before.

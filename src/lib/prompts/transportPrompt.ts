@@ -178,10 +178,36 @@ function objectWords(given: Given): string {
     : `the ${given.object} ${jsonLiteral(given.name)}`;
 }
 
-/** The entries read, then one sent with its four fields from the read. */
+/** Compact's one-entry write under `action`, when its members offer it. */
+function compactObjectTool(source: PromptSource, action: 'add' | 'remove') {
+  const tool = source.tools.get('HandlerTransportObject');
+  return offers(source, tool, action) ? tool : undefined;
+}
+
+/** `RemoveTransportObject`, read and called, when both are listed. */
 function removeRow(source: PromptSource): ServedAction | undefined {
-  const read = fullEntryRead(source);
-  const remove = source.tools.get('RemoveTransportObject');
+  return removal(
+    fullEntryRead(source),
+    source.tools.get('RemoveTransportObject'),
+    [],
+  );
+}
+
+/** `HandlerTransportObject` with `remove`, read and called, when both are offered. */
+function compactRemoveRow(source: PromptSource): ServedAction | undefined {
+  return removal(
+    compactEntryRead(source),
+    compactObjectTool(source, 'remove'),
+    [['action', userValue('remove')]],
+  );
+}
+
+/** The entries read, then one sent with its four fields from the read. */
+function removal(
+  read: EntryRead | undefined,
+  remove: ReturnType<PromptSource['tools']['get']>,
+  opening: StepArguments,
+): ServedAction | undefined {
   if (read === undefined || remove === undefined) return undefined;
   return {
     instruction: (given) => ({
@@ -196,6 +222,7 @@ function removeRow(source: PromptSource): ServedAction | undefined {
         toolStep(
           remove,
           [
+            ...opening,
             ['transport_number', userValue(given.number)],
             ...SENT_ENTRY.map(
               ([sent, field]) => [sent, stepValue(1, field)] as const,
@@ -270,6 +297,20 @@ const descriptionArgument = (given: Given): StepArguments => [
 const userArgument = (given: Given): StepArguments =>
   given.user === undefined ? [] : [['user', userValue(given.user)]];
 
+/** The task an object is added to, and the object by its directory type. */
+const addedEntryArguments = (given: Given): StepArguments => [
+  ['transport_number', userValue(given.number)],
+  [ENTRY_ARGUMENT.name, userValue(given.name)],
+  ...(given.object === undefined
+    ? []
+    : [
+        [
+          ENTRY_ARGUMENT.type,
+          userValue(OBJECT_DIRECTORY_TYPE[given.object]),
+        ] as const,
+      ]),
+];
+
 /** The actions, in the order they are offered (spec §2.5). */
 export const TRANSPORT_ACTIONS = {
   create: {
@@ -281,10 +322,13 @@ export const TRANSPORT_ACTIONS = {
         () => 'Create a transport request.',
         descriptionArgument,
       ),
-      oneCall(
+      memberCall(
         'HandlerTransportCreate',
+        'create_request',
+        [['action', userValue('create_request')]],
         () => 'Create a transport request.',
         descriptionArgument,
+        false,
       ),
       memberCall(
         'HandlerCreate',
@@ -308,6 +352,17 @@ export const TRANSPORT_ACTIONS = {
           ['transport_number', userValue(given.number)],
           ['target_user', userValue(given.user ?? '')],
         ],
+      ),
+      memberCall(
+        'HandlerTransportCreate',
+        'create_task',
+        [['action', userValue('create_task')]],
+        (given) => `Create a task in the request ${jsonLiteral(given.number)}.`,
+        (given) => [
+          ['transport_number', userValue(given.number)],
+          ['target_user', userValue(given.user ?? '')],
+        ],
+        false,
       ),
     ],
   },
@@ -387,6 +442,18 @@ export const TRANSPORT_ACTIONS = {
           `Read the action log of the request or task ${jsonLiteral(given.number)}.`,
         numberArgument,
       ),
+      memberCall(
+        'HandlerGet',
+        'TRANSPORT',
+        [
+          ['object_type', userValue('TRANSPORT')],
+          ['part', userValue('action_log')],
+        ],
+        (given) =>
+          `Read the action log of the request or task ${jsonLiteral(given.number)}.`,
+        numberArgument,
+        true,
+      ),
     ],
   },
   add_object: {
@@ -398,18 +465,16 @@ export const TRANSPORT_ACTIONS = {
         'AddTransportObject',
         (given) =>
           `Add ${objectWords(given)} to the task ${jsonLiteral(given.number)}.`,
-        (given) => [
-          ['transport_number', userValue(given.number)],
-          [ENTRY_ARGUMENT.name, userValue(given.name)],
-          ...(given.object === undefined
-            ? []
-            : [
-                [
-                  ENTRY_ARGUMENT.type,
-                  userValue(OBJECT_DIRECTORY_TYPE[given.object]),
-                ] as const,
-              ]),
-        ],
+        addedEntryArguments,
+      ),
+      memberCall(
+        'HandlerTransportObject',
+        'add',
+        [['action', userValue('add')]],
+        (given) =>
+          `Add ${objectWords(given)} to the task ${jsonLiteral(given.number)}.`,
+        addedEntryArguments,
+        false,
       ),
     ],
   },
@@ -417,7 +482,7 @@ export const TRANSPORT_ACTIONS = {
     numberIsTask: true,
     takes: ['number', 'object_type', 'name'],
     alsoReads: [],
-    rows: [removeRow],
+    rows: [removeRow, compactRemoveRow],
   },
   move_objects: {
     numberIsTask: true,

@@ -1,12 +1,13 @@
 /**
- * The compact tools that change the system, or run code on it — thirteen of the
- * twenty-nine.
+ * The compact tools that change the system, or run code on it — fourteen of the
+ * thirty.
  *
  * The other half of the capability split described in
  * `CompactReadOnlyHandlersGroup`. Everything here either writes to the repository
  * (`HandlerCreate`, `HandlerUpdate`, `HandlerUpdatePartial`, `HandlerDelete`,
  * `HandlerActivate`,
- * `HandlerTransportCreate`, `HandlerTransportSortAndCompress`,
+ * `HandlerTransportCreate`, `HandlerTransportObject`,
+ * `HandlerTransportSortAndCompress`,
  * `HandlerTransportMoveObjects`), takes an enqueue (`HandlerLock`, lock and unlock — a
  * lock changes state and blocks other users), or schedules a trace or
  * executes ABAP and leaves traces (`HandlerProfileSchedule`,
@@ -56,6 +57,10 @@ import {
   handleHandlerTransportMoveObjects,
 } from './handlers/handleHandlerTransportMoveObjects';
 import {
+  TOOL_DEFINITION as HandlerTransportObject_Tool,
+  handleHandlerTransportObject,
+} from './handlers/handleHandlerTransportObject';
+import {
   TOOL_DEFINITION as HandlerTransportSortAndCompress_Tool,
   handleHandlerTransportSortAndCompress,
 } from './handlers/handleHandlerTransportSortAndCompress';
@@ -98,6 +103,7 @@ export function compactModifyEntries(): HandlerEntry[] {
     },
     defineTool(HandlerActivate_Tool, handleHandlerActivate),
     defineTool(HandlerTransportCreate_Tool, handleHandlerTransportCreate),
+    defineTool(HandlerTransportObject_Tool, handleHandlerTransportObject),
     defineTool(
       HandlerTransportSortAndCompress_Tool,
       handleHandlerTransportSortAndCompress,

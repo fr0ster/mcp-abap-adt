@@ -126,6 +126,12 @@ export const SOURCE_REFUSALS: Partial<Record<CompactObjectType, RouteRefusal>> =
       ),
   };
 
+export const ACTION_LOG_REFUSALS: Partial<
+  Record<CompactObjectType, RouteRefusal>
+> = {
+  TRANSPORT: of(D.ReadTransportActionLog),
+};
+
 /** `part: 'metadata'` (`compactMetadataRoutes`). */
 export const METADATA_REFUSALS: Partial<
   Record<CompactObjectType, RouteRefusal>

@@ -93,6 +93,62 @@ describe('the texts (spec §2.5)', () => {
     );
   });
 
+  for (const [given, lines] of [
+    [
+      { action: 'create', description: 'some words' },
+      [
+        'Create a transport request.',
+        '1. Call HandlerTransportCreate with action: "create_request", description: "some words".',
+      ],
+    ],
+    [
+      { action: 'create_task', number: 'SOME_REQUEST', user: 'SOME_USER' },
+      [
+        'Create a task in the request "SOME_REQUEST".',
+        '1. Call HandlerTransportCreate with action: "create_task", transport_number: "SOME_REQUEST", target_user: "SOME_USER".',
+      ],
+    ],
+    [
+      { action: 'log', number: 'SOME_TASK' },
+      [
+        'Read the action log of the request or task "SOME_TASK".',
+        '1. Call HandlerGet with object_type: "TRANSPORT", part: "action_log", transport_number: "SOME_TASK", background: false.',
+      ],
+    ],
+    [
+      {
+        action: 'add_object',
+        number: 'SOME_TASK',
+        object_type: 'class',
+        name: 'SOME_CLASS',
+      },
+      [
+        'Add the CLASS "SOME_CLASS" to the task "SOME_TASK".',
+        '1. Call HandlerTransportObject with action: "add", transport_number: "SOME_TASK", object_name: "SOME_CLASS", object_type: "CLAS".',
+      ],
+    ],
+    [
+      {
+        action: 'remove_object',
+        number: 'SOME_TASK',
+        object_type: 'class',
+        name: 'SOME_CLASS',
+      },
+      [
+        'Remove the CLASS "SOME_CLASS" from the task "SOME_TASK".',
+        '1. Read the task\'s entries: call HandlerGet with object_type: "TRANSPORT", transport_number: "SOME_TASK", background: false. Take the entry whose name is "SOME_CLASS", type "CLAS" and pgmid "R3TR".',
+        '2. Call HandlerTransportObject with action: "remove", transport_number: "SOME_TASK", object_name: the name from step 1, object_type: the type from step 1, position: the position from step 1, pgmid: the pgmid from step 1. An entry the read answers without a position is named to the user and left out of the call.',
+      ],
+    ],
+  ] as const) {
+    it(`compact ${given.action}`, () => {
+      assert.equal(
+        textOf(promptOf(transportPrompt, compact), given),
+        lines.join('\n'),
+      );
+    });
+  }
+
   it('compact-ro list', () => {
     assert.equal(
       textOf(promptOf(transportPrompt, sourceOf(compactReadOnlyToolSet)), {
@@ -174,9 +230,20 @@ describe('the actions per binary', () => {
     [
       'compact',
       compactToolSet,
-      ['create', 'list', 'get', 'objects', 'move_objects', 'sort_compress'],
+      [
+        'create',
+        'create_task',
+        'list',
+        'get',
+        'objects',
+        'log',
+        'add_object',
+        'remove_object',
+        'move_objects',
+        'sort_compress',
+      ],
     ],
-    ['compact-ro', compactReadOnlyToolSet, ['list', 'get', 'objects']],
+    ['compact-ro', compactReadOnlyToolSet, ['list', 'get', 'objects', 'log']],
   ] as const) {
     for (const kind of ['onprem', 'cloud'] as const) {
       it(`${family} ${kind}: ${actions.length}`, async () => {
@@ -275,6 +342,18 @@ describe('the deny list', () => {
     assert.ok(!actions.includes('move_objects'));
     assert.ok(actions.includes('list'));
   });
+
+  for (const [denied, action] of [
+    ['HandlerTransportCreate.create_task', 'create_task'],
+    ['HandlerTransportObject.add', 'add_object'],
+    ['HandlerTransportObject.remove', 'remove_object'],
+    ['HandlerGet.TRANSPORT', 'log'],
+    ['HandlerGet.TRANSPORT', 'remove_object'],
+  ] as const) {
+    it(`${denied} removes ${action}`, async () => {
+      assert.ok(!(await actionsOf(compactToolSet, [denied])).includes(action));
+    });
+  }
 
   it('HandlerTransportCreate routes create through HandlerCreate', () => {
     assert.equal(
@@ -498,22 +577,25 @@ describe('the arguments declared are those a served action reads', () => {
       const prompt = promptOf(transportPrompt, source);
       assert.equal(prompt.argsSchema.object_type, undefined);
       assert.deepEqual(await completionOf(prompt, 'action', ''), [
-        ...(source === coreRo
-          ? ['list', 'get', 'objects', 'log']
-          : ['list', 'get', 'objects']),
+        'list',
+        'get',
+        'objects',
+        'log',
       ]);
     }
   });
 
   it('the number and user words name only the served actions', () => {
-    assert.equal(
-      describedAs(core, 'number'),
-      'The number of the request or task the action works on (a task for add_object, remove_object, move_objects, sort_compress).',
-    );
-    assert.equal(
-      describedAs(core, 'user'),
-      "An SAP user id: the task's owner (create_task), or whose requests are listed (list).",
-    );
+    for (const source of [core, compact]) {
+      assert.equal(
+        describedAs(source, 'number'),
+        'The number of the request or task the action works on (a task for add_object, remove_object, move_objects, sort_compress).',
+      );
+      assert.equal(
+        describedAs(source, 'user'),
+        "An SAP user id: the task's owner (create_task), or whose requests are listed (list).",
+      );
+    }
     for (const source of [coreRo, compactRo]) {
       assert.equal(
         describedAs(source, 'number'),
@@ -524,13 +606,5 @@ describe('the arguments declared are those a served action reads', () => {
         'An SAP user id: whose requests are listed (list).',
       );
     }
-    assert.equal(
-      describedAs(compact, 'number'),
-      'The number of the request or task the action works on (a task for move_objects, sort_compress).',
-    );
-    assert.equal(
-      describedAs(compact, 'user'),
-      'An SAP user id: whose requests are listed (list).',
-    );
   });
 });

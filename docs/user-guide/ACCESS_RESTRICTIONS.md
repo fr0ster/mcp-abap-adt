@@ -460,8 +460,8 @@ list. A call that names several is refused whole when one is outside.
   `HandlerActivate`): an entry is a package when the activation reads its type as `DEVC/K` — the
   code in either case, the main type `DEVC`, or the name `package`; any other entry is not checked.
 - **A transport entry of type `DEVC`** (`MoveTransportObjects` and compact
-  `HandlerTransportMoveObjects` for each `objects[]` entry, `AddTransportObject` and
-  `RemoveTransportObject` for the one object): the type in any case, whatever the program id
+  `HandlerTransportMoveObjects` for each `objects[]` entry, `AddTransportObject`,
+  `RemoveTransportObject` and compact `HandlerTransportObject` for the one object): the type in any case, whatever the program id
   (`pgmid`). Any other entry is not checked. A remove takes the entry matching the given type,
   name and position together, so the entry removed is the one whose name was checked.
 - A subtree entry makes the server read the package tree: a package below an allowed subtree is

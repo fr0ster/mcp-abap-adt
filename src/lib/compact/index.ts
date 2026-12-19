@@ -106,6 +106,7 @@ export {
   compactSystemSchemaFor,
   compactTransportCreateSchema,
   compactTransportMoveObjectsSchema,
+  compactTransportObjectSchema,
   compactTransportSortAndCompressSchema,
   compactUnitTestResultSchema,
   compactUnitTestRunSchema,
@@ -126,10 +127,15 @@ export {
   handlerSystemDefinitionFor,
   handlerSystemDescription,
   handlerSystemParts,
+  handlerTransportCreateDefinition,
+  handlerTransportObjectDefinition,
   LOCK_ACTIONS,
   SYSTEM_ACTION_TOOLS,
   SYSTEM_ACTIONS,
   type SystemAction,
+  systemTargetArgs,
+  TRANSPORT_CREATE_ACTIONS,
+  TRANSPORT_OBJECT_ACTIONS,
   UNLOCK_NEEDS_HANDLE_WORDS,
 } from './compactSchemas.js';
 export { handlerDebugBatchDefinition } from './debug/handleHandlerDebugBatch.js';

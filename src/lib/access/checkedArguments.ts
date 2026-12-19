@@ -117,6 +117,7 @@ const TRANSPORT_LIST_TOOLS: ReadonlySet<string> = new Set([
 const TRANSPORT_OBJECT_TOOLS: ReadonlySet<string> = new Set([
   'AddTransportObject',
   'RemoveTransportObject',
+  'HandlerTransportObject',
 ]);
 const TRANSPORT_OBJECTS = 'objects';
 /** A package's object-directory type: the main type of its code. */

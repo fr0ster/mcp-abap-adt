@@ -9,7 +9,9 @@
 
 import { TOOL_DEFINITION as GetATCFindings } from '../../handlers/atc/high/handleGetATCFindings.js';
 import { TOOL_DEFINITION as GetATCResult } from '../../handlers/atc/high/handleGetATCResult.js';
+import { TOOL_DEFINITION as GetATCRunStatus } from '../../handlers/atc/high/handleGetATCRunStatus.js';
 import { TOOL_DEFINITION as ListATCResults } from '../../handlers/atc/high/handleListATCResults.js';
+import { TOOL_DEFINITION as RunATC } from '../../handlers/atc/high/handleRunATC.js';
 import { TOOL_DEFINITION as GetBehaviorDefinition } from '../../handlers/behavior_definition/high/handleGetBehaviorDefinition.js';
 import { TOOL_DEFINITION as GetBehaviorImplementation } from '../../handlers/behavior_implementation/high/handleGetBehaviorImplementation.js';
 import { TOOL_DEFINITION as GetClass } from '../../handlers/class/high/handleGetClass.js';
@@ -62,6 +64,7 @@ import { TOOL_DEFINITION as GetTableType } from '../../handlers/table_type/high/
 import { TOOL_DEFINITION as GetTextElements } from '../../handlers/text_elements/readonly/handleGetTextElements.js';
 import { TOOL_DEFINITION as GetTransport } from '../../handlers/transport/readonly/handleGetTransport.js';
 import { TOOL_DEFINITION as ListTransports } from '../../handlers/transport/readonly/handleListTransports.js';
+import { TOOL_DEFINITION as ReadTransportActionLog } from '../../handlers/transport/readonly/handleReadTransportActionLog.js';
 import { TOOL_DEFINITION as ReadTransportObjects } from '../../handlers/transport/readonly/handleReadTransportObjects.js';
 import { TOOL_DEFINITION as GetTypeGroup } from '../../handlers/type_group/readonly/handleGetTypeGroup.js';
 import { TOOL_DEFINITION as GetCdsUnitTestResult } from '../../handlers/unit_test/high/handleGetCdsUnitTestResult.js';
@@ -108,6 +111,7 @@ export const READ_DEFINITIONS = {
   GetTableSettings,
   GetTableType,
   GetTextElements,
+  ReadTransportActionLog,
   ReadTransportObjects,
   GetTransport,
   GetCdsUnitTestResult,
@@ -120,6 +124,8 @@ export const READ_DEFINITIONS = {
   GetPackageTree,
   ListTransports,
   GetATCFindings,
+  GetATCRunStatus,
+  RunATC,
   ListATCResults,
   GetATCResult,
   GetUnitTestStatus,

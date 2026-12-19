@@ -320,6 +320,8 @@ describe('use-case routes under their shipped profiles', () => {
           'GetSourcePart',
         ],
         compact: [
+          'HandlerSystem.atc_run',
+          'HandlerSystem.atc_status',
           'HandlerSystem.atc_findings',
           'HandlerSystem.atc_results',
           'HandlerSystem.atc_result',
@@ -340,7 +342,9 @@ describe('use-case routes under their shipped profiles', () => {
         compact: [
           'HandlerSystem.transports',
           'HandlerGet.TRANSPORT',
-          'HandlerTransportCreate',
+          'HandlerTransportCreate.create_request',
+          'HandlerTransportCreate.create_task',
+          'HandlerTransportObject.add',
           'HandlerTransportMoveObjects',
           'HandlerScriptRun',
         ],

@@ -23,7 +23,12 @@ import { InMemoryBackgroundRuns } from '@mcp-abap-adt/background-runs-memory';
 import { runToolsOf } from '../../../lib/backgroundRuns/tools';
 import { SYSTEM_ACTIONS, type SystemAction } from '../../../lib/compact';
 import * as longCall from '../../../lib/longCall';
-import { isLongRead, isLongTool, LONG_TOOLS } from '../../../lib/longTools';
+import {
+  BACKGROUND_NOT_FOR_RUN_WORDS,
+  isLongRead,
+  isLongTool,
+  LONG_TOOLS,
+} from '../../../lib/longTools';
 import * as packageSessions from '../../../lib/packageSessions';
 import { assertMatchObject } from '../../helpers/assertions';
 import {
@@ -43,8 +48,15 @@ afterEach(() => mock.restoreAll());
 
 const TOOL = 'HandlerSystem';
 
+/** The actions that start or follow an ATC run in SAP: ordinary calls, no reads. */
+const RUN_ACTIONS = ['atc_run', 'atc_status'] as const;
+type ReadAction = Exclude<SystemAction, (typeof RUN_ACTIONS)[number]>;
+const isRead = (action: SystemAction): action is ReadAction =>
+  !RUN_ACTIONS.some((run) => run === action);
+const READ_ACTIONS = SYSTEM_ACTIONS.filter(isRead);
+
 /** Each action's arguments: valid, enough for its first request. Placeholder names only. */
-const ARGS: Readonly<Record<SystemAction, Record<string, unknown>>> = {
+const ARGS: Readonly<Record<ReadAction, Record<string, unknown>>> = {
   search_source: { query: 'placeholder', packages: ['PLACEHOLDER_PACKAGE'] },
   search_object: { object_name: 'PLACEHOLDER*' },
   where_used: { object_name: 'PLACEHOLDER_CLASS', object_type: 'class' },
@@ -56,7 +68,7 @@ const ARGS: Readonly<Record<SystemAction, Record<string, unknown>>> = {
   keyword_documentation: { query: 'placeholder' },
 };
 
-const argsOf = (action: SystemAction) => ({ action, ...ARGS[action] });
+const argsOf = (action: ReadAction) => ({ action, ...ARGS[action] });
 
 const handleOf = (answer: CallAnswer): string => {
   const handle = payloadOf(answer).run_handle;
@@ -95,8 +107,8 @@ describe('HandlerSystem is a long tool', () => {
     });
   });
 
-  for (const action of SYSTEM_ACTIONS) {
-    it(format('no HandlerSystem call is a run mode: %s', action), () => {
+  for (const action of READ_ACTIONS) {
+    it(format('a read of HandlerSystem is no run mode: %s', action), () => {
       assert.equal(isLongRead(TOOL, argsOf(action)), true);
       assert.equal(
         isLongRead(TOOL, { ...argsOf(action), background: true }),
@@ -106,7 +118,52 @@ describe('HandlerSystem is a long tool', () => {
   }
 });
 
-for (const action of SYSTEM_ACTIONS) {
+describe('an ATC run and its status read are no long reads', () => {
+  const calls = [
+    { action: 'atc_run', atc_objects: [{ name: 'ZCL_A', type: 'class' }] },
+    { action: 'atc_status', run_id: 'run-placeholder-1' },
+  ];
+  for (const args of calls) {
+    it(
+      format(
+        '%s refuses background true, nothing sent; false passes',
+        args.action,
+      ),
+      async () => {
+        assert.equal(isLongRead(TOOL, args), false);
+        const stand = await longStand(TOOL, {
+          backgroundRuns: new InMemoryBackgroundRuns(),
+        });
+        try {
+          const refused = await stand.call(TOOL, { ...args, background: true });
+          assert.equal(refused.isError, true);
+          assert.ok(
+            (refused.content?.[0]?.text ?? '').includes(
+              BACKGROUND_NOT_FOR_RUN_WORDS,
+            ),
+          );
+          assert.deepStrictEqual(
+            stand.standIn.requests.filter((r) => r.url.includes('/atc/')),
+            [],
+          );
+          const passed = await stand.call(TOOL, { ...args, background: false });
+          assert.ok(
+            !(passed.content?.[0]?.text ?? '').includes(
+              BACKGROUND_NOT_FOR_RUN_WORDS,
+            ),
+          );
+          assert.ok(
+            stand.standIn.requests.some((r) => r.url.includes('/atc/')),
+          );
+        } finally {
+          await stand.close();
+        }
+      },
+    );
+  }
+});
+
+for (const action of READ_ACTIONS) {
   describe(format('HandlerSystem %s', action), () => {
     const args = argsOf(action);
 

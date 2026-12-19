@@ -295,6 +295,7 @@ const NO_OBJECT_READ: Readonly<Record<string, string>> = {
   HandlerServiceBindingValidate: 'validates a binding name',
   HandlerTransportCreate: 'works on transport requests',
   HandlerTransportMoveObjects: 'works on transport requests',
+  HandlerTransportObject: 'works on transport requests',
   HandlerTransportSortAndCompress: 'works on transport requests',
   HandlerUnitTestResult: 'runs ABAP Unit or reads a run',
   HandlerUnitTestRun: 'runs ABAP Unit or reads a run',

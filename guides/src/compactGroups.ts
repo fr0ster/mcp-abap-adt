@@ -66,7 +66,13 @@ const ENHANCEMENTS = objectTools(
   ['HandlerGet'],
 );
 
-const ATC = system(['atc_findings', 'atc_results', 'atc_result']);
+const ATC = system([
+  'atc_run',
+  'atc_status',
+  'atc_findings',
+  'atc_results',
+  'atc_result',
+]);
 
 export const COMPACT_GROUP_TOOLS: Readonly<
   Record<ToolGroup, readonly GroupTool[]>
@@ -147,6 +153,7 @@ export const COMPACT_GROUP_TOOLS: Readonly<
     system(['transports']),
     ...objectTools(['TRANSPORT'], ['HandlerGet', 'HandlerCreate']),
     { tool: 'HandlerTransportCreate' },
+    { tool: 'HandlerTransportObject' },
     { tool: 'HandlerTransportMoveObjects' },
     { tool: 'HandlerTransportSortAndCompress' },
   ],

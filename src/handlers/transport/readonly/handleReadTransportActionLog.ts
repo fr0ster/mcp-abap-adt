@@ -60,7 +60,7 @@ const textOf = (entry: XmlRead): string => {
 };
 
 /** One line of the log. */
-interface LogEntry {
+export interface LogEntry {
   readonly text: string;
 }
 

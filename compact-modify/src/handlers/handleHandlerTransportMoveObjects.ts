@@ -6,9 +6,10 @@ import type { HandlerContext } from '@mcp-abap-adt/lib/handlers';
 import {
   handleMoveTransportObjects,
   WRITE_DEFINITIONS,
+  withCriticalSection,
 } from '@mcp-abap-adt/lib/handlers/write';
 import type * as z from 'zod';
-import { namingHandlerGet } from './compactConfirmWith';
+import { namingCompactTools } from './compactConfirmWith';
 
 export const TOOL_DEFINITION = {
   name: 'HandlerTransportMoveObjects',
@@ -25,5 +26,10 @@ export async function handleHandlerTransportMoveObjects(
   context: HandlerContext,
   args: HandlerTransportMoveObjectsArgs,
 ) {
-  return namingHandlerGet(await handleMoveTransportObjects(context, args));
+  return namingCompactTools(
+    await withCriticalSection(
+      handleMoveTransportObjects,
+      () => context.connection,
+    )(context, args),
+  );
 }

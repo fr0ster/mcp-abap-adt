@@ -3,7 +3,8 @@ export const transportText = `Changes are recorded in a transport request, insid
 before you create one: reuse an open request of the task at hand. A write names its transport
 request.
 
-Read a transport with the read of object type \`TRANSPORT\`. Move objects between tasks; sort and
+Read a transport's objects with the read of object type \`TRANSPORT\`, and its part \`action_log\` to
+see what happened to it. Objects can be added, removed or moved between tasks later. Sort and
 compress a task to merge its duplicate entries.
 
 Pitfalls: a local object ($TMP) takes no transport.

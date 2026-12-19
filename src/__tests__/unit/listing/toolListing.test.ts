@@ -25,6 +25,7 @@ import * as path from 'node:path';
 import { describe, it } from 'node:test';
 import { compactToolSet } from '../../../../compact/src/launcher';
 import {
+  compactActionLogRoutes,
   compactContentsRoutes,
   compactDraftRoutes,
   compactMainProgramsRoutes,
@@ -169,6 +170,10 @@ const COMPACT_ROUTES: Readonly<Record<string, readonly Route[]>> = {
     {
       target: 'GetMainPrograms',
       prefix: [part('main_programs'), on('object_type', 'INCLUDE')],
+    },
+    {
+      target: 'ReadTransportActionLog',
+      prefix: [part('action_log'), on('object_type', 'TRANSPORT')],
     },
     { target: 'GetNodeStructureLow', prefix: [part('node_structure')] },
     { target: 'GetObjectStructure', prefix: [part('object_structure')] },
@@ -437,6 +442,7 @@ describe('a tool declares listing exactly when its terse answer is a listing', (
       ['source', sourced],
       ['metadata', compactMetadataRoutes],
       ['urls', compactUrlRoutes],
+      ['action_log', compactActionLogRoutes],
       ['contents', compactContentsRoutes],
       [
         'main_programs',

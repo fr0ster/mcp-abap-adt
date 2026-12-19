@@ -14,6 +14,7 @@ import { defineTool } from '@mcp-abap-adt/lib/handlers';
 import {
   handleGetObjectStructure,
   handleGetTransport,
+  handleReadTransportActionLog,
   handleReadTransportObjects,
 } from '@mcp-abap-adt/lib/handlers/read';
 import { assertRejects } from '../../../src/__tests__/helpers/assertions';
@@ -161,7 +162,7 @@ describe('HandlerGet with object_type TRANSPORT', () => {
     assert.deepStrictEqual(compact.sent, []);
   });
 
-  it('offers source and metadata: a urls read is refused naming them', async () => {
+  it('offers source, metadata and action_log: a urls read is refused naming them', async () => {
     const compact = recording();
     const refused = (await handleHandlerGet(compact.context, {
       object_type: 'TRANSPORT',
@@ -169,7 +170,10 @@ describe('HandlerGet with object_type TRANSPORT', () => {
       transport_number: NUMBER,
     })) as { isError: boolean };
     assert.equal(refused.isError, true);
-    assert.match(JSON.stringify(refused), /offers: source, metadata/);
+    assert.match(
+      JSON.stringify(refused),
+      /offers: source, metadata, action_log\./,
+    );
     assert.deepStrictEqual(compact.sent, []);
   });
 });
@@ -242,6 +246,48 @@ describe('HandlerGet TRANSPORT answers what the full reads answer at every detai
       assert.deepStrictEqual(compactAnswer, fullAnswer);
     });
   }
+});
+
+describe('HandlerGet TRANSPORT part action_log is ReadTransportActionLog', () => {
+  const LOG = `<?xml version="1.0" encoding="utf-8"?><log:log xmlns:log="http://www.sap.com/adt/log"><log:entry><log:message><log:messageText key="TK(188)">Request created</log:messageText></log:message></log:entry><log:entry><log:message><log:messageText key="TK(0)">----------</log:messageText></log:message></log:entry><log:entry><log:message><log:messageText key="TK(189)">Object R3TR CLAS ZCL_A deleted</log:messageText></log:message></log:entry></log:log>`;
+  for (const detail of ['terse', 'medium', 'full', 'raw'] as const) {
+    it(`the same request and answer at detail ${detail}`, async () => {
+      const compact = recording(LOG);
+      const full = recording(LOG);
+      const compactAnswer = await compactGetEntry(compact.context, {
+        object_type: 'TRANSPORT',
+        part: 'action_log',
+        transport_number: NUMBER,
+        detail,
+      });
+      const fullAnswer = await handleReadTransportActionLog(full.context, {
+        transport_number: NUMBER,
+        detail,
+      });
+      assert.equal(compact.sent.length, 1);
+      assert.deepStrictEqual(compact.sent, full.sent);
+      assert.deepStrictEqual(compactAnswer, fullAnswer);
+      assert.ok(JSON.stringify(compactAnswer).includes('ZCL_A'));
+    });
+  }
+
+  it('refuses a missing transport_number, and a type that keeps no log', async () => {
+    for (const [args, words] of [
+      [{ object_type: 'TRANSPORT', part: 'action_log' }, 'transport_number'],
+      [
+        { object_type: 'CLASS', part: 'action_log', class_name: 'ZCL_A' },
+        'part=action_log is not available for object_type=CLASS',
+      ],
+    ] as const) {
+      const compact = recording(LOG);
+      const thrown = await compactGetEntry(compact.context, args).then(
+        (answer) => JSON.stringify(answer),
+        (error: Error) => error.message,
+      );
+      assert.ok(thrown.includes(words), thrown);
+      assert.deepStrictEqual(compact.sent, []);
+    }
+  });
 });
 
 describe('HandlerGet part object_structure answers what GetObjectStructure answers at every detail', () => {

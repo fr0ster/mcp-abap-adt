@@ -4,7 +4,8 @@
  * checks that package against the allowed packages before anything is sent:
  * each `objects[]` entry of `MoveTransportObjects` and compact
  * `HandlerTransportMoveObjects`, the `object_name` of `AddTransportObject`
- * and `RemoveTransportObject`. Any other entry is not checked: the server
+ * and `RemoveTransportObject`, and of compact `HandlerTransportObject`
+ * under either action. Any other entry is not checked: the server
  * never maps an object to its package.
  */
 import assert from 'node:assert/strict';
@@ -30,7 +31,8 @@ type Tool =
   | 'MoveTransportObjects'
   | 'HandlerTransportMoveObjects'
   | 'AddTransportObject'
-  | 'RemoveTransportObject';
+  | 'RemoveTransportObject'
+  | 'HandlerTransportObject';
 
 /** The answer's error code and message, when it has them. */
 function answerOf(result: object): { error?: unknown; message?: unknown } {
@@ -56,7 +58,7 @@ function answerOf(result: object): { error?: unknown; message?: unknown } {
 }
 
 function serverFor(tool: Tool, connection: RecordingConnection) {
-  if (tool !== 'HandlerTransportMoveObjects') {
+  if (!tool.startsWith('Handler')) {
     return new TestMcpServer({
       connection,
       systemType: 'onprem',
@@ -160,12 +162,14 @@ for (const tool of [
   });
 }
 
-for (const tool of ['AddTransportObject', 'RemoveTransportObject'] as const) {
-  const base = {
-    transport_number: 'A4HK900124',
-    ...(tool === 'RemoveTransportObject' ? { position: '000001' } : {}),
-  };
-  describe(`${tool}: a DEVC object`, () => {
+for (const [tool, own] of [
+  ['AddTransportObject', {}],
+  ['RemoveTransportObject', { position: '000001' }],
+  ['HandlerTransportObject', { action: 'add' }],
+  ['HandlerTransportObject', { action: 'remove', position: '000001' }],
+] as const) {
+  const base = { transport_number: 'A4HK900124', ...own };
+  describe(`${tool} ${JSON.stringify(own)}: a DEVC object`, () => {
     for (const entry of [
       { object_type: 'DEVC' },
       { object_type: 'devc', pgmid: 'r3tr' },

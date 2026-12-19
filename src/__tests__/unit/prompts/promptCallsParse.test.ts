@@ -122,7 +122,7 @@ const SERVED_COUNTS: Readonly<
       check: 14,
       unit_test: 6,
       where_used: 18,
-      transport: 6,
+      transport: 10,
     },
     cloud: {
       create: 16,
@@ -133,12 +133,12 @@ const SERVED_COUNTS: Readonly<
       check: 14,
       unit_test: 6,
       where_used: 18,
-      transport: 6,
+      transport: 10,
     },
   },
   'compact-ro': {
-    onprem: { get: 25, check: 14, where_used: 18, transport: 3 },
-    cloud: { get: 25, check: 14, where_used: 18, transport: 3 },
+    onprem: { get: 25, check: 14, where_used: 18, transport: 4 },
+    cloud: { get: 25, check: 14, where_used: 18, transport: 4 },
   },
 };
 

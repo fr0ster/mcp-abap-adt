@@ -115,6 +115,12 @@
   },
   {
     "group": "compact",
+    "name": "HandlerTransportObject",
+    "inputs": "action*, transport_number*, object_name*, object_type*, pgmid, detail, position",
+    "available_in": "cloud, onprem"
+  },
+  {
+    "group": "compact",
     "name": "HandlerTransportSortAndCompress",
     "inputs": "transport_number*",
     "available_in": "cloud, onprem"

@@ -105,11 +105,11 @@ in the compact ones — and declares an optional `state_handle` argument on ever
    - `HandlerProfileSchedule`, `HandlerProfileRun`, `HandlerProfileList`, `HandlerProfileView`
    - `HandlerDumpList`, `HandlerDumpView`
    - `HandlerServiceBindingListTypes`, `HandlerServiceBindingValidate`
-   - `HandlerTransportCreate`, `HandlerTransportSortAndCompress`, `HandlerTransportMoveObjects`
+   - `HandlerTransportCreate` (`action`: `create_request`, the default, or `create_task` under a request), `HandlerTransportObject` (`action`: `add` one object to a task, or `remove` its entry at its position), `HandlerTransportSortAndCompress`, `HandlerTransportMoveObjects`
    - `HandlerCreate`
    - `HandlerGet` — includes `part: "enhancements"` for the active enhancement bindings of a program, include, class or function group.
    - `HandlerGetPartial` — a structure summary, filtered or paged index, and selected source elements. See [Source Parts](SOURCE_PARTS.md).
-   - `HandlerSystem` — the system-wide reads by `action`: `search_source`, `search_object`, `where_used`, `package_tree`, `transports`, `atc_findings`, `atc_results`, `atc_result`, `keyword_documentation`, each one full tool's call (`SearchSource`, `SearchObject`, `GetWhereUsed`, `GetPackageTree`, `ListTransports`, `GetATCFindings`, `ListATCResults`, `GetATCResult`, `GetAbapKeywordDocumentation`) with its arguments
+   - `HandlerSystem` — the system-wide reads and the ATC run by `action`: `search_source`, `search_object`, `where_used`, `package_tree`, `transports`, `atc_run`, `atc_status`, `atc_findings`, `atc_results`, `atc_result`, `keyword_documentation`, each one full tool's call (`SearchSource`, `SearchObject`, `GetWhereUsed`, `GetPackageTree`, `ListTransports`, `RunATC`, `GetATCRunStatus`, `GetATCFindings`, `ListATCResults`, `GetATCResult`, `GetAbapKeywordDocumentation`) with its arguments; an ATC run's objects are given as `atc_objects`
    - `HandlerGetData` (a data tool: served only with `--enable-data-tools`)
    - `HandlerAbapGitGet` (the abapGit reads), `HandlerAbapGit` (link, unlink, pull, push, branch switch and branch info) — see [abapGit](../../README.md#abapgit-the-git-loop-on-a-package)
    - `HandlerUpdate`
@@ -118,7 +118,7 @@ in the compact ones — and declares an optional `state_handle` argument on ever
    - Contract:
      - CRUD via `HandlerCreate|Get|Update|Delete` + required `object_type`
      - `HandlerGet` also takes `part` — `source`, `metadata`,
-       `urls`, `contents`, or `enhancements` ([below](#enhancements-in-compact)); without it, the object itself: its source, or its
+       `urls`, `contents`, `action_log` (a transport's), or `enhancements` ([below](#enhancements-in-compact)); without it, the object itself: its source, or its
        metadata for a type with no source (PACKAGE, DOMAIN, DATA_ELEMENT,
        TABLE_TYPE, ENHANCEMENT_SPOT). `metadata` routes to the reader that returns the object's metadata
        document, which sixteen object types have; `urls` answers the service,
@@ -135,7 +135,7 @@ in the compact ones — and declares an optional `state_handle` argument on ever
      - `UNIT_TEST`: `run`, `status`, `result`
      - `CDS_UNIT_TEST`: `status`, `result`
      - `SERVICE_BINDING`: `list_types`, `validate`
-     - `TRANSPORT`: `create_transport`, and read through `HandlerGet` (the objects of a request or task, each with its `position`)
+     - `TRANSPORT`: a request or a task created, an object added, removed or moved, a task sorted and compressed, and read through `HandlerGet` (the objects of a request or task, each with its `position`; its header, part `metadata`; its action log, part `action_log`)
      - `CLASS` / `PROGRAM`: profiling, `HandlerProfileSchedule` then `HandlerProfileRun`
      - `RUNTIME_PROFILE`: `viewProfiles`, `viewProfile`
      - `RUNTIME_DUMP`: `viewDumps`, `viewDump`

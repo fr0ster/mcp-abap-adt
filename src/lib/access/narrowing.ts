@@ -1,7 +1,7 @@
 /**
  * The compact tools a deny list narrows value by value (spec §3.1): the
  * twelve whose `object_type` / `target_type` is projected per variant, the
- * eight with a fixed `action` / `operation` (`HandlerSystem` among them), and
+ * ten with a fixed `action` / `operation` (`HandlerSystem` among them), and
  * `HandlerGetData` (`sql`).
  * Each states its values per variant, its ADT codes where a code argument
  * takes them (HandlerActivate, HandlerGet), and its definition for the
@@ -63,8 +63,12 @@ import {
   handlerGetDataDefinition,
   handlerGetDataSqlOnlyDefinition,
   handlerSystemDefinitionFor,
+  handlerTransportCreateDefinition,
+  handlerTransportObjectDefinition,
   LOCK_ACTIONS,
   SYSTEM_ACTIONS,
+  TRANSPORT_CREATE_ACTIONS,
+  TRANSPORT_OBJECT_ACTIONS,
 } from '../compact/compactSchemas';
 import {
   DEBUG_BATCH_ACTIONS,
@@ -345,6 +349,12 @@ const NARROWING_LIST: readonly Narrowing[] = [
   ),
   fixed('HandlerDebugMaintain', MAINTAIN_OPERATIONS, (values) =>
     handlerDebugMaintainDefinition(keptOf(MAINTAIN_OPERATIONS, values)),
+  ),
+  fixed('HandlerTransportCreate', TRANSPORT_CREATE_ACTIONS, (values) =>
+    handlerTransportCreateDefinition(keptOf(TRANSPORT_CREATE_ACTIONS, values)),
+  ),
+  fixed('HandlerTransportObject', TRANSPORT_OBJECT_ACTIONS, (values) =>
+    handlerTransportObjectDefinition(keptOf(TRANSPORT_OBJECT_ACTIONS, values)),
   ),
   // HandlerSystem's actions are the same on both variants; its words of
   // where_used's object_type are the variant's, so its definition takes it.

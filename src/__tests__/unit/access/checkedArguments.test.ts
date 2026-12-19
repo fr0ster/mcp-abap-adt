@@ -189,6 +189,8 @@ const COMPACT: ReadonlyArray<readonly [string, readonly string[]]> = [
     'HandlerTransportMoveObjects',
     ['objects[].object_name', 'transport_number', 'target_number'],
   ],
+  ['HandlerTransportCreate', ['transport_number']],
+  ['HandlerTransportObject', ['object_name', 'transport_number']],
   ['HandlerTransportSortAndCompress', ['transport_number']],
   ['HandlerUnitTestRun', ['target.name']],
   ['HandlerActivate', ['object_name', 'objects[].name']],

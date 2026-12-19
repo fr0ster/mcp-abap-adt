@@ -288,6 +288,7 @@ liveSuite(['onprem', 'cloud'], 'Compact transports', () => {
     const target = await configuredTarget();
     // An empty target_system is LOCAL, as an absent one.
     const created = await liveCall('HandlerTransportCreate', {
+      action: 'create_request',
       description: plan.description,
       transport_type: 'workbench',
       target_system: target,

@@ -92,8 +92,9 @@ describe('the compact tool surface', () => {
   it('enumerates the whole facade, so the assertions below are not vacuous', () => {
     // 24.2.0: HandlerUnlock is HandlerLock's `action: 'unlock'` (33).
     // 26.1.0: HandlerUpdatePartial (35).
-    assert.equal(frozen.length, 35);
-    assert.equal(current.length, 35);
+    // 26.6.0: HandlerTransportObject (36).
+    assert.equal(frozen.length, 36);
+    assert.equal(current.length, 36);
   });
 
   it('has the same tools', () => {
@@ -115,6 +116,12 @@ describe('the compact tool surface', () => {
     HandlerGetData: ['max_rows'],
   };
 
+  /** The parameters that became optional by decision, by tool: refused in words where a call needs one. */
+  const LOOSENED: Readonly<Record<string, readonly string[]>> = {
+    // 26.6.0: a task's create takes none; a request's still requires it.
+    HandlerTransportCreate: ['description'],
+  };
+
   it('loses no parameter and changes none from optional to required', () => {
     const byName = new Map(frozen.map((row) => [row.name, row]));
     for (const row of current) {
@@ -132,6 +139,9 @@ describe('the compact tool surface', () => {
               !(REMOVED[row.name] ?? []).includes(p) &&
               !(
                 (TIGHTENED[row.name] ?? []).includes(p) && now.includes(`${p}*`)
+              ) &&
+              !(LOOSENED[row.name] ?? []).some(
+                (name) => p === `${name}*` && now.includes(name),
               ),
           ),
         },

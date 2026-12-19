@@ -112,6 +112,7 @@ const CHANGING_BY_NAME: ReadonlySet<string> = new Set([
   'HandlerTransportCreate',
   'HandlerTransportSortAndCompress',
   'HandlerTransportMoveObjects',
+  'HandlerTransportObject',
 ]);
 
 /**

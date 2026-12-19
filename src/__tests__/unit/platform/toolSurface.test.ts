@@ -354,7 +354,13 @@ describe('the MCP tool surface', () => {
         // Unclassified (CL_CTS_ADT_RES_OBJ_RECORD), and the create types it,
         // `S` by default; `task_type` asks for `R` or leaves it `X`.
         'high/CreateTransport': ['task_type'],
-        'compact/HandlerTransportCreate': ['task_type'],
+        // 26.6.0: `action` create_task creates a task under a request, for its user.
+        'compact/HandlerTransportCreate': [
+          'task_type',
+          'action',
+          'transport_number',
+          'target_user',
+        ],
         // 20.1.0 (#286): the unit-test start tools take `runner` (async |
         // sync, default async — without it a run is what it was); the
         // synchronous run of a function module addresses it under its group,

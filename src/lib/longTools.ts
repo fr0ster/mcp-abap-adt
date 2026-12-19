@@ -61,7 +61,8 @@ export function isLongTool(name: string): boolean {
  * The modes of a listed tool that are not reads: `HandlerGet` of a
  * `UNIT_TEST` / `CDS_UNIT_TEST` run reads a unit-test run's result by its
  * id, and its parts `activation_status` / `activation_results` read an
- * activation run by its id. Such a call is an ordinary one — the instance's
+ * activation run by its id; `HandlerSystem`'s `atc_run` starts an ATC run
+ * and `atc_status` reads one by its id. Such a call is an ordinary one — the instance's
  * connection, in the call — and a `background` on it is refused
  * (`BACKGROUND_NOT_FOR_RUN_WORDS`), before anything is sent. A call is in a
  * run mode when any one rule of its tool holds.
@@ -76,6 +77,7 @@ const NOT_A_READ: Readonly<
       equals: ['ACTIVATION_STATUS', 'ACTIVATION_RESULTS', 'DRAFT'],
     },
   ],
+  HandlerSystem: [{ argument: 'action', equals: ['ATC_RUN', 'ATC_STATUS'] }],
 };
 
 /** Whether a call of the listed `tool` with `args` is a read (the long path). */
@@ -92,7 +94,7 @@ export function isLongRead(tool: string, args: ToolArgs): boolean {
 
 /** The fixed words of a `background` given to a listed tool's run mode. */
 export const BACKGROUND_NOT_FOR_RUN_WORDS =
-  'background applies to a read only: a unit test run (UNIT_TEST / CDS_UNIT_TEST) and an activation run (activation_status / activation_results) are read in the call and take none.';
+  'background applies to a read only: a unit test run (UNIT_TEST / CDS_UNIT_TEST) and an activation run (activation_status / activation_results) are read in the call, an ATC run (atc_run / atc_status) is started and followed in it, and they take none.';
 
 /**
  * The words every listed tool's description carries. A description names
@@ -143,6 +145,16 @@ export function readLongBackground(args: ToolArgs): boolean | null {
 /** Whether a call states `background` at all. */
 export function statesBackground(args: ToolArgs): boolean {
   return args.background !== undefined;
+}
+
+/**
+ * Whether a `background` given to a run mode of the listed `tool` is
+ * refused: any stated one, but for `HandlerSystem`, whose `false` asks for
+ * nothing and passes.
+ */
+export function refusesBackground(tool: string, args: ToolArgs): boolean {
+  if (tool === 'HandlerSystem' && args.background === false) return false;
+  return statesBackground(args);
 }
 
 /** A listed tool's description, with the words every listed tool carries. */

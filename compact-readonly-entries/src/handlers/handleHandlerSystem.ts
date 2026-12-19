@@ -1,9 +1,11 @@
 /**
- * `HandlerSystem` (D25, DO21): the system-wide reads in one compact tool.
+ * `HandlerSystem` (D25, DO21): the system-wide reads and the ATC run in one
+ * compact tool.
  * Each `action` is the call of exactly one full tool's entry, so that tool's
  * own schema parses the arguments: a missing required argument is refused in
  * its words before anything is sent, and every key it does not declare — an
- * argument of another action among them — is dropped. The action alone picks
+ * argument of another action among them — is dropped, but where an ATC run or
+ * its status read is concerned: there it is refused. The action alone picks
  * the tool.
  *
  * `HandlerSystem`'s own schema checks each action's arguments with its
@@ -12,7 +14,8 @@
  *
  * `background` is `HandlerSystem`'s own: the server decides it at the
  * dispatch (a listed long tool), and the target's call runs inside that run
- * or that synchronous call, on its connection.
+ * or that synchronous call, on its connection. An ATC run and its status
+ * read take none (`isLongRead`).
  */
 
 import {
@@ -20,6 +23,7 @@ import {
   routedListing,
   SYSTEM_ACTIONS,
   type SystemAction,
+  systemTargetArgs,
 } from '@mcp-abap-adt/lib/compact-shared';
 import {
   compactAnswer,
@@ -33,10 +37,12 @@ import {
   handleGetAbapKeywordDocumentation,
   handleGetATCFindings,
   handleGetATCResult,
+  handleGetATCRunStatus,
   handleGetPackageTree,
   handleGetWhereUsed,
   handleListATCResults,
   handleListTransports,
+  handleRunATC,
   handleSearchObject,
   handleSearchSource,
   READ_DEFINITIONS,
@@ -58,6 +64,8 @@ const SYSTEM_ENTRIES = {
   where_used: defineTool(D.GetWhereUsed, handleGetWhereUsed),
   package_tree: defineTool(D.GetPackageTree, handleGetPackageTree),
   transports: defineTool(D.ListTransports, handleListTransports),
+  atc_run: defineTool(D.RunATC, handleRunATC),
+  atc_status: defineTool(D.GetATCRunStatus, handleGetATCRunStatus),
   atc_findings: defineTool(D.GetATCFindings, handleGetATCFindings),
   atc_results: defineTool(D.ListATCResults, handleListATCResults),
   atc_result: defineTool(D.GetATCResult, handleGetATCResult),
@@ -74,6 +82,8 @@ const SYSTEM_TARGETS = {
   where_used: SYSTEM_ENTRIES.where_used.call,
   package_tree: SYSTEM_ENTRIES.package_tree.call,
   transports: SYSTEM_ENTRIES.transports.call,
+  atc_run: SYSTEM_ENTRIES.atc_run.call,
+  atc_status: SYSTEM_ENTRIES.atc_status.call,
   atc_findings: SYSTEM_ENTRIES.atc_findings.call,
   atc_results: SYSTEM_ENTRIES.atc_results.call,
   atc_result: SYSTEM_ENTRIES.atc_result.call,
@@ -107,8 +117,7 @@ export async function systemCall(
   context: HandlerContext,
   args: HandlerSystemArgs,
 ): Promise<ToolResultLike> {
-  const { action, background: _background, ...given } = args;
-  return targets[action](context, given);
+  return targets[args.action](context, systemTargetArgs(args));
 }
 
 export async function handleHandlerSystem(

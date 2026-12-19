@@ -112,8 +112,11 @@ export { handleCreateTableType } from '../../handlers/table_type/high/handleCrea
 export { handleDeleteTableType } from '../../handlers/table_type/high/handleDeleteTableType.js';
 export { handleUpdateTableType } from '../../handlers/table_type/high/handleUpdateTableType.js';
 export { handleUpdateTextElements } from '../../handlers/text_elements/high/handleUpdateTextElements.js';
+export { handleAddTransportObject } from '../../handlers/transport/high/handleAddTransportObject.js';
 export { handleCreateTransport } from '../../handlers/transport/high/handleCreateTransport.js';
+export { handleCreateTransportTask } from '../../handlers/transport/high/handleCreateTransportTask.js';
 export { handleMoveTransportObjects } from '../../handlers/transport/high/handleMoveTransportObjects.js';
+export { handleRemoveTransportObject } from '../../handlers/transport/high/handleRemoveTransportObject.js';
 export { handleSortAndCompressTransportTask } from '../../handlers/transport/high/handleSortAndCompressTransportTask.js';
 export { handleCreateTypeGroup } from '../../handlers/type_group/high/handleCreateTypeGroup.js';
 export { handleDeleteTypeGroup } from '../../handlers/type_group/high/handleDeleteTypeGroup.js';
@@ -138,6 +141,7 @@ export {
   START_RUN_PARTS,
   type UnitTestRunner,
 } from '../../handlers/unit_test/shared/startRun.js';
+export { withCriticalSection } from '../criticalSection.js';
 export { packageLockSession } from '../packageSessions.js';
 // The partial update under the caller's lock, for compact `HandlerUpdatePartial`.
 export {

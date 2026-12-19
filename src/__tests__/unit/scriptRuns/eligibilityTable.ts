@@ -263,6 +263,7 @@ export const ADMITTED: ReadonlySet<string> = new Set([
   'HandlerSystem',
   'HandlerTransportCreate',
   'HandlerTransportMoveObjects',
+  'HandlerTransportObject',
   'HandlerTransportSortAndCompress',
   'HandlerUnitTestResult',
   'HandlerUnitTestRun',

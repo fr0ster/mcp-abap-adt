@@ -419,7 +419,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
-### `mcp-abap-adt-ro`, `mcp-abap-adt-http-ro`
+### `mcp-abap-adt-ro`, `mcp-abap-adt-http-ro`, `mcp-abap-adt-compact-ro`, `mcp-abap-adt-compact-http-ro`
 
 - `get` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `local_test_class`, `local_types`, `local_definitions`, `local_macros`, `program`, `include`, `type_group`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `enhancement_implementation`, `enhancement_spot`
 - `check` - `object_type`: `class`, `program`, `interface`, `function_group`, `function_module`, `table`, `structure`, `table_type`, `ddl`, `domain`, `data_element`, `package`, `behavior_definition`, `metadata_extension`
@@ -453,7 +453,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `check` - `object_type`: `class`, `program`, `interface`, `function_group`, `function_module`, `table`, `structure`, `table_type`, `ddl`, `domain`, `data_element`, `package`, `behavior_definition`, `metadata_extension`
 - `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
-- `transport` - `action`: `create`, `list`, `get`, `objects`, `move_objects`, `sort_compress`; `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`
+- `transport` - `action`: `create`, `create_task`, `list`, `get`, `objects`, `log`, `add_object`, `remove_object`, `move_objects`, `sort_compress`; `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`
 - `analytics-understand-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-data-and-customizing`
@@ -484,30 +484,6 @@ Reads classes, each structured; stores them in session resources and returns the
 - `workaround-transport-keys-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-version-history-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-class-enhancement-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-development` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
-
-### `mcp-abap-adt-compact-ro`, `mcp-abap-adt-compact-http-ro`
-
-- `get` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `local_test_class`, `local_types`, `local_definitions`, `local_macros`, `program`, `include`, `type_group`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `enhancement_implementation`, `enhancement_spot`
-- `check` - `object_type`: `class`, `program`, `interface`, `function_group`, `function_module`, `table`, `structure`, `table_type`, `ddl`, `domain`, `data_element`, `package`, `behavior_definition`, `metadata_extension`
-- `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
-- `transport` - `action`: `list`, `get`, `objects`
-- `analytics-understand-development` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-change-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-data-and-customizing`
-- `analytics-authorization-analysis`
-- `analytics-quality-and-readiness`
-- `development-prepare-transport`
-- `support-diagnose-incident`
-- `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-development` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -586,7 +562,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
-### `mcp-abap-adt-ro`, `mcp-abap-adt-http-ro`
+### `mcp-abap-adt-ro`, `mcp-abap-adt-http-ro`, `mcp-abap-adt-compact-ro`, `mcp-abap-adt-compact-http-ro`
 
 - `get` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `local_test_class`, `local_types`, `local_definitions`, `local_macros`, `program`, `include`, `type_group`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `enhancement_implementation`, `enhancement_spot`
 - `check` - `object_type`: `class`, `program`, `interface`, `function_group`, `function_module`, `table`, `structure`, `table_type`, `ddl`, `domain`, `data_element`, `package`, `behavior_definition`, `metadata_extension`
@@ -620,7 +596,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `check` - `object_type`: `class`, `program`, `interface`, `function_group`, `function_module`, `table`, `structure`, `table_type`, `ddl`, `domain`, `data_element`, `package`, `behavior_definition`, `metadata_extension`
 - `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
-- `transport` - `action`: `create`, `list`, `get`, `objects`, `move_objects`, `sort_compress`; `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`
+- `transport` - `action`: `create`, `create_task`, `list`, `get`, `objects`, `log`, `add_object`, `remove_object`, `move_objects`, `sort_compress`; `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`
 - `analytics-understand-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-data-and-customizing`
@@ -635,30 +611,6 @@ Reads classes, each structured; stores them in session resources and returns the
 - `support-trace-profile` - 
 - `workaround-helper-class` - 
 - `workaround-run-sequence` - 
-- `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-development` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
-
-### `mcp-abap-adt-compact-ro`, `mcp-abap-adt-compact-http-ro`
-
-- `get` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `local_test_class`, `local_types`, `local_definitions`, `local_macros`, `program`, `include`, `type_group`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `enhancement_implementation`, `enhancement_spot`
-- `check` - `object_type`: `class`, `program`, `interface`, `function_group`, `function_module`, `table`, `structure`, `table_type`, `ddl`, `domain`, `data_element`, `package`, `behavior_definition`, `metadata_extension`
-- `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
-- `transport` - `action`: `list`, `get`, `objects`
-- `analytics-understand-development` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-change-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-data-and-customizing`
-- `analytics-authorization-analysis`
-- `analytics-quality-and-readiness`
-- `development-prepare-transport`
-- `support-diagnose-incident`
 - `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -721,7 +673,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
-### `mcp-abap-adt-ro`, `mcp-abap-adt-http-ro`
+### `mcp-abap-adt-ro`, `mcp-abap-adt-http-ro`, `mcp-abap-adt-compact-ro`, `mcp-abap-adt-compact-http-ro`
 
 - `get` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `local_test_class`, `local_types`, `local_definitions`, `local_macros`, `program`, `include`, `type_group`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `enhancement_implementation`, `enhancement_spot`
 - `check` - `object_type`: `class`, `program`, `interface`, `function_group`, `function_module`, `table`, `structure`, `table_type`, `ddl`, `domain`, `data_element`, `package`, `behavior_definition`, `metadata_extension`
@@ -755,7 +707,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `check` - `object_type`: `class`, `program`, `interface`, `function_group`, `function_module`, `table`, `structure`, `table_type`, `ddl`, `domain`, `data_element`, `package`, `behavior_definition`, `metadata_extension`
 - `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
-- `transport` - `action`: `create`, `list`, `get`, `objects`, `move_objects`, `sort_compress`; `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`
+- `transport` - `action`: `create`, `create_task`, `list`, `get`, `objects`, `log`, `add_object`, `remove_object`, `move_objects`, `sort_compress`; `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`
 - `analytics-understand-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-data-and-customizing`
@@ -770,30 +722,6 @@ Reads classes, each structured; stores them in session resources and returns the
 - `support-trace-profile` - 
 - `workaround-helper-class` - 
 - `workaround-run-sequence` - 
-- `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-development` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
-
-### `mcp-abap-adt-compact-ro`, `mcp-abap-adt-compact-http-ro`
-
-- `get` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `local_test_class`, `local_types`, `local_definitions`, `local_macros`, `program`, `include`, `type_group`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `enhancement_implementation`, `enhancement_spot`
-- `check` - `object_type`: `class`, `program`, `interface`, `function_group`, `function_module`, `table`, `structure`, `table_type`, `ddl`, `domain`, `data_element`, `package`, `behavior_definition`, `metadata_extension`
-- `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
-- `transport` - `action`: `list`, `get`, `objects`
-- `analytics-understand-development` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-change-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-data-and-customizing`
-- `analytics-authorization-analysis`
-- `analytics-quality-and-readiness`
-- `development-prepare-transport`
-- `support-diagnose-incident`
 - `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`

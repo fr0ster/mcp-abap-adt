@@ -75,7 +75,11 @@ describe('onprem', () => {
       tool: 'HandlerTransportCreate',
       variant: 'onprem',
       stand: 'recording',
-      args: { description: 'Pin request', target_system: 'PIN' },
+      args: {
+        action: 'create_request',
+        description: 'Pin request',
+        target_system: 'PIN',
+      },
       answers: [REQUEST_CREATED, REQUEST_WITH_TASK, ACCEPTED],
       expected: [
         {
@@ -111,7 +115,11 @@ describe('onprem', () => {
       tool: 'HandlerTransportCreate',
       variant: 'onprem',
       stand: 'recording',
-      args: { description: 'Pin request', task_type: 'X' },
+      args: {
+        action: 'create_request',
+        description: 'Pin request',
+        task_type: 'X',
+      },
       answers: [REQUEST_CREATED, REQUEST_WITH_TASK],
       expected: [
         {
@@ -138,7 +146,7 @@ describe('onprem', () => {
       tool: 'HandlerTransportCreate',
       variant: 'onprem',
       stand: 'recording',
-      args: { description: 'Pin request' },
+      args: { action: 'create_request', description: 'Pin request' },
       answers: [REQUEST_CREATED, REQUEST_WITHOUT_TASK],
       expected: [
         {
@@ -165,7 +173,11 @@ describe('onprem', () => {
       tool: 'HandlerTransportCreate',
       variant: 'onprem',
       stand: 'recording',
-      args: { description: 'Pin request', task_type: 'R' },
+      args: {
+        action: 'create_request',
+        description: 'Pin request',
+        task_type: 'R',
+      },
       answers: [REQUEST_CREATED, REQUEST_WITH_TASK, TYPE_REFUSED],
       expected: [
         {
@@ -258,7 +270,11 @@ describe('cloud', () => {
       tool: 'HandlerTransportCreate',
       variant: 'cloud',
       stand: 'recording',
-      args: { description: 'Pin request', target_system: 'PIN' },
+      args: {
+        action: 'create_request',
+        description: 'Pin request',
+        target_system: 'PIN',
+      },
       answers: [REQUEST_CREATED, REQUEST_WITH_TASK, ACCEPTED],
       expected: [
         {
@@ -294,7 +310,11 @@ describe('cloud', () => {
       tool: 'HandlerTransportCreate',
       variant: 'cloud',
       stand: 'recording',
-      args: { description: 'Pin request', task_type: 'X' },
+      args: {
+        action: 'create_request',
+        description: 'Pin request',
+        task_type: 'X',
+      },
       answers: [REQUEST_CREATED, REQUEST_WITH_TASK],
       expected: [
         {
@@ -321,7 +341,7 @@ describe('cloud', () => {
       tool: 'HandlerTransportCreate',
       variant: 'cloud',
       stand: 'recording',
-      args: { description: 'Pin request' },
+      args: { action: 'create_request', description: 'Pin request' },
       answers: [REQUEST_CREATED, REQUEST_WITHOUT_TASK],
       expected: [
         {
@@ -348,7 +368,11 @@ describe('cloud', () => {
       tool: 'HandlerTransportCreate',
       variant: 'cloud',
       stand: 'recording',
-      args: { description: 'Pin request', task_type: 'R' },
+      args: {
+        action: 'create_request',
+        description: 'Pin request',
+        task_type: 'R',
+      },
       answers: [REQUEST_CREATED, REQUEST_WITH_TASK, TYPE_REFUSED],
       expected: [
         {

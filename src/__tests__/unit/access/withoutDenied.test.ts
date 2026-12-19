@@ -712,11 +712,15 @@ describe('HandlerSystem: a denied action leaves its search texts', () => {
     'package tree',
     'subpackages',
     'transport requests',
+    'run ATC',
+    'ABAP Test Cockpit',
+    'check variant',
+    'ATC run status',
     'ATC findings',
     'ATC results',
   ];
   const TODAY_SENTENCE =
-    'Read across the system by action: search source code in packages, find objects by name or pattern, list where an object is used, show a package tree, list transport requests, and read ATC findings and results.';
+    "Read across the system by action: search source code in packages, find objects by name or pattern, list where an object is used, show a package tree, list transport requests, run ATC checks on objects and packages, check an ATC run's status, and read ATC findings and results.";
 
   /** The search texts HandlerSystem is listed with on onprem, after `entries` are denied. */
   function searchOf(...entries: string[]): {
@@ -754,8 +758,10 @@ describe('HandlerSystem: a denied action leaves its search texts', () => {
     assert.equal(semantic.includes('list transport requests'), false);
   });
 
-  it('all three ATC actions denied: the ATC phrase and keywords leave', () => {
+  it('all the ATC actions denied: the ATC phrase and keywords leave', () => {
     const { keywords, semantic } = searchOf(
+      'HandlerSystem.atc_run',
+      'HandlerSystem.atc_status',
       'HandlerSystem.atc_findings',
       'HandlerSystem.atc_results',
       'HandlerSystem.atc_result',

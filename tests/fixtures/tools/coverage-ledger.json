@@ -1523,6 +1523,20 @@
       "cloud": "src/__tests__/integration/coverage/unitTests.live.test.ts"
     }
   },
+  "HandlerCreate#MESSAGE_CLASS": {
+    "unit": "src/__tests__/unit/pins/messageClassCompact.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/messageClass.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/messageClass.live.test.ts"
+    }
+  },
+  "HandlerCreate#MESSAGE_CLASS_MESSAGE": {
+    "unit": "src/__tests__/unit/pins/messageClassCompact.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/messageClass.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/messageClass.live.test.ts"
+    }
+  },
   "HandlerCreate#TYPE_GROUP": {
     "unit": "src/__tests__/unit/pins/typeGroup.pins.test.ts",
     "live": {
@@ -1550,10 +1564,31 @@
       "cloud": "src/__tests__/integration/coverage/debugger.live.test.ts"
     }
   },
+  "HandlerDelete#MESSAGE_CLASS": {
+    "unit": "src/__tests__/unit/pins/messageClassCompact.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/messageClass.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/messageClass.live.test.ts"
+    }
+  },
+  "HandlerDelete#MESSAGE_CLASS_MESSAGE": {
+    "unit": "src/__tests__/unit/pins/messageClassCompact.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/messageClass.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/messageClass.live.test.ts"
+    }
+  },
   "HandlerDelete#TYPE_GROUP": {
     "unit": "src/__tests__/unit/pins/typeGroup.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
+    }
+  },
+  "HandlerDeletionCheck#MESSAGE_CLASS": {
+    "unit": "src/__tests__/unit/pins/messageClassCompact.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/messageClass.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/messageClass.live.test.ts"
     }
   },
   "HandlerDumpList": {
@@ -1763,6 +1798,20 @@
     "live": {
       "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "HandlerGet#MESSAGE_CLASS#metadata": {
+    "unit": "src/__tests__/unit/pins/messageClassCompact.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/messageClass.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/messageClass.live.test.ts"
+    }
+  },
+  "HandlerGet#MESSAGE_CLASS_MESSAGE#metadata": {
+    "unit": "src/__tests__/unit/pins/messageClassCompact.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/messageClass.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/messageClass.live.test.ts"
     }
   },
   "HandlerGet#METADATA_EXTENSION#draft": {
@@ -2230,6 +2279,20 @@
     "live": {
       "onprem": "src/__tests__/integration/coverage/textElements.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/textElements.live.test.ts"
+    }
+  },
+  "HandlerUpdate#MESSAGE_CLASS": {
+    "unit": "src/__tests__/unit/pins/messageClassCompact.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/messageClass.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/messageClass.live.test.ts"
+    }
+  },
+  "HandlerUpdate#MESSAGE_CLASS_MESSAGE": {
+    "unit": "src/__tests__/unit/pins/messageClassCompact.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/messageClass.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/messageClass.live.test.ts"
     }
   },
   "HandlerUpdate#PROGRAM_TEXT_ELEMENTS": {

@@ -79,7 +79,7 @@ interface ToolCluster { name: string; members: readonly string[]; writes?: reado
 - [ ] Failing tests: a call brings its cluster whole, compact by tool and value; the build fails for a profile with a part of a cluster, naming profile, cluster and the missing members; members no use case calls are listed; a script's call grants nothing; `ro` drops writing tools; `pieces:generate` fails naming use case and tool for an unknown tool; under `ro` `development` keeps unit tests, ATC, the debugger and the reading tools.
 - [ ] Implement, with the 10 of `analysis`; its profiles equal the appendix. Differences go to the report with the reason; the controller decides. Commit.
 
-### Task 3: The 19 of `development`
+### Task 3: The 9 of `development`
 **Files:** `guides/src/useCases/development.ts`, tests, fixtures.
 - [ ] As the last step of task 2, against the appendix. The debugger's calls stand in the use cases that run what was written. Commit.
 

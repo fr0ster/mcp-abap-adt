@@ -148,9 +148,9 @@ function parseOwnPrompt(text: string): OwnPrompt | 'plain' | { faults: readonly 
 - [ ] Implement; commit.
 
 ### Task 9c: The use cases of own work
-After both lines are merged. **Files:** create `guides/src/useCases/own.ts`; `types.ts` (`group` takes `'every'`), `makeProfiles.ts`, the generated prompts, tests.
+After both lines are merged. **Files:** create `guides/src/useCases/own.ts`; `types.ts` (`group` takes `'tiny'`), `makeProfiles.ts`, the generated prompts, tests.
 
-- [ ] Failing tests: the four (a script, a prompt, a guide, a profile; a new one and a changed one) are listed as prompts under every profile and `tiny`, with no `<profile>` section; the build fails where a profile lacks a tool they call that its set serves; each text states its format, and a document written by the example in it passes the judgement of tasks 7 and 9b; format words have one source with the refusals; no tool they call is served, the prompt is not listed.
+- [ ] Failing tests: the four (a script, a prompt, a guide, a profile; a new one and a changed one) are listed as prompts under every profile and name `tiny`; the switch is asked for only where the profile in use lacks a tool they call (a user's own profile without the resource tools); the build fails where `tiny`, or a shipped profile, lacks a tool they call that its set serves; each text states its format, and a document written by the example in it passes the judgement of tasks 7 and 9b; format words have one source with the refusals; no tool they call is served, the prompt is not listed.
 - [ ] Implement; commit.
 
 ### Task 10: Every walk offline

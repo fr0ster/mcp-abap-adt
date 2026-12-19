@@ -50,7 +50,6 @@ export async function handleGetFunctionModuleSignature(
     version: args.version,
     detail: detailOf(args),
     address: {
-      type: 'FUGR/FF',
       name: args.function_module_name.toUpperCase(),
     },
     range: { kind: 'signature' },

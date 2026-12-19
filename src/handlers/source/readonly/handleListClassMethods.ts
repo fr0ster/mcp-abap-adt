@@ -1,5 +1,5 @@
 /**
- * `ListClassMethods` (granular reads): the methods of a class by the class that holds them — the class itself (`CLAS/OM`), each local and test class (`CLAS/OLD`) — each class with its includes, each method with its definition's and implementation's first and last line, from the class's outline alone — names and lines only, no ref,
+ * `ListClassMethods` (granular reads): the methods of a class by the class that holds them — the class itself, each local and test class — each class with its includes, each method with its definition's and implementation's first and last line, from the class's outline alone — names and lines only, no ref,
  * no address, no interface text.
  */
 

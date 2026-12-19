@@ -1,5 +1,5 @@
 /**
- * `GetFormBody` (granular reads): One form of a program (`FORM … ENDFORM`, `PROG/PU`), in whichever include holds it; optionally a range of it in the include's numbering. One unit by name; an unknown
+ * `GetFormBody` (granular reads): One form of a program (`FORM … ENDFORM`), in whichever include holds it; optionally a range of it in the include's numbering. One unit by name; an unknown
  * name is `not_found`.
  */
 
@@ -8,6 +8,7 @@ import { purpose, toolDescription } from '../../../lib/description';
 import { requiredText } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { READ_VERSION_FIELD } from '../../../lib/handlers/readVersion';
+import { ELEMENT_TYPES } from '../../../lib/sourceParts/elementTypes';
 import { PART_DETAIL_SHAPE } from '../../../lib/sourceParts/schema';
 import { detailOf } from '../../../lib/strategies/detail';
 import { GetSourcePartSchema } from '../../../lib/structuredAnswers';
@@ -41,7 +42,10 @@ export async function handleGetFormBody(context: HandlerContext, args: Args) {
     objectName: args.program_name.toUpperCase(),
     version: args.version,
     detail: detailOf(args),
-    address: { type: 'PROG/PU', name: args.form_name.toUpperCase() },
+    address: {
+      type: ELEMENT_TYPES.programForm,
+      name: args.form_name.toUpperCase(),
+    },
     range: includeRange(args),
   });
 }

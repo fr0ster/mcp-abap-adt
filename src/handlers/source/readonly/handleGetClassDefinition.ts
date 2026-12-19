@@ -44,7 +44,6 @@ export async function handleGetClassDefinition(
     version: args.version,
     detail: detailOf(args),
     address: {
-      type: 'CLAS/OC',
       name: args.class_name.toUpperCase(),
       side: 'definition',
     },

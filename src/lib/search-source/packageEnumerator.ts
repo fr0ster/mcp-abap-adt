@@ -1,4 +1,7 @@
-import type { AdtTypeCode } from '@mcp-abap-adt/interfaces-adt';
+import {
+  ADT_SEARCH_TYPES_ONPREM,
+  type AdtTypeCode,
+} from '@mcp-abap-adt/interfaces-adt';
 import type { AdtCodes, TableMainOf } from '../adtProjections';
 import { tableCodeOf } from '../adtTypeCode';
 import { createAdtClient } from '../clients';
@@ -98,6 +101,9 @@ function scanCodeOf(type: string): ScanCode | undefined {
   return code !== undefined && isScanCode(code) ? code : undefined;
 }
 
+/** The type a package lists a logical database under, as the search types name it. */
+const LOGICAL_DATABASE_TYPE = ADT_SEARCH_TYPES_ONPREM.LDBA.type;
+
 /**
  * A logical database's program, as SAP names it: `SAPDB<ldb>`, a namespace
  * kept in front (`/NS/LDB` → `/NS/SAPDBLDB`).
@@ -110,9 +116,9 @@ export function logicalDatabaseProgram(ldb: string): string {
 
 /**
  * What a listed item is scanned as: its own code and name, or — a logical
- * database (`LDBA/L`) — its program (`PROG/P`, `SAPDB<ldb>`). The package
+ * database — its program (`PROG/P`, `SAPDB<ldb>`). The package
  * lists the logical database, not its program: the program is filed under
- * it (TADIR LDBA; measured on premise, 2026-12-17: FREP lists `LDBA/L SDF`
+ * it (TADIR LDBA; measured on premise, 2026-12-17: FREP lists SDF
  * and no `SAPDBSDF`), so a scan of the package's programs reads it through
  * its logical database. The program's own includes are ordinary includes
  * (`PROG/I`), listed and scanned in their packages (SAPDBSDF's six: five in
@@ -122,7 +128,7 @@ function scannedAs(
   type: string,
   name: string,
 ): { code: ScanCode; name: string } | undefined {
-  if (type === 'LDBA/L' && name !== '')
+  if (type === LOGICAL_DATABASE_TYPE && name !== '')
     return { code: 'PROG/P', name: logicalDatabaseProgram(name) };
   const code = scanCodeOf(type);
   return code === undefined ? undefined : { code, name };

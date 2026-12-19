@@ -72,6 +72,30 @@ const ALLOWED: ReadonlyMap<string, string> = new Map([
     'The ABAP keyword `INCLUDE TYPE` (a structure include in a type definition), compared with the word after `INCLUDE`, not an object type; it is also a search name (`TYPE/DG`), which this literal does not mean.',
   ],
   [
+    'src/lib/sourceParts/elementTypes.ts:CLAS/OM',
+    'ADT outline element type; no interfaces-adt table holds outline element types yet — the table is added in the capability-table redesign after 26.6.0, which removes this entry.',
+  ],
+  [
+    'src/lib/sourceParts/elementTypes.ts:INTF/IO',
+    'ADT outline element type; no interfaces-adt table holds outline element types yet — the table is added in the capability-table redesign after 26.6.0, which removes this entry.',
+  ],
+  [
+    'src/lib/sourceParts/elementTypes.ts:PROG/PE',
+    'ADT outline element type; no interfaces-adt table holds outline element types yet — the table is added in the capability-table redesign after 26.6.0, which removes this entry.',
+  ],
+  [
+    'src/lib/sourceParts/elementTypes.ts:PROG/PU',
+    'ADT outline element type; no interfaces-adt table holds outline element types yet — the table is added in the capability-table redesign after 26.6.0, which removes this entry.',
+  ],
+  [
+    'src/lib/sourceParts/elementTypes.ts:PROG/PM',
+    'ADT outline element type; no interfaces-adt table holds outline element types yet — the table is added in the capability-table redesign after 26.6.0, which removes this entry.',
+  ],
+  [
+    'src/lib/sourceParts/elementTypes.ts:FUGR/PU',
+    'ADT outline element type; no interfaces-adt table holds outline element types yet — the table is added in the capability-table redesign after 26.6.0, which removes this entry.',
+  ],
+  [
     'guides/src/scriptExamples.ts:PROG/PE',
     'ADT outline element type; no interfaces-adt table holds outline element types yet — the table is added in the capability-table redesign after 26.6.0, which removes this entry.',
   ],

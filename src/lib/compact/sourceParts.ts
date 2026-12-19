@@ -8,6 +8,7 @@ import {
   underLock,
 } from '../description';
 import { nonBlankText, requiredText } from '../handlers/argumentRules';
+import { ELEMENT_TYPES } from '../sourceParts/elementTypes';
 import { OUTLINE_VIEW_SHAPE } from '../sourceParts/outlineViews';
 import {
   editField,
@@ -375,7 +376,7 @@ export function handlerGetPartialDefinitionFor(
         .min(1)
         .optional()
         .describe(
-          "Element addresses, each the element's type and name (a form PROG/PU, a method CLAS/OM, a function module FUGR/FF, …), or outline refs (copy refs verbatim); omit targets to browse the outline, omit view, filters and pagination with targets, and select one target for a range.",
+          `Element addresses, each the element's type and name (a form ${ELEMENT_TYPES.programForm}, a method ${ELEMENT_TYPES.classMethod}, a function module FUGR/FF, …), or outline refs (copy refs verbatim); omit targets to browse the outline, omit view, filters and pagination with targets, and select one target for a range.`,
         ),
       start_line: SOURCE_PART_SHAPE.start_line.describe(
         "First line to read: with targets counted from the element (1 its first line); with read the include line, as list and the answer's first_line give it.",

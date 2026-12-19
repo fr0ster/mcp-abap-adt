@@ -384,6 +384,11 @@ export { sessionKeepAliveMsOf } from '../lib/sessionKeepAlive.js';
  * over the members its `client` argument builds.
  */
 export { shippedCodeAnalyzer } from '../lib/sourceParts/codeAnalyzer.js';
+/** The outline element types lib names: what a text takes one from. */
+export {
+  ELEMENT_TYPES,
+  type ElementType,
+} from '../lib/sourceParts/elementTypes.js';
 /**
  * The read buffer (ARCHITECTURE.md "Transport Servers"): an embedder keeps
  * one `InstanceReadBuffer` per long session and hands its scope

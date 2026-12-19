@@ -20,8 +20,8 @@
  * - `RuntimeListFeeds` and `HandlerDumpList` serve dumps, system messages
  *   and SAP Gateway errors; the compact activation takes a list.
  *
- * - the granular reads list a class's methods — its own (`CLAS/OM`) and
- *   its local and test classes' (`CLAS/OLD`), by class — and a program's
+ * - the granular reads list a class's methods — its own and its
+ *   local and test classes', by class — and a program's
  *   events and forms by name with their include and lines, no source, and
  *   read one unit by name (a local class's method with `local_class`), its
  *   range in the include's numbering; an interface method's declaration is
@@ -34,6 +34,8 @@
  * `<group>:<tool>` holds advice for one group only and wins over the
  * tool's own where it is shown; where it is not, the tool's own is.
  */
+
+import { ELEMENT_TYPES } from '@mcp-abap-adt/lib/embeddable';
 
 /** One advice line. */
 export interface Advice {
@@ -69,7 +71,7 @@ const WHOLE_BESIDE_PARTIAL: Advice = {
 
 /** The partial read: its views and its part reads, on every group that lists it. */
 const PARTIAL: Advice = {
-  text: 'Answers an object’s structure or chosen parts, several in one call: view `kinds` the counts of its elements by type and include, small whatever the object’s size; view `index` the elements’ names and addresses, growing with their number; view `parts` the elements with their interfaces and short refs — for a large program, even narrowed by element type, a large share of its source; a part read each part as large as its own source, by its address — its type and name, a form `PROG/PU` — with no structure read first. A function module takes no view: its source or a range of it.',
+  text: `Answers an object’s structure or chosen parts, several in one call: view \`kinds\` the counts of its elements by type and include, small whatever the object’s size; view \`index\` the elements’ names and addresses, growing with their number; view \`parts\` the elements with their interfaces and short refs — for a large program, even narrowed by element type, a large share of its source; a part read each part as large as its own source, by its address — its type and name, a form \`${ELEMENT_TYPES.programForm}\` — with no structure read first. A function module takes no view: its source or a range of it.`,
   property: 'view',
 };
 

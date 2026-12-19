@@ -9,6 +9,8 @@ export const COMPACT_READ_ONLY_TOOL_NAMES: readonly string[] = [
   'HandlerGet',
   'HandlerGetPartial',
   'HandlerSystem',
+  'HandlerRepository',
+  'HandlerVersionHistory',
   'HandlerValidate',
   'HandlerCheckRun',
   'HandlerDeletionCheck',

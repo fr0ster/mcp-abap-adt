@@ -9,7 +9,7 @@
  *   "properties": {
  *     "root": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"], "description": "With root: the object the development is around, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module); give this or packages."},
  *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With packages (or beside root): the development's packages, each with its subpackages (default the root's main package; none for a standard root: SAP's packages are no development)."},
- *     "transports": {"type": "array", "items": {"type": "string"}, "description": "The development's transport requests (default those in the root's version history, where the set reads one)."},
+ *     "transports": {"type": "array", "items": {"type": "string"}, "description": "The development's transport requests (default those in the root's version history in the core script; the compact script takes none by default)."},
  *     "namespace": {"type": "string", "description": "The development's namespace (default the root's: /NS/, Z or Y; none for standard)."},
  *     "name": {"type": "string", "description": "The development's name, which starts its resource's description (default the root, else the first package)."}
  *   },
@@ -349,7 +349,7 @@ async function transportObjects(number, key) {
  * caller's where given (`given`: { packages, transports, namespace }):
  * the package hierarchy (the root's main package with its subpackages),
  * the namespace (the root's), and the objects of its transport requests
- * (the requests in the root's version history, where the set reads one).
+ * (the requests in the root's version history).
  */
 async function developmentOf(root, given) {
   const namespace = given?.namespace !== undefined ? String(given.namespace).toUpperCase() : namespaceOf(root.name);

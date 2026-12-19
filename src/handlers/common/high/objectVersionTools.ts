@@ -22,7 +22,8 @@ import type {
   VersionSourceKind,
 } from '../../../lib/adtProjections';
 import { answerFailure, type McpResult } from '../../../lib/answer';
-import { adtClientOf } from '../../../lib/clients';
+import { adtClientOf, variantOf } from '../../../lib/clients';
+import { connectedSystemPath } from '../../../lib/connectedSystemPath';
 import {
   toolDescription,
   versionHistoryReader,
@@ -42,6 +43,7 @@ import {
   versionDiffParts,
 } from '../readonly/handleGetObjectVersionDiff';
 import {
+  checkVersionContentKind,
   readVersionSource,
   readVersions,
   resolveVersionedObject,
@@ -297,7 +299,12 @@ function buildVersionSourceTool(
       if (!content_uri) {
         return return_error(new Error('content_uri is required'));
       }
-
+      checkVersionContentKind(
+        connectedSystemPath(String(content_uri), 'content_uri'),
+        variantOf(connection),
+        row.object_type,
+        'content_uri',
+      );
       const client = adtClientOf(connection, logger);
       // content_uri carries the full object identity; a placeholder name is only
       // needed to obtain the right IAdtObject instance.
@@ -355,7 +362,19 @@ function buildVersionDiffTool(
           new Error('content_uri_from and content_uri_to are required'),
         );
       }
-
+      const variant = variantOf(connection);
+      checkVersionContentKind(
+        connectedSystemPath(String(content_uri_from), 'content_uri_from'),
+        variant,
+        row.object_type,
+        'content_uri_from',
+      );
+      checkVersionContentKind(
+        connectedSystemPath(String(content_uri_to), 'content_uri_to'),
+        variant,
+        row.object_type,
+        'content_uri_to',
+      );
       const client = adtClientOf(connection, logger);
       // content_uri carries the full object identity; a placeholder name is only
       // needed to obtain the right IAdtObject instance.

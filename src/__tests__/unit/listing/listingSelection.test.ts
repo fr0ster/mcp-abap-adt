@@ -136,19 +136,39 @@ const BESIDES: Readonly<Record<string, Besides>> = {
   HandlerGetData: () => ({ object_name: 'ZX' }),
 };
 
-/** HandlerSystem's arguments its routed tool's rules ask for, by the action. */
-const ACTION_BESIDES: Readonly<Record<string, Besides>> = {
-  search_source: () => ({ query: 'x', packages: ['ZX'] }),
-  search_object: () => ({ object_name: 'ZX' }),
-  where_used: (args) => (states(args, 'objects') ? {} : ONE_OBJECT),
-  package_tree: (args) =>
-    states(args, 'package_name') ? {} : { package_names: ['ZX'] },
-  atc_run: () => ({ atc_objects: [{ name: 'ZX', type: 'class' }] }),
-  atc_status: () => ({ run_id: 'ZX' }),
-  atc_findings: () => ({ worklist_id: 'ZX' }),
-  atc_results: () => ({ created_by: '*' }),
-  atc_result: () => ({ display_id: 'ZX' }),
-  keyword_documentation: () => ({ query: 'loop' }),
+/** A compact tool's arguments its routed tool's rules ask for, by the action. */
+const ACTION_BESIDES: Readonly<
+  Record<string, Readonly<Record<string, Besides>>>
+> = {
+  HandlerSystem: {
+    search_source: () => ({ query: 'x', packages: ['ZX'] }),
+    search_object: () => ({ object_name: 'ZX' }),
+    where_used: (args) => (states(args, 'objects') ? {} : ONE_OBJECT),
+    package_tree: (args) =>
+      states(args, 'package_name') ? {} : { package_names: ['ZX'] },
+    atc_run: () => ({ atc_objects: [{ name: 'ZX', type: 'class' }] }),
+    atc_status: () => ({ run_id: 'ZX' }),
+    atc_findings: () => ({ worklist_id: 'ZX' }),
+    atc_results: () => ({ created_by: '*' }),
+    atc_result: () => ({ display_id: 'ZX' }),
+    keyword_documentation: () => ({ query: 'loop' }),
+  },
+  HandlerRepository: {
+    transaction: () => ({ transaction_name: 'ZX' }),
+    describe: () => ({ objects: [{ name: 'ZX' }] }),
+    object_list: (args) =>
+      states(args, 'objects')
+        ? { objects: [{ parent_type: 'PROG/P', parent_name: 'ZX' }] }
+        : { parent_type: 'PROG/P', parent_name: 'ZX' },
+    include_tree: (args) =>
+      states(args, 'objects') ? { objects: [ONE_OBJECT] } : ONE_OBJECT,
+    structures: (args) =>
+      states(args, 'structure_names') ? {} : { structure_name: 'ZX' },
+    type_info: () => ({ type_name: 'ZX' }),
+  },
+  HandlerVersionHistory: {
+    list: () => ({ object_name: 'ZX' }),
+  },
 };
 
 /** `args` with what `definition`'s rules ask besides. */
@@ -158,8 +178,8 @@ function completed(
 ): Record<string, Value> {
   const action = args.action;
   const byAction =
-    definition.name === 'HandlerSystem' && typeof action === 'string'
-      ? ACTION_BESIDES[action]?.(args)
+    typeof action === 'string'
+      ? ACTION_BESIDES[definition.name]?.[action]?.(args)
       : undefined;
   return { ...args, ...BESIDES[definition.name]?.(args), ...byAction };
 }

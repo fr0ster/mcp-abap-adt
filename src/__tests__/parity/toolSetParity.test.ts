@@ -917,16 +917,16 @@ for (const transportName of [
             },
           );
         }
-        // compact: 27 entries (HandlerUnlock is HandlerLock's action unlock), the four debugger tools, HandlerDebugBatch, the
+        // compact: 29 entries (HandlerUnlock is HandlerLock's action unlock), the four debugger tools, HandlerDebugBatch, the
         // three background-run tools beside the run tool, HandlerBatch, and on
         // stdio the leftover-session list and logoff (no set serves a resume);
-        // without --enable-data-tools, not HandlerGetData: 26 of the 27;
+        // without --enable-data-tools, not HandlerGetData: 28 of the 29;
         // HandlerAbapGitGet and HandlerAbapGit, always listed; the four
         // script-run tools (HandlerScriptRuns) and the five resource tools
         // (WriteScript 26.5.8); FindGuide, ReadGuide and FindTool (26.6.0).
         assert.equal(
           compact.tools.length,
-          26 + 4 + 1 + 3 + 1 + 2 + 9 + 3 + (onStdio ? 2 : 0) + (onHttp ? 1 : 0),
+          28 + 4 + 1 + 3 + 1 + 2 + 9 + 3 + (onStdio ? 2 : 0) + (onHttp ? 1 : 0),
         );
         {
           const actual = compact.tools;
@@ -939,17 +939,17 @@ for (const transportName of [
             assert.ok(actual.some((e) => isDeepStrictEqual(e, expected)));
           }
         }
-        // compact-ro: the 17 that change nothing, the three run tools, the
+        // compact-ro: the 19 that change nothing, the three run tools, the
         // four debugger tools and HandlerDebugBatch (2026-12-19), the three background-run
         // tools of the long reads, HandlerBatch, and on stdio the
         // leftover-session list and logoff; without --enable-data-tools, not
-        // HandlerGetData: 16 of the 17; HandlerAbapGitGet, always listed;
+        // HandlerGetData: 18 of the 19; HandlerAbapGitGet, always listed;
         // the four script-run tools (HandlerScriptRuns) and the five resource
         // tools (WriteScript 26.5.8); FindGuide, ReadGuide and FindTool
         // (26.6.0).
         assert.equal(
           compactRo.tools.length,
-          16 +
+          18 +
             3 +
             4 +
             1 +

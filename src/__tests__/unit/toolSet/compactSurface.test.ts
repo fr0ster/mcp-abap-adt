@@ -92,9 +92,10 @@ describe('the compact tool surface', () => {
   it('enumerates the whole facade, so the assertions below are not vacuous', () => {
     // 24.2.0: HandlerUnlock is HandlerLock's `action: 'unlock'` (33).
     // 26.1.0: HandlerUpdatePartial (35).
-    // 26.6.0: HandlerTransport in place of three transport tools (33).
-    assert.equal(frozen.length, 33);
-    assert.equal(current.length, 33);
+    // 26.6.0: HandlerTransport in place of three transport tools (33),
+    // and the repository and version history reads (35).
+    assert.equal(frozen.length, 35);
+    assert.equal(current.length, 35);
   });
 
   it('has the same tools', () => {

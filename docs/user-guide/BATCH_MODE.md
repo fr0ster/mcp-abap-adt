@@ -657,7 +657,7 @@ one envelope cannot hold a request built from another's answer. Each is refused
 
 <!-- batch-handlers:start -->
 
-99 entries, rendered from `tools/batch-handlers.json`. A tool that is not listed is refused in batch mode. A set serves an entry when it serves the tool.
+102 entries, rendered from `tools/batch-handlers.json`. A tool that is not listed is refused in batch mode. A set serves an entry when it serves the tool.
 
 ### Compact sets (`mcp-abap-adt-compact`, `-compact-http`; with `--set ro` the reads)
 
@@ -697,6 +697,7 @@ one envelope cannot hold a request built from another's answer. Each is refused
 | `HandlerProfileRun` | every call | POST /sap/bc/adt/oo/classrun/{name} or /sap/bc/adt/programs/programrun/{name}; with profiler_id, ?profilerId={profiler_id} |
 | `HandlerProfileSchedule` | every call | POST /sap/bc/adt/runtime/traces/abaptraces/parameters: schedules a trace and answers its profiler_id |
 | `HandlerProfileView` | every call | GET …/runtime/traces/abaptraces/{id}/hitlist, /statements or /dbAccesses (mode analyze: summarised locally) |
+| `HandlerRepository` | when action is one of inactive_objects, transaction, adt_types | one request: GET inactive objects, a transaction's properties, or the repository type list, as selected |
 | `HandlerServiceBindingListTypes` | every call | GET /sap/bc/adt/businessservices/bindings/bindingtypes |
 | `HandlerServiceBindingValidate` | every call | POST /sap/bc/adt/cts/transportchecks |
 | `HandlerSystem` | when action is search_object | search_object: GET /sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=…&maxResults=…[&objectType=…] |
@@ -715,6 +716,8 @@ one envelope cannot hold a request built from another's answer. Each is refused
 | `HandlerUpdate` | when lock_handle is given and object_type is one of DOMAIN, DATA_ELEMENT, FUNCTION_GROUP, TABLE, STRUCTURE, DDL, SERVICE_DEFINITION, SERVICE_BINDING, CLASS, LOCAL_TEST_CLASS, LOCAL_TYPES, LOCAL_DEFINITIONS, LOCAL_MACROS, UNIT_TEST, CDS_UNIT_TEST, PROGRAM, INTERFACE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, INCLUDE, TYPE_GROUP, TABLE_TYPE, CLASS_TEXT_ELEMENTS | one request under the lock_handle given: PUT of the source, the class include or the metadata document as given ({object uri}…?lockHandle=…[&corrNr=…]); for SERVICE_BINDING its publication request |
 | `HandlerUpdate` | when lock_handle is given and object_type is PACKAGE and the connection is HTTP | PUT /sap/bc/adt/packages/{name}?lockHandle=…[&corrNr=…], the metadata document as given; over RFC the package lock is held in an ABAP session of its own, outside the batch |
 | `HandlerValidate` | every call | POST the type's validation endpoint (…/validation?objname=…, /cts/transportchecks for a service binding) |
+| `HandlerVersionHistory` | when action is list and object_type is any value but function_module, enhancement | one request: GET the object's version feed; function modules and enhancements can need dependent requests |
+| `HandlerVersionHistory` | when action is one of source, diff and object_type is any value but domain, data_element | one request for source or two independent requests for diff: GET each content URI given |
 
 ### Core sets (`mcp-abap-adt`, `-http`): envelopes
 

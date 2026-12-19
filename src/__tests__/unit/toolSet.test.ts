@@ -191,8 +191,8 @@ describe('the four tool sets', () => {
       new CompactReadOnlyHandlersGroup(context),
       new CompactModifyHandlersGroup(context),
     ]);
-    // The 27 compact tools but the data tool (HandlerGetData, opt-in).
-    assert.equal(both.length, 26);
+    // The 29 compact tools but the data tool (HandlerGetData, opt-in).
+    assert.equal(both.length, 28);
     assert.deepStrictEqual(
       shape(compact.groups(context, 'stdio', { dataTools: false })),
       [
@@ -237,10 +237,10 @@ describe('the four tool sets', () => {
     );
   });
 
-  it('compact-ro: the 17 reads, the runs, the debugger and its batch, background runs, the script runs, the leftover-session list and logoff, HandlerBatch', () => {
+  it('compact-ro: the reads, the runs, the debugger and its batch, background runs, the script runs, the leftover-session list and logoff, HandlerBatch', () => {
     const half = namesOf([new CompactReadOnlyHandlersGroup(context)]);
-    // The 17 that change nothing but the data tool (HandlerGetData, opt-in).
-    assert.equal(half.length, 16);
+    // The 19 that change nothing but the data tool (HandlerGetData, opt-in).
+    assert.equal(half.length, 18);
     assert.deepStrictEqual(
       shape(compactRo.groups(context, 'stdio', { dataTools: false })),
       [

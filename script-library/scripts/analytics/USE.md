@@ -50,8 +50,8 @@ development: `corpus` and `impact` take its URI as `development`.
 - **Around**, one or both: `root` (`{ type, name }`, as the corpus takes it) and `packages`; with
   `transports` and `namespace` (each optional). By default the packages are the root's main package
   (the top package above the root's package, below its structure package) with all subpackages,
-  the requests those of the root's version history (core; compact reads none — give them as
-  `transports`), the namespace the root's (`/NS/`, `Z`, `Y`; standard SAP has none). A standard
+  the requests those of the root's version history (the core script; the compact script takes none
+  by default — give them as `transports`), the namespace the root's (`/NS/`, `Z`, `Y`; standard SAP has none). A standard
   root (no namespace) has no package by default either: SAP's packages are no development, so
   without `packages` its development has no member.
 - **Members**, each with its kind and the requests that list it:

@@ -72,6 +72,12 @@ const COMPACT_SOURCES: Readonly<
   'compact-readonly-entries/src/handlers/handleHandlerSystem.ts': {
     tool: 'HandlerSystem',
   },
+  'compact-readonly-entries/src/handlers/handleHandlerRepository.ts': {
+    tool: 'HandlerRepository',
+  },
+  'compact-readonly-entries/src/handlers/handleHandlerVersionHistory.ts': {
+    tool: 'HandlerVersionHistory',
+  },
   'compact-readonly-entries/src/handlers/handleHandlerGet.ts': {
     tool: 'HandlerGet',
   },
@@ -102,6 +108,9 @@ const COMPACT_SOURCES: Readonly<
   },
   'compact-modify/src/handlers/compactConfirmWith.ts': {
     none: 'a confirmation read before a write: its answer is not the tool answer',
+  },
+  'src/lib/compact/repositoryReads.ts': {
+    none: 'the definitions of HandlerRepository and HandlerVersionHistory: their handlers route',
   },
   'src/lib/compact/compactSchemas.ts': {
     none: 'the compact schemas: they name the tools in their words alone',
@@ -154,6 +163,21 @@ const COMPACT_ROUTES: Readonly<Record<string, readonly Route[]>> = {
     target,
     prefix: [on('action', action)],
   })),
+  HandlerRepository: [
+    ['inactive_objects', 'GetInactiveObjects'],
+    ['transaction', 'GetTransaction'],
+    ['adt_types', 'GetAdtTypes'],
+    ['describe', 'DescribeByList'],
+    ['object_list', 'GetObjectsList'],
+    ['include_tree', 'GetIncludesList'],
+    ['structures', 'GetStructuresList'],
+  ].map(([action = '', target = '']) => ({
+    target,
+    prefix: [on('action', action)],
+  })),
+  HandlerVersionHistory: [
+    { target: 'GetObjectVersions', prefix: [on('action', 'list')] },
+  ],
   HandlerGet: [
     {
       target: 'ReadTransportObjects',

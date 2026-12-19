@@ -14,7 +14,7 @@
  *     "root": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"], "description": "With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read."},
  *     "development": {"type": "string", "description": "With development: the URI of a development (development.js's development_uri, or a corpus index with one). Alone: its objects are the corpus, with its modifications and enhancements. With root: the development the walk stays in — or a scope (packages, transports, namespace) in its place. An object is inside when its package is in the hierarchy, or when it is in one of the requests and in the namespace."},
  *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With root and a scope: the development's packages, each with its subpackages (default the root's main package; none for a standard root)."},
- *     "transports": {"type": "array", "items": {"type": "string"}, "description": "With root and a scope: the development's transport requests (default those in the root's version history, where the set reads one)."},
+ *     "transports": {"type": "array", "items": {"type": "string"}, "description": "With root and a scope: the development's transport requests (default those in the root's version history in the core script; the compact script takes none by default)."},
  *     "namespace": {"type": "string", "description": "With root and a scope: the development's namespace (default the root's: /NS/, Z or Y; none for standard)."},
  *     "depth": {"type": "integer", "description": "With root: at most this many hops of references (0 reads the root alone); absent, the walk goes on inside the development until it finds no new object (for a standard root: the root, its logical database and what the root calls, and what the logical database calls as outlines)."},
  *     "subpackages": {"type": "boolean", "description": "With package: read its subpackages' objects too (default false)."},
@@ -1203,7 +1203,7 @@ async function transportObjects(number, key) {
  * caller's where given (`given`: { packages, transports, namespace }):
  * the package hierarchy (the root's main package with its subpackages),
  * the namespace (the root's), and the objects of its transport requests
- * (the requests in the root's version history, where the set reads one).
+ * (the requests in the root's version history).
  */
 async function developmentOf(root, given) {
   const namespace = given?.namespace !== undefined ? String(given.namespace).toUpperCase() : namespaceOf(root.name);

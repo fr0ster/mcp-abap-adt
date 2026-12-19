@@ -196,5 +196,17 @@
     "name": "HandlerBatch",
     "inputs": "action*, number, numbers",
     "available_in": "all"
+  },
+  {
+    "group": "compact",
+    "name": "HandlerRepository",
+    "inputs": "action*, detail, transaction_name, max_item_count, objects, parent_name, parent_type, with_short_descriptions, object_name, object_type, structure_name, structure_names, version, include_extensions, type_name, include_structure_fallback, background",
+    "available_in": "cloud, onprem"
+  },
+  {
+    "group": "compact",
+    "name": "HandlerVersionHistory",
+    "inputs": "action*, object_type*, object_name, function_group_name, detail, content_uri, content_uri_from, content_uri_to",
+    "available_in": "cloud, onprem"
   }
 ]

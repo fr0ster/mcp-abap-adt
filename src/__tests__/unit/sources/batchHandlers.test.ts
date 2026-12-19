@@ -108,6 +108,7 @@ const LONG_BY_REQUESTS: Readonly<
   HandlerProfileView: 'independent',
   HandlerGet: 'by-arguments',
   HandlerSystem: 'by-arguments',
+  HandlerRepository: 'by-arguments',
   GetWhereUsed: 'by-arguments',
   RuntimeListFeeds: 'by-arguments',
   GetPackageContents: 'chained',

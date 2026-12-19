@@ -30,8 +30,11 @@ export const RUN_PROGRAM = tool(
 );
 /** A run of a class or of a report. */
 export const RUN_ANY: Link = { anyOf: [RUN_CLASS, RUN_PROGRAM] };
-/** The version history of an object (core only: compact has no version tool). */
-export const VERSIONS = tool('GetObjectVersions', undefined);
+export const VERSIONS = tool(
+  'GetObjectVersions',
+  'HandlerVersionHistory',
+  'list',
+);
 export const CREATE_CLASS = tool('CreateClass', 'HandlerCreate', 'CLASS');
 export const UPDATE_CLASS = tool('UpdateClass', 'HandlerUpdate', 'CLASS');
 export const LOCK_CLASS = tool(undefined, 'HandlerLock', 'CLASS');
@@ -260,11 +263,11 @@ export const PUBLISH_SRVB = tool(
   'HandlerUpdate',
   'SERVICE_BINDING',
 );
-/** The includes a program is made of; on compact, the structure of a program. */
+/** The nested includes a program is made of. */
 export const PROGRAM_INCLUDES = tool(
   'GetIncludesList',
-  'HandlerGetPartial',
-  'PROGRAM',
+  'HandlerRepository',
+  'include_tree',
 );
 /** The structure of a program: counts by type and include, its elements. */
 export const PROGRAM_OUTLINE = tool(
@@ -480,7 +483,11 @@ export const TRANSPORT_HEADER = tool(
   'TRANSPORT',
   'metadata',
 );
-export const VERSION_SOURCE = tool('GetObjectVersionSource', undefined);
+export const VERSION_SOURCE = tool(
+  'GetObjectVersionSource',
+  'HandlerVersionHistory',
+  'source',
+);
 export const TRANSPORT_CREATE = tool(
   'CreateTransport',
   'HandlerTransport',

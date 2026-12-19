@@ -48,6 +48,7 @@ export const LONG_TOOLS: readonly string[] = [
   'HandlerProfileView',
   'HandlerGet',
   'HandlerSystem',
+  'HandlerRepository',
 ];
 
 const LISTED = new Set(LONG_TOOLS);
@@ -78,6 +79,12 @@ const NOT_A_READ: Readonly<
     },
   ],
   HandlerSystem: [{ argument: 'action', equals: ['ATC_RUN', 'ATC_STATUS'] }],
+  HandlerRepository: [
+    {
+      argument: 'action',
+      equals: ['INACTIVE_OBJECTS', 'TRANSACTION', 'ADT_TYPES', 'TYPE_INFO'],
+    },
+  ],
 };
 
 /** Whether a call of the listed `tool` with `args` is a read (the long path). */

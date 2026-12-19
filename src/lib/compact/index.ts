@@ -156,6 +156,14 @@ export {
   isEnhancementHost,
 } from './readParts';
 export {
+  type RepositoryAction,
+  readArgumentsForAction,
+  repositoryCoreArguments,
+  repositoryDefinition,
+  type VersionAction,
+  versionHistoryDefinition,
+} from './repositoryReads.js';
+export {
   defaultReadPart,
   isSourceless,
   isSourcelessName,

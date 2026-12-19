@@ -50,12 +50,12 @@ Tool counts (the tool sets as registered, by the tests and `fullToolSet` / `full
 on premise, stdio / Streamable HTTP: core 288 / 288 (with the debugger batch's 3,
 the read envelopes' 4, `GetSourcePart`, `UpdateSourcePart` and the keyword documentation); core-ro 135 / 136 (each with the 3 background-run tools, the read
 envelopes' 4 and the 3 memory snapshot reads); compact 41 / 40 (30 of the 31 +
-4 debugger tools + `HandlerDebugBatch` + 3 background-run + `HandlerBatch`); compact-ro 22 / 22
-(17 of the 18 + 3 background-run + `HandlerBatch`). On cloud, stdio: core 276 (the include writes and the program writes are on
+4 debugger tools + `HandlerDebugBatch` + 3 background-run + `HandlerBatch`); compact-ro 33 / 32
+(19 of the 20 + 3 run tools + 4 debugger tools + `HandlerDebugBatch` + 3 background-run + `HandlerBatch`). On cloud, stdio: core 276 (the include writes and the program writes are on
 premise only; `GetAbapGitBranchInfo`, `GetAbapGitModifiedObjects` and `GetAbapGitErrorLog` on the cloud only,
-`SwitchAbapGitBranch` on premise only), core-ro 135, compact 41, compact-ro 22. Each count is without the data tools:
+`SwitchAbapGitBranch` on premise only), core-ro 135, compact 41, compact-ro 33. Each count is without the data tools:
 `--enable-data-tools` adds `GetSqlQuery` and `GetTableContents` to core and core-ro, and
-`HandlerGetData` (the 31st, the 18th) to compact and compact-ro; and without the script and resource
+`HandlerGetData` (the 31st, the 20th) to compact and compact-ro; and without the script and resource
 tools added by a launcher on Node 22.13 or later. Core and core-ro add `RunScript`, `RunScripts`,
 `StopScript` and `GetScriptRun`. Compact and compact-ro add `HandlerScriptRun`, `HandlerScriptRuns`,
 `HandlerScriptStop` and `HandlerScriptGet` (`RunScripts` and `HandlerScriptRuns` new in 26.6.0). All four sets add `WriteResource`, `WriteScript`, `ReadResource`, `ListResources` and `DiscardResource` ([Script runs](SCRIPT_RUNS.md#resources-for-scripts); `ListResources` and `DiscardResource` new in 26.5.1, `WriteScript` in 26.5.8).
@@ -92,7 +92,7 @@ in the compact ones — and declares an optional `state_handle` argument on ever
 4. **compact** - Compact facade operations — served by their own commands, `mcp-abap-adt-compact`
    (`@mcp-abap-adt/compact`, every tool below and four debugger tools: `HandlerDebugBreakpoints`,
    `HandlerDebugSession`, `HandlerDebugStep`, `HandlerDebugMaintain`) and `mcp-abap-adt-compact-ro`
-   (`@mcp-abap-adt/compact-ro`, the 18 that change nothing: the reads, the system-wide reads,
+   (`@mcp-abap-adt/compact-ro`, those that change nothing: the reads, the system-wide reads,
    checks and validations, the unit-test status and result reads, the profiler list and view,
    the dump list and view, the service-binding type list and the abapGit reads).
    - `HandlerValidate`
@@ -109,6 +109,7 @@ in the compact ones — and declares an optional `state_handle` argument on ever
    - `HandlerCreate`
    - `HandlerGet` — includes `part: "enhancements"` for the active enhancement bindings of a program, include, class or function group.
    - `HandlerGetPartial` — a structure summary, filtered or paged index, and selected source elements. See [Source Parts](SOURCE_PARTS.md).
+   - `HandlerRepository` and `HandlerVersionHistory` — repository navigation and historical versions in the read-only tool group. See [Compact repository reads](COMPACT_REPOSITORY_READS.md).
    - `HandlerSystem` — the system-wide reads and the ATC run by `action`: `search_source`, `search_object`, `where_used`, `package_tree`, `transports`, `atc_run`, `atc_status`, `atc_findings`, `atc_results`, `atc_result`, `keyword_documentation`, each one full tool's call (`SearchSource`, `SearchObject`, `GetWhereUsed`, `GetPackageTree`, `ListTransports`, `RunATC`, `GetATCRunStatus`, `GetATCFindings`, `ListATCResults`, `GetATCResult`, `GetAbapKeywordDocumentation`) with its arguments; an ATC run's objects are given as `atc_objects`
    - `HandlerGetData` (a data tool: served only with `--enable-data-tools`)
    - `HandlerAbapGitGet` (the abapGit reads), `HandlerAbapGit` (link, unlink, pull, push, branch switch and branch info) — see [abapGit](../../README.md#abapgit-the-git-loop-on-a-package)

@@ -579,7 +579,7 @@ binary serves the tools you want:
 | core-ro | `mcp-abap-adt-ro`, `mcp-abap-adt-http-ro` | readonly (with system and search), the debugger, the class, program and unit-test runs, background runs, script runs over those tools; on stdio the leftover-session list and logoff; nothing that changes a development object |
 | compact | `mcp-abap-adt-compact`, `-compact-http` | the 31 compact tools, the four debugger tools, background runs, script runs; on stdio the leftover-session list and logoff |
 | tiny, tiny-ro | `mcp-abap-adt-tiny`, `-tiny-ro` (stdio), `-tiny-http`, `-tiny-http-ro` (Streamable HTTP) | the model: the script runs and resources (over HTTP also `SessionOpen`, `SessionClose`); scripts: the core tools (tiny) or the read-only tools (tiny-ro) under allow and deny — [Script runs](SCRIPT_RUNS.md#the-tiny-binaries) |
-| compact-ro | `mcp-abap-adt-compact-ro`, `-compact-http-ro` | the 18 compact tools that change nothing, the debugger, the run tools, background runs, script runs over those tools; on stdio the leftover-session list and logoff |
+| compact-ro | `mcp-abap-adt-compact-ro`, `-compact-http-ro` | the compact tools that change nothing, the debugger, the run tools, background runs, script runs over those tools; on stdio the leftover-session list and logoff |
 
 `--exposition` in either spelling, with any value or none, and the YAML key `exposition`, stop
 every binary before anything is read, with one sentence per word naming the binary of the same

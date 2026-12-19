@@ -558,6 +558,33 @@ describe('RuntimeGetGatewayErrorLog', () => {
     assert.equal(result.content[0].text, HTML);
   });
 
+  for (const error_url of [
+    'https://other.example/sap/bc/adt/gw/errorlog/K/1',
+    '//other.example/sap/bc/adt/gw/errorlog/K/1',
+    '/\\other.example/sap/bc/adt/gw/errorlog/K/1',
+    '/sap/bc/adt/gw/errorlog/../../oo/classes/zcl_x/source/main',
+    '/sap/bc/adt/oo/classes/zcl_x/source/main',
+    '',
+  ]) {
+    it(`error_url ${JSON.stringify(error_url)} is refused, nothing read`, async () => {
+      const asked: string[] = [];
+      const ask = async (uri: string) => {
+        asked.push(uri);
+        return readThrough('gatewayErrorDetail', HTML);
+      };
+      feeds = { gatewayErrorDetail: ask, gatewayErrors: ask };
+
+      const result: any = await handleRuntimeGetGatewayErrorLog(
+        context as any,
+        { error_url },
+      );
+
+      assert.equal(result.isError, true);
+      assert.match(JSON.stringify(result), /error_url must be/);
+      assert.deepStrictEqual(asked, []);
+    });
+  }
+
   it('list branch answers count/errors at full', async () => {
     feeds = { gatewayErrors: async () => readThrough('gatewayErrors', FEED) };
 
@@ -617,6 +644,32 @@ describe('RuntimeGetGatewayErrorLog', () => {
     assert.deepStrictEqual(asked, [
       '/sap/bc/adt/gw/errorlog/Backend%20Error/ABC123',
     ]);
+  });
+
+  it('refuses dot path segments in the gateway detail address', async () => {
+    const asked: string[] = [];
+    const ask = async (uri: string) => {
+      asked.push(uri);
+      return readThrough('gatewayErrorDetail', HTML);
+    };
+    feeds = { gatewayErrorDetail: ask, gatewayErrors: ask };
+    for (const args of [
+      { opid: '.', detail_kind: 'Backend Error' },
+      { opid: '..', detail_kind: 'Backend Error' },
+      { opid: 'ABC123', detail_kind: '.' },
+      { opid: 'ABC123', detail_kind: '..' },
+      { detail_kind: '.' },
+      { detail_kind: '..' },
+      { error_url: '/sap/bc/adt/gw/errorlog/Backend%20Error/%2e' },
+      { error_url: '/sap/bc/adt/gw/errorlog/Backend%20Error%2F.%2FABC123' },
+      {
+        error_url: '/sap/bc/adt/gw/errorlog/Backend%20Error%2F%2e%2e%2FABC123',
+      },
+    ]) {
+      const result = await handleRuntimeGetGatewayErrorLog(context, args);
+      assert.equal(result.isError, true, JSON.stringify(args));
+      assert.deepEqual(asked, []);
+    }
   });
 });
 

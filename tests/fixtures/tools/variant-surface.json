@@ -844,6 +844,7 @@
         "HandlerProfileRun",
         "HandlerProfileSchedule",
         "HandlerProfileView",
+        "HandlerRepository",
         "HandlerScriptGet",
         "HandlerScriptRun",
         "HandlerScriptRuns",
@@ -858,6 +859,7 @@
         "HandlerUpdate",
         "HandlerUpdatePartial",
         "HandlerValidate",
+        "HandlerVersionHistory",
         "ListResources",
         "ReadResource",
         "WriteResource",
@@ -1087,6 +1089,28 @@
           "BEHAVIOR_IMPLEMENTATION",
           "METADATA_EXTENSION",
           "SERVICE_BINDING"
+        ],
+        "HandlerVersionHistory.object_type": [
+          "class",
+          "program",
+          "interface",
+          "function_module",
+          "table",
+          "structure",
+          "ddl",
+          "behavior_definition",
+          "metadata_extension",
+          "type_group",
+          "transformation",
+          "access_control",
+          "service_definition",
+          "enhancement",
+          "include",
+          "function_group",
+          "service_binding",
+          "table_type",
+          "domain",
+          "data_element"
         ]
       },
       "argumentDescriptions": {
@@ -1099,7 +1123,8 @@
         "HandlerLock.object_type": "Object type. Supported: CLASS, PROGRAM, INCLUDE, TYPE_GROUP, INTERFACE, FUNCTION_GROUP, FUNCTION_MODULE, FUNCTION_INCLUDE, TABLE, STRUCTURE, TABLE_TYPE, DDL, DOMAIN, DATA_ELEMENT, PACKAGE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, SERVICE_DEFINITION, SERVICE_BINDING, TABLE_SETTINGS, PROGRAM_TEXT_ELEMENTS, FUNCTION_GROUP_TEXT_ELEMENTS, CLASS_TEXT_ELEMENTS.",
         "HandlerProfileRun.target_type": "Run target kind.",
         "HandlerUpdate.object_type": "ABAP object type for routed compact operation.",
-        "HandlerValidate.object_type": "Object type to validate before create. Supported: CLASS, PROGRAM, INCLUDE, TYPE_GROUP, INTERFACE, FUNCTION_GROUP, FUNCTION_MODULE, TABLE, STRUCTURE, TABLE_TYPE, DDL, DOMAIN, DATA_ELEMENT, PACKAGE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, SERVICE_BINDING."
+        "HandlerValidate.object_type": "Object type to validate before create. Supported: CLASS, PROGRAM, INCLUDE, TYPE_GROUP, INTERFACE, FUNCTION_GROUP, FUNCTION_MODULE, TABLE, STRUCTURE, TABLE_TYPE, DDL, DOMAIN, DATA_ELEMENT, PACKAGE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, SERVICE_BINDING.",
+        "HandlerVersionHistory.object_type": "list, source, diff: Repository kind. The list reads an enhancement as a source code plug-in. Read the versions of class-enhancement includes as include. For content reads, use the kind named in the list."
       },
       "descriptions": {
         "HandlerActivate": "Activates a class (CLAS), activates a program (PROG), activates an include (PROG), activates a type group, activates an interface (INTF), activates a function group (FUGR), activates a table (TABL), activates a structure (TABL), activates a table type (TTYP), activates a CDS view (DDLS), activates a domain (DOMA), activates a data element (DTEL), activates a behavior definition (BDEF), activates a metadata extension (DDLX), activates a package (DEVC), activates a service definition (SRVD), activates a service binding (SRVB), activates a function module (FUGR), activates a behavior implementation (CLAS), activates the text elements of a program (PROG), activates the text elements of a function group (FUGR), activates the text elements of a class (CLAS), activates another object by its ADT type, activates several objects together.",
@@ -1111,7 +1136,8 @@
         "HandlerLock": "Locks or unlocks a class (CLAS), locks or unlocks a program (PROG), locks or unlocks an include (PROG), locks or unlocks a type group, locks or unlocks an interface (INTF), locks or unlocks a function group (FUGR), locks or unlocks a function module (FUGR), locks or unlocks an include (FUGR) of a function group (FUGR), locks or unlocks a table (TABL), locks or unlocks a structure (TABL), locks or unlocks a table type (TTYP), locks or unlocks a CDS view (DDLS), locks or unlocks a domain (DOMA), locks or unlocks a data element (DTEL), locks or unlocks a package (DEVC), locks or unlocks a behavior definition (BDEF), locks or unlocks a behavior implementation (CLAS), locks or unlocks a metadata extension (DDLX), locks or unlocks a service definition (SRVD), locks or unlocks a service binding (SRVB), locks or unlocks the technical settings of a table (TABL), locks or unlocks the text elements of a program (PROG), locks or unlocks the text elements of a function group (FUGR), locks or unlocks the text elements of a class (CLAS) for editing. Over Streamable HTTP a lock is taken inside a long session, and a lock that gives a non-empty lock_handle gives the state_handle of that session: send it as the state_handle argument of every call under the lock, the lock itself included (or in the x-mcp-state-handle header). Over Streamable HTTP an unlock runs under the state_handle the lock gave: send it as the state_handle argument (or in the x-mcp-state-handle header).",
         "HandlerProfileRun": "Runs an ABAP class (CLAS), runs an ABAP report (PROG).",
         "HandlerUpdate": "Updates a package (DEVC), updates a domain (DOMA), updates a data element (DTEL), updates a table type (TTYP), updates a function group (FUGR), updates a table (TABL), updates a structure (TABL), updates a CDS view (DDLS), updates a service definition (SRVD), updates a class (CLAS), updates the local test classes of a class (CLAS), updates the local types of a class (CLAS), updates the local definitions of a class (CLAS), updates the local macros of a class (CLAS), updates the unit tests of a class (CLAS), updates the unit tests of a CDS view (DDLS), updates a program (PROG), updates an include (PROG), updates a type group, updates an interface (INTF), updates a function module (FUGR), updates a behavior definition (BDEF), updates a behavior implementation (CLAS), updates a metadata extension (DDLX), publishes or unpublishes a service binding (SRVB), updates the technical settings of a table (TABL), updates the text elements of a program (PROG), updates the text elements of a function group (FUGR), updates the text elements of a class (CLAS). Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).",
-        "HandlerValidate": "[read-only] Validates the name of a new class (CLAS), validates the name of a new program (PROG), validates the name of a new include (PROG), validates the name of a new type group, validates the name of a new interface (INTF), validates the name of a new function group (FUGR), validates the name of a new function module (FUGR), validates the name of a new table (TABL), validates the name of a new structure (TABL), validates the name of a new table type (TTYP), validates the name of a new CDS view (DDLS), validates the name of a new domain (DOMA), validates the name of a new data element (DTEL), validates the name of a new package (DEVC), validates the name of a new behavior definition (BDEF), validates the name of a new behavior implementation (CLAS), validates the name of a new metadata extension (DDLX), validates the name of a new service binding (SRVB)."
+        "HandlerValidate": "[read-only] Validates the name of a new class (CLAS), validates the name of a new program (PROG), validates the name of a new include (PROG), validates the name of a new type group, validates the name of a new interface (INTF), validates the name of a new function group (FUGR), validates the name of a new function module (FUGR), validates the name of a new table (TABL), validates the name of a new structure (TABL), validates the name of a new table type (TTYP), validates the name of a new CDS view (DDLS), validates the name of a new domain (DOMA), validates the name of a new data element (DTEL), validates the name of a new package (DEVC), validates the name of a new behavior definition (BDEF), validates the name of a new behavior implementation (CLAS), validates the name of a new metadata extension (DDLX), validates the name of a new service binding (SRVB).",
+        "HandlerVersionHistory": "[read-only] Lists an object’s historical versions, reads one version or compares two versions."
       },
       "properties": {
         "HandlerActivate": [
@@ -1322,6 +1348,16 @@
           "implementation_type",
           "service_definition_name",
           "service_binding_version"
+        ],
+        "HandlerVersionHistory": [
+          "action",
+          "object_type",
+          "object_name",
+          "function_group_name",
+          "detail",
+          "content_uri",
+          "content_uri_from",
+          "content_uri_to"
         ]
       }
     },
@@ -1353,6 +1389,7 @@
         "HandlerProfileRun",
         "HandlerProfileSchedule",
         "HandlerProfileView",
+        "HandlerRepository",
         "HandlerScriptGet",
         "HandlerScriptRun",
         "HandlerScriptRuns",
@@ -1364,6 +1401,7 @@
         "HandlerUnitTestRun",
         "HandlerUnitTestStatus",
         "HandlerValidate",
+        "HandlerVersionHistory",
         "ListResources",
         "ReadResource",
         "WriteResource",
@@ -1464,6 +1502,28 @@
           "BEHAVIOR_IMPLEMENTATION",
           "METADATA_EXTENSION",
           "SERVICE_BINDING"
+        ],
+        "HandlerVersionHistory.object_type": [
+          "class",
+          "program",
+          "interface",
+          "function_module",
+          "table",
+          "structure",
+          "ddl",
+          "behavior_definition",
+          "metadata_extension",
+          "type_group",
+          "transformation",
+          "access_control",
+          "service_definition",
+          "enhancement",
+          "include",
+          "function_group",
+          "service_binding",
+          "table_type",
+          "domain",
+          "data_element"
         ]
       },
       "argumentDescriptions": {
@@ -1471,14 +1531,16 @@
         "HandlerDeletionCheck.object_type": "Object type. Supported: PACKAGE, DOMAIN, DATA_ELEMENT, TABLE, STRUCTURE, TABLE_TYPE, DDL, SERVICE_DEFINITION, SERVICE_BINDING, CLASS, CDS_UNIT_TEST, PROGRAM, INCLUDE, INTERFACE, FUNCTION_GROUP, FUNCTION_MODULE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION.",
         "HandlerGet.object_type": "ABAP object type for routed compact operation.",
         "HandlerProfileRun.target_type": "Run target kind.",
-        "HandlerValidate.object_type": "Object type to validate before create. Supported: CLASS, PROGRAM, INCLUDE, TYPE_GROUP, INTERFACE, FUNCTION_GROUP, FUNCTION_MODULE, TABLE, STRUCTURE, TABLE_TYPE, DDL, DOMAIN, DATA_ELEMENT, PACKAGE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, SERVICE_BINDING."
+        "HandlerValidate.object_type": "Object type to validate before create. Supported: CLASS, PROGRAM, INCLUDE, TYPE_GROUP, INTERFACE, FUNCTION_GROUP, FUNCTION_MODULE, TABLE, STRUCTURE, TABLE_TYPE, DDL, DOMAIN, DATA_ELEMENT, PACKAGE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, SERVICE_BINDING.",
+        "HandlerVersionHistory.object_type": "list, source, diff: Repository kind. The list reads an enhancement as a source code plug-in. Read the versions of class-enhancement includes as include. For content reads, use the kind named in the list."
       },
       "descriptions": {
         "HandlerCheckRun": "[read-only] Checks the syntax of a class (CLAS), checks the syntax of a program (PROG), checks the syntax of an interface (INTF), checks the syntax of a function group (FUGR), checks the syntax of a function module (FUGR), checks the syntax of a table (TABL), checks the syntax of a structure (TABL), checks the syntax of a table type (TTYP), checks the syntax of a CDS view (DDLS), checks the syntax of a domain (DOMA), checks the syntax of a data element (DTEL), checks the syntax of a package (DEVC), checks the syntax of a behavior definition (BDEF), checks the syntax of a metadata extension (DDLX).",
         "HandlerDeletionCheck": "[read-only] Checks whether a package (DEVC) can be deleted, checks whether a domain (DOMA) can be deleted, checks whether a data element (DTEL) can be deleted, checks whether a table (TABL) can be deleted, checks whether a structure (TABL) can be deleted, checks whether a table type (TTYP) can be deleted, checks whether a CDS view (DDLS) can be deleted, checks whether a service definition (SRVD) can be deleted, checks whether a service binding (SRVB) can be deleted, checks whether a class (CLAS) can be deleted, checks whether the global test class (CLAS) of a CDS view (DDLS) can be deleted, checks whether a program (PROG) can be deleted, checks whether an include (PROG) can be deleted, checks whether an interface (INTF) can be deleted, checks whether a function group (FUGR) can be deleted, checks whether a function module (FUGR) can be deleted, checks whether a behavior definition (BDEF) can be deleted, checks whether a behavior implementation (CLAS) can be deleted, checks whether a metadata extension (DDLX) can be deleted.",
         "HandlerGet": "[read-only] Reads the metadata of a package (DEVC), reads the contents of a package (DEVC), reads the metadata of a domain (DOMA), reads the metadata of a data element (DTEL), reads the source code of a table (TABL), reads the metadata of a table (TABL), reads the components of a table (TABL), reads the source code of a structure (TABL), reads the metadata of a structure (TABL), reads the components of a structure (TABL), reads the metadata of a table type (TTYP), reads the source code of a CDS view (DDLS), reads the metadata of a CDS view (DDLS), reads the source code of a service definition (SRVD), reads the metadata of a service definition (SRVD), reads the binding definition of a service binding (SRVB), reads the metadata of a service binding (SRVB), reads the URLs of a service binding (SRVB), reads the source code of a class (CLAS), reads the metadata of a class (CLAS), reads the local test classes of a class (CLAS), reads the local types of a class (CLAS), reads the local definitions of a class (CLAS), reads the local macros of a class (CLAS), reads the source code of a program (PROG), reads the metadata of a program (PROG), reads the source code of an include (PROG), reads the metadata of an include (PROG), reads the source code of a type group, reads the metadata of a type group, reads the source code of an interface (INTF), reads the metadata of an interface (INTF), reads the metadata of a function group (FUGR), reads the source code of a function module (FUGR), reads the metadata of a function module (FUGR), reads the source code of a behavior definition (BDEF), reads the metadata of a behavior definition (BDEF), reads the source code of a behavior implementation (CLAS), reads the metadata of a behavior implementation (CLAS), reads the source code of a metadata extension (DDLX), reads the metadata of a metadata extension (DDLX), reads an ABAP Unit run's result, reads a CDS unit test run's result, reads the objects of a transport, reads the header of a transport, reads the technical settings of a table (TABL), reads the text elements of a program (PROG) in its original language, reads the text elements of a function group (FUGR), reads the text elements of a class (CLAS), reads the source code of an enhancement implementation (ENHO), reads the metadata of an enhancement spot (ENHS), reads the active enhancement bindings of a class (CLAS), reads the active enhancement bindings of a program (PROG), reads the active enhancement bindings of an include (PROG), reads the active enhancement bindings of a function group (FUGR), reads the main programs (PROG) of an include (PROG), reads whether a repository object holds an unactivated change, and whose, reads a repository object's structure, reads a repository browser node, reads virtual folders, reads an activation run's status, reads an activation run's results. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.",
         "HandlerProfileRun": "Runs an ABAP class (CLAS), runs an ABAP report (PROG).",
-        "HandlerValidate": "[read-only] Validates the name of a new class (CLAS), validates the name of a new program (PROG), validates the name of a new include (PROG), validates the name of a new type group, validates the name of a new interface (INTF), validates the name of a new function group (FUGR), validates the name of a new function module (FUGR), validates the name of a new table (TABL), validates the name of a new structure (TABL), validates the name of a new table type (TTYP), validates the name of a new CDS view (DDLS), validates the name of a new domain (DOMA), validates the name of a new data element (DTEL), validates the name of a new package (DEVC), validates the name of a new behavior definition (BDEF), validates the name of a new behavior implementation (CLAS), validates the name of a new metadata extension (DDLX), validates the name of a new service binding (SRVB)."
+        "HandlerValidate": "[read-only] Validates the name of a new class (CLAS), validates the name of a new program (PROG), validates the name of a new include (PROG), validates the name of a new type group, validates the name of a new interface (INTF), validates the name of a new function group (FUGR), validates the name of a new function module (FUGR), validates the name of a new table (TABL), validates the name of a new structure (TABL), validates the name of a new table type (TTYP), validates the name of a new CDS view (DDLS), validates the name of a new domain (DOMA), validates the name of a new data element (DTEL), validates the name of a new package (DEVC), validates the name of a new behavior definition (BDEF), validates the name of a new behavior implementation (CLAS), validates the name of a new metadata extension (DDLX), validates the name of a new service binding (SRVB).",
+        "HandlerVersionHistory": "[read-only] Lists an object’s historical versions, reads one version or compares two versions."
       },
       "properties": {
         "HandlerCheckRun": [
@@ -1561,6 +1623,16 @@
           "implementation_type",
           "service_definition_name",
           "service_binding_version"
+        ],
+        "HandlerVersionHistory": [
+          "action",
+          "object_type",
+          "object_name",
+          "function_group_name",
+          "detail",
+          "content_uri",
+          "content_uri_from",
+          "content_uri_to"
         ]
       }
     }
@@ -2367,6 +2439,7 @@
         "HandlerProfileRun",
         "HandlerProfileSchedule",
         "HandlerProfileView",
+        "HandlerRepository",
         "HandlerScriptGet",
         "HandlerScriptRun",
         "HandlerScriptRuns",
@@ -2381,6 +2454,7 @@
         "HandlerUpdate",
         "HandlerUpdatePartial",
         "HandlerValidate",
+        "HandlerVersionHistory",
         "ListResources",
         "ReadResource",
         "WriteResource",
@@ -2590,6 +2664,23 @@
           "BEHAVIOR_IMPLEMENTATION",
           "METADATA_EXTENSION",
           "SERVICE_BINDING"
+        ],
+        "HandlerVersionHistory.object_type": [
+          "class",
+          "program",
+          "interface",
+          "function_module",
+          "table",
+          "structure",
+          "ddl",
+          "behavior_definition",
+          "metadata_extension",
+          "type_group",
+          "transformation",
+          "access_control",
+          "service_definition",
+          "enhancement",
+          "table_type"
         ]
       },
       "argumentDescriptions": {
@@ -2602,7 +2693,8 @@
         "HandlerLock.object_type": "Object type. Supported: CLASS, INTERFACE, FUNCTION_GROUP, FUNCTION_MODULE, FUNCTION_INCLUDE, TABLE, STRUCTURE, TABLE_TYPE, DDL, DOMAIN, DATA_ELEMENT, PACKAGE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, SERVICE_DEFINITION, SERVICE_BINDING, TABLE_SETTINGS, FUNCTION_GROUP_TEXT_ELEMENTS, CLASS_TEXT_ELEMENTS.",
         "HandlerProfileRun.target_type": "Run target kind.",
         "HandlerUpdate.object_type": "ABAP object type for routed compact operation.",
-        "HandlerValidate.object_type": "Object type to validate before create. Supported: CLASS, TYPE_GROUP, INTERFACE, FUNCTION_GROUP, FUNCTION_MODULE, TABLE, STRUCTURE, TABLE_TYPE, DDL, DOMAIN, DATA_ELEMENT, PACKAGE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, SERVICE_BINDING."
+        "HandlerValidate.object_type": "Object type to validate before create. Supported: CLASS, TYPE_GROUP, INTERFACE, FUNCTION_GROUP, FUNCTION_MODULE, TABLE, STRUCTURE, TABLE_TYPE, DDL, DOMAIN, DATA_ELEMENT, PACKAGE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, SERVICE_BINDING.",
+        "HandlerVersionHistory.object_type": "list, source, diff: Repository kind. The list reads an enhancement as a source code plug-in. For content reads, use the kind named in the list."
       },
       "descriptions": {
         "HandlerActivate": "Activates a class (CLAS), activates an interface (INTF), activates a function group (FUGR), activates a table (TABL), activates a structure (TABL), activates a table type (TTYP), activates a CDS view (DDLS), activates a domain (DOMA), activates a data element (DTEL), activates a behavior definition (BDEF), activates a metadata extension (DDLX), activates a package (DEVC), activates a service definition (SRVD), activates a service binding (SRVB), activates a function module (FUGR), activates a behavior implementation (CLAS), activates the text elements of a program (PROG), activates the text elements of a function group (FUGR), activates the text elements of a class (CLAS), activates another object by its ADT type, activates several objects together.",
@@ -2614,7 +2706,8 @@
         "HandlerLock": "Locks or unlocks a class (CLAS), locks or unlocks an interface (INTF), locks or unlocks a function group (FUGR), locks or unlocks a function module (FUGR), locks or unlocks an include (FUGR) of a function group (FUGR), locks or unlocks a table (TABL), locks or unlocks a structure (TABL), locks or unlocks a table type (TTYP), locks or unlocks a CDS view (DDLS), locks or unlocks a domain (DOMA), locks or unlocks a data element (DTEL), locks or unlocks a package (DEVC), locks or unlocks a behavior definition (BDEF), locks or unlocks a behavior implementation (CLAS), locks or unlocks a metadata extension (DDLX), locks or unlocks a service definition (SRVD), locks or unlocks a service binding (SRVB), locks or unlocks the technical settings of a table (TABL), locks or unlocks the text elements of a function group (FUGR), locks or unlocks the text elements of a class (CLAS) for editing. Over Streamable HTTP a lock is taken inside a long session, and a lock that gives a non-empty lock_handle gives the state_handle of that session: send it as the state_handle argument of every call under the lock, the lock itself included (or in the x-mcp-state-handle header). Over Streamable HTTP an unlock runs under the state_handle the lock gave: send it as the state_handle argument (or in the x-mcp-state-handle header).",
         "HandlerProfileRun": "Runs an ABAP class (CLAS).",
         "HandlerUpdate": "Updates a package (DEVC), updates a domain (DOMA), updates a data element (DTEL), updates a table type (TTYP), updates a function group (FUGR), updates a table (TABL), updates a structure (TABL), updates a CDS view (DDLS), updates a service definition (SRVD), updates a class (CLAS), updates the local test classes of a class (CLAS), updates the local types of a class (CLAS), updates the local definitions of a class (CLAS), updates the local macros of a class (CLAS), updates the unit tests of a class (CLAS), updates the unit tests of a CDS view (DDLS), updates an interface (INTF), updates a function module (FUGR), updates a behavior definition (BDEF), updates a behavior implementation (CLAS), updates a metadata extension (DDLX), publishes or unpublishes a service binding (SRVB), updates the technical settings of a table (TABL), updates the text elements of a function group (FUGR), updates the text elements of a class (CLAS). Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).",
-        "HandlerValidate": "[read-only] Validates the name of a new class (CLAS), validates the name of a new type group, validates the name of a new interface (INTF), validates the name of a new function group (FUGR), validates the name of a new function module (FUGR), validates the name of a new table (TABL), validates the name of a new structure (TABL), validates the name of a new table type (TTYP), validates the name of a new CDS view (DDLS), validates the name of a new domain (DOMA), validates the name of a new data element (DTEL), validates the name of a new package (DEVC), validates the name of a new behavior definition (BDEF), validates the name of a new behavior implementation (CLAS), validates the name of a new metadata extension (DDLX), validates the name of a new service binding (SRVB)."
+        "HandlerValidate": "[read-only] Validates the name of a new class (CLAS), validates the name of a new type group, validates the name of a new interface (INTF), validates the name of a new function group (FUGR), validates the name of a new function module (FUGR), validates the name of a new table (TABL), validates the name of a new structure (TABL), validates the name of a new table type (TTYP), validates the name of a new CDS view (DDLS), validates the name of a new domain (DOMA), validates the name of a new data element (DTEL), validates the name of a new package (DEVC), validates the name of a new behavior definition (BDEF), validates the name of a new behavior implementation (CLAS), validates the name of a new metadata extension (DDLX), validates the name of a new service binding (SRVB).",
+        "HandlerVersionHistory": "[read-only] Lists an object’s historical versions, reads one version or compares two versions."
       },
       "properties": {
         "HandlerActivate": [
@@ -2813,6 +2906,16 @@
           "implementation_type",
           "service_definition_name",
           "service_binding_version"
+        ],
+        "HandlerVersionHistory": [
+          "action",
+          "object_type",
+          "object_name",
+          "function_group_name",
+          "detail",
+          "content_uri",
+          "content_uri_from",
+          "content_uri_to"
         ]
       }
     },
@@ -2844,6 +2947,7 @@
         "HandlerProfileRun",
         "HandlerProfileSchedule",
         "HandlerProfileView",
+        "HandlerRepository",
         "HandlerScriptGet",
         "HandlerScriptRun",
         "HandlerScriptRuns",
@@ -2855,6 +2959,7 @@
         "HandlerUnitTestRun",
         "HandlerUnitTestStatus",
         "HandlerValidate",
+        "HandlerVersionHistory",
         "ListResources",
         "ReadResource",
         "WriteResource",
@@ -2952,6 +3057,23 @@
           "BEHAVIOR_IMPLEMENTATION",
           "METADATA_EXTENSION",
           "SERVICE_BINDING"
+        ],
+        "HandlerVersionHistory.object_type": [
+          "class",
+          "program",
+          "interface",
+          "function_module",
+          "table",
+          "structure",
+          "ddl",
+          "behavior_definition",
+          "metadata_extension",
+          "type_group",
+          "transformation",
+          "access_control",
+          "service_definition",
+          "enhancement",
+          "table_type"
         ]
       },
       "argumentDescriptions": {
@@ -2959,14 +3081,16 @@
         "HandlerDeletionCheck.object_type": "Object type. Supported: PACKAGE, DOMAIN, DATA_ELEMENT, TABLE, STRUCTURE, TABLE_TYPE, DDL, SERVICE_DEFINITION, SERVICE_BINDING, CLASS, CDS_UNIT_TEST, PROGRAM, INCLUDE, INTERFACE, FUNCTION_GROUP, FUNCTION_MODULE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION.",
         "HandlerGet.object_type": "ABAP object type for routed compact operation.",
         "HandlerProfileRun.target_type": "Run target kind.",
-        "HandlerValidate.object_type": "Object type to validate before create. Supported: CLASS, TYPE_GROUP, INTERFACE, FUNCTION_GROUP, FUNCTION_MODULE, TABLE, STRUCTURE, TABLE_TYPE, DDL, DOMAIN, DATA_ELEMENT, PACKAGE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, SERVICE_BINDING."
+        "HandlerValidate.object_type": "Object type to validate before create. Supported: CLASS, TYPE_GROUP, INTERFACE, FUNCTION_GROUP, FUNCTION_MODULE, TABLE, STRUCTURE, TABLE_TYPE, DDL, DOMAIN, DATA_ELEMENT, PACKAGE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, SERVICE_BINDING.",
+        "HandlerVersionHistory.object_type": "list, source, diff: Repository kind. The list reads an enhancement as a source code plug-in. For content reads, use the kind named in the list."
       },
       "descriptions": {
         "HandlerCheckRun": "[read-only] Checks the syntax of a class (CLAS), checks the syntax of a program (PROG), checks the syntax of an interface (INTF), checks the syntax of a function group (FUGR), checks the syntax of a function module (FUGR), checks the syntax of a table (TABL), checks the syntax of a structure (TABL), checks the syntax of a table type (TTYP), checks the syntax of a CDS view (DDLS), checks the syntax of a domain (DOMA), checks the syntax of a data element (DTEL), checks the syntax of a package (DEVC), checks the syntax of a behavior definition (BDEF), checks the syntax of a metadata extension (DDLX).",
         "HandlerDeletionCheck": "[read-only] Checks whether a package (DEVC) can be deleted, checks whether a domain (DOMA) can be deleted, checks whether a data element (DTEL) can be deleted, checks whether a table (TABL) can be deleted, checks whether a structure (TABL) can be deleted, checks whether a table type (TTYP) can be deleted, checks whether a CDS view (DDLS) can be deleted, checks whether a service definition (SRVD) can be deleted, checks whether a service binding (SRVB) can be deleted, checks whether a class (CLAS) can be deleted, checks whether the global test class (CLAS) of a CDS view (DDLS) can be deleted, checks whether a program (PROG) can be deleted, checks whether an include (PROG) can be deleted, checks whether an interface (INTF) can be deleted, checks whether a function group (FUGR) can be deleted, checks whether a function module (FUGR) can be deleted, checks whether a behavior definition (BDEF) can be deleted, checks whether a behavior implementation (CLAS) can be deleted, checks whether a metadata extension (DDLX) can be deleted.",
         "HandlerGet": "[read-only] Reads the metadata of a package (DEVC), reads the contents of a package (DEVC), reads the metadata of a domain (DOMA), reads the metadata of a data element (DTEL), reads the source code of a table (TABL), reads the metadata of a table (TABL), reads the components of a table (TABL), reads the source code of a structure (TABL), reads the metadata of a structure (TABL), reads the components of a structure (TABL), reads the metadata of a table type (TTYP), reads the source code of a CDS view (DDLS), reads the metadata of a CDS view (DDLS), reads the source code of a service definition (SRVD), reads the metadata of a service definition (SRVD), reads the binding definition of a service binding (SRVB), reads the metadata of a service binding (SRVB), reads the URLs of a service binding (SRVB), reads the source code of a class (CLAS), reads the metadata of a class (CLAS), reads the local test classes of a class (CLAS), reads the local types of a class (CLAS), reads the local definitions of a class (CLAS), reads the local macros of a class (CLAS), reads the source code of a program (PROG), reads the metadata of a program (PROG), reads the source code of an include (PROG), reads the metadata of an include (PROG), reads the source code of a type group, reads the metadata of a type group, reads the source code of an interface (INTF), reads the metadata of an interface (INTF), reads the metadata of a function group (FUGR), reads the source code of a function module (FUGR), reads the metadata of a function module (FUGR), reads the source code of a behavior definition (BDEF), reads the metadata of a behavior definition (BDEF), reads the source code of a behavior implementation (CLAS), reads the metadata of a behavior implementation (CLAS), reads the source code of a metadata extension (DDLX), reads the metadata of a metadata extension (DDLX), reads an ABAP Unit run's result, reads a CDS unit test run's result, reads the objects of a transport, reads the header of a transport, reads the technical settings of a table (TABL), reads the text elements of a program (PROG) in its original language, reads the text elements of a function group (FUGR), reads the text elements of a class (CLAS), reads the source code of an enhancement implementation (ENHO), reads the metadata of an enhancement spot (ENHS), reads the active enhancement bindings of a class (CLAS), reads the active enhancement bindings of a program (PROG), reads the active enhancement bindings of an include (PROG), reads the active enhancement bindings of a function group (FUGR), reads whether a repository object holds an unactivated change, and whose, reads a repository object's structure, reads a repository browser node, reads virtual folders, reads an activation run's status, reads an activation run's results. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.",
         "HandlerProfileRun": "Runs an ABAP class (CLAS).",
-        "HandlerValidate": "[read-only] Validates the name of a new class (CLAS), validates the name of a new type group, validates the name of a new interface (INTF), validates the name of a new function group (FUGR), validates the name of a new function module (FUGR), validates the name of a new table (TABL), validates the name of a new structure (TABL), validates the name of a new table type (TTYP), validates the name of a new CDS view (DDLS), validates the name of a new domain (DOMA), validates the name of a new data element (DTEL), validates the name of a new package (DEVC), validates the name of a new behavior definition (BDEF), validates the name of a new behavior implementation (CLAS), validates the name of a new metadata extension (DDLX), validates the name of a new service binding (SRVB)."
+        "HandlerValidate": "[read-only] Validates the name of a new class (CLAS), validates the name of a new type group, validates the name of a new interface (INTF), validates the name of a new function group (FUGR), validates the name of a new function module (FUGR), validates the name of a new table (TABL), validates the name of a new structure (TABL), validates the name of a new table type (TTYP), validates the name of a new CDS view (DDLS), validates the name of a new domain (DOMA), validates the name of a new data element (DTEL), validates the name of a new package (DEVC), validates the name of a new behavior definition (BDEF), validates the name of a new behavior implementation (CLAS), validates the name of a new metadata extension (DDLX), validates the name of a new service binding (SRVB).",
+        "HandlerVersionHistory": "[read-only] Lists an object’s historical versions, reads one version or compares two versions."
       },
       "properties": {
         "HandlerCheckRun": [
@@ -3048,6 +3172,16 @@
           "implementation_type",
           "service_definition_name",
           "service_binding_version"
+        ],
+        "HandlerVersionHistory": [
+          "action",
+          "object_type",
+          "object_name",
+          "function_group_name",
+          "detail",
+          "content_uri",
+          "content_uri_from",
+          "content_uri_to"
         ]
       }
     }

@@ -713,7 +713,7 @@ function outlinesRead(server: FixtureServer): string[] {
     .sort();
 }
 
-/** The development of the root walk's tests: its request given, as compact reads no version history. */
+/** The development of the root walk's tests: its request given, as the compact script reads no version history. */
 const DEVELOPMENT = { transports: [DEVELOPMENT_TRANSPORT] };
 
 /** The index entry of `name` in the corpus `answer` wrote on `server`. */
@@ -1033,7 +1033,7 @@ for (const set of SETS) {
     it(
       set === 'core'
         ? 'derives the development from the root: its main package, its namespace, the requests of its version history'
-        : 'derives the development from the root: its main package and its namespace; compact reads no version history',
+        : 'derives the development from the root: its main package and its namespace; the compact script reads no version history',
       async () => {
         const server = new FixtureServer();
         const answer = await corpusOf(set, server, {

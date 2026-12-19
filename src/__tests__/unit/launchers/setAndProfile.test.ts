@@ -134,14 +134,24 @@ const RENAMED: ReadonlyMap<string, string> = new Map([
   ['HandlerTransportSortAndCompress', 'HandlerTransport'],
 ]);
 
-/** What the former binary of `kind` served, a renamed tool by its name now. */
+/**
+ * The compact tools added on purpose since the record: the repository reads
+ * and the version history, which read only, so both sets serve them. The
+ * comparison expects them wherever the record lists compact's reads.
+ */
+const ADDED_READS = ['HandlerRepository', 'HandlerVersionHistory'];
+
+/** What the former binary of `kind` served, a renamed tool by its name now, with the reads added since. */
 function former(kind: string, transport: Transport, system: System): Names {
   const launch = FORMER.launches[`${kind} ${transport} ${system}`];
   assert.ok(launch !== undefined, `${kind} ${transport} ${system}`);
   const list = (id: string): readonly string[] => {
     const names = FORMER.lists[id];
     assert.ok(names !== undefined, id);
-    return joined(names.map((name) => RENAMED.get(name) ?? name));
+    return joined(
+      names.map((name) => RENAMED.get(name) ?? name),
+      names.includes('HandlerSystem') ? ADDED_READS : [],
+    );
   };
   const instructions = FORMER.texts[launch.instructions];
   assert.ok(instructions !== undefined);

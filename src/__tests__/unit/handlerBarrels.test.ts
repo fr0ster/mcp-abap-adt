@@ -151,7 +151,8 @@ describe("lib's read and write handler barrels", () => {
     // ENHANCEMENT_IMPLEMENTATION and ENHANCEMENT_SPOT (95). The action log,
     // for `HandlerGet` TRANSPORT part `action_log`, and the ATC run and its
     // status, for `HandlerSystem` `atc_run` / `atc_status` (98).
-    assert.equal(read.length, 98);
+    // The compact repository and version history reads: eleven more (109).
+    assert.equal(read.length, 109);
     // 78 handlers plus TYPE_TO_FAMILY, the activation family map. 15.0.0
     // added the eight unit-test tools per carrier (report, function group,
     // module, CDS run) and the compact facade's run start. 19.0.0 deleted the

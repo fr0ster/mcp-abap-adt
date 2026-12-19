@@ -26,6 +26,10 @@ export interface RecordedRequest {
   headers?: Record<string, string>;
 }
 
+export type RecordingAnswer =
+  | Partial<IAdtWireResponse>
+  | ((request: RecordedRequest) => Partial<IAdtWireResponse>);
+
 export interface RecordingConnection extends IAbapConnection {
   readonly requests: RecordedRequest[];
   /** Every body this connection answered, in order, as text (the discovery included). */
@@ -73,7 +77,7 @@ function withoutRequestIdValue(
 }
 
 /**
- * `answers[i]` is what the i-th `makeAdtRequest` call receives back (partial
+ * `answers[i]` supplies the i-th reply, optionally using the recorded request (partial
  * — `status: 200, statusText: 'OK', headers: {}` fill in whatever a case
  * does not name). Once the queue is exhausted — or at any index left
  * `undefined` — the default takes over: a `_action=LOCK` request answers
@@ -83,7 +87,7 @@ function withoutRequestIdValue(
  * activate all answer exactly that in the corpus.
  */
 export function recordingConnection(
-  answers: Array<Partial<IAdtWireResponse> | undefined> = [],
+  answers: Array<RecordingAnswer | undefined> = [],
 ): RecordingConnection {
   const requests: RecordedRequest[] = [];
   const served: string[] = [];
@@ -129,14 +133,16 @@ export function recordingConnection(
           headers: {},
         } as IAdtWireResponse<T, D>;
       }
-      requests.push({
+      const request: RecordedRequest = {
         method: options.method,
         url: options.url,
         data: options.data,
         params: options.params,
         ...(options.headers ? { headers: { ...options.headers } } : {}),
-      });
-      const answer = answers[index];
+      };
+      requests.push(request);
+      const next = answers[index];
+      const answer = typeof next === 'function' ? next(request) : next;
       index += 1;
       const isLock =
         typeof options.url === 'string' && options.url.includes('_action=LOCK');

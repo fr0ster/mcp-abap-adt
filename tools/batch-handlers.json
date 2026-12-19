@@ -774,6 +774,50 @@
     ]
   },
   {
+    "tool": "HandlerRepository",
+    "set": "compact",
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerRepository.ts#handleHandlerRepository",
+    "sends": "one request: GET inactive objects, a transaction's properties, or the repository type list, as selected",
+    "when": [
+      {
+        "argument": "action",
+        "equals": ["inactive_objects", "transaction", "adt_types"]
+      }
+    ]
+  },
+  {
+    "tool": "HandlerVersionHistory",
+    "set": "compact",
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerVersionHistory.ts#handleHandlerVersionHistory",
+    "sends": "one request: GET the object's version feed; function modules and enhancements can need dependent requests",
+    "when": [
+      {
+        "argument": "action",
+        "equals": ["list"]
+      },
+      {
+        "argument": "object_type",
+        "notEquals": ["function_module", "enhancement"]
+      }
+    ]
+  },
+  {
+    "tool": "HandlerVersionHistory",
+    "set": "compact",
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerVersionHistory.ts#handleHandlerVersionHistory",
+    "sends": "one request for source or two independent requests for diff: GET each content URI given",
+    "when": [
+      {
+        "argument": "action",
+        "equals": ["source", "diff"]
+      },
+      {
+        "argument": "object_type",
+        "notEquals": ["domain", "data_element"]
+      }
+    ]
+  },
+  {
     "tool": "HandlerSystem",
     "set": "compact",
     "handler": "compact-readonly-entries/src/handlers/handleHandlerSystem.ts#handleHandlerSystem",

@@ -11,11 +11,27 @@ import { describe } from 'node:test';
 import { corpusBody } from '../../helpers/adtCorpus';
 import { pinCases } from '../../helpers/pinCases';
 
-/** A version feed of two entries, as SAP answers `…/versions`. */
-const FEED = {
-  status: 200,
-  data: '<?xml version="1.0" encoding="utf-8"?><atom:feed xmlns:atom="http://www.w3.org/2005/Atom"><atom:title>Version List</atom:title><atom:entry><atom:author><atom:name>PIN_USER</atom:name></atom:author><atom:content type="text/plain" src="/sap/bc/adt/oo/classes/zcl_mcp_pin_ver/source/main/versions/20260102000000/00002/content"/><atom:id>00002</atom:id><atom:updated>2026-01-02T00:00:00Z</atom:updated></atom:entry><atom:entry><atom:author><atom:name>PIN_USER</atom:name></atom:author><atom:content type="text/plain" src="/sap/bc/adt/oo/classes/zcl_mcp_pin_ver/source/main/versions/20260101000000/00001/content"/><atom:id>00001</atom:id><atom:updated>2026-01-01T00:00:00Z</atom:updated></atom:entry></atom:feed>',
+const VERSION_FEEDS = {
+  Class: '/sap/bc/adt/oo/classes/zcl_mcp_pin_ver/includes/main/versions',
+  Program: '/sap/bc/adt/programs/programs/zmcp_pin_ver/source/main/versions',
+  Interface: '/sap/bc/adt/oo/interfaces/zif_mcp_pin_ver/source/main/versions',
+  FunctionModule:
+    '/sap/bc/adt/functions/groups/zmcp_shr_fgrp/fmodules/z_mcp_shr_fm/source/main/versions',
+  Table: '/sap/bc/adt/ddic/tables/zmcp_pin_ver/source/main/versions',
+  Structure: '/sap/bc/adt/ddic/structures/zmcp_pin_ver/source/main/versions',
+  Ddl: '/sap/bc/adt/ddic/ddl/sources/zmcp_pin_ver/versions',
+  BehaviorDefinition:
+    '/sap/bc/adt/bo/behaviordefinitions/zmcp_pin_ver/source/main/versions',
+  MetadataExtension:
+    '/sap/bc/adt/ddic/ddlx/sources/zmcp_pin_ver/source/main/versions',
+  TableType: '/sap/bc/adt/ddic/tabletypes/zmcp_pin_ver/versions',
 };
+
+/** A version feed of two entries, relative to the feed address. */
+const feedOf = (url: string) => ({
+  status: 200,
+  data: `<?xml version="1.0" encoding="utf-8"?><atom:feed xmlns:atom="http://www.w3.org/2005/Atom"><atom:title>Version List</atom:title><atom:entry><atom:author><atom:name>PIN_USER</atom:name></atom:author><atom:content type="text/plain" src="${url}/20260102000000/00002/content"/><atom:id>00002</atom:id><atom:updated>2026-01-02T00:00:00Z</atom:updated></atom:entry><atom:entry><atom:author><atom:name>PIN_USER</atom:name></atom:author><atom:content type="text/plain" src="${url}/20260101000000/00001/content"/><atom:id>00001</atom:id><atom:updated>2026-01-01T00:00:00Z</atom:updated></atom:entry></atom:feed>`,
+});
 
 /**
  * A function module's metadata: its version list reads the module first
@@ -37,7 +53,7 @@ describe('onprem', () => {
       variant: 'onprem',
       stand: 'recording',
       args: { class_name: 'ZCL_MCP_PIN_VER' },
-      answers: [FEED],
+      answers: [feedOf(VERSION_FEEDS.Class)],
       expected: [
         {
           method: 'GET',
@@ -55,13 +71,13 @@ describe('onprem', () => {
       stand: 'recording',
       args: {
         content_uri:
-          '/sap/bc/adt/oo/classes/zcl_mcp_pin_ver/source/main/versions/20260101000000/00001/content',
+          '/sap/bc/adt/oo/classes/zcl_mcp_pin_ver/includes/main/versions/20260101000000/00001/content',
       },
       answers: [SOURCE_OLD],
       expected: [
         {
           method: 'GET',
-          url: '/sap/bc/adt/oo/classes/zcl_mcp_pin_ver/source/main/versions/20260101000000/00001/content',
+          url: '/sap/bc/adt/oo/classes/zcl_mcp_pin_ver/includes/main/versions/20260101000000/00001/content',
           headers: {
             Accept: 'text/plain',
           },
@@ -75,15 +91,15 @@ describe('onprem', () => {
       stand: 'recording',
       args: {
         content_uri_from:
-          '/sap/bc/adt/oo/classes/zcl_mcp_pin_ver/source/main/versions/20260101000000/00001/content',
+          '/sap/bc/adt/oo/classes/zcl_mcp_pin_ver/includes/main/versions/20260101000000/00001/content',
         content_uri_to:
-          '/sap/bc/adt/oo/classes/zcl_mcp_pin_ver/source/main/versions/20260102000000/00002/content',
+          '/sap/bc/adt/oo/classes/zcl_mcp_pin_ver/includes/main/versions/20260102000000/00002/content',
       },
       answers: [SOURCE_OLD, SOURCE_NEW],
       expected: [
         {
           method: 'GET',
-          url: '/sap/bc/adt/oo/classes/zcl_mcp_pin_ver/source/main/versions/20260101000000/00001/content',
+          url: '/sap/bc/adt/oo/classes/zcl_mcp_pin_ver/includes/main/versions/20260101000000/00001/content',
           headers: {
             Accept: 'text/plain',
           },
@@ -91,7 +107,7 @@ describe('onprem', () => {
         },
         {
           method: 'GET',
-          url: '/sap/bc/adt/oo/classes/zcl_mcp_pin_ver/source/main/versions/20260102000000/00002/content',
+          url: '/sap/bc/adt/oo/classes/zcl_mcp_pin_ver/includes/main/versions/20260102000000/00002/content',
           headers: {
             Accept: 'text/plain',
           },
@@ -104,7 +120,7 @@ describe('onprem', () => {
       variant: 'onprem',
       stand: 'recording',
       args: { program_name: 'ZMCP_PIN_VER' },
-      answers: [FEED],
+      answers: [feedOf(VERSION_FEEDS.Program)],
       expected: [
         {
           method: 'GET',
@@ -171,7 +187,7 @@ describe('onprem', () => {
       variant: 'onprem',
       stand: 'recording',
       args: { interface_name: 'ZIF_MCP_PIN_VER' },
-      answers: [FEED],
+      answers: [feedOf(VERSION_FEEDS.Interface)],
       expected: [
         {
           method: 'GET',
@@ -241,7 +257,7 @@ describe('onprem', () => {
         function_module_name: 'Z_MCP_SHR_FM',
         function_group_name: 'ZMCP_SHR_FGRP',
       },
-      answers: [FUNCTION_MODULE, FEED],
+      answers: [FUNCTION_MODULE, feedOf(VERSION_FEEDS.FunctionModule)],
       expected: [
         {
           method: 'GET',
@@ -317,7 +333,7 @@ describe('onprem', () => {
       variant: 'onprem',
       stand: 'recording',
       args: { table_name: 'ZMCP_PIN_VER' },
-      answers: [FEED],
+      answers: [feedOf(VERSION_FEEDS.Table)],
       expected: [
         {
           method: 'GET',
@@ -384,7 +400,7 @@ describe('onprem', () => {
       variant: 'onprem',
       stand: 'recording',
       args: { structure_name: 'ZMCP_PIN_VER' },
-      answers: [FEED],
+      answers: [feedOf(VERSION_FEEDS.Structure)],
       expected: [
         {
           method: 'GET',
@@ -451,7 +467,7 @@ describe('onprem', () => {
       variant: 'onprem',
       stand: 'recording',
       args: { ddl_name: 'ZMCP_PIN_VER' },
-      answers: [FEED],
+      answers: [feedOf(VERSION_FEEDS.Ddl)],
       expected: [
         {
           method: 'GET',
@@ -469,13 +485,13 @@ describe('onprem', () => {
       stand: 'recording',
       args: {
         content_uri:
-          '/sap/bc/adt/ddic/ddl/sources/zmcp_pin_ver/source/main/versions/20260101000000/00001/content',
+          '/sap/bc/adt/ddic/ddl/sources/zmcp_pin_ver/versions/20260101000000/00001/content',
       },
       answers: [SOURCE_OLD],
       expected: [
         {
           method: 'GET',
-          url: '/sap/bc/adt/ddic/ddl/sources/zmcp_pin_ver/source/main/versions/20260101000000/00001/content',
+          url: '/sap/bc/adt/ddic/ddl/sources/zmcp_pin_ver/versions/20260101000000/00001/content',
           headers: {
             Accept: 'text/plain',
           },
@@ -489,15 +505,15 @@ describe('onprem', () => {
       stand: 'recording',
       args: {
         content_uri_from:
-          '/sap/bc/adt/ddic/ddl/sources/zmcp_pin_ver/source/main/versions/20260101000000/00001/content',
+          '/sap/bc/adt/ddic/ddl/sources/zmcp_pin_ver/versions/20260101000000/00001/content',
         content_uri_to:
-          '/sap/bc/adt/ddic/ddl/sources/zmcp_pin_ver/source/main/versions/20260102000000/00002/content',
+          '/sap/bc/adt/ddic/ddl/sources/zmcp_pin_ver/versions/20260102000000/00002/content',
       },
       answers: [SOURCE_OLD, SOURCE_NEW],
       expected: [
         {
           method: 'GET',
-          url: '/sap/bc/adt/ddic/ddl/sources/zmcp_pin_ver/source/main/versions/20260101000000/00001/content',
+          url: '/sap/bc/adt/ddic/ddl/sources/zmcp_pin_ver/versions/20260101000000/00001/content',
           headers: {
             Accept: 'text/plain',
           },
@@ -505,7 +521,7 @@ describe('onprem', () => {
         },
         {
           method: 'GET',
-          url: '/sap/bc/adt/ddic/ddl/sources/zmcp_pin_ver/source/main/versions/20260102000000/00002/content',
+          url: '/sap/bc/adt/ddic/ddl/sources/zmcp_pin_ver/versions/20260102000000/00002/content',
           headers: {
             Accept: 'text/plain',
           },
@@ -518,7 +534,7 @@ describe('onprem', () => {
       variant: 'onprem',
       stand: 'recording',
       args: { behavior_definition_name: 'ZMCP_PIN_VER' },
-      answers: [FEED],
+      answers: [feedOf(VERSION_FEEDS.BehaviorDefinition)],
       expected: [
         {
           method: 'GET',
@@ -585,7 +601,7 @@ describe('onprem', () => {
       variant: 'onprem',
       stand: 'recording',
       args: { metadata_extension_name: 'ZMCP_PIN_VER' },
-      answers: [FEED],
+      answers: [feedOf(VERSION_FEEDS.MetadataExtension)],
       expected: [
         {
           method: 'GET',
@@ -652,7 +668,7 @@ describe('onprem', () => {
       variant: 'onprem',
       stand: 'recording',
       args: { table_type_name: 'ZMCP_PIN_VER' },
-      answers: [FEED],
+      answers: [feedOf(VERSION_FEEDS.TableType)],
       expected: [
         {
           method: 'GET',
@@ -674,7 +690,7 @@ describe('cloud', () => {
       variant: 'cloud',
       stand: 'recording',
       args: { class_name: 'ZCL_MCP_PIN_VER' },
-      answers: [FEED],
+      answers: [feedOf(VERSION_FEEDS.Class)],
       expected: [
         {
           method: 'GET',
@@ -692,13 +708,13 @@ describe('cloud', () => {
       stand: 'recording',
       args: {
         content_uri:
-          '/sap/bc/adt/oo/classes/zcl_mcp_pin_ver/source/main/versions/20260101000000/00001/content',
+          '/sap/bc/adt/oo/classes/zcl_mcp_pin_ver/includes/main/versions/20260101000000/00001/content',
       },
       answers: [SOURCE_OLD],
       expected: [
         {
           method: 'GET',
-          url: '/sap/bc/adt/oo/classes/zcl_mcp_pin_ver/source/main/versions/20260101000000/00001/content',
+          url: '/sap/bc/adt/oo/classes/zcl_mcp_pin_ver/includes/main/versions/20260101000000/00001/content',
           headers: {
             Accept: 'text/plain',
           },
@@ -712,15 +728,15 @@ describe('cloud', () => {
       stand: 'recording',
       args: {
         content_uri_from:
-          '/sap/bc/adt/oo/classes/zcl_mcp_pin_ver/source/main/versions/20260101000000/00001/content',
+          '/sap/bc/adt/oo/classes/zcl_mcp_pin_ver/includes/main/versions/20260101000000/00001/content',
         content_uri_to:
-          '/sap/bc/adt/oo/classes/zcl_mcp_pin_ver/source/main/versions/20260102000000/00002/content',
+          '/sap/bc/adt/oo/classes/zcl_mcp_pin_ver/includes/main/versions/20260102000000/00002/content',
       },
       answers: [SOURCE_OLD, SOURCE_NEW],
       expected: [
         {
           method: 'GET',
-          url: '/sap/bc/adt/oo/classes/zcl_mcp_pin_ver/source/main/versions/20260101000000/00001/content',
+          url: '/sap/bc/adt/oo/classes/zcl_mcp_pin_ver/includes/main/versions/20260101000000/00001/content',
           headers: {
             Accept: 'text/plain',
           },
@@ -728,7 +744,7 @@ describe('cloud', () => {
         },
         {
           method: 'GET',
-          url: '/sap/bc/adt/oo/classes/zcl_mcp_pin_ver/source/main/versions/20260102000000/00002/content',
+          url: '/sap/bc/adt/oo/classes/zcl_mcp_pin_ver/includes/main/versions/20260102000000/00002/content',
           headers: {
             Accept: 'text/plain',
           },
@@ -741,7 +757,7 @@ describe('cloud', () => {
       variant: 'cloud',
       stand: 'recording',
       args: { program_name: 'ZMCP_PIN_VER' },
-      answers: [FEED],
+      answers: [feedOf(VERSION_FEEDS.Program)],
       expected: [
         {
           method: 'GET',
@@ -808,7 +824,7 @@ describe('cloud', () => {
       variant: 'cloud',
       stand: 'recording',
       args: { interface_name: 'ZIF_MCP_PIN_VER' },
-      answers: [FEED],
+      answers: [feedOf(VERSION_FEEDS.Interface)],
       expected: [
         {
           method: 'GET',
@@ -878,7 +894,7 @@ describe('cloud', () => {
         function_module_name: 'Z_MCP_SHR_FM',
         function_group_name: 'ZMCP_SHR_FGRP',
       },
-      answers: [FUNCTION_MODULE, FEED],
+      answers: [FUNCTION_MODULE, feedOf(VERSION_FEEDS.FunctionModule)],
       expected: [
         {
           method: 'GET',
@@ -954,7 +970,7 @@ describe('cloud', () => {
       variant: 'cloud',
       stand: 'recording',
       args: { table_name: 'ZMCP_PIN_VER' },
-      answers: [FEED],
+      answers: [feedOf(VERSION_FEEDS.Table)],
       expected: [
         {
           method: 'GET',
@@ -1021,7 +1037,7 @@ describe('cloud', () => {
       variant: 'cloud',
       stand: 'recording',
       args: { structure_name: 'ZMCP_PIN_VER' },
-      answers: [FEED],
+      answers: [feedOf(VERSION_FEEDS.Structure)],
       expected: [
         {
           method: 'GET',
@@ -1088,7 +1104,7 @@ describe('cloud', () => {
       variant: 'cloud',
       stand: 'recording',
       args: { ddl_name: 'ZMCP_PIN_VER' },
-      answers: [FEED],
+      answers: [feedOf(VERSION_FEEDS.Ddl)],
       expected: [
         {
           method: 'GET',
@@ -1106,13 +1122,13 @@ describe('cloud', () => {
       stand: 'recording',
       args: {
         content_uri:
-          '/sap/bc/adt/ddic/ddl/sources/zmcp_pin_ver/source/main/versions/20260101000000/00001/content',
+          '/sap/bc/adt/ddic/ddl/sources/zmcp_pin_ver/versions/20260101000000/00001/content',
       },
       answers: [SOURCE_OLD],
       expected: [
         {
           method: 'GET',
-          url: '/sap/bc/adt/ddic/ddl/sources/zmcp_pin_ver/source/main/versions/20260101000000/00001/content',
+          url: '/sap/bc/adt/ddic/ddl/sources/zmcp_pin_ver/versions/20260101000000/00001/content',
           headers: {
             Accept: 'text/plain',
           },
@@ -1126,15 +1142,15 @@ describe('cloud', () => {
       stand: 'recording',
       args: {
         content_uri_from:
-          '/sap/bc/adt/ddic/ddl/sources/zmcp_pin_ver/source/main/versions/20260101000000/00001/content',
+          '/sap/bc/adt/ddic/ddl/sources/zmcp_pin_ver/versions/20260101000000/00001/content',
         content_uri_to:
-          '/sap/bc/adt/ddic/ddl/sources/zmcp_pin_ver/source/main/versions/20260102000000/00002/content',
+          '/sap/bc/adt/ddic/ddl/sources/zmcp_pin_ver/versions/20260102000000/00002/content',
       },
       answers: [SOURCE_OLD, SOURCE_NEW],
       expected: [
         {
           method: 'GET',
-          url: '/sap/bc/adt/ddic/ddl/sources/zmcp_pin_ver/source/main/versions/20260101000000/00001/content',
+          url: '/sap/bc/adt/ddic/ddl/sources/zmcp_pin_ver/versions/20260101000000/00001/content',
           headers: {
             Accept: 'text/plain',
           },
@@ -1142,7 +1158,7 @@ describe('cloud', () => {
         },
         {
           method: 'GET',
-          url: '/sap/bc/adt/ddic/ddl/sources/zmcp_pin_ver/source/main/versions/20260102000000/00002/content',
+          url: '/sap/bc/adt/ddic/ddl/sources/zmcp_pin_ver/versions/20260102000000/00002/content',
           headers: {
             Accept: 'text/plain',
           },
@@ -1155,7 +1171,7 @@ describe('cloud', () => {
       variant: 'cloud',
       stand: 'recording',
       args: { behavior_definition_name: 'ZMCP_PIN_VER' },
-      answers: [FEED],
+      answers: [feedOf(VERSION_FEEDS.BehaviorDefinition)],
       expected: [
         {
           method: 'GET',
@@ -1222,7 +1238,7 @@ describe('cloud', () => {
       variant: 'cloud',
       stand: 'recording',
       args: { metadata_extension_name: 'ZMCP_PIN_VER' },
-      answers: [FEED],
+      answers: [feedOf(VERSION_FEEDS.MetadataExtension)],
       expected: [
         {
           method: 'GET',
@@ -1289,7 +1305,7 @@ describe('cloud', () => {
       variant: 'cloud',
       stand: 'recording',
       args: { table_type_name: 'ZMCP_PIN_VER' },
-      answers: [FEED],
+      answers: [feedOf(VERSION_FEEDS.TableType)],
       expected: [
         {
           method: 'GET',

@@ -3,7 +3,7 @@
 Generated from the built packages, not from source text: these are the tool
 definitions a client receives.
 
-- Tools: 40
+- Tools: 42
 - Read-only half: `@mcp-abap-adt/compact-readonly-entries`
 - Modifying half: `@mcp-abap-adt/compact-modify`
 - Debugger verbs: `@mcp-abap-adt/compact`, served under `--set ro` and `--set rw` alike
@@ -15,7 +15,7 @@ definitions a client receives.
 ## How it works
 
 One tool per OPERATION, with the object in `object_type`: `HandlerCreate` with
-`object_type: "CLASS"` rather than a `CreateClass` tool. 40 schemas instead of
+`object_type: "CLASS"` rather than a `CreateClass` tool. 42 schemas instead of
 the object-oriented surface's hundreds, for a host that cannot select tools
 per request.
 
@@ -221,6 +221,66 @@ per request.
 - `age_min` — atc_results: youngest age to list, in days.
 - `age_max` — atc_results: oldest age to list, in days.
 - `display_id` — atc_result: display ID of a stored ATC result.
+
+### HandlerRepository
+
+**Half:** `@mcp-abap-adt/compact-readonly-entries`
+
+**Description:** [read-only] Reads the system’s inactive objects, transaction code properties, ADT types, known repository objects, nested includes (PROG) and DDIC types. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.
+
+**Available in:** cloud, onprem
+
+**Parameters:**
+
+- `action` (required) — inactive_objects: List the system’s inactive repository objects. transaction: Read the properties of a transaction code (TCODE). Give transaction_name. adt_types: Discover ADT repository type codes. describe: Describe repository objects by their known names. Give objects, each with name and optional type. object_list: List every object inside a program, class or function group. Give parent_type and parent_name, or objects with those fields. include_tree: Walk the nested source includes of repository objects. Give object_type and object_name, or objects with those fields. structures: Find which DDIC structures are nested or appended. Give structure_name or structure_names. type_info: Look up a type when the DDIC kind is unknown. Give type_name.
+- `detail` — inactive_objects, transaction, adt_types, describe, object_list, include_tree, structures: "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `transaction_name` — transaction: Name of the ABAP transaction
+- `max_item_count` — adt_types: Most object types to read. Absent: SAP gives at most 100; the largest count it accepts is 2147483647.
+- `objects` — describe: entries with name, type. object_list: entries with parent_type, parent_name. include_tree: entries with object_type, object_name.
+- `parent_name` — object_list: Parent object name. Give with parent_type, or use objects.
+- `parent_type` — object_list: [read-only] Parent object type (e.g. PROG/P, FUGR)
+- `with_short_descriptions` — object_list: [read-only] With detail medium or full: read each object's description from its metadata (default: true)
+- `object_name` — include_tree: Name of the ABAP program or include (with object_type; or give objects)
+- `object_type` — include_tree: [read-only] ADT object type of the parent. Supported: PROG/P, PROG/I, FUGR/F, CLAS/OC. A main type, the part of a code before its slash, stands for its code when exactly one listed code has it. In upper case, a search name of the system's object types list stands for the listed code its list item has (e.g. STRU for TABL/DS).
+- `structure_name` — structures: Structure name (or give structure_names).
+- `structure_names` — structures: Several structure names, read together (give this or structure_name).
+- `version` — structures: "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
+- `include_extensions` — structures: [read-only] Also find extension (append) structures via where-used (objects that `extend type <this> with …`). Default true. Set false to skip the (slower) where-used lookups and return includes only.
+- `type_name` — type_info: Name of the ABAP type
+- `include_structure_fallback` — type_info: When true (default), the name is also read as a DDIC structure; false leaves the structure read out.
+- `background` — Default false: the call answers the result itself, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerBackgroundRunGet answers its result once, and HandlerBackgroundRunDiscard cancels it while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused. Applies only to describe, object_list, include_tree, structures.
+
+### HandlerVersionHistory
+
+**Half:** `@mcp-abap-adt/compact-readonly-entries`
+
+**Description:** [read-only] Lists an object’s historical versions, reads one version or compares two versions.
+
+**Available in:** cloud, onprem
+
+**Parameters:**
+
+- `action` (required) — list: List an object’s historical versions. Give object_type and object_name. source: Read one historical version by its content URI. Give object_type and content_uri. diff: Compare two historical versions by their content URIs. Give object_type, content_uri_from and content_uri_to.
+- `object_type` (required) — list, source, diff: Repository kind. The list reads an enhancement as a source code plug-in. Read the versions of class-enhancement includes as include. For content reads, use the kind named in the list.
+- `object_name` — list: Object name.
+- `function_group_name` — list: Owning group of a function module. GROUP|MODULE in object_name also identifies it.
+- `detail` — list: "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `content_uri` — source: Content address from the object's version history on the connected system.
+- `content_uri_from` — diff: Content address of the OLD/base version from the object's version history on the connected system.
+- `content_uri_to` — diff: Content address of the NEW/compare version from the object's version history on the connected system.
+
+**On ABAP Cloud (`cloud`):** [read-only] Lists an object’s historical versions, reads one version or compares two versions.
+
+**Parameters (`cloud`):**
+
+- `action` (required) — list: List an object’s historical versions. Give object_type and object_name. source: Read one historical version by its content URI. Give object_type and content_uri. diff: Compare two historical versions by their content URIs. Give object_type, content_uri_from and content_uri_to.
+- `object_type` (required) — list, source, diff: Repository kind. The list reads an enhancement as a source code plug-in. For content reads, use the kind named in the list.
+- `object_name` — list: Object name.
+- `function_group_name` — list: Owning group of a function module. GROUP|MODULE in object_name also identifies it.
+- `detail` — list: "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `content_uri` — source: Content address from the object's version history on the connected system.
+- `content_uri_from` — diff: Content address of the OLD/base version from the object's version history on the connected system.
+- `content_uri_to` — diff: Content address of the NEW/compare version from the object's version history on the connected system.
 
 ### HandlerValidate
 

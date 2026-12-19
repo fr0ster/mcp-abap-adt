@@ -125,7 +125,8 @@ describe('the coverage ledger guard', () => {
     // The eleven granular reads (26.6.0): eleven more.
     // HandlerTransport in place of compact's three transport tools
     // (26.6.0): two fewer.
-    assert.equal(new Set(served.map((tool) => tool.name)).size, 372);
+    // HandlerRepository and HandlerVersionHistory (26.6.0): two more.
+    assert.equal(new Set(served.map((tool) => tool.name)).size, 374);
     assertEquals(of(findings, 'served-mismatch'), []);
   });
 

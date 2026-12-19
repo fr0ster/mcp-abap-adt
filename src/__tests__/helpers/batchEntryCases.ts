@@ -42,7 +42,20 @@ const CORPUS_MODULE = {
   function_group_name: 'ZMCP_SHR_FGRP',
 };
 const TRANSPORT = 'XXXK900001';
-const VERSION_URI = '/sap/bc/adt/oo/classes/zcl_a/includes/main/versions/00001';
+const VERSION_PATHS = {
+  Class: 'oo/classes/zcl_a/includes/main',
+  Program: 'programs/programs/prog_a/source/main',
+  Interface: 'oo/interfaces/intf_a/source/main',
+  FunctionModule: 'functions/groups/z_mcp_fgrp/fmodules/z_mcp_fm/source/main',
+  Table: 'ddic/tables/tab_a/source/main',
+  Structure: 'ddic/structures/stru_a/source/main',
+  Ddl: 'ddic/ddl/sources/ddl_a',
+  BehaviorDefinition: 'bo/behaviordefinitions/bdef_a/source/main',
+  MetadataExtension: 'ddic/ddlx/sources/ddlx_a/source/main',
+};
+const versionUri = (resource: string, revision = '1') =>
+  `/sap/bc/adt/${resource}/versions/0000${revision}`;
+const VERSION_URI = versionUri(VERSION_PATHS.Class);
 
 const INACTIVE_OBJECTS =
   '<?xml version="1.0" encoding="utf-8"?><ioc:inactiveObjects xmlns:ioc="http://www.sap.com/abapxml/inactiveCtsObjects"/>';
@@ -220,17 +233,10 @@ const FULL: BatchEntryCase[] = [
     args: { metadata_extension_name: 'DDLX_A' },
   },
   { tool: 'GetTableTypeVersions', args: { table_type_name: 'TTYP_A' } },
-  ...[
-    'GetClassVersionSource',
-    'GetProgramVersionSource',
-    'GetInterfaceVersionSource',
-    'GetFunctionModuleVersionSource',
-    'GetTableVersionSource',
-    'GetStructureVersionSource',
-    'GetDdlVersionSource',
-    'GetBehaviorDefinitionVersionSource',
-    'GetMetadataExtensionVersionSource',
-  ].map((tool) => ({ tool, args: { content_uri: VERSION_URI } })),
+  ...Object.entries(VERSION_PATHS).map(([kind, path]) => ({
+    tool: `Get${kind}VersionSource`,
+    args: { content_uri: versionUri(path) },
+  })),
   { tool: 'SearchObject', args: { object_name: 'Z*' } },
   { tool: 'SearchObject', args: { object_name: 'Z*', object_type: 'CLAS' } },
   {
@@ -507,6 +513,38 @@ const COMPACT: BatchEntryCase[] = [
     tool: 'HandlerGet',
     args: { part, run_id: 'RUN_A' },
   })),
+  {
+    tool: 'HandlerRepository',
+    args: { action: 'inactive_objects' },
+    body: INACTIVE_OBJECTS,
+  },
+  {
+    tool: 'HandlerRepository',
+    args: { action: 'transaction', transaction_name: 'TRAN_A' },
+    body: TRANSACTION_PROPERTIES,
+  },
+  { tool: 'HandlerRepository', args: { action: 'adt_types' } },
+  {
+    tool: 'HandlerVersionHistory',
+    args: { action: 'list', object_type: 'class', object_name: 'CLAS_A' },
+  },
+  {
+    tool: 'HandlerVersionHistory',
+    args: {
+      action: 'source',
+      object_type: 'enhancement',
+      content_uri: versionUri('enhancements/enhoxhh/zexample/source/main'),
+    },
+  },
+  {
+    tool: 'HandlerVersionHistory',
+    args: {
+      action: 'diff',
+      object_type: 'class',
+      content_uri_from: VERSION_URI,
+      content_uri_to: versionUri(VERSION_PATHS.Class, '2'),
+    },
+  },
   // HandlerSystem: each action whose full tool sends independent requests.
   {
     tool: 'HandlerSystem',
@@ -1203,31 +1241,21 @@ const WRITES: BatchEntryCase[] = [
 ];
 
 /** Two requests sent together, neither needing the other's answer. */
-const VERSION_FROM =
-  '/sap/bc/adt/oo/classes/zcl_a/includes/main/versions/00001';
-const VERSION_TO = '/sap/bc/adt/oo/classes/zcl_a/includes/main/versions/00002';
 const TOGETHER: BatchEntryCase[] = [
   {
     tool: 'GetObjectVersionDiff',
     args: {
       object_type: 'class',
-      content_uri_from: VERSION_FROM,
-      content_uri_to: VERSION_TO,
+      content_uri_from: VERSION_URI,
+      content_uri_to: versionUri(VERSION_PATHS.Class, '2'),
     },
   },
-  ...[
-    'Class',
-    'Program',
-    'Interface',
-    'FunctionModule',
-    'Table',
-    'Structure',
-    'Ddl',
-    'BehaviorDefinition',
-    'MetadataExtension',
-  ].map((t) => ({
-    tool: `Get${t}VersionDiff`,
-    args: { content_uri_from: VERSION_FROM, content_uri_to: VERSION_TO },
+  ...Object.entries(VERSION_PATHS).map(([kind, path]) => ({
+    tool: `Get${kind}VersionDiff`,
+    args: {
+      content_uri_from: versionUri(path),
+      content_uri_to: versionUri(path, '2'),
+    },
   })),
   ...[
     'CLASS',

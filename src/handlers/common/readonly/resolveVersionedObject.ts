@@ -35,19 +35,24 @@ import {
   analyseUnsupportedStatus,
   type IObjectVersion,
 } from '@mcp-abap-adt/adt-strategies';
-import type {
-  AdtObjectIdentity,
-  IAdtError,
-  IAdtResponse,
-  IAdtVersionable,
-  IAdtVersionListable,
-  IAnalyse,
+import {
+  ADT_TYPES_CLOUD,
+  ADT_TYPES_ONPREM,
+  type AdtObjectIdentity,
+  type IAdtError,
+  type IAdtResponse,
+  type IAdtVersionable,
+  type IAdtVersionListable,
+  type IAnalyse,
 } from '@mcp-abap-adt/interfaces-adt';
 import type { IServerAdtClient } from '../../../lib/adtClientContract';
 import {
+  type ProjectionVariant,
+  VERSION_SOURCE_ROUTES,
   VERSIONED_KINDS,
   type VersionedKind,
   type VersionListKind,
+  type VersionSourceKind,
 } from '../../../lib/adtProjections';
 import { ServerRefusal } from '../../../lib/auth/serverRefusal';
 import type { ServerAdtClient } from '../../../lib/clients';
@@ -64,6 +69,7 @@ import { carryingFailure } from '../../../lib/strategies/step';
  * on-premise table lists `versions` or `versionList` for (`VERSIONED_KINDS`).
  */
 export const VERSIONED_OBJECT_TYPES = VERSIONED_KINDS.onprem;
+const PLUGIN_SUBTYPE = 'enhoxhh';
 
 /**
  * The version list of one object, its identity bound: the history read names
@@ -245,7 +251,7 @@ export function resolveVersionedObject(
       // 2026-12-14). Another subtype's read fails, and the tool names it.
       return bound(client.getEnhancement(resultsFor(enhancementDocuments)), {
         enhancementName: name,
-        enhancementType: 'enhoxhh',
+        enhancementType: PLUGIN_SUBTYPE,
       });
     case 'include':
       return bound(onPremise(served).getInclude(resultsFor(includeDocuments)), {
@@ -285,6 +291,66 @@ const LIST_ONLY_OBJECT: Readonly<Record<VersionListKind, string>> = {
   data_element: 'a data element',
 };
 
+const VERSION_ADDRESS_TABLES = {
+  onprem: ADT_TYPES_ONPREM,
+  cloud: ADT_TYPES_CLOUD,
+};
+
+function repositoryName(segment: string | undefined): boolean {
+  if (!segment) return false;
+  const parts = segment.split('/');
+  return (
+    parts.length === 1 ||
+    (parts.length === 3 && parts[0] === '' && Boolean(parts[1] && parts[2]))
+  );
+}
+
+/** The content address below the repository collection of the selected kind. */
+export function checkVersionContentKind(
+  address: URL,
+  variant: ProjectionVariant,
+  kind: VersionSourceKind,
+  argument: string,
+): void {
+  const collection =
+    VERSION_ADDRESS_TABLES[variant][VERSION_SOURCE_ROUTES[kind].api]
+      ?.collection;
+  const message = `${argument} must be a content address from the version history for ${kind}.`;
+  if (
+    !collection ||
+    !address.pathname.startsWith(`${collection}/`) ||
+    address.href.includes('?') ||
+    address.href.includes('#')
+  ) {
+    throw new Error(message);
+  }
+  const relative = address.pathname
+    .slice(collection.length + 1)
+    .split('/')
+    .map(decodeURIComponent);
+  if (kind === 'enhancement' && relative.shift() !== PLUGIN_SUBTYPE) {
+    throw new Error(message);
+  }
+  if (!repositoryName(relative.shift())) throw new Error(message);
+  if (
+    kind === 'function_module' &&
+    (relative.shift() !== 'fmodules' || !repositoryName(relative.shift()))
+  ) {
+    throw new Error(message);
+  }
+  const versions = relative.indexOf('versions');
+  if (
+    versions === -1 ||
+    !relative.slice(versions + 1).some((segment) => segment.length > 0) ||
+    (kind === 'function_group' &&
+      relative.some((segment) =>
+        segment.toLowerCase().split('/').includes('fmodules'),
+      ))
+  ) {
+    throw new Error(message);
+  }
+}
+
 /**
  * What GetObjectVersionSource and GetObjectVersionDiff answer for a kind
  * whose version list alone ADT serves: SAP refuses a version's content
@@ -292,7 +358,7 @@ const LIST_ONLY_OBJECT: Readonly<Record<VersionListKind, string>> = {
  * nothing is sent; the guide names the version reads ADT does not serve.
  */
 export function versionContentRefused(kind: VersionListKind): string {
-  return `SAP serves the version list of ${LIST_ONLY_OBJECT[kind]} (GetObjectVersions) and refuses its versions' content through ADT: there is no version source to read or compare. The version reads ADT does not serve: guide workaround/version-history.`;
+  return `SAP serves the version list of ${LIST_ONLY_OBJECT[kind]} and refuses its versions' content through ADT: there is no version source to read or compare. The version reads ADT does not serve: guide workaround/version-history.`;
 }
 
 /**

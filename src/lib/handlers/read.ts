@@ -44,6 +44,9 @@ export {
   handleGetActivationStatus,
 } from '../../handlers/common/readonly/handleGetActivationRun.js';
 export { handleGetObjectDraft } from '../../handlers/common/readonly/handleGetObjectDraft.js';
+export { handleGetObjectVersionDiff } from '../../handlers/common/readonly/handleGetObjectVersionDiff.js';
+export { handleGetObjectVersionSource } from '../../handlers/common/readonly/handleGetObjectVersionSource.js';
+export { handleGetObjectVersions } from '../../handlers/common/readonly/handleGetObjectVersions.js';
 export { handleGetDataElement } from '../../handlers/data_element/high/handleGetDataElement.js';
 export { handleGetDdl } from '../../handlers/ddl/high/handleGetDdl.js';
 export { handleGetDomain } from '../../handlers/domain/high/handleGetDomain.js';
@@ -59,12 +62,14 @@ export {
 export { handleGetFunctionGroup } from '../../handlers/function_group/high/handleGetFunctionGroup.js';
 export { handleGetFunctionModule } from '../../handlers/function_module/high/handleGetFunctionModule.js';
 export { handleGetIncludePart } from '../../handlers/include/readonly/handleGetInclude.js';
+export { handleGetIncludesList } from '../../handlers/include/readonly/handleGetIncludesList.js';
 export { handleGetMainPrograms } from '../../handlers/include/readonly/handleGetMainPrograms.js';
 export { handleGetInterface } from '../../handlers/interface/high/handleGetInterface.js';
 export { handleGetMetadataExtension } from '../../handlers/metadata_extension/high/handleGetMetadataExtension.js';
 export { handleGetPackage } from '../../handlers/package/high/handleGetPackage.js';
 export { handleGetPackageContents } from '../../handlers/package/readonly/handleGetPackageContents.js';
 export { handleGetProgram } from '../../handlers/program/high/handleGetProgram.js';
+export { handleGetObjectsList } from '../../handlers/search/readonly/handleGetObjectsList.js';
 export { handleSearchObject } from '../../handlers/search/readonly/handleSearchObject.js';
 export { handleGetServiceBinding } from '../../handlers/service_binding/high/handleGetServiceBinding.js';
 export { handleListServiceBindingTypes } from '../../handlers/service_binding/high/handleListServiceBindingTypes.js';
@@ -89,6 +94,7 @@ export { handleListProgramEvents } from '../../handlers/source/readonly/handleLi
 export { handleListProgramForms } from '../../handlers/source/readonly/handleListProgramForms.js';
 export { handleGetStructure } from '../../handlers/structure/high/handleGetStructure.js';
 export { handleGetDdicFields } from '../../handlers/structure/readonly/handleGetDdicFields.js';
+export { handleGetStructuresList } from '../../handlers/structure/readonly/handleGetStructuresList.js';
 export { handleGetPackageTree } from '../../handlers/system/high/handleGetPackageTree.js';
 // The metadata readers and the preview-URL tool: `part` on the compact read
 // routes to these, and a package that carries only read routes must be able to
@@ -98,11 +104,16 @@ export {
   handleGetNodeStructureOnce,
 } from '../../handlers/system/low/handleGetNodeStructure.js';
 export { handleGetVirtualFolders } from '../../handlers/system/low/handleGetVirtualFolders.js';
+export { handleDescribeByList } from '../../handlers/system/readonly/handleDescribeByList.js';
 export { handleGetAbapKeywordDocumentation } from '../../handlers/system/readonly/handleGetAbapKeywordDocumentation.js';
+export { handleGetAdtTypes } from '../../handlers/system/readonly/handleGetAllTypes.js';
+export { handleGetInactiveObjects } from '../../handlers/system/readonly/handleGetInactiveObjects.js';
 export { handleGetObjectOutline } from '../../handlers/system/readonly/handleGetObjectOutline.js';
 export { handleGetObjectStructure } from '../../handlers/system/readonly/handleGetObjectStructure.js';
 export { handleGetServiceBindingPreviewUrl } from '../../handlers/system/readonly/handleGetServiceBindingPreviewUrl.js';
 export { handleGetSqlQuery } from '../../handlers/system/readonly/handleGetSqlQuery.js';
+export { handleGetTransaction } from '../../handlers/system/readonly/handleGetTransaction.js';
+export { handleGetTypeInfo } from '../../handlers/system/readonly/handleGetTypeInfo.js';
 export { handleGetWhereUsed } from '../../handlers/system/readonly/handleGetWhereUsed.js';
 export { handleRuntimeAnalyzeProfilerTrace } from '../../handlers/system/readonly/handleRuntimeAnalyzeProfilerTrace.js';
 export { handleRuntimeGetDumpById } from '../../handlers/system/readonly/handleRuntimeGetDumpById.js';

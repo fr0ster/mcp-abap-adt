@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { compactModifyEntries } from '@mcp-abap-adt/compact-modify';
+import { compactReadOnlyEntries } from '@mcp-abap-adt/compact-readonly-entries';
 import { compactToolSet, compactToolSets, main } from '../launcher';
 
 const manifest = JSON.parse(
@@ -55,13 +56,13 @@ describe('mcp-abap-adt-compact', () => {
     assert.ok(!stderr.join('\n').includes('--exposition=<'));
   });
 
-  it('serves the compact tool set without the data tool: 26 of the 27 tools, the two abapGit tools, the four debugger tools, HandlerDebugBatch, the three background-run tools, the four script-run tools, the two leftover-session tools and HandlerBatch', () => {
+  it('serves the compact tool set without the data tool, with the two abapGit tools, the four debugger tools, HandlerDebugBatch, the three background-run tools, the four script-run tools, the two leftover-session tools and HandlerBatch', () => {
     const tools = compactToolSet
       .groups({ connection: undefined as never, logger: undefined }, 'stdio', {
         dataTools: false,
       })
       .flatMap((group) => group.getHandlers());
-    assert.equal(tools.length, 43);
+    assert.equal(tools.length, 45);
     assert.ok(
       tools.some((entry) => entry.toolDefinition.name === 'HandlerGetPartial'),
     );
@@ -70,7 +71,7 @@ describe('mcp-abap-adt-compact', () => {
     );
   });
 
-  it('its set ro serves every tool that runs code, and no other of the modifying half', () => {
+  it('its set ro serves every read and every tool that runs code, and no other of the modifying half', () => {
     const namesOf = (set: typeof compactToolSet) =>
       set
         .groups(
@@ -90,6 +91,13 @@ describe('mcp-abap-adt-compact', () => {
       modifying.filter((name) => ro.includes(name)).sort(),
       ['HandlerProfileRun', 'HandlerProfileSchedule', 'HandlerUnitTestRun'],
     );
+    const reads = compactReadOnlyEntries().map(
+      (entry) => entry.toolDefinition.name,
+    );
+    assert.equal(reads.length, 18);
+    assert.ok(reads.includes('HandlerRepository'));
+    assert.ok(reads.includes('HandlerVersionHistory'));
+    for (const name of reads) assert.ok(ro.includes(name), name);
     for (const name of modifying) {
       assert.ok(namesOf(compactToolSets.rw).includes(name), name);
     }

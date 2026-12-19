@@ -42,6 +42,9 @@ const PROFILE_LIST = 'allow-actions';
  */
 export const TINY_PROFILE = 'tiny';
 
+/** The tool that switches the model's tools to another profile. */
+export const USE_PROFILE = 'UseProfile';
+
 /** The profile `full`: every tool of the set, and no profile switch. */
 export const FULL_PROFILE = 'full';
 

@@ -136,6 +136,8 @@ export {
  */
 export type { AnalyticsClient } from '../lib/prompts/analytics.js';
 export { promptKitOf } from '../lib/prompts/kit.js';
+/** The text of a prompt, in XML sections: the shipped use cases' and a user's own are written by it. */
+export { type PromptTextParts, promptText } from '../lib/prompts/promptText.js';
 export type {
   PromptArgumentsSchema,
   PromptInstruction,
@@ -245,6 +247,7 @@ export {
   resourceTools,
 } from '../lib/resources/port.js';
 export {
+  type InstructionProfile,
   type InstructionScope,
   matchesQuery,
   type PromptKit,
@@ -253,6 +256,7 @@ export {
   type ProviderEntry,
   providedWhenRead,
   type ResourceProvider,
+  type ServedProfiles,
 } from '../lib/resources/providers.js';
 /**
  * Resource providers (spec §1): read-only resources a server serves beside

@@ -48,7 +48,7 @@ import {
   stateLoggerOf,
 } from '@mcp-abap-adt/lib/state';
 import type {
-  InstructionStart,
+  InstructionProfile,
   ToolProfileSwitch,
 } from '@mcp-abap-adt/lib/tool-set';
 import type { Logger } from '@mcp-abap-adt/logger';
@@ -162,10 +162,10 @@ export interface StdioServerOptions {
   /** `UseProfile`: the switch the launcher built (`profileSwitch` of `BaseMcpServer`). */
   profileSwitch?: ToolProfileSwitch | undefined;
   /**
-   * `--profile`: the guide page the instructions start from (the
-   * profile's). Absent: the use cases in general.
+   * `--profile`: the profile the instructions name, with its purpose.
+   * Absent: none, every tool is served.
    */
-  startPage?: InstructionStart | undefined;
+  profile?: InstructionProfile | undefined;
   /**
    * The owner of this instance's batch state (the launcher's, one for the
    * process's one instance). Absent: the batch tools answer
@@ -318,12 +318,12 @@ export class StdioServer extends BaseMcpServer {
       // The family the instructions and the view name: the registry's.
       toolSetKind: toolSetKindOf(handlersRegistry),
       // The instructions name a run only where the model is served one,
-      // and a profile's page where one is served.
+      // and the profile of the start.
       instructionScope: {
         scriptRuns:
           opts?.scriptRunOwner !== undefined &&
           modelRunServed(handlersRegistry),
-        startPage: opts?.startPage,
+        profile: opts?.profile,
       },
       // The process is one session: the native resources answer what
       // ListResources answers in it, the store's included (spec §5).

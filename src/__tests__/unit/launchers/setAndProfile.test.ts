@@ -128,6 +128,102 @@ const RENAMED: ReadonlyMap<string, string> = new Map([
  */
 const ADDED_READS = ['HandlerRepository', 'HandlerVersionHistory'];
 
+/**
+ * The prompts of the task pages that went on purpose since the record (owner,
+ * 2026-12-20): each use case has its own prompt instead.
+ */
+const GONE_PROMPTS = [
+  'analytics-understand-development',
+  'analytics-change-impact',
+  'analytics-data-and-customizing',
+  'analytics-authorization-analysis',
+  'analytics-quality-and-readiness',
+  'development-change-activate',
+  'development-create-rap',
+  'development-run-code',
+  'development-prepare-transport',
+  'support-debug',
+  'support-diagnose-incident',
+  'support-trace-profile',
+];
+
+/**
+ * The prompts of the use cases, listed under every profile and without one:
+ * by what a start without the data tools serves (`analysis-check-data` needs
+ * them). A legacy system serves none of their tools but abapGit's.
+ */
+const READING_USE_CASES = [
+  'analysis-explain-development',
+  'analysis-examine-change',
+  'analysis-write-specification',
+  'analysis-find-business-rule',
+  'analysis-find-enhancements',
+  'analysis-trace-field',
+  'analysis-find-reusable-api',
+  'analysis-package-overview',
+  'analysis-find-authorization-checks',
+  'development-test-code',
+  'support-analyze-dump',
+  'support-analyze-execution',
+  'support-analyze-failing-request',
+  'support-find-message-origin',
+  'support-find-missing-authorization',
+];
+const CHANGING_USE_CASES = [
+  'development-write-code',
+  'development-build-data-model',
+  'development-build-service',
+  'development-fix-findings',
+  'development-prepare-transport',
+  'development-restore-version',
+  'development-delete-objects',
+  'development-use-abapgit',
+];
+function useCasePrompts(kind: string, system: System): readonly string[] {
+  const changes = !kind.endsWith('-ro');
+  if (system === 'legacy') return changes ? ['development-use-abapgit'] : [];
+  return [...READING_USE_CASES, ...(changes ? CHANGING_USE_CASES : [])];
+}
+
+/**
+ * The instructions' lines that changed on purpose since the record (owner,
+ * 2026-12-20), each by how the former one starts: they named the task pages.
+ */
+const CHANGED_LINES: ReadonlyArray<readonly [string, readonly string[]]> = [
+  [
+    'Start here, before any other tool call: ',
+    [
+      "Know an object's structure before you read it; read whole what you must understand, a single unit where the question is about that unit.",
+      'For an analysis, see first whether a ready script does it: mcp-abap://library/analytics lists them.',
+    ],
+  ],
+  [
+    'Guides: ',
+    [
+      'Guides: mcp-abap://guide/index lists them by layer — tool hints by object class, workarounds for what no tool does.',
+    ],
+  ],
+  [
+    'To find guidance: ',
+    [
+      'To find guidance, ask FindGuide with words of the task, where served, else ListResources with query: a tool hint says how one object class is built, read and changed; find a tool by action, object or words of the task with FindTool, where served, or with mcp-abap://guide/tool-search; the ready scripts are in the library catalogs, mcp-abap://library/<group>.',
+    ],
+  ],
+];
+/** The line after the opening one under the profile `tiny`. */
+const TINY_LINE =
+  'Your tools are those of the tool profile "tiny". Scripts, guides and resources: the model works through scripts, which reach the tools of this server its access lists leave them. UseProfile switches them to another kind of work.';
+
+/** The recorded instructions `text` of a binary of `kind` as they read now. */
+function instructionsNow(kind: string, text: string): string {
+  const lines = text.split('\n').flatMap((line) => {
+    const changed = CHANGED_LINES.find(([start]) => line.startsWith(start));
+    return changed === undefined ? [line] : [...changed[1]];
+  });
+  if (kind.startsWith('tiny')) lines.splice(1, 0, TINY_LINE);
+  return lines.join('\n');
+}
+
 /** What the former binary of `kind` served, a renamed tool by its name now, with the reads added since. */
 function former(kind: string, transport: Transport, system: System): Names {
   const launch = FORMER.launches[`${kind} ${transport} ${system}`];
@@ -145,8 +241,11 @@ function former(kind: string, transport: Transport, system: System): Names {
   return {
     tools: list(launch.tools),
     scriptTools: list(launch.scriptTools),
-    prompts: list(launch.prompts),
-    instructions,
+    prompts: joined(
+      without(list(launch.prompts), GONE_PROMPTS),
+      useCasePrompts(kind, system),
+    ),
+    instructions: instructionsNow(kind, instructions),
   };
 }
 
@@ -156,13 +255,6 @@ const namesOf = (surface: LaunchedSurface): Names => ({
   prompts: surface.prompts,
   instructions: surface.instructions,
 });
-
-/** The prompts of the pages `ro` serves since it debugs and runs code. */
-const RUNTIME_PROMPTS = [
-  'development-run-code',
-  'support-debug',
-  'support-trace-profile',
-];
 
 /** The tools that run code and change no development object. */
 const RUN_TOOLS = [
@@ -423,17 +515,9 @@ describe('each pair against the binary it replaces', () => {
             now.scriptTools,
             joined(was.scriptTools, runtimeOf(all.scriptTools)),
           );
-          // The pages that debug or run code, where the system does.
           assert.deepEqual(
             now.prompts,
-            joined(
-              without(was.prompts, ['choose-profile']),
-              system === 'legacy'
-                ? []
-                : without(all.prompts, was.prompts).filter((name) =>
-                    RUNTIME_PROMPTS.includes(name),
-                  ),
-            ),
+            without(was.prompts, ['choose-profile']),
           );
           assert.equal(now.instructions, was.instructions);
         });

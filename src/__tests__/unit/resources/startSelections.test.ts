@@ -198,6 +198,7 @@ const factsWith = (facts: Partial<StartFacts> = {}): StartFacts => ({
   providers: [FIRST],
   view: viewWith(),
   stateHandle: false,
+  profiles: { inUse: undefined, switchable: [] },
   ...facts,
 });
 
@@ -212,6 +213,11 @@ const withTools = (
 const ONE_FACT: ReadonlyArray<readonly [string, Partial<StartFacts>]> = [
   ['the registry', { registry: {} }],
   ['the state handle', { stateHandle: true }],
+  ['the profile in use', { profiles: { inUse: 'analysis', switchable: [] } }],
+  [
+    'the profiles a switch takes',
+    { profiles: { inUse: undefined, switchable: ['analysis'] } },
+  ],
   ['a provider more', { providers: [FIRST, SECOND] }],
   ['another provider', { providers: [SECOND] }],
   ['the family', { view: viewWith({ setKind: 'compact' }) }],

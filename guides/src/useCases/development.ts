@@ -58,11 +58,27 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
     name: 'write-code',
     title: 'Write or change code',
     group: 'development',
-    task: 'Write new ABAP code or change existing code, until it is active and does what is asked: a report, an ALV report too, with its includes, texts and messages; a class or an interface, with the local classes, types and macros of the class; a function module with its group and the includes of the group; the class of an existing BAdI implementation. Read what is there and who uses it, write, check the syntax, activate what belongs together, and run it; where it misbehaves, look into the short dump or stop in it with the debugger. A class that implements if_oo_adt_classrun runs, and on premise a report, without selection values; other code runs when such a class calls it. Programs and includes are created and changed on premise only. An include is checked with the program or function group it belongs to. No tool creates a screen or a GUI status. Of a BAdI, the classes that implement its interface are found; which of them an enhancement registers for it stands in the table BADI_IMPL, read on premise where table data may be read; elsewhere name the class. No tool changes that assignment. On compact an existing include of a function group is changed, and none is created.',
+    task: 'Write new ABAP code or change existing code, until it is active and does what is asked: a report, an ALV report too, with its includes, texts and messages; a class or an interface, with the local classes, types and macros of the class; a function module with its group and the includes of the group; the class of an existing BAdI implementation. Read what is there and who uses it, write, check the syntax, activate what belongs together, and run it; where it misbehaves, look into the short dump or stop in it with the debugger. A class that implements if_oo_adt_classrun runs, and on premise a report, without selection values; other code runs when such a class calls it. Programs and includes are created and changed on premise only. An include is checked with the program or function group it belongs to. No tool creates a screen or a GUI status. Of a BAdI, the classes that implement its interface are found; which of them an enhancement registers for it stands in the table BADI_IMPL, read on premise where table data may be read; elsewhere name the class. No tool changes that assignment.',
+    also: {
+      compact:
+        'An existing include of a function group is changed, and none is created.',
+    },
     arguments: wanted(
       'What the code has to do, or what has to change in it, in your own words.',
       'The report, class, interface, function module or BAdI class to change, or the name of the new one, by its type and name.',
     ),
+    onlyWith: {
+      core: [
+        'UpdateClass',
+        'UpdateInterface',
+        'UpdateProgram',
+        'UpdateInclude',
+        'UpdateFunctionModule',
+        'UpdateFunctionInclude',
+        'UpdateSourcePart',
+      ],
+      compact: ['HandlerUpdate', 'HandlerUpdatePartial'],
+    },
     core: [
       { tool: 'SearchObject', args: { object_name: 'ZDEMO*' } },
       { tool: 'GetPackage', args: { package_name: 'ZDEMO' } },
@@ -731,11 +747,26 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
     name: 'build-data-model',
     title: 'Build or change a data model',
     group: 'development',
-    task: 'Build a data model or change one: domains, data elements, structures, tables with their technical settings, table types, and the CDS views over them. Read what is there and who uses it, write each object, check it, and activate together what depends on each other. Where table data may be read, look whether the stored rows bear the change. On compact a domain, a data element and a table type are written as a whole metadata document: it is read, changed and sent back whole. No tool creates a search help, a lock object or the access control of a CDS view.',
+    task: 'Build a data model or change one: domains, data elements, structures, tables with their technical settings, table types, and the CDS views over them. Read what is there and who uses it, write each object, check it, and activate together what depends on each other. Where table data may be read, look whether the stored rows bear the change. No tool creates a search help, a lock object or the access control of a CDS view.',
+    also: {
+      compact:
+        'A domain, a data element and a table type are written as a whole metadata document: it is read, changed and sent back whole.',
+    },
     arguments: wanted(
       'What the model has to hold, or what has to change in it, in your own words.',
       'The domain, data element, structure, table, table type or CDS view to change, or the name of the new one, by its type and name.',
     ),
+    onlyWith: {
+      core: [
+        'UpdateDomain',
+        'UpdateDataElement',
+        'UpdateStructure',
+        'UpdateTable',
+        'UpdateTableType',
+        'UpdateDdl',
+      ],
+      compact: ['HandlerUpdate'],
+    },
     core: [
       {
         tool: 'SearchObject',
@@ -1119,6 +1150,15 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
       'What the application or the service has to offer, or what has to change in it, in your own words, and whether it is for a user interface or a Web API.',
       'The view, behavior definition, service definition or service binding to change, or the name of the new one, by its type and name.',
     ),
+    onlyWith: {
+      core: [
+        'UpdateDdl',
+        'UpdateBehaviorDefinition',
+        'UpdateServiceDefinition',
+        'UpdateServiceBinding',
+      ],
+      compact: ['HandlerUpdate'],
+    },
     core: [
       { tool: 'SearchObject', args: { object_name: 'ZDEMO*' } },
       {
@@ -1555,7 +1595,12 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
     name: 'test-code',
     title: 'Write and run tests',
     group: 'development',
-    task: 'Write ABAP Unit tests for a class, a report, a function module or a CDS view, or change the ones there are; run them, of one object or of a whole package, and find out with the debugger why one fails. The tests of a class stand in its local test classes; those of a function module belong to its whole group and run with it. The test include of a report or of a function group, and the test class of a CDS view, are created by a script on core, a report only on premise; on compact no tool creates them, but the ones there are can be changed, and on premise an include is created for a report, which then has to be changed to name it.',
+    task: 'Write ABAP Unit tests for a class, a report, a function module or a CDS view, or change the ones there are; run them, of one object or of a whole package, and find out with the debugger why one fails. The tests of a class stand in its local test classes; those of a function module belong to its whole group and run with it.',
+    also: {
+      core: 'The test include of a report or of a function group, and the test class of a CDS view, are created by a script; that of a report only on premise.',
+      compact:
+        'No tool creates the test include of a function group or the test class of a CDS view, but the ones there are can be changed; on premise an include is created for a report, which then has to be changed to name it.',
+    },
     arguments: [
       {
         name: 'object',
@@ -1801,6 +1846,15 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
       },
     ],
     oneOf: ['object', 'package', 'result'],
+    onlyWith: {
+      core: [
+        'UpdateSourcePart',
+        'UpdateDdl',
+        'UpdateBehaviorDefinition',
+        'UpdateTable',
+      ],
+      compact: ['HandlerUpdate', 'HandlerUpdatePartial'],
+    },
     core: [
       {
         tool: 'RunATC',
@@ -2061,6 +2115,15 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
       },
     ],
     oneOf: ['transport', 'objects'],
+    onlyWith: {
+      core: [
+        'CreateTransport',
+        'AddTransportObject',
+        'RemoveTransportObject',
+        'MoveTransportObjects',
+      ],
+      compact: ['HandlerTransport'],
+    },
     core: [
       { tool: 'ListTransports', args: { user: 'DEVELOPER' } },
       { tool: 'GetTransport', args: { transport_number: 'DEVK900001' } },
@@ -2230,6 +2293,19 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         required: true,
       },
     ],
+    onlyWith: {
+      core: [
+        'UpdateClass',
+        'UpdateInterface',
+        'UpdateProgram',
+        'UpdateInclude',
+        'UpdateFunctionModule',
+        'UpdateDdl',
+        'UpdateTable',
+        'UpdateStructure',
+      ],
+      compact: ['HandlerUpdate'],
+    },
     core: [
       {
         tool: 'GetObjectVersions',
@@ -2556,7 +2632,8 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
     name: 'delete-objects',
     title: 'Delete objects',
     group: 'development',
-    task: 'Delete objects nobody needs any more, by a script: find who uses them, delete the users among them before what they use, and say what SAP refused to delete and why. It covers programs and includes on premise; classes, interfaces, function groups, function modules, message classes, domains, data elements, structures, tables, table types, CDS views, metadata extensions, behavior definitions and their classes, service definitions, service bindings and packages; and the includes of function groups on core. What still has users outside the list is named and left, as far as the tools find them: a use by a name put together at run time, or kept in a table, is not found.',
+    task: 'Delete objects nobody needs any more, by a script: find who uses them, delete the users among them before what they use, and say what SAP refused to delete and why. It covers programs and includes on premise; classes, interfaces, function groups, function modules, message classes, domains, data elements, structures, tables, table types, CDS views, metadata extensions, behavior definitions and their classes, service definitions, service bindings and packages. What still has users outside the list is named and left, as far as the tools find them: a use by a name put together at run time, or kept in a table, is not found.',
+    also: { core: 'The includes of function groups are deleted too.' },
     arguments: [
       {
         name: 'objects',
@@ -2571,6 +2648,31 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         required: false,
       },
     ],
+    onlyWith: {
+      core: [
+        'DeleteBehaviorDefinition',
+        'DeleteBehaviorImplementation',
+        'DeleteClass',
+        'DeleteDataElement',
+        'DeleteDdl',
+        'DeleteDomain',
+        'DeleteFunctionGroup',
+        'DeleteFunctionInclude',
+        'DeleteFunctionModule',
+        'DeleteInclude',
+        'DeleteInterface',
+        'DeleteMessageClass',
+        'DeleteMetadataExtension',
+        'DeletePackage',
+        'DeleteProgram',
+        'DeleteServiceBinding',
+        'DeleteServiceDefinition',
+        'DeleteStructure',
+        'DeleteTable',
+        'DeleteTableType',
+      ],
+      compact: ['HandlerDelete'],
+    },
     core: [
       { tool: 'SearchObject', args: { object_name: 'ZDEMO*' }, inScript: true },
       {
@@ -2730,6 +2832,16 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         required: false,
       },
     ],
+    onlyWith: {
+      core: [
+        'LinkAbapGitRepo',
+        'PullAbapGitRepo',
+        'PushAbapGitRepo',
+        'SwitchAbapGitBranch',
+        'UnlinkAbapGitRepo',
+      ],
+      compact: ['HandlerAbapGit'],
+    },
     core: [
       { tool: 'ListAbapGitRepos', args: {}, inScript: true },
       {

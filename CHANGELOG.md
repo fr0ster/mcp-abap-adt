@@ -5,9 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased] - 2026-12-19
+## [Unreleased] - 2026-12-20
 
 ### Added
+
+- **A prompt per use case** (2026-12-20, owner-approved, task profiles design). The prompt catalog offers one prompt for each of the 24 use cases of `analysis`, `development` and `support`, named `<profile>-<use case>` (`analysis-explain-development`, `support-analyze-dump`), on core and compact, under every profile. It states the goal with what you want to know or ask for, passes the values on as you wrote them, and names the profile whose tools reach the goal; where another profile is in use it asks the model to call `UseProfile` first. Getting a prompt changes nothing on the server. It is listed only where a tool its goal needs is served: none that creates, changes or deletes under `--set ro`. They replace the twelve tools prompts of the task pages (below, "Removed"); the prompts that run a library script and those of the workarounds keep their names and words. See [The prompt catalog](docs/user-guide/PROMPTS.md#the-prompt-catalog).
+
+- **`FindTool` finds tools by the words of a task** (2026-12-20). Where no tool's own words answer `query`, it finds the tools called for a use case that has them: `business rule` finds the source search.
+
+- **The instructions and `UseProfile` name the profile and what it is for** (2026-12-20). Under every profile but `full` the server's instructions say which tool profile its tools are and, for a shipped one, its purpose in one line; `UseProfile` answers it as `purpose`.
+
+- **`promptText` in `@mcp-abap-adt/lib/embeddable`** (2026-12-20) writes the text of a prompt in XML sections, as ours are: the goal with what the user wants, the arguments given, the profile and the guides (`PromptTextParts`). A resource provider's `prompts(kit)` reads the profile in use and the ones the switch takes from `kit.profiles`.
 
 - **The profile `support` is made from its use cases** (2026-12-20, owner-approved, task profiles design). Its tools are the calls of 5 classes of tasks: analyze a short dump, analyze how a program runs (by the debugger or a trace), analyze a failing OData or RAP request, find where an error message comes from, and find the authorization a user is missing. New in it: the whole ABAP debugger, with watchpoints, the choice of the stack frame, changing a variable (`DebugSetVariable`) and ending the stopped program (`DebugTerminate`), which no other profile holds; the Gateway error log, the searches and where-used lists, the sources of classes, reports, function modules, CDS views, behavior definitions, service definitions and bindings, versions with their comparison, transactions, messages, enhancements, the objects of a transport, and table data (`GetSqlQuery`, compact `HandlerGetData`, only with `--enable-data-tools`). No longer in it: creating, changing and activating a class (`CreateClass`, `UpdateClass`, `ActivateClass`; compact `HandlerCreate`, `HandlerLock`, `HandlerUpdate` and `HandlerActivate` with `CLASS`), and the core reads of one unit by its name (`GetMethodBody`, `GetFormBody` and the like), which `GetObjectOutline` with `GetSourcePart` answers. Memory snapshots and the AMDP debugger go by a script.
 
@@ -250,6 +258,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Release** (2026-12-12): `scripts/publish-all.sh` and `scripts/verify-registry.mjs` read the package list and its order from `tools/release-dirs.json` (23 packages).
 
 ### Removed
+
+- **The twelve task pages of the guides, the three index pages of their groups and `support/script-generation`** (2026-12-20, owner-approved, task profiles design): no `mcp-abap://guide/usecase/…` resource is listed, found or read. With them go their tools prompts (`analytics-understand-development`, `analytics-change-impact`, `analytics-data-and-customizing`, `analytics-authorization-analysis`, `analytics-quality-and-readiness`, `development-change-activate`, `development-create-rap`, `development-run-code`, `development-prepare-transport`, `support-debug`, `support-diagnose-incident`, `support-trace-profile`) and the subagent route two of them had, the kind `usecase` of `FindGuide`, the argument `usecase` of `FindTool`, and `start_here` in `UseProfile`'s answer. Pick the prompt of the use case instead. The hints by object class, the workarounds, the scripts guide, `FindGuide` and `ReadGuide` stay, and so does the prompt `support-script-generation-script`, which holds the steps to write a script.
 
 - **Announced in earlier entries of this version, and not shipped** (2026-12-19): the four tiny packages, the tool-set kinds `tiny` and `tiny-ro`, `tinyToolSet`, `tinyReadOnlyToolSet`, `tinyHttpToolSet`, `tinyHttpReadOnlyToolSet` and `ToolSet.modelCeiling`. `--profile tiny` takes their place, and for an embedder the options `tinyProfileOptions(transport)` gives. The option `modelCeiling` of `HandlerExporter` and the servers stays.
 

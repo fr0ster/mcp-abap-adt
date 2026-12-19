@@ -108,14 +108,6 @@ function enumOf(tool: Listed | undefined, field: string): string[] {
     : [];
 }
 
-function describedOf(tool: Listed | undefined, field: string): string {
-  const text = member(
-    member(member(tool?.inputSchema, 'properties'), field),
-    'description',
-  );
-  return typeof text === 'string' ? text : '';
-}
-
 /** A call's JSON answer. */
 async function call(
   client: Client,
@@ -172,29 +164,20 @@ describe('FindGuide, ReadGuide and FindTool', () => {
     }
   });
 
-  it('carry the served kinds, use cases and pages in their schemas', async () => {
+  it('carry the served kinds and pages in their schemas, and no use case', async () => {
     const served = await connect(fullToolSet);
     try {
       const tools = await toolsOf(served.client);
       const find = tools.get('FindGuide');
-      for (const kind of [
-        'usecase',
-        'tools',
-        'workaround',
-        'library',
-        'scripts',
-      ]) {
+      for (const kind of ['tools', 'workaround', 'library', 'scripts']) {
         assert.ok(enumOf(find, 'kind').includes(kind), kind);
       }
-      assert.ok(
-        describedOf(find, 'query').includes('analytics/understand-development'),
-        describedOf(find, 'query'),
-      );
+      assert.ok(!enumOf(find, 'kind').includes('usecase'));
       const read = enumOf(tools.get('ReadGuide'), 'uri');
       for (const uri of [
         'mcp-abap://guide/index',
         'mcp-abap://guide/tools/rap',
-        'mcp-abap://guide/usecase/analytics/understand-development',
+        'mcp-abap://guide/workaround/logs',
         'mcp-abap://library/analytics',
       ]) {
         assert.ok(read.includes(uri), uri);
@@ -204,17 +187,8 @@ describe('FindGuide, ReadGuide and FindTool', () => {
         assert.ok(enumOf(findTool, 'action').includes(action), action);
       }
       assert.ok(enumOf(findTool, 'object').includes('class'));
-      const useCases = enumOf(findTool, 'usecase');
-      for (const name of [
-        'analytics/understand-development',
-        'analytics/change-impact',
-        'development/run-code',
-        'support/debug',
-        'support/diagnose-incident',
-      ]) {
-        assert.ok(useCases.includes(name), name);
-      }
-      assert.ok(useCases.every((name) => !name.startsWith('workaround/')));
+      // The use case is the user's to pick, never a choice of the model's.
+      assert.ok(!JSON.stringify(findTool?.inputSchema).includes('usecase'));
     } finally {
       await served.close();
     }
@@ -271,12 +245,12 @@ describe('FindGuide, ReadGuide and FindTool', () => {
   it('answer as ListResources and ReadResource do on the same pages', async () => {
     const served = await connect(fullToolSet);
     try {
-      const found = await call(served.client, 'FindGuide', { query: 'impact' });
+      const found = await call(served.client, 'FindGuide', { query: 'job' });
       assert.equal(found.isError, false, found.text);
       const matches = listOf(found.json, 'matches');
       assert.ok(matches.length > 0, found.text);
       const listed = await call(served.client, 'ListResources', {
-        query: 'impact',
+        query: 'job',
       });
       const resources = listOf(listed.json, 'resources');
       for (const match of matches) {
@@ -288,7 +262,7 @@ describe('FindGuide, ReadGuide and FindTool', () => {
           stringOf(entry, 'description'),
         );
       }
-      const uri = 'mcp-abap://guide/usecase/analytics/understand-development';
+      const uri = 'mcp-abap://guide/workaround/logs';
       const page = await call(served.client, 'ReadGuide', { uri });
       const resource = await call(served.client, 'ReadResource', { uri });
       assert.equal(
@@ -338,12 +312,41 @@ describe('FindGuide, ReadGuide and FindTool', () => {
       const classReads = await names({ action: 'read', object: 'class' });
       assert.ok(classReads.includes('GetClass'), classReads.join(' '));
       assert.equal(classReads.includes('GetProgram'), false);
-      const debug = await names({ usecase: 'support/debug' });
-      assert.ok(debug.includes('DebugSetBreakpoints'), debug.join(' '));
       const words = await names({ query: 'where used' });
       assert.ok(words.includes('GetWhereUsed'), words.join(' '));
     } finally {
       await served.close();
+    }
+  });
+
+  it('FindTool finds tools by the words of a task where no tool has them, and only there', async () => {
+    for (const [set, search] of [
+      [fullToolSet, 'SearchSource'],
+      [compactSet, 'HandlerSystem'],
+    ] as const) {
+      const served = await connect(set);
+      try {
+        const names = async (args: Record<string, unknown>) =>
+          listOf(
+            (await call(served.client, 'FindTool', args)).json,
+            'matches',
+          ).map((match) => stringOf(match, 'name'));
+        const rule = await names({ query: 'business rule' });
+        assert.ok(rule.includes(search), rule.join(' '));
+        // The facets narrow a task's tools too.
+        const changing = await names({
+          query: 'business rule',
+          action: 'create',
+        });
+        assert.deepEqual(changing, []);
+        // `dump` is in tools' own words: no other tool of its task comes.
+        const dump = await names({ query: 'dump' });
+        assert.ok(dump.length > 0);
+        assert.ok(!dump.includes(search), dump.join(' '));
+        assert.deepEqual(await names({ query: 'no-such-word' }), []);
+      } finally {
+        await served.close();
+      }
     }
   });
 
@@ -426,11 +429,13 @@ describe('FindGuide, ReadGuide and FindTool', () => {
       await found(['PROGRAM', 'INCLUDE', 'CLASS'], 'enhancements'),
       bindings,
     );
-    assert.equal(await found(hosts, 'enhancements'), undefined);
+    // No host's bindings: a task that speaks of enhancements still names the
+    // tool, with no mode it does not serve.
+    assert.equal(await found(hosts, 'enhancements'), 'no route');
     for (const query of ['ENHO', 'BAdI']) {
       assert.equal(await found([], query), 'no route', query);
-      assert.equal(await found(named, query), undefined, query);
     }
+    assert.equal(await found(named, 'ENHO'), undefined);
   });
 
   it('FindTool finds the enhancement reads by their object on both sets, each also by the objects an enhancement lies in', async () => {

@@ -1,7 +1,7 @@
 /**
  * What a client gets at initialize from a server serving the guides and the
  * library (owner, 2026-12-13): the instructions carry the entry guidance —
- * the finding steps, the two analytics use cases, the chain pattern — and
+ * the finding steps, the catalog of the analytics scripts, the chain pattern — and
  * the server's description names where its guidance starts.
  *
  * Runs in the unit suite: a real server over the SDK's in-memory transport.
@@ -60,13 +60,12 @@ async function initialized(denied: readonly string[] = []): Promise<{
 }
 
 describe('initialize', () => {
-  it('the instructions hold the finding steps, the two use cases and the chain pattern', async () => {
+  it('the instructions hold the finding steps and the chain pattern', async () => {
     const { instructions } = await initialized();
     for (const piece of [
-      'mcp-abap://guide/usecase/analytics/understand-development',
-      'mcp-abap://guide/usecase/analytics/change-impact',
+      'FindGuide',
       'query',
-      'the tool hints it links',
+      'a tool hint says how one object class is built',
       'mcp-abap://guide/tool-search',
       'mcp-abap://library/<group>',
       'one script of your own',
@@ -75,22 +74,12 @@ describe('initialize', () => {
     }
   });
 
-  it('the entry step comes before every other guidance line and names the use cases and the analytics catalog', async () => {
+  it('the first guidance line names the analytics catalog; none names a page of a use case', async () => {
     const { instructions } = await initialized();
     const lines = instructions.split('\n');
-    const entry = lines.findIndex((line) =>
-      line.startsWith('Start here, before any other tool call:'),
-    );
-    assert.ok(entry >= 0, instructions);
-    const guidance = lines.findIndex((line) => line.includes('mcp-abap://'));
-    assert.equal(entry, guidance, instructions);
-    for (const piece of [
-      'mcp-abap://guide/usecase/analytics/understand-development',
-      'mcp-abap://guide/usecase/analytics/change-impact',
-      'mcp-abap://library/analytics',
-    ]) {
-      assert.ok(lines[entry]?.includes(piece), `${piece}\n${lines[entry]}`);
-    }
+    const guidance = lines.find((line) => line.includes('mcp-abap://'));
+    assert.ok(guidance?.includes('mcp-abap://library/analytics'), instructions);
+    assert.ok(!instructions.includes('usecase'), instructions);
     // The library names the analysis chain and its catalog.
     const chain = lines.find((line) => line.includes('corpus.js'));
     assert.ok(chain !== undefined, instructions);
@@ -112,12 +101,7 @@ describe('initialize', () => {
         `${piece}\n${instructions}`,
       );
     }
-    assert.ok(
-      instructions.includes(
-        'mcp-abap://guide/usecase/analytics/understand-development',
-      ),
-      instructions,
-    );
+    assert.ok(instructions.includes('mcp-abap://guide/index'), instructions);
   });
 
   it('the server describes itself and where its guidance starts', async () => {

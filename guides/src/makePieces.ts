@@ -1,6 +1,6 @@
 /**
- * The guides' pieces, made from their sources: the pages (`formerPages.ts`,
- * `workarounds.ts`), the hints (`groups.ts`, `coreGroups.ts`,
+ * The guides' pieces, made from their sources: the pages (`workarounds.ts`,
+ * `scriptPages.ts`), the use cases (`useCases/`), the hints (`groups.ts`, `coreGroups.ts`,
  * `compactGroups.ts`), the advice, the examples, the prompt rows and the
  * client hints. What `npm run pieces:generate` writes into
  * `guidePieces.ts`, and `guidePieces.test.ts` compares it with. No server
@@ -18,23 +18,14 @@ import {
 } from './compactExamples.js';
 import { COMPACT_GROUP_TOOLS } from './compactGroups.js';
 import { CORE_GROUP_TOOLS } from './coreGroups.js';
-import { USE_CASE_GROUPS, USE_CASE_INDEXES, USE_CASES } from './formerPages.js';
 import { TOOL_GROUPS, TOOL_HINTS, type ToolGroup } from './groups.js';
-import {
-  GUIDE_PREFIX,
-  libraryUri,
-  needOf,
-  needsOf,
-  scriptNeed,
-  toolNeed,
-} from './needs.js';
+import { libraryUri, needOf, needsOf, scriptNeed, toolNeed } from './needs.js';
 import type { Link, Page, SetText, Step } from './pages.js';
 import type {
   AdvicePiece,
   ArgumentPiece,
   ClientPiece,
   ExamplePiece,
-  GroupPiece,
   GuidePieces,
   HintEntry,
   HintPiece,
@@ -45,6 +36,7 @@ import type {
   ScriptPromptPiece,
   StepPiece,
   ToolPiece,
+  UseCasePiece,
 } from './pieces.js';
 import {
   CODE_RUNS,
@@ -55,12 +47,14 @@ import {
   SCRIPT_PROMPTS,
 } from './promptRows.js';
 import { SCRIPT_EXAMPLES } from './scriptExamples.js';
+import { SCRIPT_PAGES } from './scriptPages.js';
 import {
   actionsOf,
   OBJECT_TYPES,
   objectsOf,
   SYSTEM_ACTIONS,
 } from './toolFacets.js';
+import { SHIPPED_USE_CASES } from './useCases/index.js';
 import { WORKAROUNDS } from './workarounds.js';
 
 /** The words of `text` on `set`. */
@@ -132,23 +126,6 @@ export function stepPiece(
   };
 }
 
-/** Every tool `links` name on `set`, with the caller a link checks it for. */
-function toolsOf(
-  links: readonly Link[],
-  set: ProviderSetKind,
-  caller?: 'model' | 'script',
-): PagePiece['tools'] {
-  return links.flatMap((link): PagePiece['tools'] => {
-    if ('anyOf' in link) return toolsOf(link.anyOf, set, caller);
-    if ('on' in link) return toolsOf([link.link], set, caller);
-    if ('caller' in link) return toolsOf([link.link], set, link.caller);
-    const need = 'tool' in link ? toolNeed(link.tool, set) : undefined;
-    return need === undefined
-      ? []
-      : [{ need, ...(caller === undefined ? {} : { caller }) }];
-  });
-}
-
 /** `page` on `set`; `undefined` where the set can never serve it. */
 export function pagePiece(
   page: Page,
@@ -156,82 +133,44 @@ export function pagePiece(
 ): PagePiece | undefined {
   const requires = needsOf(page.requires, set);
   if (requires === undefined) return undefined;
-  const tools = new Map(
-    toolsOf(
-      [
-        ...page.requires,
-        ...page.steps.flatMap((step) => [
-          ...(step.needs ?? []),
-          ...(step.unless ?? []),
-          ...(step.see ?? []),
-        ]),
-      ],
-      set,
-    ).map((each) => [JSON.stringify(each), each]),
-  );
   return {
     title: page.title,
     requires,
     steps: page.steps.flatMap((step) => stepPiece(step, set) ?? []),
     ...(page.answer === undefined ? {} : { answer: setText(page.answer, set) }),
-    tools: [...tools.values()],
   };
 }
 
-/** The use cases, then the workarounds, on `set`. */
+/** The workarounds on `set`. */
 function pagesOf(set: ProviderSetKind): ListedPage[] {
-  const listed = (
-    page: Page,
-    about: Pick<ListedPage, 'name' | 'description' | 'group'>,
-  ): ListedPage[] => {
-    const piece = pagePiece(page, set);
-    return piece === undefined ? [] : [{ ...about, ...piece }];
-  };
-  return [
-    ...USE_CASE_GROUPS.flatMap((group) =>
-      USE_CASES.filter((each) => each.group === group).flatMap((each) =>
-        listed(each, {
-          name: `usecase/${group}/${each.name}`,
-          group,
-          description: `Use case (${group}): ${each.summary}`,
-        }),
-      ),
-    ),
-    ...WORKAROUNDS.flatMap((each) =>
-      listed(each, {
-        name: `workaround/${each.name}`,
-        description: `Workaround: ${each.summary}`,
-      }),
-    ),
-  ];
+  return WORKAROUNDS.flatMap((each): ListedPage[] => {
+    const piece = pagePiece(each, set);
+    return piece === undefined
+      ? []
+      : [
+          {
+            name: `workaround/${each.name}`,
+            description: `Workaround: ${each.summary}`,
+            ...piece,
+          },
+        ];
+  });
 }
 
-/** The index page of each group of use cases: a line for each page `set` can serve. */
-function groupPieces(set: ProviderSetKind): GroupPiece[] {
-  return USE_CASE_GROUPS.map((group) => {
-    const { title, summary } = USE_CASE_INDEXES[group];
+/** The use cases in `set`'s words, with the tools of its calls. */
+function useCasePieces(set: ProviderSetKind): UseCasePiece[] {
+  return SHIPPED_USE_CASES.map((useCase) => {
+    const { group, name, title, task, also, oneOf, onlyWith } = useCase;
+    const more = also?.[set];
     return {
-      name: `usecase/${group}`,
+      name: `${group}-${name}`,
+      profile: group,
       title,
-      description: `Index of the use cases (${group}): one line each.`,
-      group,
-      head: [
-        `# ${title}`,
-        '',
-        summary,
-        '',
-        'Read the page nearest your task and follow its steps: they name the tools each one takes.',
-        '',
-      ].join('\n'),
-      lines: USE_CASES.filter(
-        (page) => page.group === group && pagePiece(page, set) !== undefined,
-      ).map((page) => {
-        const name = `usecase/${group}/${page.name}`;
-        return {
-          page: name,
-          text: `- \`${GUIDE_PREFIX}${name}\` — ${page.title}: ${page.summary}`,
-        };
-      }),
+      task: more === undefined ? task : `${task} ${more}`,
+      arguments: useCase.arguments.map((each) => ({ ...each })),
+      ...(oneOf === undefined ? {} : { oneOf }),
+      tools: [...new Set(useCase[set].map((call) => call.tool))],
+      ...(onlyWith === undefined ? {} : { onlyWith: onlyWith[set] }),
     };
   });
 }
@@ -363,25 +302,10 @@ export function toolPiece(name: string, set: ProviderSetKind): ToolPiece {
   };
 }
 
-/** The page `row` points at, and its name under the guides' prefix. */
-function pageOf(
-  row: PromptRow,
-): { readonly page: Page; readonly name: string } | undefined {
-  const page =
-    row.group === 'workaround'
-      ? WORKAROUNDS.find((each) => each.name === row.page)
-      : USE_CASES.find(
-          (each) => each.group === row.group && each.name === row.page,
-        );
-  return page === undefined
-    ? undefined
-    : {
-        page,
-        name:
-          row.group === 'workaround'
-            ? `workaround/${row.page}`
-            : `usecase/${row.group}/${row.page}`,
-      };
+/** What `row` says of its task. */
+function pageOf(row: PromptRow): Page | undefined {
+  const pages = row.group === 'workaround' ? WORKAROUNDS : SCRIPT_PAGES;
+  return pages.find((each) => each.name === row.page);
 }
 
 /** The line that says how `row`'s prompt takes its page. */
@@ -398,10 +322,12 @@ function routeLine(row: PromptRow): string {
 /** The catalog's rows on `set`'s names. */
 function promptPieces(set: ProviderSetKind): PromptPiece[] {
   return PROMPT_ROWS.flatMap((row): PromptPiece[] => {
-    const pointed = pageOf(row);
+    const page = pageOf(row);
+    const piece = page === undefined ? undefined : pagePiece(page, set);
     const requires = needsOf(row.requires ?? [], set);
-    if (pointed === undefined || requires === undefined) return [];
-    const { page, name } = pointed;
+    if (page === undefined || piece === undefined || requires === undefined) {
+      return [];
+    }
     const after = (row.after ?? []).flatMap(
       (step) => stepPiece(step, set) ?? [],
     );
@@ -414,20 +340,10 @@ function promptPieces(set: ProviderSetKind): PromptPiece[] {
         sets: row.sets.filter(
           (each) => (each === 'compact') === (set === 'compact'),
         ),
-        page: name,
+        page: piece,
         requires,
         ...(row.script === undefined ? {} : { script: libraryUri(row.script) }),
-        arguments: row.arguments.flatMap((argument): ArgumentPiece[] => {
-          const { needs: links, ...words } = argument;
-          const needs = needsOf(links ?? [], set);
-          return needs === undefined
-            ? []
-            : [{ ...words, ...(needs.length === 0 ? {} : { needs }) }];
-        }),
-        ...(row.oneOf === undefined ? {} : { oneOf: row.oneOf }),
-        ...(row.readingClient === undefined
-          ? {}
-          : { readingClient: row.readingClient }),
+        arguments: row.arguments,
         ...(row.ownScripts === undefined ? {} : { ownScripts: row.ownScripts }),
         ...(after.length === 0 ? {} : { after }),
       },
@@ -458,7 +374,7 @@ export function makeGuidePieces(set: ProviderSetKind): GuidePieces {
   return {
     hints: TOOL_GROUPS.map((group) => hintPiece(group, set)),
     pages: pagesOf(set),
-    groups: groupPieces(set),
+    useCases: useCasePieces(set),
     tools: Object.fromEntries(
       [...names].map((name) => [name, toolPiece(name, set)]),
     ),

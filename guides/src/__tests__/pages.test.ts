@@ -1,10 +1,10 @@
 /**
- * The use cases, the workaround guides and the index (spec §7) as a server
- * serves them, with and without the script library beside the guides: a
- * page links only to what this server serves — tool hints, workarounds,
- * other use cases, library scripts and their catalogs — and a page whose
- * required links are gone is neither listed nor read. The index lists
- * every layer's served entries, each under its layer, and nothing else.
+ * The workaround guides and the index (spec §7) as a server serves them,
+ * with and without the script library beside the guides: a page links only
+ * to what this server serves — tool hints, workarounds, library scripts and
+ * their catalogs — and a page whose required links are gone is neither
+ * listed nor read. The index lists every layer's served entries, each under
+ * its layer, and nothing else; no page or index of a use case is left.
  *
  * Runs in the unit suite: nothing leaves the process.
  */
@@ -19,14 +19,7 @@ import { scriptLibraryProvider } from '../../../script-library/src/provider';
 import { SHIPPED_USE_TEXTS } from '../../../script-library/src/shipped';
 import { tinyToolSet } from '../../../src/__tests__/helpers/tinySets';
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
-import {
-  GUIDE_PREFIX,
-  guidesProvider,
-  type Link,
-  USE_CASE_GROUPS,
-  USE_CASES,
-  WORKAROUNDS,
-} from '../index';
+import { GUIDE_PREFIX, guidesProvider, type Link, WORKAROUNDS } from '../index';
 import { DISPATCH_FIELDS } from '../render';
 import { enumOf } from './sourcePages';
 import { compactSet, type Served, TOOL_SETS, viewOf } from './views';
@@ -39,7 +32,6 @@ const library = scriptLibraryProvider();
 const withLibrary = guidesProvider({ library });
 const alone = guidesProvider();
 
-const useCaseUri = (path: string): string => `${GUIDE_PREFIX}usecase/${path}`;
 const workaroundUri = (name: string): string =>
   `${GUIDE_PREFIX}workaround/${name}`;
 
@@ -96,7 +88,7 @@ const CONFIGS: readonly Served[] = [
   { denied: ['GetSqlQuery', 'GetTableContents', 'HandlerGetData'] },
 ];
 
-describe('a use case or workaround links only to what the server serves', () => {
+describe('a guide links only to what the server serves', () => {
   it('on every set kind, with and without the library, under several access lists', async () => {
     let checked = 0;
     for (const [kind, set] of Object.entries(TOOL_SETS)) {
@@ -122,50 +114,50 @@ describe('a use case or workaround links only to what the server serves', () => 
     assert.ok(checked > 0);
   });
 
-  it('names a library script and its catalog only where the library serves it', async () => {
-    const view = await viewOf(fullToolSet);
-    const uri = useCaseUri('analytics/understand-development');
-    const shown = textOf(withLibrary, view, uri);
-    assert.ok(
-      shown.includes('`mcp-abap://library/analytics/corpus.js`'),
-      shown,
-    );
-    assert.ok(shown.includes('`mcp-abap://library/analytics`'), shown);
-    const without = textOf(alone, view, uri);
-    assert.equal(without.includes('mcp-abap://library'), false, without);
-  });
-
   it('drops a step whose tool is denied, and names no denied tool', async () => {
-    const uri = useCaseUri('development/run-code');
+    const uri = workaroundUri('version-history');
     const open = textOf(withLibrary, await viewOf(fullToolSet), uri);
-    assert.ok(open.includes('`RuntimeRunClass`'), open);
+    assert.ok(open.includes('`GetObjectVersions`'), open);
     const text = textOf(
       withLibrary,
-      await viewOf(fullToolSet, { denied: ['RuntimeRunClass'] }),
+      await viewOf(fullToolSet, { denied: ['GetObjectVersions'] }),
       uri,
     );
-    assert.equal(text.includes('RuntimeRunClass'), false, text);
+    assert.equal(text.includes('`GetObjectVersions`'), false, text);
+  });
+
+  it('no page and no index of a use case is listed, found, read or linked', async () => {
+    const gone = `${GUIDE_PREFIX}usecase`;
+    for (const [kind, set] of Object.entries(TOOL_SETS)) {
+      const view = await viewOf(set);
+      for (const provider of [withLibrary, alone]) {
+        const entries = provider.list(view);
+        for (const { uri } of [
+          ...entries,
+          ...(provider.guidePages?.(view) ?? []),
+        ]) {
+          assert.ok(!uri.startsWith(gone), `${kind} ${uri}`);
+        }
+        for (const { uri } of entries) {
+          const text = textOf(provider, view, uri);
+          assert.ok(!text.includes(gone), `${kind} ${uri}\n${text}`);
+        }
+        for (const path of [
+          'analytics',
+          'development',
+          'support',
+          'analytics/understand-development',
+          'development/change-activate',
+          'support/script-generation',
+        ]) {
+          assert.equal(provider.read(`${gone}/${path}`, view), undefined, path);
+        }
+      }
+    }
   });
 });
 
 describe('a page whose requirements are gone', () => {
-  it('is neither listed nor read: the debug use case without the debugger', async () => {
-    const view = await viewOf(fullToolSet, {
-      denied: [
-        'DebugSetBreakpoints',
-        'DebugStartListener',
-        'DebugTakeOverListener',
-        'DebugWait',
-      ],
-    });
-    const uri = useCaseUri('support/debug');
-    assert.equal(
-      withLibrary.list(view).some((entry) => entry.uri === uri),
-      false,
-    );
-    assert.equal(withLibrary.read(uri, view), undefined);
-  });
-
   it('the helper class names its worked example, the library script, where the library serves it', async () => {
     for (const set of [fullToolSet, compactSet]) {
       const view = await viewOf(set);
@@ -220,52 +212,6 @@ describe('a page whose requirements are gone', () => {
         const text = textOf(provider, compact, hint);
         assert.ok(text.includes(line), text);
         assert.equal(text.includes(`read by \`${script}\``), named, text);
-      }
-    }
-  });
-
-  it('the task pages say what the bindings of a class leave out, and send no model on the cloud to a plug-in’s source', async () => {
-    const script = 'mcp-abap://library/workaround/read-class-enhancement.js';
-    const page = `${GUIDE_PREFIX}workaround/class-enhancement`;
-    for (const name of ['understand-development', 'change-impact']) {
-      const uri = useCaseUri(`analytics/${name}`);
-      for (const set of [fullToolSet, compactSet]) {
-        const onprem = textOf(withLibrary, await viewOf(set), uri);
-        const cloud = textOf(
-          withLibrary,
-          await viewOf(set, { systemType: 'cloud' }),
-          uri,
-        );
-        for (const text of [onprem, cloud]) {
-          assert.ok(text.includes('do not list its class enhancements'), text);
-          assert.ok(text.includes('give `include_nested`'), text);
-          assert.ok(text.includes('`L<group>U<number>`'), text);
-          assert.equal(
-            text.includes(
-              '`object_type`: `program`, `include`, `class` or `function_group`',
-            ),
-            set === fullToolSet,
-            text,
-          );
-        }
-        assert.ok(onprem.includes(`\`${script}\``), onprem);
-        assert.ok(onprem.includes(`\`${page}\``), onprem);
-        const source =
-          set === fullToolSet
-            ? '`GetEnhancementImpl`'
-            : '`ENHANCEMENT_IMPLEMENTATION`';
-        assert.ok(onprem.includes(source), onprem);
-        // The version list names the includes of a class enhancement: on both
-        // sets, by the set's own tool, on premise alone.
-        const versions =
-          set === fullToolSet
-            ? '`GetObjectVersions`'
-            : '`HandlerVersionHistory`';
-        const step = 'The version list of a class enhancement';
-        const line = onprem.split('\n').find((each) => each.includes(step));
-        assert.ok(line?.includes(versions), onprem);
-        assert.equal(cloud.includes(step), false, cloud);
-        assert.equal(cloud.includes(source), false, cloud);
       }
     }
   });
@@ -339,13 +285,13 @@ describe('a page whose requirements are gone', () => {
   });
 });
 
-describe('the use cases and workarounds', () => {
+describe('the workarounds', () => {
   it('name only tools and values a set of their kind serves', async () => {
     const core = await viewOf(fullToolSet);
     const compact = await viewOf(compactSet);
     const has = (view: ProviderView, name: string) =>
       view.modelTools.has(name) || view.scriptTools.has(name);
-    const links: Link[] = [...USE_CASES, ...WORKAROUNDS].flatMap((page) => [
+    const links: Link[] = WORKAROUNDS.flatMap((page) => [
       ...page.requires,
       ...page.steps.flatMap((step) => [
         ...(step.needs ?? []),
@@ -380,12 +326,6 @@ describe('the use cases and workarounds', () => {
   it('are all served on a full core and a full compact server', async () => {
     for (const view of [await viewOf(fullToolSet), await viewOf(compactSet)]) {
       const uris = withLibrary.list(view).map((entry) => entry.uri);
-      for (const useCase of USE_CASES) {
-        assert.ok(
-          uris.includes(useCaseUri(`${useCase.group}/${useCase.name}`)),
-          `${useCase.group}/${useCase.name}`,
-        );
-      }
       for (const workaround of WORKAROUNDS) {
         assert.ok(
           uris.includes(workaroundUri(workaround.name)),
@@ -395,18 +335,11 @@ describe('the use cases and workarounds', () => {
     }
   });
 
-  it("group the use cases like the library: analytics, development, support; the library adds workaround, the workaround guides' scripts", () => {
-    assert.deepEqual(
-      [...USE_CASE_GROUPS],
-      ['analytics', 'development', 'support'],
-    );
+  it('their scripts are a group of the library beside the three of its tasks', () => {
     assert.deepEqual(
       SHIPPED_USE_TEXTS.map((use) => use.group),
-      [...USE_CASE_GROUPS, 'workaround'],
+      ['analytics', 'development', 'support', 'workaround'],
     );
-    for (const useCase of USE_CASES) {
-      assert.ok(USE_CASE_GROUPS.includes(useCase.group), useCase.name);
-    }
   });
 });
 
@@ -455,27 +388,14 @@ describe('the index', () => {
         for (const row of rows) {
           const layer = row.uri.startsWith(`${GUIDE_PREFIX}tools/`)
             ? 'Tool hints'
-            : row.uri.startsWith(`${GUIDE_PREFIX}usecase/`)
-              ? 'Use cases'
-              : row.uri.startsWith(`${GUIDE_PREFIX}workaround/`)
-                ? 'Workarounds'
-                : row.uri.startsWith('mcp-abap://library/')
-                  ? 'Script library'
-                  : 'Start here';
+            : row.uri.startsWith(`${GUIDE_PREFIX}workaround/`)
+              ? 'Workarounds'
+              : row.uri.startsWith('mcp-abap://library/')
+                ? 'Script library'
+                : 'Start here';
           assert.ok(row.layer.startsWith(layer), `${row.uri}: ${row.layer}`);
         }
       }
-    }
-  });
-
-  it('groups the use cases by their library group', async () => {
-    const text = textOf(
-      withLibrary,
-      await viewOf(fullToolSet),
-      `${GUIDE_PREFIX}index`,
-    );
-    for (const group of USE_CASE_GROUPS) {
-      assert.ok(text.includes(`### ${group}\n`), group);
     }
   });
 });
@@ -493,12 +413,7 @@ describe('a page tells the model to call no tool it lacks', () => {
       );
       assert.ok(scriptOnly.length > 0, kind);
       for (const entry of withLibrary.list(view)) {
-        if (
-          !entry.uri.includes('/usecase/') &&
-          !entry.uri.includes('/workaround/')
-        ) {
-          continue;
-        }
+        if (!entry.uri.includes('/workaround/')) continue;
         for (const line of textOf(withLibrary, view, entry.uri).split('\n')) {
           const step = line.split(' — ')[0] ?? '';
           const named = line.split('`').filter((_, at) => at % 2 === 1);
@@ -515,61 +430,25 @@ describe('a page tells the model to call no tool it lacks', () => {
     assert.ok(scriptCalls > 0);
   });
 
-  it('the five analytics follow-ups are such calls on tiny', async () => {
-    const view = await viewOf(tinyToolSet);
-    for (const [name, tool, start] of [
-      [
-        'change-impact',
-        'ListTransports',
-        'For an impact assessment, check the open transports',
-      ],
-      ['change-impact', 'SearchSource', 'For a list-only request, search'],
-      [
-        'change-impact',
-        'GetWhereUsed',
-        'For a list-only request, use the where-used list',
-      ],
-      ['understand-development', 'GetTextElements', 'selection texts'],
-      ['understand-development', 'GetDdicFields', 'field list'],
-    ] as const) {
-      const text = textOf(withLibrary, view, useCaseUri(`analytics/${name}`));
-      const line = text.split('\n').find((each) => each.includes(start)) ?? '';
-      assert.ok(line.includes(CALL), `${name}: ${line}`);
-      // A step names the tool it takes (owner, 2026-12-16).
-      assert.ok(line.includes(`\`${tool}\``), line);
-    }
-  });
-
-  it('core and compact keep the model’s steps; a tool only a script may call turns the step into a script call; one neither may call leaves it out', async () => {
+  it('a full server keeps the model’s steps; a tool only a script may call turns the step into a script call; one neither may call leaves it out', async () => {
+    const STEP = 'Use the version tools for the history ADT serves.';
+    const uri = workaroundUri('version-history');
     for (const set of [fullToolSet, compactSet]) {
-      const text = textOf(
-        withLibrary,
-        await viewOf(set),
-        useCaseUri('analytics/change-impact'),
-      );
+      const text = textOf(withLibrary, await viewOf(set), uri);
       assert.equal(text.includes(CALL), false, text);
     }
-    const uri = useCaseUri('analytics/change-impact');
+    const tools = ['GetObjectVersions', 'GetObjectVersionSource'];
     const only = textOf(
       withLibrary,
-      await viewOf(fullToolSet, { scriptOnly: ['ListTransports'] }),
+      await viewOf(fullToolSet, { scriptOnly: tools }),
       uri,
     );
-    assert.ok(
-      only.includes(
-        `${CALL}For an impact assessment, check the open transports`,
-      ),
-      only,
-    );
+    assert.ok(only.includes(`${CALL}${STEP}`), only);
     const none = textOf(
       withLibrary,
-      await viewOf(fullToolSet, { denied: ['ListTransports'] }),
+      await viewOf(fullToolSet, { denied: tools }),
       uri,
     );
-    assert.equal(
-      none.includes('For an impact assessment, check the open transports'),
-      false,
-      none,
-    );
+    assert.equal(none.includes(STEP), false, none);
   });
 });

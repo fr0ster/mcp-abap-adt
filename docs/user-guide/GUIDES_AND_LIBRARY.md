@@ -41,23 +41,22 @@ A provider's resources are never written or discarded: `DiscardResource` of one 
 ## The guides
 
 The guides come from `@mcp-abap-adt/guides` ([its README](../../guides/README.md)). They are grouped
-in layers, and no layer repeats another: a use case names the tools of its steps and links the tool
-hints and workarounds it builds on instead of saying what they say.
+in layers, and no layer repeats another. The tasks themselves — explain a development, write code, analyze a dump — are no
+guides: each is a [prompt](#the-prompt-catalog) you pick, and the tools it needs are its profile's.
 
 | URI | What it holds |
 |---|---|
-| `mcp-abap://guide/index` | Every layer's served guides, one line each, under its layer; the use cases under their group; and the script library's catalogs. |
+| `mcp-abap://guide/index` | Every layer's served guides, one line each, under its layer, and the script library's catalogs. |
 | `mcp-abap://guide/scripts` | How to work here: scripts first, one per step, data through resources. |
 | `mcp-abap://guide/tool-search` | Each allowed tool's search keywords and semantic text. |
 | `mcp-abap://guide/clients/<name>` | Client hints for `codex`, `claude-code` and `antigravity`. Every client can read each page. See [Client hints](CLIENT_CONFIGURATION.md#client-hints). |
 | `mcp-abap://guide/tools/<group>` | A tool hint, one per object class, the same groups on every binary: `class-interface`, `program-include`, `function`, `cds`, `ddic`, `rap`, `package`, `transport`, `search`, `debugger`, `runtime-trace`, `scripts-resources`. |
-| `mcp-abap://guide/usecase/<group>/<name>` | The twelve task pages listed below and the `support/script-generation` guide for writing a script of your own. |
 | `mcp-abap://guide/workaround/<name>` | A workaround for what no tool does but a script can: `helper-class`, `run-sequence`, `customizing`, `logs`, `texts`, `field-catalog`, `transport-keys`, `version-history`, `class-enhancement`. |
 
 - **A tool hint** is a short handwritten text on the method for that object class — how it is
   built, that its structure is known before it is read, that what must be understood is read whole
   and a single unit where the question is about that unit, what to activate together, the usual
-  pitfalls; it gives no order of calls, and which tool a step takes is the use case's — followed
+  pitfalls; it gives no order of calls — followed
   by the tools this server allows for it, computed when the hint is read. On core a tool
   with something to add comes with its advice line (what it answers and how large, its pitfalls),
   and a tool with nothing to add is named alone in the closing "Also in this group" line; a tool
@@ -69,16 +68,6 @@ hints and workarounds it builds on instead of saying what they say.
   the first whose route the registered schema still offers. A tool or route with none shows no
   example. `HandlerGetPartial` also shows its reads of one unit by name and its lists of names
   (`- By name:`, its `read` and `list` values), each where the registered schema offers it.
-- **A use case** is ready advice for a typical task: which library script to start with and how to
-  compose scripts, what to read next with which tools, and how to shape the answer. It names a
-  library script by its URI, and the catalog that holds its args, only where the library serves it.
-  `understand-development` is written in general terms, for any program. The use cases that read source
-  name the granular reads: the lists first to learn the names and lines (`ListClassMethods`,
-  `ListProgramEvents`, `ListProgramForms`; compact `HandlerGetPartial` `list`), then one unit by its
-  name (`GetMethodBody`, `GetEventBody`, `GetFormBody`, `GetFunctionModuleBody`, …; compact `read`), a
-  large unit in a range of the include lines its list gives, a unit no list names by its address
-  (`GetSourcePart`), a place no unit names by a search inside the object, and the whole read where a
-  step needs the whole object.
 - **A workaround** covers what ADT offers no tool for: a helper class that calls standard function
   modules — code no tool runs (a function module, a report with selection values), a sequence of
   runs that must share state, customizing values standard logic computes, application log messages
@@ -115,12 +104,12 @@ hints and workarounds it builds on instead of saying what they say.
 The guides follow the access configuration: a denied tool is neither listed nor described (the
 fixed words of a guide name a tool only where the caller has it), a compact hint shows only the
 values the tool's registered schema still offers (its `enum`, or its `const` where one is left), a
-use case or workaround leaves out whole a step whose tool, value, hint or workaround is not served
+workaround leaves out whole a step whose tool, value, hint or workaround is not served
 and links only to what is, a page whose purpose is not served is not listed, and a guide with
 nothing left is neither listed nor read ([Access restrictions](ACCESS_RESTRICTIONS.md#guides)). The server's
-instructions add the guides' lines, the entry step first: before any other tool call, read the
-task's use case (`understand-development`, `change-impact`, the others in the index) and, where the library
-is served, the analytics catalog — then where the index is, with its layers, and that the `scripts`
+instructions name the profile in use and what it is for, then add the guides' lines: know an object's
+structure before reading it; for an analysis, where the library is served, the analytics catalog first;
+where the index is, with its layers; and that the `scripts`
 guide names the way to work. The library adds the analysis chain where it holds its scripts:
 `corpus.js` from the object as its `root`, then `call-graph.js` and `dependency-graph.js` on the
 corpus index, then `excerpt.js` for the lines. Where the model is served no run tool (`RunScript`,
@@ -128,22 +117,13 @@ compact `HandlerScriptRun`: denied, outside an allow list or a profile, or no sc
 instructions name no run, no library catalog and no `scripts` guide, and the library adds no line
 (owner, 2026-12-16: never a route or a tool for something switched off).
 
-**Profiles.** Each group of tasks has one profile: `analysis` for the group `analytics`, `development` and
-`support` for the groups of their names. For example, start with `--profile analysis`. The server starts its
-instructions from the group's index page and offers the available prompts of its tasks. On core and compact the
-profile serves the tools of its tasks, plus the available guide, resource and script-run tools. Tool hints grant
+**Profiles.** The tasks come in three profiles, `analysis`, `development` and `support`: start with `--profile
+analysis`, or let the model switch with `UseProfile`. A profile serves the tools its tasks call, plus the available
+guide, resource and script-run tools. Tool hints grant
 nothing. `analysis` grants only read-only SAP tools directly. The launch's tool set and restrictions govern what a
 script can call.
 The full availability
 table and custom profile settings are in [Tool profiles](ACCESS_RESTRICTIONS.md#tool-profiles).
-
-| Group | Task pages |
-|---|---|
-| `analytics` | `understand-development`, `change-impact`, `data-and-customizing`, `authorization-analysis`, `quality-and-readiness` |
-| `development` | `change-activate`, `create-rap`, `run-code`, `prepare-transport` |
-| `support` | `debug`, `diagnose-incident`, `trace-profile` |
-
-Workarounds and `support/script-generation` are available as guides outside the twelve task pages.
 
 ## The guide tools: FindGuide, ReadGuide, FindTool
 
@@ -155,9 +135,9 @@ tool.
 
 | Tool | Input | Answer |
 |---|---|---|
-| `FindGuide` | `query` (words from the task; its description lists the served use cases and example queries), `kind` (`usecase`, `tools`, `workaround`, `library`, `scripts`, `tool`, the served ones) | `{ matches: [{ uri, kind, group, title, description }] }` — the pages `ListResources` lists for the same `query`, with the same descriptions |
+| `FindGuide` | `query` (words from the task), `kind` (`tools`, `workaround`, `library`, `scripts`, `tool`, the served ones) | `{ matches: [{ uri, kind, group, title, description }] }` — the pages `ListResources` lists for the same `query`, with the same descriptions |
 | `ReadGuide` | `uri`, an enum of the served guide pages and library catalogs | `{ uri, kind, text }` — the text `ReadResource` reads |
-| `FindTool` | `action`, `object`, `usecase` (each an enum of the values this server serves), `query` (words matched in a tool's name, keywords, purpose, advice or registered compact modes); at least one | `{ matches: [{ name, group, actions, objects, purpose, route, advice, hint_uri, call, schema_uri }] }` — `advice` the tool's advice line where its hint has one (what its description does not say: when another tool or a library script serves better) |
+| `FindTool` | `action`, `object` (each an enum of the values this server serves), `query` (words matched in a tool's name, keywords, purpose, advice or registered compact modes; where no tool has them all, in the words of the tasks the tools are called for); at least one | `{ matches: [{ name, group, actions, objects, purpose, route, advice, hint_uri, call, schema_uri }] }` — `advice` the tool's advice line where its hint has one (what its description does not say: when another tool or a library script serves better) |
 
 For a match such as `FORM_BODY` or `enable_only_types`, `route` identifies the mode
 of the tool that accepts it. The result gives that mode's hint where available.
@@ -167,13 +147,13 @@ is marked `script_only`.
 FindTool's facets come from what exists: a verb per tool family (read, search, where-used, create,
 update, delete, lock, activate, check, test, run, trace, debug, transport, …), the tool hint groups,
 and on compact the values a tool's schema offers for its group; every served tool has at least one
-action and one object. The use-case facet returns the tools a use case names.
+action and one object. A query no tool's own words answer, such as `business rule`, finds the tools of the
+tasks that speak of it.
 Repository and version history actions appear in the tool hints for search, package, program and DDIC reads. See [Compact repository reads](COMPACT_REPOSITORY_READS.md).
 
 The output schemas are listed where the server sends structured content (`--structured-content`),
 as for every tool. The guidance (the instructions, the index, the scripts guide) points to the
-guide tools where they are served: "for a multi-step task, read its use case first" is said there,
-in the server instructions and the index, not in a tool's description. The three tools keep the
+guide tools where they are served. The three tools keep the
 rules every tool's description keeps (one sentence of the function, at most 160 characters, opening
 with the verb of its action) and carry search texts in `tools/tool-search.json`, as every tool does.
 
@@ -1020,7 +1000,7 @@ other value stops the start in fixed words, `Invalid --guides: must be on, off, 
 An embedder has no option for it either: it does not register `guidesProvider()`.
 
 An embedder has no option for it: it registers `scriptLibraryProvider()` with its server, or does
-not. Registering both, it gives the guides the same library, so a use case names a library script
+not. Registering both, it gives the guides the same library, so a guide names a library script
 only where it is served:
 
 ```ts
@@ -1030,41 +1010,45 @@ const resourceProviders = [guidesProvider({ library }), library];
 
 ### The prompt catalog
 
-From the same pages the guides offer the prompt catalog (`ResourceProvider.prompts`), listed after
+The guides offer the prompt catalog (`ResourceProvider.prompts`), listed after
 lib's nine operation prompts where `--tool-prompts=on` lists them (off by default: the catalog
-alone). Prompts are listed per set, so the set is the root of the tree, not
-part of a name; under it a subgroup — **tools** (the model calls each tool itself) or **scripts**
-(the model launches one run of a library script) —, then the use case's group, then the use case.
+alone): a prompt per **use case**, which states a goal and the profile whose tools reach it; per
+workaround with **tools** the model calls itself; and the **scripts** prompts, one run of a script.
 
 ```
 operations (lib, every registration)    create, get, update, delete, activate, check,
                                         unit_test, where_used, transport
 core | compact
-├─ tools        <group>-<page>          not under the profile `tiny`
-│  ├─ analytics    understand-development, change-impact, data-and-customizing,
-│  │               authorization-analysis, quality-and-readiness
-│  ├─ development  change-activate, create-rap, run-code, prepare-transport
-│  ├─ support      debug, diagnose-incident, trace-profile
-│  └─ workaround   helper-class, run-sequence, customizing, logs, texts,
+├─ use cases    <profile>-<use case>    under every profile
+│  ├─ analysis     explain-development, examine-change, write-specification, find-business-rule,
+│  │               find-enhancements, trace-field, find-reusable-api, package-overview,
+│  │               find-authorization-checks, check-data
+│  ├─ development  write-code, build-data-model, build-service, test-code, fix-findings,
+│  │               prepare-transport, restore-version, delete-objects, use-abapgit
+│  └─ support      analyze-dump, analyze-execution, analyze-failing-request,
+│                  find-message-origin, find-missing-authorization
+├─ tools        workaround-<name>       not under the profile `tiny`
+│                  helper-class, run-sequence, customizing, logs, texts,
 │                  field-catalog, transport-keys, version-history, class-enhancement
-└─ scripts      <group>-<page>-script   under every profile
+└─ scripts      <group>-<name>-script   under every profile
    ├─ analytics    understand-development, change-impact
    │               (each its composing script), and the seven per-script prompts
    │               analytics-corpus, -impact, -development, -call-graph,
    │               -dependency-graph, -excerpt, -classes (one run of that script)
-   ├─ support      script-generation (the model's own scripts: the page's steps)
+   ├─ support      script-generation (the model's own scripts: the steps to write one)
    └─ workaround   logs, texts, field-catalog, transport-keys, version-history,
                    class-enhancement
 ```
 
-Core and compact with `--set rw --profile full`, on `onprem` with the library and a nesting depth of 1, list 37 catalog prompts
-(21 tools, 16 scripts); the profile `tiny` lists the 16 scripts prompts. The names: the group as a prefix, the
-guide page's name, `-script` for the scripts subgroup — one name across guides, library and
-prompts. The usage-list branch of `analytics/change-impact` is separate from the `where_used` operation. The seven per-script prompts
+Core and compact with `--set rw --profile full`, on `onprem` with the library and a nesting depth of 1, list 49 catalog prompts
+(24 use cases, 9 workarounds with tools, 16 scripts); the profile `tiny` lists all but the nine. A use case's prompt
+holds the goal, what you want to know or ask for, the values you give as you gave them, and the profile, in XML
+sections; where another profile is in use it asks for `UseProfile` first. `promptText` of
+`@mcp-abap-adt/lib/embeddable` renders it; an embedder's own prompts may use the same. The seven per-script prompts
 keep the name of their script. Development and support have no library script, and neither have the
-workarounds `helper-class`, `run-sequence` and `customizing`: they have a tools prompt alone.
+workarounds `helper-class`, `run-sequence` and `customizing`, which have a tools prompt alone.
 `support-script-generation-script` is a scripts prompt with no library script: the scripts are the
-model's own, so it shows the page's steps — look for a library script first, compose library
+model's own, so it shows the steps — look for a library script first, compose library
 scripts, read in parallel within `mcp.parallelCalls`, store results in resources, keep each run
 within the client's limit for one call, try a small input first — and takes `client` for lib's
 script-run paragraph: one long run as an MCP task on Claude Code, stages that each fit
@@ -1075,8 +1059,9 @@ and no library script for something the server does not serve:
 
 - **without the guides** (`--guides=off`, a plain registration, an embedder without
   `guidesProvider()`) only the operation prompts with `--tool-prompts=on`, else no prompt;
-- **on `legacy`** no prompt at all: no code runs there, so no scripts prompt, and no tool a
-  catalog prompt would take is listed;
+- **on `legacy`** no scripts and no workaround prompt: no code runs there;
+- **no tool a use case's goal needs**: its prompt is not listed (`--set ro`: none that creates, changes or
+  deletes; without the data tools: no `analysis-check-data`); without `UseProfile`, none of a profile not in use;
 - **a tool or a value denied** (or script-only, for a tools prompt): a step that needs it
   is left out, a page or a row that requires it is not listed, and a tools prompt with no step left
   to take (a served tool, tool hint or workaround) is not listed;
@@ -1084,14 +1069,14 @@ and no library script for something the server does not serve:
   is left out;
 - **the run, `ListResources` or `ReadResource` not the model's**: no scripts prompt — the model
   launches the run and reads what it stored;
-- **a nesting depth of 0**: none of the analytics use cases' scripts prompts (their composing
+- **a nesting depth of 0**: neither `analytics-understand-development-script` nor `analytics-change-impact-script` (their composing
   script runs scripts by URI); the seven per-script prompts stay;
 - **`cloud`, or no system kind stated**: no `customizing`, `logs`, `texts`, `field-catalog`,
   `transport-keys` or `version-history` prompt (function modules checked on premise only), and no
   `class-enhancement` prompt (`TRDIR` and `READ REPORT`, checked on premise only); their
   scripts carry `@kind onprem`);
 - **`--set ro`**: no workaround prompt (a helper class is written);
-- **the profile `tiny`**: no tools prompt; a page's tool step is worded as a call inside a script of the model's
+- **the profile `tiny`**: no tools prompt; a workaround's tool step is worded as a call inside a script of the model's
   own (its scripts reach the whole set, unless the access lists narrow it).
 
 `client` (claude, codex, antigravity, other) shapes only the scripts prompts' launch paragraph (on

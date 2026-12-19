@@ -44,11 +44,11 @@ describe('the guide tools on the exporter', () => {
     assert.ok(find !== undefined);
     const answer = await find.call(
       { connection: noConnection, logger: undefined },
-      { query: 'impact' },
+      { query: 'job' },
     );
     assert.equal(answer.isError === true, false, JSON.stringify(answer));
     assert.ok(
-      JSON.stringify(answer).includes('change-impact'),
+      JSON.stringify(answer).includes('workaround/logs'),
       JSON.stringify(answer),
     );
   });

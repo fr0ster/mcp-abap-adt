@@ -180,7 +180,7 @@ export {
   type ToolSetKind,
 } from './config/binaries';
 export type { ToolSetName } from './config/toolSetName';
-export type { InstructionStart } from './resources/providers';
+export type { InstructionProfile } from './resources/providers';
 export {
   type ProfileGrants,
   type ToolAccessOptions,
@@ -1214,8 +1214,8 @@ export function tinyProfileOptions(
  * (`profileTools`; `tiny` keeps its own whatever they say); the start's
  * own is always offered, so the model can switch back. Its groups and access
  * decision are those of a start with it under the same restrictions, so a
- * switch never reaches past them. `pages`: each profile's page's prompts
- * (`undefined`: all the providers offer), one-line purpose and guide page.
+ * switch never reaches past them. `listed`: each profile's prompts
+ * (`undefined`: all the providers offer) and its one-line purpose.
  */
 export function profileSwitchOf(
   toolSet: ToolSet,
@@ -1225,10 +1225,9 @@ export function profileSwitchOf(
   restrictions: AccessRestrictions,
   start: string | undefined,
   profiles: ReadonlyMap<string, ToolAccessOptions>,
-  pages: {
+  listed: {
     readonly prompts: (name: string) => ReadonlySet<string> | undefined;
     readonly purpose: (name: string) => string | undefined;
-    readonly page: (name: string) => string | undefined;
   },
 ): ToolProfileSwitch {
   const offered = new Map<string, SwitchedProfile>();
@@ -1251,19 +1250,19 @@ export function profileSwitchOf(
     );
     if (tools.size === 0 && name !== start) continue;
     offered.set(name, {
+      name,
       groups: registry.getHandlerGroups(),
       filterImplicit: (implicit) =>
         registry.filterImplicitGroups?.(implicit) ?? implicit,
       may: registry.accessMay(),
       ceiling: registry.hasModelCeiling(),
-      prompts: pages.prompts(name),
+      prompts: listed.prompts(name),
     });
   }
   return {
     names: [...offered.keys()],
     initial: start,
     profile: (name) => offered.get(name),
-    purpose: (name) => (offered.has(name) ? pages.purpose(name) : undefined),
-    page: (name) => (offered.has(name) ? pages.page(name) : undefined),
+    purpose: (name) => (offered.has(name) ? listed.purpose(name) : undefined),
   };
 }

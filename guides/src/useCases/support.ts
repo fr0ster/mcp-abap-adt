@@ -261,7 +261,11 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
     name: 'analyze-execution',
     title: 'Analyze how a program runs',
     group: 'support',
-    task: 'Find out what a program does while it runs: why its result is wrong, where a value comes from and when it changes, why it is slow, why its memory grows, or what an AMDP method does in the database. For a value, stop in the run with the debugger: breakpoints, watchpoints, the stack, the variables, steps; where the user agrees, change a variable to try another way or end the program. Where a debugger cannot be used, or time is the question, trace the run. A trace shows what was called, in which order and how long it took, with the database accesses, and no values. A class that implements if_oo_adt_classrun is run, on premise also a report, without selection values, and either is traced when asked; of other code a trace already recorded is read, or the user starts it while the debugger listens. Memory and AMDP methods are examined by a script. On compact a memory snapshot is made, and its content is read in SAP GUI or the development environment.',
+    task: 'Find out what a program does while it runs: why its result is wrong, where a value comes from and when it changes, why it is slow, why its memory grows, or what an AMDP method does in the database. For a value, stop in the run with the debugger: breakpoints, watchpoints, the stack, the variables, steps; where the user agrees, change a variable to try another way or end the program. Where a debugger cannot be used, or time is the question, trace the run. A trace shows what was called, in which order and how long it took, with the database accesses, and no values. A class that implements if_oo_adt_classrun is run, on premise also a report, without selection values, and either is traced when asked; of other code a trace already recorded is read, or the user starts it while the debugger listens. Memory and AMDP methods are examined by a script.',
+    also: {
+      compact:
+        'A memory snapshot is made, and its content is read in SAP GUI or the development environment.',
+    },
     arguments: [
       {
         name: 'purpose',
@@ -565,7 +569,11 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
     name: 'analyze-failing-request',
     title: 'Analyze a failing OData or RAP request',
     group: 'support',
-    task: 'Find out why a request to an OData service or a RAP application fails or answers wrong: what the Gateway error log and the short dumps say about it, which entity, view, behavior or method it reaches, and the line that refuses it. Go from the service binding to its definition, its views, the behavior and the class behind it; where the log and the code do not show the cause, the user sends the request again while the debugger listens for that user. No tool sends the request; only the metadata document of the service is read, for its URL. On compact the list of the Gateway errors is read, and the detail of one error is read in SAP GUI.',
+    task: 'Find out why a request to an OData service or a RAP application fails or answers wrong: what the Gateway error log and the short dumps say about it, which entity, view, behavior or method it reaches, and the line that refuses it. Go from the service binding to its definition, its views, the behavior and the class behind it; where the log and the code do not show the cause, the user sends the request again while the debugger listens for that user. No tool sends the request; only the metadata document of the service is read, for its URL.',
+    also: {
+      compact:
+        'The list of the Gateway errors is read; the detail of one error is read in SAP GUI.',
+    },
     arguments: [
       {
         name: 'service',

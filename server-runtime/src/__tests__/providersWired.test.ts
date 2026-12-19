@@ -63,7 +63,7 @@ import { launch as launchStdio } from '../stdio/launcher';
 const GUIDE_INDEX = 'mcp-abap://guide/index';
 const CATALOG = 'mcp-abap://library/analytics';
 const CORPUS = 'mcp-abap://library/analytics/corpus.js';
-const EXPLAIN = 'mcp-abap://guide/usecase/analytics/understand-development';
+const HELPER_CLASS = 'mcp-abap://guide/workaround/helper-class';
 /**
  * The run tool's refusal when the corpus script is given no args: they
  * are checked against its typed `@input` before anything starts.
@@ -357,9 +357,12 @@ for (const binary of BINARIES) {
         assert.ok(read.text.includes('@script corpus'), read.text);
 
         // The guides name the library the launcher registers beside them.
-        const useCase = await served.call('ReadResource', { uri: EXPLAIN });
-        assert.equal(useCase.isError, false, useCase.text);
-        assert.ok(useCase.text.includes(CORPUS), useCase.text);
+        const page = await served.call('ReadResource', { uri: HELPER_CLASS });
+        assert.equal(page.isError, false, page.text);
+        assert.ok(
+          page.text.includes('mcp-abap://library/workaround/'),
+          page.text,
+        );
 
         const direct = await runDirect(served, binary.run);
         assert.equal(direct.isError, true, direct.text);
@@ -400,12 +403,12 @@ for (const binary of BINARIES) {
           uris.join(' '),
         );
 
-        const useCase = await served.call('ReadResource', { uri: EXPLAIN });
-        assert.equal(useCase.isError, false, useCase.text);
+        const page = await served.call('ReadResource', { uri: HELPER_CLASS });
+        assert.equal(page.isError, false, page.text);
         assert.equal(
-          useCase.text.includes('mcp-abap://library'),
+          page.text.includes('mcp-abap://library'),
           false,
-          useCase.text,
+          page.text,
         );
 
         const read = await served.call('ReadResource', { uri: CORPUS });

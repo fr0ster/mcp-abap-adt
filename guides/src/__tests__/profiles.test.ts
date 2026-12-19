@@ -22,18 +22,14 @@ import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
 import {
   guidesProvider,
   PROMPT_ROWS,
-  profilePageUri,
   profilePromptNames,
   profilePurpose,
   SHIPPED_PROFILE_NAMES,
   shippedProfiles,
-  USE_CASE_GROUPS,
-  USE_CASES,
-  type UseCase,
-  type UseCaseGroup,
   WORKAROUNDS,
 } from '../index';
 import { servesGrant, toolName } from '../profileGrants';
+import { SHIPPED_USE_CASES } from '../useCases';
 import { SHIPPED_PROFILES } from './fixtures/shippedProfiles';
 import { hasProperty } from './sourcePages';
 import { compactReadOnlySet, compactSet, viewOf } from './views';
@@ -51,20 +47,6 @@ const SETS: ReadonlyArray<readonly [string, ToolSet]> = [
 
 /** The guide tools: the server registers them beside the set where guide providers are. */
 const GUIDE_TOOLS = ['ReadGuide', 'FindGuide', 'FindTool'];
-
-/** The profile each group's pages make. */
-const PROFILE_OF: Readonly<Record<UseCaseGroup, string>> = {
-  analytics: 'analysis',
-  development: 'development',
-  support: 'support',
-};
-
-/** The shipped use case `<group>/<name>`. */
-function useCase(id: string): UseCase {
-  const page = USE_CASES.find((each) => `${each.group}/${each.name}` === id);
-  assert.ok(page, id);
-  return page;
-}
 
 const DIRECT_SETS = [
   {
@@ -84,98 +66,15 @@ const DIRECT_SETS = [
 ];
 
 describe('use-case routes under their shipped profiles', () => {
-  it('every use-case and workaround step has a link or is marked as output or facts', () => {
-    for (const page of [...USE_CASES, ...WORKAROUNDS]) {
+  it('every workaround step has a link or is marked as facts', () => {
+    for (const page of WORKAROUNDS) {
       for (const step of page.steps) {
-        if (step.output === true || step.facts === true) continue;
+        if (step.facts === true) continue;
         assert.ok(
           (step.needs?.length ?? 0) + (step.see?.length ?? 0) > 0,
           `${page.name}: ${JSON.stringify(step.text)}`,
         );
       }
-    }
-  });
-
-  it('grants the named tool routes that close the profile gaps on core and compact', async () => {
-    const gaps = {
-      'development/create-rap': {
-        core: ['UpdateClass'],
-        compact: ['HandlerLock.CLASS', 'HandlerUpdate.CLASS'],
-      },
-      'development/run-code': {
-        core: ['RuntimeGetDumpById'],
-        compact: ['HandlerDumpView'],
-      },
-      'support/trace-profile': {
-        core: ['RuntimeGetProfilerTraceData'],
-        compact: ['HandlerProfileView'],
-      },
-      'development/prepare-transport': {
-        core: [
-          'ListTransports',
-          'GetTransport',
-          'ReadTransportObjects',
-          'CreateTransport',
-          'CreateTransportTask',
-          'AddTransportObject',
-          'MoveTransportObjects',
-          'RunScript',
-        ],
-        compact: [
-          'HandlerSystem.transports',
-          'HandlerGet.TRANSPORT',
-          'HandlerTransport.create_request',
-          'HandlerTransport.create_task',
-          'HandlerTransport.add_object',
-          'HandlerTransport.move_objects',
-          'HandlerScriptRun',
-        ],
-      },
-    };
-    for (const { set } of DIRECT_SETS) {
-      const view = await viewOf(set);
-      const profiles = shippedProfiles(view);
-      const family = view.setKind === 'compact' ? 'compact' : 'core';
-      for (const [name, routes] of Object.entries(gaps)) {
-        const profile = profiles.get(PROFILE_OF[useCase(name).group]);
-        assert.ok(profile, `${family}: ${name}`);
-        for (const grant of routes[family]) {
-          assert.ok(
-            profile.allow.includes(grant),
-            `${family} ${name}: ${grant}`,
-          );
-        }
-      }
-    }
-  });
-
-  // A compact grant stops at the object type, which the part reads grant
-  // too: the lists themselves are pinned in the page the model reads.
-  it('authorization-analysis names the unit lists on core and compact', async () => {
-    const lists = {
-      core: [
-        '`ListProgramForms`',
-        '`ListProgramEvents`',
-        '`ListClassMethods`',
-        '`GetIncludesList`',
-      ],
-      compact: [
-        '`HandlerGetPartial` `PROGRAM` list `FORMS`',
-        '`HandlerGetPartial` `PROGRAM` list `EVENTS`',
-        '`HandlerGetPartial` `CLASS` list `METHODS`',
-        '`HandlerRepository` `include_tree`',
-      ],
-    };
-    for (const { set } of DIRECT_SETS) {
-      const view = await viewOf(set);
-      const family = view.setKind === 'compact' ? 'compact' : 'core';
-      const text =
-        guidesProvider().read(
-          'mcp-abap://guide/usecase/analytics/authorization-analysis',
-          view,
-        )?.text ?? '';
-      for (const list of lists[family])
-        assert.ok(text.includes(list), `${family}: ${list}`);
     }
   });
 
@@ -279,26 +178,17 @@ describe('the shipped tool profiles', () => {
       [...SHIPPED_PROFILE_NAMES],
       ['analysis', 'development', 'support'],
     );
-    assert.deepEqual(
-      USE_CASE_GROUPS.map((group) => PROFILE_OF[group]),
-      [...SHIPPED_PROFILE_NAMES],
-    );
     for (const [, set] of SETS) {
       assert.deepEqual(
         [...shippedProfiles(await viewOf(set)).keys()],
         [...SHIPPED_PROFILE_NAMES],
       );
     }
-    for (const page of USE_CASES) {
-      const name = `${page.group}/${page.name}`;
-      assert.equal(profilePageUri(name), undefined, name);
-      assert.equal(profilePurpose(name), undefined, name);
-    }
     const profiles = shippedProfiles(await viewOf(fullToolSet));
     for (const page of WORKAROUNDS) {
       const name = `workaround/${page.name}`;
       assert.equal(profiles.has(name), false, name);
-      assert.equal(profilePageUri(name), undefined, name);
+      assert.equal(profilePurpose(name), undefined, name);
       assert.deepEqual(profilePromptNames(name), [], name);
     }
   });
@@ -455,7 +345,7 @@ describe('the shipped tool profiles', () => {
     );
   });
 
-  it('a page whose tools the set serves none of has no profile there', async () => {
+  it('a set that serves none of a profile’s tools has no profile', async () => {
     const view = await viewOf(fullToolSet, { allowed: ['ReadResource'] });
     assert.equal(shippedProfiles(view).size, 0);
   });
@@ -493,84 +383,31 @@ describe('the shipped tool profiles', () => {
     }
   });
 
-  it("a profile's prompts are its pages', both subgroups", () => {
-    assert.deepEqual(
-      [...profilePromptNames('development')],
-      [
-        'development-change-activate',
-        'development-create-rap',
-        'development-run-code',
-        'development-prepare-transport',
-      ],
-    );
-    const analysis = profilePromptNames('analysis');
-    for (const name of [
-      'analytics-understand-development',
+  it('a profile’s prompts are those of its own use cases; with the switch, of every one; and those of its scripts', () => {
+    const named = (group: string) =>
+      SHIPPED_USE_CASES.filter((each) => each.group === group).map(
+        (each) => `${each.group}-${each.name}`,
+      );
+    const all = SHIPPED_PROFILE_NAMES.flatMap(named);
+    const scripts = [
       'analytics-understand-development-script',
       'analytics-change-impact-script',
-    ]) {
-      assert.ok(analysis.includes(name), name);
+    ];
+    for (const name of SHIPPED_PROFILE_NAMES) {
+      const own = name === 'analysis' ? scripts : [];
+      assert.deepEqual([...profilePromptNames(name)], [...named(name), ...own]);
+      assert.deepEqual([...profilePromptNames(name, true)], [...all, ...own]);
     }
     assert.deepEqual([...profilePromptNames('mine')], []);
-  });
-});
-
-describe('the index page of each group', () => {
-  const PAGE = 'mcp-abap://guide/usecase/';
-  const provider = guidesProvider({ library });
-  /** The pages the index of `group` lists in `view`. */
-  const listed = (view: ProviderView, group: UseCaseGroup): string[] => {
-    const text = provider.read(`${PAGE}${group}`, view)?.text;
-    assert.ok(text !== undefined, group);
-    return text
-      .split('\n')
-      .filter((line) => line.startsWith('- `'))
-      .map(
-        (line) => line.slice(`- \`${PAGE}${group}/`.length).split('`')[0] ?? '',
-      );
-  };
-
-  it('is where its profile starts, and lists each page of the group once, with its summary', async () => {
-    for (const [, set] of SETS) {
-      const view = await viewOf(set);
-      for (const group of USE_CASE_GROUPS) {
-        const uri = profilePageUri(PROFILE_OF[group]);
-        assert.equal(uri, `${PAGE}${group}`);
-        const pages = USE_CASES.filter((page) => page.group === group);
-        assert.deepEqual(
-          listed(view, group),
-          pages.map((page) => page.name),
-        );
-        const text = provider.read(`${PAGE}${group}`, view)?.text ?? '';
-        for (const page of pages) {
-          assert.ok(text.includes(`${page.title}: ${page.summary}`), page.name);
-        }
-        assert.ok(text.includes(profilePurpose(PROFILE_OF[group]) ?? '—'));
-      }
-    }
+    assert.deepEqual([...profilePromptNames('mine', true)], all);
   });
 
-  it('lists only the pages the server serves', async () => {
-    for (const set of [fullReadOnlyToolSet, compactReadOnlySet]) {
-      assert.deepEqual(listed(await viewOf(set), 'development'), [
-        'run-code',
-        'prepare-transport',
-      ]);
-    }
-  });
-
-  it('is not served where none of its pages is', async () => {
-    const view = await viewOf(fullToolSet, { allowed: ['ReadResource'] });
-    for (const group of USE_CASE_GROUPS) {
-      assert.equal(provider.read(`${PAGE}${group}`, view), undefined, group);
-    }
-  });
-
-  it('is found among the index pages, not among the use cases', async () => {
-    const pages = provider.guidePages?.(await viewOf(fullToolSet)) ?? [];
-    for (const group of USE_CASE_GROUPS) {
-      const page = pages.find((each) => each.uri === `${PAGE}${group}`);
-      assert.equal(page?.kind, 'scripts', group);
+  it('each has one line that says what it is for', () => {
+    const purposes = SHIPPED_PROFILE_NAMES.map(profilePurpose);
+    assert.equal(new Set(purposes).size, SHIPPED_PROFILE_NAMES.length);
+    for (const purpose of purposes) {
+      assert.ok(purpose?.endsWith('.'), purpose);
+      assert.ok(!purpose?.includes('\n'), purpose);
     }
   });
 });

@@ -4,7 +4,7 @@
  * in-process, list exactly the tools the profile
  * leaves of the set — on compact `HandlerGet` with the profile's values
  * alone —, a `restrictions` deny still closes one of them (the
- * intersection, never the union), and the prompts are the profile's pages'
+ * intersection, never the union), and the prompts are the use cases'
  * (with the operation prompts beside them under `--tool-prompts=on`, each
  * where the profile serves its tools: no write prompt under
  * `analysis`, which grants reads alone). An
@@ -55,8 +55,8 @@ import {
 import { load as parseYaml } from 'js-yaml';
 import * as z from 'zod';
 import {
-  profilePageUri,
   profilePromptNames,
+  profilePurpose,
   shippedProfiles,
 } from '../../../../guides/src';
 import {
@@ -94,6 +94,12 @@ import {
 import { ACCESS_DOC } from '../../helpers/accessDocsExamples';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
 import { repositoryRoot } from '../../helpers/repoRoot';
+
+/** The prompts of a start under `profile`, which serves no data tool: `analysis-check-data` needs one. */
+const promptNamesOf = (profile: string): string[] =>
+  profilePromptNames(profile, true).filter(
+    (name) => name !== 'analysis-check-data',
+  );
 
 const USER = 'PROFILE_USER';
 const PASSWORD = 'profile-password';
@@ -526,47 +532,6 @@ it('the program names a fault of the config file’s lists once, on every binary
   }
 });
 
-it('the stdio analysis profile serves the dynamic search fallback when RunScript is denied', async () => {
-  const profiled = surface(
-    await stdioStart(
-      CORE,
-      ['--profile=analysis', '--deny-actions=RunScript'],
-      null,
-      async (client) => {
-        const page = CallToolResultSchema.parse(
-          await client.callTool({
-            name: 'ReadGuide',
-            arguments: {
-              uri: 'mcp-abap://guide/usecase/analytics/change-impact',
-            },
-          }),
-        );
-        assert.equal(page.isError === true, false, JSON.stringify(page));
-        const content = page.content.find((part) => part.type === 'text');
-        assert.ok(content !== undefined);
-        const { text } = z
-          .object({ text: z.string() })
-          .parse(JSON.parse(content.text));
-        assert.ok(!text.includes('in one script'), text);
-        assert.ok(
-          text
-            .split('\n')
-            .some(
-              (line) =>
-                line.includes(
-                  "Search the object's own packages only for the name",
-                ) && line.includes('`SearchSource`'),
-            ),
-          text,
-        );
-      },
-    ),
-  );
-  const names = profiled.tools.map((tool) => tool.name);
-  assert.ok(names.includes('SearchSource'), names.join(', '));
-  assert.equal(names.includes('RunScript'), false);
-});
-
 for (const [label, start] of [
   ['stdio', stdioStart],
   ['Streamable HTTP', httpStart],
@@ -662,11 +627,11 @@ for (const [label, start] of [
       assert.ok(types.includes('CLASS'), types.join());
     });
 
-    it("lists the profile's pages' prompts alone, the operation prompts with --tool-prompts=on, each where the profile serves its tools", async () => {
+    it("lists the use cases' prompts and the profile's scripts', the operation prompts with --tool-prompts=on, each where the profile serves its tools", async () => {
       const profiled = surface(await start(CORE, [`--profile=${ANALYSIS}`]));
       assert.deepEqual(
         [...profiled.prompts].sort(),
-        [...profilePromptNames(ANALYSIS), 'choose-profile'].sort(),
+        [...promptNamesOf(ANALYSIS), 'choose-profile'].sort(),
       );
       assert.ok(profiled.prompts.includes('analytics-change-impact-script'));
       const withOperations = surface(
@@ -676,10 +641,6 @@ for (const [label, start] of [
         withOperations.prompts.filter((name) => OPERATIONS.includes(name)),
         // `analysis` checks a saved change's syntax, and writes nothing.
         ['get', 'check'],
-      );
-      assert.equal(
-        withOperations.prompts.includes('development-run-code'),
-        false,
       );
       const writing = surface(
         await start(CORE, [`--profile=${DEVELOPMENT}`, '--tool-prompts=on']),
@@ -1474,7 +1435,11 @@ for (const [label, start] of [
         'ReadResource',
         'UseProfile',
       ]);
-      assert.deepEqual(profiled.prompts, ['choose-profile']);
+      // The use cases' prompts ask for the switch to the profile they need.
+      assert.deepEqual(
+        [...profiled.prompts].sort(),
+        [...promptNamesOf('reads'), 'choose-profile'].sort(),
+      );
     });
 
     it('instructions: no run and no library where RunScript is denied', async () => {
@@ -1489,43 +1454,32 @@ for (const [label, start] of [
       assert.ok(served.instructions.includes('mcp-abap://library/analytics'));
     });
 
-    it("instructions: under a profile, start from the profile's index of use cases", async () => {
+    it('instructions: the profile in use and what it is for; none under full, no purpose of a custom one', async () => {
       const profiled = surface(await start(CORE, [`--profile=${ANALYSIS}`]));
       assert.ok(
         profiled.instructions.includes(
-          `read ${profilePageUri(ANALYSIS)} with ReadResource — the use cases this server's tools were chosen for, one line each —, then the page nearest the task,`,
+          `Your tools are those of the tool profile "${ANALYSIS}". ${profilePurpose(ANALYSIS)} UseProfile switches them`,
         ),
         profiled.instructions,
       );
-      assert.equal(
-        profiled.instructions.includes('usecase/analytics/change-impact'),
-        false,
+      const full = surface(await start(CORE, [WHOLE]));
+      assert.ok(
+        !full.instructions.includes('tool profile "'),
+        full.instructions,
       );
-    });
-
-    it('instructions: the reader left is named, and no page where the index cannot be read', async () => {
-      const uri = profilePageUri(ANALYSIS);
-      const startLine = async (argv: readonly string[]) =>
-        surface(await start(CORE, [`--profile=${ANALYSIS}`, ...argv]))
-          .instructions.split('\n')
-          .find((line) => line.includes("Know an object's structure"));
-      const readGuide = await startLine(['--deny-actions=ReadResource']);
-      assert.ok(readGuide !== undefined);
-      assert.ok(readGuide.includes(`read ${uri} with ReadGuide —`), readGuide);
-      assert.equal(readGuide.includes('ReadResource'), false, readGuide);
-      // ReadGuide reads guides alone.
-      assert.equal(readGuide.includes('mcp-abap://library'), false, readGuide);
-      for (const argv of [
-        // No tool reads it.
-        ['--deny-actions=ReadResource,ReadGuide'],
-        // It is read, but none of its pages is served.
-        ['--allow-actions=ReadResource,ReadGuide,WriteResource'],
-      ]) {
-        const closed = await startLine(argv);
-        assert.ok(closed !== undefined, argv.join());
-        assert.equal(closed.includes('mcp-abap://'), false, closed);
-        assert.equal(closed.includes('ReadResource'), false, closed);
-        assert.equal(closed.includes('ReadGuide'), false, closed);
+      const own = surface(
+        await start(CORE, ['--profile=reads'], {
+          profiles: { reads: { 'allow-actions': ['GetProgram'] } },
+        }),
+      );
+      assert.ok(
+        own.instructions.includes(
+          'Your tools are those of the tool profile "reads". UseProfile switches',
+        ),
+        own.instructions,
+      );
+      for (const { instructions } of [profiled, full, own]) {
+        assert.ok(!instructions.includes('usecase'), instructions);
       }
     });
 

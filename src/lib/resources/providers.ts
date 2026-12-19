@@ -8,7 +8,6 @@
  * to the model and to scripts, and the access decision. It reads no
  * environment.
  */
-import type { StartPage } from '../access/profileSwitch.js';
 import type { LibraryScriptInterface } from '../description/librarySection.js';
 import type { JsonValue } from '../json.js';
 import type {
@@ -37,6 +36,14 @@ export interface ProviderEntry {
   readonly mime_type: string;
 }
 
+/** The tool profiles of a server, as a prompt names them. */
+export interface ServedProfiles {
+  /** The profile in use; `undefined`: none, every tool of the server is served. */
+  readonly inUse: string | undefined;
+  /** The profiles `UseProfile` takes; none where it is not served. */
+  readonly switchable: readonly string[];
+}
+
 /**
  * What lib hands a provider's prompts (`ResourceProvider.prompts`): the
  * view, and the launch words and argument helpers a prompt that runs a
@@ -45,6 +52,8 @@ export interface ProviderEntry {
  */
 export interface PromptKit {
   readonly view: ProviderView;
+  /** The tool profiles of the server: a prompt names the one its goal needs. */
+  readonly profiles: ServedProfiles;
   /** Whether every listed tool declares `state_handle` (`PromptSource.stateHandle`). */
   readonly stateHandle: boolean;
   /** The MCP clients a prompt names a launch for. */
@@ -53,20 +62,6 @@ export interface PromptKit {
   readonly clientArgument: () => PromptArgumentsSchema[string];
   /** How the run is launched for `client` (`launchParagraph(client, stateHandle)`). */
   readonly launchParagraph: (client: AnalyticsClient) => string;
-  /**
-   * The required `client` argument of a prompt whose model reads a corpus
-   * with the set's tools: which client, so whether the reading goes to
-   * subagents.
-   */
-  readonly readingClientArgument: () => PromptArgumentsSchema[string];
-  /**
-   * The subagent route for `client` of such a prompt
-   * (`subagentRouteParagraph(client, stateHandle)`): the corpus determined
-   * by the main agent, its reading handed to subagents in the same session,
-   * the report composed from their evidence lines; `undefined` for a client
-   * whose text has none (claude, other).
-   */
-  readonly subagentRoute: (client: AnalyticsClient) => string | undefined;
   /**
    * How the runs of a script the model writes itself fit `client`
    * (`scriptRunParagraph(client)`): one long run as a task, or stages that
@@ -106,24 +101,24 @@ export interface ProvidedPrompt {
   ): PromptInstruction;
 }
 
-/** Where a profile's work starts: its guide page and the tool that reads it, or `closed` where the model cannot read it. */
-export type InstructionStart = StartPage | 'closed';
+/** The tool profile a server starts with, as its instructions name it. */
+export interface InstructionProfile {
+  readonly name: string;
+  /** Its one-line purpose; `undefined` for a profile that states none. */
+  readonly purpose: string | undefined;
+}
 
 /**
  * What the server's instructions may point to (owner, 2026-12-16: never a
  * route or a tool for something switched off), known when the server is
- * constructed: whether the model is served a script run, and, under a
- * tool profile, the guide page the work starts from.
+ * constructed: whether the model is served a script run, and the tool
+ * profile it starts with.
  */
 export interface InstructionScope {
   /** The model's run tool (`RunScript`, compact `HandlerScriptRun`) is served. */
   readonly scriptRuns: boolean;
-  /**
-   * The guide page to start from (a profile's page) and the tool that reads
-   * it; `closed`: the profile's page cannot be read; absent: the use cases
-   * in general.
-   */
-  readonly startPage?: InstructionStart | undefined;
+  /** The profile of the start, switched by `UseProfile`; absent: every tool is served. */
+  readonly profile?: InstructionProfile | undefined;
 }
 
 /** A provider's resource as it is read: its entry and its text. */

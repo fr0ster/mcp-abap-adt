@@ -193,7 +193,7 @@ describe('what prompts/list shows, the guides on', () => {
         await surfaceOf(set, launcherResourceProviders({}))
       ).prompts.map((prompt) => prompt.name);
       assert.ok(names.length > 0, 'the catalog is listed');
-      assert.ok(names.includes('analytics-change-impact'), names.join(', '));
+      assert.ok(names.includes('analysis-examine-change'), names.join(', '));
       assert.deepEqual(
         names.filter((name) => OPERATIONS.includes(name)),
         [],

@@ -1106,9 +1106,9 @@ async function launchStdio(
       ...(start.profileSwitch !== undefined && {
         profileSwitch: start.profileSwitch,
       }),
-      // Under a profile, only its page's prompts of the catalog.
+      // Under a profile, only its prompts of the catalog.
       ...(start.prompts !== undefined && { providerPrompts: start.prompts }),
-      startPage: start.startPage,
+      profile: start.profile,
       // SearchSource's strategies: the shipped ones (DO22, DO24).
       sapAnswerStrategy: skipSapAnswers,
       lineMatchStrategy: substringLineMatch,

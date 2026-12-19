@@ -22,7 +22,6 @@ import { tinyToolSet } from '../../../src/__tests__/helpers/tinySets';
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
 import { guidesProvider } from '../index';
 import type { Link } from '../pages';
-import { LIST_EVENTS, LIST_FORMS, TRANSPORTS } from '../pageTools';
 import type { Links } from '../select';
 import { PAGE_RENDERINGS } from './fixtures/pageRenderings';
 import { renderPage } from './sourcePages';
@@ -100,6 +99,26 @@ function withoutValue(
     codeRuns: view.codeRuns,
   });
 }
+
+/** A program's events and its forms by name: on compact, a value of the field `list`. */
+const listOf = (core: string, value: string) => ({
+  tool: {
+    core,
+    compact: 'HandlerGetPartial',
+    compactValue: 'PROGRAM',
+    compactPart: value,
+    compactField: 'list' as const,
+  },
+});
+const LIST_EVENTS = listOf('ListProgramEvents', 'EVENTS');
+const LIST_FORMS = listOf('ListProgramForms', 'FORMS');
+const TRANSPORTS = {
+  tool: {
+    core: 'ListTransports',
+    compact: 'HandlerSystem',
+    compactValue: 'transports',
+  },
+};
 
 const PACKAGE_CONTENTS: Link = {
   tool: {

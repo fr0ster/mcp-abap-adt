@@ -497,7 +497,12 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
     name: 'examine-change',
     title: 'Examine a change',
     group: 'analysis',
-    task: "Examine a change that is made, saved or only planned: of one object, of one object between two versions or since a date, or of a whole transport. Say why it was made, as far as the transport's text, its author and the versions tell; what it differs in; whether it is free of syntax errors; and what it has affected or will affect: the users of the object and the users of those, the lines that use it, the enhancements inside it, a change of it nobody has activated yet, an open transport of a developer you name. It covers a class, an interface, a program, an include, a function module, a CDS view, a behavior definition, a table or a structure; a program's saved change and the history of an include are read on premise only. A planned change is checked as a source that is not stored: of a class, a CDS view or a structure, and on the core tools of a table too; of the other kinds only the stored source is checked, and of an include alone nothing is. A stored ATC result is named with its date: it may be older than the change and may not name the object it covered. No test is run.",
+    task: "Examine a change that is made, saved or only planned: of one object, of one object between two versions or since a date, or of a whole transport. Say why it was made, as far as the transport's text, its author and the versions tell; what it differs in; whether it is free of syntax errors; and what it has affected or will affect: the users of the object and the users of those, the lines that use it, the enhancements inside it, a change of it nobody has activated yet, an open transport of a developer you name. It covers a class, an interface, a program, an include, a function module, a CDS view, a behavior definition, a table or a structure; a program's saved change and the history of an include are read on premise only. A planned change is checked as a source that is not stored, where the check of its kind takes one; of the other kinds only the stored source is checked, and of an include alone nothing is. A stored ATC result is named with its date: it may be older than the change and may not name the object it covered. No test is run.",
+    also: {
+      core: 'The checks of a class, a CDS view, a structure and a table take a source that is not stored.',
+      compact:
+        'The checks of a class, a CDS view and a structure take a source that is not stored.',
+    },
     arguments: [
       {
         name: 'object',
@@ -2601,6 +2606,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         required: false,
       },
     ],
+    onlyWith: { core: ['GetSqlQuery'], compact: ['HandlerGetData'] },
     core: [
       {
         tool: 'SearchObject',

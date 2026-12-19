@@ -1,6 +1,6 @@
 {
   "core": {
-    "instructions": "Resources: ListResources lists them (its query keeps those whose URI or description holds every word), ReadResource reads one; RunScript runs a script by its URI (script_uri) without its code being read, and its answer names the SAP system the run reached (system: its id).\nStart here, before any other tool call: read the use case of the task with ReadResource — mcp-abap://guide/usecase/analytics/understand-development (understanding an object or documenting a package or transport), mcp-abap://guide/usecase/analytics/change-impact (the impact of a change), the others in mcp-abap://guide/index —, even where you can call every tool yourself, and for an analysis the catalog of ready scripts, mcp-abap://library/analytics; then follow the use case's steps, which name the tools each one takes. Know an object's structure before you read it; read whole what you must understand, a single unit where the question is about that unit.\nGuides: mcp-abap://guide/index lists them by layer — use cases for typical tasks, tool hints by object class, workarounds for what no tool does.\nRead mcp-abap://guide/scripts next: it names the way to work here, scripts (RunScript) before direct tool calls.\nRead the hint for your MCP client. mcp-abap://guide/clients/codex, mcp-abap://guide/clients/claude-code, mcp-abap://guide/clients/antigravity.\nTo find guidance: start from the use case nearest the task (FindGuide finds it from words of the task, where served; else ListResources with query); it names the tools of its steps, and the tool hints it links say how each object class is built, read and changed; find a tool by action, object or use case with FindTool, where served, or with mcp-abap://guide/tool-search; the ready scripts are in the library catalogs, mcp-abap://library/<group>.\nRun a chain of library scripts as one script of your own, where scripts may run scripts: it runs them in order by their URI, passes each URI on, and returns only a short summary and the URIs.\nThe ready scripts of the library and their interfaces — what each does and returns, its args with their types and modes — are listed in RunScript's description: run one by its script_uri with those args. `ListResources` with query `library` lists them too, with each group's catalog.\nAn analysis starts with the analytics scripts, which read the code once into resources: mcp-abap://library/analytics/corpus.js from the object as its `root`, then call-graph.js and dependency-graph.js on the corpus index, then excerpt.js for the lines that prove each claim; their arguments are in RunScript's description. Read what their answers name instead of reading the same code again.",
+    "instructions": "Resources: ListResources lists them (its query keeps those whose URI or description holds every word), ReadResource reads one; RunScript runs a script by its URI (script_uri) without its code being read, and its answer names the SAP system the run reached (system: its id).\nKnow an object's structure before you read it; read whole what you must understand, a single unit where the question is about that unit.\nFor an analysis, see first whether a ready script does it: mcp-abap://library/analytics lists them.\nGuides: mcp-abap://guide/index lists them by layer — tool hints by object class, workarounds for what no tool does.\nRead mcp-abap://guide/scripts next: it names the way to work here, scripts (RunScript) before direct tool calls.\nRead the hint for your MCP client. mcp-abap://guide/clients/codex, mcp-abap://guide/clients/claude-code, mcp-abap://guide/clients/antigravity.\nTo find guidance, ask FindGuide with words of the task, where served, else ListResources with query: a tool hint says how one object class is built, read and changed; find a tool by action, object or words of the task with FindTool, where served, or with mcp-abap://guide/tool-search; the ready scripts are in the library catalogs, mcp-abap://library/<group>.\nRun a chain of library scripts as one script of your own, where scripts may run scripts: it runs them in order by their URI, passes each URI on, and returns only a short summary and the URIs.\nThe ready scripts of the library and their interfaces — what each does and returns, its args with their types and modes — are listed in RunScript's description: run one by its script_uri with those args. `ListResources` with query `library` lists them too, with each group's catalog.\nAn analysis starts with the analytics scripts, which read the code once into resources: mcp-abap://library/analytics/corpus.js from the object as its `root`, then call-graph.js and dependency-graph.js on the corpus index, then excerpt.js for the lines that prove each claim; their arguments are in RunScript's description. Read what their answers name instead of reading the same code again.",
     "description": "MCP server for SAP ABAP systems through ADT: it reads, searches and analyses ABAP objects and, where served, changes, tests and debugs them. Its guidance starts at mcp-abap://guide/index; its instructions say how to find what you need.",
     "tools": [
       {
@@ -1560,24 +1560,24 @@
       },
       {
         "name": "FindGuide",
-        "description": "[read-only] Finds the guidance for a multi-step task — use cases, tool hints, workarounds and ready library scripts this server offers — from words of the task.",
-        "schema": "b065c8b8ae1cc70beb77b6ec19e5a3f98ef460ebc35c38d7fd62cb294fa7f4bb"
+        "description": "[read-only] Finds the guidance for a multi-step task — tool hints, workarounds and ready library scripts this server offers — from words of the task.",
+        "schema": "9dc3b761665e679f03cf109bb6c8f167e379f9689e26b4cc494634b285aeb461"
       },
       {
         "name": "ReadGuide",
-        "description": "[read-only] Reads one guide page this server offers: a use case, a tool hint, a workaround, a library catalog or a script-only tool's schema.",
-        "schema": "893a126aee30836c150cdce9b8a510cca6d884d175c4442ee6d86db3f523d7bb"
+        "description": "[read-only] Reads one guide page this server offers: a tool hint, a workaround, a library catalog or a script-only tool's schema.",
+        "schema": "7a001e475021a2874f38f32f78dc171d8382292bc7154b6ca1e98b62a7932c09"
       },
       {
         "name": "FindTool",
-        "description": "[read-only] Finds the tools this server serves by action, object, use case or a few words, with each tool's purpose and tool hint, and a script-only tool's call.",
-        "schema": "86713250d69afcad82019e7c3ee34c471b1c7a2b8f284f24457518f155db9f09"
+        "description": "[read-only] Finds the tools this server serves by action, object or a few words of the task, with each tool's purpose and tool hint, and a script-only tool's call.",
+        "schema": "902b02ac0344f62c9f3b40dbfe97fc8d18910d66b564f44b44d32a19960aa714"
       }
     ],
     "resources": [
       {
         "uri": "mcp-abap://guide/index",
-        "description": "Guides index: the guides of this server by layer — tool hints, use cases, workarounds — and the script library."
+        "description": "Guides index: the guides of this server by layer — tool hints, workarounds — and the script library."
       },
       {
         "uri": "mcp-abap://guide/scripts",
@@ -1648,70 +1648,6 @@
         "description": "Tool hint: Script runs, resources, background runs and sessions: the tools a script works with."
       },
       {
-        "uri": "mcp-abap://guide/usecase/analytics",
-        "description": "Index of the use cases (analytics): one line each."
-      },
-      {
-        "uri": "mcp-abap://guide/usecase/analytics/understand-development",
-        "description": "Use case (analytics): Explain a report, class, function module, CDS or RAP object, or document the objects in a package or transport."
-      },
-      {
-        "uri": "mcp-abap://guide/usecase/analytics/change-impact",
-        "description": "Use case (analytics): List the users of an object or one of its parts, or assess what a change would affect."
-      },
-      {
-        "uri": "mcp-abap://guide/usecase/analytics/data-and-customizing",
-        "description": "Use case (analytics): Trace a field, a value or a client-dependent setting to its definition and source."
-      },
-      {
-        "uri": "mcp-abap://guide/usecase/analytics/authorization-analysis",
-        "description": "Use case (analytics): Find ABAP authorization checks and CDS access controls, and identify the evidence needed to verify effective access."
-      },
-      {
-        "uri": "mcp-abap://guide/usecase/analytics/quality-and-readiness",
-        "description": "Use case (analytics): Run or read ABAP Test Cockpit checks, triage findings, and assess migration or clean-core readiness."
-      },
-      {
-        "uri": "mcp-abap://guide/usecase/development",
-        "description": "Index of the use cases (development): one line each."
-      },
-      {
-        "uri": "mcp-abap://guide/usecase/development/change-activate",
-        "description": "Use case (development): Create or change code and data definitions, check and activate them, and maintain class tests."
-      },
-      {
-        "uri": "mcp-abap://guide/usecase/development/create-rap",
-        "description": "Use case (development): Create a RAP business object end to end: table, CDS views, behavior, service definition and binding, published."
-      },
-      {
-        "uri": "mcp-abap://guide/usecase/development/run-code",
-        "description": "Use case (development): Run a class, report, function module or sequence and read its output."
-      },
-      {
-        "uri": "mcp-abap://guide/usecase/development/prepare-transport",
-        "description": "Use case (development): Assemble or audit a transport request and its tasks, repository objects and customizing keys."
-      },
-      {
-        "uri": "mcp-abap://guide/usecase/support",
-        "description": "Index of the use cases (support): one line each."
-      },
-      {
-        "uri": "mcp-abap://guide/usecase/support/debug",
-        "description": "Use case (support): Stop in running code and inspect it: breakpoints, listen, run, stack, variables."
-      },
-      {
-        "uri": "mcp-abap://guide/usecase/support/diagnose-incident",
-        "description": "Use case (support): Correlate short dumps, application and job logs, system messages and Gateway errors to identify the failing component."
-      },
-      {
-        "uri": "mcp-abap://guide/usecase/support/trace-profile",
-        "description": "Use case (support): Profile a run: trace it, read the hit list, find the hot spots and their database accesses."
-      },
-      {
-        "uri": "mcp-abap://guide/usecase/support/script-generation",
-        "description": "Use case (support): Write and run a script of your own where no library script does the work: reuse the library, read in parallel, store the results in resources."
-      },
-      {
         "uri": "mcp-abap://guide/workaround/helper-class",
         "description": "Workaround: Run ABAP no tool runs (a function module, a report with selection values): create a helper class, run it, read its output."
       },
@@ -1750,52 +1686,96 @@
     ],
     "prompts": [
       {
-        "name": "analytics-understand-development",
-        "description": "Explain a report, class, function module, CDS or RAP object, or document the objects in a package or transport. Step by step, with this server's tools."
+        "name": "analysis-explain-development",
+        "description": "Explain a development."
       },
       {
-        "name": "analytics-change-impact",
-        "description": "List the users of an object or one of its parts, or assess what a change would affect. Step by step, with this server's tools."
+        "name": "analysis-examine-change",
+        "description": "Examine a change."
       },
       {
-        "name": "analytics-data-and-customizing",
-        "description": "Trace a field, a value or a client-dependent setting to its definition and source. Step by step, with this server's tools."
+        "name": "analysis-write-specification",
+        "description": "Write a specification."
       },
       {
-        "name": "analytics-authorization-analysis",
-        "description": "Find ABAP authorization checks and CDS access controls, and identify the evidence needed to verify effective access. Step by step, with this server's tools."
+        "name": "analysis-find-business-rule",
+        "description": "Find a business rule."
       },
       {
-        "name": "analytics-quality-and-readiness",
-        "description": "Run or read ABAP Test Cockpit checks, triage findings, and assess migration or clean-core readiness. Step by step, with this server's tools."
+        "name": "analysis-find-enhancements",
+        "description": "Find the enhancements and BAdIs of a process."
       },
       {
-        "name": "development-change-activate",
-        "description": "Create or change code and data definitions, check and activate them, and maintain class tests. Step by step, with this server's tools."
+        "name": "analysis-trace-field",
+        "description": "Trace a field."
       },
       {
-        "name": "development-create-rap",
-        "description": "Create a RAP business object end to end: table, CDS views, behavior, service definition and binding, published. Step by step, with this server's tools."
+        "name": "analysis-find-reusable-api",
+        "description": "Find a reusable API."
       },
       {
-        "name": "development-run-code",
-        "description": "Run a class, report, function module or sequence and read its output. Step by step, with this server's tools."
+        "name": "analysis-package-overview",
+        "description": "Overview of a package."
+      },
+      {
+        "name": "analysis-find-authorization-checks",
+        "description": "Which authorizations the code checks."
+      },
+      {
+        "name": "development-write-code",
+        "description": "Write or change code."
+      },
+      {
+        "name": "development-build-data-model",
+        "description": "Build or change a data model."
+      },
+      {
+        "name": "development-build-service",
+        "description": "Build or change a RAP application or an OData service."
+      },
+      {
+        "name": "development-test-code",
+        "description": "Write and run tests."
+      },
+      {
+        "name": "development-fix-findings",
+        "description": "Correct what a check reports."
       },
       {
         "name": "development-prepare-transport",
-        "description": "Assemble or audit a transport request and its tasks, repository objects and customizing keys. Step by step, with this server's tools."
+        "description": "Prepare a transport."
       },
       {
-        "name": "support-debug",
-        "description": "Stop in running code and inspect it: breakpoints, listen, run, stack, variables. Step by step, with this server's tools."
+        "name": "development-restore-version",
+        "description": "Restore an earlier version."
       },
       {
-        "name": "support-diagnose-incident",
-        "description": "Correlate short dumps, application and job logs, system messages and Gateway errors to identify the failing component. Step by step, with this server's tools."
+        "name": "development-delete-objects",
+        "description": "Delete objects."
       },
       {
-        "name": "support-trace-profile",
-        "description": "Profile a run: trace it, read the hit list, find the hot spots and their database accesses. Step by step, with this server's tools."
+        "name": "development-use-abapgit",
+        "description": "Work with abapGit."
+      },
+      {
+        "name": "support-analyze-dump",
+        "description": "Analyze a short dump."
+      },
+      {
+        "name": "support-analyze-execution",
+        "description": "Analyze how a program runs."
+      },
+      {
+        "name": "support-analyze-failing-request",
+        "description": "Analyze a failing OData or RAP request."
+      },
+      {
+        "name": "support-find-message-origin",
+        "description": "Find where an error message comes from."
+      },
+      {
+        "name": "support-find-missing-authorization",
+        "description": "Find the authorization a user is missing."
       },
       {
         "name": "workaround-helper-class",
@@ -1840,7 +1820,7 @@
     ]
   },
   "compact": {
-    "instructions": "Resources: ListResources lists them (its query keeps those whose URI or description holds every word), ReadResource reads one; HandlerScriptRun runs a script by its URI (script_uri) without its code being read, and its answer names the SAP system the run reached (system: its id).\nStart here, before any other tool call: read the use case of the task with ReadResource — mcp-abap://guide/usecase/analytics/understand-development (understanding an object or documenting a package or transport), mcp-abap://guide/usecase/analytics/change-impact (the impact of a change), the others in mcp-abap://guide/index —, even where you can call every tool yourself, and for an analysis the catalog of ready scripts, mcp-abap://library/analytics; then follow the use case's steps, which name the tools each one takes. Know an object's structure before you read it; read whole what you must understand, a single unit where the question is about that unit.\nGuides: mcp-abap://guide/index lists them by layer — use cases for typical tasks, tool hints by object class, workarounds for what no tool does.\nRead mcp-abap://guide/scripts next: it names the way to work here, scripts (HandlerScriptRun) before direct tool calls.\nRead the hint for your MCP client. mcp-abap://guide/clients/codex, mcp-abap://guide/clients/claude-code, mcp-abap://guide/clients/antigravity.\nTo find guidance: start from the use case nearest the task (FindGuide finds it from words of the task, where served; else ListResources with query); it names the tools of its steps, and the tool hints it links say how each object class is built, read and changed; find a tool by action, object or use case with FindTool, where served, or with mcp-abap://guide/tool-search; the ready scripts are in the library catalogs, mcp-abap://library/<group>.\nRun a chain of library scripts as one script of your own, where scripts may run scripts: it runs them in order by their URI, passes each URI on, and returns only a short summary and the URIs.\nThe ready scripts of the library and their interfaces — what each does and returns, its args with their types and modes — are listed in HandlerScriptRun's description: run one by its script_uri with those args. `ListResources` with query `library` lists them too, with each group's catalog.\nAn analysis starts with the analytics scripts, which read the code once into resources: mcp-abap://library/analytics/corpus.js from the object as its `root`, then call-graph.js and dependency-graph.js on the corpus index, then excerpt.js for the lines that prove each claim; their arguments are in HandlerScriptRun's description. Read what their answers name instead of reading the same code again.",
+    "instructions": "Resources: ListResources lists them (its query keeps those whose URI or description holds every word), ReadResource reads one; HandlerScriptRun runs a script by its URI (script_uri) without its code being read, and its answer names the SAP system the run reached (system: its id).\nKnow an object's structure before you read it; read whole what you must understand, a single unit where the question is about that unit.\nFor an analysis, see first whether a ready script does it: mcp-abap://library/analytics lists them.\nGuides: mcp-abap://guide/index lists them by layer — tool hints by object class, workarounds for what no tool does.\nRead mcp-abap://guide/scripts next: it names the way to work here, scripts (HandlerScriptRun) before direct tool calls.\nRead the hint for your MCP client. mcp-abap://guide/clients/codex, mcp-abap://guide/clients/claude-code, mcp-abap://guide/clients/antigravity.\nTo find guidance, ask FindGuide with words of the task, where served, else ListResources with query: a tool hint says how one object class is built, read and changed; find a tool by action, object or words of the task with FindTool, where served, or with mcp-abap://guide/tool-search; the ready scripts are in the library catalogs, mcp-abap://library/<group>.\nRun a chain of library scripts as one script of your own, where scripts may run scripts: it runs them in order by their URI, passes each URI on, and returns only a short summary and the URIs.\nThe ready scripts of the library and their interfaces — what each does and returns, its args with their types and modes — are listed in HandlerScriptRun's description: run one by its script_uri with those args. `ListResources` with query `library` lists them too, with each group's catalog.\nAn analysis starts with the analytics scripts, which read the code once into resources: mcp-abap://library/analytics/corpus.js from the object as its `root`, then call-graph.js and dependency-graph.js on the corpus index, then excerpt.js for the lines that prove each claim; their arguments are in HandlerScriptRun's description. Read what their answers name instead of reading the same code again.",
     "description": "MCP server for SAP ABAP systems through ADT: it reads, searches and analyses ABAP objects and, where served, changes, tests and debugs them. Its guidance starts at mcp-abap://guide/index; its instructions say how to find what you need.",
     "tools": [
       {
@@ -2065,24 +2045,24 @@
       },
       {
         "name": "FindGuide",
-        "description": "[read-only] Finds the guidance for a multi-step task — use cases, tool hints, workarounds and ready library scripts this server offers — from words of the task.",
-        "schema": "b065c8b8ae1cc70beb77b6ec19e5a3f98ef460ebc35c38d7fd62cb294fa7f4bb"
+        "description": "[read-only] Finds the guidance for a multi-step task — tool hints, workarounds and ready library scripts this server offers — from words of the task.",
+        "schema": "9dc3b761665e679f03cf109bb6c8f167e379f9689e26b4cc494634b285aeb461"
       },
       {
         "name": "ReadGuide",
-        "description": "[read-only] Reads one guide page this server offers: a use case, a tool hint, a workaround, a library catalog or a script-only tool's schema.",
-        "schema": "893a126aee30836c150cdce9b8a510cca6d884d175c4442ee6d86db3f523d7bb"
+        "description": "[read-only] Reads one guide page this server offers: a tool hint, a workaround, a library catalog or a script-only tool's schema.",
+        "schema": "7a001e475021a2874f38f32f78dc171d8382292bc7154b6ca1e98b62a7932c09"
       },
       {
         "name": "FindTool",
-        "description": "[read-only] Finds the tools this server serves by action, object, use case or a few words, with each tool's purpose and tool hint, and a script-only tool's call.",
-        "schema": "ba59fecdc158820553aab53faf563a56517b2ad10108b3b5be88cb29c59cb347"
+        "description": "[read-only] Finds the tools this server serves by action, object or a few words of the task, with each tool's purpose and tool hint, and a script-only tool's call.",
+        "schema": "2fc845a7c8c7af465b02ab2c6aafa04c39c8ee03fdaa7eb11eaed07912ec5c5b"
       }
     ],
     "resources": [
       {
         "uri": "mcp-abap://guide/index",
-        "description": "Guides index: the guides of this server by layer — tool hints, use cases, workarounds — and the script library."
+        "description": "Guides index: the guides of this server by layer — tool hints, workarounds — and the script library."
       },
       {
         "uri": "mcp-abap://guide/scripts",
@@ -2153,70 +2133,6 @@
         "description": "Tool hint: Script runs, resources, background runs and sessions: the tools a script works with."
       },
       {
-        "uri": "mcp-abap://guide/usecase/analytics",
-        "description": "Index of the use cases (analytics): one line each."
-      },
-      {
-        "uri": "mcp-abap://guide/usecase/analytics/understand-development",
-        "description": "Use case (analytics): Explain a report, class, function module, CDS or RAP object, or document the objects in a package or transport."
-      },
-      {
-        "uri": "mcp-abap://guide/usecase/analytics/change-impact",
-        "description": "Use case (analytics): List the users of an object or one of its parts, or assess what a change would affect."
-      },
-      {
-        "uri": "mcp-abap://guide/usecase/analytics/data-and-customizing",
-        "description": "Use case (analytics): Trace a field, a value or a client-dependent setting to its definition and source."
-      },
-      {
-        "uri": "mcp-abap://guide/usecase/analytics/authorization-analysis",
-        "description": "Use case (analytics): Find ABAP authorization checks and CDS access controls, and identify the evidence needed to verify effective access."
-      },
-      {
-        "uri": "mcp-abap://guide/usecase/analytics/quality-and-readiness",
-        "description": "Use case (analytics): Run or read ABAP Test Cockpit checks, triage findings, and assess migration or clean-core readiness."
-      },
-      {
-        "uri": "mcp-abap://guide/usecase/development",
-        "description": "Index of the use cases (development): one line each."
-      },
-      {
-        "uri": "mcp-abap://guide/usecase/development/change-activate",
-        "description": "Use case (development): Create or change code and data definitions, check and activate them, and maintain class tests."
-      },
-      {
-        "uri": "mcp-abap://guide/usecase/development/create-rap",
-        "description": "Use case (development): Create a RAP business object end to end: table, CDS views, behavior, service definition and binding, published."
-      },
-      {
-        "uri": "mcp-abap://guide/usecase/development/run-code",
-        "description": "Use case (development): Run a class, report, function module or sequence and read its output."
-      },
-      {
-        "uri": "mcp-abap://guide/usecase/development/prepare-transport",
-        "description": "Use case (development): Assemble or audit a transport request and its tasks, repository objects and customizing keys."
-      },
-      {
-        "uri": "mcp-abap://guide/usecase/support",
-        "description": "Index of the use cases (support): one line each."
-      },
-      {
-        "uri": "mcp-abap://guide/usecase/support/debug",
-        "description": "Use case (support): Stop in running code and inspect it: breakpoints, listen, run, stack, variables."
-      },
-      {
-        "uri": "mcp-abap://guide/usecase/support/diagnose-incident",
-        "description": "Use case (support): Correlate short dumps, application and job logs, system messages and Gateway errors to identify the failing component."
-      },
-      {
-        "uri": "mcp-abap://guide/usecase/support/trace-profile",
-        "description": "Use case (support): Profile a run: trace it, read the hit list, find the hot spots and their database accesses."
-      },
-      {
-        "uri": "mcp-abap://guide/usecase/support/script-generation",
-        "description": "Use case (support): Write and run a script of your own where no library script does the work: reuse the library, read in parallel, store the results in resources."
-      },
-      {
         "uri": "mcp-abap://guide/workaround/helper-class",
         "description": "Workaround: Run ABAP no tool runs (a function module, a report with selection values): create a helper class, run it, read its output."
       },
@@ -2255,52 +2171,96 @@
     ],
     "prompts": [
       {
-        "name": "analytics-understand-development",
-        "description": "Explain a report, class, function module, CDS or RAP object, or document the objects in a package or transport. Step by step, with this server's tools."
+        "name": "analysis-explain-development",
+        "description": "Explain a development."
       },
       {
-        "name": "analytics-change-impact",
-        "description": "List the users of an object or one of its parts, or assess what a change would affect. Step by step, with this server's tools."
+        "name": "analysis-examine-change",
+        "description": "Examine a change."
       },
       {
-        "name": "analytics-data-and-customizing",
-        "description": "Trace a field, a value or a client-dependent setting to its definition and source. Step by step, with this server's tools."
+        "name": "analysis-write-specification",
+        "description": "Write a specification."
       },
       {
-        "name": "analytics-authorization-analysis",
-        "description": "Find ABAP authorization checks and CDS access controls, and identify the evidence needed to verify effective access. Step by step, with this server's tools."
+        "name": "analysis-find-business-rule",
+        "description": "Find a business rule."
       },
       {
-        "name": "analytics-quality-and-readiness",
-        "description": "Run or read ABAP Test Cockpit checks, triage findings, and assess migration or clean-core readiness. Step by step, with this server's tools."
+        "name": "analysis-find-enhancements",
+        "description": "Find the enhancements and BAdIs of a process."
       },
       {
-        "name": "development-change-activate",
-        "description": "Create or change code and data definitions, check and activate them, and maintain class tests. Step by step, with this server's tools."
+        "name": "analysis-trace-field",
+        "description": "Trace a field."
       },
       {
-        "name": "development-create-rap",
-        "description": "Create a RAP business object end to end: table, CDS views, behavior, service definition and binding, published. Step by step, with this server's tools."
+        "name": "analysis-find-reusable-api",
+        "description": "Find a reusable API."
       },
       {
-        "name": "development-run-code",
-        "description": "Run a class, report, function module or sequence and read its output. Step by step, with this server's tools."
+        "name": "analysis-package-overview",
+        "description": "Overview of a package."
+      },
+      {
+        "name": "analysis-find-authorization-checks",
+        "description": "Which authorizations the code checks."
+      },
+      {
+        "name": "development-write-code",
+        "description": "Write or change code."
+      },
+      {
+        "name": "development-build-data-model",
+        "description": "Build or change a data model."
+      },
+      {
+        "name": "development-build-service",
+        "description": "Build or change a RAP application or an OData service."
+      },
+      {
+        "name": "development-test-code",
+        "description": "Write and run tests."
+      },
+      {
+        "name": "development-fix-findings",
+        "description": "Correct what a check reports."
       },
       {
         "name": "development-prepare-transport",
-        "description": "Assemble or audit a transport request and its tasks, repository objects and customizing keys. Step by step, with this server's tools."
+        "description": "Prepare a transport."
       },
       {
-        "name": "support-debug",
-        "description": "Stop in running code and inspect it: breakpoints, listen, run, stack, variables. Step by step, with this server's tools."
+        "name": "development-restore-version",
+        "description": "Restore an earlier version."
       },
       {
-        "name": "support-diagnose-incident",
-        "description": "Correlate short dumps, application and job logs, system messages and Gateway errors to identify the failing component. Step by step, with this server's tools."
+        "name": "development-delete-objects",
+        "description": "Delete objects."
       },
       {
-        "name": "support-trace-profile",
-        "description": "Profile a run: trace it, read the hit list, find the hot spots and their database accesses. Step by step, with this server's tools."
+        "name": "development-use-abapgit",
+        "description": "Work with abapGit."
+      },
+      {
+        "name": "support-analyze-dump",
+        "description": "Analyze a short dump."
+      },
+      {
+        "name": "support-analyze-execution",
+        "description": "Analyze how a program runs."
+      },
+      {
+        "name": "support-analyze-failing-request",
+        "description": "Analyze a failing OData or RAP request."
+      },
+      {
+        "name": "support-find-message-origin",
+        "description": "Find where an error message comes from."
+      },
+      {
+        "name": "support-find-missing-authorization",
+        "description": "Find the authorization a user is missing."
       },
       {
         "name": "workaround-helper-class",

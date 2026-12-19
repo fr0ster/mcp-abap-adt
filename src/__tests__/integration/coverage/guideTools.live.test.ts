@@ -6,7 +6,7 @@
  * script library) on the run's connection to the system, so each schema
  * and each answer is built from the view of what that system serves.
  *
- * - `FindGuide` with `query: "impact"` finds the change-impact use case;
+ * - `FindGuide` with `query: "run sequence"` finds the run-sequence workaround;
  * - `ReadGuide` reads it, its text not empty;
  * - `FindTool` with `query: "where used"` finds a where-used tool.
  *
@@ -19,8 +19,8 @@ import { launcherResourceProviders } from '../../../../server-runtime/src/resour
 import { liveCall, liveSuite, throughServer } from '../helpers/live';
 import { member, payloadOf, succeeded } from './ownObjects';
 
-/** The use case a query of "impact" finds, and ReadGuide reads. */
-const CHANGE_IMPACT = 'mcp-abap://guide/usecase/analytics/change-impact';
+/** The workaround a query of "run sequence" finds, and ReadGuide reads. */
+const RUN_SEQUENCE = 'mcp-abap://guide/workaround/run-sequence';
 
 /** The `matches` of a guide tool's answer. */
 function matchesOf(payload: unknown): unknown[] {
@@ -33,20 +33,20 @@ liveSuite(['onprem', 'cloud'], 'The guide tools', () => {
   describe('through a server with the launcher providers', () => {
     throughServer({ resourceProviders: launcherResourceProviders({}) });
 
-    it('FindGuide finds the change-impact use case by "impact"', async () => {
-      const answered = await liveCall('FindGuide', { query: 'impact' });
+    it('FindGuide finds the run-sequence workaround by "run sequence"', async () => {
+      const answered = await liveCall('FindGuide', { query: 'run sequence' });
       const answer = succeeded('FindGuide', answered);
       const found = matchesOf(payloadOf(answer)).find(
-        (page) => member(page, 'uri') === CHANGE_IMPACT,
+        (page) => member(page, 'uri') === RUN_SEQUENCE,
       );
-      assert.equal(member(found, 'kind'), 'usecase', answer.text);
+      assert.equal(member(found, 'kind'), 'workaround', answer.text);
     });
 
-    it('ReadGuide reads the change-impact use case', async () => {
-      const answered = await liveCall('ReadGuide', { uri: CHANGE_IMPACT });
+    it('ReadGuide reads the run-sequence workaround', async () => {
+      const answered = await liveCall('ReadGuide', { uri: RUN_SEQUENCE });
       const answer = succeeded('ReadGuide', answered);
       const page = payloadOf(answer);
-      assert.equal(member(page, 'uri'), CHANGE_IMPACT);
+      assert.equal(member(page, 'uri'), RUN_SEQUENCE);
       const text = member(page, 'text');
       assert.ok(typeof text === 'string' && text.length > 0, answer.text);
     });

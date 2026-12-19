@@ -140,7 +140,7 @@ describe('BaseMcpServer lists the prompts', () => {
       assert.deepEqual(names.slice(0, OPERATIONS.length), OPERATIONS);
       const provided = names.slice(OPERATIONS.length);
       assert.ok(
-        provided.includes('analytics-understand-development'),
+        provided.includes('analysis-explain-development'),
         names.join(),
       );
       assert.ok(provided.includes('analytics-understand-development-script'));

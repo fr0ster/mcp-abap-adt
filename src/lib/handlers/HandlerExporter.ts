@@ -1311,6 +1311,7 @@ export class HandlerExporter {
         providers: this.resourceProviders,
         view,
         stateHandle: false,
+        profiles: { inUse: undefined, switchable: [] },
       },
       () =>
         guideToolsGroup(

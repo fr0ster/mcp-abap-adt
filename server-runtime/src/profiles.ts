@@ -7,8 +7,8 @@
  *   the profiles a switch offers — from the one set chosen here, so nothing
  *   a start or a switch serves reaches past it.
  * - The profile, `--profile` (`tiny` when not given): what the model sees
- *   within the set. `tiny`, `full`, a kind of work derived from its guide
- *   pages in the set's view (the guides' `shippedProfiles`: under `ro`
+ *   within the set. `tiny`, `full`, a kind of work made from its use cases,
+ *   in the set's view (the guides' `shippedProfiles`: under `ro`
  *   without its writing tools), or one of the config file's own (YAML
  *   `profiles`).
  *
@@ -19,8 +19,6 @@
  * ({@link refuseActionFaults}). No fallback.
  */
 import {
-  guidesProvider,
-  profilePageUri,
   profilePromptNames,
   profilePurpose,
   SHIPPED_PROFILE_NAMES,
@@ -38,15 +36,9 @@ import {
   type YamlConfig,
 } from '@mcp-abap-adt/lib/config';
 import {
-  type ProviderView,
-  READ_GUIDE,
-  READ_RESOURCE,
-  type ResourceProvider,
-} from '@mcp-abap-adt/lib/embeddable';
-import {
   type AccessRestrictions,
   familyNames,
-  type InstructionStart,
+  type InstructionProfile,
   keptAgainstLists,
   profileSwitchOf,
   profileTools,
@@ -66,7 +58,6 @@ import {
   toolSetNameOf,
   USE_PROFILE,
 } from '@mcp-abap-adt/lib/tool-set';
-import { scriptLibraryProvider } from '@mcp-abap-adt/script-library';
 
 /** What a launcher reads for its set and profile: the two parameters, the file's own profiles, the library switch. */
 export interface LauncherProfileSettings {
@@ -92,10 +83,10 @@ export type LauncherStart =
       readonly options: ToolAccessOptions | undefined;
       /** The start log's lines: the set and the profile in force; under `tiny`, the tools kept although a list names them. */
       readonly startLines: readonly string[];
-      /** The provider prompts listed: the profile's pages' (none for a custom profile); `undefined`: all. */
+      /** The provider prompts listed: those of every shipped use case, which ask for the switch, and the profile's scripts'; `undefined`: all. */
       readonly prompts: ReadonlySet<string> | undefined;
-      /** The guide page the instructions start from: a shipped profile's index of use cases (`closed` where it cannot be read); none else. */
-      readonly startPage: InstructionStart | undefined;
+      /** The profile the instructions name; none under `full`, which serves every tool. */
+      readonly profile: InstructionProfile | undefined;
       /** `UseProfile` and `choose-profile`; none under `full`. */
       readonly profileSwitch: ToolProfileSwitch | undefined;
     }
@@ -213,7 +204,7 @@ function nothingServedWords(
     .join(': ');
 }
 
-/** `tiny`'s line in the `choose-profile` prompt. */
+/** `tiny`'s purpose, in one line. */
 const TINY_PURPOSE =
   'Scripts, guides and resources: the model works through scripts, which reach the tools of this server its access lists leave them.';
 
@@ -268,7 +259,7 @@ export function launcherStart(
       options: undefined,
       startLines: [startLine],
       prompts: undefined,
-      startPage: undefined,
+      profile: undefined,
       profileSwitch: undefined,
     };
   }
@@ -309,16 +300,17 @@ export function launcherStart(
     name === TINY_PROFILE
       ? keptAgainstLists(set, transport, served, beside, options, lists)
       : [];
+  const purposeOf = (each: string): string | undefined =>
+    each !== TINY_PROFILE
+      ? profilePurpose(each)
+      : host.scriptRuns
+        ? TINY_PURPOSE
+        : TINY_WITHOUT_RUNS;
   return {
     options,
     startLines: [startLine, ...fixedToolsLine(fixed)],
     prompts: promptsOf(name),
-    startPage: startPageOf(
-      name,
-      settings,
-      profileTools(set, transport, served, beside, options, lists),
-      setProviderView(set, transport, served, host, lists, options),
-    ),
+    profile: { name, purpose: purposeOf(name) },
     profileSwitch: profileSwitchOf(
       set,
       transport,
@@ -329,44 +321,17 @@ export function launcherStart(
       profiles,
       {
         prompts: promptsOf,
-        purpose: (each) =>
-          each !== TINY_PROFILE
-            ? profilePurpose(each)
-            : host.scriptRuns
-              ? TINY_PURPOSE
-              : TINY_WITHOUT_RUNS,
-        page: profilePageUri,
+        purpose: purposeOf,
       },
     ),
   };
 }
 
-/** Where the instructions of a start with the profile `name` start: its guide page, where `view` serves it and a tool of `tools` reads it. */
-function startPageOf(
-  name: string,
-  settings: LauncherProfileSettings,
-  tools: ReadonlySet<string>,
-  view: ProviderView,
-): InstructionStart | undefined {
-  const uri = profilePageUri(name);
-  if (uri === undefined) return undefined;
-  const reader = [READ_RESOURCE, READ_GUIDE].find((tool) => tools.has(tool));
-  const guides = guidesProvider({ library: libraryOf(settings) });
-  return reader === undefined || guides.read(uri, view) === undefined
-    ? 'closed'
-    : { uri, reader };
-}
-
-/** The script library a start serves beside the guides, if any. */
-function libraryOf(
-  settings: LauncherProfileSettings,
-): ResourceProvider | undefined {
-  return settings.scriptLibrary === false ? undefined : scriptLibraryProvider();
-}
-
-/** The provider prompts of the profile `name`: all under `tiny`, none of a custom profile, which has no page. */
+/** The provider prompts of the profile `name`, which a start with it serves `UseProfile` beside: all under `tiny`. */
 function promptsOf(name: string): ReadonlySet<string> | undefined {
-  return name === TINY_PROFILE ? undefined : new Set(profilePromptNames(name));
+  return name === TINY_PROFILE
+    ? undefined
+    : new Set(profilePromptNames(name, true));
 }
 
 /**

@@ -6,6 +6,7 @@
  * tools are registered: what a server actually offers, the model reads in
  * the guides. No tool list.
  */
+import { USE_PROFILE } from './config/profiles.js';
 import type {
   InstructionScope,
   ResourceProvider,
@@ -29,6 +30,15 @@ function openingLine(
     : `${resources}.`;
 }
 
+/** The line that names the tool profile the server starts with, and what it is for. */
+function profileLines({ profile }: InstructionScope): string[] {
+  if (profile === undefined) return [];
+  const { name, purpose } = profile;
+  return [
+    `Your tools are those of the tool profile "${name}"${purpose === undefined ? '.' : `. ${purpose}`} ${USE_PROFILE} switches them to another kind of work.`,
+  ];
+}
+
 /**
  * The server's description (`serverInfo.description`, sent at initialize):
  * what it is and where its guidance starts — the first provider's
@@ -49,10 +59,11 @@ export function serverDescriptionFor(
 
 /**
  * The instructions of a server whose tools are of `setKind` and that
- * serves `providers`: the opening line, then each provider's
+ * serves `providers`: the opening line, the line of the tool profile it
+ * starts with, then each provider's
  * `instructionLines(setKind, scope)` in the providers' order, one per
  * line. `scope` says what may be named: no run where the model is served
- * none, and a profile's start page (default: a script run is served). A
+ * none, and the profile in use (default: a script run is served). A
  * `BaseMcpServer` sends it itself; an embedder with its own `McpServer`
  * passes it as `instructions` to that server's constructor.
  */
@@ -63,6 +74,7 @@ export function instructionsFor(
 ): string {
   return [
     openingLine(setKind, scope),
+    ...profileLines(scope),
     ...providers.flatMap(
       (provider) => provider.instructionLines?.(setKind, scope) ?? [],
     ),

@@ -12,8 +12,8 @@ import assert from 'node:assert/strict';
 import { after, before, describe } from 'node:test';
 import { type McpResult, pinCases } from '../../helpers/pinCases';
 
-/** The use case a query of "impact" finds, and ReadGuide reads. */
-const CHANGE_IMPACT = 'mcp-abap://guide/usecase/analytics/change-impact';
+/** The workaround a query of "run sequence" finds, and ReadGuide reads. */
+const RUN_SEQUENCE = 'mcp-abap://guide/workaround/run-sequence';
 
 /**
  * `SAP_SYSTEM_TYPE` stated as `variant` for the enclosing describe's
@@ -43,17 +43,17 @@ function matchesOf(answer: McpResult): Record<string, unknown>[] {
   return matches;
 }
 
-/** FindGuide with "impact": the change-impact use case among its matches. */
-function foundChangeImpact(answer: McpResult): void {
-  const found = matchesOf(answer).find((page) => page.uri === CHANGE_IMPACT);
-  assert.equal(found?.kind, 'usecase');
+/** FindGuide with "run sequence": the run-sequence workaround among its matches. */
+function foundRunSequence(answer: McpResult): void {
+  const found = matchesOf(answer).find((page) => page.uri === RUN_SEQUENCE);
+  assert.equal(found?.kind, 'workaround');
 }
 
-/** ReadGuide of the change-impact use case: its text. */
-function readChangeImpact(answer: McpResult): void {
+/** ReadGuide of the run-sequence workaround: its text. */
+function readRunSequence(answer: McpResult): void {
   const payload = payloadOf(answer);
-  assert.equal(payload.uri, CHANGE_IMPACT);
-  assert.equal(payload.kind, 'usecase');
+  assert.equal(payload.uri, RUN_SEQUENCE);
+  assert.equal(payload.kind, 'workaround');
   assert.ok(typeof payload.text === 'string' && payload.text.length > 0);
 }
 
@@ -74,18 +74,18 @@ describe('onprem', () => {
       variant: 'onprem',
       stand: 'server',
       setup: 'launcher-providers',
-      args: { query: 'impact' },
+      args: { query: 'run sequence' },
       expected: 'none',
-      ran: foundChangeImpact,
+      ran: foundRunSequence,
     },
     {
       tool: 'ReadGuide',
       variant: 'onprem',
       stand: 'server',
       setup: 'launcher-providers',
-      args: { uri: CHANGE_IMPACT },
+      args: { uri: RUN_SEQUENCE },
       expected: 'none',
-      ran: readChangeImpact,
+      ran: readRunSequence,
     },
     {
       tool: 'FindTool',
@@ -107,18 +107,18 @@ describe('cloud', () => {
       variant: 'cloud',
       stand: 'server',
       setup: 'launcher-providers',
-      args: { query: 'impact' },
+      args: { query: 'run sequence' },
       expected: 'none',
-      ran: foundChangeImpact,
+      ran: foundRunSequence,
     },
     {
       tool: 'ReadGuide',
       variant: 'cloud',
       stand: 'server',
       setup: 'launcher-providers',
-      args: { uri: CHANGE_IMPACT },
+      args: { uri: RUN_SEQUENCE },
       expected: 'none',
-      ran: readChangeImpact,
+      ran: readRunSequence,
     },
     {
       tool: 'FindTool',

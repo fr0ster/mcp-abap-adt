@@ -5,10 +5,10 @@
  * registers it with its server (`resourceProviders`), and passes it the
  * script library it registers beside it. The words are generated at build
  * (`guidePieces.ts`); which of them a guide shows is decided from the
- * server's `ProviderView`. The layers: tool hints by object
- * class, use cases grouped like the library, and workaround guides. From
- * the same pages it offers the prompt catalog (`ResourceProvider.prompts`):
- * a prompt per use case and subgroup, plain tools or a library script.
+ * server's `ProviderView`. The layers: tool hints by object class, and
+ * workaround guides. Beside them it offers the prompt catalog
+ * (`ResourceProvider.prompts`): a prompt per use case of the shipped
+ * profiles, per workaround and per library script.
  */
 export {
   COMPACT_EXAMPLES,
@@ -18,12 +18,6 @@ export {
 } from './compactExamples.js';
 export { COMPACT_GROUP_TOOLS, type GroupTool } from './compactGroups.js';
 export { CORE_GROUP_TOOLS } from './coreGroups.js';
-export {
-  USE_CASE_GROUPS,
-  USE_CASES,
-  type UseCase,
-  type UseCaseGroup,
-} from './formerPages.js';
 export {
   type HintText,
   TOOL_GROUPS,
@@ -35,7 +29,6 @@ export { GUIDE_PREFIX } from './needs.js';
 export type { Link, Page, SetText, Step, ToolNames } from './pages.js';
 export {
   type ProfileGrants,
-  profilePageUri,
   profilePromptNames,
   profilePurpose,
   SHIPPED_PROFILE_NAMES,
@@ -44,6 +37,7 @@ export {
 export {
   PROMPT_ROWS,
   type PromptArgument,
+  type PromptGroup,
   type PromptRow,
   type PromptSet,
   type PromptSubgroup,

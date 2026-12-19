@@ -4,9 +4,7 @@
  * each subgroup is and picks the prompts a view serves.
  */
 
-import type { UseCaseGroup } from './formerPages.js';
 import type { Link, Step } from './pages.js';
-import { PACKAGE_CONTENTS, TRANSPORT_OBJECTS } from './pageTools.js';
 
 /** Whose tools a prompt's steps call: the model's own, or a library script's. */
 export type PromptSubgroup = 'tools' | 'scripts';
@@ -22,15 +20,16 @@ export interface PromptArgument {
   readonly required: boolean;
   /** Written as JSON, else a string. */
   readonly json: boolean;
-  /** Dropped where unserved. */
-  readonly needs?: readonly Link[];
 }
 
-/** One row of the catalog: a guide page offered as a prompt of one subgroup. */
+/** The groups of the rows: the library's whose scripts they run, and `support`, where the model writes its own. */
+export type PromptGroup = 'analytics' | 'support' | 'workaround';
+
+/** One row of the catalog: a task offered as a prompt of one subgroup. */
 export interface PromptRow {
-  /** A USE_CASES or WORKAROUNDS name. */
+  /** A name of `WORKAROUNDS`, in another group one of `SCRIPT_PAGES`. */
   readonly page: string;
-  readonly group: UseCaseGroup | 'workaround';
+  readonly group: PromptGroup;
   readonly subgroup: PromptSubgroup;
   readonly sets: readonly PromptSet[];
   /** Beyond the page's own requirements. */
@@ -43,13 +42,9 @@ export interface PromptRow {
    * serves (the header's words, never a copy).
    */
   readonly arguments: readonly PromptArgument[];
-  /** Arguments of which at least one is given: none given is refused `<prompt>: give <a> or <b>.` */
-  readonly oneOf?: readonly string[];
-  /** This tools prompt distributes the reading of an object corpus. */
-  readonly readingClient?: true;
   /**
    * A scripts row whose scripts are the model's own, no library script's
-   * (support/script-generation, owner 2026-12-16): the prompt is the
+   * (`script-generation`, owner 2026-12-16): the prompt is the
    * page's steps, with the library catalogs and the scripts guide they
    * point to, `client` first, and lib's script-run paragraph for that
    * client in its notes.
@@ -97,36 +92,25 @@ function says(name: string, description: string): PromptArgument {
   return { name, description, required: true, json: false };
 }
 
-/** An optional string argument of a tools row. */
-function may(name: string, description: string): PromptArgument {
-  return { name, description, required: false, json: false };
-}
-
-const OBJECT_TYPE = says(
-  'object_type',
-  'Its type: class, interface, program, function module, table, data element, CDS view, …',
-);
-
-/** A tools row of a use case, on core and compact. */
+/** A tools row of a workaround, on core and compact. */
 function toolsRow(
-  group: UseCaseGroup | 'workaround',
   page: string,
   args: readonly PromptArgument[],
-  more: Pick<PromptRow, 'requires' | 'oneOf' | 'readingClient'> = {},
+  requires: readonly Link[] = [],
 ): PromptRow {
   return {
     page,
-    group,
+    group: 'workaround',
     subgroup: 'tools',
     sets: TOOLS_SETS,
+    ...(requires.length === 0 ? {} : { requires }),
     arguments: args,
-    ...more,
   };
 }
 
 /** A scripts row launching `script`, on core, compact and tiny. */
 function scriptsRow(
-  group: UseCaseGroup | 'workaround',
+  group: PromptGroup,
   page: string,
   script: string,
   requires: readonly Link[],
@@ -146,127 +130,19 @@ function scriptsRow(
 
 /** The catalog: tools rows and scripts rows (including the model's own scripts). */
 export const PROMPT_ROWS: readonly PromptRow[] = [
-  toolsRow(
-    'analytics',
-    'understand-development',
-    [
-      may(
-        'object',
-        'One report, class, function module, CDS or RAP object to explain, by type and name.',
-      ),
-      {
-        ...may('package', 'The package whose objects are documented.'),
-        needs: [PACKAGE_CONTENTS],
-      },
-      {
-        ...may(
-          'transport',
-          'The transport request whose objects are documented.',
-        ),
-        needs: [TRANSPORT_OBJECTS],
-      },
-    ],
-    { oneOf: ['object', 'package', 'transport'], readingClient: true },
-  ),
-  toolsRow(
-    'analytics',
-    'change-impact',
-    [
-      says(
-        'object',
-        'The object whose usages or change impact to assess, by name.',
-      ),
-      OBJECT_TYPE,
-      may(
-        'mode',
-        'List usages only, or assess the impact of a proposed change.',
-      ),
-      may(
-        'part',
-        'One method or routine, when only the units that call it are wanted.',
-      ),
-    ],
-    { readingClient: true },
-  ),
-  toolsRow('analytics', 'data-and-customizing', [
-    says(
-      'subject',
-      'The table, CDS entity, field or customizing setting to investigate, with the client and keys if known.',
-    ),
-  ]),
-  toolsRow('analytics', 'authorization-analysis', [
-    says(
-      'scope',
-      'The ABAP entry point, package, CDS entity or authorization object to investigate.',
-    ),
-    may(
-      'operation',
-      'The operation, user or business values for which access needs verification.',
-    ),
-  ]),
-  toolsRow('analytics', 'quality-and-readiness', [
-    says(
-      'scope',
-      'The objects or packages to assess, or the ATC worklist or display ID to review.',
-    ),
-    may(
-      'target',
-      'The target release or clean-core policy, and the check variant if known.',
-    ),
-  ]),
-  toolsRow('development', 'change-activate', [
-    says(
-      'object',
-      'The object to change, by its type and name, and the change to make.',
-    ),
-  ]),
-  toolsRow('development', 'create-rap', [
-    says(
-      'business_object',
-      'The business object to create: its name and the data it holds.',
-    ),
-  ]),
-  toolsRow('development', 'run-code', [
-    says(
-      'object',
-      'The class, report or function module to run, with its inputs, or the ordered sequence and its shared state.',
-    ),
-  ]),
-  toolsRow('development', 'prepare-transport', [
-    says(
-      'scope',
-      'The transport request or task to audit, or the change to assemble with its target and owner.',
-    ),
-  ]),
-  toolsRow('support', 'debug', [
-    says(
-      'object',
-      'The code to stop in and the behavior to inspect, or the failing unit and inputs from the dump to reproduce.',
-    ),
-  ]),
-  toolsRow('support', 'diagnose-incident', [
-    says(
-      'incident',
-      'The incident to diagnose: its time, user and failing operation, with any known dump IDs, application log or job identifiers, system messages or Gateway errors.',
-    ),
-  ]),
-  toolsRow('support', 'trace-profile', [
-    says('object', 'The class or report whose run is profiled, by its name.'),
-  ]),
-  toolsRow('workaround', 'helper-class', [
+  toolsRow('helper-class', [
     says(
       'task',
       'What the helper class runs: the function module or report, with its inputs.',
     ),
   ]),
-  toolsRow('workaround', 'run-sequence', [
+  toolsRow('run-sequence', [
     says(
       'steps',
       'The function modules, reports or classes to run, in order, and whether they share state.',
     ),
   ]),
   toolsRow(
-    'workaround',
     'customizing',
     [
       says(
@@ -274,10 +150,9 @@ export const PROMPT_ROWS: readonly PromptRow[] = [
         'The value to compute: the levels of a number range object, a factory calendar date, or an amount in another currency.',
       ),
     ],
-    { requires: [ON_PREMISE] },
+    [ON_PREMISE],
   ),
   toolsRow(
-    'workaround',
     'logs',
     [
       says(
@@ -285,10 +160,9 @@ export const PROMPT_ROWS: readonly PromptRow[] = [
         'The log to read: an application log (its object, subobject, external number, date or user, or its log numbers) or a background job (its name).',
       ),
     ],
-    { requires: [ON_PREMISE] },
+    [ON_PREMISE],
   ),
   toolsRow(
-    'workaround',
     'texts',
     [
       says(
@@ -296,10 +170,9 @@ export const PROMPT_ROWS: readonly PromptRow[] = [
         'The text to read: a document (its class and object), a message long text (its message class and number) or a SAPscript text (its object, name, ID and language).',
       ),
     ],
-    { requires: [ON_PREMISE] },
+    [ON_PREMISE],
   ),
   toolsRow(
-    'workaround',
     'field-catalog',
     [
       says(
@@ -307,10 +180,9 @@ export const PROMPT_ROWS: readonly PromptRow[] = [
         'The table, structure or database view whose field catalog is read.',
       ),
     ],
-    { requires: [ON_PREMISE] },
+    [ON_PREMISE],
   ),
   toolsRow(
-    'workaround',
     'transport-keys',
     [
       says(
@@ -318,10 +190,9 @@ export const PROMPT_ROWS: readonly PromptRow[] = [
         'The transport request (or task) whose table keys are read.',
       ),
     ],
-    { requires: [ON_PREMISE] },
+    [ON_PREMISE],
   ),
   toolsRow(
-    'workaround',
     'version-history',
     [
       says(
@@ -329,10 +200,9 @@ export const PROMPT_ROWS: readonly PromptRow[] = [
         'The object whose version history is read: its name and its type.',
       ),
     ],
-    { requires: [ON_PREMISE] },
+    [ON_PREMISE],
   ),
   toolsRow(
-    'workaround',
     'class-enhancement',
     [
       says(
@@ -340,7 +210,7 @@ export const PROMPT_ROWS: readonly PromptRow[] = [
         'The class enhancement to read, by its name; or the class whose active class enhancements are read.',
       ),
     ],
-    { requires: [ON_PREMISE] },
+    [ON_PREMISE],
   ),
   scriptsRow(
     'analytics',

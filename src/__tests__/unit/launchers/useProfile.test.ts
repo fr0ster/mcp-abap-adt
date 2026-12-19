@@ -5,7 +5,7 @@
  * `full`, with the `choose-profile` prompt beside it. A start that names no
  * profile is `tiny`. A switch serves exactly what a start
  * with `--profile <name>` serves (the tools with their narrowed schemas,
- * the guide tools' view, the page's prompts), sends one
+ * the guide tools' view, the prompts), sends one
  * `notifications/tools/list_changed` (and one `prompts/list_changed` when
  * the prompts changed), and never serves more than the restrictions allow
  * (the set kept); `--profile` is only where the model
@@ -56,7 +56,6 @@ import {
 import * as z from 'zod';
 import {
   guidesProvider,
-  profilePageUri,
   profilePromptNames,
   profilePurpose,
 } from '../../../../guides/src';
@@ -93,6 +92,12 @@ import {
   type ToolSets,
 } from '../../../lib/toolSet';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
+
+/** The prompts of a start under `profile`, which serves no data tool: `analysis-check-data` needs one. */
+const promptNamesOf = (profile: string): string[] =>
+  profilePromptNames(profile, true).filter(
+    (name) => name !== 'analysis-check-data',
+  );
 
 const USER = 'SWITCH_USER';
 const PASSWORD = 'switch-password';
@@ -328,7 +333,7 @@ function sameAsStart(switched: readonly Listed[], started: readonly Listed[]) {
 const SwitchAnswer = z.object({
   profile: z.string(),
   tools: z.array(z.string()),
-  start_here: z.string().optional(),
+  purpose: z.string().optional(),
   if_not_offered: z.string(),
 });
 
@@ -498,48 +503,22 @@ describe('UseProfile on stdio (core)', () => {
     }
   });
 
-  it('the answer names the index page of the profile’s use cases, which the model can read', async () => {
-    const server = await stdioStart(CORE);
-    try {
-      for (const name of ['analysis', 'development', 'support']) {
-        const uri = profilePageUri(name);
-        assert.ok(uri !== undefined, name);
-        const answer = await useProfile(server.client, name);
-        assert.equal(
-          answer.start_here,
-          `Read ${uri} with ReadGuide: the use cases of this profile, one line each. Then read the page nearest the task and follow its steps.`,
-        );
-        const page = await server.client.callTool({
-          name: 'ReadGuide',
-          arguments: { uri },
-        });
-        assert.notEqual(page.isError, true, textOf(page));
-      }
-      assert.equal(
-        (await useProfile(server.client, 'tiny')).start_here,
-        undefined,
-      );
-    } finally {
-      await server.stop();
-    }
-  });
-
-  it('the answer names the tool left to read the page, and no page where the guides are off', async () => {
-    const reading = await stdioStart(CORE, ['--deny-actions=ReadGuide']);
-    try {
-      const answer = await useProfile(reading.client, SMALL);
-      assert.ok(answer.start_here?.includes('with ReadResource:'));
-    } finally {
-      await reading.stop();
-    }
-    for (const argv of [
-      ['--guides=off'],
-      ['--deny-actions=ReadGuide,ReadResource'],
-    ]) {
+  it('the answer names the profile and what it is for; no page, with the guides off too', async () => {
+    for (const argv of [[], ['--guides=off']]) {
       const server = await stdioStart(CORE, argv);
       try {
-        const answer = await useProfile(server.client, SMALL);
-        assert.equal(answer.start_here, undefined, argv.join());
+        for (const name of ['analysis', 'development', 'support', 'tiny']) {
+          const answer = await server.client.callTool({
+            name: USE_PROFILE,
+            arguments: { name },
+          });
+          const text = textOf(answer);
+          const { profile, purpose } = SwitchAnswer.parse(JSON.parse(text));
+          assert.equal(profile, name);
+          if (name === 'tiny') assert.ok(purpose !== undefined, text);
+          else assert.equal(purpose, profilePurpose(name));
+          assert.ok(!text.includes('mcp-abap://'), text);
+        }
       } finally {
         await server.stop();
       }
@@ -558,7 +537,7 @@ describe('UseProfile on stdio (core)', () => {
     }
   });
 
-  it('the prompts follow: one prompts/list_changed, the pages’ prompts and choose-profile', async () => {
+  it('the prompts follow: one prompts/list_changed, the use cases’ prompts, the profile’s own and choose-profile', async () => {
     const server = await stdioStart(CORE);
     try {
       await useProfile(server.client, BIG);
@@ -566,7 +545,7 @@ describe('UseProfile on stdio (core)', () => {
       assert.equal(server.promptChanges(), 1);
       assert.deepEqual(
         await promptNames(server.client),
-        [...profilePromptNames(BIG), CHOOSE_PROFILE].sort(),
+        [...promptNamesOf(BIG), CHOOSE_PROFILE].sort(),
       );
       await useProfile(server.client, BIG);
       await server.client.ping();
@@ -1011,11 +990,9 @@ describe('choose-profile', () => {
             ? 'Understand code.'
             : name === 'mine'
               ? undefined
-              : `purpose of ${name}`,
-        page: (name) =>
-          name === 'analysis' || name === 'support'
-            ? `mcp-abap://guide/usecase/${name}`
-            : undefined,
+              : name === 'support' || name === 'tiny'
+                ? `purpose of ${name}`
+                : undefined,
       },
       { runTool: 'RunScript', findTool: true, longSession: false },
     );
@@ -1066,7 +1043,7 @@ describe('choose-profile', () => {
     );
   });
 
-  it("takes no argument and lists exactly what UseProfile takes, with the pages' purposes", async () => {
+  it("takes no argument and lists exactly what UseProfile takes, with the profiles' purposes", async () => {
     const server = await stdioStart(CORE);
     try {
       const prompt = (await server.client.listPrompts()).prompts.find(
@@ -1422,10 +1399,7 @@ describe('UseProfile on every Streamable HTTP set: the long session’s', () => 
         const answer = SwitchAnswer.parse(JSON.parse(textOf(switched)));
         const inA = await httpTools(server.url, a);
         const switchedNames = inA.map((tool) => tool.name);
-        assert.ok(
-          answer.start_here?.startsWith(`Read ${profilePageUri(target)} with `),
-          answer.start_here,
-        );
+        assert.equal(answer.purpose, profilePurpose(target));
         // On HTTP the words say the client's own list stays the start's;
         // the script route only where the switched profile serves a run tool.
         const runTool = switchedNames.includes('RunScript')
@@ -1867,7 +1841,7 @@ describe('UseProfile from a narrow start profile (stdio)', () => {
           for (const prompt of listed) {
             assert.ok(served.includes(prompt.name), prompt.name);
           }
-          // The switch lists page prompts the narrow start did not, and
+          // The switch lists prompts the narrow start did not, and
           // completes them (the completions the narrow start did not
           // need) — on every set: a script's view is the
           // launch's bound, never the narrow start's profile (owner,
@@ -2007,67 +1981,6 @@ describe('UseProfile from a narrow start profile (Streamable HTTP)', () => {
 });
 
 describe('a failed switch leaves the served lists as they were', () => {
-  it('the profile’s index page that cannot be looked up fails the switch; tools and prompts unchanged, nothing notified', async () => {
-    resetProcessLatchForTests();
-    const guides = guidesProvider();
-    let failing = true;
-    const server = new StdioServer(
-      registryOf(fullToolSet, 'stdio', { dataTools: false }, [], undefined, {
-        profile: toolProfileOf('start', { allow: ['GetProgram'] }, 'test'),
-      }),
-      undefined,
-      {
-        systemType: 'onprem',
-        protocol: 'legacy',
-        profileSwitch: coreSwitch(),
-        resourceProviders: [
-          {
-            ...guides,
-            read: (uri, view) => {
-              if (failing && uri === profilePageUri(BIG)) {
-                throw new Error('injected read failure');
-              }
-              return guides.read(uri, view);
-            },
-          },
-        ],
-      },
-    );
-    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
-    await server.start(undefined, serverSide);
-    const client = new Client({ name: 'failed-lookup', version: '1' });
-    let changes = 0;
-    client.setNotificationHandler(ToolListChangedNotificationSchema, () => {
-      changes += 1;
-    });
-    try {
-      await client.connect(clientSide);
-      const toolsBefore = (await client.listTools()).tools;
-      const call = () =>
-        client.callTool({ name: USE_PROFILE, arguments: { name: BIG } });
-      const failed = await call();
-      assert.equal(failed.isError, true);
-      assert.equal(textOf(failed), switchFailedWords(BIG));
-      await client.ping();
-      assert.equal(changes, 0);
-      assert.deepEqual((await client.listTools()).tools, toolsBefore);
-      failing = false;
-      const switched = await call();
-      assert.notEqual(switched.isError, true, textOf(switched));
-      const answer = SwitchAnswer.parse(JSON.parse(textOf(switched)));
-      assert.ok(answer.tools.includes(ONLY_BIG));
-      assert.ok(answer.start_here?.includes(`${profilePageUri(BIG)}`));
-      // The profile served now, named again: the same words.
-      failing = true;
-      const again = await call();
-      assert.equal(again.isError, true);
-      assert.equal(textOf(again), switchFailedWords(BIG));
-    } finally {
-      await client.close();
-      await server.close();
-    }
-  });
-
   it('stdio: a registration failing mid-switch answers a tool error; tools, prompts and FindTool unchanged, nothing notified', async () => {
     const server = await stdioStart(CORE, [`--profile=${SMALL}`]);
     try {

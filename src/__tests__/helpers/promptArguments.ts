@@ -9,7 +9,6 @@
  * Beside them: the tools a text or a description names, read as words.
  */
 
-import { ANALYTICS_CLIENTS } from '../../lib/prompts/analytics';
 import { TRANSPORT_ACTIONS } from '../../lib/prompts/transportPrompt';
 
 /** The operation prompts lib lists; any other is a provider's (the guides' catalog). */
@@ -27,8 +26,8 @@ const OPERATIONS: readonly string[] = [
 
 /**
  * The argument whose values a prompt is asked for, one text each: an
- * operation's closed argument, a catalog prompt's `client` (a tools prompt
- * without one — all but the analytics ones — is asked for nothing).
+ * operation's closed argument, a catalog prompt's `client` (a use case's and
+ * a workaround's tools prompt have none, and are asked for nothing).
  */
 export function closedArgumentOf(
   prompt: string,
@@ -59,10 +58,6 @@ const BESIDE: Readonly<
   Record<string, Readonly<Record<string, Record<string, string>>>>
 > = {
   where_used: { text_elements: { container: 'program' } },
-  // Package or transport, one of them given: the package, for every client.
-  'analytics-understand-development': Object.fromEntries(
-    ANALYTICS_CLIENTS.map((client) => [client, { package: 'SOME_PACKAGE' }]),
-  ),
 };
 
 /** The arguments a transport action takes, `[]` for any other value. */

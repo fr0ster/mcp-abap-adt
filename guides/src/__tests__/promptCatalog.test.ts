@@ -26,9 +26,7 @@ import {
   EXPLAIN_PARAGRAPH,
   launchParagraph,
   READ_PARAGRAPH,
-  READING_SUBAGENT_SESSION,
   scriptRunParagraph,
-  subagentRouteParagraph,
 } from '../../../src/lib/prompts/analytics';
 import { renderInstruction } from '../../../src/lib/prompts/instruction';
 import {
@@ -36,9 +34,10 @@ import {
   PROMPT_ROWS,
   promptName,
   SCRIPT_PROMPTS,
-  USE_CASES,
   WORKAROUNDS,
 } from '../index';
+import { SCRIPT_PAGES } from '../scriptPages';
+import { SHIPPED_USE_CASES } from '../useCases';
 import { stepsTakeable } from './sourcePages';
 import {
   compactReadOnlySet,
@@ -64,19 +63,12 @@ const OPERATIONS = [
   'transport',
 ];
 
+/** The use cases' prompts (`useCasePrompts.test.ts`), first in every list. */
+const USE_CASE_NAMES = SHIPPED_USE_CASES.map(
+  ({ group, name }) => `${group}-${name}`,
+);
+
 const TOOLS_NAMES = [
-  'analytics-understand-development',
-  'analytics-change-impact',
-  'analytics-data-and-customizing',
-  'analytics-authorization-analysis',
-  'analytics-quality-and-readiness',
-  'development-change-activate',
-  'development-create-rap',
-  'development-run-code',
-  'development-prepare-transport',
-  'support-debug',
-  'support-diagnose-incident',
-  'support-trace-profile',
   'workaround-helper-class',
   'workaround-run-sequence',
   'workaround-customizing',
@@ -86,12 +78,6 @@ const TOOLS_NAMES = [
   'workaround-transport-keys',
   'workaround-version-history',
   'workaround-class-enhancement',
-];
-
-/** The tools prompts with a subagent route: the analytics use cases, which read a corpus. */
-const READING_TOOLS = [
-  'analytics-understand-development',
-  'analytics-change-impact',
 ];
 
 const USE_CASE_SCRIPTS = [
@@ -251,10 +237,8 @@ describe('the prompt catalog', () => {
       const page =
         row.group === 'workaround'
           ? WORKAROUNDS.find((each) => each.name === row.page)
-          : USE_CASES.find(
-              (each) => each.name === row.page && each.group === row.group,
-            );
-      assert.ok(page, `${promptName(row)}: its page is the guides'`);
+          : SCRIPT_PAGES.find((each) => each.name === row.page);
+      assert.ok(page, `${promptName(row)}: its page is there`);
       const scripts = [
         ...(row.script === undefined ? [] : [row.script]),
         ...(row.requires ?? []).flatMap((link) =>
@@ -283,16 +267,21 @@ describe('the prompt catalog', () => {
     }
   });
 
-  it('full core onprem with the library lists the 21 tools and 16 scripts prompts; full compact the same; tiny the scripts ones alone', async () => {
+  it('full core onprem with the library lists the use cases’, the nine tools and 16 scripts prompts; full compact the same; tiny no tools one', async () => {
     assert.deepEqual(await namesOf(fullToolSet), [
+      ...USE_CASE_NAMES,
       ...TOOLS_NAMES,
       ...SCRIPTS_NAMES,
     ]);
     assert.deepEqual(await namesOf(compactSet), [
+      ...USE_CASE_NAMES,
       ...TOOLS_NAMES,
       ...SCRIPTS_NAMES,
     ]);
-    assert.deepEqual(await namesOf(tinyToolSet), SCRIPTS_NAMES);
+    assert.deepEqual(await namesOf(tinyToolSet), [
+      ...USE_CASE_NAMES,
+      ...SCRIPTS_NAMES,
+    ]);
   });
 
   it('the read-only sets list no workaround; cloud none needing an on-premise function module', async () => {
@@ -343,16 +332,12 @@ describe('the prompt catalog', () => {
       renderInstruction(
         promptNamed(
           promptsOf(await viewOf(fullToolSet, served)),
-          'analytics-change-impact',
-        ).instruction({
-          client: 'claude',
-          object: 'ZCL_A',
-          object_type: 'class',
-        }),
+          'workaround-version-history',
+        ).instruction({ object: 'ZCL_A' }),
       );
-    assert.ok((await text({})).includes('`ListTransports`'));
-    const scriptOnly = await text({ scriptOnly: ['ListTransports'] });
-    assert.ok(!scriptOnly.includes('ListTransports'), scriptOnly);
+    assert.ok((await text({})).includes('`GetObjectVersions`'));
+    const scriptOnly = await text({ scriptOnly: ['GetObjectVersions'] });
+    assert.ok(!scriptOnly.includes('GetObjectVersions'), scriptOnly);
     // No library script either: the model takes each step itself.
     assert.ok(!scriptOnly.includes('mcp-abap://library/'), scriptOnly);
   });
@@ -462,7 +447,7 @@ describe('the prompt catalog', () => {
           ),
           [],
         );
-        assert.ok(names.includes('analytics-understand-development'));
+        assert.ok(names.includes('workaround-helper-class'));
       }
     }
   });
@@ -491,59 +476,19 @@ describe('the prompt catalog', () => {
           `${prompt.name} ${name}`,
         );
       }
-      // `client` only where the prompt has a subagent route: first,
-      // required, in words of its own — never the launch's.
-      const [first] = argumentsOf(prompt);
-      if (READING_TOOLS.includes(prompt.name)) {
-        assert.equal(first?.name, 'client', prompt.name);
-        assert.equal(first?.required, true, prompt.name);
-        assert.equal(
-          first?.description,
-          'The MCP client that runs the prompt, which decides whether the reading is handed to subagents: claude, codex, antigravity, other.',
-        );
-      } else {
-        assert.ok(!('client' in prompt.argsSchema), prompt.name);
-      }
+      assert.ok(!('client' in prompt.argsSchema), prompt.name);
     }
   });
 
-  it('a tools prompt refuses what it needs: a required client or missing scope', async () => {
-    const prompts = promptsOf(await viewOf(fullToolSet));
-    assert.throws(
-      () =>
-        promptNamed(prompts, 'analytics-understand-development').instruction(
-          {},
-        ),
-      /analytics-understand-development: client is required\./,
-    );
-    assert.throws(
-      () =>
-        promptNamed(prompts, 'analytics-understand-development').instruction({
-          client: 'gemini',
-          object: 'PROG ZREPORT',
-        }),
-      /analytics-understand-development: client is one of claude, codex, antigravity, other\./,
-    );
-    assert.throws(
-      () =>
-        promptNamed(prompts, 'analytics-understand-development').instruction({
-          client: 'claude',
-        }),
-      /analytics-understand-development: give object or package or transport\./,
-    );
+  it('a tools prompt states its values and the page’s steps, and ends with the explain paragraph', async () => {
     const text = renderInstruction(
-      promptNamed(prompts, 'analytics-understand-development').instruction({
-        client: 'claude',
-        package: 'ZPACKAGE',
-      }),
+      promptNamed(
+        promptsOf(await viewOf(fullToolSet)),
+        'workaround-version-history',
+      ).instruction({ object: 'ZCL_A' }),
     );
-    assert.ok(
-      text.startsWith(
-        'The use case "Understand a development", for {"package":"ZPACKAGE"}.\n# Understand a development',
-      ),
-      text,
-    );
-    assert.ok(text.endsWith(EXPLAIN_PARAGRAPH));
+    assert.ok(text.includes('{"object":"ZCL_A"}.\n# '), text);
+    assert.ok(text.endsWith(EXPLAIN_PARAGRAPH), text);
   });
 
   it('a scripts prompt renders the script route alone: one numbered step, no page step, only the run and read tools', async () => {
@@ -633,10 +578,12 @@ describe('the prompt catalog', () => {
     }
   });
 
-  it('legacy: no code runs, so no scripts or per-script prompt; and no tools prompt without a tool to take', async () => {
+  it('legacy: no code runs, so no scripts, per-script or workaround prompt', async () => {
     for (const set of [fullToolSet, compactSet, tinyToolSet]) {
       assert.deepEqual(
-        await namesOf(set, { systemType: 'legacy' }),
+        (await namesOf(set, { systemType: 'legacy' })).filter(
+          (name) => !USE_CASE_NAMES.includes(name),
+        ),
         [],
         'legacy',
       );
@@ -718,58 +665,35 @@ describe('the prompt catalog', () => {
 
   it('tiny words a tool step as a call inside a script, where a script may call that tool', async () => {
     const view = await viewOf(tinyToolSet);
-    // tiny's scripts reach the core set by default: the where-used and the
-    // source search among them.
-    assert.ok(view.scriptTools.has('GetWhereUsed'));
-    assert.ok(view.scriptTools.has('SearchSource'));
-    assert.ok(!view.modelTools.has('GetWhereUsed'));
-    const lines = async (served: Served, set = tinyToolSet) =>
-      renderInstruction(
-        promptNamed(
-          promptsOf(await viewOf(set, served)),
-          'analytics-change-impact-script',
-        ).instruction({
-          client: 'other',
-          targets: '[{"type":"CLAS","name":"ZCL_A"}]',
-        }),
+    // tiny's scripts reach the core set by default: the version tools
+    // among them.
+    assert.ok(view.scriptTools.has('GetObjectVersions'));
+    assert.ok(view.scriptTools.has('GetObjectVersionSource'));
+    assert.ok(!view.modelTools.has('GetObjectVersions'));
+    const lines = async (served: Served, set = tinyToolSet) => {
+      const prompt = promptNamed(
+        promptsOf(await viewOf(set, served)),
+        'workaround-version-history-script',
+      );
+      return renderInstruction(
+        prompt.instruction({ ...requiredArgs(prompt), client: 'other' }),
       )
         .split('\n')
         .filter((line) => line.startsWith('In a script of your own'));
+    };
     const tiny = await lines({});
+    assert.equal(tiny.length, 1, tiny.join('\n'));
     assert.ok(
-      tiny.some((line) => line.includes('`GetWhereUsed`')),
+      tiny[0]?.startsWith('In a script of your own, with mcp.call: '),
       tiny.join('\n'),
     );
+    assert.ok(tiny[0]?.includes('`GetObjectVersions`'), tiny.join('\n'));
+    const denied = await lines({ denied: ['GetObjectVersions'] });
     assert.ok(
-      tiny.some((line) => line.includes('`SearchSource`')),
-      tiny.join('\n'),
-    );
-    const denied = await lines({ denied: ['SearchSource'] });
-    assert.ok(
-      !denied.some((line) => line.includes('SearchSource')),
+      !denied.some((line) => line.includes('`GetObjectVersions`')),
       denied.join('\n'),
     );
-    assert.ok(denied.some((line) => line.includes('`GetWhereUsed`')));
     assert.deepEqual(await lines({}, fullToolSet), []);
-    // change-impact: its transports follow-up is a script's call here too,
-    // worded once (the twin on the page is not repeated).
-    const impact = renderInstruction(
-      promptNamed(
-        promptsOf(await viewOf(tinyToolSet)),
-        'analytics-change-impact-script',
-      ).instruction({
-        client: 'other',
-        root: '{"type":"CLAS","name":"ZCL_A"}',
-        depth: '2',
-      }),
-    )
-      .split('\n')
-      .filter((line) => line.includes('ListTransports'));
-    assert.equal(impact.length, 1, impact.join('\n'));
-    assert.ok(
-      impact[0]?.startsWith('In a script of your own, with mcp.call: '),
-      impact.join('\n'),
-    );
     // No step worded as a script of its own: no script inside a script.
     for (const line of tiny) {
       assert.ok(!line.includes('one script'), line);
@@ -840,177 +764,31 @@ describe('the prompt catalog', () => {
       for (const systemType of ['onprem', 'cloud'] as const) {
         for (const prompt of promptsOf(await viewOf(set, { systemType }))) {
           if (!tools.has(prompt.name)) continue;
-          // Every client's text: the subagent route never names a script.
-          const clients =
-            'client' in prompt.argsSchema ? [...ANALYTICS_CLIENTS] : ['X'];
-          for (const client of clients) {
-            const args: Record<string, string> = {};
-            for (const { name } of argumentsOf(prompt)) args[name] = 'X';
-            if ('client' in prompt.argsSchema) args.client = client;
-            const text = [
-              prompt.description,
-              renderInstruction(prompt.instruction(args)),
-              ...argumentsOf(prompt).map(
-                ({ description }) => description ?? '',
-              ),
-            ].join('\n');
-            read += 1;
-            const words = wordsOf(text);
-            for (const word of [
-              'script',
-              'scripts',
-              'runscript',
-              'handlerscriptrun',
-            ]) {
-              assert.ok(
-                !words.includes(word),
-                `${prompt.name}: ${word}\n${text}`,
-              );
-            }
-          }
-        }
-      }
-    }
-    assert.ok(read > 50, `${read} tools prompts read`);
-  });
-
-  it('debug and change-activate tools prompts reach their answer call by call: write and activate, listen, attach and the stack', async () => {
-    const textOf = async (set: Parameters<typeof viewOf>[0], name: string) =>
-      renderInstruction(
-        promptNamed(promptsOf(await viewOf(set)), name).instruction({
-          object: 'ZCL_A',
-        }),
-      );
-    const core = {
-      debug: await textOf(fullToolSet, 'support-debug'),
-      change: await textOf(fullToolSet, 'development-change-activate'),
-    };
-    for (const tool of [
-      '`DebugStartListener`',
-      '`DebugWait`',
-      '`DebugGetStack`',
-      '`DebugGetVariables`',
-      '`DebugStep`',
-      '`DebugStop`',
-    ]) {
-      assert.ok(core.debug.includes(tool), `${tool}\n${core.debug}`);
-    }
-    assert.ok(core.change.includes('`ActivateObjects`'), core.change);
-    assert.ok(core.change.includes('Call by call:'), core.change);
-    for (const tool of ['`CreateClass`', '`UpdateClass`', '`CheckClass`']) {
-      assert.ok(core.change.includes(tool), `${tool}\n${core.change}`);
-    }
-    const compact = {
-      debug: await textOf(compactSet, 'support-debug'),
-      change: await textOf(compactSet, 'development-change-activate'),
-    };
-    for (const tool of [
-      '`HandlerDebugSession` `listen`',
-      '`HandlerDebugSession` `attach`',
-      '`HandlerDebugMaintain` `getStack`',
-      '`HandlerDebugStep`',
-      '`HandlerDebugSession` `end`',
-    ]) {
-      assert.ok(compact.debug.includes(tool), `${tool}\n${compact.debug}`);
-    }
-    for (const tool of [
-      '`HandlerCreate` `CLASS`',
-      '`HandlerLock` `CLASS`',
-      '`HandlerUpdate` `CLASS`',
-      '`HandlerCheckRun` `CLASS`',
-      '`HandlerActivate`',
-    ]) {
-      assert.ok(compact.change.includes(tool), `${tool}\n${compact.change}`);
-    }
-  });
-  it('the analytics tools prompts: codex and antigravity get lib’s subagent route, claude and other none; the texts differ in it alone', async () => {
-    for (const set of [fullToolSet, compactSet]) {
-      for (const stateHandle of [false, true]) {
-        const prompts = promptsOf(await viewOf(set), true, stateHandle).filter(
-          (prompt) => READING_TOOLS.includes(prompt.name),
-        );
-        assert.equal(prompts.length, READING_TOOLS.length);
-        for (const prompt of prompts) {
-          const args: Record<string, string> = {};
-          for (const { name } of argumentsOf(prompt)) args[name] = 'X';
-          const remainders = ANALYTICS_CLIENTS.map((client) => {
-            const instruction = prompt.instruction({ ...args, client });
-            const route = subagentRouteParagraph(client, stateHandle);
-            if (client === 'codex' || client === 'antigravity') {
-              assert.ok(route !== undefined);
-              // A note of its own, before the explain paragraph.
-              assert.deepEqual(instruction.notes, [route, EXPLAIN_PARAGRAPH]);
-            } else {
-              assert.equal(route, undefined);
-              assert.deepEqual(instruction.notes, [EXPLAIN_PARAGRAPH]);
-            }
-            const text = renderInstruction(instruction);
-            // The route is a note of its own, followed by the explain
-            // paragraph's: taken out with its line end.
-            const rest =
-              route === undefined ? text : without(text, `${route}\n`);
-            for (const name of CLIENT_NAMES) {
-              assert.ok(!rest.toLowerCase().includes(name), prompt.name);
-            }
-            return rest;
-          });
-          for (const remainder of remainders) {
-            assert.equal(remainder, remainders[0], prompt.name);
-          }
-        }
-      }
-    }
-  });
-
-  it('the subagent route as rendered: the corpus first, groups to the client’s subagents in the same session, evidence lines back, the report composed', () => {
-    const codex = subagentRouteParagraph('codex', false);
-    const agy = subagentRouteParagraph('antigravity', true);
-    assert.equal(
-      codex,
-      `Subagents: first determine the corpus yourself — which objects the work reads. Then hand the reading of those objects, a group of objects to each, to subagents (Codex needs subagents enabled: \`[agents] enabled = true\` in config.toml). ${READING_SUBAGENT_SESSION.connection} Each subagent returns its findings with the exact evidence for each — the object, the line and a short excerpt of that line —, never a retelling of the code. Compose the report from what they returned, and read more yourself only where a gap is left.`,
-    );
-    assert.equal(
-      agy,
-      `Subagents: first determine the corpus yourself — which objects the work reads. Then hand the reading of those objects, a group of objects to each, to subagents (\`invoke_subagent\`). ${READING_SUBAGENT_SESSION.longSession} Each subagent returns its findings with the exact evidence for each — the object, the line and a short excerpt of that line —, never a retelling of the code. Compose the report from what they returned, and read more yourself only where a gap is left.`,
-    );
-    assert.ok(READING_SUBAGENT_SESSION.longSession.includes('state_handle'));
-    assert.equal(subagentRouteParagraph('claude', true), undefined);
-    assert.equal(subagentRouteParagraph('other', false), undefined);
-  });
-
-  it('no scripts prompt carries the subagent route, for any client', async () => {
-    for (const set of [fullToolSet, compactSet, tinyToolSet]) {
-      for (const stateHandle of [false, true]) {
-        const prompts = promptsOf(await viewOf(set), true, stateHandle).filter(
-          (prompt) => SCRIPTS_NAMES.includes(prompt.name),
-        );
-        assert.equal(prompts.length, SCRIPTS_NAMES.length);
-        for (const prompt of prompts) {
-          for (const client of ANALYTICS_CLIENTS) {
-            const text = renderInstruction(
-              prompt.instruction({ ...requiredArgs(prompt), client }),
+          const args = Object.fromEntries(
+            argumentsOf(prompt).map(({ name }) => [name, 'X']),
+          );
+          const text = [
+            prompt.description,
+            renderInstruction(prompt.instruction(args)),
+            ...argumentsOf(prompt).map(({ description }) => description ?? ''),
+          ].join('\n');
+          read += 1;
+          const words = wordsOf(text);
+          for (const word of [
+            'script',
+            'scripts',
+            'runscript',
+            'handlerscriptrun',
+          ]) {
+            assert.ok(
+              !words.includes(word),
+              `${prompt.name}: ${word}\n${text}`,
             );
-            for (const each of ['codex', 'antigravity'] as const) {
-              const route = subagentRouteParagraph(each, stateHandle);
-              assert.ok(route !== undefined);
-              assert.ok(!text.includes(route), `${prompt.name} ${client}`);
-            }
-            assert.ok(!text.includes('Subagents: first determine the corpus'));
           }
         }
       }
     }
-    // Nor any tools prompt but the analytics ones.
-    for (const prompt of promptsOf(await viewOf(fullToolSet))) {
-      if (!TOOLS_NAMES.includes(prompt.name)) continue;
-      if (READING_TOOLS.includes(prompt.name)) continue;
-      const args: Record<string, string> = {};
-      for (const { name } of argumentsOf(prompt)) args[name] = 'X';
-      assert.ok(
-        !renderInstruction(prompt.instruction(args)).includes('Subagents:'),
-        prompt.name,
-      );
-    }
+    assert.ok(read > 20, `${read} tools prompts read`);
   });
 });
 

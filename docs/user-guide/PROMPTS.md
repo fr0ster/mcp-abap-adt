@@ -17,7 +17,7 @@ A client that supports MCP completion (`completion/complete`) completes a prompt
 - `transport` `object_type`: the transport object types, when the action given takes one (or no action is given yet).
 - `where_used` `container`: the values the where-used tool lists, while the `object_type` given so far is `text_elements` or none is given yet.
 - `unit_test` `include_subpackages`: `true`, `false`.
-- `client` (every scripts prompt and the `analytics-understand-development` and `analytics-change-impact` tools prompts) takes `claude`, `codex`, `antigravity`, or `other`.
+- `client` (every scripts prompt) takes `claude`, `codex`, `antigravity`, or `other`.
 
 A client without completion reads the same values in the argument's description: each closed argument's description is a short sentence followed by exactly the values its completion offers, from the one list both are built from, e.g. `What to do with transport requests: create, create_task, list, …`. The `transport` `object_type` description names the actions that read it. A prompt's own description states what it does; the tools it asks the model to call are named in its instruction and on the tool pages.
 
@@ -35,21 +35,21 @@ A prompt lists only the `object_type` values supported by tools available under 
 
 New in 26.6.0. No argument. Listed only where [`UseProfile`](ACCESS_RESTRICTIONS.md#switching-the-profile-at-run-time-useprofile)
 is served. Its text lists exactly the profiles `UseProfile` takes on this start — the ones the restrictions allow,
-whatever the start profile —, by group (`analytics`, `development`, `support`, `workaround`, and the config file's
-own as "this server's configuration"), each with its guide page's one-line purpose, and the profile served at the
-start. It tells the agent to work from the conversation: no task yet → ask which group fits, then offer that group's
-profiles; a task already given → pick the group itself and offer the two or three profiles that fit best, each with
-one line on why; every offer ends with "something else — describe it, or let's discuss"; it switches with `UseProfile` only after the user
+whatever the start profile —, the three kinds of work, `tiny` and the config file's
+own, each with its one-line purpose, and the profile served at the
+start. It tells the agent to work from the conversation: no task yet → ask which profile fits the work; a task
+already given → offer the one or two profiles that fit it best, each with one line on why; every offer ends with "something else — describe it, or let's discuss"; it switches with `UseProfile` only after the user
 chose. Its last line says what to do when the client did not reload its tools after the switch: call them inside a
 script with `mcp.call` (only where the model is served the run tool), or start the server with `--profile <name>`;
 and that `FindTool` follows the switch.
 
 ## The prompt catalog
 
-Beside the operation prompts, the guides provider offers a prompt per use case of the guides (`mcp-abap://guide/usecase/<group>/<name>`) and per workaround (`mcp-abap://guide/workaround/<name>`), each a simple way to start that process, in two subgroups. Without the guides (`--guides off`, a plain registration, an embedder without the guides provider) no catalog prompt is listed: the operation prompts alone with `--tool-prompts=on`, else none (and no `prompts` capability is declared).
+Beside the operation prompts, the guides provider offers a prompt per use case of the shipped profiles, per workaround and per library script. Without the guides (`--guides off`, a plain registration, an embedder without the guides provider) no catalog prompt is listed: the operation prompts alone with `--tool-prompts=on`, else none (and no `prompts` capability is declared).
 
-- **Tools** — `<group>-<page>` (`analytics-change-impact`, `support-diagnose-incident`, `workaround-logs`): the page's steps the model takes with the tools it calls itself, every tool named one the model is served (a tool only scripts may call is left out, and so is a step that needs one) and no script at all — a step the page words as work inside a script (`In one script: …`) is left out; listed only where one of its steps can be taken. Listed on core and compact, not on tiny (whose model calls no such tool). Its arguments are the subject the page starts from, in its own words. The two tools prompts that read a corpus (`analytics-understand-development` and `analytics-change-impact`) take `client` first (required, the same four values): for `codex` and `antigravity` their text adds a subagent route — the main agent determines the corpus (which objects), hands the reading of its object groups to subagents (Codex's subagents, Antigravity's `invoke_subagent`) that work in the same session (through the same server connection on stdio; handed the long session's `state_handle` over Streamable HTTP), each returning its findings with the exact evidence lines (object, line, a short excerpt), never a retelling, and composes the report from those, reading more only for a gap; for `claude` and `other` the text is the same without it.
-- **Scripts** — `<group>-<page>-script` (`analytics-change-impact-script`, `workaround-logs-script`): the script route alone: one run of the page's library script, by its URI (`RunScript`, compact `HandlerScriptRun`), what the run does, what follows it (the analytics use cases: the excerpt script on the corpus index the run answered) and the read notes — never the page's own steps, which the script takes. On tiny, whose model calls no ABAP tool, the page's steps that need a tool are kept, worded as calls inside a script of the model's own, where a script may call that tool. The analytics use cases run their composing script (`understand-development.js` or `change-impact.js`) and are listed only where a script may run a script; the workarounds with a script run it. Beside them, the seven per-script prompts `analytics-<script>`, one run of each analytics script. Listed on core, compact and tiny, where the model can run a script by its URI and code runs on the system (not on `legacy`, where nothing runs code through ADT: no scripts prompt and no library script is listed there).
+- **Use cases** — `<profile>-<use case>` (`analysis-explain-development`, `support-analyze-dump`): the goal, the values you give, each passed on as you wrote it, and the profile whose tools reach the goal, in the sections `<goal>`, `<arguments>` and `<profile>`. What you want to know (`purpose`) or ask for (`request`) is stated with the goal. Where another profile is in use the text asks for the switch with `UseProfile` first; under `--profile full` it names no profile. Getting a prompt changes nothing on the server. A required argument that is blank, or none of those of which one is needed, is refused by name (`<prompt>: give a or b.`). Listed on every set, where a tool its goal needs is served: on `--set ro` none that creates, changes or deletes; and, where `UseProfile` is not served, only those of the profile in use.
+- **Workarounds, with tools** — `workaround-<name>` (`workaround-logs`): the steps of the guide `mcp-abap://guide/workaround/<name>` the model takes with the tools it calls itself, every tool named one the model is served (a tool only scripts may call is left out, and so is a step that needs one) and no script at all — a step the page words as work inside a script (`In one script: …`) is left out; listed only where one of its steps can be taken. Listed on core and compact, not on tiny (whose model calls no such tool). Its arguments are the subject the page starts from, in its own words.
+- **Scripts** — `<group>-<name>-script` (`analytics-change-impact-script`, `workaround-logs-script`): the script route alone: one run of a library script, by its URI (`RunScript`, compact `HandlerScriptRun`), what the run does, what follows it (the two composing analytics scripts: the excerpt script on the corpus index the run answered) and the read notes — never the steps of the workaround, which the script takes. On tiny, whose model calls no ABAP tool, the workaround's steps that need a tool are kept, worded as calls inside a script of the model's own, where a script may call that tool. `analytics-understand-development-script` and `analytics-change-impact-script` run a composing script and are listed only where a script may run a script; the workarounds with a script run it. Beside them, the seven per-script prompts `analytics-<script>`, one run of each analytics script. Listed on core, compact and tiny, where the model can run a script by its URI and code runs on the system (not on `legacy`, where nothing runs code through ADT: no scripts prompt and no library script is listed there).
 
 Nothing switched off is shown: a prompt is listed only where what it needs is served — its tools after the [tool policy](ACCESS_RESTRICTIONS.md), its script (`--script-library`), the system kind (the workarounds that call function modules checked on premise only are not listed on `cloud` or with no kind stated). A scripts prompt's arguments are `client` first (so a client passing arguments by position reaches it), then its script's `@input` members, the required ones before the optional ones (an argument whose type is not a string is written as JSON, e.g. `["ZCL_A","ZCL_B"]`; one that is not JSON is refused `<prompt>: <argument> is written as JSON.`). Every text asks the model to say why it takes each step. A long run is launched as the client runs one ([Long script runs](CLIENT_CONFIGURATION.md#long-script-runs)); `client` picks that paragraph, and the four texts of a prompt differ in it alone; after the run, whoever needs what it stored reads it from the run's index with `ListResources` and `ReadResource`, so a scripts prompt is listed only where the model calls both. A subagent calls from the main agent's session: on stdio through the same server connection; over Streamable HTTP it is handed the long session's `state_handle` (or the `x-mcp-state-handle` header), so the run and the resources it stores live in that session. The four `client` values:
 
@@ -60,88 +60,198 @@ Nothing switched off is shown: a prompt is listed only where what it needs is se
 
 Any other value is refused `<prompt>: client is one of claude, codex, antigravity, other.`
 
-### Tools prompts
+### Use cases
 
-#### `analytics-understand-development`
+#### `analysis-explain-development`
 
-Explain a report, class, function module, CDS or RAP object, or document the objects in a package or transport. Step by step, with this server's tools.
+Explain a development.
 
-- `client` (required): The MCP client that runs the prompt, which decides whether the reading is handed to subagents: claude, codex, antigravity, other.
-- `object`: One report, class, function module, CDS or RAP object to explain, by type and name.
-- `package`: The package whose objects are documented.
-- `transport`: The transport request whose objects are documented.
+- `object` (required): What to explain, by its type and name: a program, a class, a BAdI, an enhancement, a view, a service binding or another object.
+- `purpose`: What you want to know, in your own words: how the total is computed, who uses it. Not given, the whole task is answered.
 
-#### `analytics-change-impact`
+#### `analysis-examine-change`
 
-List the users of an object or one of its parts, or assess what a change would affect. Step by step, with this server's tools.
+Examine a change.
 
-- `client` (required): The MCP client that runs the prompt, which decides whether the reading is handed to subagents: claude, codex, antigravity, other.
-- `object` (required): The object whose usages or change impact to assess, by name.
-- `object_type` (required): Its type: class, interface, program, function module, table, data element, CDS view, …
-- `mode`: List usages only, or assess the impact of a proposed change.
-- `part`: One method or routine, when only the units that call it are wanted.
+- `object`: The object the change is of, by its type and name, with the one method, routine or field if it is only that. With no version and no planned change given, its saved change is examined.
+- `transport`: The number of the request or task; or a developer, whose requests are listed and looked through: of the released ones those of the last 14 days.
+- `from`: For the object: the older version, or the date since which its changes are shown.
+- `to`: For the object: the newer version or date; without it, the newest version in the list.
+- `change`: The planned change, in words or as the new source.
+- `purpose`: What you want to know, in your own words: why it was made, who is affected. Not given, the whole task is answered.
 
-#### `analytics-data-and-customizing`
+#### `analysis-write-specification`
 
-Trace a field, a value or a client-dependent setting to its definition and source. Step by step, with this server's tools.
+Write a specification.
 
-- `subject` (required): The table, CDS entity, field or customizing setting to investigate, with the client and keys if known.
+- `object`: One object to specify, by its type and name: a transaction, a report, a class, a function module or a CDS view.
+- `package`: The package whose development is specified.
+- `transport`: The transport request whose objects are specified.
+- `kind`: A functional or a technical specification.
 
-#### `analytics-authorization-analysis`
+#### `analysis-find-business-rule`
 
-Find ABAP authorization checks and CDS access controls, and identify the evidence needed to verify effective access. Step by step, with this server's tools.
+Find a business rule.
 
-- `scope` (required): The ABAP entry point, package, CDS entity or authorization object to investigate.
-- `operation`: The operation, user or business values for which access needs verification.
+- `effect` (required): What you know of the rule: a message with its class and number, or its text; a status value; a customizing table; or a term the code uses.
+- `package`: The package whose source is searched.
+- `object`: An object you suspect, by its type and name.
 
-#### `analytics-quality-and-readiness`
+#### `analysis-find-enhancements`
 
-Run or read ABAP Test Cockpit checks, triage findings, and assess migration or clean-core readiness. Step by step, with this server's tools.
+Find the enhancements and BAdIs of a process.
 
-- `scope` (required): The objects or packages to assess, or the ATC worklist or display ID to review.
-- `target`: The target release or clean-core policy, and the check variant if known.
+- `process` (required): The transaction or the program the process starts with.
+- `package`: The package of the process whose source is searched for BAdI calls.
+- `class`: A class of the process whose enhancements you want.
 
-#### `development-change-activate`
+#### `analysis-trace-field`
 
-Create or change code and data definitions, check and activate them, and maintain class tests. Step by step, with this server's tools.
+Trace a field.
 
-- `object` (required): The object to change, by its type and name, and the change to make.
+- `field` (required): The field, with the table, structure or CDS view it belongs to.
+- `package`: The package whose source is searched for the code that fills it.
 
-#### `development-create-rap`
+#### `analysis-find-reusable-api`
 
-Create a RAP business object end to end: table, CDS views, behavior, service definition and binding, published. Step by step, with this server's tools.
+Find a reusable API.
 
-- `business_object` (required): The business object to create: its name and the data it holds.
+- `need` (required): What the API is to do, in your own words, with the names or terms it may carry.
+- `package`: A package to look in.
+- `kind`: The kind you want: a class, an interface, a function module or a CDS view.
 
-#### `development-run-code`
+#### `analysis-package-overview`
 
-Run a class, report, function module or sequence and read its output. Step by step, with this server's tools.
+Overview of a package.
 
-- `object` (required): The class, report or function module to run, with its inputs, or the ordered sequence and its shared state.
+- `package` (required): The package, by its name.
+- `purpose`: What you want to know, in your own words: what it is for, who uses its tables. Not given, the whole task is answered.
+
+#### `analysis-find-authorization-checks`
+
+Which authorizations the code checks.
+
+- `scope` (required): The transaction, report, class, function module, CDS view or package to look at.
+- `authorization_object`: The one authorization object you are interested in.
+
+#### `analysis-check-data`
+
+Check data against an assumption.
+
+- `object` (required): The table or CDS view, with the field in question.
+- `assumption` (required): What the data is assumed to be.
+- `selection`: The client, keys or values that narrow the rows.
+
+#### `development-write-code`
+
+Write or change code.
+
+- `request` (required): What the code has to do, or what has to change in it, in your own words.
+- `object`: The report, class, interface, function module or BAdI class to change, or the name of the new one, by its type and name.
+- `package`: The existing package new objects go into.
+
+#### `development-build-data-model`
+
+Build or change a data model.
+
+- `request` (required): What the model has to hold, or what has to change in it, in your own words.
+- `object`: The domain, data element, structure, table, table type or CDS view to change, or the name of the new one, by its type and name.
+- `package`: The existing package new objects go into.
+
+#### `development-build-service`
+
+Build or change a RAP application or an OData service.
+
+- `request` (required): What the application or the service has to offer, or what has to change in it, in your own words, and whether it is for a user interface or a Web API.
+- `object`: The view, behavior definition, service definition or service binding to change, or the name of the new one, by its type and name.
+- `package`: The existing package new objects go into.
+
+#### `development-test-code`
+
+Write and run tests.
+
+- `object` (required): What is tested, by its type and name: a class, a report, a function module, a CDS view or a package.
+- `request`: What the tests have to prove, in your own words. Not given, the tests there are run.
+
+#### `development-fix-findings`
+
+Correct what a check reports.
+
+- `object`: The object to correct, by its type and name.
+- `package`: The package whose objects are checked and corrected.
+- `result`: The stored ATC result to work through, by its display ID.
+- `variant`: The check variant of a new ATC run; without it, the system's own.
 
 #### `development-prepare-transport`
 
-Assemble or audit a transport request and its tasks, repository objects and customizing keys. Step by step, with this server's tools.
+Prepare a transport.
 
-- `scope` (required): The transport request or task to audit, or the change to assemble with its target and owner.
+- `transport`: The number of the request or task to prepare; without it, a new request is created.
+- `objects`: The objects that belong to it, or the change they make.
+- `description`: What a new request is for; it becomes its text.
 
-#### `support-debug`
+#### `development-restore-version`
 
-Stop in running code and inspect it: breakpoints, listen, run, stack, variables. Step by step, with this server's tools.
+Restore an earlier version.
 
-- `object` (required): The code to stop in and the behavior to inspect, or the failing unit and inputs from the dump to reproduce.
+- `object` (required): The object, by its type and name.
+- `version` (required): Which version comes back: a date, a transport, or the one before a change you describe.
 
-#### `support-diagnose-incident`
+#### `development-delete-objects`
 
-Correlate short dumps, application and job logs, system messages and Gateway errors to identify the failing component. Step by step, with this server's tools.
+Delete objects.
 
-- `incident` (required): The incident to diagnose: its time, user and failing operation, with any known dump IDs, application log or job identifiers, system messages or Gateway errors.
+- `objects` (required): What to delete: the objects by type and name, or the package they are in.
+- `transport`: The request that records the deletions; a local object needs none.
 
-#### `support-trace-profile`
+#### `development-use-abapgit`
 
-Profile a run: trace it, read the hit list, find the hot spots and their database accesses. Step by step, with this server's tools.
+Work with abapGit.
 
-- `object` (required): The class or report whose run is profiled, by its name.
+- `request` (required): What to do: link, pull, push, switch the branch or end the link, and what for.
+- `package`: The package the repository is linked to.
+- `repository`: The HTTPS address of the remote repository, for a new link.
+- `branch`: The branch; without it, the one the repository is linked on.
+
+#### `support-analyze-dump`
+
+Analyze a short dump.
+
+- `dump` (required): The dump: its ID, or the user, the program and the time it happened at.
+- `purpose`: What you want to know, in your own words. Not given, the whole task is answered.
+
+#### `support-analyze-execution`
+
+Analyze how a program runs.
+
+- `purpose` (required): What you want to know, in your own words: why the total is wrong, when the status changes, why the run takes so long.
+- `object`: What runs, by its type and name: a report, a class, a transaction, a function module or a service, and how it is started.
+
+#### `support-analyze-failing-request`
+
+Analyze a failing OData or RAP request.
+
+- `service` (required): The service, its binding or the URL of the request that fails.
+- `error`: What was answered: the message, the HTTP status, the user and the time.
+- `purpose`: What you want to know, in your own words. Not given, the whole task is answered.
+
+#### `support-find-message-origin`
+
+Find where an error message comes from.
+
+- `message` (required): The message: its class and number, or its text as it is shown.
+- `object`: Where it appears: the transaction, the report, the service or the package to look in.
+- `purpose`: What you want to know, in your own words. Not given, the whole task is answered.
+
+#### `support-find-missing-authorization`
+
+Find the authorization a user is missing.
+
+- `object` (required): What the user was refused: the transaction, the report, the service or the function, and the step.
+- `message`: What was shown: the message, or the failed check as transaction SU53 or a trace names it.
+- `user`: The SAP user who was refused.
+
+### Workarounds, with tools
 
 #### `workaround-helper-class`
 
@@ -381,18 +491,30 @@ Reads classes, each structured; stores them in session resources and returns the
 - `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `create`, `create_task`, `list`, `get`, `objects`, `log`, `add_object`, `remove_object`, `move_objects`, `sort_compress`; `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`
-- `analytics-understand-development` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-change-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-data-and-customizing`
-- `analytics-authorization-analysis`
-- `analytics-quality-and-readiness`
-- `development-change-activate`
-- `development-create-rap`
-- `development-run-code`
+- `analysis-explain-development`
+- `analysis-examine-change`
+- `analysis-write-specification`
+- `analysis-find-business-rule`
+- `analysis-find-enhancements`
+- `analysis-trace-field`
+- `analysis-find-reusable-api`
+- `analysis-package-overview`
+- `analysis-find-authorization-checks`
+- `analysis-check-data`
+- `development-write-code`
+- `development-build-data-model`
+- `development-build-service`
+- `development-test-code`
+- `development-fix-findings`
 - `development-prepare-transport`
-- `support-debug`
-- `support-diagnose-incident`
-- `support-trace-profile`
+- `development-restore-version`
+- `development-delete-objects`
+- `development-use-abapgit`
+- `support-analyze-dump`
+- `support-analyze-execution`
+- `support-analyze-failing-request`
+- `support-find-message-origin`
+- `support-find-missing-authorization`
 - `workaround-helper-class`
 - `workaround-run-sequence`
 - `workaround-customizing`
@@ -426,16 +548,22 @@ Reads classes, each structured; stores them in session resources and returns the
 - `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `list`, `get`, `objects`, `log`
-- `analytics-understand-development` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-change-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-data-and-customizing`
-- `analytics-authorization-analysis`
-- `analytics-quality-and-readiness`
-- `development-run-code`
-- `development-prepare-transport`
-- `support-debug`
-- `support-diagnose-incident`
-- `support-trace-profile`
+- `analysis-explain-development`
+- `analysis-examine-change`
+- `analysis-write-specification`
+- `analysis-find-business-rule`
+- `analysis-find-enhancements`
+- `analysis-trace-field`
+- `analysis-find-reusable-api`
+- `analysis-package-overview`
+- `analysis-find-authorization-checks`
+- `analysis-check-data`
+- `development-test-code`
+- `support-analyze-dump`
+- `support-analyze-execution`
+- `support-analyze-failing-request`
+- `support-find-message-origin`
+- `support-find-missing-authorization`
 - `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -458,18 +586,30 @@ Reads classes, each structured; stores them in session resources and returns the
 - `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `create`, `create_task`, `list`, `get`, `objects`, `log`, `add_object`, `remove_object`, `move_objects`, `sort_compress`; `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`
-- `analytics-understand-development` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-change-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-data-and-customizing`
-- `analytics-authorization-analysis`
-- `analytics-quality-and-readiness`
-- `development-change-activate`
-- `development-create-rap`
-- `development-run-code`
+- `analysis-explain-development`
+- `analysis-examine-change`
+- `analysis-write-specification`
+- `analysis-find-business-rule`
+- `analysis-find-enhancements`
+- `analysis-trace-field`
+- `analysis-find-reusable-api`
+- `analysis-package-overview`
+- `analysis-find-authorization-checks`
+- `analysis-check-data`
+- `development-write-code`
+- `development-build-data-model`
+- `development-build-service`
+- `development-test-code`
+- `development-fix-findings`
 - `development-prepare-transport`
-- `support-debug`
-- `support-diagnose-incident`
-- `support-trace-profile`
+- `development-restore-version`
+- `development-delete-objects`
+- `development-use-abapgit`
+- `support-analyze-dump`
+- `support-analyze-execution`
+- `support-analyze-failing-request`
+- `support-find-message-origin`
+- `support-find-missing-authorization`
 - `workaround-helper-class`
 - `workaround-run-sequence`
 - `workaround-customizing`
@@ -498,6 +638,30 @@ Reads classes, each structured; stores them in session resources and returns the
 
 ### `mcp-abap-adt --set rw --profile tiny`, `mcp-abap-adt-http --set rw --profile tiny`
 
+- `analysis-explain-development`
+- `analysis-examine-change`
+- `analysis-write-specification`
+- `analysis-find-business-rule`
+- `analysis-find-enhancements`
+- `analysis-trace-field`
+- `analysis-find-reusable-api`
+- `analysis-package-overview`
+- `analysis-find-authorization-checks`
+- `analysis-check-data`
+- `development-write-code`
+- `development-build-data-model`
+- `development-build-service`
+- `development-test-code`
+- `development-fix-findings`
+- `development-prepare-transport`
+- `development-restore-version`
+- `development-delete-objects`
+- `development-use-abapgit`
+- `support-analyze-dump`
+- `support-analyze-execution`
+- `support-analyze-failing-request`
+- `support-find-message-origin`
+- `support-find-missing-authorization`
 - `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -517,6 +681,22 @@ Reads classes, each structured; stores them in session resources and returns the
 
 ### `mcp-abap-adt --set ro --profile tiny`, `mcp-abap-adt-http --set ro --profile tiny`
 
+- `analysis-explain-development`
+- `analysis-examine-change`
+- `analysis-write-specification`
+- `analysis-find-business-rule`
+- `analysis-find-enhancements`
+- `analysis-trace-field`
+- `analysis-find-reusable-api`
+- `analysis-package-overview`
+- `analysis-find-authorization-checks`
+- `analysis-check-data`
+- `development-test-code`
+- `support-analyze-dump`
+- `support-analyze-execution`
+- `support-analyze-failing-request`
+- `support-find-message-origin`
+- `support-find-missing-authorization`
 - `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -541,18 +721,30 @@ Reads classes, each structured; stores them in session resources and returns the
 - `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `create`, `create_task`, `list`, `get`, `objects`, `log`, `add_object`, `remove_object`, `move_objects`, `sort_compress`; `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`
-- `analytics-understand-development` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-change-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-data-and-customizing`
-- `analytics-authorization-analysis`
-- `analytics-quality-and-readiness`
-- `development-change-activate`
-- `development-create-rap`
-- `development-run-code`
+- `analysis-explain-development`
+- `analysis-examine-change`
+- `analysis-write-specification`
+- `analysis-find-business-rule`
+- `analysis-find-enhancements`
+- `analysis-trace-field`
+- `analysis-find-reusable-api`
+- `analysis-package-overview`
+- `analysis-find-authorization-checks`
+- `analysis-check-data`
+- `development-write-code`
+- `development-build-data-model`
+- `development-build-service`
+- `development-test-code`
+- `development-fix-findings`
 - `development-prepare-transport`
-- `support-debug`
-- `support-diagnose-incident`
-- `support-trace-profile`
+- `development-restore-version`
+- `development-delete-objects`
+- `development-use-abapgit`
+- `support-analyze-dump`
+- `support-analyze-execution`
+- `support-analyze-failing-request`
+- `support-find-message-origin`
+- `support-find-missing-authorization`
 - `workaround-helper-class`
 - `workaround-run-sequence`
 - `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -573,16 +765,22 @@ Reads classes, each structured; stores them in session resources and returns the
 - `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `list`, `get`, `objects`, `log`
-- `analytics-understand-development` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-change-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-data-and-customizing`
-- `analytics-authorization-analysis`
-- `analytics-quality-and-readiness`
-- `development-run-code`
-- `development-prepare-transport`
-- `support-debug`
-- `support-diagnose-incident`
-- `support-trace-profile`
+- `analysis-explain-development`
+- `analysis-examine-change`
+- `analysis-write-specification`
+- `analysis-find-business-rule`
+- `analysis-find-enhancements`
+- `analysis-trace-field`
+- `analysis-find-reusable-api`
+- `analysis-package-overview`
+- `analysis-find-authorization-checks`
+- `analysis-check-data`
+- `development-test-code`
+- `support-analyze-dump`
+- `support-analyze-execution`
+- `support-analyze-failing-request`
+- `support-find-message-origin`
+- `support-find-missing-authorization`
 - `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -605,18 +803,30 @@ Reads classes, each structured; stores them in session resources and returns the
 - `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `create`, `create_task`, `list`, `get`, `objects`, `log`, `add_object`, `remove_object`, `move_objects`, `sort_compress`; `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`
-- `analytics-understand-development` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-change-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-data-and-customizing`
-- `analytics-authorization-analysis`
-- `analytics-quality-and-readiness`
-- `development-change-activate`
-- `development-create-rap`
-- `development-run-code`
+- `analysis-explain-development`
+- `analysis-examine-change`
+- `analysis-write-specification`
+- `analysis-find-business-rule`
+- `analysis-find-enhancements`
+- `analysis-trace-field`
+- `analysis-find-reusable-api`
+- `analysis-package-overview`
+- `analysis-find-authorization-checks`
+- `analysis-check-data`
+- `development-write-code`
+- `development-build-data-model`
+- `development-build-service`
+- `development-test-code`
+- `development-fix-findings`
 - `development-prepare-transport`
-- `support-debug`
-- `support-diagnose-incident`
-- `support-trace-profile`
+- `development-restore-version`
+- `development-delete-objects`
+- `development-use-abapgit`
+- `support-analyze-dump`
+- `support-analyze-execution`
+- `support-analyze-failing-request`
+- `support-find-message-origin`
+- `support-find-missing-authorization`
 - `workaround-helper-class`
 - `workaround-run-sequence`
 - `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -630,8 +840,61 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
-### `mcp-abap-adt --set rw --profile tiny`, `mcp-abap-adt-http --set rw --profile tiny`, `mcp-abap-adt --set ro --profile tiny`, `mcp-abap-adt-http --set ro --profile tiny`
+### `mcp-abap-adt --set rw --profile tiny`, `mcp-abap-adt-http --set rw --profile tiny`
 
+- `analysis-explain-development`
+- `analysis-examine-change`
+- `analysis-write-specification`
+- `analysis-find-business-rule`
+- `analysis-find-enhancements`
+- `analysis-trace-field`
+- `analysis-find-reusable-api`
+- `analysis-package-overview`
+- `analysis-find-authorization-checks`
+- `analysis-check-data`
+- `development-write-code`
+- `development-build-data-model`
+- `development-build-service`
+- `development-test-code`
+- `development-fix-findings`
+- `development-prepare-transport`
+- `development-restore-version`
+- `development-delete-objects`
+- `development-use-abapgit`
+- `support-analyze-dump`
+- `support-analyze-execution`
+- `support-analyze-failing-request`
+- `support-find-message-origin`
+- `support-find-missing-authorization`
+- `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analytics-development` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analytics-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analytics-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analytics-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analytics-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
+
+### `mcp-abap-adt --set ro --profile tiny`, `mcp-abap-adt-http --set ro --profile tiny`
+
+- `analysis-explain-development`
+- `analysis-examine-change`
+- `analysis-write-specification`
+- `analysis-find-business-rule`
+- `analysis-find-enhancements`
+- `analysis-trace-field`
+- `analysis-find-reusable-api`
+- `analysis-package-overview`
+- `analysis-find-authorization-checks`
+- `analysis-check-data`
+- `development-test-code`
+- `support-analyze-dump`
+- `support-analyze-execution`
+- `support-analyze-failing-request`
+- `support-find-message-origin`
+- `support-find-missing-authorization`
 - `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -656,18 +919,30 @@ Reads classes, each structured; stores them in session resources and returns the
 - `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `create`, `create_task`, `list`, `get`, `objects`, `log`, `add_object`, `remove_object`, `move_objects`, `sort_compress`; `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`
-- `analytics-understand-development` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-change-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-data-and-customizing`
-- `analytics-authorization-analysis`
-- `analytics-quality-and-readiness`
-- `development-change-activate`
-- `development-create-rap`
-- `development-run-code`
+- `analysis-explain-development`
+- `analysis-examine-change`
+- `analysis-write-specification`
+- `analysis-find-business-rule`
+- `analysis-find-enhancements`
+- `analysis-trace-field`
+- `analysis-find-reusable-api`
+- `analysis-package-overview`
+- `analysis-find-authorization-checks`
+- `analysis-check-data`
+- `development-write-code`
+- `development-build-data-model`
+- `development-build-service`
+- `development-test-code`
+- `development-fix-findings`
 - `development-prepare-transport`
-- `support-debug`
-- `support-diagnose-incident`
-- `support-trace-profile`
+- `development-restore-version`
+- `development-delete-objects`
+- `development-use-abapgit`
+- `support-analyze-dump`
+- `support-analyze-execution`
+- `support-analyze-failing-request`
+- `support-find-message-origin`
+- `support-find-missing-authorization`
 - `workaround-helper-class`
 - `workaround-run-sequence`
 - `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -688,16 +963,22 @@ Reads classes, each structured; stores them in session resources and returns the
 - `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `list`, `get`, `objects`, `log`
-- `analytics-understand-development` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-change-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-data-and-customizing`
-- `analytics-authorization-analysis`
-- `analytics-quality-and-readiness`
-- `development-run-code`
-- `development-prepare-transport`
-- `support-debug`
-- `support-diagnose-incident`
-- `support-trace-profile`
+- `analysis-explain-development`
+- `analysis-examine-change`
+- `analysis-write-specification`
+- `analysis-find-business-rule`
+- `analysis-find-enhancements`
+- `analysis-trace-field`
+- `analysis-find-reusable-api`
+- `analysis-package-overview`
+- `analysis-find-authorization-checks`
+- `analysis-check-data`
+- `development-test-code`
+- `support-analyze-dump`
+- `support-analyze-execution`
+- `support-analyze-failing-request`
+- `support-find-message-origin`
+- `support-find-missing-authorization`
 - `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -720,18 +1001,30 @@ Reads classes, each structured; stores them in session resources and returns the
 - `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `create`, `create_task`, `list`, `get`, `objects`, `log`, `add_object`, `remove_object`, `move_objects`, `sort_compress`; `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`
-- `analytics-understand-development` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-change-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-data-and-customizing`
-- `analytics-authorization-analysis`
-- `analytics-quality-and-readiness`
-- `development-change-activate`
-- `development-create-rap`
-- `development-run-code`
+- `analysis-explain-development`
+- `analysis-examine-change`
+- `analysis-write-specification`
+- `analysis-find-business-rule`
+- `analysis-find-enhancements`
+- `analysis-trace-field`
+- `analysis-find-reusable-api`
+- `analysis-package-overview`
+- `analysis-find-authorization-checks`
+- `analysis-check-data`
+- `development-write-code`
+- `development-build-data-model`
+- `development-build-service`
+- `development-test-code`
+- `development-fix-findings`
 - `development-prepare-transport`
-- `support-debug`
-- `support-diagnose-incident`
-- `support-trace-profile`
+- `development-restore-version`
+- `development-delete-objects`
+- `development-use-abapgit`
+- `support-analyze-dump`
+- `support-analyze-execution`
+- `support-analyze-failing-request`
+- `support-find-message-origin`
+- `support-find-missing-authorization`
 - `workaround-helper-class`
 - `workaround-run-sequence`
 - `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -745,8 +1038,61 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analytics-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
-### `mcp-abap-adt --set rw --profile tiny`, `mcp-abap-adt-http --set rw --profile tiny`, `mcp-abap-adt --set ro --profile tiny`, `mcp-abap-adt-http --set ro --profile tiny`
+### `mcp-abap-adt --set rw --profile tiny`, `mcp-abap-adt-http --set rw --profile tiny`
 
+- `analysis-explain-development`
+- `analysis-examine-change`
+- `analysis-write-specification`
+- `analysis-find-business-rule`
+- `analysis-find-enhancements`
+- `analysis-trace-field`
+- `analysis-find-reusable-api`
+- `analysis-package-overview`
+- `analysis-find-authorization-checks`
+- `analysis-check-data`
+- `development-write-code`
+- `development-build-data-model`
+- `development-build-service`
+- `development-test-code`
+- `development-fix-findings`
+- `development-prepare-transport`
+- `development-restore-version`
+- `development-delete-objects`
+- `development-use-abapgit`
+- `support-analyze-dump`
+- `support-analyze-execution`
+- `support-analyze-failing-request`
+- `support-find-message-origin`
+- `support-find-missing-authorization`
+- `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analytics-development` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analytics-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analytics-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analytics-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analytics-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
+
+### `mcp-abap-adt --set ro --profile tiny`, `mcp-abap-adt-http --set ro --profile tiny`
+
+- `analysis-explain-development`
+- `analysis-examine-change`
+- `analysis-write-specification`
+- `analysis-find-business-rule`
+- `analysis-find-enhancements`
+- `analysis-trace-field`
+- `analysis-find-reusable-api`
+- `analysis-package-overview`
+- `analysis-find-authorization-checks`
+- `analysis-check-data`
+- `development-test-code`
+- `support-analyze-dump`
+- `support-analyze-execution`
+- `support-analyze-failing-request`
+- `support-find-message-origin`
+- `support-find-missing-authorization`
 - `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -760,7 +1106,11 @@ Reads classes, each structured; stores them in session resources and returns the
 
 ## Legacy system (`legacy`)
 
-### `mcp-abap-adt --set rw --profile full`, `mcp-abap-adt-http --set rw --profile full`, `mcp-abap-adt --set ro --profile full`, `mcp-abap-adt-http --set ro --profile full`, `mcp-abap-adt-compact --set rw --profile full`, `mcp-abap-adt-compact-http --set rw --profile full`, `mcp-abap-adt-compact --set ro --profile full`, `mcp-abap-adt-compact-http --set ro --profile full`, `mcp-abap-adt --set rw --profile tiny`, `mcp-abap-adt-http --set rw --profile tiny`, `mcp-abap-adt --set ro --profile tiny`, `mcp-abap-adt-http --set ro --profile tiny`
+### `mcp-abap-adt --set rw --profile full`, `mcp-abap-adt-http --set rw --profile full`, `mcp-abap-adt-compact --set rw --profile full`, `mcp-abap-adt-compact-http --set rw --profile full`, `mcp-abap-adt --set rw --profile tiny`, `mcp-abap-adt-http --set rw --profile tiny`
+
+- `development-use-abapgit`
+
+### `mcp-abap-adt --set ro --profile full`, `mcp-abap-adt-http --set ro --profile full`, `mcp-abap-adt-compact --set ro --profile full`, `mcp-abap-adt-compact-http --set ro --profile full`, `mcp-abap-adt --set ro --profile tiny`, `mcp-abap-adt-http --set ro --profile tiny`
 
 No prompt is listed.
 

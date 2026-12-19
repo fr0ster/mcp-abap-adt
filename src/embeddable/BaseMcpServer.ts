@@ -41,7 +41,6 @@ import {
   CHOOSE_PROFILE,
   CHOOSE_PROFILE_DESCRIPTION,
   chooseProfileText,
-  type StartPage,
   type SwitchedProfile,
   type SwitchRoutes,
   switchFailedWords,
@@ -273,11 +272,7 @@ import {
   READ_RESOURCE,
   ResourceHandlersGroup,
 } from '../lib/resources/group.js';
-import {
-  FIND_TOOL,
-  guideToolsGroup,
-  READ_GUIDE,
-} from '../lib/resources/guideTools.js';
+import { FIND_TOOL, guideToolsGroup } from '../lib/resources/guideTools.js';
 import {
   offeredResourceScopes,
   type ResourceScopeInfo,
@@ -1308,9 +1303,9 @@ export abstract class BaseMcpServer extends McpServer {
     /**
      * What the instructions may point to, fixed at construction (owner,
      * 2026-12-16: never a route or a tool for something switched off):
-     * whether the model is served a script run, and a tool profile's start
-     * page. Absent: a run is named where the instance has an owner of
-     * script runs (`scriptRunOwner`), no start page.
+     * whether the model is served a script run, and the tool profile of the
+     * start. Absent: a run is named where the instance has an owner of
+     * script runs (`scriptRunOwner`), no profile.
      */
     instructionScope?: InstructionScope | undefined;
     /**
@@ -1501,6 +1496,7 @@ export abstract class BaseMcpServer extends McpServer {
     this.toolPromptsServed = options.toolPrompts === true;
     this.providerPromptNames = options.providerPrompts;
     this.profileSwitch = options.profileSwitch;
+    this.currentProfile = options.profileSwitch?.initial;
     this.adtHeaderPairs = options.adtHeaderPairs ?? new AdtHeaderPairs();
     // One kind per server, fixed here: the stated `systemType`, else
     // `SAP_SYSTEM_TYPE` as it is now (an embedder's fallback). Nothing
@@ -3094,6 +3090,7 @@ export abstract class BaseMcpServer extends McpServer {
       );
       // The start as a switch registers it: what a failed switch restores.
       this.servedRecipe = {
+        name: this.currentProfile,
         groups: registered,
         filterImplicit,
         may: undefined,
@@ -3207,6 +3204,10 @@ export abstract class BaseMcpServer extends McpServer {
       providers: this.resourceProviders,
       view: this.providerView(),
       stateHandle: this.stateHandleArgument,
+      profiles: {
+        inUse: this.currentProfile,
+        switchable: this.profileSwitch?.names ?? [],
+      },
     };
   }
 
@@ -3241,7 +3242,6 @@ export abstract class BaseMcpServer extends McpServer {
       this.scriptAbapGitSchemas = new Map(this.abapGitSchemas);
       this.scriptViewTools = new Map(this.modelViewTools);
     }
-    this.currentProfile = profiles.initial;
     this.profileSwitchServed = true;
     this.declareSwitchCapabilities(profiles);
     this.registerSwitchEntries(profiles);
@@ -3257,7 +3257,7 @@ export abstract class BaseMcpServer extends McpServer {
    * prompt holding a completable argument (every closed argument of the
    * prompts, `completion.ts`), which a narrow start may not list. Where a
    * switch may list such a prompt — the operation prompts are served, or a
-   * profile's page names prompts — one is registered here and removed at
+   * profile lists prompts — one is registered here and removed at
    * once: the SDK keeps its `completion/complete` handler, which answers
    * every prompt listed later. Nothing where a switch lists no prompt.
    */
@@ -3373,7 +3373,7 @@ export abstract class BaseMcpServer extends McpServer {
         return refused(STATE_UNAVAILABLE_WORDS);
       }
     }
-    const outcome = this.switchTo(name);
+    const outcome = this.useProfile(name);
     if (outcome === 'unknown') return refused(unknownProfileWords(name));
     if (outcome === 'failed') return refused(switchFailedWords(name));
     return {
@@ -3383,9 +3383,9 @@ export abstract class BaseMcpServer extends McpServer {
           text: JSON.stringify(
             useProfileAnswer(
               name,
-              outcome.tools,
+              outcome,
               this.switchRoutes(),
-              outcome.start,
+              this.profileSwitch?.purpose(name),
             ),
           ),
         },
@@ -3399,37 +3399,15 @@ export abstract class BaseMcpServer extends McpServer {
    * (`registerModelProfile`); then one `tools/list_changed` where the tool
    * list changed and one `prompts/list_changed` where the prompts did. A
    * switch to the profile served now changes nothing. All or nothing: where
-   * any of it throws, the lookup of its guide page included, what was
-   * served before is registered again, nothing is announced, and the answer is `'failed'`. Answers the model's tools
-   * now, by name; `'unknown'` for a name the switch does not offer.
+   * any of it throws, what was served before is registered again, nothing is
+   * announced, and the answer is `'failed'`. Answers the model's tools now, by
+   * name; `'unknown'` for a name the switch does not offer.
    */
   useProfile(name: string): readonly string[] | 'unknown' | 'failed' {
-    const outcome = this.switchTo(name);
-    return typeof outcome === 'string' ? outcome : outcome.tools;
-  }
-
-  /** {@link useProfile}, with the guide page the profile starts from. */
-  private switchTo(name: string):
-    | {
-        readonly tools: readonly string[];
-        readonly start: StartPage | undefined;
-      }
-    | 'unknown'
-    | 'failed' {
     const profiles = this.profileSwitch;
     const profile = profiles?.profile(name);
     if (profiles === undefined || profile === undefined) return 'unknown';
-    let start: StartPage | undefined;
-    if (name === this.currentProfile) {
-      try {
-        start = this.startPageOf(name);
-      } catch {
-        this.logger.warn(
-          `UseProfile: the guide page of "${name}" could not be read`,
-        );
-        return 'failed';
-      }
-    } else {
+    if (name !== this.currentProfile) {
       const toolsBefore = this.modelListing();
       const promptsBefore = this.promptListing();
       const served = this.servedRecipe;
@@ -3437,7 +3415,6 @@ export abstract class BaseMcpServer extends McpServer {
       try {
         try {
           this.registerModelProfile(profile, profiles);
-          start = this.startPageOf(name);
         } catch {
           // What the failed registration held of a tool it did not get
           // to register, forgotten; then what was served before,
@@ -3455,7 +3432,6 @@ export abstract class BaseMcpServer extends McpServer {
       } finally {
         this.listsQuiet = false;
       }
-      this.currentProfile = name;
       this.servedRecipe = profile;
       if (this.modelListing() !== toolsBefore) {
         this.sendToolListChanged();
@@ -3466,10 +3442,7 @@ export abstract class BaseMcpServer extends McpServer {
         for (const listener of this.listChangeListeners) listener('prompts');
       }
     }
-    return {
-      tools: [...this.modelToolsRegistered.keys(), USE_PROFILE],
-      start,
-    };
+    return [...this.modelToolsRegistered.keys(), USE_PROFILE];
   }
 
   /**
@@ -3498,7 +3471,7 @@ export abstract class BaseMcpServer extends McpServer {
    * Every model tool registered through the call site removed, and
    * `profile`'s registered for the model as a start with it registers
    * them (`registerHandlers`): its groups and the groups the server adds
-   * beside them under its filter, the library section, its page's
+   * beside them under its filter, the library section, its
    * prompts, the guide tools from the view now; then `UseProfile` and
    * `choose-profile` again, after them. The script's map is not touched
    * (`[]`: no script view of its own here).
@@ -3518,6 +3491,8 @@ export abstract class BaseMcpServer extends McpServer {
     this.modelToolsRegistered.clear();
     this.modelListings.clear();
     this.promptTools.length = 0;
+    // Before its prompts are listed: they name the profile in use.
+    this.currentProfile = profile.name;
     this.switchedAccess = { may: profile.may, ceiling: profile.ceiling };
     // The view is this instance's own from here on, and so is what it serves.
     this.selections = new StartSelections();
@@ -3557,22 +3532,6 @@ export abstract class BaseMcpServer extends McpServer {
       // Streamable HTTP: the long session's switch, the client's list kept.
       longSession: this.stateHandleArgument,
     };
-  }
-
-  /** The guide page the profile `name` starts from, where a provider serves it and the model has a tool to read it. */
-  private startPageOf(name: string): StartPage | undefined {
-    const uri = this.profileSwitch?.page(name);
-    if (uri === undefined) return undefined;
-    const reader = [READ_GUIDE, READ_RESOURCE].find((tool) =>
-      this.modelToolsRegistered.has(tool),
-    );
-    if (reader === undefined) return undefined;
-    const view = this.providerView();
-    return this.resourceProviders.some(
-      (provider) => provider.read(uri, view) !== undefined,
-    )
-      ? { uri, reader }
-      : undefined;
   }
 
   /** What tools/list shows of the model's site tools, as one string: what a switch compares. */
@@ -4172,10 +4131,10 @@ export abstract class BaseMcpServer extends McpServer {
     const listed = this.providerPromptNames;
     this.providedPrompts = this.selections.prompts
       .take(facts, () => {
-        const kit = promptKitOf(facts.view, facts.stateHandle);
+        const kit = promptKitOf(facts.view, facts.stateHandle, facts.profiles);
         return offering.flatMap((provider) => provider.prompts?.(kit) ?? []);
       })
-      // Under a profile, its page's prompts alone.
+      // Under a profile, its prompts alone.
       .filter((prompt) => listed === undefined || listed.has(prompt.name));
     this.registerProvidedPromptsAgain();
   }

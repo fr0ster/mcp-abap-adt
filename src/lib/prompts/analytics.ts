@@ -97,56 +97,6 @@ export function launchParagraph(
   return `${launch} ${stateHandle ? SUBAGENT_SESSION.longSession : SUBAGENT_SESSION.connection}`;
 }
 
-const READING_CLIENT_WORDS =
-  'The MCP client that runs the prompt, which decides whether the reading is handed to subagents';
-
-/**
- * How each client that hands work to subagents names them, as the launch
- * paragraphs name them: Codex's subagents, Antigravity's `invoke_subagent`.
- */
-const SUBAGENT_MECHANISM = {
-  codex:
-    'subagents (Codex needs subagents enabled: `[agents] enabled = true` in config.toml)',
-  antigravity: 'subagents (`invoke_subagent`)',
-} as const;
-
-/**
- * Where the reading subagents call from, so they work in the main agent's
- * session: on stdio the same server connection; where the transport has
- * long sessions (every listed tool declares `state_handle`), that long
- * session's handle.
- */
-export const READING_SUBAGENT_SESSION = {
-  connection:
-    'The subagents call through this same server connection, so they all read in your session.',
-  longSession:
-    "Hand each subagent this long session's state_handle and have it send it on every call (the state_handle argument, or the x-mcp-state-handle header), so they all read in your long session.",
-} as const;
-
-/**
- * The subagent route of a prompt whose model reads a corpus with the
- * set's tools (the analytics use cases' tools prompts), for `client`: for
- * codex and antigravity the main agent determines the corpus, hands the
- * reading of its object groups to subagents in the same session, and
- * composes the report from their findings and evidence lines; `undefined`
- * for claude and other, whose text has none (owner, 2026-12-16).
- */
-export function subagentRouteParagraph(
-  client: AnalyticsClient,
-  stateHandle: boolean,
-): string | undefined {
-  if (client !== 'codex' && client !== 'antigravity') return undefined;
-  const session = stateHandle
-    ? READING_SUBAGENT_SESSION.longSession
-    : READING_SUBAGENT_SESSION.connection;
-  return `Subagents: first determine the corpus yourself — which objects the work reads. Then hand the reading of those objects, a group of objects to each, to ${SUBAGENT_MECHANISM[client]}. ${session} Each subagent returns its findings with the exact evidence for each — the object, the line and a short excerpt of that line —, never a retelling of the code. Compose the report from what they returned, and read more yourself only where a gap is left.`;
-}
-
-/** The required `client` argument of a prompt with a subagent route: its words, the clients, their completion. */
-export function readingClientArgument(): PromptArgumentsSchema[string] {
-  return closedRequiredArgument(READING_CLIENT_WORDS, ANALYTICS_CLIENTS);
-}
-
 /** What every text asks of each step: its reason, said before it is taken. */
 export const EXPLAIN_PARAGRAPH =
   'Before each step — each call, each resource read — say why you take it; then answer from what was read, naming where each statement comes from.';

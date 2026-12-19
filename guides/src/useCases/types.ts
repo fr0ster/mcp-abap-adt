@@ -46,10 +46,21 @@ export interface UseCase {
   readonly group: UseCaseProfile;
   /** The goal in a user's words, with the variants it covers. */
   readonly task: string;
+  /** What else the task says where a family's tools do it differently. */
+  readonly also?: { readonly core?: string; readonly compact?: string };
   /** What its prompt takes. */
   readonly arguments: readonly UseCaseArgument[];
   /** Arguments of which at least one is given. */
   readonly oneOf?: readonly string[];
+  /**
+   * Tools of its calls without any of which the goal is out of reach: the
+   * prompt is offered only where the server has one of them. Absent, any tool
+   * of its calls will do.
+   */
+  readonly onlyWith?: {
+    readonly core: readonly string[];
+    readonly compact: readonly string[];
+  };
   readonly core: readonly UseCaseCall[];
   readonly compact: readonly UseCaseCall[];
 }

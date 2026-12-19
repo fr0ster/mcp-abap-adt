@@ -18,7 +18,11 @@ import {
   withLibrarySection,
 } from '../description/librarySection.js';
 import type { IHandlerGroup } from '../handlers/interfaces.js';
-import type { ProvidedPrompt, ResourceProvider } from './providers.js';
+import type {
+  ProvidedPrompt,
+  ResourceProvider,
+  ServedProfiles,
+} from './providers.js';
 import type { ProviderView, ViewTool } from './providerView.js';
 
 /** What a start's selections are made from. */
@@ -29,6 +33,8 @@ export interface StartFacts {
   readonly view: ProviderView;
   /** Whether every tool declares `state_handle`: the prompts' words name it. */
   readonly stateHandle: boolean;
+  /** The profile in use and those `UseProfile` takes: the prompts name them. */
+  readonly profiles: ServedProfiles;
 }
 
 /** Whether two maps hold the same tools, listed in the same words and order. */
@@ -57,6 +63,11 @@ function sameStart(one: StartFacts, other: StartFacts): boolean {
   return (
     one.registry === other.registry &&
     one.stateHandle === other.stateHandle &&
+    one.profiles.inUse === other.profiles.inUse &&
+    one.profiles.switchable.length === other.profiles.switchable.length &&
+    one.profiles.switchable.every(
+      (name, at) => name === other.profiles.switchable[at],
+    ) &&
     one.providers.length === other.providers.length &&
     one.providers.every((each, at) => each === other.providers[at]) &&
     a.setKind === b.setKind &&

@@ -670,7 +670,7 @@ A destination with browser login renews its token itself: with the refresh token
 ## MCP Prompts in clients
 
 Every binary lists MCP prompts (`prompts/list`) beside its tools: with the guides, the prompt
-catalog — a prompt per use case and workaround, with the tools (`analytics-change-impact`) or as
+catalog — a prompt per use case (`analysis-examine-change`) and workaround (`workaround-logs`), and the ones that launch
 one script run (`analytics-change-impact-script`, `analytics-corpus`, …), whose `client` argument
 picks how the long run is launched ([MCP Prompts](PROMPTS.md#the-prompt-catalog)); and, with
 `--tool-prompts=on` (off by default since 26.6.0), the operation prompts `create`, `get`,

@@ -11,18 +11,17 @@
  * register for the model. The server answers `UseProfile { name }` by
  * registering the model's tools again exactly as such a start does — the
  * groups, the tools it adds beside them, the narrowed schemas, the guide
- * tools from the view, the page's prompts — and sends one
+ * tools from the view, the profile's prompts — and sends one
  * `notifications/tools/list_changed` where the list changed, one
  * `notifications/prompts/list_changed` where the prompts did. A script's
  * view is not touched: it stays what the launch gave, and `UseProfile` is
  * not in it.
  */
-import { TINY_PROFILE } from '../config/profiles.js';
+import { TINY_PROFILE, USE_PROFILE } from '../config/profiles.js';
 import type { IHandlerGroup } from '../handlers/interfaces.js';
 import type { ToolAccess } from './toolAccess.js';
 
-/** The tool's name. */
-export const USE_PROFILE = 'UseProfile';
+export { USE_PROFILE } from '../config/profiles.js';
 
 /**
  * One profile a switch may serve: what the start's registry would hold had
@@ -32,6 +31,8 @@ export const USE_PROFILE = 'UseProfile';
  * bound.
  */
 export interface SwitchedProfile {
+  /** Its name; `undefined`: the start's tools where the start names no profile. */
+  readonly name: string | undefined;
   /** The model's groups under the profile, within the bound. */
   readonly groups: readonly IHandlerGroup[];
   /** The model's filter of the groups the server adds (`filterImplicitGroups` of its registry). */
@@ -40,7 +41,7 @@ export interface SwitchedProfile {
   readonly may: ToolAccess['may'] | undefined;
   /** Whether the profile is the model ceiling of `tiny` (`ProviderView.ceiling`). */
   readonly ceiling: boolean;
-  /** The provider prompts listed under it: its page's; none for a profile with no page; `undefined`: every one a provider offers (`tiny`). */
+  /** The provider prompts listed under it, by name; `undefined`: every one a provider offers (`tiny`). */
   readonly prompts: ReadonlySet<string> | undefined;
 }
 
@@ -54,8 +55,6 @@ export interface ToolProfileSwitch {
   profile(name: string): SwitchedProfile | undefined;
   /** The one-line purpose of `name`; `undefined` for a profile with none (the config file's own). */
   purpose(name: string): string | undefined;
-  /** The guide page the work under `name` starts from; `undefined` for a profile with none (`tiny`, the config file's own). */
-  page(name: string): string | undefined;
 }
 
 /** The prompt paired with `UseProfile`: the agent proposes profiles, the user chooses. */
@@ -65,13 +64,13 @@ export const CHOOSE_PROFILE = 'choose-profile';
 export const CHOOSE_PROFILE_DESCRIPTION =
   'Choose a tool profile with the user — by the kind of work, or from the task already discussed — then switch to it with UseProfile.';
 
-/** The group a profile is listed under: a shipped one, which has a guide page, by the work; every one of the configuration's own under it, whatever its name says. */
+/** The group a profile is listed under: a shipped one, which states its purpose, by the work; every one of the configuration's own under it, whatever its name says. */
 function groupOf(
   name: string,
-  profiles: Pick<ToolProfileSwitch, 'page'>,
+  profiles: Pick<ToolProfileSwitch, 'purpose'>,
 ): string {
   if (name === TINY_PROFILE) return 'any task, by scripts';
-  return profiles.page(name) !== undefined
+  return profiles.purpose(name) !== undefined
     ? 'by the work'
     : "this server's configuration";
 }
@@ -86,7 +85,7 @@ function groupOf(
  * the user has chosen.
  */
 export function chooseProfileText(
-  profiles: Pick<ToolProfileSwitch, 'names' | 'initial' | 'purpose' | 'page'>,
+  profiles: Pick<ToolProfileSwitch, 'names' | 'initial' | 'purpose'>,
   routes: SwitchRoutes,
 ): string {
   const groups = new Map<string, string[]>();
@@ -220,37 +219,27 @@ function longSessionWords(option: string, routes: SwitchRoutes): string {
 /** What `UseProfile` answers for a switch. */
 export interface UseProfileAnswer {
   readonly profile: string;
+  /** What the profile is for, in one line; absent for one that states none. */
+  readonly purpose?: string;
   readonly tools: readonly string[];
-  /** Where the work under the profile starts: its guide page, where it is served. */
-  readonly start_here?: string;
   readonly if_not_offered: string;
 }
 
-/** A guide page the model can read now, and the tool it reads it with. */
-export interface StartPage {
-  readonly uri: string;
-  readonly reader: string;
-}
-
 /**
- * What `UseProfile` answers for a switch to `profile`: the tools served now,
- * the guide page to start from (`start`; `undefined`: none served), and what
- * to do when the client did not reload its tool list (`notReloadedWords`).
+ * What `UseProfile` answers for a switch to `profile`: what it is for
+ * (`purpose`; `undefined`: it states none), the tools served now, and what to
+ * do when the client did not reload its tool list (`notReloadedWords`).
  */
 export function useProfileAnswer(
   profile: string,
   tools: readonly string[],
   routes: SwitchRoutes,
-  start: StartPage | undefined,
+  purpose: string | undefined,
 ): UseProfileAnswer {
   return {
     profile,
+    ...(purpose === undefined ? {} : { purpose }),
     tools,
-    ...(start === undefined
-      ? {}
-      : {
-          start_here: `Read ${start.uri} with ${start.reader}: the use cases of this profile, one line each. Then read the page nearest the task and follow its steps.`,
-        }),
     if_not_offered: notReloadedWords(profile, routes),
   };
 }

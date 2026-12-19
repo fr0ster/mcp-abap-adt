@@ -249,8 +249,7 @@ does not name the extension. See [Script runs](user-guide/SCRIPT_RUNS.md#a-run-a
 
 The nine operation prompts — `create`, `get`, `update`, `delete`, `activate`, `check`, `unit_test`, `where_used`,
 `transport`, each the start of one tool's work — are no longer listed by default. A binary lists only the prompts that
-run a script or are tailored to a use case (the guides' prompt catalog: its tools and scripts prompts, the workaround
-ones included), and `prompts/get` answers an operation prompt as any unknown prompt. With `--guides=off` as well, no
+run a script or are tailored to a use case (the guides' prompt catalog: the use cases', the workarounds' and the scripts' prompts), and `prompts/get` answers an operation prompt as any unknown prompt. With `--guides=off` as well, no
 prompt is listed and no `prompts` capability is declared. A client's slash commands such as `/abap:get (MCP)` are gone
 until you turn them back on.
 

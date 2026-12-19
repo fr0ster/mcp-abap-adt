@@ -277,9 +277,9 @@ export async function launch(
     resourceProviders: launcherResourceProviders(config),
     // The operation prompts only with --tool-prompts=on.
     toolPrompts: config.toolPrompts === true,
-    // Under a profile, only its page's prompts of the catalog.
+    // Under a profile, only its prompts of the catalog.
     ...(start.prompts !== undefined && { providerPrompts: start.prompts }),
-    startPage: start.startPage,
+    profile: start.profile,
     // UseProfile and choose-profile, within the launch's bound.
     ...(start.profileSwitch !== undefined && {
       profileSwitch: start.profileSwitch,

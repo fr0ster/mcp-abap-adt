@@ -1,32 +1,24 @@
 /**
- * The prompt catalog (prompt catalog spec §3, §6): one table of rows
- * (`promptRows.ts`, their words finished at build), each
- * pointing at a guide page — a use case or a workaround —, from which the
- * guides' provider renders the MCP prompts a server lists beside lib's
- * operation prompts (`ResourceProvider.prompts`). A prompt is a simple
- * start of the page's process in one subgroup:
+ * The prompt catalog, which the guides' provider renders beside lib's
+ * operation prompts (`ResourceProvider.prompts`):
  *
- * - **tools** (`<group>-<page>`, core and compact): the page's steps the
- *   model takes with the tools it calls itself — the page rendered with
- *   every tool link checked for the model alone, no library script and no
- *   script at all (a step worded as a script of its own is left out); the
- *   analytics use cases' take `client`, and for codex and antigravity add
- *   lib's subagent route (the corpus determined, its reading handed to
- *   subagents in the same session, the report composed from their
- *   evidence lines — owner, 2026-12-16), for claude and other nothing;
- * - **scripts** (`<group>-<page>-script`, core, compact and tiny): the
- *   script route alone — one run of the page's library script, launched as
- *   the user's MCP client runs a long call (`client`), what the run does
- *   (its header's description), the row's follow-up after it (the analytics
- *   excerpt, decision 7) and the read notes; never the page's own steps,
- *   which the script takes — but on tiny, whose model calls no ABAP tool,
- *   the page's steps that need a tool, worded as calls inside a script of
- *   the model's own where a script may call that tool; support's
- *   script-generation, whose scripts are the model's own, its page's steps
- *   with lib's script-run paragraph for the client (owner, 2026-12-16);
- *   and the seven
- *   per-script prompts
- *   (`analytics-<script>`), one per analytics library script.
+ * - **use cases** (`<profile>-<use case>`, every set): the goal, the values
+ *   given and the profile whose tools reach it, in XML sections
+ *   (lib's `promptText`). It asks for the switch with `UseProfile` where
+ *   another profile is in use; a profile neither in use nor offered by the
+ *   switch lists none of its prompts. Where a server names no profile, every
+ *   tool is served and so is every prompt;
+ * - **workarounds, with tools** (`workaround-<page>`, core and compact): the
+ *   page's steps the model takes with the tools it calls itself — every tool
+ *   link checked for the model alone, no library script and no script at all;
+ * - **scripts** (`<group>-<page>-script`, core, compact and tiny): one run of
+ *   a library script, launched as the user's MCP client runs a long call
+ *   (`client`), what the run does, the row's follow-up after it and the read
+ *   notes; on tiny, whose model calls no ABAP tool, also the workaround's
+ *   steps that need a tool, worded as calls inside a script of the model's
+ *   own; `support-script-generation-script`, whose scripts are the model's
+ *   own, the steps to write one (owner, 2026-12-16); and the seven per-script
+ *   prompts (`analytics-<script>`), one per analytics library script.
  *
  * Nothing switched off is shown: a row is listed only on its sets, where
  * the page, the row's requirements and (scripts) its script, a run by URI
@@ -40,6 +32,7 @@ import {
   type PromptStep,
   type ProvidedPrompt,
   type ProviderView,
+  promptText,
   runToolOf,
   type ScriptHeader,
   uriRunnable,
@@ -47,10 +40,10 @@ import {
 import { GUIDE_PIECES } from './guidePieces.js';
 import type {
   ArgumentPiece,
-  ListedPage,
   PagePiece,
   PromptPiece,
   ScriptPromptPiece,
+  UseCasePiece,
 } from './pieces.js';
 import type { PromptSet } from './promptRows.js';
 import { descriptionOf, requiredOf } from './render.js';
@@ -102,9 +95,6 @@ function linksFor(
   };
   return derived;
 }
-
-/** One argument of a prompt as it is read. */
-type TakenArgument = Omit<ArgumentPiece, 'needs'>;
 
 /**
  * What the prompts of one listing share: the links each subgroup looks its
@@ -158,9 +148,9 @@ function offerOf(links: Links, kit: PromptKit): Offer {
  * prompt takes it; `undefined` where a member has no description — no
  * prompt is generated with an argument it cannot describe.
  */
-function headerArguments(header: ScriptHeader): TakenArgument[] | undefined {
+function headerArguments(header: ScriptHeader): ArgumentPiece[] | undefined {
   const required = header.input.required ?? [];
-  const members: TakenArgument[] = [];
+  const members: ArgumentPiece[] = [];
   for (const { name, schema } of header.input.properties ?? []) {
     if (schema.description === undefined || schema.description === '') {
       return undefined;
@@ -182,7 +172,7 @@ function headerArguments(header: ScriptHeader): TakenArgument[] | undefined {
 /** The arguments `taken` as a prompt lists them, `client` first where the prompt takes one. */
 function argsSchemaOf(
   kit: PromptKit,
-  taken: readonly TakenArgument[],
+  taken: readonly ArgumentPiece[],
   client: ProvidedPrompt['argsSchema'][string] | undefined,
 ): ProvidedPrompt['argsSchema'] {
   const schema: Record<string, ProvidedPrompt['argsSchema'][string]> =
@@ -200,7 +190,7 @@ function argsSchemaOf(
 function givenValues(
   kit: PromptKit,
   name: string,
-  taken: readonly TakenArgument[],
+  taken: readonly ArgumentPiece[],
   args: Readonly<Record<string, string | undefined>>,
 ): Record<string, JsonValue> {
   const values: Record<string, JsonValue> = {};
@@ -247,20 +237,13 @@ function runStep(
   };
 }
 
-/** The arguments of `row` whose needs are served. */
-function takenOf(links: Links, row: PromptPiece): TakenArgument[] {
-  return row.arguments.filter((argument) =>
-    allServed(links, argument.needs ?? []),
-  );
-}
-
 /** The tools prompt of `row`; `undefined` where it is not served. */
 function toolsPrompt(
   offer: Offer,
   row: PromptPiece,
-  page: ListedPage,
 ): ProvidedPrompt | undefined {
   const { kit, tools: own } = offer;
+  const { page } = row;
   // No step worded as a script of the model's own.
   const steps: PagePiece = {
     ...page,
@@ -272,38 +255,19 @@ function toolsPrompt(
     return undefined;
   }
   const { name } = row;
-  const taken = takenOf(own, row);
-  // The analytics use cases read a corpus: for a client that hands work to
-  // subagents, the reading goes to them (lib's subagent route).
-  const reads = row.readingClient === true;
+  const taken = row.arguments;
   return {
     name,
     description: row.description,
-    argsSchema: argsSchemaOf(
-      kit,
-      taken,
-      reads ? kit.readingClientArgument() : undefined,
-    ),
-    instruction: (args) => {
-      const route = reads
-        ? kit.subagentRoute(kit.client(name, args))
-        : undefined;
-      const values = givenValues(kit, name, taken, args);
-      const oneOf = (row.oneOf ?? []).filter((each) =>
-        taken.some((argument) => argument.name === each),
-      );
-      if (oneOf.length > 0 && !oneOf.some((each) => each in values)) {
-        kit.refuse(`${name}: give ${oneOf.join(' or ')}.`);
-      }
-      return {
-        headline: [
-          `${row.lead}${kit.literal(values)}.`,
-          (pageText(own, steps) ?? '').trimEnd(),
-        ].join('\n'),
-        steps: [],
-        notes: [...(route === undefined ? [] : [route]), kit.explainParagraph],
-      };
-    },
+    argsSchema: argsSchemaOf(kit, taken, undefined),
+    instruction: (args) => ({
+      headline: [
+        `${row.lead}${kit.literal(givenValues(kit, name, taken, args))}.`,
+        (pageText(own, steps) ?? '').trimEnd(),
+      ].join('\n'),
+      steps: [],
+      notes: [kit.explainParagraph],
+    }),
   };
 }
 
@@ -379,12 +343,11 @@ function launchPrompt(
 function scriptsPrompt(
   offer: Offer,
   row: PromptPiece,
-  page: ListedPage,
 ): ProvidedPrompt | undefined {
-  if (row.ownScripts === true) return ownScriptsPrompt(offer, row, page);
+  if (row.ownScripts === true) return ownScriptsPrompt(offer, row);
   const { script: run } = offer;
   const { view } = run;
-  const { script: uri, name, lead, description } = row;
+  const { script: uri, name, lead, description, page } = row;
   if (
     uri === undefined ||
     !uriRunnable(view, 'model') ||
@@ -417,14 +380,14 @@ function scriptsPrompt(
 function ownScriptsPrompt(
   offer: Offer,
   row: PromptPiece,
-  page: ListedPage,
 ): ProvidedPrompt | undefined {
   const { kit, model: own } = offer;
+  const { page } = row;
   if (!allServed(own, row.requires) || !stepsTakeable(own, page)) {
     return undefined;
   }
   const { name } = row;
-  const taken = takenOf(own, row);
+  const taken = row.arguments;
   return {
     name,
     description: row.description,
@@ -439,6 +402,80 @@ function ownScriptsPrompt(
         ].join('\n'),
         steps: [],
         notes: [kit.scriptRun(client), kit.readParagraph, kit.explainParagraph],
+      };
+    },
+  };
+}
+
+/** Whether a prompt whose goal needs `profile` is listed: it is in use, or `UseProfile` takes it; every one where the server names no profile. */
+function profileReached(kit: PromptKit, profile: string): boolean {
+  const { inUse, switchable } = kit.profiles;
+  return (
+    inUse === profile ||
+    switchable.includes(profile) ||
+    (inUse === undefined && switchable.length === 0)
+  );
+}
+
+/** The arguments that say, in the user's words, what is wanted: they stand with the goal. */
+const WANTED: readonly string[] = ['purpose', 'request'];
+
+/** The prompt of one use case; `undefined` where its goal is out of reach. */
+function useCasePrompt(
+  kit: PromptKit,
+  useCase: UseCasePiece,
+): ProvidedPrompt | undefined {
+  const { view, profiles } = kit;
+  const { name, profile, title, task, tools, onlyWith, oneOf } = useCase;
+  // A profile hides a tool from the model alone: a script's are the launch's.
+  const reached = (onlyWith ?? tools).some(
+    (tool) => view.modelTools.has(tool) || view.scriptTools.has(tool),
+  );
+  if (!reached || !profileReached(kit, profile)) return undefined;
+  return {
+    name,
+    description: `${title}.`,
+    argsSchema: Object.fromEntries(
+      useCase.arguments.map((argument) => [
+        argument.name,
+        kit.argument(argument.description, argument.required),
+      ]),
+    ),
+    instruction: (args) => {
+      // Each value as the user gave it; a blank one is none.
+      const given = useCase.arguments.flatMap((argument) => {
+        const value = args[argument.name];
+        if (value !== undefined && value.trim() !== '') {
+          return [{ name: argument.name, value }];
+        }
+        return argument.required
+          ? kit.refuse(`${name}: ${argument.name} is required.`)
+          : [];
+      });
+      if (
+        oneOf !== undefined &&
+        !given.some((each) => oneOf.includes(each.name))
+      ) {
+        kit.refuse(`${name}: give ${oneOf.join(' or ')}.`);
+      }
+      const wanted = given.filter((each) => WANTED.includes(each.name));
+      return {
+        headline: promptText({
+          goal: task,
+          purpose:
+            wanted.length === 0
+              ? undefined
+              : wanted.map(({ value }) => value).join('\n\n'),
+          arguments: given.filter((each) => !WANTED.includes(each.name)),
+          // No profile in use: every tool is served, and none is named.
+          profile:
+            profiles.inUse === undefined
+              ? undefined
+              : { name: profile, inUse: profiles.inUse === profile },
+          guides: [],
+        }),
+        steps: [],
+        notes: [],
       };
     },
   };
@@ -461,25 +498,25 @@ function perScriptPrompt(
 }
 
 /**
- * The prompts the catalog offers in `kit.view`: each row listed on its
- * sets where served, in the table's order, then the per-script prompts.
+ * The prompts the catalog offers in `kit.view`: the use cases', each row
+ * on its sets where served, in the table's order, then the per-script
+ * prompts.
  */
 export function providedPrompts(
   links: Links,
   kit: PromptKit,
 ): readonly ProvidedPrompt[] {
   const set = setOf(kit.view);
-  const { prompts, scriptPrompts, pages } = GUIDE_PIECES[kit.view.setKind];
+  const { useCases, prompts, scriptPrompts } = GUIDE_PIECES[kit.view.setKind];
   const offer = offerOf(links, kit);
   return [
+    ...useCases.flatMap((each) => useCasePrompt(kit, each) ?? []),
     ...prompts.flatMap((row) => {
       if (!row.sets.includes(set)) return [];
-      const page = pages.find((each) => each.name === row.page);
-      if (page === undefined) return [];
       return (
         (row.subgroup === 'tools'
-          ? toolsPrompt(offer, row, page)
-          : scriptsPrompt(offer, row, page)) ?? []
+          ? toolsPrompt(offer, row)
+          : scriptsPrompt(offer, row)) ?? []
       );
     }),
     ...scriptPrompts.flatMap((row) => perScriptPrompt(offer, row) ?? []),

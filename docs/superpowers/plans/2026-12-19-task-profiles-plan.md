@@ -21,7 +21,7 @@
 - 26.6.0 ships no guide of a use case. A recorded misuse is closed in the code; a guide comes in a later patch, only for what code cannot close. The guide tools, own guides, the pages by object class, the workarounds and the scripts guide stay.
 - A profile holds a cluster whole or not at all, core and compact, `ro` and `rw`.
 - `analysis` grants only `[read-only]` tools. Scripts are never limited by a profile.
-- A guide is a skill: one `SKILL.md` by the Agent Skills specification.
+- A guide is a skill: one `SKILL.md` by the Agent Skills specification. A prompt names it; a profile does not, and nothing offers a choice of guides.
 - Kinds: `transfer`, `script`, `checkpoint`, `guide`, `profile`. No new tool.
 - Any faulty user profile stops the start, selected or not; all faults in one message, each with its place. Shipped profiles are checked at build.
 - A tool only this launch does not serve is no fault.
@@ -33,7 +33,7 @@
 ## Review Focus
 
 - A stored profile written under core and read by compact on the same directory: not offered, no fault.
-- A guide discarded or a file edited by hand between two starts: the start names the file and the fault.
+- A profile's file edited by hand between two starts: the start names the file and the fault.
 - Two sessions on Streamable HTTP with profiles of the same name: neither sees the other's.
 - `UseProfile` to a profile broken after the start: refused, the tools served before stay.
 - `MCP_RESOURCE_DIR` read-only, without the new directories: the server starts as today.
@@ -82,7 +82,7 @@ interface ToolCluster { name: string; members: readonly string[]; writes?: reado
 ### Task 4: The 10 of `support`; the twelve pages go
 **Files:** `guides/src/useCases/support.ts`, `formerPages.ts`, `provider.ts`, `toolFacets.ts`, tests, fixtures.
 - [ ] As task 3, for support. `formerPages.ts` is empty and goes; the report lists each sentence of the twelve pages that says what no tool's description says; the controller decides whether it goes to the tool or is dropped.
-- [ ] Failing tests: no page and no index of a use case is listed, found, read or linked; the start instructions and `UseProfile`'s answer name the profile and its purpose, and a guide only where an own profile gives one; a prompt states its use case's goal; `FindTool` finds tools by a use case's words; a page by object class, a workaround and the scripts guide link to nothing that is gone.
+- [ ] Failing tests: no page and no index of a use case is listed, found, read or linked; the start instructions and `UseProfile`'s answer name the profile and its purpose; a prompt states its goal and names no page that is gone; `FindTool` finds tools by a use case's words; a page by object class, a workaround and the scripts guide link to nothing that is gone.
 - [ ] Implement; workaround pages and scripts unchanged. Commit.
 
 ### Task 5: The old names go; the build check
@@ -105,23 +105,23 @@ interface ToolCluster { name: string; members: readonly string[]; writes?: reado
 
 **Produces:**
 ```ts
-interface OwnProfile { name: string; purpose?: string; tools: 'core' | 'compact'; allow: readonly string[]; guide?: string }
+interface OwnProfile { name: string; purpose?: string; tools: 'core' | 'compact'; allow: readonly string[] }
 interface PlacedProfile { place: string; profile: OwnProfile }
 function parseOwnProfile(text: string): OwnProfile | { faults: readonly string[] }
 function storedOwn(store: IResourceStore, key: SessionKey | undefined, rules: ProfileRules): Promise<{ profiles: readonly PlacedProfile[]; faults: readonly string[] }>
 ```
-`ProfileRules` holds the family, the judgement of an entry, the taken names and the reading of a guide.
-- [ ] Failing tests, each fault of the spec alone and all together; another family's profile is neither offered nor a fault; a global profile naming a session's guide is refused.
+`ProfileRules` holds the family, the judgement of an entry, and the taken names.
+- [ ] Failing tests, each fault of the spec alone and all together; another family's profile is neither offered nor a fault.
 - [ ] `WriteResource` of a guide checks the `SKILL.md`: no frontmatter, a missing or malformed `name` or `description` is refused with every fault named, other fields pass; nothing is stored.
-- [ ] `WriteResource` of a profile answers every fault and stores nothing; `DiscardResource` of a guide in use is refused and names the profile; the same from a script and from the exporter.
+- [ ] `WriteResource` of a profile answers every fault and stores nothing; the same from a script and from the exporter.
 - [ ] Implement; commit.
 
 ### Task 8: Start and switch
 **Files:** `server-runtime/src/profiles.ts`, `scriptRuns.ts`, both launchers, `src/lib/toolSet.ts`, `src/lib/access/profileSwitch.ts`, `src/embeddable/BaseMcpServer.ts`, `src/lib/config/profiles.ts`, tests.
 
 **Produces:** `ToolProfileSwitch` whose names, profile and purpose are asked with the session key and answered as promises; `UseProfile.name` a string.
-- [ ] Failing tests at start: faults of YAML, stored profiles and the access lists in one message with their places; an unreadable store stops the start; `--profile` takes a global stored name; YAML `purpose` and `guide`.
-- [ ] Failing tests at the switch, stdio and HTTP: a profile saved in the session is usable at once; another session's is unknown; an unknown name is answered with the names there are; a broken one is refused and the tools stay; the same name with changed text is applied; the answer names the guide; `choose-profile` on HTTP lists the global ones.
+- [ ] Failing tests at start: faults of YAML, stored profiles and the access lists in one message with their places; an unreadable store stops the start; `--profile` takes a global stored name; YAML `purpose`.
+- [ ] Failing tests at the switch, stdio and HTTP: a profile saved in the session is usable at once; another session's is unknown; an unknown name is answered with the names there are; a broken one is refused and the tools stay; the same name with changed text is applied; `choose-profile` on HTTP lists the global ones.
 - [ ] Implement; commit.
 
 ### Task 9: Own guides in the guide tools

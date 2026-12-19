@@ -46,7 +46,9 @@ corrected. Changing a variable and ending the debugged program stay in `support`
 
 The owner's model: **a use case describes a goal or a class of goals; a profile is the set of tools; a guide is hints.**
 Different use cases are solved within one profile: they differ in how the tools are used, not in which profile is on.
-The profile is generated from its use cases. The use case itself is our source. The model is never asked to choose one.
+The profile is generated from its use cases. The use case itself is our source, used in development only. **The profile is
+all that is stated** (owner): with its tools, and the guides a prompt names, the model decides how to reach the goal. Neither
+a use case nor a guide is something to choose.
 
 - **analysis (14):** explain unfamiliar code; assess the impact of a change; write a specification; review a change
   before activation; find a business rule; find the enhancements and BAdIs of a process; trace a field; find a reusable
@@ -90,8 +92,8 @@ A call to a tool its family does not have fails the build.
 **What the model gets** is the profile's tools, whose descriptions and schemas must be enough.
 
 **A guide is a skill** (owner), in the format of the Agent Skills specification (agentskills.io): a `SKILL.md` whose
-frontmatter holds `name` and `description` (what it does and when to use it), then how the goal is reached with the tools.
-It is what a use case becomes when a model is given it.
+frontmatter holds `name` and `description` (what it does and when to use it), then the hints. It is added where it is needed,
+and a prompt names it.
 
 **Guides** (owner). Ideally none is needed. 26.6.0 ships no guide of a use case: the twelve pages go, with the group indexes
 made of them. A patch corrects a recorded
@@ -99,8 +101,7 @@ misuse where its fault lies: the tool, its schema, its description, its refusal,
 problem is found that a change of the code cannot close, and names its record. What serves them stays: `FindGuide`, `ReadGuide` and own guides (section 4). The pages that describe the tools by object
 class, the workarounds and the scripts guide stay: under `tiny` they are how the model learns the tools scripts call.
 
-The start instructions and the answer of `UseProfile` name the profile and its purpose, and its guide only where an own
-profile gives one. A prompt of today states the goal of the use case it starts. A sentence of the twelve pages that says what
+The start instructions and the answer of `UseProfile` name the profile and its purpose. A prompt of today states its goal, and a guide where one exists for it. A sentence of the twelve pages that says what
 no description says is listed for review: it belongs to the tool or is dropped.
 
 ## 3. What the tools cannot do
@@ -130,13 +131,10 @@ resources in memory and global ones in `MCP_RESOURCE_DIR`; an embedder may give 
   `description`; other fields pass unchanged and grant nothing, `allowed-tools` included. Its `description` is its line in
   `FindGuide`, which finds it beside the shipped pages; `ReadGuide` reads it, so its `uri` is a string, no longer a
   fixed list. With guides off, `ReadResource` reads it. A skill's further files (`scripts/`, `references/`) are not kept in 26.6.0.
-- **A profile** is a YAML document: `name`, `purpose`, `tools` (`core` or `compact`), `allow-actions`, optional
-  `guide` (a URI). It has no `deny-actions`: a profile is the list of what it shows, and what is forbidden stands in the
+- **A profile** is a YAML document: `name`, `purpose`, `tools` (`core` or `compact`), `allow-actions`. It names no guide. It has no `deny-actions`: a profile is the list of what it shows, and what is forbidden stands in the
   restrictions. `tools` is needed because one store may serve both families, whose tool
   names differ; a server offers only the profiles of its own.
-- **An own task** is described in an own guide; a user's use case needs nothing more, since tools come from the profile
-  alone.
-- **The guide of a global profile** is a shipped or a global one: a session's guide ends with its session.
+- **An own task** is described in an own guide, which the user's prompt names; tools come from the profile alone.
 - **Names.** A shipped name, a name of the YAML key, or one already stored in reach is refused. A session's own profile
   wins over a global one of the same name written later by somebody else.
 - **The bound.** A profile shows less, never more: the set and the restrictions decide what may be called.
@@ -144,14 +142,14 @@ resources in memory and global ones in `MCP_RESOURCE_DIR`; an embedder may give 
   profile is usable at once; an unknown name is answered with the names there are. Naming the profile in use applies it
   again when its text changed. `choose-profile` lists the stored ones too; over Streamable HTTP, where a prompt carries
   no long session, the global ones only. `--profile` takes a global one.
-- **YAML profiles** gain `purpose` and `guide` with the same meaning.
+- **YAML profiles** gain `purpose` with the same meaning.
 - **An embedder's store** written before 26.6.0 keeps working for the old kinds; what it refuses is answered as
   refused. The check of stored profiles is one library function over what the store lists without a session; our
   launchers call it, an embedder may.
 - **A read-only `MCP_RESOURCE_DIR`** that starts today still starts: the two new directories are made at the first write.
 
 **Faults.** A fault is: a tool or selector value this family does not have (either set, either transport, data tools on),
-no `allow-actions` in a profile, a taken name, an unknown key, a guide that cannot be read. A tool only this launch does not serve is
+no `allow-actions` in a profile, a taken name or an unknown key. A tool only this launch does not serve is
 no fault.
 
 - **At the write** a faulty profile is refused, and the answer names every fault.
@@ -165,14 +163,14 @@ no fault.
   follow the same rule: a name nothing in the family has stops the start (owner). They are released, so the CHANGELOG
   and the migration notes say what to correct.
 
-Discarding a guide that a stored profile names is refused, and the answer names the profile.
-
 ## Approaches considered
 
 - **Profile files named in the YAML** (a path per guide): a second storage beside the one scripts have. Rejected by the
   owner.
 - **A tool of its own for saving a profile:** one more description in every list, for what `WriteResource` does.
 - **A guide for every use case:** words without a recorded problem; what models did get wrong was mostly the tool's own form.
+- **Choosing a guide** (a prompt or a start option beside the profile): one more choice; the prompt names the guide. Rejected by the
+  owner.
 - **Use cases the model must choose from:** no measured gain, and a wrong choice costs a detour.
 - **The MCP extension for skills** (`io.modelcontextprotocol/skills`, beta): it hands skills to the client itself, and some clients
   support it. Later, with the first shipped guide; the format chosen now is the one it needs.

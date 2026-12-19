@@ -140,11 +140,11 @@ function storedOwn(store: IResourceStore, key: SessionKey | undefined, rules: Pr
 
 **Produces:**
 ```ts
-interface OwnPrompt { name: string; description?: string; tools?: 'core' | 'compact'; profile?: string; guides: readonly string[]; arguments: readonly UseCaseArgument[]; goal?: string }
-// XML sections at the top level; `plain`: none of ours in it; stored as it is, not listed, never judged
+interface OwnPrompt { name: string; description?: string; tools?: 'core' | 'compact'; profile?: string; guides: readonly string[]; arguments: readonly UseCaseArgument[]; goal: string }
+// The frontmatter is read by the guide's reader (task 7). `plain`: none; stored as it is, not listed, never judged
 function parseOwnPrompt(text: string): OwnPrompt | 'plain' | { faults: readonly string[] }
 ```
-- [ ] Failing tests: a stored prompt is listed and got beside ours on stdio and HTTP (global ones only there); its text states the goal, the switch, the guides and the values given; `prompts/list_changed` on storing and discarding; each fault of a section (not closed, twice, an unknown profile or guide, a taken name) at the write, and at start in the one message; a plain text, a foreign tag and ABAP with `<fs>` or `a < b` in `<goal>` or outside are stored without a word, reach the model as written and stop no start; a text with a `<name>` alone is listed; another family's prompt is neither listed nor a fault; discarding the guide or profile a stored prompt names is refused and names the prompt.
+- [ ] Failing tests: a stored prompt is listed and got beside ours on stdio and HTTP (global ones only there); its text states the goal, the switch, the guides and the values given; `prompts/list_changed` on storing and discarding; each fault of the frontmatter (an unknown key, a malformed value, an unknown profile or guide, a taken name) at the write, and at start in the one message; a plain text and any text below a frontmatter (ABAP with `<fs>`, a tag) are stored without a word, reach the model as written inside `<goal>` and stop no start; a frontmatter with a name alone is listed; another family's prompt is neither listed nor a fault; discarding the guide or profile a stored prompt names is refused and names the prompt.
 - [ ] Implement; commit.
 
 ### Task 10: Every walk offline

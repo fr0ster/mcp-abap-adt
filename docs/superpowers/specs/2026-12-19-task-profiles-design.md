@@ -108,7 +108,7 @@ users add theirs (section 4).
   one is needed. They
   take the place of the twelve pages' tools prompts; the prompts that run a library script stay. A prompt is the user's to pick;
   the model is not shown the list.
-- **The text is structured with XML tags**, one per section, as Anthropic's prompting guide recommends (owner): `<goal>`, the
+- **The text is structured with XML tags**, one per section, as Anthropic's prompting guide recommends (owner), ours and the users' alike: `<goal>`, the
   values given in `<arguments>`, `<profile>` and, where needed, `<guides>`. Around them it asks the model to switch with
   `UseProfile` where another profile is in use and to
   read the guides named. Getting a prompt changes nothing on the server. Where `UseProfile` is not served, only the prompts of the profile in use
@@ -147,27 +147,33 @@ resources in memory and global ones in `MCP_RESOURCE_DIR`; an embedder may give 
 - **A profile** is a YAML document: `name`, `purpose`, `tools` (`core` or `compact`), `allow-actions`. It names no guide. It has no `deny-actions`: a profile is the list of what it shows, and what is forbidden stands in the
   restrictions. `tools` is needed because one store may serve both families, whose tool
   names differ; a server offers only the profiles of its own.
-- **A prompt** is checked only as far as it is structured (owner): with the same XML tags as ours.
+- **A prompt** is written in our own format, the simplest for us (owner): a frontmatter, read by the same code as a guide's, and
+  below it the text.
 
   ```
-  <name>check-order-change</name>
-  <description>What a change of an order class affects</description>
-  <arguments><argument name="object" required="true">The class changed</argument></arguments>
-  <profile>analysis</profile>
-  <guides><guide>mcp-abap://resource/…</guide></guides>
-  <goal>Say who is affected by the change and what to test.</goal>
+  ---
+  name: check-order-change
+  description: What a change of an order class affects
+  arguments:
+    - name: object
+      description: The class changed
+      required: true
+  profile: analysis
+  guides: [mcp-abap://resource/…]
+  ---
+  Say who is affected by the change and what to test.
   ```
 
-  Every section is optional, `<tools>` (`core` or `compact`) too. Ours are read at the top level of the text alone and checked: a
-  section opened is closed and stands once, the profile and the guides exist, the name is free. Any other tag and all text,
-  inside `<goal>` as well, is the user's: passed to the model as written, never judged, no warning; so ABAP with `<fs>` in it is
-  no fault. A model would be needed to judge a text; every check of ours is deterministic, at start and at the write alike
-  (owner). The same holds for a guide's text.
-  Getting the prompt gives the text with the values in `<arguments>`; there is no template language. Without `<tools>` it is
-  listed on both families, and a profile it names is a shipped one.
-  With a `<name>` it is listed in `prompts/list` beside ours, and the server sends `prompts/list_changed` when one is stored or
-  discarded. Without one it is stored and read by its URI, not listed. Over Streamable HTTP, where a prompt request carries no
-  long session, the global ones only. A global prompt names a shipped or a global profile and guide.
+  Every key is optional, `tools` (`core` or `compact`) too. Only what the frontmatter states is checked: its keys and their form,
+  that the profile and the guides exist, a free name. The text is the user's own: passed to the model as written, never judged, no
+  warning. A model would be needed to judge a text; every check of ours is deterministic, at start and at the write alike (owner).
+  The same holds for a guide's text. Getting the prompt gives the model the sections in XML tags, as ours (section 3), the text
+  as `<goal>`; there is no template language.
+  Without `tools` it is listed on both families, and a profile it names is a shipped one.
+  With a `name` it is listed in `prompts/list` beside ours, and the server sends `prompts/list_changed` when one is stored or
+  discarded. Text without a frontmatter, or without a name, is stored and read by its URI, not listed. Over Streamable HTTP,
+  where a prompt request carries no long session, the global ones only. A global prompt names a shipped or a global profile and
+  guide.
 - **Names.** A shipped name, a name of the YAML key, or one already stored in reach is refused. A session's own profile
   wins over a global one of the same name written later by somebody else.
 - **The bound.** A profile shows less, never more: the set and the restrictions decide what may be called.
@@ -182,13 +188,13 @@ resources in memory and global ones in `MCP_RESOURCE_DIR`; an embedder may give 
 - **A read-only `MCP_RESOURCE_DIR`** that starts today still starts: the new directories are made at the first write.
 
 **Faults.** A fault is: a tool or selector value this family does not have (either set, either transport, data tools on),
-no `allow-actions` in a profile, a taken name, an unknown key; in a prompt only its sections. A tool only this launch does not serve is
+no `allow-actions` in a profile, a taken name, an unknown key; in a prompt only its frontmatter. A tool only this launch does not serve is
 no fault.
 
-- **At the write** a faulty profile, guide frontmatter or prompt section is refused, and the answer names every fault.
+- **At the write** a faulty profile or frontmatter of a guide or a prompt is refused, and the answer names every fault.
 - **The shipped profiles** are checked at build: a tool a use case calls that its family does not have fails the build.
 - **At the start** every user's profile is checked, selected or not (owner: a later switch to a faulty one would cost the
-  session): the YAML ones and every global stored one of this family; the sections of every
+  session): the YAML ones and every global stored one of this family; the frontmatter of every
   global stored prompt of this family with them. Any fault stops the start, all faults in one
   message, each with the place of its profile (the YAML key, or the URI and, in our store, the file), so it can be
   corrected while the server is down. A store that cannot be read stops the start too: its profiles cannot be checked.

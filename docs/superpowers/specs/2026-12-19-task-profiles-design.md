@@ -96,14 +96,12 @@ resources in memory and global ones in `MCP_RESOURCE_DIR`; an embedder may give 
 - **A profile** is a YAML document: `name`, `purpose`, `tools` (`core` or `compact`), `allow-actions`, optional
   `deny-actions`, optional `guide` (a URI). `tools` is needed because one store may serve both families, whose tool
   names differ; a server offers only the profiles of its own.
-- **An own use case** (owner) is a guide that says where it belongs. Its text opens with a YAML header between `---`
-  lines: `group` (a shipped profile but `tiny` and `full`, or an own profile's name), `title`, optional `tools` and
-  `allow-actions`. It then stands in its group's index beside the shipped use cases, and the tools it lists are added to
-  that profile, so the model has what the page asks for. `tools` is required beside `allow-actions`: a page that lists
-  tools belongs to one family, one without serves both. A guide without a header is a page of its own, in no group.
-  A session's use case changes the profile of that session alone, a global one everybody's; the set and the
-  restrictions bound both. It takes effect at the next `UseProfile`, the one in use named again included. A shipped
-  page cannot be replaced: a title its group already has is refused.
+- **An own use case** (owner) is information: it ties a task to the profiles it is done under and to its guidance. It
+  grants nothing; tools come from the profile alone. It is a guide whose text opens with a YAML header between `---`
+  lines: `title` and `profiles` (one or more names, shipped or own, not `tiny` or `full`). It stands in the index of
+  each of those profiles beside the shipped use cases, marked as the user's, and `FindGuide` names its profiles. A task
+  that needs a tool its profile lacks needs an own profile. A guide without a header is a page of its own. A shipped page cannot be
+  replaced: a title the index already has is refused.
 - **The guide of a global profile** is a shipped or a global one: a session's guide ends with its session.
 - **Names.** A shipped name, a name of the YAML key, or one already stored in reach is refused. A session's own profile
   wins over a global one of the same name written later by somebody else.
@@ -119,7 +117,7 @@ resources in memory and global ones in `MCP_RESOURCE_DIR`; an embedder may give 
 - **A read-only `MCP_RESOURCE_DIR`** that starts today still starts: the two new directories are made at the first write.
 
 **Faults.** They are the same for a profile and a use case. A fault is: a tool or selector value this family does not have (either set, either transport, data tools on),
-no `allow-actions` in a profile, a taken name or title, an unknown key, a group that does not exist, a guide that
+no `allow-actions` in a profile, a taken name or title, an unknown key, a profile that does not exist, a guide that
 cannot be read. A tool only this launch does not serve is
 no fault.
 
@@ -134,7 +132,7 @@ no fault.
   follow the same rule: a name nothing in the family has stops the start (owner). They are released, so the CHANGELOG
   and the migration notes say what to correct.
 
-Discarding a guide that a stored profile names, or a profile that a stored use case belongs to, is refused, and the
+Discarding a guide that a stored profile names, or a profile that a stored use case names, is refused, and the
 answer names what holds it.
 
 ## Approaches considered

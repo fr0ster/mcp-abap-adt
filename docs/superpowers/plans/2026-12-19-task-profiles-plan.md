@@ -21,7 +21,7 @@
 - Kinds: `transfer`, `script`, `checkpoint`, `guide`, `profile`. No new tool.
 - Any faulty user profile stops the start, selected or not; all faults in one message, each with its place. Shipped profiles are checked at build.
 - A tool only this launch does not serve is no fault.
-- An own use case is a `guide` with a YAML header (`group`, `title`, optional `tools` + `allow-actions`); it adds its page to the group and its tools to that profile.
+- An own use case is a `guide` with a YAML header (`title`, `profiles`): information only. It grants no tool; tools come from the profile alone.
 - `IResourceStore` keeps its methods; an embedder's store of 26.5 compiles and works for the old kinds.
 - No regular expressions in production code, no `any`, no dodging `as`, static types first, no timers, limits or retries, no unscoped module globals.
 - No SAP system names in committed text. CHANGELOG: only new dated entries under [Unreleased].
@@ -96,7 +96,7 @@ Task 0 first. Tasks 1 to 5 (pages) and tasks 6 to 9 (store) touch different file
 **Produces:**
 ```ts
 interface OwnProfile { name: string; purpose?: string; tools: 'core' | 'compact'; allow: readonly string[]; deny: readonly string[]; guide?: string }
-interface OwnUseCase { group: string; title: string; tools?: 'core' | 'compact'; allow: readonly string[]; text: string }
+interface OwnUseCase { title: string; profiles: readonly string[]; text: string }
 interface PlacedUseCase { place: string; uri: string; useCase: OwnUseCase }
 interface PlacedProfile { place: string; profile: OwnProfile }
 function parseOwnProfile(text: string): OwnProfile | { faults: readonly string[] }
@@ -106,7 +106,7 @@ function storedOwn(store: IResourceStore, key: SessionKey | undefined, rules: Pr
 ```
 `ProfileRules` holds the family, the judgement of an entry, the taken names and the reading of a guide.
 - [ ] Failing tests, each fault of the spec alone and all together; another family's profile is neither offered nor a fault; a global profile naming a session's guide is refused.
-- [ ] Failing tests of a use case: an unknown group, `allow-actions` without `tools`, a title the group has, a header that does not close, a group that is an own profile; a guide without a header is no use case.
+- [ ] Failing tests of a use case: an unknown profile, no profile, an unknown key, a title the index has, a header that does not close, an own profile named; a guide without a header is no use case.
 - [ ] `WriteResource` of a profile answers every fault and stores nothing; `DiscardResource` of a guide or a profile in use is refused and names what holds it; the same from a script and from the exporter.
 - [ ] Implement; commit.
 
@@ -115,12 +115,12 @@ function storedOwn(store: IResourceStore, key: SessionKey | undefined, rules: Pr
 
 **Produces:** `ToolProfileSwitch` whose names, profile and purpose are asked with the session key and answered as promises; `UseProfile.name` a string.
 - [ ] Failing tests at start: faults of YAML, stored profiles and the access lists in one message with their places; an unreadable store stops the start; `--profile` takes a global stored name; YAML `purpose` and `guide`.
-- [ ] Failing tests at the switch, stdio and HTTP: a profile saved in the session is usable at once; another session's is unknown; an unknown name is answered with the names there are; a broken one is refused and the tools stay; the same name with changed text is applied; the answer names the guide; `choose-profile` on HTTP lists the global ones; a use case's tools are in its profile after the next `UseProfile`, a session's in that session alone, never past the set or the restrictions.
+- [ ] Failing tests at the switch, stdio and HTTP: a profile saved in the session is usable at once; another session's is unknown; an unknown name is answered with the names there are; a broken one is refused and the tools stay; the same name with changed text is applied; the answer names the guide; `choose-profile` on HTTP lists the global ones; a stored use case changes no tool list.
 - [ ] Implement; commit.
 
 ### Task 9: Own guides in the guide tools
 **Files:** `src/lib/resources/guideTools.ts`, `BaseMcpServer.ts`, tests.
-- [ ] Failing tests: an own use case stands in its group's index, marked as the user's own; `FindGuide` finds a stored guide by its description, marked as the user's own; `ReadGuide` reads it; another session's is not available; with guides off `ReadResource` reads it; on HTTP outside a long session the global ones only.
+- [ ] Failing tests: an own use case stands in the index of each profile it names, marked as the user's own; `FindGuide` finds a stored guide by its description, marked as the user's own; `ReadGuide` reads it; another session's is not available; with guides off `ReadResource` reads it; on HTTP outside a long session the global ones only.
 - [ ] Implement; commit.
 
 ### Task 10: Every walk offline
